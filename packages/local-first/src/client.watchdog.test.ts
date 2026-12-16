@@ -66,6 +66,7 @@ describe('store handle liveness watchdog', () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => true });
     const store = await createStore({
+      userId: 'user-1',
       workspaceId: BOOT_WS,
       dataDir: 'memory://',
       worker,
@@ -84,6 +85,7 @@ describe('store handle liveness watchdog', () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false }); // worker never pongs
     const store = await createStore({
+      userId: 'user-1',
       workspaceId: BOOT_WS,
       dataDir: 'memory://',
       worker,
@@ -109,6 +111,7 @@ describe('store handle liveness watchdog', () => {
     // Pong every ping except the 3rd: a lone blip surrounded by healthy pongs.
     const worker = makeWorker({ onPing: (n) => n !== 3 });
     const store = await createStore({
+      userId: 'user-1',
       workspaceId: BOOT_WS,
       dataDir: 'memory://',
       worker,
@@ -127,6 +130,7 @@ describe('store handle liveness watchdog', () => {
     const { opts, tick } = withCapturedTimer();
     const worker = makeWorker({ onPing: () => false });
     const store = await createStore({
+      userId: 'user-1',
       workspaceId: BOOT_WS,
       dataDir: 'memory://',
       worker,
@@ -145,7 +149,12 @@ describe('store handle liveness watchdog', () => {
 describe('store handle post-boot worker-error seam', () => {
   it('routes a post-boot { kind: "error" } to onWorkerError listeners', async () => {
     const worker = makeWorker();
-    const store = await createStore({ workspaceId: BOOT_WS, dataDir: 'memory://', worker });
+    const store = await createStore({
+      userId: 'user-1',
+      workspaceId: BOOT_WS,
+      dataDir: 'memory://',
+      worker,
+    });
     const seen: string[] = [];
     store.onWorkerError((m) => seen.push(m));
 
@@ -157,7 +166,12 @@ describe('store handle post-boot worker-error seam', () => {
 
   it('an unsubscribed worker-error listener receives no events', async () => {
     const worker = makeWorker();
-    const store = await createStore({ workspaceId: BOOT_WS, dataDir: 'memory://', worker });
+    const store = await createStore({
+      userId: 'user-1',
+      workspaceId: BOOT_WS,
+      dataDir: 'memory://',
+      worker,
+    });
     const seen: string[] = [];
     const off = store.onWorkerError((m) => seen.push(m));
     off();

@@ -55,6 +55,7 @@ function makeWorker(opts: { onDispose?: (fake: FakeWorker) => void } = {}): Fake
 
 function boot(fake: FakeWorker): Promise<StoreHandle> {
   return createStore({
+    userId: 'user-1',
     dataDir: 'memory://',
     schedule: (fn) => fn(),
     worker: fake.worker,

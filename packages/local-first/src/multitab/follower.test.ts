@@ -73,7 +73,12 @@ describe('reduceShadow', () => {
 
   it('a non-shadowed message kind leaves the map reference and contents untouched', () => {
     const shadow = SHADOWED('sub-1');
-    const boot: StoreRequest = { kind: 'boot', dataDir: 'opfs-ahp://ws', workspaceId: BOOT_WS };
+    const boot: StoreRequest = {
+      kind: 'boot',
+      dataDir: 'opfs-ahp://ws',
+      userId: 'user-1',
+      workspaceId: BOOT_WS,
+    };
     const dispose: StoreRequest = { kind: 'dispose' };
     const setAuth: StoreRequest = {
       kind: 'setAuth',

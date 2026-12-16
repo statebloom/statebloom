@@ -70,12 +70,20 @@ const traced = <Shape extends z.ZodRawShape>(shape: Shape) => traceCarrierSchema
 /** Parses a request the main thread posts to the worker, or a follower tab forwards to the leader. */
 export const storeRequestSchema = z.discriminatedUnion('kind', [
   // `workspaceId`: the single workspace this store instance serves for its whole lifetime.
-  // The host boots one store per workspace (its `dataDir` is named after the workspace) and tears it
-  // down when the active workspace changes, so this is the store's identity, not a query parameter.
-  // The write-path coordinator stamps it on every persisted intent and matches it on eviction.
+  // The host boots one store per workspace and user and tears it down when the active workspace
+  // changes, so this is the store's identity, not a query parameter. The write-path coordinator
+  // stamps it on every persisted intent and matches it on eviction.
+  // `userId`: the user the store belongs to. The core passes it to `bootCoordinator`, which refuses
+  // a store stamped with another user. A multi-tab follower forwards its boot to the leader, which
+  // refuses a tab whose user differs from its own.
+  // `takeOver`: the application chose to replace a store of another user. The core passes it to
+  // `bootCoordinator`, which drops that store before adopting it; a multi-tab leader serving that
+  // user wipes the store (as for `wipe`) instead of refusing the tab, then hands over the lock.
   traced({
     dataDir: z.string(),
     kind: z.literal('boot'),
+    takeOver: z.literal(true).exactOptional(),
+    userId: z.string(),
     workspaceId: z.string().transform(asWorkspaceId),
   }),
   traced({
@@ -136,6 +144,11 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // Graceful teardown: close the PGlite engine and ack `closed` so the main thread can
   // `terminate()` without leaking the handle.
   traced({ kind: z.literal('dispose') }),
+  // Sign-out: delete the store's data (`wipeStore`), then close the engine and ack `closed`, as
+  // for `dispose`. A deletion that fails is reported as an `error` whose `context.failure` is
+  // `'wipe'` before the `closed`. The multi-tab leader never skips it, and every other tab's store
+  // closes after it.
+  traced({ kind: z.literal('wipe') }),
   // Liveness probe: the main thread posts `ping` on a fixed cadence and expects a `pong`
   // back. It is answered at the worker's message-loop top (in the multi-tab runtime), not routed
   // through the serialized store-core queue, so a busy-but-alive worker still pongs promptly while
@@ -159,7 +172,10 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // `context` attributes an error to the operation that produced it. Eviction uses it, because a
   // failed eviction leaves revoked rows readable, a security-relevant outcome that an anonymous
   // worker error would bury among ordinary faults. Optional and generic: any handler may attribute
-  // itself, and consumers that ignore it are unaffected.
+  // itself, and consumers that ignore it are unaffected. `context.failure` is `'store-owner'` for a
+  // boot or `setAuth` refused because the store belongs to another user (a core reports a
+  // `StoreOwnerError` that way), `'store-wiped'` when another tab wiped the store and `'wipe'` for a
+  // failed wipe (`store-owner.ts`).
   traced({
     context: record<Record<string, unknown>>().exactOptional(),
     kind: z.literal('error'),

@@ -4,11 +4,16 @@
 // emits until the leader acks them; syncs still awaiting their ack are failed instead, since one may
 // already be applied. Given a lock manager, it holds its liveness lock for its lifetime and names it
 // in `hello` (the rule is in `protocol.ts`).
-import type { BootTiming } from '../boot.js';
+//
+// Boot: the tab's `boot` is sent to each leader this follower sees, which answers it with `ready`
+// or, when the tab's user is not the store's, the owner error; the tab's boot settles on the first
+// answer. A refused tab stops (`onEnd`). So does every tab once a leader reports a wipe, after
+// dropping what it held for replay: nothing of the wiped store is sent to a later leader. The one
+// exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
 import type { StoreEvent, StoreRequest } from '../protocol.js';
+import { STORE_OWNER_FAILURE, WIPED_ERROR_EVENT } from '../store-owner.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 
-const SYNTH_TIMING: BootTiming = { phases: {}, totalMs: 0 };
 const LEADER_REPLACED = 'the store leader changed before this sync was acknowledged';
 
 export interface FollowerDeps {
@@ -17,6 +22,8 @@ export interface FollowerDeps {
   emitToTab: (event: StoreEvent) => void;
   /** The lock this tab holds while alive, advertised to the leader in `hello`. */
   liveness?: { lockName: string; locks: LockManagerLike } | undefined;
+  /** Called when this tab stops: the leader refused its user, or the store was wiped. */
+  onEnd?: () => void;
 }
 
 export interface Follower {
@@ -33,6 +40,8 @@ export interface Follower {
   /** Whether this tab issued a boot (so a tab that promotes must drive a real boot into its core). */
   needsBoot(): boolean;
   onChannelMessage(msg: ChannelMessage): void;
+  /** The `wipe` this tab sent that no leader has reported done: a tab that promotes runs it. */
+  pendingWipe(): StoreRequest | undefined;
   /** Free this tab's liveness lock: it was promoted, so no leader probes it any more. */
   releaseLiveness(): void;
   replaySubscriptions(): void;
@@ -92,8 +101,9 @@ export function createFollower(deps: FollowerDeps): Follower {
   // lost, and one it did handle is already in the next leader's log, whose `emit` ignores it.
   const unackedEmits = new Map<string, StoreRequest>();
   let leaderEpoch = -1;
-  let bootPending = false;
-  let sawBoot = false; // this tab issued a boot at some point (pending or already resolved)
+  let boot: StoreRequest | undefined; // this tab's boot, sent again to every new leader
+  let bootPending = false; // no leader has answered it yet
+  let wipe: StoreRequest | undefined;
 
   const forward = (req: StoreRequest): void =>
     channel.postMessage({ type: 'req', clientId: ownId, req });
@@ -108,11 +118,6 @@ export function createFollower(deps: FollowerDeps): Follower {
     for (const syncId of inFlightSyncs)
       emitToTab({ kind: 'synced', syncId, error: LEADER_REPLACED });
     inFlightSyncs.clear();
-  };
-  const resolveBoot = (): void => {
-    if (!bootPending) return;
-    bootPending = false;
-    emitToTab({ kind: 'ready', timing: SYNTH_TIMING, warm: true }); // the leader's engine is warm
   };
 
   // The liveness lock, set once granted. `hello` names it only then, so a leader never
@@ -149,9 +154,9 @@ export function createFollower(deps: FollowerDeps): Follower {
   return {
     handleTabRequest(req) {
       if (req.kind === 'boot') {
+        boot = req;
         bootPending = true;
-        sawBoot = true;
-        if (leaderEpoch >= 0) resolveBoot();
+        if (leaderEpoch >= 0) forward(req);
         return;
       }
       if (req.kind === 'dispose') {
@@ -161,6 +166,15 @@ export function createFollower(deps: FollowerDeps): Follower {
         return;
       }
       if (req.kind === 'setAuth') return; // the leader uses its own tab's auth
+      if (req.kind === 'wipe') {
+        // The tab is signing out: the subscriptions and emits it holds are not replayed to a next
+        // leader, only the wipe is, until a leader reports it done.
+        shadow = new Map();
+        unackedEmits.clear();
+        wipe = req;
+        forward(req);
+        return;
+      }
       shadow = reduceShadow(shadow, req);
       if (req.kind === 'sync' && req.syncId !== undefined) inFlightSyncs.add(req.syncId);
       if (req.kind === 'emit') unackedEmits.set(req.spec.id, req);
@@ -168,22 +182,52 @@ export function createFollower(deps: FollowerDeps): Follower {
     },
     onChannelMessage(msg) {
       if (msg.type === 'leader-announce') {
-        const isPromotion = leaderEpoch >= 0 && msg.epoch !== leaderEpoch;
+        if (msg.epoch === leaderEpoch) return;
+        const isPromotion = leaderEpoch >= 0;
         // A leader this tab has not said hello to since holding its lock (a promoted one, or the
         // first, which may have been elected after the hello went out) learns the lock now.
-        if (msg.epoch !== leaderEpoch && livenessLock !== undefined) hello();
+        if (livenessLock !== undefined) hello();
         leaderEpoch = msg.epoch;
-        resolveBoot();
+        if (isPromotion) failInFlightSyncs();
+        if (wipe) {
+          forward(wipe);
+          return;
+        }
+        // Every leader judges this tab's user before it serves the tab; the requests below queue
+        // behind that boot.
+        if (boot) forward(boot);
         if (isPromotion) {
-          failInFlightSyncs();
           replay();
           for (const req of unackedEmits.values()) forward(req);
         }
+      } else if (msg.type === 'wiped') {
+        shadow = new Map();
+        unackedEmits.clear();
+        failInFlightSyncs();
+        wipe = undefined;
+        // A boot with `takeOver` had the leader wipe the store for this tab: the tab goes on
+        // waiting, and the next leader, this tab or another, boots the emptied store for it.
+        if (msg.clientId === ownId && bootPending) return;
+        if (msg.clientId !== ownId) emitToTab(WIPED_ERROR_EVENT);
+        deps.onEnd?.();
       } else if (msg.type === 'emitted' && msg.clientId === ownId) {
         unackedEmits.delete(msg.intentId);
       } else if (msg.type === 'event' && msg.clientId === ownId) {
-        if (msg.event.kind === 'synced') inFlightSyncs.delete(msg.event.syncId);
-        emitToTab(msg.event);
+        const { event } = msg;
+        if (event.kind === 'synced') inFlightSyncs.delete(event.syncId);
+        if (event.kind === 'ready') {
+          // A later leader answers the boot again; the tab booted once.
+          if (!bootPending) return;
+          bootPending = false;
+        } else if (event.kind === 'closed' && bootPending) {
+          return; // the closing of the store a takeover boot had wiped: the tab has no store yet
+        } else if (event.kind === 'error' && bootPending) {
+          bootPending = false;
+        }
+        emitToTab(event);
+        if (event.kind === 'error' && event.context?.['failure'] === STORE_OWNER_FAILURE) {
+          deps.onEnd?.();
+        }
       }
     },
     failInFlightSyncs,
@@ -191,7 +235,8 @@ export function createFollower(deps: FollowerDeps): Follower {
     replaySubscriptions: replay,
     activeSubscriptions: subscriptionRequests,
     unackedEmits: () => [...unackedEmits.values()],
-    needsBoot: () => sawBoot,
+    needsBoot: () => boot !== undefined,
+    pendingWipe: () => wipe,
     dispose() {
       channel.postMessage({ type: 'gone', clientId: ownId });
       releaseLiveness();

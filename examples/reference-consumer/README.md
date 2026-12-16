@@ -21,7 +21,12 @@ If the same generic engine drives this correctly, the seam is app-agnostic by co
 ## The path it exercises
 
 `EntityOverlayDescriptor` → `optimisticEntity` overlay → `ProjectionDefinition` (registry) →
-`EntityMutationAdapter` → `createHttpIntentSubmitPort` → `WritePathCoordinator` → `createSyncBackSink`.
+`EntityMutationAdapter` → `createHttpIntentSubmitPort` → `bootCoordinator` (`WritePathCoordinator`)
+→ `createSyncBackSink`.
+
+The store is booted for the signed-in user (`userId`). A store of another user refuses the boot
+with `StoreOwnerError`, which the app turns into a notice (`bootFailureNotice`), and the facade's
+`wipe()` (`wipeStore`) clears the store on sign-out so the next user starts empty.
 
 ## The two boundaries
 

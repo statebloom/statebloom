@@ -41,6 +41,9 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
   // leader to follower: the leader's core has handled that tab's `emit` of `intentId`, so the
   // follower stops holding it for replay to a next leader.
   z.object({ clientId: z.string(), intentId: z.string(), type: z.literal('emitted') }),
+  // leader to every tab: the core has handled the `wipe` that tab `clientId` sent, so every tab
+  // attached to the store closes it and drops what it held for replay.
+  z.object({ clientId: z.string(), type: z.literal('wiped') }),
 ]);
 
 export type ChannelMessage = z.infer<typeof channelMessageSchema>;

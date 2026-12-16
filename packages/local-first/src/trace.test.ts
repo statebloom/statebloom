@@ -113,6 +113,7 @@ async function boot(
     terminate() {},
   };
   const store = await createStore({
+    userId: 'user-1',
     dataDir: 'memory://',
     schedule: (fn) => fn(),
     worker,

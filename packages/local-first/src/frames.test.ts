@@ -33,7 +33,13 @@ async function boundGrid() {
   };
   let frameCallbacks: Array<() => void> = [];
   const raf = (fn: () => void): void => void frameCallbacks.push(fn);
-  const store = await createStore({ dataDir: 'x', worker, workspaceId: WS, schedule: raf });
+  const store = await createStore({
+    userId: 'user-1',
+    dataDir: 'x',
+    worker,
+    workspaceId: WS,
+    schedule: raf,
+  });
   const applied: Array<ProjectionDelta<Row>> = [];
   bindProjection(
     store.source<object, Row>('tasks'),

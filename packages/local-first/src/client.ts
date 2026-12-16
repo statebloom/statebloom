@@ -37,6 +37,7 @@ import {
   type TraceSettings,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
+import { STORE_OWNER_FAILURE, StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
 
 export interface WorkerLike {
   onmessage: ((e: { data: StoreEvent }) => void) | null;
@@ -75,18 +76,41 @@ export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
 }
 
 export interface StoreOptions {
+  /**
+   * How long the boot may wait for the worker's `ready` before `createStore` rejects, in ms.
+   * Default 60 000. It also bounds a follower tab waiting for a leader that never answers its boot.
+   */
+  bootTimeoutMs?: number;
   dataDir: string;
   /** Frame scheduler; default requestAnimationFrame. Injectable for tests. */
   schedule?: (flush: () => void) => void;
+  /**
+   * Take over a store that belongs to another user, deleting that user's data, unsent writes
+   * included, before booting it for `userId`. Pass it only as the application's explicit choice
+   * after a boot rejected with {@link StoreOwnerError}, with a new worker (the refused one serves
+   * nothing more). With other tabs on the `dataDir`, those of the previous user receive an
+   * `onWorkerError` with `context.failure` `'store-wiped'` and their stores close, as for
+   * {@link StoreAdmin.wipe}. A store of `userId`, or one without an owner, boots as without it.
+   */
+  takeOver?: true;
   /** Trace the boundaries this handle crosses; see {@link StoreTraceOptions}. Omit to trace nothing. */
   trace?: StoreTraceOptions;
+  /**
+   * The signed-in user the store belongs to. The first boot of a `dataDir` stamps it; a boot by
+   * another user rejects with {@link StoreOwnerError} before any of the stored writes is loaded or
+   * sent, and deletes nothing. With several tabs on one `dataDir`, a tab whose user is not the
+   * store's is refused the same way. Call {@link StoreAdmin.wipe} on sign-out so the next user
+   * starts from an empty store.
+   */
+  userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** Liveness-watchdog tuning; omit for the defaults. */
   watchdog?: WatchdogOptions;
   worker: WorkerLike;
   /**
-   * The single workspace this store serves. Boot one store per workspace (`dataDir` is
-   * conventionally named after it) and tear it down when the active workspace changes; it is the
-   * store's identity, not a filter. Passed straight to the worker's `boot`.
+   * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
+   * holds one user's copy of one workspace, so name it after both) and tear it down when the
+   * active workspace changes; it is the store's identity, not a filter. Passed straight to the
+   * worker's `boot`.
    */
   workspaceId: WorkspaceId;
 }
@@ -107,7 +131,11 @@ export interface WritePath {
   acknowledgeReject(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /** Command to intent: enqueue an optimistic write through the worker-hosted coordinator. */
   emit(spec: WireNewIntent): void;
-  /** Submit every queued intent to the application's server (no-op until `setAuth`). */
+  /**
+   * Ask the worker's coordinator to submit every queued intent to the application's server. It
+   * does not wait for `setAuth`: the core's submit port decides what a submit without credentials
+   * does, and one that throws leaves the intent queued for the next flush.
+   */
   flush(): void;
   /** Clear a surfaced conflict by its intent id once the user has decided. */
   resolveConflict(intentId: string): void; // parse-once-exempt: postMessage wire boundary
@@ -160,8 +188,11 @@ export interface StoreAdmin {
   ): Unsubscribe;
   /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
-   * server. `userId` is the user the store belongs to; the port names it on every write, so a
-   * write sent under another user's session is refused instead of landing as theirs.
+   * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}). In
+   * the tab that runs the store core, a `setAuth` for another user is not passed to the core: it is
+   * reported through {@link onWorkerError} with `context.failure` `'store-owner'`, and the core
+   * keeps the credentials it had. A follower tab's `setAuth` is not forwarded at all: every tab's
+   * writes are sent with the leader tab's credentials.
    */
   setAuth(auth: {
     apiBaseUrl: string;
@@ -169,6 +200,15 @@ export interface StoreAdmin {
     userId: string; // parse-once-exempt: postMessage wire boundary
     workspaceId: string; // parse-once-exempt: postMessage wire boundary
   }): void;
+  /**
+   * Sign-out: delete this store's data (its tables, its intents, unsent writes included, and its
+   * owner stamp), then close it as {@link destroy} does. The next boot of the `dataDir`, by any
+   * user, starts empty. It is never skipped for another attached tab: every other tab on the
+   * `dataDir` receives an `onWorkerError` with `context.failure` `'store-wiped'` and its store
+   * closes; such a handle should be destroyed. Rejects when the worker reports the deletion failed
+   * or does not confirm it in time; the worker is terminated either way.
+   */
+  wipe(): Promise<void>;
 }
 
 /** Dev/diagnostics role: the redacted inspection snapshot + intent replay. */
@@ -217,6 +257,10 @@ interface Channel {
 // The deadline is generous so a slow-but-genuine ack (a single slow query the bail cannot
 // interrupt, or a slow `engine.close()`) is still waited for.
 const DESTROY_ACK_TIMEOUT_MS = 8000;
+
+// Default upper bound on waiting for `ready`. Far above the cold-boot budget (`BOOT_BUDGET_MS`), so
+// it trips only on a worker or a leader tab that will not answer.
+const BOOT_TIMEOUT_MS = 60_000;
 
 // Liveness watchdog defaults. A 5s ping cadence with a 3-consecutive-miss threshold reports
 // a genuine hang in ~15-20s, while any single dropped or late pong under load is absorbed (the
@@ -456,9 +500,19 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   const booted = tracing === null ? null : Promise.withResolvers<BootTiming>();
 
   return new Promise<StoreHandle>((resolve, reject) => {
+    let bootTimedOut = false;
+    const bootTimer = setTimeout(() => {
+      bootTimedOut = true;
+      const error = new Error('[store] the worker did not report ready in time');
+      booted?.reject(error);
+      reject(error);
+    }, options.bootTimeoutMs ?? BOOT_TIMEOUT_MS);
+    (bootTimer as unknown as { unref?: () => void }).unref?.();
     worker.onmessage = (e) => {
       const event = e.data;
       if (event.kind === 'ready') {
+        clearTimeout(bootTimer);
+        if (bootTimedOut) return; // the caller was told the boot failed
         booted?.resolve(event.timing);
         startWatchdog();
         resolve(makeHandle());
@@ -499,14 +553,21 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
             // Isolate a throwing listener from the others and from the reject below.
           }
         }
-        booted?.reject(new Error(event.message));
-        reject(new Error(event.message));
+        clearTimeout(bootTimer);
+        const error =
+          event.context?.['failure'] === STORE_OWNER_FAILURE
+            ? new StoreOwnerError()
+            : new Error(event.message);
+        booted?.reject(error);
+        reject(error);
       }
     };
     const bootRequest: StoreRequest = {
       kind: 'boot',
       dataDir: options.dataDir,
+      userId: options.userId,
       workspaceId: options.workspaceId,
+      ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
     };
     if (tracing === null || booted === null) {
       worker.postMessage(bootRequest);
@@ -582,6 +643,9 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
             if (destroyed) throw new Error('[store] query called after destroy');
             const read = (carrier: TraceCarrier): Promise<ProjectionResult<Row>> =>
               new Promise((res, rej) => {
+                // Registered before the subscribe is posted, so a worker that answers it with
+                // `closed` straight away still rejects this read.
+                pendingQueries.add(rej);
                 const sub = open(
                   params,
                   (deltas) => {
@@ -593,7 +657,6 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
                   },
                   carrier
                 );
-                pendingQueries.add(rej);
               });
             if (tracing === null) return read({});
             return traced('store', 'query', {}, tracing.sink, (ctx) => read(traceField(ctx)), {
@@ -695,37 +758,51 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         send('store', { kind: 'evict-project', scope: { projectId } });
       },
       async destroy() {
-        destroyed = true;
-        // Stop pinging before `worker.onmessage` is repurposed for the dispose handshake below: no
-        // more pongs will be read, so the watchdog must not keep counting them as misses.
-        stopWatchdog();
-        channels.clear();
-        // `channels` is gone, so no pending read can be answered now.
-        rejectPendingReads('[store] destroyed before the read was answered');
-        // Graceful teardown: ask the worker to close its PGlite engine and wait for the `closed` ack
-        // before terminating. A bare `terminate()` kills the worker before it can release resources,
-        // potentially breaking the next boot. A timeout falls back to terminate so destroy never
-        // hangs on a wedged worker.
-        await new Promise<void>((resolve) => {
-          let settled = false;
-          const finish = (): void => {
-            if (settled) return;
-            settled = true;
-            clearTimeout(timer);
-            resolve();
-          };
-          const timer = setTimeout(finish, DESTROY_ACK_TIMEOUT_MS);
-          worker.onmessage = (e) => {
-            // A sync queued ahead of `dispose` is still applied, and acked, before `closed`.
-            if (e.data.kind === 'synced') settleSync(e.data.syncId, e.data.error);
-            else if (e.data.kind === 'closed') finish();
-          };
-          worker.postMessage({ kind: 'dispose' });
-        });
-        // A batch not acked by now never will be: the worker is terminated next.
-        rejectPendingSyncs('[store] destroyed before the batch was applied');
-        worker.terminate();
+        await shutDown({ kind: 'dispose' });
+      },
+      async wipe() {
+        const { closed, failure } = await shutDown({ kind: 'wipe' });
+        if (failure !== undefined) throw new Error(failure);
+        if (!closed) throw new Error('[store] the worker did not confirm the wipe');
       },
     };
+  }
+
+  /**
+   * Post `req` (a `dispose` or a `wipe`), wait for the worker's `closed` ack, then terminate the
+   * worker. Reports whether the ack came and the message of a failed wipe.
+   */
+  async function shutDown(
+    req: StoreRequest
+  ): Promise<{ closed: boolean; failure: string | undefined }> {
+    destroyed = true;
+    // Stop pinging before `worker.onmessage` is repurposed for the handshake below: no more pongs
+    // will be read, so the watchdog must not keep counting them as misses.
+    stopWatchdog();
+    channels.clear();
+    // `channels` is gone, so no pending read can be answered now.
+    rejectPendingReads('[store] destroyed before the read was answered');
+    // Graceful teardown: ask the worker to close its PGlite engine and wait for the `closed` ack
+    // before terminating. A bare `terminate()` kills the worker before it can release resources,
+    // potentially breaking the next boot. A timeout falls back to terminate so this never hangs on
+    // a wedged worker.
+    let failure: string | undefined;
+    const { promise: acked, resolve } = Promise.withResolvers<boolean>();
+    const timer = setTimeout(() => resolve(false), DESTROY_ACK_TIMEOUT_MS);
+    worker.onmessage = (e) => {
+      const event = e.data;
+      // A sync queued ahead of the request is still applied, and acked, before `closed`.
+      if (event.kind === 'synced') settleSync(event.syncId, event.error);
+      else if (event.kind === 'error' && event.context?.['failure'] === WIPE_FAILURE) {
+        failure = event.message;
+      } else if (event.kind === 'closed') resolve(true);
+    };
+    worker.postMessage(req);
+    const closed = await acked;
+    clearTimeout(timer);
+    // A batch not acked by now never will be: the worker is terminated next.
+    rejectPendingSyncs('[store] destroyed before the batch was applied');
+    worker.terminate();
+    return { closed, failure };
   }
 }

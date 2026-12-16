@@ -412,6 +412,7 @@ describe('bootCoordinator', () => {
     };
     const scheduleRetry = vi.fn();
     const coordinator = await bootCoordinator<Task>({
+      userId: 'user-1',
       engine,
       scheduleRetry,
       submit: { submit: async () => ({ type: 'retry', retryAfterMs: 7 }) },
@@ -487,6 +488,7 @@ async function rebootAfterOfflineCreateAndEdit(
 ): Promise<{ log: ReadonlyArray<string>; sent: string[]; session2: WritePathCoordinator<Task> }> {
   const engine = await intentsEngine();
   const session1 = await bootCoordinator<Task>({
+    userId: 'user-1',
     engine,
     submit: {
       submit: async () => {
@@ -515,6 +517,7 @@ async function rebootAfterOfflineCreateAndEdit(
 
   const sent: string[] = [];
   const session2 = await bootCoordinator<Task>({
+    userId: 'user-1',
     engine,
     submit: serverThatNeedsTheCreateFirst(sent),
     workspaceId: WS,
@@ -534,6 +537,7 @@ describe('bootCoordinator after a crash mid-submit', () => {
       sawSubmit = resolve;
     });
     const session1 = await bootCoordinator<Task>({
+      userId: 'user-1',
       engine,
       // Never settles: the worker is killed with the request on the wire.
       submit: {
@@ -557,6 +561,7 @@ describe('bootCoordinator after a crash mid-submit', () => {
 
     const sent: string[] = [];
     const session2 = await bootCoordinator<Task>({
+      userId: 'user-1',
       engine,
       base: { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } },
       submit: {
@@ -610,7 +615,12 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
       },
     };
     const engine = await intentsEngine();
-    const session1 = await bootCoordinator<Task>({ engine, submit: offline, workspaceId: WS });
+    const session1 = await bootCoordinator<Task>({
+      userId: 'user-1',
+      engine,
+      submit: offline,
+      workspaceId: WS,
+    });
     await session1.emit({
       id: FIRST,
       entityId: asEntityId(TASK),
@@ -629,7 +639,12 @@ describe('bootCoordinator rehydrates the intent log in ts order', () => {
     });
     const before = session1.snapshot().intents.map((it) => `${it.id}@${it.ts}`);
 
-    const session2 = await bootCoordinator<Task>({ engine, submit: offline, workspaceId: WS });
+    const session2 = await bootCoordinator<Task>({
+      userId: 'user-1',
+      engine,
+      submit: offline,
+      workspaceId: WS,
+    });
 
     expect(before).toEqual([`${FIRST}@100`, `${SECOND}@101`]);
     expect(session2.snapshot().intents.map((it) => `${it.id}@${it.ts}`)).toEqual(before);

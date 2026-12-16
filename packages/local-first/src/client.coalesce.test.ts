@@ -64,6 +64,7 @@ const patch = (pos: number, name: string, count: number): ProjectionDelta<Row> =
 async function subscribed() {
   const h = harness();
   const store = await createStore({
+    userId: 'user-1',
     dataDir: 'memory://',
     schedule: (flush) => h.frames.push(flush),
     worker: h.worker,

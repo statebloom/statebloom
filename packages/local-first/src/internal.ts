@@ -39,6 +39,8 @@ export { buildInspectionSnapshot, type SubscriptionInfo } from './inspect.js';
 
 // Worker wire protocol + store-core contract (WireNewIntent and EvictReason are public via ./index).
 export type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
+// The `context.failure` a store core reports a failed `wipe` with.
+export { WIPE_FAILURE } from './store-owner.js';
 
 // Boundary tracing for a composition root: wrap the store core's factory so every request is a span
 // under the context it carries, opened when the core begins the request (`BeginRequest`), and

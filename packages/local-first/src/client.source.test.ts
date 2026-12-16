@@ -32,6 +32,7 @@ describe('client source query vs live subscription', () => {
   it('setWindow still reaches the live subscription after a one-shot query', async () => {
     const worker = fakeWorker();
     const store = await createStore({
+      userId: 'user-1',
       dataDir: 'memory://',
       worker,
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
@@ -82,7 +83,13 @@ describe('reads pending at destroy()', () => {
   }
 
   const boot = () =>
-    createStore({ dataDir: 'x', worker: silentWorker(), workspaceId: WS, schedule: (f) => f() });
+    createStore({
+      userId: 'user-1',
+      dataDir: 'x',
+      worker: silentWorker(),
+      workspaceId: WS,
+      schedule: (f) => f(),
+    });
 
   it('query() pending at destroy() rejects naming the cause', async () => {
     const store = await boot();
@@ -121,6 +128,7 @@ describe('reads pending at destroy()', () => {
   it('a read answered before destroy still resolves', async () => {
     const worker = fakeWorker();
     const store = await createStore({
+      userId: 'user-1',
       dataDir: 'x',
       worker,
       workspaceId: WS,

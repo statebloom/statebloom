@@ -100,6 +100,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
   const BOOT: StoreRequest = {
     kind: 'boot',
     dataDir: 'idb://notes',
+    userId: 'user-1',
     workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
   };
 

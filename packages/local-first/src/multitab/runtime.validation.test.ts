@@ -96,6 +96,7 @@ const REQUESTS = {
   boot: {
     dataDir: 'idb://notes',
     kind: 'boot',
+    userId: 'u-1',
     workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
   },
   subscribe: { kind: 'subscribe', params: ['urgent'], projection: 'notes', subscriptionId: 's-1' },
@@ -144,6 +145,7 @@ const REQUESTS = {
   inspect: { kind: 'inspect' },
   replay: { intentId: 'i-1', kind: 'replay' },
   dispose: { kind: 'dispose' },
+  wipe: { kind: 'wipe' },
   ping: { kind: 'ping' },
 } satisfies { [K in StoreRequest['kind']]: Extract<StoreRequest, { kind: K }> };
 
@@ -182,6 +184,7 @@ describe('channelMessageSchema', () => {
     { clientId: 'tab-b', livenessLock: 'statebloom:idb://notes:client:tab-b', type: 'hello' },
     { clientId: 'tab-b', type: 'gone' },
     { clientId: 'tab-b', intentId: 'i-1', type: 'emitted' },
+    { clientId: 'tab-b', type: 'wiped' },
   ];
 
   it.each(valid.map((msg) => [msg.type, msg] as const))(

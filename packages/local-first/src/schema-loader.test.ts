@@ -1,11 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
+import type { IntentSubmitPort } from './intent/coordinator.js';
+import type { ServerResult } from './intent/machine.js';
 import { openEngine, type PgliteEngine, type PgliteTransaction } from './engine.js';
-import { bootCoordinator } from './intent/bindings.js';
+import { bootCoordinator, wipeStore } from './intent/bindings.js';
 import { createPgliteIntentPersistence, loadIntents } from './intent/store.js';
 import {
   buildTableBlocks,
+  claimStoreOwner,
   discardStaleSchema,
   guardDdl,
   loadSchema,
@@ -15,6 +18,7 @@ import {
   readSchemaVersion,
   splitSchemaBlocks,
 } from './schema-loader.js';
+import { StoreOwnerError } from './store-owner.js';
 import { scaledTimeout } from './test/timeout-scale.js';
 
 const SCHEMA_SQL = `CREATE TABLE intents (
@@ -103,6 +107,7 @@ describe('bootCoordinator with a schema', () => {
       serverRevision: 4,
     }));
     const coordinator = await bootCoordinator<{ title: string }>({
+      userId: 'user-1',
       engine,
       schema: { sql: SCHEMA_SQL, version: 2 },
       submit: { submit },
@@ -126,6 +131,7 @@ describe('bootCoordinator with a schema', () => {
     await loadSchema(engine, schema);
     await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
     await bootCoordinator({
+      userId: 'user-1',
       engine,
       schema,
       submit: { submit: async () => ({ type: 'ack', serverRevision: 1 }) },
@@ -174,10 +180,11 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     };
   }
 
-  /** A v1 database holding one queued intent and one cached note. */
+  /** A v1 database of `user-1` holding one queued intent and one cached note. */
   async function seed(): Promise<PgliteEngine> {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, { sql: SCHEMA_SQL, version: 1 });
+    await claimStoreOwner(engine, 'user-1');
     await createPgliteIntentPersistence(engine, WS).insert({
       id: asIntentId(INTENT_ID),
       entityId: NOTE_ID,
@@ -192,8 +199,9 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
   }
 
   /** Boot with a server that never answers, so the boot's flush leaves the log as rehydrated. */
-  function boot(engine: PgliteEngine, schema: { sql: string; version: number }) {
+  function boot(engine: PgliteEngine, schema: { sql: string; version: number }, userId = 'user-1') {
     return bootCoordinator<{ title: string }>({
+      userId,
       engine,
       schema,
       submit: { submit: () => new Promise(() => {}) },
@@ -208,10 +216,12 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
 
   it('bootCoordinator keeps the preserved intents when the boot dies after the drop', async () => {
     const engine = await seed();
-    await expect(
-      boot(dyingAfter(engine, /DROP TABLE IF EXISTS statebloom_meta/), V2)
-    ).rejects.toThrow('tab closed');
+    await expect(boot(dyingAfter(engine, /DELETE FROM statebloom_meta/), V2)).rejects.toThrow(
+      'tab closed'
+    );
     expect(await readSchemaVersion(engine)).toBe(1);
+    // The owner stamp is intact too: another user is still refused.
+    await expect(boot(engine, V2, 'user-2')).rejects.toBeInstanceOf(StoreOwnerError);
 
     const coordinator = await boot(engine, V2);
     expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([INTENT_ID]);
@@ -312,6 +322,339 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     expect((await boot(absent, V2)).snapshot().intents).toEqual([]);
     expect(await readSchemaVersion(absent)).toBe(2);
     await absent.close();
+  });
+});
+
+describe("bootCoordinator and the store's owner", () => {
+  const NOTE_ID = asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c');
+  const V1 = { sql: SCHEMA_SQL, version: 1 };
+
+  /** `engine`, recording every statement it runs, transactions included. */
+  function recording(engine: PgliteEngine, sql: string[]): PgliteEngine {
+    const wrapTx = (tx: PgliteTransaction): PgliteTransaction => ({
+      copyFrom: (target, data) => tx.copyFrom(target, data),
+      exec: (text) => {
+        sql.push(text);
+        return tx.exec(text);
+      },
+      query<Row>(text: string, params?: ReadonlyArray<unknown>) {
+        sql.push(text);
+        return tx.query<Row>(text, params);
+      },
+    });
+    return {
+      close: () => engine.close(),
+      exec: (text) => {
+        sql.push(text);
+        return engine.exec(text);
+      },
+      query<Row>(text: string, params?: ReadonlyArray<unknown>) {
+        sql.push(text);
+        return engine.query<Row>(text, params);
+      },
+      transaction: (fn) => engine.transaction((tx) => fn(wrapTx(tx))),
+    };
+  }
+
+  async function queueIntent(engine: PgliteEngine): Promise<void> {
+    await createPgliteIntentPersistence(engine, WS).insert({
+      id: asIntentId(INTENT_ID),
+      entityId: NOTE_ID,
+      change: { title: 'written by user-1, never sent' },
+      expectedRevision: 3,
+      auditLabel: 'note.title.update',
+      status: 'queued',
+      ts: 1,
+    });
+  }
+
+  function boot(
+    engine: PgliteEngine,
+    userId: string,
+    options: { schema?: { sql: string; version: number }; submit?: () => Promise<never> } = {}
+  ) {
+    return bootCoordinator<{ title: string }>({
+      engine,
+      ...(options.schema === undefined ? {} : { schema: options.schema }),
+      submit: { submit: options.submit ?? (() => new Promise(() => {})) },
+      userId,
+      workspaceId: WS,
+    });
+  }
+
+  async function intentIds(engine: PgliteEngine): Promise<string[]> {
+    return (await loadIntents(engine, WS)).map((it) => it.id);
+  }
+
+  it('refuses another user before loading or flushing an intent, and deletes nothing', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, 'user-1', { schema: V1 });
+    await queueIntent(engine);
+    await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
+
+    const sql: string[] = [];
+    const submit = vi.fn(() => new Promise<never>(() => {}));
+    await expect(
+      boot(recording(engine, sql), 'user-2', { schema: V1, submit })
+    ).rejects.toBeInstanceOf(StoreOwnerError);
+
+    expect(sql.filter((text) => /FROM intents/.test(text))).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(submit).not.toHaveBeenCalled();
+    expect(await intentIds(engine)).toEqual([INTENT_ID]);
+    const notes = await engine.query<{ n: string }>('SELECT count(*)::text AS n FROM notes');
+    expect(notes.rows[0]?.n).toBe('1');
+    expect((await boot(engine, 'user-1', { schema: V1 })).snapshot().intents).toHaveLength(1);
+    await engine.close();
+  });
+
+  it('the message names no user and the error is told apart by its failure, not its text', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, 'alice@example.test', { schema: V1 });
+    const error: unknown = await boot(engine, 'bob@example.test', { schema: V1 }).catch((e) => e);
+    expect(error).toBeInstanceOf(StoreOwnerError);
+    expect((error as StoreOwnerError).failure).toBe('store-owner');
+    expect((error as StoreOwnerError).message).not.toMatch(/alice|bob/);
+    await engine.close();
+  });
+
+  it('a store with no owner stamp is adopted by the first user that boots it', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await loadSchema(engine, V1); // stamped by a build without the owner stamp
+    await queueIntent(engine);
+
+    const coordinator = await boot(engine, 'user-1', { schema: V1 });
+    expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([INTENT_ID]);
+    await expect(boot(engine, 'user-2', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
+    await engine.close();
+  });
+
+  it('without `schema`, checks the stamp the caller-loaded schema holds and adopts when absent', async () => {
+    const loaded = await openEngine({ dataDir: 'memory://' });
+    await loadSchema(loaded, V1);
+    await queueIntent(loaded);
+    expect((await boot(loaded, 'user-1')).snapshot().intents).toHaveLength(1);
+    await expect(boot(loaded, 'user-2')).rejects.toBeInstanceOf(StoreOwnerError);
+    await loaded.close();
+
+    // A caller that created only the log has no `statebloom_meta`: the boot creates it and stamps.
+    const bare = await openEngine({ dataDir: 'memory://' });
+    await bare.exec(SCHEMA_SQL.slice(0, SCHEMA_SQL.indexOf('CREATE TABLE notes')));
+    await boot(bare, 'user-1');
+    await expect(boot(bare, 'user-2')).rejects.toBeInstanceOf(StoreOwnerError);
+    await bare.close();
+  });
+
+  it('a stale-schema discard keeps the owner stamp: a bumped version does not let another user in', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, 'user-1', { schema: V1 });
+    await queueIntent(engine);
+
+    const upgraded = await boot(engine, 'user-1', { schema: { sql: SCHEMA_SQL, version: 2 } });
+    expect(upgraded.snapshot().intents.map((it) => it.id)).toEqual([INTENT_ID]);
+    await expect(
+      boot(engine, 'user-2', { schema: { sql: SCHEMA_SQL, version: 3 } })
+    ).rejects.toBeInstanceOf(StoreOwnerError);
+    expect(await readSchemaVersion(engine)).toBe(2);
+    expect(await intentIds(engine)).toEqual([INTENT_ID]);
+
+    // `discardStaleSchema` on its own keeps it too.
+    await discardStaleSchema(engine, { sql: SCHEMA_SQL, version: 4 });
+    await loadSchema(engine, { sql: SCHEMA_SQL, version: 4 });
+    await expect(boot(engine, 'user-2')).rejects.toBeInstanceOf(StoreOwnerError);
+    await engine.close();
+  });
+
+  it("takeOver drops the other user's store in the boot transaction: nothing of theirs is loaded or sent", async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, 'user-1', { schema: V1 });
+    await queueIntent(engine);
+    await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
+
+    const submit = vi.fn(() => new Promise<never>(() => {}));
+    const taken = await bootCoordinator<{ title: string }>({
+      engine,
+      schema: V1,
+      submit: { submit },
+      takeOver: true,
+      userId: 'user-2',
+      workspaceId: WS,
+    });
+    expect(taken.snapshot().intents).toEqual([]);
+    expect(await intentIds(engine)).toEqual([]);
+    const notes = await engine.query<{ n: string }>('SELECT count(*)::text AS n FROM notes');
+    expect(notes.rows[0]?.n).toBe('0');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(submit).not.toHaveBeenCalled();
+    // The store is user-2's now; user-1 is refused, and a takeOver by the owner deletes nothing.
+    await expect(boot(engine, 'user-1', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
+    await createPgliteIntentPersistence(engine, WS).insert({
+      id: asIntentId(INTENT_ID),
+      entityId: NOTE_ID,
+      change: { title: 'written by user-2' },
+      expectedRevision: 3,
+      auditLabel: 'note.title.update',
+      status: 'queued',
+      ts: 1,
+    });
+    await bootCoordinator<{ title: string }>({
+      engine,
+      schema: V1,
+      submit: { submit },
+      takeOver: true,
+      userId: 'user-2',
+      workspaceId: WS,
+    });
+    expect(await intentIds(engine)).toEqual([INTENT_ID]);
+    await expect(
+      bootCoordinator({
+        engine,
+        submit: { submit },
+        takeOver: true,
+        userId: 'user-3',
+        workspaceId: WS,
+      })
+    ).rejects.toThrow('takeOver needs the schema');
+    await engine.close();
+  });
+
+  it("an interrupted takeOver leaves the other user's store, its owner and its writes as they were", async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await boot(engine, 'user-1', { schema: V1 });
+    await queueIntent(engine);
+    let dead = false;
+    const dying: PgliteEngine = {
+      ...engine,
+      transaction: (fn) =>
+        engine.transaction((tx) =>
+          fn({
+            ...tx,
+            async exec(sql) {
+              if (dead) throw new Error('tab closed');
+              await tx.exec(sql);
+              if (/DROP TABLE statebloom_meta/.test(sql)) dead = true;
+            },
+          })
+        ),
+    };
+    await expect(
+      bootCoordinator<{ title: string }>({
+        engine: dying,
+        schema: V1,
+        submit: { submit: () => new Promise(() => {}) },
+        takeOver: true,
+        userId: 'user-2',
+        workspaceId: WS,
+      })
+    ).rejects.toThrow('tab closed');
+
+    expect(await intentIds(engine)).toEqual([INTENT_ID]);
+    await expect(boot(engine, 'user-2', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
+    await engine.close();
+  });
+
+  it('two memory:// engines are two stores, each with its own owner', async () => {
+    const first = await openEngine({ dataDir: 'memory://' });
+    const second = await openEngine({ dataDir: 'memory://' });
+    await boot(first, 'user-1', { schema: V1 });
+    await boot(second, 'user-2', { schema: V1 });
+    await first.close();
+    await second.close();
+  });
+});
+
+describe('wipeStore', () => {
+  const V1 = { sql: SCHEMA_SQL, version: 1 };
+  const NOTE_A = asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c');
+  const NOTE_B = asEntityId('6f9b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d');
+
+  async function present(engine: PgliteEngine, table: string): Promise<boolean> {
+    const res = await engine.query<{ present: boolean }>(
+      'SELECT to_regclass($1) IS NOT NULL AS present',
+      [table]
+    );
+    return res.rows[0]?.present === true;
+  }
+
+  function boot(engine: PgliteEngine, userId: string, submit: IntentSubmitPort<{ title: string }>) {
+    return bootCoordinator<{ title: string }>({
+      engine,
+      schema: V1,
+      submit,
+      userId,
+      workspaceId: WS,
+    });
+  }
+
+  const offline: IntentSubmitPort<{ title: string }> = {
+    submit: async () => {
+      throw new Error('offline');
+    },
+  };
+
+  it('deletes the tables, the intents and the owner stamp; the next boot, by anyone, starts empty', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    const coordinator = await boot(engine, 'user-1', offline);
+    await coordinator.emit({
+      id: asIntentId(INTENT_ID),
+      entityId: NOTE_A,
+      change: { title: 'unsent at sign-out' },
+      expectedRevision: 3,
+      auditLabel: 'note.title.update',
+      ts: 1,
+    });
+    await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
+
+    await wipeStore({ coordinator, engine, schema: V1, workspaceId: WS });
+
+    expect(coordinator.snapshot().intents).toEqual([]);
+    for (const table of ['intents', 'notes', 'statebloom_meta']) {
+      expect(await present(engine, table)).toBe(false);
+    }
+    // The same user coming back starts empty, and so would another user.
+    expect((await boot(engine, 'user-1', offline)).snapshot().intents).toEqual([]);
+    const notes = await engine.query<{ n: string }>('SELECT count(*)::text AS n FROM notes');
+    expect(notes.rows[0]?.n).toBe('0');
+    await wipeStore({
+      coordinator: await boot(engine, 'user-1', offline),
+      engine,
+      schema: V1,
+      workspaceId: WS,
+    });
+    expect((await boot(engine, 'user-2', offline)).snapshot().intents).toEqual([]);
+    await engine.close();
+  });
+
+  it('abandons a flush parked on a submit: nothing is sent or written after the wipe', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    const { promise: answered, resolve: answer } =
+      Promise.withResolvers<ServerResult<{ title: string }>>();
+    const submit = vi.fn(() => answered);
+    const coordinator = await boot(engine, 'user-1', { submit });
+    for (const [id, entityId, ts] of [
+      [INTENT_ID, NOTE_A, 1],
+      ['d1b9023f-8a4e-4c32-af66-1e7a3b5c9da2', NOTE_B, 2],
+    ] as const) {
+      await coordinator.emit({
+        id: asIntentId(id),
+        entityId,
+        change: { title: 'unsent at sign-out' },
+        expectedRevision: 3,
+        auditLabel: 'note.title.update',
+        ts,
+      });
+    }
+    const flushed = coordinator.flush();
+    await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+
+    await wipeStore({ coordinator, engine, schema: V1, workspaceId: WS });
+    answer({ type: 'ack', serverRevision: 4 });
+    await flushed;
+
+    expect(submit).toHaveBeenCalledTimes(1); // the second write is never sent
+    expect(coordinator.snapshot().intents).toEqual([]);
+    expect(await present(engine, 'intents')).toBe(false); // no row written back
+    await engine.close();
   });
 });
 

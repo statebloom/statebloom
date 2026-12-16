@@ -53,6 +53,9 @@ export {
   type WritePath,
 } from './client.js';
 export type { EvictReason, WireNewIntent } from './protocol.js';
+// One store belongs to one user: the error a boot by another user fails with, and the
+// `context.failure` values an `error` event carries for it and for a wipe made in another tab.
+export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './store-owner.js';
 
 // ── Projection registry + source factories ──────────────────────────────────
 export {
@@ -135,6 +138,7 @@ export {
   createHttpIntentSubmitPort,
   createSyncBackSink,
   createSyncBackSinks,
+  wipeStore,
   type BootCoordinatorOptions,
   type EntityMutationAdapter,
   type HttpSubmitPortOptions,
@@ -142,12 +146,14 @@ export {
   type MutationSender,
   type SyncBackSinkEntry,
   type SyncBackSinkOptions,
+  type WipeStoreOptions,
 } from './intent/bindings.js';
 
 // ── Schema loader ────────────────────────────────────────────────────────────
 export {
   BOOT_CRITICAL_TABLES,
   buildTableBlocks,
+  claimStoreOwner,
   discardStaleSchema,
   guardDdl,
   loadDeferredIndexes,
@@ -158,6 +164,7 @@ export {
   readSchemaVersion,
   splitSchemaBlocks,
   stampSchema,
+  wipeSchema,
   type ClientSchema,
   type StaleSchemaCheck,
 } from './schema-loader.js';

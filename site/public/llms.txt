@@ -14,7 +14,7 @@ today.
 
 ## Reference
 
-- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/local-first`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->591 documented exports (`@statebloom/boundaries` 11, `@statebloom/core` 51, `@statebloom/local-first` 125, `@statebloom/observe` 69, `@statebloom/view` 335)<!-- /generated:exports -->.
+- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/local-first`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->598 documented exports (`@statebloom/boundaries` 11, `@statebloom/core` 51, `@statebloom/local-first` 132, `@statebloom/observe` 69, `@statebloom/view` 335)<!-- /generated:exports -->.
 - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
 - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
 - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract and how composition works without `<slot>`.

@@ -91,6 +91,86 @@ so a malformed message never reaches the leader or a follower. That protects aga
 messages, not against a hostile script on the same origin, which can post well-formed ones. Treat
 every script the origin serves as able to read and change the local store.
 
+## Users and sign-out
+
+A store belongs to one user. `createStore` and `bootCoordinator` take a required `userId`, and the
+first boot of a store writes it to `statebloom_meta` as the store's owner. A `dataDir` therefore
+holds one user's copy of one workspace: name it after both.
+
+- **Another user.** A boot whose `userId` is not the store's owner fails before any intent is
+  loaded or sent, and deletes nothing: `bootCoordinator` throws `StoreOwnerError`, and the worker
+  reports it as an `error` event whose `context.failure` is `'store-owner'`, on which `createStore`
+  rejects with `StoreOwnerError`. The message is fixed and names no user. The first user's unsent
+  writes and synced rows stay in the store until that user boots it again
+  (`schema-loader.test.ts`, "refuses another user before loading or flushing an intent, and
+  deletes nothing"; `client.owner.test.ts`). An application that ignores the error shows no data
+  for the store and sends nothing from it. The application chooses what follows: open a different
+  `dataDir`, or take the store over. Taking over is an explicit call: `createStore` with
+  `takeOver: true` and a new worker (the refused one serves nothing more), or `bootCoordinator`
+  with `takeOver: true` and `schema`. The boot then deletes the other user's tables, unsent writes
+  and owner stamp in the same transaction that adopts the store, so nothing of theirs is loaded or
+  sent, and an interrupted takeover leaves their store as it was (`schema-loader.test.ts`, "takeOver
+  drops the other user's store in the boot transaction: nothing of theirs is loaded or sent" and
+  "an interrupted takeOver leaves the other user's store, its owner and its writes as they were";
+  `examples/reference-consumer`, "B, refused, takes the store over: it boots empty and A's unsent
+  write is never sent"). With tabs of the previous user attached, their leader wipes the store as
+  for `wipe()`, those tabs receive `'store-wiped'` and close, and the taking-over tab then leads
+  and boots the empty store (`multitab/runtime.owner.test.ts`, "B takes over the store of A with
+  tabs of A attached: they close, B boots it empty, nothing of A is sent"). A store core passes
+  the `boot` request's `takeOver` to `bootCoordinator`.
+- **No owner yet.** A store created before the owner stamp existed, or whose schema the caller
+  loaded without `bootCoordinator`'s `schema` option, is adopted by the first boot with a `userId`
+  (`schema-loader.test.ts`, "a store with no owner stamp is adopted by the first user that boots
+  it" and "without `schema`, checks the stamp the caller-loaded schema holds and adopts when
+  absent"). `claimStoreOwner` is the same check for a store booted without `bootCoordinator`.
+- **Schema changes.** A stale-schema discard keeps the owner, so bumping the schema version does
+  not let another user in, and an interrupted upgrade leaves the owner as it was
+  (`schema-loader.test.ts`, "a stale-schema discard keeps the owner stamp: a bumped version does
+  not let another user in").
+- **Sign-out.** `wipe()` on the store handle deletes every table of the schema, the intent log with
+  its unsent writes, and the owner stamp, then closes the store as `destroy()` does; the next boot,
+  by any user, starts empty. A flush waiting on a submit abandons its batch, so no write is sent or
+  written after the wipe starts; a write already on the wire may still reach the server
+  (`schema-loader.test.ts`, suite "wipeStore"). The store core handles the `wipe` request by
+  running `wipeStore` with its coordinator, then closing its engine and acknowledging `closed`; a
+  failed deletion is an `error` with `context.failure` `'wipe'`, on which `wipe()` rejects.
+- **Credentials.** `setAuth` must name the store's user. The tab that runs the store core refuses
+  another user's `setAuth` with an `error` (`context.failure` `'store-owner'`, seen through
+  `onWorkerError`), and the core keeps the credentials it had. `flush` does not wait for
+  `setAuth`: the core's submit port decides what a submit without credentials does.
+
+With several tabs on one `dataDir`:
+
+- A follower tab sends its boot to the leader, which answers once its own boot has gone through:
+  `ready` when the tab's user is the store's, the `'store-owner'` error when it is not. A refused tab
+  is not attached, none of its requests reach the store core, and it never becomes the leader
+  (`multitab/runtime.owner.test.ts`, "A leads, B joins: B is refused and never leads; the next tab
+  of A leads when A closes").
+- When the leader's own boot fails for another reason, every follower waiting for an answer, and
+  every later one, receives the same `error` and its `createStore` rejects; the leader stays
+  ("gives the waiting and the later followers the same error, and stays the leader"). A core that
+  throws on boot instead of reporting an `error` gets `'[store] the store core failed to boot'`
+  sent to its own tab and the waiting followers ("answers its own tab and the waiting followers
+  when the core throws on boot"). A leader that never answers is bounded by `createStore`'s
+  `bootTimeoutMs` (default 60 s), after which the boot rejects (`client.owner.test.ts`, "rejects
+  when no ready arrives in time, as for a follower whose leader never answers").
+- A tab promoted to leader boots the store itself. If the store refuses its user, that tab gets the
+  error, stops leading and gives up the lock, so a tab of the store's user takes over and answers
+  the waiting tabs ("B promoted before any leader judged it: its boot is refused, it steps down and
+  A leads").
+- A follower's `setAuth` is not forwarded: every tab's writes are sent with the leader tab's
+  credentials, which are for the store's user.
+- `wipe()` is never skipped for another attached tab. Every other tab receives an `error` with
+  `context.failure` `'store-wiped'` and its store closes, holding nothing to replay to a later
+  leader; such a handle should be destroyed ("a wipe from a follower is not skipped, closes the other
+  tab and lets the next user in"). On a closed handle, `inspect()`, `query()` and `applyChanges`
+  reject and `wipe()` resolves ("every promise a handle returns settles in a tab
+  whose store another tab wiped"). A wipe whose leader goes away before running it is sent to the
+  next leader, or run by the tab itself once it leads ("a wipe held by a follower whose leader died
+  is run by that follower once promoted").
+
+`createLocalStore` keeps its log in memory only, so it has no owner and takes no `userId`.
+
 ## Bring your own entity
 
 Wiring a new entity (your own projections, commands, and overlay descriptor) onto the
@@ -176,7 +256,8 @@ so it never alters an existing table. It stamps the version and a hash of the DD
 `statebloom_meta`.
 
 - `discardStaleSchema` compares the stamped version and DDL hash with the current ones. On a
-  mismatch of either it drops every table the DDL defines and the stamp, and the application reloads the schema and re-syncs from
+  mismatch of either it drops every table the DDL defines and the version stamp (the owner stamp
+  stays, see "Users and sign-out"), and the application reloads the schema and re-syncs from
   the server. It does not migrate rows. A fresh database or one at the current version is left alone
   (`schema-loader.test.ts`, "leaves a fresh DB and a same-version DB untouched"). A changed DDL
   under an unchanged version is stale too (`schema-loader.test.ts`, "drops the tables and keeps the
@@ -186,8 +267,9 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   returns the rows on `preservedIntents` with `intentCount`. The application re-inserts them after
   `loadSchema`; they then replay (`schema-loader.test.ts`, "returns the queued intents and their
   count; they replay after loadSchema").
-- `bootCoordinator` takes an optional `schema`. With it, boot discards a stale schema, loads the
-  schema, re-inserts the preserved intents and stamps the new version in one transaction, then
+- `bootCoordinator` takes an optional `schema`. With it, boot checks the store's owner, discards a
+  stale schema, loads the schema, re-inserts the preserved intents and stamps the new version in one
+  transaction, then
   rehydrates the log and starts a `flush` of the queued writes without awaiting it
   (`schema-loader.test.ts`, "discards a stale schema, replays the preserved intents and flushes
   them", and the suite "bootCoordinator schema upgrade is one atomic unit"). A boot that stops or
@@ -217,6 +299,8 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   (`intent/coordinator.ts`, retry notes on `IntentRetrying`).
 - Leaving a workspace (`evictWorkspace`) deletes its intents and rows, including unsent writes
   (`intent/coordinator.test.ts`, `coordinator.evictWorkspace`).
+- Signing out (`wipe()`) deletes the store's tables and intents, including unsent writes, and its
+  owner, so the next user starts empty (`schema-loader.test.ts`, suite "wipeStore").
 
 ### Open limitations
 

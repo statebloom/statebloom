@@ -30,7 +30,7 @@ import {
   type IntentSubmitPort,
   type WritePathCoordinator,
 } from './coordinator.js';
-import { bootSchema, type ClientSchema } from '../schema-loader.js';
+import { bootSchema, claimStoreOwner, wipeSchema, type ClientSchema } from '../schema-loader.js';
 import type { TraceSettings } from '../trace.js';
 import { createPgliteIntentPersistence, loadConflicts, loadIntents, loadRejects } from './store.js';
 
@@ -394,12 +394,28 @@ export interface BootCoordinatorOptions<V extends object> {
    * preserved and the new version stamp; then the rehydrate below, then a `flush` of the queued
    * writes that is not awaited (a failure leaves them queued for the next flush, as for the
    * coordinator's own retry replay). A boot interrupted, or failing, inside the transaction leaves
-   * the previous schema and its intent log for the next boot.
+   * the previous schema, its intent log and its owner stamp for the next boot.
    */
   schema?: ClientSchema;
   submit: IntentSubmitPort<V>;
+  /**
+   * Take over a store that belongs to another user: the application's explicit choice after a boot
+   * failed with `StoreOwnerError`. In the schema transaction, every table of `schema` and the owner
+   * stamp are dropped, that user's unsent writes with them, before `userId` adopts the empty store;
+   * nothing of theirs is loaded or sent. A store of `userId`, or one without an owner, boots as
+   * without it. Needs `schema`, which names the tables to drop.
+   */
+  takeOver?: true;
   /** Passed on as {@link CoordinatorOptions.trace}. Absent: the coordinator traces nothing. */
   trace?: TraceSettings;
+  /**
+   * The user this store belongs to. The first boot stamps it in `statebloom_meta`, and so does
+   * the first boot of a store that has no stamp yet (one created before the stamp existed). A boot
+   * whose user differs from the stamp throws `StoreOwnerError` before any intent is loaded
+   * or flushed, and deletes nothing. The check runs with or without `schema`: without it, the
+   * stamp table is created if the caller's schema load did not create it.
+   */
+  userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** The workspace this store was booted for. Scopes the rehydrate, stamps every insert,
    * and is what `evictWorkspace` matches. See {@link CoordinatorOptions.workspaceId}. */
   workspaceId: WorkspaceId;
@@ -414,13 +430,17 @@ export interface BootCoordinatorOptions<V extends object> {
  * coordinator whose optimistic, not-yet-confirmed writes and unresolved conflicts are visible
  * immediately after a reload, before any new sync arrives. With `schema`, it also discards a stale
  * local schema, restores the intents that discard preserved and flushes at the end of the boot.
+ * Before any of that it checks the store's owner (see {@link BootCoordinatorOptions.userId}).
  */
 export async function bootCoordinator<V extends object>(
   options: BootCoordinatorOptions<V>
 ): Promise<WritePathCoordinator<V>> {
-  const { engine, submit, base, scheduleRetry, schema, trace, workspaceId } = options;
+  const { engine, submit, base, scheduleRetry, schema, takeOver, trace, userId, workspaceId } =
+    options;
   const persistence = createPgliteIntentPersistence<V>(engine, workspaceId);
-  if (schema) await bootSchema(engine, schema);
+  if (schema) await bootSchema(engine, schema, userId, takeOver === true);
+  else if (takeOver) throw new Error('[store] takeOver needs the schema whose tables it drops');
+  else await engine.transaction((tx) => claimStoreOwner(tx, userId));
   const persisted = await loadIntents<V>(engine, workspaceId);
   const conflicts = await loadConflicts<V>(engine, workspaceId);
   const rejects = await loadRejects<V>(engine, workspaceId);
@@ -452,8 +472,33 @@ export async function bootCoordinator<V extends object>(
   });
   if (schema) {
     // Not awaited: boot must not wait on the network. A rejection means `flush()` itself threw
-    // (persistence I/O); the writes stay queued and the next flush trigger replays them.
+    // (persistence I/O); the writes stay queued and the next flush trigger replays them. The owner
+    // check above makes every rehydrated write this boot user's own.
     void coordinator.flush().catch(() => {});
   }
   return coordinator;
+}
+
+export interface WipeStoreOptions<V extends object> {
+  /** The coordinator `bootCoordinator` returned for this store. */
+  coordinator: WritePathCoordinator<V>;
+  engine: PgliteEngine;
+  /** The schema the store was booted with: its tables are the ones dropped. */
+  schema: ClientSchema;
+  /** The workspace the store was booted for. */
+  workspaceId: WorkspaceId;
+}
+
+/**
+ * Delete a store's data, for sign-out: what a store core runs for a `wipe` request. The
+ * coordinator's log is emptied first, in memory and durably, and a flush parked on a submit
+ * abandons its batch when the submit settles (the eviction path, `evictWorkspace`), so no write is
+ * sent or persisted again after this starts. Then one transaction drops every table of `schema`,
+ * `intents` among them, and the owner stamp, so the next boot adopts its user. A write already on
+ * the wire may still reach the server; its result is dropped.
+ */
+export async function wipeStore<V extends object>(options: WipeStoreOptions<V>): Promise<void> {
+  const { coordinator, engine, schema, workspaceId } = options;
+  await coordinator.evictWorkspace(workspaceId);
+  await wipeSchema(engine, schema);
 }

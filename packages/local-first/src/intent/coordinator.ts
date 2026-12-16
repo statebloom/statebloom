@@ -177,11 +177,11 @@ export interface CoordinatorOptions<V extends object> {
   trace?: TraceSettings;
   /**
    * The single workspace this coordinator's log belongs to: the one its host store was booted for.
-   * Not a filter applied to a mixed log: the store owns one PGlite database per workspace (its data
-   * dir is named after the workspace id) and is torn down and rebuilt when the active workspace
-   * changes, so a log never holds two workspaces' intents. Holding the id here makes that invariant
-   * explicit and checkable rather than a consequence of how the host app names its data dir, and it
-   * is what `evictWorkspace` matches against.
+   * Not a filter applied to a mixed log: the store owns one PGlite database per workspace and user
+   * and is torn down and rebuilt when the active workspace changes, so a log never holds two
+   * workspaces' intents. Holding the id here makes that invariant explicit and checkable rather than
+   * a consequence of how the host app names its data dir, and it is what `evictWorkspace` matches
+   * against.
    */
   workspaceId: WorkspaceId;
 }

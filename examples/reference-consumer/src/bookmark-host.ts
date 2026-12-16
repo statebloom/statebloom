@@ -8,16 +8,15 @@
 // that seam.
 //
 // This host wires the `bookmarks` overlay projection (descriptor → projection → overlay) and the
-// sync-back, then hands back a small facade the end-to-end test drives.
+// sync-back, then hands back a small facade the end-to-end test drives, with `wipe` for sign-out.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { asWorkspaceId } from '@statebloom/core';
 import {
   createEngineSource,
-  createPgliteIntentPersistence,
   createSyncBackSink,
-  loadSchema,
   optimisticEntity,
+  wipeStore,
   type BaseRow,
   type MutationSender,
   type ProjectionDefinition,
@@ -32,8 +31,8 @@ import {
   type PgliteEngine,
 } from '@statebloom/local-first/internal';
 import {
-  assembleBookmarkWritePath,
   bookmarkOverlay,
+  bootBookmarkWritePath,
   BOOKMARK_OVERLAY_COLUMNS,
   type BookmarkRow,
   type BookmarkValue,
@@ -136,35 +135,53 @@ export interface ReferenceConsumer {
       Pick<BookmarksParams, 'limit' | 'start'>
     >
   ): Promise<ProjectionResult<BookmarkRow>>;
+  /**
+   * Sign-out: delete the store's bookmarks and intents, unsent ones included, and its owner, then
+   * close the engine. The next user to boot the store starts empty.
+   */
+  wipe(): Promise<void>;
 }
 
 export interface ReferenceConsumerOptions {
   base?: Readonly<Record<string, BaseRow<BookmarkValue>>>;
+  /**
+   * The store to boot on. Absent: a fresh in-memory one. Given, it stays open if the boot fails,
+   * so a test can boot one engine again as it would reopen one data directory after a reload.
+   */
+  engine?: PgliteEngine;
   send: MutationSender;
+  /** Replace a store of another user, as the user chose after `StoreOwnerError`. */
+  takeOver?: true;
+  /** The signed-in user. */
+  userId: string;
   workspaceId: string;
 }
 
 /**
- * Boot a full reference consumer: an in-memory engine loaded with the consumer's own schema, the
- * public-API write path, the overlay projection source, and an sync-back sink that
+ * Boot a full reference consumer: an engine booted with the consumer's own schema for the signed-in
+ * user, the public-API write path, the overlay projection source, and an sync-back sink that
  * writes authoritative rows into `bookmarks` and drives the confirm→sync handoff (`createSyncBackSink`).
+ * A store that belongs to another user rejects with `StoreOwnerError`, which the app turns into
+ * `bootFailureNotice`.
  */
 export async function createReferenceConsumer(
   options: ReferenceConsumerOptions
 ): Promise<ReferenceConsumer> {
-  const engine = await openEngine({ dataDir: 'memory://' });
-  await loadSchema(engine, REFERENCE_SCHEMA);
-
-  const persistence = createPgliteIntentPersistence<BookmarkValue>(
-    engine,
-    asWorkspaceId(options.workspaceId)
-  );
-  const coordinator = assembleBookmarkWritePath({
-    persistence,
-    send: options.send,
-    workspaceId: options.workspaceId,
-    ...(options.base === undefined ? {} : { base: options.base }),
-  });
+  const engine = options.engine ?? (await openEngine({ dataDir: 'memory://' }));
+  let coordinator: WritePathCoordinator<BookmarkValue>;
+  try {
+    coordinator = await bootBookmarkWritePath({
+      engine,
+      send: options.send,
+      userId: options.userId,
+      workspaceId: options.workspaceId,
+      ...(options.base === undefined ? {} : { base: options.base }),
+      ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
+    });
+  } catch (error) {
+    if (options.engine === undefined) await engine.close();
+    throw error;
+  }
 
   const source = createEngineSource<BookmarksParams, BookmarkRow>(engine, bookmarksProjection);
 
@@ -218,6 +235,15 @@ export async function createReferenceConsumer(
         'bookmarks',
         rows.map((row) => ({ op: 'upsert', row }))
       );
+    },
+    async wipe() {
+      await wipeStore({
+        coordinator,
+        engine,
+        schema: REFERENCE_SCHEMA,
+        workspaceId: asWorkspaceId(options.workspaceId),
+      });
+      await engine.close();
     },
     close() {
       return engine.close();

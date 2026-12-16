@@ -12,7 +12,8 @@
 //   - EntityMutationAdapter    — teaches the generic submit port this app's routes + response
 // envelope (intentionally different from the host app's, to show the
 //                                envelope readers are injected, not assumed);
-//   - the write-path coordinator + HTTP submit port — the create/edit/conflict machine.
+//   - the write-path coordinator + HTTP submit port — the create/edit/conflict machine, booted
+//     for the signed-in user, who owns the local store.
 //
 // The Kysely overlay query (bookmark-host.ts) uses `@statebloom/local-first/internal` for its query
 // builder, as the host app's own projection modules do; that is the sanctioned composition seam, not a
@@ -21,17 +22,18 @@
 
 import { asWorkspaceId, type EntityId, type IntentId, type WorkspaceId } from '@statebloom/core';
 import {
+  bootCoordinator,
   createHttpIntentSubmitPort,
-  createLog,
-  createWritePathCoordinator,
+  StoreOwnerError,
   type BaseRow,
+  type BootCoordinatorOptions,
   type EntityMutationAdapter,
   type EntityOverlayDescriptor,
-  type IntentPersistence,
   type MutationSender,
   type NewIntent,
   type WritePathCoordinator,
 } from '@statebloom/local-first';
+import { REFERENCE_SCHEMA } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
 export const BOOKMARK_CREATE_LABEL = 'bookmark.create';
@@ -191,32 +193,56 @@ export function renameBookmarkIntent(input: RenameBookmarkInput): NewIntent<Book
 export interface WritePathOptions {
   /** Seed authoritative base rows the log sits over (keyed by raw bookmark id). */
   base?: Readonly<Record<string, BaseRow<BookmarkValue>>>;
-  /** Durable intent-log persistence (the host supplies `createPgliteIntentPersistence`). */
-  persistence: IntentPersistence<BookmarkValue>;
+  /** The engine the host opened for this store. */
+  engine: BootCoordinatorOptions<BookmarkValue>['engine'];
   /** The HTTP transport to the app's bookmark API. */
   send: MutationSender;
+  /**
+   * Replace a store of another user: set only once that user chose it after `StoreOwnerError`
+   * (see {@link bootFailureNotice}). That user's data, unsent writes included, is deleted unsent.
+   */
+  takeOver?: true;
+  /** The signed-in user: the store belongs to the first user that boots it. */
+  userId: string;
   workspaceId: string;
 }
 
 /**
- * Assemble the optimistic write path for bookmarks: the generic HTTP submit port bound to this
- * app's `bookmarkAdapter`, driving the generic write-path coordinator over an injected persistence.
- * Every symbol here comes from the kernel's public `.` barrel: this is the create/edit/conflict
- * machine a second consumer gets without writing its own.
+ * Boot the optimistic write path for bookmarks: the app's schema (a stale one is discarded with its
+ * unsent writes kept), the generic HTTP submit port bound to this app's `bookmarkAdapter`, and the
+ * generic write-path coordinator over the rehydrated intent log. Every kernel symbol here comes from
+ * the public `.` barrel: this is the create/edit/conflict machine a second consumer gets without
+ * writing its own. Rejects with `StoreOwnerError` when the store belongs to another user; see
+ * {@link bootFailureNotice}.
  */
-export function assembleBookmarkWritePath(
+export function bootBookmarkWritePath(
   options: WritePathOptions
-): WritePathCoordinator<BookmarkValue> {
+): Promise<WritePathCoordinator<BookmarkValue>> {
   const workspaceId: WorkspaceId = asWorkspaceId(options.workspaceId);
   const submit = createHttpIntentSubmitPort<BookmarkValue>({
     mutation: bookmarkAdapter,
     send: options.send,
     workspaceId,
   });
-  return createWritePathCoordinator<BookmarkValue>({
-    persistence: options.persistence,
+  return bootCoordinator<BookmarkValue>({
+    engine: options.engine,
+    schema: REFERENCE_SCHEMA,
     submit,
-    initial: createLog<BookmarkValue>(options.base),
+    userId: options.userId,
     workspaceId,
+    ...(options.base === undefined ? {} : { base: options.base }),
+    ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
   });
+}
+
+/**
+ * What the app tells the user when its store cannot boot for them, or `undefined` when the failure
+ * is not one the user can act on. A store of another account may hold writes that account has not
+ * sent yet, so it is cleared only when the user says so: the app then boots again with `takeOver`.
+ */
+export function bootFailureNotice(error: unknown): string | undefined {
+  return error instanceof StoreOwnerError
+    ? 'This device holds data of another account, possibly changes it has not sent yet. Sign in ' +
+        'with that account, or clear its data from this device and continue.'
+    : undefined;
 }
