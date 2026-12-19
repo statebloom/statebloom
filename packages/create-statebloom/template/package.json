@@ -37,7 +37,7 @@
     "oxlint": "^1.57.0",
     "ts-lit-plugin": "^2.0.2",
     "typescript": "^6.0.3",
-    "vite": "^8.1.6",
+    "vite": "^8.3.7",
     "vitest": "^5.0.5"
   },
   "trustedDependencies": [

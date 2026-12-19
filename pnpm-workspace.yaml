@@ -23,8 +23,10 @@ overrides:
   brace-expansion: ^5.0.9
   # GHSA-3924-r96c-gp9w, fixed in 11.0.10.
   minimatch: ^11.0.10
-  # One Vite 8 across the workspace.
-  vite: ^8.0.16
+  # GHSA-p4f5-76q4-ffq7 (the development server permits remote code execution): vite 8.0.0 to 8.1.6,
+  # 8.2.0 to 8.2.4 and 8.3.0 to 8.3.6 are affected, fixed in 8.1.7, 8.2.5 and 8.3.7. One Vite 8 across
+  # the workspace.
+  vite: ^8.3.7
   # GHSA-82fw-gwwq-j7x9, GHSA-qxg6-89mg-rqv8 and GHSA-xp26-3454-mjgp; one Vitest 5 across the workspace.
   vitest: ^5.0.5
   # Security floor (no advisory recorded with it).
