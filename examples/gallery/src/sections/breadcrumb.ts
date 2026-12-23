@@ -1,4 +1,4 @@
-import { breadcrumb } from '@statebloom/ui/breadcrumb';
+import { breadcrumb, defineBreadcrumb } from '@statebloom/ui/breadcrumb';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -29,8 +29,9 @@ export const section: GallerySection = {
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous link.' },
     { keys: 'Enter', action: 'Follow the focused link.' },
   ],
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineBreadcrumb(); // registers <sb-breadcrumb>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Short trail</h3>
         ${breadcrumb({ items: SHORT, label: 'Project location' })}
@@ -43,5 +44,12 @@ export const section: GallerySection = {
         <h3 class="gallery-label">Single item</h3>
         ${breadcrumb({ items: [{ href: '#breadcrumb', label: 'Dashboard' }], label: 'Page location' })}
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <sb-breadcrumb
+          .configuration=${{ items: SHORT, label: 'Project location, element' }}
+        ></sb-breadcrumb>
+      </div>
+    </div>`;
+  },
 };

@@ -1,4 +1,4 @@
-import { badge, type BadgeTone } from '@statebloom/ui/badge';
+import { badge, type BadgeTone, defineBadge } from '@statebloom/ui/badge';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -16,8 +16,9 @@ export const section: GallerySection = {
   group: 'Data display',
   module: '@statebloom/ui/badge',
   summary: 'A short status label in five tones.',
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineBadge(); // registers <sb-badge>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Tones</h3>
         <div class="gallery-row">${TONES.map(([tone, label]) => badge({ tone }, label))}</div>
@@ -29,5 +30,13 @@ export const section: GallerySection = {
           ${badge({ ariaLabel: '12 failed jobs', tone: 'destructive' }, '12')}
         </div>
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <div class="gallery-row">
+          <sb-badge .configuration=${{ tone: 'success' }}>Active</sb-badge>
+          <sb-badge .configuration=${{ ariaLabel: '5 open reviews', tone: 'info' }}>5</sb-badge>
+        </div>
+      </div>
+    </div>`;
+  },
 };

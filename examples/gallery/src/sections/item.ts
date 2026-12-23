@@ -1,7 +1,7 @@
 import { badge } from '@statebloom/ui/badge';
 import { button } from '@statebloom/ui/button';
 import { defineAvatar, type AvatarConfiguration } from '@statebloom/ui/avatar';
-import { item } from '@statebloom/ui/item';
+import { defineItem, item } from '@statebloom/ui/item';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -13,6 +13,7 @@ export const section: GallerySection = {
   summary:
     'A list row with optional media, a title, a description and trailing actions; it stacks when its container is narrow.',
   render: () => {
+    defineItem(); // registers <sb-item>
     defineAvatar(); // registers <sb-avatar>, used as the media
     const avatar = (configuration: AvatarConfiguration) =>
       html`<sb-avatar .configuration=${configuration}></sb-avatar>`;
@@ -51,6 +52,17 @@ export const section: GallerySection = {
             </h4>`,
           })}
         </div>
+      </div>
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <sb-item
+          .configuration=${{
+            actions: button({ size: 'sm', variant: 'outline' }, 'Edit'),
+            description: 'Last updated yesterday.',
+            media: avatar({ initials: 'RT', size: 'sm' }),
+            title: 'Research team',
+          }}
+        ></sb-item>
       </div>
     </div>`;
   },
