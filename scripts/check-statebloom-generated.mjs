@@ -46,7 +46,7 @@ if (unknown.length > 0) {
 
 const generate = async () => {
   generateUiTokens({ root });
-  await generateElementManifests({ root });
+  generateElementManifests({ root });
   generateDocs({ root });
   generateIntro({ root });
   generateHowDoI({ root });
