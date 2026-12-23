@@ -61,10 +61,11 @@ describe('design-tokens', () => {
     'packages/ui/src/a.ts': "export const c = 'bg-success-soft z-overlay ms-2';\n",
   };
 
-  it('passes semantic utilities, comments that name a banned one, and the icon registry', () => {
+  it('passes semantic utilities, comments that name a banned one, tag names and the icon registry', () => {
     const root = fixture({
       ...ok,
-      'packages/view/src/b.ts': '// bg-red-500 and z-50 named in prose\nexport const d = 1;\n',
+      'packages/view/src/b.ts':
+        "// bg-red-500 and z-50 named in prose\nexport const CARD_DEFAULT_TAG = 'sb-card';\n",
       'packages/view/src/icon.ts': 'export const i = `<svg viewBox="0 0 24 24"></svg>`;\n',
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);

@@ -12,6 +12,7 @@
 //   design-token-palette-color      raw Tailwind palette colours (bg-red-50, bg-black/40); use a
 //                                   semantic token utility (the modal scrim is bg-overlay).
 //   design-token-class-const        BTN_*/CARD_*/BADGE_* class-string constants; use the shared primitives.
+//                                   <NAME>_DEFAULT_TAG is an element's tag, not a class string.
 //   design-token-inline-svg         inline <svg> markup; use the icon registry (icon('Name')). The registry
 //                                   (packages/view/src/icon.ts), the data-driven sparkline
 //                                   (packages/ui/src/sparkline.ts) and test files are exempt by role.
@@ -61,7 +62,8 @@ export const RULES = [
   },
   {
     id: 'design-token-class-const',
-    regex: /(?:^|[^A-Za-z0-9_])(?:export\s+)?const\s+(?:BTN|CARD|BADGE)_[A-Za-z0-9_]+\s*=/gm,
+    regex:
+      /(?:^|[^A-Za-z0-9_])(?:export\s+)?const\s+(?:BTN|CARD|BADGE)_(?!DEFAULT_TAG\b)[A-Za-z0-9_]+\s*=/gm,
     applies: () => true,
     detail:
       'BTN_*/CARD_*/BADGE_* class constant; an ad-hoc primitive substitute, use the shared primitives',

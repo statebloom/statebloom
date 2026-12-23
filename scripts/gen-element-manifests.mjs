@@ -29,8 +29,9 @@
 //   - `static observedAttributes` (a getter or a property whose value is an array of string
 //     literals): the attributes. A class that does not declare one inherits its same-file base's.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
-//     properties. A getter without a setter is `readonly`. A class that extends
-//     `FormAssociatedElement<Config, …>` without its own `configuration` gets one typed `Config`.
+//     properties. A getter without a setter is `readonly`. A class that extends one of the
+//     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
+//     its own `configuration` gets one typed `Config`.
 //   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
 //   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`.
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
@@ -79,6 +80,13 @@ const SUFFIX_NOTE =
   'The tag is configurable — pass a different value to the factory to override it.';
 const CONFIGURATION_NOTE =
   "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.";
+
+/** Base classes from other files whose first type argument types the `configuration` they declare. */
+const CONFIGURATION_BASES = new Set([
+  'ConfigurationElement',
+  'FormAssociatedElement',
+  'TemplateElement',
+]);
 
 /** Load the TypeScript 6 parser (see the header for why it is not the root `typescript`). */
 export async function loadTypeScript() {
@@ -477,6 +485,13 @@ function sizesOf(ts, interfaces, aliases, typeName) {
           : false;
     return collect(type) ? inline : [];
   }
+  // Not its own member: an `extends Base` or `extends Omit<Base, …>` clause may bring it.
+  for (const base of iface.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
+    const name = base.expression.getText();
+    const target = name === 'Omit' ? base.typeArguments?.[0]?.getText() : name;
+    const sizes = target === undefined ? [] : sizesOf(ts, interfaces, aliases, target);
+    if (sizes.length > 0) return sizes;
+  }
   return [];
 }
 
@@ -526,7 +541,8 @@ export function scanElements(ts, sources) {
       const root = chain.at(-1);
       const rootSuper = root === undefined ? undefined : superclassOf(ts, root);
       if (
-        rootSuper?.name === 'FormAssociatedElement' &&
+        rootSuper !== undefined &&
+        CONFIGURATION_BASES.has(rootSuper.name) &&
         !members.some((member) => member.name === 'configuration')
       ) {
         const config = rootSuper.type.typeArguments?.[0];
@@ -553,7 +569,8 @@ export function scanElements(ts, sources) {
         events: eventsOf(ts, chain),
         cssStates: statesOf(ts, chain),
         cssProperties: literals.cssProperties,
-        dataHooks: literals.dataHooks,
+        // A tag such as `sb-data-list` is no attribute name.
+        dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
         sizes: configType === undefined ? [] : sizesOf(ts, interfaces, aliases, configType),
       };
     });

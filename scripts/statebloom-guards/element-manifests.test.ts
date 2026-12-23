@@ -59,6 +59,9 @@ class BoxItemElement extends PartBase {
 
 class FieldElement extends FormAssociatedElement<BoxConfiguration, string, string> {}
 
+interface CrateConfiguration extends Omit<BoxConfiguration, 'label'> { readonly label?: Element }
+class CrateElement extends TemplateElement<CrateConfiguration> {}
+
 export function defineBox(prefix: string = getTagPrefix()): void {
   defineElement(\`\${prefix}-box\`, BoxElement);
   defineElement(\`\${prefix}-box-item\`, BoxItemElement);
@@ -66,6 +69,10 @@ export function defineBox(prefix: string = getTagPrefix()): void {
 
 export function defineField(tag: \`\${string}-\${string}\` = resolveTag('field')): void {
   defineElement(tag, FieldElement);
+}
+
+export function defineCrate(tag: \`\${string}-\${string}\` = resolveTag('crate')): void {
+  defineElement(tag, CrateElement);
 }
 `;
 
@@ -78,6 +85,7 @@ describe('scanElements', () => {
       'sb-box',
       'sb-box-item',
       'sb-field',
+      'sb-crate',
     ]);
   });
 
@@ -116,6 +124,13 @@ describe('scanElements', () => {
       type: { text: 'BoxConfiguration' },
     });
     expect(byTag['sb-field'].sizes).toEqual(['sm', 'lg']);
+  });
+
+  it('types the configuration of a template element, and follows `extends` to its sizes', () => {
+    expect(byTag['sb-crate'].members).toMatchObject([
+      { name: 'configuration', type: { text: 'CrateConfiguration' } },
+    ]);
+    expect(byTag['sb-crate'].sizes).toEqual(['sm', 'lg']);
   });
 
   it('fails on a tag it cannot evaluate instead of dropping the element', () => {
