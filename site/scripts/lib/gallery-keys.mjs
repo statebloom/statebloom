@@ -7,7 +7,7 @@
 //
 // The section files import the primitives, which need a DOM, so they cannot be run here. They are
 // read as text instead, with a small scanner and no dependency (the CI jobs that run this module's
-// test install no `site/` packages, and the root workspace's TypeScript 7 has no parser API). Only
+// test install no `site/` packages). Only
 // the top level of the `section` object literal is read, and only plain string literals are
 // accepted for `id`, `title`, `group`, `module` and the `keys` rows; a template with substitutions,
 // a spread or a variable throws, naming the file. That restriction is stated on
