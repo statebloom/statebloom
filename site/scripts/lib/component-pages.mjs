@@ -44,22 +44,50 @@ export const COMPONENT_MAP = {
     elements: ['sb-avatar'],
     exports: { '@statebloom/ui/avatar': ['defineAvatar', 'AvatarConfiguration'] },
   },
-  badge: { exports: { '@statebloom/ui/badge': ['badge', 'badgeClass', 'BadgeOptions'] } },
+  badge: {
+    elements: ['sb-badge'],
+    exports: { '@statebloom/ui/badge': ['badge', 'badgeClass', 'defineBadge', 'BadgeOptions'] },
+  },
   breadcrumb: {
+    elements: ['sb-breadcrumb'],
     exports: {
-      '@statebloom/ui/breadcrumb': ['breadcrumb', 'breadcrumbClass', 'BreadcrumbItem', 'BreadcrumbOptions'],
+      '@statebloom/ui/breadcrumb': [
+        'breadcrumb',
+        'breadcrumbClass',
+        'defineBreadcrumb',
+        'BreadcrumbItem',
+        'BreadcrumbOptions',
+      ],
     },
   },
-  button: { exports: { '@statebloom/ui/button': ['button', 'buttonClass', 'ButtonOptions'] } },
-  card: { exports: { '@statebloom/ui/card': ['card', 'cardClass', 'CardOptions'] } },
+  button: {
+    elements: ['sb-button'],
+    exports: {
+      '@statebloom/ui/button': [
+        'button',
+        'buttonClass',
+        'defineButton',
+        'ButtonOptions',
+        'ButtonConfiguration',
+      ],
+    },
+  },
+  card: {
+    elements: ['sb-card'],
+    exports: { '@statebloom/ui/card': ['card', 'cardClass', 'defineCard', 'CardOptions'] },
+  },
   'checkbox-group': {
+    elements: ['sb-checkbox-group'],
     exports: {
       '@statebloom/ui/checkbox-group': [
         'checkboxGroup',
         'checkboxGroupSummaryState',
+        'defineCheckboxGroup',
         'CheckboxGroupItem',
         'CheckboxGroupOptions',
         'CheckboxGroupHandle',
+        'CheckboxGroupConfiguration',
+        'CheckboxGroupItemsChangeDetail',
       ],
     },
     related: ['checkbox'],
@@ -107,8 +135,16 @@ export const COMPONENT_MAP = {
     related: ['menu', 'menubar'],
   },
   'data-list': {
+    elements: ['sb-data-list'],
     exports: {
-      '@statebloom/ui/data-list': ['dataList', 'dataListClass', 'DataListItem', 'DataListOptions'],
+      '@statebloom/ui/data-list': [
+        'dataList',
+        'dataListClass',
+        'defineDataList',
+        'DataListItem',
+        'DataListOptions',
+        'DataListConfiguration',
+      ],
     },
   },
   'date-picker': {
@@ -157,18 +193,29 @@ export const COMPONENT_MAP = {
     related: ['dialog'],
   },
   'empty-state': {
+    elements: ['sb-empty-state'],
     exports: {
-      '@statebloom/ui/emptyState': ['emptyState', 'emptyStateClass', 'EmptyStateOptions'],
+      '@statebloom/ui/emptyState': [
+        'emptyState',
+        'emptyStateClass',
+        'defineEmptyState',
+        'EmptyStateOptions',
+        'EmptyStateConfiguration',
+      ],
     },
     related: ['error-state'],
   },
   'error-state': {
+    elements: ['sb-error-state'],
     exports: {
       '@statebloom/ui/errorState': [
         'errorState',
         'errorStateClass',
+        'defineErrorState',
         'ErrorStateAction',
         'ErrorStateOptions',
+        'ErrorStateConfiguration',
+        'ErrorStateActionDetail',
       ],
     },
     related: ['empty-state'],
@@ -182,7 +229,12 @@ export const COMPONENT_MAP = {
     exports: { '@statebloom/ui/input': ['defineInput', 'InputConfiguration'] },
     related: ['textarea', 'declarative-form'],
   },
-  item: { exports: { '@statebloom/ui/item': ['item', 'itemClass', 'ItemOptions'] } },
+  item: {
+    elements: ['sb-item'],
+    exports: {
+      '@statebloom/ui/item': ['item', 'itemClass', 'defineItem', 'ItemOptions', 'ItemConfiguration'],
+    },
+  },
   menu: {
     elements: ['sb-menu'],
     exports: {
@@ -216,8 +268,15 @@ export const COMPONENT_MAP = {
   },
   'nested-layers': { height: 480, related: ['dialog', 'menu', 'select'] },
   pagination: {
+    elements: ['sb-pagination'],
     exports: {
-      '@statebloom/ui/pagination': ['pagination', 'paginationRange', 'PaginationOptions'],
+      '@statebloom/ui/pagination': [
+        'pagination',
+        'paginationRange',
+        'definePagination',
+        'PaginationOptions',
+        'PaginationPageChangeDetail',
+      ],
     },
   },
   popover: {
@@ -230,7 +289,10 @@ export const COMPONENT_MAP = {
     related: ['tooltip'],
   },
   progress: {
-    exports: { '@statebloom/ui/progress': ['progress', 'progressClass', 'ProgressOptions'] },
+    elements: ['sb-progress'],
+    exports: {
+      '@statebloom/ui/progress': ['progress', 'progressClass', 'defineProgress', 'ProgressOptions'],
+    },
   },
   'radio-card': {
     elements: ['sb-radio-group', 'sb-radio'],
@@ -246,11 +308,13 @@ export const COMPONENT_MAP = {
     related: ['segmented-control'],
   },
   'reject-notice': {
+    elements: ['sb-reject-notice'],
     exports: {
       '@statebloom/ui/reject-notice': [
         'rejectNotice',
         'rejectNoticeClass',
         'rejectNoticeItemClass',
+        'defineRejectNotice',
         'RejectNoticeReject',
         'RejectNoticeStore',
         'RejectNoticeMessages',
@@ -301,7 +365,10 @@ export const COMPONENT_MAP = {
     related: ['combobox'],
   },
   skeleton: {
-    exports: { '@statebloom/ui/skeleton': ['skeleton', 'skeletonClass', 'SkeletonOptions'] },
+    elements: ['sb-skeleton'],
+    exports: {
+      '@statebloom/ui/skeleton': ['skeleton', 'skeletonClass', 'defineSkeleton', 'SkeletonOptions'],
+    },
   },
   slider: {
     elements: ['sb-slider'],
@@ -314,9 +381,22 @@ export const COMPONENT_MAP = {
       ],
     },
   },
-  sparkline: { exports: { '@statebloom/ui/sparkline': ['sparkline'] } },
+  sparkline: {
+    elements: ['sb-sparkline'],
+    exports: {
+      '@statebloom/ui/sparkline': [
+        'sparkline',
+        'defineSparkline',
+        'SparklineOptions',
+        'SparklineConfiguration',
+      ],
+    },
+  },
   spinner: {
-    exports: { '@statebloom/ui/spinner': ['spinner', 'spinnerClass', 'SpinnerOptions'] },
+    elements: ['sb-spinner'],
+    exports: {
+      '@statebloom/ui/spinner': ['spinner', 'spinnerClass', 'defineSpinner', 'SpinnerOptions'],
+    },
   },
   switch: {
     elements: ['sb-switch'],
@@ -324,12 +404,14 @@ export const COMPONENT_MAP = {
     related: ['checkbox'],
   },
   'sync-status': {
+    elements: ['sb-sync-status'],
     exports: {
       '@statebloom/ui/sync-status': [
         'syncStatus',
         'syncStatusClass',
         'syncStatusPhase',
         'syncStatusState',
+        'defineSyncStatus',
         'SyncStatusState',
         'SyncStatusMessages',
         'SyncStatusOptions',

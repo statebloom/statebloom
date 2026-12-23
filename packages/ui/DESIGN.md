@@ -92,7 +92,8 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
-between hosts without rework. Only stateful controls such as `input.ts` are elements. It belongs to
+between hosts without rework. `<sb-button>` wraps it for hosts that do not render lit templates (see
+"configuration-element.ts"). It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
 domain concept.
 
@@ -170,7 +171,9 @@ tag, so the group takes `tag` rather than hardcoding `CHECKBOX_DEFAULT_TAG`. Tha
 value, and a lit-html template's element tags are static parts of the literal, so `<${tag}>` cannot
 be written in `html`. That is why the group is an imperative handle built with
 `document.createElement(tag)`, like `dialog()`, while `card()` and `dataList()`, which compose only
-native elements, are template functions.
+native elements, are template functions. `<sb-checkbox-group>` drives the same group through
+`configure()`, which also changes the options and the set of items; the handle keeps its narrower
+`update()`.
 
 Form participation is described in the README's
 [`checkboxGroup`: form participation](./README.md#checkboxgroup-form-participation) section.
@@ -210,6 +213,42 @@ as the gallery's radio-group and toggle-group cards do. Disabled card text uses
 `data-[disabled]:text-text-muted` because opacity on a container fades its text below readable
 contrast; the button keeps `disabled:opacity-50`, which fades only the control. The card sets no
 height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the caller gives it.
+
+## configuration-element.ts
+
+The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
+them, so each also has an element, built on one of the two base classes in this file. The element
+calls the template function and adds no markup of its own, so the two forms cannot drift.
+
+`<sb-card>` and `<sb-badge>` hold arbitrary content. A framework adds, removes and changes children on
+every render, while `defineView`'s projection reads them once (ADR-0017), so these two style their own
+tag and render nothing. For the other elements the content sits in named regions inside markup the
+element renders. Two writers in one parent would break the one-writer rule, so the host passes that
+content through `configuration`. Text covers most of it, and a DOM element covers the rest: the
+element places the node, and the host stays the only writer of what is inside it.
+
+A rendering element's tag is `display: contents`. Several templates size their root in percentages
+(`w-full`) or are flex and grid items, and an extra box between them and the page's layout would change
+both. Because the tag has no box and no role, there is one node with the role and the name, the one the
+template renders.
+
+The `display` comes from a class and not from an inline style: Vue's `v-show` and a framework's `style`
+binding write `style.display` themselves. An author class overrides the browser's `[hidden]` rule, and
+`styles.css` ships no reset to restore it, so the element leaves its display class out while the tag is
+`hidden`.
+
+The host may write the tag's `class` attribute, and a framework that changes it rewrites it whole. The
+element therefore observes the attribute and adds its own names again. It records which names it added,
+so an update never removes one that the host had put there.
+
+Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
+event listener. Notifications (`onPageChange`, `onActivate`, a group's `onChange`) are paired with a
+`CustomEvent`. The handlers of `button()`'s `on` and a crumb's `onClick` receive the native event,
+which already bubbles through the tag, so a second event would only repeat it. `rejectNotice()`'s
+`reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
+
+An element renders only while it is connected. A state announced by a render that happens outside the
+document would otherwise be spoken before it can be seen, and then not again.
 
 ## data-list.ts
 

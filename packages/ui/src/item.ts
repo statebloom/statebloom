@@ -18,8 +18,20 @@
 //   - No `h-*` on a text-bearing node (SC 1.4.12).
 //   - No arbitrary `data-*` passthrough: only `class` and `testId`. A caller needing more wraps
 //     `item()` in a plain div.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import {
+  contentOption,
+  contentTemplate,
+  type ElementContent,
+  TemplateElement,
+} from './configuration-element.js';
 
 /** Options for `item()`. */
 export interface ItemOptions {
@@ -102,4 +114,54 @@ export function item(options: ItemOptions): TemplateResult {
       ${actions ? html`<div class=${itemActionsClass}>${actions}</div>` : nothing}
     </div>
   </div>`;
+}
+
+/** Configuration for `<sb-item>`: the options of {@link item}, whose regions can also be DOM
+ * elements. */
+export interface ItemConfiguration extends Omit<
+  ItemOptions,
+  'actions' | 'description' | 'media' | 'title'
+> {
+  /** Trailing content, e.g. an edit button. */
+  readonly actions?: ElementContent;
+  /** Secondary content under the title; a string renders as a muted paragraph. */
+  readonly description?: ElementContent;
+  /** A leading icon or avatar, shown in a muted box. */
+  readonly media?: ElementContent;
+  /** The row's primary line; a string renders as a non-heading title line. Pass a heading element
+   * when the page outline needs one. */
+  readonly title: ElementContent;
+}
+
+/** `<sb-item>`: {@link item} as an element. */
+export class ItemElement extends TemplateElement<ItemConfiguration> {
+  protected template(configuration: ItemConfiguration): TemplateResult {
+    const { actions, description, media, title, ...options } = configuration;
+    return item({
+      ...options,
+      ...(actions ? { actions: contentTemplate(actions) } : {}),
+      ...(description ? { description: contentOption(description) } : {}),
+      ...(media ? { media: contentTemplate(media) } : {}),
+      title: contentOption(title),
+    });
+  }
+}
+
+/** StateBloom's default tag for the item (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineItem} to register under another. */
+export const ITEM_DEFAULT_TAG = 'sb-item';
+
+/**
+ * Register {@link ItemElement} under `tag` (default {@link ITEM_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineItem(tag: `${string}-${string}` = resolveTag('item')): void {
+  defineElement(tag, ItemElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-item': ItemElement;
+  }
 }

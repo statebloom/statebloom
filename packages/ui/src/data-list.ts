@@ -9,8 +9,15 @@
 //     threshold `pagination.ts` uses. A container query, never a viewport breakpoint.
 //   - No tone axis, no `aria-live`, no interactive controls of its own.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). The UA margins of `<dl>`/`<dd>` are reset to `m-0`.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { contentOption, type ElementContent, TemplateElement } from './configuration-element.js';
 
 /** One term/value pair in a `dataList()`. */
 export interface DataListItem {
@@ -88,4 +95,48 @@ export function dataList(options: DataListOptions): TemplateResult {
       )}
     </dl>
   </div>`;
+}
+
+/** One term and its values in `<sb-data-list>`: {@link DataListItem} whose values can also be DOM
+ * elements. */
+export interface DataListElementItem extends Omit<DataListItem, 'values'> {
+  readonly values: readonly ElementContent[];
+}
+
+/** Configuration for `<sb-data-list>`. */
+export interface DataListConfiguration extends Omit<DataListOptions, 'items'> {
+  /** The ordered term/value pairs. An empty array renders a valid, empty `<dl>`. */
+  readonly items: readonly DataListElementItem[];
+}
+
+/** `<sb-data-list>`: {@link dataList} as an element. */
+export class DataListElement extends TemplateElement<DataListConfiguration> {
+  protected template(configuration: DataListConfiguration): TemplateResult {
+    return dataList({
+      ...configuration,
+      items: configuration.items.map(({ term, values }) => ({
+        term,
+        values: values.map(contentOption),
+      })),
+    });
+  }
+}
+
+/** StateBloom's default tag for the data list (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineDataList} to register under another. */
+export const DATA_LIST_DEFAULT_TAG = 'sb-data-list';
+
+/**
+ * Register {@link DataListElement} under `tag` (default {@link DATA_LIST_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineDataList(tag: `${string}-${string}` = resolveTag('data-list')): void {
+  defineElement(tag, DataListElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-data-list': DataListElement;
+  }
 }
