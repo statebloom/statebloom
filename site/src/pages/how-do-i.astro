@@ -8,7 +8,7 @@ import { exampleLink, exportCell, HOW_DO_I } from '../../scripts/lib/how-do-i.mj
 // build when a row links a page, anchor or file that does not exist.
 
 // A row's text has `code` spans in backticks; escape the rest.
-const inline = (text) =>
+const inline = (text: string) =>
   text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

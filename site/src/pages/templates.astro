@@ -5,8 +5,6 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // calls, lists with .map() and keyedRepeat, and classes with cx. Every sample is a docgen-example
 // region of examples/devtools-demo/src/docs/templates.ts (site/scripts/lib/doc-examples.mjs), read
 // at build time; templates.test.ts beside it checks what this page says each one does.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import samplesSource from '../../../examples/devtools-demo/src/docs/templates.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';

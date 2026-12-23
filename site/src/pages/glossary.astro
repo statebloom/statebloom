@@ -7,7 +7,7 @@ import { GLOSSARY, seeHref } from '../../scripts/lib/glossary.mjs';
 // fails the build, naming the entry, when an entry links a page or anchor that does not exist.
 
 // An entry's text has `code` spans in backticks; escape the rest.
-const inline = (text) =>
+const inline = (text: string) =>
   text
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

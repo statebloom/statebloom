@@ -11,8 +11,6 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // examples/devtools-demo/src/hello-counter.ts, at build time (a raw text import). Only that file's
 // `docgen-example` region is printed (`counterSample`, from site/scripts/lib/intro.mjs, which reads
 // it through doc-examples.mjs), never the maintainer comments around it.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import helloViewSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 // The opener's first sentence is the one-sentence definition of StateBloom, from
 // site/scripts/lib/intro.mjs.

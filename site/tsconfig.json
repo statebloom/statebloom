@@ -1,0 +1,11 @@
+{
+  // Read by `npm run check:types` and by editors; `astro build` does not type-check. The content
+  // mapper turns each .astro file into TypeScript for `tsc`, which runs it as a child process only
+  // when given `--runExternalCode`. That flag belongs to this project's script alone.
+  "extends": "astro/tsconfigs/strict",
+  "compilerOptions": {
+    "types": ["astro/client"]
+  },
+  "include": ["src"],
+  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }]
+}

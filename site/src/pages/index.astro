@@ -14,12 +14,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // README (`pnpm check:generated` fails when it drifts). The SB201 output is captured by
 // packages/view/src/sb201-exchange.node.test.ts, which fails when the emitted text changes. The host
 // list comes from examples/framework-interop-conformance.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
 import sb201Thrown from '../../../packages/view/src/__fixtures__/sb201-thrown.txt?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
 import sb201Help from '../../../packages/view/src/__fixtures__/sb201-help.txt?raw';
 import sizeBudget from '../../../packages/view/size-budget.json';
 import {

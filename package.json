@@ -30,6 +30,7 @@
     "check:baseline-expiries": "node scripts/statebloom-guards/baseline-expiries.mjs",
     "check:audit": "node scripts/statebloom-guards/dependency-audit.mjs --project workspace",
     "check:audit:site": "node scripts/statebloom-guards/dependency-audit.mjs --project site",
+    "check:types:site": "npm --prefix site run check:types",
     "check:design-tokens": "node scripts/statebloom-guards/design-tokens.mjs",
     "check:doc-examples": "node scripts/check-doc-examples.mjs",
     "check:element-registration": "node scripts/statebloom-guards/element-registration.mjs",

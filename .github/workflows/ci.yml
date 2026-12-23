@@ -188,6 +188,7 @@ jobs:
     # scrolls sideways at 320px or has an axe target-size or scrollable-region-focusable violation.
     # `test:site` runs the site tests that need site/node_modules, which `build:site` installs (the
     # guards job installs only the root workspace, so `test:guards` leaves them out).
+    # `check:types:site` type-checks the .astro files with `tsc` and Astro's content mapper.
     # `check:audit:site` runs `npm audit` on site/package-lock.json with the same severity and
     # exceptions as the guards job's `check:audit`.
     name: Docs site builds with its agent-readiness files
@@ -215,6 +216,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - run: pnpm run test:site
+      - run: pnpm run check:types:site
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
