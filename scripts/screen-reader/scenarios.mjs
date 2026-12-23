@@ -1,0 +1,1100 @@
+// What a screen reader user does in each gallery section, and what the reader must tell them. Each
+// step runs its actions in order; the expectation applies to what is heard after the last one (`at`
+// names another by index). Steps of one section run in order on one page, unless `fresh` reloads it.
+//
+// Actions: `focus(target)` puts keyboard focus on a control, `press(key)` and `type(text)` send real
+// keys through the screen reader driver, `tour()` presses Tab from the start of the demo to its end,
+// `read()` moves the reader's own cursor through the demo, `click(target)` makes a click whose way does
+// not matter. A target is `css` or `css|accessible name`.
+//
+// Expectations: `hear` (every token), `never`, `once` (one phrase holds it), `stops` (per Tab stop:
+// its name, then tokens), `lines` (somewhere while reading: every token of the row), `dom` (an
+// expression that must hold in the page, so a key that never arrived is told from a silent one).
+import { say } from './vocabulary.mjs';
+
+/** The checks a section can have, each one entry per screen reader and browser in its record. */
+export const CHECKS = {
+  'sr-reading': {
+    absent: 'Nothing in the demo is read with the reading cursor alone.',
+    title:
+      'Reading the demo with the screen reader cursor gives its text, headings and alternatives',
+  },
+  'sr-operation': {
+    absent: 'The demo has no control to operate.',
+    title:
+      'Controls are announced by name, role, state and value, at focus and as keys change them',
+  },
+  'sr-overlay': {
+    absent: 'The demo opens no overlay.',
+    title: 'Overlays announce themselves when they open, and closing returns to the control',
+  },
+  'sr-announcements': {
+    absent: 'The component announces nothing away from the focus.',
+    title: 'Status messages are heard without moving focus',
+  },
+};
+
+const focus = (target) => ['focus', target];
+const press = (key, options) => (options ? ['press', key, options] : ['press', key]);
+const type = (text, options) => (options ? ['type', text, options] : ['type', text]);
+const click = (target, options) => (options ? ['click', target, options] : ['click', target]);
+const tour = (stops) => (stops ? ['tour', stops] : ['tour']);
+const read = (moves) => (moves ? ['read', moves] : ['read']);
+
+const step = (check) => (title, actions, expected) => ({ actions, check, title, ...expected });
+const reading = step('sr-reading');
+const operation = step('sr-operation');
+const overlay = step('sr-overlay');
+const announcement = step('sr-announcements');
+
+/** Live regions are written after a delay and wait for the current phrase to end. */
+const LIVE = { wait: 5000 };
+const h3 = say.heading(3);
+const h4 = say.heading(4);
+
+const activeIs = (name) => `window.__sr.active()?.name.includes(${JSON.stringify(name)})`;
+
+export const SCENARIOS = {
+  accordion: [
+    reading('headings hold the section buttons', [read()], {
+      lines: [
+        ['Single, collapsible', h3],
+        ['Shipping', h4],
+        ['Shipping', say.button],
+      ],
+    }),
+    operation('Tab reaches every section button with its state', [tour()], {
+      stops: [['Shipping', say.button, say.expanded]],
+    }),
+    operation(
+      'Enter opens a collapsed section',
+      [focus('sb-accordion[collapsible] sb-accordion-trigger|Returns'), press('Enter')],
+      { dom: `window.__sr.active()?.states['aria-expanded'] === 'true'`, hear: [say.expanded] }
+    ),
+    operation('Space closes it again', [press('Space')], {
+      dom: `window.__sr.active()?.states['aria-expanded'] === 'false'`,
+      hear: [say.collapsed],
+    }),
+    operation(
+      'Arrow Down moves to the next section',
+      [focus('sb-accordion[collapsible] sb-accordion-trigger|Shipping'), press('ArrowDown')],
+      { dom: activeIs('Returns'), hear: ['Returns', say.button], only: 'voiceover' }
+    ),
+    operation('End moves to the last section', [press('End')], {
+      dom: activeIs('Payment'),
+      hear: ['Payment', say.button],
+      only: 'voiceover',
+    }),
+    reading(
+      'a revealed panel can be read and a collapsed one is not',
+      [click('sb-accordion[collapsible] sb-accordion-trigger|Payment'), read(70)],
+      { lines: [['Invoices are sent by email']], fresh: true }
+    ),
+  ],
+  avatar: [
+    reading('images and fallbacks are read by their alternative', [read()], {
+      lines: [
+        ['Image', h3],
+        ['Small avatar, a generic silhouette', say.graphic],
+        ['Large avatar of Daniel Reyes', say.graphic],
+        ['Medium avatar of a guest', say.graphic],
+        ['Priya Nair'],
+      ],
+    }),
+  ],
+  badge: [
+    reading('badges are read as text, and by their name where they have one', [read()], {
+      lines: [['Tones', h3], ['Expiring'], ['3 unread messages'], ['12 failed jobs']],
+    }),
+  ],
+  breadcrumb: [
+    reading('the trail is a named list of links that ends in the current page', [read()], {
+      lines: [
+        ['Projects', say.link],
+        ['Quarterly report', say.currentPage],
+      ],
+    }),
+    operation('Tab reaches each ancestor link', [tour(12)], {
+      stops: [
+        ['Home', say.link],
+        ['Projects', say.link],
+        ['Calibration schedules', say.link],
+      ],
+    }),
+  ],
+  button: [
+    reading('disabled and busy buttons are read as buttons with their state', [read()], {
+      lines: [
+        ['States', h3],
+        ['Disabled outline', say.button, say.disabled],
+        ['Add item', say.button],
+      ],
+    }),
+    operation('Tab reaches each enabled button by name', [tour()], {
+      stops: [
+        ['Primary', say.button],
+        ['Export', say.button],
+        ['Add item', say.button],
+      ],
+    }),
+  ],
+  card: [
+    reading('card content is read in order', [read()], {
+      lines: [['Tones', h3], ['Warning'], ['Last synced 4 minutes ago'], ['Large padding']],
+    }),
+  ],
+  'checkbox-group': [
+    operation('Tab reads the group, the mixed summary box and each choice', [tour()], {
+      stops: [
+        ['Select all', say.checkbox, say.mixed],
+        ['Email', say.checkbox, say.checked],
+        ['Text message', say.checkbox, say.unchecked],
+        ['All teams', say.checkbox, say.mixed],
+      ],
+    }),
+    operation('the group is named on entry', [focus('input|Email')], { hear: ['Notify me by'] }),
+    operation('Space checks a choice', [focus('input|Text message'), press('Space')], {
+      dom: 'document.activeElement.checked === true',
+      hear: [say.checked],
+    }),
+    operation(
+      'Space on the summary box checks every choice',
+      [focus('input|Select all'), press('Space')],
+      {
+        dom: 'document.activeElement.checked === true && !document.activeElement.indeterminate',
+        hear: [say.checked],
+      }
+    ),
+    reading('a disabled choice is read as unavailable', [read()], {
+      lines: [['Postal mail (not available)', say.checkbox, say.disabled]],
+    }),
+  ],
+  checkbox: [
+    operation('Tab reads each checkbox with its state', [tour()], {
+      stops: [
+        ['Unchecked', say.checkbox, say.unchecked],
+        ['Indeterminate', say.checkbox, say.mixed],
+        ['Select row 3', say.checkbox, say.unchecked],
+        ['Email me product updates', say.checkbox, say.checked],
+      ],
+    }),
+    operation('Space checks the box', [focus('input|Unchecked'), press('Space')], {
+      dom: 'document.activeElement.checked === true',
+      hear: [say.checked],
+    }),
+    operation('Space clears it again', [press('Space')], {
+      dom: 'document.activeElement.checked === false',
+      hear: [say.unchecked],
+    }),
+    operation('Space on a mixed box checks it', [focus('input|Indeterminate'), press('Space')], {
+      dom: 'document.activeElement.checked === true',
+      hear: [say.checked],
+    }),
+    reading('a disabled checkbox is read as unavailable', [read()], {
+      lines: [['Disabled, checked', say.checkbox, say.checked, say.disabled]],
+    }),
+  ],
+  combobox: [
+    operation('focus reads the label, role and value', [focus('input|City')], {
+      hear: ['City', say.combobox, 'Berlin'],
+    }),
+    overlay('Arrow Down opens the list on an option', [press('ArrowDown')], {
+      dom: `document.activeElement.getAttribute('aria-expanded') === 'true'`,
+      hear: ['Amsterdam'],
+    }),
+    overlay('Arrow Down moves to the next option', [press('ArrowDown')], { hear: ['Athens'] }),
+    overlay('Escape closes the list and focus stays in the field', [press('Escape')], {
+      dom: `document.activeElement.getAttribute('aria-expanded') !== 'true' && document.activeElement.getAttribute('role') === 'combobox'`,
+    }),
+    announcement(
+      'typing a filter announces the number of matches',
+      [focus('input|City'), press(selectAll()), type('b'), type('e', LIVE)],
+      { hear: ['1'], fresh: true }
+    ),
+    overlay('Enter chooses the active option', [press('ArrowDown'), press('Enter')], {
+      dom: `document.activeElement.value === 'Berlin'`,
+    }),
+    announcement(
+      'no match is announced',
+      [focus('input|City'), press(selectAll()), type('zz', LIVE)],
+      { hear: ['No city matches'], fresh: true }
+    ),
+    reading('a disabled field is read as unavailable', [read()], {
+      lines: [['Office city', say.combobox, say.disabled]],
+      fresh: true,
+    }),
+  ],
+  command: [
+    operation('focus reads the field as a combobox', [focus('input[role=combobox]|Commands')], {
+      hear: ['Commands', say.combobox],
+    }),
+    operation('Arrow Down reads the next command', [press('ArrowDown')], {
+      hear: ['Open recent'],
+    }),
+    announcement('filtering announces the number of results', [type('proj', LIVE)], {
+      hear: ['1'],
+    }),
+    operation('Enter runs the active command', [press('Enter')], {
+      dom: `document.querySelector('.gallery-demo').textContent.includes('Last command: New project')`,
+    }),
+    announcement(
+      'no result is announced',
+      [focus('input[role=combobox]|Commands'), type('zzz', LIVE)],
+      { hear: ['No matching commands'], fresh: true }
+    ),
+    operation(
+      'a field without results is not announced as expanded',
+      [focus('input[role=combobox]|Saved commands')],
+      { hear: ['Saved commands', say.combobox], never: [say.expanded] }
+    ),
+    overlay(
+      'the palette dialog is announced and takes focus',
+      [focus('button|Open command palette'), press('Enter')],
+      {
+        dom: `document.activeElement.closest('dialog') !== null`,
+        hear: ['Command palette', say.dialog],
+      }
+    ),
+    overlay('Escape returns to the button', [press('Escape')], {
+      dom: activeIs('Open command palette'),
+      hear: ['Open command palette', say.button],
+    }),
+  ],
+  'context-menu': [
+    operation(
+      'a plain area is announced as a menu button',
+      [focus('[data-context-menu-trigger]|Quarterly report.pdf')],
+      {
+        hear: ['Quarterly report pdf', say.button],
+      }
+    ),
+    overlay('Enter opens the menu on its first item', [press('Enter')], {
+      dom: activeIs('Open'),
+      hear: ['Open'],
+    }),
+    overlay('Arrow Down reads the next item', [press('ArrowDown')], { hear: ['Rename'] }),
+    overlay('a letter moves to the item that starts with it', [press('s')], {
+      dom: activeIs('Share'),
+      hear: ['Share', say.hasMenu],
+    }),
+    overlay('Arrow Right opens the submenu', [press('ArrowRight')], {
+      dom: activeIs('Copy link'),
+      hear: ['Copy link'],
+    }),
+    overlay('Arrow Left returns to its item', [press('ArrowLeft')], {
+      dom: activeIs('Share'),
+      hear: ['Share'],
+    }),
+    overlay('End reads the disabled item as unavailable', [press('End')], {
+      hear: ['Delete (read-only file)', say.disabled],
+    }),
+    overlay('Escape returns to the area', [press('Escape')], {
+      dom: activeIs('Quarterly report.pdf'),
+      hear: ['Quarterly report pdf', say.button],
+    }),
+    overlay('Shift+F10 opens the menu', [press('Shift+F10')], {
+      dom: activeIs('Open'),
+      hear: ['Open'],
+    }),
+    operation(
+      'an area with controls is a group, and its button names the menu',
+      [press('Escape'), focus('button|Actions')],
+      { hear: ['Actions', say.button, say.menu], fresh: true }
+    ),
+    operation(
+      'a card with a link keeps its role and the link can be reached',
+      [focus('a|Open the budget')],
+      { hear: ['Open the budget', say.link], page: '/fixture.html?case=context-menu' }
+    ),
+    reading('a table row that has a menu is still a row of its table', [read(30)], {
+      lines: [
+        ['Notes txt', 'Name'],
+        ['4 KB', 'Size'],
+      ],
+      page: '/fixture.html?case=context-menu',
+    }),
+  ],
+  'data-list': [
+    reading('each term is read with its values', [read()], {
+      lines: [
+        ['Name', 'Maya Okafor'],
+        ['Phone', '555-0100'],
+      ],
+    }),
+  ],
+  'date-picker': [
+    operation('the trigger reads its label', [focus('[data-dp-trigger]|Start date')], {
+      hear: ['Start date', say.button],
+    }),
+    overlay('Enter opens a named dialog on a day', [press('Enter')], {
+      dom: `document.activeElement.getAttribute('role') === 'gridcell'`,
+      hear: [say.dialog, say.currentDate],
+    }),
+    overlay('Arrow Right reads the next day in full', [press('ArrowRight')], {
+      hear: ['202'],
+    }),
+    overlay('Page Down moves one month', [press('PageDown')], {
+      dom: `document.activeElement.getAttribute('role') === 'gridcell'`,
+      hear: ['202'],
+    }),
+    overlay('Enter chooses the day and returns to the trigger with the value', [press('Enter')], {
+      dom: activeIs('Start date'),
+      hear: ['Start date', '202'],
+    }),
+    overlay('opening again starts on the selected day', [press('Enter')], {
+      hear: [say.selected, '202'],
+    }),
+    overlay('Escape closes and returns to the trigger', [press('Escape')], {
+      dom: activeIs('Start date'),
+      hear: ['Start date', say.button],
+    }),
+    announcement(
+      'choosing a range announces it',
+      [
+        focus('[data-dp-trigger]|Report period'),
+        press('Enter'),
+        press('Enter'),
+        press('ArrowRight'),
+        press('ArrowRight'),
+        press('Enter', LIVE),
+      ],
+      { hear: ['Selected range', 'to'], fresh: true }
+    ),
+    overlay(
+      'the days between the ends of a range read as selected',
+      [press('Enter'), press('ArrowRight')],
+      { hear: [say.selected] }
+    ),
+    operation(
+      'an invalid typed date is announced with its error',
+      [focus('input|Due date'), type('2031-02-30'), press('Enter', LIVE)],
+      {
+        dom: `document.activeElement.getAttribute('aria-invalid') === 'true'`,
+        hear: ['date'],
+        fresh: true,
+      }
+    ),
+    overlay(
+      'a day outside the allowed dates reads as unavailable',
+      [
+        focus('[data-dp-trigger]|Delivery date'),
+        press('Enter'),
+        press('PageDown'),
+        press('ArrowDown'),
+        press('ArrowDown'),
+      ],
+      { hear: [say.disabled], fresh: true }
+    ),
+  ],
+  'declarative-form': [
+    operation('Tab reads each field by its label', [tour()], {
+      stops: [
+        ['Full name', say.edit],
+        ['Email', say.edit],
+        ['Topic', say.combobox],
+        ['Message', say.edit],
+        ['Send message', say.button],
+      ],
+    }),
+    announcement(
+      'submitting an empty form moves to or announces the errors',
+      [focus('button|Send message'), press('Enter', LIVE)],
+      { hear: ['Enter your name'] }
+    ),
+    operation('an invalid field reads its label, state and error', [focus('input|Email')], {
+      hear: ['Email', say.invalid, 'Enter an email address'],
+    }),
+    operation('each other invalid field reads its own error', [focus('textarea|Message')], {
+      hear: ['Message', say.invalid, 'Write at least 10 characters'],
+    }),
+  ],
+  dialog: [
+    overlay(
+      'the dialog is announced with its title and description',
+      [focus('button|Rename project'), press('Enter')],
+      {
+        dom: `document.activeElement.closest('dialog') !== null`,
+        hear: ['Rename project', say.dialog],
+      }
+    ),
+    overlay('the field inside reads its label and value', [focus('dialog input|Project name')], {
+      hear: ['Project name', say.edit, 'Quarterly report'],
+    }),
+    overlay('Escape returns to the button', [press('Escape')], {
+      dom: activeIs('Rename project'),
+      hear: ['Rename project', say.button],
+    }),
+    overlay(
+      'the alert dialog reads its title and message',
+      [focus('button|Delete project'), press('Enter')],
+      {
+        dom: `document.activeElement.closest('dialog') !== null`,
+        hear: ['Delete project', say.dialog, 'This removes the project'],
+      }
+    ),
+    overlay('Tab stays in the alert dialog', [press('Tab'), press('Tab'), press('Tab')], {
+      dom: `document.activeElement.closest('dialog') !== null`,
+    }),
+    overlay('Escape returns to the delete button', [press('Escape')], {
+      dom: activeIs('Delete project'),
+      hear: ['Delete project', say.button],
+    }),
+  ],
+  drawer: [
+    overlay(
+      'the drawer is announced with its title',
+      [focus('button|Open from the end edge'), press('Enter')],
+      {
+        dom: `document.activeElement.closest('dialog') !== null`,
+        hear: ['Filter tasks', say.dialog],
+      }
+    ),
+    overlay('the field inside reads its label', [focus('dialog input|Title contains')], {
+      hear: ['Title contains', say.edit],
+    }),
+    overlay('Escape returns to the button', [press('Escape')], {
+      dom: activeIs('Open from the end edge'),
+      hear: ['Open from the end edge', say.button],
+    }),
+  ],
+  'empty-state': [
+    reading('titles are headings and descriptions are read', [read()], {
+      lines: [
+        ['No members yet', h4],
+        ['Members you invite appear here'],
+        ['Add a member', say.button],
+        ['No matches', say.heading(5)],
+      ],
+    }),
+    announcement(
+      'an empty state that answers a filter is heard once',
+      [focus('button|Filter members'), press('Enter', LIVE)],
+      { once: 'No matches', page: '/fixture.html?case=empty-state' }
+    ),
+    announcement(
+      'rendering it again says nothing',
+      [focus('button|Render again'), press('Enter', LIVE)],
+      { never: ['No matches'], page: '/fixture.html?case=empty-state' }
+    ),
+  ],
+  'error-state': [
+    reading('the message and its actions are read', [read()], {
+      lines: [
+        ['The member list could not be loaded'],
+        ['Retry', say.button],
+        ['Changes could not be saved Check your connection'],
+      ],
+    }),
+    operation('Tab reaches the recovery actions', [tour()], {
+      stops: [
+        ['Retry', say.button],
+        ['Go back', say.button],
+        ['Try again', say.button],
+      ],
+    }),
+    operation('Retry keeps focus while it is pending', [focus('button|Retry'), press('Enter')], {
+      dom: activeIs('Retry'),
+    }),
+  ],
+  'input-otp': [
+    operation('Tab reads each code field by its label', [tour()], {
+      stops: [
+        ['Verification code', say.edit, 'Enter the six digits'],
+        ['PIN', say.edit],
+        ['Invitation code', say.edit, say.required],
+      ],
+    }),
+    operation('digits typed are kept in the one field', [focus('input|PIN'), type('4821')], {
+      dom: `document.activeElement.value === '4821'`,
+      hear: ['1'],
+    }),
+    operation('Backspace deletes the last digit', [press('Backspace')], {
+      dom: `document.activeElement.value === '482'`,
+      hear: ['1'],
+    }),
+    announcement(
+      'a wrong code is announced as an error',
+      [focus('input|Sign-in code'), type('111111'), focus('button|Verify'), press('Enter', LIVE)],
+      { hear: ['That code is not right'] }
+    ),
+    operation('the field then reads as invalid with its error', [focus('input|Sign-in code')], {
+      hear: ['Sign-in code', say.invalid, 'That code is not right'],
+    }),
+  ],
+  input: [
+    operation('Tab reads each field with label, type, hint and state', [tour(24)], {
+      stops: [
+        ['Full name', say.edit, 'As it appears on your account'],
+        ['Email', say.edit, say.invalid, 'Enter an email address with a domain'],
+        ['Display name', say.edit, 'Up to 12 characters', 'Maya'],
+        ['Team name', say.edit, say.required],
+        ['Filter', say.edit],
+        ['Password', say.edit, say.password],
+      ],
+    }),
+    operation(
+      'the reveal button is announced and pressed',
+      [focus('button|Show'), press('Enter')],
+      {
+        dom: activeIs('Hide'),
+      }
+    ),
+    reading('a disabled field is read as unavailable', [read(70)], {
+      lines: [['Workspace', say.edit, say.disabled]],
+    }),
+  ],
+  item: [
+    reading('title, description and actions are read in order', [read()], {
+      lines: [
+        ['Maya Okafor'],
+        ['Owns the release checklist'],
+        ['Edit', say.button],
+        ['Annual calibration summary for the northern facility', h4],
+      ],
+    }),
+    operation('Tab reaches the actions', [tour()], {
+      stops: [
+        ['Edit', say.button],
+        ['Open', say.button],
+      ],
+    }),
+  ],
+  menu: [
+    operation('the button says it opens a menu', [focus('button|Document actions')], {
+      hear: ['Document actions', say.button, say.menu],
+    }),
+    overlay('Enter opens the menu on the first item, in its group', [press('Enter')], {
+      dom: activeIs('Rename'),
+      hear: ['Rename', 'Edit'],
+    }),
+    overlay('Arrow Down reads the next item', [press('ArrowDown')], { hear: ['Duplicate'] }),
+    overlay('a letter moves to the item that starts with it', [press('e')], {
+      dom: activeIs('Export'),
+      hear: ['Export', say.hasMenu],
+    }),
+    overlay('Arrow Right opens the submenu', [press('ArrowRight')], {
+      dom: activeIs('PDF'),
+      hear: ['PDF'],
+    }),
+    overlay('Arrow Left closes it', [press('ArrowLeft')], {
+      dom: activeIs('Export'),
+      hear: ['Export'],
+    }),
+    overlay('End reads the disabled item as unavailable', [press('End')], {
+      hear: ['Archive (needs owner access)', say.disabled],
+    }),
+    overlay('Escape returns to the button', [press('Escape')], {
+      dom: activeIs('Document actions'),
+      hear: ['Document actions', say.button],
+    }),
+    overlay('a radio item reads its state', [focus('button|Sort by'), press('ArrowDown')], {
+      dom: activeIs('Name'),
+      hear: ['Name', say.checked],
+    }),
+    overlay(
+      'choosing another radio item says it is checked',
+      [press('ArrowDown'), press('Space')],
+      {
+        dom: `window.__sr.active()?.states['aria-checked'] === 'true'`,
+        hear: [say.checked],
+      }
+    ),
+  ],
+  menubar: [
+    operation('focus reads the menubar and its item', [focus('[data-menubar-item]|File')], {
+      hear: ['Document', say.menubar, 'File'],
+    }),
+    operation('Arrow Right moves to the next item', [press('ArrowRight')], {
+      dom: activeIs('Edit'),
+      hear: ['Edit'],
+    }),
+    overlay('Arrow Down opens its menu', [press('ArrowDown')], {
+      dom: activeIs('Undo'),
+      hear: ['Undo'],
+    }),
+    overlay('Arrow Left opens the previous menu', [press('ArrowLeft')], {
+      dom: activeIs('New document'),
+      hear: ['New document'],
+    }),
+    overlay('Arrow Right on a submenu item opens it', [press('ArrowDown'), press('ArrowRight')], {
+      dom: activeIs('Budget.csv'),
+      hear: ['Budget csv'],
+    }),
+    overlay('Escape closes one layer at a time', [press('Escape'), press('Escape')], {
+      dom: activeIs('File'),
+      hear: ['File'],
+    }),
+  ],
+  'nested-layers': [
+    overlay('the dialog is announced', [focus('button|Move task'), press('Enter')], {
+      dom: `document.activeElement.closest('dialog') !== null`,
+      hear: ['Move task', say.dialog],
+    }),
+    overlay(
+      'the list inside the dialog reads its options',
+      [focus('dialog sb-select-trigger'), press('Enter')],
+      { hear: ['Inbox'] }
+    ),
+    overlay('Escape closes only the list', [press('Escape')], {
+      dom: `document.activeElement.localName === 'sb-select-trigger' && document.querySelector('dialog[open]') !== null`,
+    }),
+    overlay(
+      'the menu inside the dialog reads its items',
+      [focus('dialog button|More actions'), press('Enter')],
+      {
+        dom: activeIs('Duplicate'),
+        hear: ['Duplicate'],
+      }
+    ),
+    overlay('Escape closes only the menu, then the dialog', [press('Escape'), press('Escape')], {
+      dom: activeIs('Move task'),
+      hear: ['Move task', say.button],
+    }),
+    overlay(
+      'a dialog opened from a menu item is announced',
+      [focus('button|Document'), press('Enter'), press('Enter')],
+      {
+        dom: `document.querySelector('dialog[open]') !== null`,
+        hear: ['Rename document', say.dialog],
+      }
+    ),
+    overlay('closing it returns to the menu button', [press('Escape')], {
+      dom: activeIs('Document'),
+      hear: ['Document', say.button],
+    }),
+  ],
+  pagination: [
+    operation('Tab reads the pages, and which one is current', [tour(14)], {
+      stops: [
+        ['1', say.button, say.currentPage],
+        ['2', say.button],
+        ['Next', say.button],
+      ],
+    }),
+    operation(
+      'Enter goes to a page and says it is current',
+      [focus('nav button|Page 2'), press('Enter')],
+      {
+        dom: `window.__sr.active()?.states['aria-current'] === 'page'`,
+        hear: [say.currentPage],
+      }
+    ),
+  ],
+  popover: [
+    operation('the button says it is collapsed', [focus('button|Share')], {
+      hear: ['Share', say.button, say.collapsed],
+    }),
+    overlay('Enter opens a named dialog and moves to its first control', [press('Enter')], {
+      dom: activeIs('Copy link'),
+      hear: ['Share this document', say.dialog, 'Copy link'],
+    }),
+    overlay('Escape returns to the button', [press('Escape')], {
+      dom: activeIs('Share'),
+      hear: ['Share', say.button, say.collapsed],
+    }),
+    overlay(
+      'a popover with only text is announced by its title',
+      [focus('button|Due date'), press('Enter')],
+      { hear: ['Due date', say.dialog] }
+    ),
+  ],
+  progress: [
+    reading('each bar is read with its name and value', [read()], {
+      lines: [
+        ['Upload, 25 percent', say.progress],
+        ['Reviewed, 3 of 8 files', say.progress],
+        ['Syncing', say.progress],
+      ],
+    }),
+  ],
+  'radio-card': [
+    operation('Tab enters the group on the selected card', [focus('sb-radio|Ask me')], {
+      hear: ['Sync conflict', 'Ask me', say.radio, say.checked],
+    }),
+    operation('Arrow Down selects the next card', [press('ArrowDown')], {
+      dom: `window.__sr.active()?.states['aria-checked'] === 'true' && ${activeIs('Keep my local copy')}`,
+      hear: ['Keep my local copy', say.radio, say.checked],
+    }),
+    operation(
+      'a group with nothing selected reads the card as not checked',
+      [focus('sb-radio|Standard delivery')],
+      {
+        hear: ['Delivery', 'Standard delivery', say.radio],
+      }
+    ),
+    operation('Space selects the focused card', [press('Space')], {
+      dom: `window.__sr.active()?.states['aria-checked'] === 'true'`,
+      hear: [say.checked],
+    }),
+    reading('a disabled card is read as unavailable', [read()], {
+      lines: [['Merge fields', say.radio, say.disabled]],
+    }),
+  ],
+  'reject-notice': [
+    reading('each refused change is read with its actions', [read()], {
+      lines: [
+        ['Marking Write the docs done was not saved'],
+        ['Book the venue', 'the server did not answer'],
+      ],
+    }),
+    operation('Tab reads each button with the change it belongs to', [tour()], {
+      stops: [
+        ['Retry', say.button, 'Write the docs'],
+        ['Discard', say.button, 'Write the docs'],
+      ],
+    }),
+    announcement(
+      'a new refused change is announced',
+      [focus('button|Add a refused change'), press('Enter', LIVE)],
+      { hear: ['1', 'not saved'] }
+    ),
+    operation('discarding moves focus to a neighbour', [focus('button|Discard'), press('Enter')], {
+      dom: `document.activeElement !== document.body`,
+    }),
+  ],
+  resizable: [
+    operation(
+      'the separator reads its name and value',
+      [focus('[role=separator]|Folders and messages')],
+      {
+        hear: ['Folders and messages', say.separator, '30'],
+      }
+    ),
+    operation('Arrow Right says the new value', [press('ArrowRight')], {
+      dom: `window.__sr.active()?.states['aria-valuenow'] === '35'`,
+      hear: ['35'],
+    }),
+    operation('Home and End say the limits', [press('Home'), press('End')], {
+      dom: `window.__sr.active()?.states['aria-valuenow'] === '70'`,
+      hear: ['70'],
+    }),
+    operation('Tab reaches the step buttons by name', [tour()], {
+      stops: [
+        ['Narrow the folders', say.button],
+        ['Lengthen the editor', say.button],
+      ],
+    }),
+  ],
+  'segmented-control': [
+    operation('focus reads one named toolbar and the pressed segment', [focus('sb-toggle|Week')], {
+      hear: ['Time range', say.toolbar, 'Week', say.pressed],
+    }),
+    operation('Arrow Right moves without pressing', [press('ArrowRight')], {
+      dom: activeIs('Month'),
+      hear: ['Month', say.notPressed],
+    }),
+    operation('Enter presses the segment', [press('Enter')], {
+      dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+      hear: [say.pressed],
+    }),
+    operation(
+      'Space presses a second segment of a multiple strip',
+      [focus('sb-toggle|Italic'), press('Space')],
+      {
+        dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+        hear: [say.pressed],
+      }
+    ),
+    operation('a nested group is not a second toolbar', [focus('sb-toggle|Light')], {
+      hear: ['Weight', 'Light'],
+      never: ['Weight toolbar', 'Weight tool bar'],
+      page: '/fixture.html?case=toggle-group',
+    }),
+  ],
+  select: [
+    operation('focus reads the label, role and value', [focus('sb-select-trigger|Country')], {
+      hear: ['Country', say.combobox, 'France'],
+    }),
+    overlay('Enter opens the list on the selected option', [press('Enter')], {
+      dom: `document.activeElement.getAttribute('aria-expanded') === 'true'`,
+      hear: ['France', say.selected],
+    }),
+    overlay('Arrow Down reads the next option', [press('ArrowDown')], { hear: ['Italy'] }),
+    overlay('typing moves to the option that starts with the letters', [press('p')], {
+      hear: ['Portugal'],
+    }),
+    overlay('Enter chooses it and closes the list', [press('Enter')], {
+      dom: `document.activeElement.getAttribute('aria-expanded') !== 'true' && document.querySelector('.gallery-demo').textContent.includes('Current value: pt')`,
+      hear: ['Portugal'],
+    }),
+    overlay(
+      'a multiple list says when an option is selected',
+      [focus('sb-select-trigger|Topics'), press('Enter'), press('Home'), press('Enter')],
+      {
+        hear: [say.selected],
+      }
+    ),
+    overlay('Escape closes it', [press('Escape')], {
+      dom: `document.activeElement.getAttribute('aria-expanded') !== 'true'`,
+    }),
+    reading('a disabled select is read as unavailable', [read()], {
+      lines: [['Plan', say.combobox, say.disabled]],
+    }),
+  ],
+  skeleton: [
+    reading('placeholders are silent between the headings', [read()], {
+      lines: [
+        ['Text', h3],
+        ['Block', h3],
+        ['Circle', h3],
+      ],
+    }),
+  ],
+  slider: [
+    operation(
+      'focus reads the label, role and value',
+      [focus('[role=slider], input[type=range]|Volume')],
+      {
+        hear: ['Volume', say.slider, '40'],
+      }
+    ),
+    operation('Arrow Right says the new value', [press('ArrowRight')], { hear: ['41'] }),
+    operation('Page Up takes the large step', [press('PageUp')], { hear: ['51'] }),
+    operation('End says the maximum', [press('End')], { hear: ['100'] }),
+    operation('Tab reads each thumb of a range by its own name', [tour()], {
+      stops: [
+        ['Page size', say.slider, '25'],
+        ['Zoom', say.slider, '30'],
+        ['Price range', say.slider, '20'],
+      ],
+    }),
+    reading('a disabled slider is read as unavailable', [read()], {
+      lines: [['Brightness (locked)', say.slider, say.disabled]],
+    }),
+  ],
+  sparkline: [
+    reading('each line is an image named by its description', [read()], {
+      lines: [
+        ['Rising', h3],
+        ['Queued changes sent per minute rose from 12 to 48', say.graphic],
+        ['Not enough data to draw a line', say.graphic],
+      ],
+    }),
+  ],
+  spinner: [
+    announcement('loading the page says the label', [['reload', { wait: 7000 }]], {
+      hear: ['Loading messages'],
+    }),
+    announcement(
+      'a spinner and a toast from one click are both heard',
+      [focus('button|Save and reload'), press('Enter', { wait: 6000 })],
+      { hear: ['Loading members', 'Changes saved'], page: '/fixture.html?case=spinner-and-toast' }
+    ),
+    reading('a spinner is read by its label', [read()], { lines: [['Medium spinner']] }),
+  ],
+  switch: [
+    operation('Tab reads each switch with its state', [tour()], {
+      stops: [
+        ['Off', say.switch, say.off],
+        ['On', say.switch, say.on],
+        ['Dark mode', say.switch, say.off],
+      ],
+    }),
+    operation('Space turns it off', [focus('[role=switch]|Email notifications'), press('Space')], {
+      dom: `document.querySelector('.gallery-demo').textContent.includes('Value: off')`,
+      hear: [say.off],
+    }),
+    operation('Enter turns it on', [press('Enter')], {
+      dom: `document.querySelector('.gallery-demo').textContent.includes('Value: on')`,
+      hear: [say.on],
+    }),
+    reading('a disabled switch is read as unavailable', [read()], {
+      lines: [['Disabled, on', say.switch, say.disabled]],
+    }),
+  ],
+  'sync-status': [
+    operation('the state buttons read as toggles', [tour()], {
+      stops: [
+        ['Make a change', say.button],
+        ['Offline', say.button],
+      ],
+    }),
+    announcement('going offline is announced', [focus('button|Offline'), press('Enter', LIVE)], {
+      dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+      hear: ['offline'],
+    }),
+    announcement('coming back online is announced', [press('Enter', LIVE)], {
+      dom: `window.__sr.active()?.states['aria-pressed'] === 'false'`,
+      hear: ['saved'],
+    }),
+  ],
+  table: [
+    operation('focus reads the grid name and the first row', [focus('[role=grid]')], {
+      hear: ['Tasks', say.table, 'Draft report 1'],
+    }),
+    operation('Arrow Down reads the next row', [press('ArrowDown')], {
+      hear: ['Review schedule 2'],
+    }),
+    operation(
+      'Arrow Right reads a cell with its column header',
+      [press('ArrowRight'), press('ArrowRight')],
+      {
+        hear: ['Daniel Reyes', 'Owner'],
+      }
+    ),
+    operation(
+      'Arrow Up from the first row reads a header with its state and cue',
+      [press('Escape'), focus('[role=grid]'), press('ArrowUp')],
+      { fresh: true, hear: ['Task', 'Activate to sort'] }
+    ),
+    operation('Enter sorts and says the new state', [press('Enter', LIVE)], {
+      dom: `document.querySelector('[role=columnheader]').getAttribute('aria-sort') === 'ascending'`,
+      hear: [say.sortedAscending],
+    }),
+    operation(
+      'a cell cut off by its column is read in full',
+      [focus('[role=grid]'), press('ArrowRight')],
+      { hear: ['northern facility, part 1'], page: '/fixture.html?case=table' }
+    ),
+    operation('a cell with a button names the button', [press('ArrowRight')], {
+      hear: ['Archive row-0', say.button],
+      page: '/fixture.html?case=table',
+    }),
+    operation(
+      'Enter goes to the button, Escape returns to the cell',
+      [press('Enter'), press('Escape')],
+      {
+        dom: `document.activeElement.getAttribute('role') === 'grid'`,
+        hear: ['Archive row-0'],
+        page: '/fixture.html?case=table',
+      }
+    ),
+  ],
+  tabs: [
+    operation('focus reads the strip, the tab and its state', [focus('[role=tab]|Overview')], {
+      hear: ['Project sections', 'Overview', say.tab, say.selected],
+    }),
+    operation('Arrow Right selects the next tab', [press('ArrowRight')], {
+      dom: `${activeIs('Activity')} && window.__sr.active()?.states['aria-selected'] === 'true'`,
+      hear: ['Activity', say.tab, say.selected],
+    }),
+    operation('End skips the disabled tab', [press('End')], {
+      dom: activeIs('Members'),
+      hear: ['Members', say.tab],
+    }),
+    operation('Tab moves to the panel, named by its tab', [press('Tab')], {
+      dom: `document.activeElement.getAttribute('role') === 'tabpanel'`,
+      hear: ['Members'],
+    }),
+  ],
+  textarea: [
+    operation('Tab reads each field with label, hint and state', [tour()], {
+      stops: [
+        ['Description', say.edit, 'Plain text'],
+        ['Release notes', say.edit, say.required],
+        ['Feedback', say.edit, say.invalid, 'Write at least 10 characters'],
+        ['Comment', say.edit],
+      ],
+    }),
+    reading('a disabled field is read as unavailable', [read()], {
+      lines: [['Audit log', say.edit, say.disabled]],
+    }),
+  ],
+  toast: [
+    announcement(
+      'a success toast is heard once',
+      [focus('button|Show success'), press('Enter', LIVE)],
+      {
+        once: 'Changes saved',
+      }
+    ),
+    announcement(
+      'an error toast is heard once',
+      [focus('button|Show error'), press('Enter', LIVE)],
+      {
+        fresh: true,
+        once: 'Could not save changes',
+      }
+    ),
+    announcement(
+      'an action toast says its action',
+      [focus('button|Archive message'), press('Enter', LIVE)],
+      {
+        fresh: true,
+        hear: ['Undo'],
+        once: 'Message archived',
+      }
+    ),
+    operation('F6 moves to the toast button', [press('F6')], {
+      dom: activeIs('Undo'),
+      hear: ['Undo', say.button],
+    }),
+    operation('F6 again returns to the page', [press('F6')], {
+      dom: activeIs('Archive message'),
+      hear: ['Archive message', say.button],
+    }),
+    announcement(
+      'a persistent error is heard once',
+      [focus('button|Show persistent error'), press('Enter', LIVE)],
+      { fresh: true, once: 'Sync stopped' }
+    ),
+    announcement(
+      'a toast with its timer off is heard once',
+      [focus('button|Store draft'), press('Enter', { wait: 8000 })],
+      { once: 'Draft stored', page: '/fixture.html?case=toast-off' }
+    ),
+    announcement(
+      'a toast raised in an open dialog is heard once',
+      [
+        focus('button|Edit member'),
+        press('Enter'),
+        focus('dialog button|Apply'),
+        press('Enter', LIVE),
+      ],
+      { once: 'Could not apply the change', page: '/fixture.html?case=toast-in-dialog' }
+    ),
+    operation('F6 reaches the toast from the dialog', [press('F6')], {
+      dom: activeIs('Dismiss'),
+      hear: ['Dismiss', say.button],
+      page: '/fixture.html?case=toast-in-dialog',
+    }),
+  ],
+  tooltip: [
+    operation('Tab reads each trigger with its description', [tour()], {
+      stops: [
+        ['Save draft', say.button, 'Keyboard shortcut Ctrl+S'],
+        ['Download report', say.button, 'Downloads a CSV file'],
+        ['Account', say.button, 'Signed in as'],
+      ],
+    }),
+    overlay('focus shows the tooltip', [focus('button|Add item')], {
+      dom: `[...document.querySelectorAll('[data-tooltip-content]')].some((el) => el.checkVisibility())`,
+      hear: ['Add item', 'Adds an item at the end of the list'],
+    }),
+    overlay('Escape hides it and focus stays', [press('Escape')], {
+      dom: `${activeIs('Add item')} && ![...document.querySelectorAll('[data-tooltip-content]')].some((el) => el.checkVisibility())`,
+    }),
+  ],
+  'virtual-list': [
+    operation('focus reads the grid name and the first row', [focus('[role=grid]')], {
+      hear: ['Tasks', say.table, 'Draft report 1'],
+    }),
+    operation('Arrow Down reads the next row', [press('ArrowDown')], {
+      hear: ['Review schedule 2'],
+    }),
+    operation('Page Down still reads the right row', [press('PageDown')], {
+      dom: `document.activeElement.getAttribute('role') === 'grid'`,
+      hear: [say.row],
+    }),
+    operation(
+      'Arrow Right reads a cell with its column header',
+      [press('Home'), press('ArrowRight'), press('ArrowRight')],
+      {
+        hear: ['Maya Okafor', 'Owner'],
+      }
+    ),
+    operation('Enter edits an editable cell', [press('ArrowRight'), press('Enter')], {
+      dom: `document.activeElement.localName === 'select'`,
+      hear: [say.combobox],
+    }),
+    operation('Escape returns to the cell', [press('Escape')], {
+      dom: `document.activeElement.getAttribute('role') === 'grid'`,
+      hear: ['Status'],
+    }),
+  ],
+};
+
+/** The select-all chord of the platform the scenarios run on. */
+function selectAll() {
+  return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
+}
