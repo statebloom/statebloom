@@ -99,6 +99,19 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             system_profiler SPAudioDataType > transcripts/audio.txt 2>&1 || true
             defaults read com.apple.VoiceOver4/default > transcripts/vo-prefs.txt 2>&1 || true
+            sudo mkdir -p /Library/Preferences/Logging/Subsystems
+            sudo tee /Library/Preferences/Logging/Subsystems/com.apple.Accessibility.plist > /dev/null <<'PLIST'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>DEFAULT-OPTIONS</key><dict><key>Enable-Private-Data</key><true/><key>Level</key><dict><key>Enable</key><string>Debug</string></dict></dict></dict></plist>
+            PLIST
+            sudo tee /Library/Preferences/Logging/com.apple.system.logging.plist > /dev/null <<'PLIST'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict><key>Enable-Private-Data</key><true/></dict></plist>
+            PLIST
+            sudo killall -HUP logd || true
+            sudo log config --reload || true
             (log stream --style ndjson --level debug --predicate 'process == "VoiceOver" AND subsystem == "com.apple.Accessibility" AND category IN {"CoreSynthesizer", "TTSSpeechQueue", "AXTTSCommon", "ScreenReaderOutput"}' > transcripts/system.log 2>&1 &)
           else
             powershell -NoProfile -Command 'Get-CimInstance Win32_SoundDevice | Format-List; Get-Service Audiosrv' > transcripts/audio.txt 2>&1 || true
