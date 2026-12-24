@@ -32,11 +32,17 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 async function act(action, { page, reader }) {
   const [kind, ...args] = action;
   const from = reader.log.phrases.length;
+  const fromEvent = reader.log.events.length;
+  const started = Date.now();
   const settle = (wait) =>
     reader.log.settled(from, { ...reader.timing, ...(wait && { atLeast: wait, first: wait }) });
   const observe = async (options) => ({
     action,
     heard: await settle(options?.wait),
+    started,
+    times: reader.log.phrases.slice(from).map(({ at }) => at),
+    events: reader.log.events.slice(fromEvent),
+    marks: await page.evaluate('return (window.__marks ?? []).splice(0)'),
     active: await page.evaluate('return window.__sr.active()'),
     ...(await page.evaluate('return window.__sr.received()')),
   });

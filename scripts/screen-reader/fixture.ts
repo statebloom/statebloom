@@ -418,6 +418,69 @@ CASES['reference-grid'] = () => {
   </div>`;
 };
 
+/** Temporary (#464): two messages, or two focus moves, a known time apart. */
+CASES['timing'] = () => {
+  const words =
+    'Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango'.split(
+      ' '
+    );
+  const marks: [string, number][] = [];
+  Object.assign(window, { __marks: marks });
+  const at = (ms: number, label: string, run: () => void): void => {
+    const go = (): void => {
+      marks.push([label, Date.now()]);
+      run();
+    };
+    if (ms === 0) go();
+    else setTimeout(go, ms);
+  };
+  let count = 0;
+  const host = document.createElement('div');
+  host.innerHTML =
+    '<div id="t-a" aria-live="polite"></div><div id="t-b" aria-live="polite"></div><div id="t-c" aria-live="assertive"></div><button type="button" id="t-1">First target with a rather long name to read</button><button type="button" id="t-2">Second target</button>';
+  const get = (id: string): HTMLElement => host.querySelector<HTMLElement>(`#${id}`)!;
+  const say = (id: string, text: string) => (): void => {
+    get(id).textContent = `${text} ${count}`;
+  };
+  const long = words.slice(0, 8).join(' ');
+  const run = (kind: string, n: number): void => {
+    count += 1;
+    if (kind === 'queue') {
+      at(0, 'A', say('t-a', words.slice(0, n).join(' ')));
+      at(150, 'B', say('t-b', 'Zulu'));
+    } else if (kind === 'focus') {
+      at(0, 'A', () => get('t-1').focus());
+      at(n, 'B', () => get('t-2').focus());
+    } else if (kind === 'focuslive') {
+      at(0, 'A', () => get('t-1').focus());
+      at(n, 'B', say('t-b', 'Zulu'));
+    } else if (kind === 'livefocus') {
+      at(0, 'A', say('t-a', long));
+      at(n, 'B', () => get('t-2').focus());
+    } else {
+      at(0, 'A', say('t-a', long));
+      at(n, 'B', say('t-c', 'Zulu alert'));
+    }
+  };
+  return html`${[
+    'queue-1',
+    'queue-4',
+    'queue-10',
+    'queue-20',
+    ...['focus', 'focuslive', 'livefocus', 'alert'].flatMap((kind) =>
+      [0, 30, 100, 300, 1000].map((ms) => `${kind}-${ms}`)
+    ),
+  ].map(
+    (spec) =>
+      html`<button
+        type="button"
+        @click=${() => run(spec.split('-')[0]!, Number(spec.split('-')[1]))}
+      >
+        Go ${spec}
+      </button>`
+  )}${host}`;
+};
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];

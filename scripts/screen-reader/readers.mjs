@@ -15,6 +15,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Everything the reader said, with the time it was said. */
 class SpeechLog {
   phrases = [];
+  events = [];
 
   add(text) {
     const phrase = text.replaceAll(/\s+/g, ' ').trim();
@@ -57,6 +58,7 @@ function listenToNvda(log) {
     for (const line of lines) {
       if (line.trim() === '') continue;
       const message = JSON.parse(line);
+      log.events.push([Date.now(), message]);
       if (message.type !== 'speak') continue;
       log.add(message.sequence.filter((part) => typeof part === 'string').join(' '));
     }
@@ -211,6 +213,13 @@ export async function startReader(browser, server, firstUrl) {
         // and its speech viewer is a window of its own that can take the focus from the browser.
         {
           settings: {
+            debugLog: {
+              nvwave: 'True',
+              speech: 'True',
+              speechManager: 'True',
+              synthDriver: 'True',
+            },
+            general: { loggingLevel: 'DEBUG' },
             speechViewer: { showSpeechViewerAtStartup: 'False' },
             virtualBuffers: { autoSayAllOnPageLoad: 'False' },
           },

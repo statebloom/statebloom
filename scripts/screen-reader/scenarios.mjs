@@ -1362,3 +1362,21 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
+
+/** Temporary (#464): each case of the `timing` fixture three times. */
+SCENARIOS.timing = [1, 2, 3].flatMap((time) =>
+  [
+    'queue-1',
+    'queue-4',
+    'queue-10',
+    'queue-20',
+    ...['focus', 'focuslive', 'livefocus', 'alert'].flatMap((kind) =>
+      [0, 30, 100, 300, 1000].map((ms) => `${kind}-${ms}`)
+    ),
+  ].map((spec) =>
+    operation(`${spec} (${time})`, [focus(`button|Go ${spec}`), press('Enter', { wait: 6000 })], {
+      comparison: true,
+      page: '/fixture.html?case=timing',
+    })
+  )
+);
