@@ -74,6 +74,14 @@ function drive(sections) {
   ]);
   const id = /\/runs\/(\d+)/.exec(url)?.[1];
   if (id === undefined) throw new Error(`gh did not name the run it started: ${url}`);
+  // The runners check out the pushed branch, so a commit that is not pushed is not what they test.
+  const tested = query(id, 'headSha');
+  if (tested !== run('git', ['rev-parse', 'HEAD'])) {
+    run('gh', ['run', 'cancel', id, '--repo', REPOSITORY]);
+    throw new Error(
+      `${url} tests ${tested.slice(0, 9)}, which is not the commit you are on. Push it and start again.`
+    );
+  }
   console.log(`Waiting for ${url}`);
   waitFor(id);
   // A macOS job can end cancelled without ever getting a runner (CONTRIBUTING.md); it says nothing, so
