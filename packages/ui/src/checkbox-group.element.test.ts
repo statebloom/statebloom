@@ -49,6 +49,32 @@ describe('<sb-checkbox-group>', () => {
     expect(document.activeElement).toBe(text);
   });
 
+  it('hands focus on when the focused item is removed', () => {
+    const element = mountElement('sb-checkbox-group', {
+      items: [EMAIL, TEXT, PUSH],
+      label: 'Channels',
+    });
+    const [all, email, text, push] = boxes(element);
+    text!.focus();
+    element.configuration = { items: [EMAIL, PUSH], label: 'Channels' };
+    expect(document.activeElement).toBe(push);
+    // The one before it, when nothing follows; "select all", when no box left can take focus.
+    element.configuration = { items: [EMAIL], label: 'Channels' };
+    expect(document.activeElement).toBe(email);
+    element.configuration = { items: [{ ...TEXT, disabled: true }], label: 'Channels' };
+    expect(names(element)).toEqual(['Select all', 'Text']);
+    expect(document.activeElement).toBe(all);
+  });
+
+  it('leaves focus outside the group alone when an item is removed', () => {
+    const element = mountElement('sb-checkbox-group', { items: [EMAIL, TEXT], label: 'Channels' });
+    const other = document.createElement('button');
+    document.body.append(other);
+    other.focus();
+    element.configuration = { items: [TEXT], label: 'Channels' };
+    expect(document.activeElement).toBe(other);
+  });
+
   it('follows a change of the group-wide options', () => {
     const element = mountElement('sb-checkbox-group', { items: [EMAIL], label: 'Channels' });
     element.configuration = {

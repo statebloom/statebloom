@@ -162,6 +162,10 @@ fieldset to form-associated custom elements exists (`checkbox.a11y.test.ts` cove
 Custom Elements specification is uneven. The fieldset attribute stays as defence in depth, and the
 explicit per-item flag is what the tests can assert.
 
+The element can remove an item, which the handle cannot. When the removed box has focus, focus moves on
+before the box goes, to a neighbour that can take it: the user stays in the list they were working in
+(`<body>` would send them to the top of the page).
+
 Toggle-all leaves disabled items inert without overriding their state, the same posture as
 `radio-group.ts`'s arrow navigation.
 

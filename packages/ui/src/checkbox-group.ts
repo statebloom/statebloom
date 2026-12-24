@@ -226,6 +226,31 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
       itemSlots.set(item.value, renderCheckbox(slot, itemConfiguration(item)));
     }
   }
+
+  /**
+   * Remove the boxes of the items that are gone from `current`. `before` is the order until now. Focus
+   * in one of them goes to the next box that can take it, then the previous ones, then "select all".
+   */
+  function removeStale(before: readonly CheckboxGroupItem[]): void {
+    const kept = new Set(current.map((item) => item.value));
+    const { activeElement } = fieldset.getRootNode() as Document | ShadowRoot;
+    const at = before.findIndex((item) => itemSlots.get(item.value)!.contains(activeElement));
+    if (at !== -1 && !kept.has(before[at]!.value)) {
+      const neighbours = [...before.slice(at + 1), ...before.slice(0, at).toReversed()]
+        .filter((item) => kept.has(item.value))
+        .map((item) => itemSlots.get(item.value)!);
+      [...neighbours, summarySlot!]
+        .map((slot) => slot.querySelector<HTMLButtonElement>('[role="checkbox"]'))
+        .find((box) => box?.disabled === false)
+        ?.focus();
+    }
+    for (const [value, slot] of itemSlots) {
+      if (kept.has(value)) continue;
+      slot.remove();
+      itemSlots.delete(value);
+    }
+  }
+
   /** Put the item boxes in the order of `slots`, around the one that holds focus: a move drops it. */
   function arrange(slots: readonly CheckboxElement[]): void {
     const placed = [...fieldset.children].slice(2); // after the legend and the summary
@@ -243,6 +268,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     configure: (next: CheckboxGroupOptions): void => {
       const configured = new Map(options.items.map((item) => [item.value, item.checked]));
       const chosen = new Map(current.map((item) => [item.value, item.checked]));
+      const before = current;
       options = next;
       // An item whose configured `checked` did not change keeps the user's choice, as `sb-checkbox`
       // keeps its draft.
@@ -251,17 +277,15 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
           ? { ...item, checked: chosen.get(item.value) ?? item.checked }
           : item
       );
-      const values = new Set(current.map((item) => item.value));
-      for (const [value, slot] of itemSlots) {
-        if (values.has(value)) continue;
-        slot.remove();
-        itemSlots.delete(value);
-      }
       // Every item takes the group-wide options again (`disabled`, `name`, `layout`).
       renderedItems.clear();
       renderFrame();
       render();
-      arrange([...values].map((value) => itemSlots.get(value)!));
+      // After the render, which decides which of the boxes left can take focus.
+      removeStale(before);
+      arrange(
+        [...new Set(current.map((item) => item.value))].map((value) => itemSlots.get(value)!)
+      );
     },
     element: fieldset,
     update: (next: readonly CheckboxGroupItem[]): void => {
@@ -319,9 +343,11 @@ export interface CheckboxGroupItemsChangeDetail {
 /**
  * `<sb-checkbox-group>`: {@link checkboxGroup} as an element. Unlike the handle, a new configuration
  * can change everything, including which items there are and their order; the checkbox of an item
- * that stays is kept, with its focus. Only `tag` is read once, at the first render. A toggle calls `configuration.onChange` and dispatches
- * `items-change`. As in `<sb-checkbox>`, a new configuration that repeats the `checked` value the
- * previous one had for an item keeps what the user has chosen since.
+ * that stays is kept, with its focus. When the focused item goes, the next one gets focus, then the one
+ * before it, then "select all". Only `tag` is read once, at the first render. A toggle calls
+ * `configuration.onChange` and dispatches `items-change`. As in `<sb-checkbox>`, a new configuration
+ * that repeats the `checked` value the previous one had for an item keeps what the user has chosen
+ * since.
  */
 export class CheckboxGroupElement extends ConfigurationElement<CheckboxGroupConfiguration> {
   protected readonly displayClass = 'contents';
