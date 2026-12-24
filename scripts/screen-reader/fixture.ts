@@ -418,29 +418,6 @@ CASES['reference-grid'] = () => {
   </div>`;
 };
 
-/** A dialog that opens on a field with a value: does a second focus move or the caret cut it short? */
-CASES['variant-form'] = () => {
-  const flags = new Set(new URLSearchParams(location.search).get('v')?.split(','));
-  const show = (event: Event): void => {
-    const element = (event.currentTarget as HTMLElement).nextElementSibling as HTMLDialogElement;
-    const field = element.querySelector('input')!;
-    if (flags.has('property')) field.value = 'Quarterly report';
-    else field.setAttribute('value', 'Quarterly report');
-    field.toggleAttribute('autofocus', flags.has('once'));
-    element.showModal();
-    if (!flags.has('once')) field.focus();
-  };
-  return html`<button type="button" @click=${show}>Variant form</button>
-    <dialog aria-labelledby="variant-form-title" aria-describedby="variant-form-text">
-      <h2 id="variant-form-title">Variant title</h2>
-      <p id="variant-form-text">Variant message.</p>
-      <button type="button" aria-label="Close">x</button>
-      <div role="group" tabindex="0">
-        <label>Variant name <input /></label>
-      </div>
-    </dialog>`;
-};
-
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];
