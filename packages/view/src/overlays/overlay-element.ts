@@ -53,8 +53,8 @@ import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { focusTransiently } from '../transient-focus.js';
-import { addOpenModal, removeOpenModal } from '../open-modals.js';
-import { firstTabbable, nextTabStop, tabOrder } from './tabbable.js';
+import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
+import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import {
   registerMountedOverlay,
   resolveDefaultOverlayMessages,
@@ -150,6 +150,10 @@ export interface OverlayConfiguration {
    * an element in `content` with the `autofocus` attribute, else to the first Tab stop in `content`,
    * else to the close button. An `initialFocus` that cannot take focus falls through to the same
    * order.
+   *
+   * A text field whose `value` was set gets the focus two frames after the dialog opened, so that
+   * VoiceOver reads the dialog first. In Safari its caret is then at the start of the value. To choose
+   * the caret or a selection, set it before the dialog opens.
    */
   initialFocus?: HTMLElement;
   /**
@@ -209,6 +213,18 @@ let overlaySeq = 0;
 function focusTook(target: HTMLElement): boolean {
   target.focus();
   return document.activeElement === target;
+}
+
+/** Whether `target` is a text field that puts its caret at the end of its value when it takes focus,
+ * where setting the `value` property leaves it. Email and number fields do not tell. A selection, or a
+ * caret the caller put elsewhere, does not count. */
+function restoresCaret(target: HTMLElement): boolean {
+  if (target.localName !== 'input' && target.localName !== 'textarea') return false;
+  const { selectionStart, type, value } = target as HTMLInputElement | HTMLTextAreaElement;
+  if (value === '') return false;
+  return selectionStart === null
+    ? type === 'email' || type === 'number'
+    : selectionStart === value.length;
 }
 
 // The last-resort focus restore target (see `OverlayConfiguration.fallbackFocus`): the page's main
@@ -541,13 +557,43 @@ export class OverlayElement extends HTMLElementBase {
       this.querySelector<HTMLElement>('[data-overlay-close]'),
     ];
     for (const target of targets) {
-      if (target && focusTook(target)) break;
+      if (!target) continue;
+      if (modal && restoresCaret(target) && isTabbable(target)) {
+        this.focusOnceLaidOut(dialog, target);
+        break;
+      }
+      if (focusTook(target)) break;
     }
     // Recorded after focus is placed: the toast stack and live regions that move in never hold it.
     if (modal) {
       this.openModal = dialog;
       addOpenModal(dialog);
     }
+  }
+
+  /**
+   * Initial focus on a field that restores its caret, two frames after the dialog opened (#461).
+   * VoiceOver with Safari reads the dialog only when both hold:
+   *   - The browser's own dialog focusing steps place the focus. After `focus()` WebKit reports the
+   *     restored caret as a move of the user, and VoiceOver says the word there over the dialog.
+   *   - The dialog is in the accessibility tree by then. A single focus change that comes along with
+   *     the dialog itself is often lost, and VoiceOver stays on the control that opened it.
+   * So the dialog opens at once, with nothing focused, and is opened again in place for the focus.
+   * Focus that went somewhere in the meantime stays there.
+   */
+  private focusOnceLaidOut(dialog: HTMLDialogElement, target: HTMLElement): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (topmostOpenModal() !== dialog || document.activeElement !== document.body) return;
+        const { autofocus } = target;
+        target.autofocus = true;
+        this.closeOwnDialog();
+        dialog.showModal();
+        target.autofocus = autofocus;
+        focusTook(target);
+      });
+    });
   }
 
   // Fitted once at open, before focus is placed, so the focused control is scrolled into view in the

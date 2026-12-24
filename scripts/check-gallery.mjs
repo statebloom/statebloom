@@ -445,6 +445,9 @@ const inPage = {
   leaveNested: () => {
     window.__galleryOverlay = window.__galleryParent;
   },
+  /** Whether no modal dialog is open, or focus has been placed. */
+  modalHasFocus: () =>
+    document.querySelector('dialog:modal') === null || document.activeElement !== document.body,
   /** Hidden `data-gallery-open` triggers of `sections` that no opened overlay showed. */
   unseenTriggers: (sections) =>
     sections.flatMap((id) =>
@@ -1166,6 +1169,13 @@ async function galleryTriggers(page, sections) {
 }
 
 /**
+ * Waits for the focus of a modal dialog that opens on a filled field, which comes two frames later
+ * (#461). Focus that never comes is for the caller to report.
+ */
+const focusPlaced = (page) =>
+  page.waitForFunction(inPage.modalHasFocus, null, { timeout: 1000 }).catch(() => {});
+
+/**
  * Operates `trigger` with the action `actions` holds for its `data-gallery-open` value and waits
  * for a new overlay. Returns `inPage.overlaySelectors`' result; throws when nothing opened.
  */
@@ -1190,6 +1200,7 @@ async function openOverlay(page, trigger, actions) {
     // oxlint-disable-next-line no-undef -- runs inside the page
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
+  await focusPlaced(page);
   return page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR);
 }
 
@@ -1756,7 +1767,9 @@ async function checkKeyboard(
             () => true,
             () => false
           );
-        return found ? page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR) : null;
+        if (!found) return null;
+        await focusPlaced(page);
+        return page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR);
       };
       const placement = () => trigger.evaluate(inPage.focusPlacement);
       const gone = () =>
