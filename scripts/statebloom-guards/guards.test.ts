@@ -565,6 +565,7 @@ describe('docs-site-build-output', () => {
     'tutorial',
     'tokens',
     'override-contract',
+    'conformance',
     'api/view',
     'api/local-first',
     'api/boundaries',

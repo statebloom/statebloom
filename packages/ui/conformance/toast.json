@@ -34,7 +34,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The dismiss sign is named \"Dismiss\".",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.3.1",
@@ -51,7 +51,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A named region holds the visible toast; its text and buttons are in reading order.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.3.2",
@@ -68,7 +68,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.3.3",
@@ -85,7 +85,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.3.5",
@@ -102,7 +102,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.4.1",
@@ -119,7 +119,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Error and success are told apart by their message and by the border style under forced colors. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.4.5",
@@ -136,7 +136,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.4.11",
@@ -153,7 +153,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Buttons are identified by their text; the dismiss glyph uses the text colour of the toast.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "1.4.13",
@@ -170,7 +170,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.1.1",
@@ -187,7 +187,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "F6 went to the toast and back, and Enter raised each toast. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.1.4",
@@ -204,7 +204,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.2.1",
@@ -221,7 +221,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A success toast goes after five seconds by default. The duration can be raised or turned off, the timer stopped while the pointer or the focus was on the toast, and errors and toasts with an action have no timer.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.2.2",
@@ -238,7 +238,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself. A toast that times out is covered by 2.2.1.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.3.1",
@@ -255,7 +255,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.4.3",
@@ -272,7 +272,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Show success\", \"Show error\", \"Archive message\", \"Show persistent error\", \"Save note\"). A toast does not take the focus; F6 goes to it and back.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.4.4",
@@ -289,7 +289,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.4.6",
@@ -306,7 +306,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Show success\", \"Show error\", \"Archive message\", \"Show persistent error\", \"Save note\".",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.4.7",
@@ -323,7 +323,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.4.11",
@@ -340,7 +340,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "At 1280 px and at 320 by 256 px with a toast shown, no focused control was entirely behind the toast.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.5.1",
@@ -357,7 +357,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.5.2",
@@ -374,7 +374,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.5.3",
@@ -391,7 +391,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The dismiss button shows only a sign; the others are named by their text.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "2.5.7",
@@ -408,7 +408,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.2.1",
@@ -425,7 +425,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.2.2",
@@ -442,7 +442,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.2.4",
@@ -459,7 +459,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every toast closes with a button named \"Dismiss\".",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.3.1",
@@ -476,7 +476,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.3.2",
@@ -493,7 +493,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.3.3",
@@ -510,7 +510,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "3.3.8",
@@ -527,7 +527,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "4.1.2",
@@ -544,7 +544,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A named region holds the visible toast; its text and buttons are in reading order.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     },
     {
       "check": "4.1.3",
@@ -561,7 +561,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Each toast is written to a polite or assertive live region as it appears, action label included, and nothing moves the focus.",
-      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+      "sourceHash": "sha256-3536508ec3c5990977eb59a929bc03fa5b39725c7b85470c88f5bf908e4428f1"
     }
   ]
 }

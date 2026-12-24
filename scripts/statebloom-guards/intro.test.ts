@@ -1,7 +1,7 @@
 // scripts/gen-statebloom-intro.mjs under `check-statebloom-generated`: the definition of
-// StateBloom is one sentence in six places, so a copy reworded by hand fails the check, and so does
-// a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the files
-// involved.
+// StateBloom is the same text in five places, so a copy reworded by hand fails the check, and so
+// does a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the
+// files involved.
 
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -56,7 +56,7 @@ describe('the definition guard', () => {
     const root = copyRoot();
     const file = join(root, rel);
     const text = readFileSync(file, 'utf8');
-    // Every use of DEFINITION after the import (the home page has two) becomes a sentence of its own.
+    // Every use of DEFINITION after the import becomes a sentence of its own.
     const importEnd = text.indexOf("intro.mjs';") + "intro.mjs';".length;
     const own = "'StateBloom is a local-first UI toolkit.'";
     writeFileSync(

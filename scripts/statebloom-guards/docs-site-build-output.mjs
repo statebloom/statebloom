@@ -46,7 +46,8 @@
 //
 // Every gallery section has its component page: dist/components/<id>/index.html and its Markdown
 // mirror dist/components/<id>.md, for each module in examples/gallery/src/sections/
-// (site/scripts/gen-component-pages.mjs writes the pages).
+// (site/scripts/gen-component-pages.mjs writes the pages). It has its conformance page too, at
+// dist/conformance/<id>/, under the index at dist/conformance/ (site/scripts/gen-conformance-pages.mjs).
 //
 // No generated API page (dist/api/**/*.md) may be longer than `MAX_API_PAGE_WORDS` words. The
 // generator, site/scripts/gen-api-reference.mjs, fails first on the source it writes; this checks
@@ -60,8 +61,8 @@
 // AGENT_GUIDE.md) are checked the same way, so a page or anchor they name cannot be renamed away.
 //
 // Length. A page whose `<main>` carries `data-word-limit` (DocsLayout.astro sets it on the
-// hand-written pages of the Start, Concepts and Guides groups) may hold at most that many words of
-// prose: the text of `<main>` without its code blocks.
+// hand-written pages of the Start, Concepts and Guides groups, and on the conformance pages) may hold
+// at most that many words of prose: the text of `<main>` without its code blocks.
 //
 // Copyright. Every built HTML page outside gallery/ shows the copyright and licence notice
 // (site/scripts/lib/copyright.mjs) in its text, with links to the repository's LICENSE and NOTICE, and
@@ -113,6 +114,7 @@ const MIRROR_SLUGS = [
   'tutorial',
   'tokens',
   'override-contract',
+  'conformance',
   // One page or index per package and per subpath entry point; the pages an index splits into
   // depend on the exports, so they are not listed (the word-count check covers them).
   'api/view',
@@ -182,6 +184,8 @@ export function expectedFiles(root) {
     ...sectionIds(root).flatMap((id) => [
       [`components/${id}/index.html`, `dist/components/${id}/index.html (component page)`],
       [`components/${id}.md`, `dist/components/${id}.md (Markdown mirror)`],
+      [`conformance/${id}/index.html`, `dist/conformance/${id}/index.html (conformance page)`],
+      [`conformance/${id}.md`, `dist/conformance/${id}.md (Markdown mirror)`],
     ]),
   ];
 }

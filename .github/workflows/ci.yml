@@ -105,7 +105,10 @@ jobs:
     # that scripts/statebloom-guards/dependency-audit-exceptions.tsv does not list (CONTRIBUTING.md,
     # "Dependency advisories"); it reads the registry, so an outage fails the job. On a pull request
     # it first checks that every non-merge commit carries a `Signed-off-by` line (CONTRIBUTING.md,
-    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`).
+    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`). `check:conformance`
+    # fails on a gallery section without a complete conformance record and lists the stale ones, which
+    # block a release and no pull request; `check:accessibility-claims` fails when a published text
+    # claims more than the records support (packages/ui/conformance/README.md has both remedies).
     name: StateBloom guards
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -147,6 +150,8 @@ jobs:
       - run: pnpm run check:ui-styles-drift
       - run: pnpm run check:benchmark-baselines
       - run: pnpm run check:benchmark-published
+      - run: pnpm run check:conformance
+      - run: pnpm run check:accessibility-claims
       - run: pnpm run test:guards
 
   unit-tests:
@@ -277,7 +282,8 @@ jobs:
     # theme (system, light, dark, high-contrast, dark-high-contrast and the four Catppuccin flavors): it checks that the
     # theme applies, every section renders, the console and network are clean, and axe finds no
     # WCAG 2.0/2.1/2.2 A/AA violation on the page or in any overlay a `data-gallery-open` trigger
-    # opens. Violations accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
+    # opens, and highlighted rows, field edges and separator lines have 3:1 contrast. Violations
+    # accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
     # runs again at 320x256 CSS px, where no demo and no open overlay may be too wide. With forced
     # colors emulated, every control Tab reaches, on the page and in each overlay, must draw a
     # focus outline, and every state shown (checked, selected, highlighted…) must stay visible;
@@ -371,7 +377,8 @@ jobs:
     # passes when every job above that makes up the conformance checks passed. `always()` runs it
     # after a failure too, so the required check reports red instead of being skipped (a skipped
     # required check counts as passing). When a job joins or leaves the conformance checks, change
-    # `needs`.
+    # `needs`. scripts/statebloom-guards/gallery-required.test.ts fails when the gallery scans are
+    # narrowed or stop being needed here.
     name: Browser conformance in real browsers
     needs: [browser-checks, gallery, gallery-exceptions, smoke]
     if: ${{ always() }}

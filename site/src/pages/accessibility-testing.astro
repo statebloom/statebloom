@@ -132,9 +132,10 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
 
   <p>
     This is no claim of WCAG conformance: axe tests only part of WCAG, and only what the gallery
-    shows is measured. No screen reader testing is claimed. Forced colors are emulated, and Windows
-    High Contrast itself is not tested. The gallery check does not measure the disabled state or the
-    tones of badges, cards and toasts in forced colors; unit tests check the class names those
+    shows is measured. <a href="/conformance/">Conformance of the components</a> has what was recorded
+    for each component, by which method, and what was not tested. Forced colors are emulated, and
+    Windows High Contrast itself is not tested. The gallery check does not measure the disabled state
+    or the tones of badges, cards and toasts in forced colors; unit tests check the class names those
     emit, such as "gives every tone a forced-colors border-style class, and no two tones share the
     same combination" in <code>packages/ui/src/badge.a11y.test.ts</code>.
   </p>

@@ -705,8 +705,8 @@ given its thickness by a border. A border, unlike a background, stays visible un
 where it takes the forced text colour. At rest the line is `--border-control`, which has 3:1 against
 the gutter. Under the pointer the handle takes the accent tint, where that colour drops below 3:1 in
 some themes, so the line turns `--accent-strong` there. While a drag is in progress the line doubles
-in width (a non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The handle and
-each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
+in width (a non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The
+handle and each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
 inside the gutter's padding. Both repeat the `target-size.ts` floor as a class, beside the floor the
 element writes inline, so it holds whatever happens to the inline style.
 
