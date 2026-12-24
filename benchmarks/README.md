@@ -97,7 +97,8 @@ pnpm bench:baseline timing --from benchmarks/results/<file>.json --reason "first
 ```
 
 It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm
-check:benchmark-baselines` fails when a baseline does not match its last record.
+check:benchmark-baselines` fails when a baseline does not match its last record, or when a record that
+`main` already has was edited or removed.
 
 **Published numbers.** A page states a benchmark number only inside a generated region, which
 `scripts/statebloom-guards/benchmark-published.mjs --write` fills from the timing baseline; its header
