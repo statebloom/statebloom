@@ -11,8 +11,10 @@
 // trigger or content, and hides once neither holds, or on Escape (WCAG 2.2 SC 1.4.13 Persistent).
 // A tooltip never takes focus and never traps it (it is not a dialog), so there is no focus
 // management beyond leaving the trigger's focus untouched.
+import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { initPopoverContent, setPopoverVisible } from './popover-visibility.js';
 
@@ -55,8 +57,8 @@ export class TooltipElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;
-  /** The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above. */
-  public placement: Placement = 'top';
+  // Behind an accessor, which Svelte needs to write a property of a custom element.
+  #placement: Placement = 'top';
   // SC 1.4.13 Hoverable: pending close scheduled by a pointer leaving the trigger or content.
   // Non-null exactly while a `hideFromPointer`-scheduled close is in flight.
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
@@ -71,10 +73,21 @@ export class TooltipElement extends HTMLElementBase {
     reference: () => this.trigger,
   });
 
+  /** The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above. */
+  public get placement(): Placement {
+    return this.#placement;
+  }
+
+  public set placement(next: Placement) {
+    this.#placement = next;
+  }
+
   public connectedCallback(): void {
+    upgradeProperties(this, ['placement']);
     this.trigger = this.querySelector<HTMLElement>('[data-tooltip-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-tooltip-content]');
     if (!this.trigger || !this.content) {
+      whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
     const placement = this.getAttribute('placement');
@@ -111,6 +124,7 @@ export class TooltipElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
+    stopWaitingForParts(this);
     this.trigger?.removeEventListener('pointerenter', this.showFromPointer);
     this.trigger?.removeEventListener('pointerleave', this.hideFromPointer);
     this.trigger?.removeEventListener('focus', this.show);

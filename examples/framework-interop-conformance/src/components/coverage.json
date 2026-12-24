@@ -1,0 +1,69 @@
+{
+  "sb-accordion": {
+    "events": ["change"],
+    "parts": ["sb-accordion-item", "sb-accordion-panel", "sb-accordion-trigger"]
+  },
+  "sb-avatar": {},
+  "sb-badge": {},
+  "sb-breadcrumb": {},
+  "sb-button": {},
+  "sb-card": {},
+  "sb-checkbox": {},
+  "sb-checkbox-group": { "events": ["items-change"] },
+  "sb-combobox": {},
+  "sb-command": {},
+  "sb-context-menu": {},
+  "sb-data-list": {},
+  "sb-date-picker": {},
+  "sb-declarative-form": {},
+  "sb-empty-state": {},
+  "sb-error-state": { "events": ["error-state-action"] },
+  "sb-input": {},
+  "sb-input-otp": {},
+  "sb-item": {},
+  "sb-menu": {},
+  "sb-menubar": {},
+  "sb-overlay": { "events": ["overlay-close"] },
+  "sb-pagination": { "events": ["page-change"] },
+  "sb-popover": {},
+  "sb-progress": {},
+  "sb-radio-group": { "events": ["change"], "parts": ["sb-radio"] },
+  "sb-reject-notice": {},
+  "sb-resizable": { "events": ["change"] },
+  "sb-select": {
+    "events": ["change"],
+    "parts": ["sb-select-content", "sb-select-item", "sb-select-trigger"]
+  },
+  "sb-skeleton": {},
+  "sb-slider": {},
+  "sb-sparkline": {},
+  "sb-spinner": {},
+  "sb-switch": {},
+  "sb-sync-status": {},
+  "sb-table": {
+    "events": [
+      "cursor-change",
+      "edit-commit",
+      "row-activate",
+      "row-preview",
+      "selection-change",
+      "sort-change",
+      "window-change"
+    ]
+  },
+  "sb-tabs": {},
+  "sb-textarea": {},
+  "sb-toaster": {},
+  "sb-toggle-group": { "events": ["change"], "parts": ["sb-toggle"] },
+  "sb-tooltip": {},
+  "sb-virtual-list": {
+    "events": [
+      "cursor-change",
+      "edit-commit",
+      "row-activate",
+      "row-preview",
+      "selection-change",
+      "window-change"
+    ]
+  }
+}

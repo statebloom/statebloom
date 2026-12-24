@@ -34,6 +34,7 @@ import {
   resolveTextDirection,
   tag as resolveTag,
   type TemplateResult,
+  upgradeProperties,
 } from '@statebloom/view/view';
 import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -166,6 +167,7 @@ export class TabsElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
+    upgradeProperties(this, ['configuration']);
     if (this.#config) this.#render();
   }
 

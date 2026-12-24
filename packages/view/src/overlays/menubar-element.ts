@@ -38,6 +38,7 @@
 // Disabled items: `aria-disabled`, never `disabled`, enforced by `menu-tree.ts`; they stay
 // keyboard-reachable. No live region. Headless: no markup or classes, only the
 // `data-state`/`data-highlighted` seams.
+import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AriaDefaults } from '../aria-defaults.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
@@ -79,7 +80,10 @@ export class MenubarElement extends HTMLElementBase {
   public connectedCallback(): void {
     this.#ariaDefaults.set('role', 'menubar');
     const topItems = this.#topItems();
-    if (topItems.length === 0) return;
+    if (topItems.length === 0) {
+      whenPartsArrive(this, () => this.connectedCallback());
+      return;
+    }
 
     // As in menu-element.ts: a disconnect while open (e.g. a lit-html reorder, which is a
     // disconnect+reconnect) must not leave stale open-state bookkeeping against the
@@ -110,6 +114,7 @@ export class MenubarElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
+    stopWaitingForParts(this);
     this.#tree?.dispose();
     this.#tree = null;
     this.#disposeOutside?.();

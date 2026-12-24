@@ -20,7 +20,9 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 import { render } from '../render.js';
 import { AnchorController } from '../anchor-controller.js';
+import { setDefaultDisplay } from '../default-display.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import { clampedStep, scrollActiveIntoView } from './list-active-index.js';
@@ -174,7 +176,8 @@ export class ComboboxElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     if (this.#config) this.#renderView();
   }
 

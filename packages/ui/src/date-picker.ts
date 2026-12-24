@@ -62,8 +62,10 @@ import {
   nothing,
   render,
   resolveTextDirection,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
+  upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
@@ -991,7 +993,8 @@ export class DatePickerElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     this.addEventListener('focusout', this.#onFocusout);
     if (this.#config) this.#renderView();
   }

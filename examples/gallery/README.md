@@ -161,6 +161,9 @@ Import from the primitive's subpath (`@statebloom/ui/badge`), not the package ro
 `html` and the other template helpers from `@statebloom/view/view`. Imports use the `.js` suffix
 for local files (`../section.js`).
 
+Such a primitive also has an element (`<sb-badge>`). End the demo with a group headed "As an element"
+that shows it, defined as described below.
+
 ### A custom-element primitive and where `define*()` goes
 
 `src/sections/input.ts` is the complete example. Element primitives (the "element" kind in

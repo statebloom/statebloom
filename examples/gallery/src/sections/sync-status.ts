@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { syncStatus } from '@statebloom/ui/sync-status';
+import { defineSyncStatus, syncStatus } from '@statebloom/ui/sync-status';
 import { html, signal, type Signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -14,6 +14,7 @@ export const section: GallerySection = {
   summary:
     'One line saying whether local changes reached the server: empty when saved, otherwise saving, offline, retrying or not sent.',
   render: () => {
+    defineSyncStatus(); // registers <sb-sync-status>
     const offline = signal(false);
     const pending = signal(0);
     const retrying = signal(0);
@@ -65,6 +66,20 @@ export const section: GallerySection = {
             variant: 'ghost',
           },
           'Server saves all'
+        )}
+      </div>
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        ${live(
+          () =>
+            html`<sb-sync-status
+              .configuration=${{
+                online: !offline(),
+                pending: pending(),
+                retrying: retrying(),
+                unanswered: unanswered(),
+              }}
+            ></sb-sync-status>`
         )}
       </div>
     </div>`;

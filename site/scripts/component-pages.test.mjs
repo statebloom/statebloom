@@ -21,10 +21,11 @@ describe('the section-to-element map (COMPONENT_MAP)', () => {
   });
 
   it('names a gallery section that has no entry', () => {
-    const withoutButton = { ...COMPONENT_MAP };
-    delete withoutButton.button;
-    expect(componentProblems(sections, elements, withoutButton)).toEqual([
-      expect.stringContaining('The gallery section "button" (examples/gallery/src/sections/button.ts) has no entry'),
+    // A section that shows no element of its own, so only the section is missing.
+    const without = { ...COMPONENT_MAP };
+    delete without['nested-layers'];
+    expect(componentProblems(sections, elements, without)).toEqual([
+      expect.stringContaining('The gallery section "nested-layers" (examples/gallery/src/sections/nested-layers.ts) has no entry'),
     ]);
   });
 

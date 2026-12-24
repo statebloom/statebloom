@@ -1,9 +1,57 @@
-import { createVirtualList } from '@statebloom/view/virtual-list';
-import { html, signal } from '@statebloom/view/view';
+import { createVirtualList, defineVirtualList } from '@statebloom/view/virtual-list';
+import { button } from '@statebloom/ui/button';
+import { html, signal, type TemplateResult } from '@statebloom/view/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 import { makeTasks, TASK_STATUSES, type Task } from '../tasks.js';
+
+/** `<sb-virtual-list>` in a host that owns the rows and the selection and listens for events. */
+function elementDemo(): TemplateResult {
+  let rows = makeTasks(500);
+  const chosen = signal<readonly string[]>([]);
+  const element = document.createElement('sb-virtual-list');
+  element.className = 'gallery-vlist';
+  const columns = [
+    { key: 'title', header: 'Task', cell: (row: Task) => row.title },
+    {
+      key: 'status',
+      header: 'Status',
+      cell: (row: Task) => row.status,
+      edit: { options: TASK_STATUSES, value: (row: Task) => row.status },
+    },
+  ];
+  const show = (): void => {
+    element.configuration = {
+      columns,
+      label: 'Tasks, element',
+      overscan: 0,
+      rowHeight: 36,
+      rowId: (row: Task) => row.id,
+      rows,
+      selection: chosen(),
+      viewportHeight: 216,
+    };
+  };
+  element.addEventListener('edit-commit', ({ detail }) => {
+    const status = TASK_STATUSES.find(({ value }) => value === detail.value)!.value;
+    rows = rows.with(detail.rank, { ...(detail.row as Task), status });
+    show();
+  });
+  element.addEventListener('selection-change', ({ detail }) => {
+    if (detail.all === undefined) chosen.set(detail.ids);
+  });
+  show();
+  const pick = (): void => {
+    chosen.set(['task-2', 'task-4']);
+    show();
+  };
+  return html`${element}
+    <div class="gallery-row">
+      ${button({ on: { click: pick }, variant: 'outline' }, 'Select two from code')}
+      ${readout('Selected', () => chosen().join(', ') || 'nothing')}
+    </div>`;
+}
 
 export const section: GallerySection = {
   id: 'virtual-list',
@@ -61,6 +109,7 @@ export const section: GallerySection = {
     },
   ],
   render: () => {
+    defineVirtualList(); // registers <sb-virtual-list>
     const rows = makeTasks(2000);
     const opened = signal('none');
     const selected = signal('nothing');
@@ -105,6 +154,8 @@ export const section: GallerySection = {
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
+      <h3 class="gallery-label">As an element</h3>
+      ${elementDemo()}
     </div>`;
   },
 };

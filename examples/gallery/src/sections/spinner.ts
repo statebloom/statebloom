@@ -1,4 +1,4 @@
-import { spinner, type SpinnerSize } from '@statebloom/ui/spinner';
+import { defineSpinner, spinner, type SpinnerSize } from '@statebloom/ui/spinner';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -14,8 +14,9 @@ export const section: GallerySection = {
   group: 'Feedback',
   module: '@statebloom/ui/spinner',
   summary: 'A spinning loading indicator in three sizes, announced as a status with a label.',
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineSpinner(); // registers <sb-spinner>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Sizes</h3>
         <div class="gallery-row">
@@ -28,5 +29,12 @@ export const section: GallerySection = {
           ${spinner({ size: 'sm', label: 'Loading messages' })}<span>Loading messages…</span>
         </div>
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <div class="gallery-row">
+          <sb-spinner .configuration=${{ label: 'Medium spinner' }}></sb-spinner>
+        </div>
+      </div>
+    </div>`;
+  },
 };

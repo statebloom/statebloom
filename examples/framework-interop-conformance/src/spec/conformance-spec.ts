@@ -145,7 +145,7 @@ function lateUpgradeTag(adapter: HostAdapter): `${string}-${string}` {
  * call, so it has no such restriction). `defineOverlay(tag)` with the same tag on every call is the
  * idempotent no-op path instead, like `mountDefined`'s `defineInteropFixture(INTEROP_FIXTURE_TAG)`
  * call above. */
-const OVERLAY_CASE_TAG = 'sb-overlay-close-3650';
+const OVERLAY_CASE_TAG = 'sb-overlay';
 
 /** This host's declarative binding for `OverlayElement`'s `overlay-close` event: the same
  * kebab-case derivation each host uses for `count-change`, applied to the name a shipped primitive

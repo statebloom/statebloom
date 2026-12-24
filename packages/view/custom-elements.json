@@ -47,8 +47,7 @@
               "type": {
                 "text": "'multiple' | 'single'"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute.",
-              "readonly": true
+              "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute."
             },
             {
               "kind": "field",
@@ -56,8 +55,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`.",
-              "readonly": true
+              "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`."
             },
             {
               "kind": "field",
@@ -120,8 +118,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed.",
-              "readonly": true
+              "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed."
             },
             {
               "kind": "field",
@@ -129,8 +126,7 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`.",
-              "readonly": true
+              "description": "Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`."
             },
             {
               "kind": "field",
@@ -537,8 +533,7 @@
               "type": {
                 "text": "'center' | 'end' | 'start'"
               },
-              "description": "Where, relative to the trigger, the content is aligned.",
-              "default": "center"
+              "description": "Where, relative to the trigger, the content is aligned."
             }
           ],
           "events": [],
@@ -722,8 +717,7 @@
               "name": "value",
               "type": {
                 "text": "string"
-              },
-              "readonly": true
+              }
             }
           ],
           "events": [],
@@ -831,8 +825,7 @@
               "type": {
                 "text": "Placement"
               },
-              "description": "The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above.",
-              "default": "top"
+              "description": "The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above."
             }
           ],
           "events": [],
@@ -941,8 +934,7 @@
               "name": "value",
               "type": {
                 "text": "string"
-              },
-              "readonly": true
+              }
             }
           ],
           "events": [],
@@ -1052,8 +1044,7 @@
               "type": {
                 "text": "ResizableOrientation"
               },
-              "description": "The separator's orientation (see `ResizableOrientation`). Defaults to `'vertical'`.",
-              "readonly": true
+              "description": "The separator's orientation (see `ResizableOrientation`). Defaults to `'vertical'`."
             },
             {
               "kind": "field",
@@ -1061,8 +1052,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "Smallest primary-pane percentage the separator can reach.",
-              "readonly": true
+              "description": "Smallest primary-pane percentage the separator can reach."
             },
             {
               "kind": "field",
@@ -1070,8 +1060,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "Largest primary-pane percentage the separator can reach.",
-              "readonly": true
+              "description": "Largest primary-pane percentage the separator can reach."
             },
             {
               "kind": "field",
@@ -1079,8 +1068,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "Percentage points moved per arrow key or per step-control click.",
-              "readonly": true
+              "description": "Percentage points moved per arrow key or per step-control click."
             },
             {
               "kind": "field",
@@ -1112,6 +1100,97 @@
           "name": "sb-resizable",
           "declaration": {
             "name": "ResizableElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/table-element.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TableElement",
+          "tagName": "sb-table",
+          "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "GridElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "TableConfiguration<Row>"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "sort-change",
+              "type": {
+                "text": "CustomEvent<SortChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-activate",
+              "type": {
+                "text": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "cursor-change",
+              "type": {
+                "text": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "window-change",
+              "type": {
+                "text": "CustomEvent<WindowChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-preview",
+              "type": {
+                "text": "CustomEvent<RowPreviewDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-table",
+          "declaration": {
+            "name": "TableElement"
           }
         }
       ]
@@ -1162,8 +1241,7 @@
               "type": {
                 "text": "'horizontal' | 'vertical'"
               },
-              "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
-              "readonly": true
+              "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`."
             },
             {
               "kind": "field",
@@ -1171,8 +1249,7 @@
               "type": {
                 "text": "'multiple' | 'single'"
               },
-              "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute.",
-              "readonly": true
+              "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute."
             },
             {
               "kind": "field",
@@ -1241,8 +1318,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The value this toggle registers under when grouped (ignored when standalone).",
-              "readonly": true
+              "description": "The value this toggle registers under when grouped (ignored when standalone)."
             },
             {
               "kind": "field",
@@ -1288,6 +1364,90 @@
           "name": "sb-toggle",
           "declaration": {
             "name": "ToggleElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/virtual-list-element.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "VirtualListElement",
+          "tagName": "sb-virtual-list",
+          "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "GridElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "VirtualListConfiguration<Row>"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "row-activate",
+              "type": {
+                "text": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "cursor-change",
+              "type": {
+                "text": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "window-change",
+              "type": {
+                "text": "CustomEvent<WindowChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-preview",
+              "type": {
+                "text": "CustomEvent<RowPreviewDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-virtual-list",
+          "declaration": {
+            "name": "VirtualListElement"
           }
         }
       ]

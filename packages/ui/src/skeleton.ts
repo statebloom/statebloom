@@ -2,8 +2,15 @@
 // `skeleton(opts) => TemplateResult`. A decorative placeholder shape for content still loading; the
 // three `shape`s cover the silhouettes a loading list/card/avatar typically needs. No domain
 // concepts, no `data-*` state (ADR-0008: purely decorative).
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /** Shape axis: the three placeholder silhouettes a loading list/card/avatar needs. Named `shape`,
  * not `variant`: `variant` is the naming spine's visual weight (`primary`/`outline`/`ghost`/`subtle`),
@@ -59,4 +66,32 @@ export function skeleton(options: SkeletonOptions = {}): TemplateResult {
     aria-hidden="true"
     data-testid=${testId ?? nothing}
   ></div>`;
+}
+
+/** `<sb-skeleton>`: {@link skeleton} as an element; without a configuration it is one text line. */
+export class SkeletonElement extends TemplateElement<SkeletonOptions> {
+  protected override readonly defaultConfiguration = {};
+
+  protected template(configuration: SkeletonOptions): TemplateResult {
+    return skeleton(configuration);
+  }
+}
+
+/** StateBloom's default tag for the skeleton (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineSkeleton} to register under another. */
+export const SKELETON_DEFAULT_TAG = 'sb-skeleton';
+
+/**
+ * Register {@link SkeletonElement} under `tag` (default {@link SKELETON_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineSkeleton(tag: `${string}-${string}` = resolveTag('skeleton')): void {
+  defineElement(tag, SkeletonElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-skeleton': SkeletonElement;
+  }
 }

@@ -18,8 +18,17 @@
 //     extracted value and are not part of the `on` channel.
 //   - Icons are ordinary children: `button(opts, icon('Download', { size: 'sm' }), 'Export')`.
 //     There is no `leadingIcon`/`trailingIcon`; `buttonBase` carries `gap-2`. Use `size: 'sm'` icons.
-import { html, ifDefined, nothing, ref, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  ifDefined,
+  nothing,
+  ref,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { type ElementContent, TemplateElement } from './configuration-element.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
 /** Visual weight: the §1 naming-spine vocabulary, identical words across every primitive. */
@@ -359,4 +368,75 @@ export function button(options: ButtonOptions = {}, ...children: unknown[]): Tem
         : children
     }
   </button>`;
+}
+
+/** Configuration for `<sb-button>`: the options of {@link button}, with the content as a field. */
+export interface ButtonConfiguration extends ButtonOptions {
+  /** What the button shows: text, an element such as an icon, or several of them in order. */
+  readonly content?: ElementContent | readonly ElementContent[];
+}
+
+/**
+ * `<sb-button>`: {@link button} as an element. It renders one native `<button>` inside itself, so the
+ * role, the keyboard, `disabled` and submitting or resetting the enclosing form are the browser's.
+ * The label comes from `configuration.content` and the accessible name of an icon-only button from
+ * `configuration.ariaLabel`; an `aria-label` on the tag itself names nothing. `focus()`, `blur()` and
+ * `click()` act on the native button. Listen for the native `click`, which bubbles from it, or pass
+ * `configuration.on`; neither fires while the button is disabled or loading.
+ */
+export class ButtonElement extends TemplateElement<ButtonConfiguration> {
+  protected override readonly defaultConfiguration = {};
+
+  public constructor() {
+    super();
+    // `button()` guards its own handlers while loading; this keeps the click from listeners on the
+    // tag and above it too.
+    this.addEventListener('click', this.#blockWhileLoading, true);
+    this.addEventListener('dblclick', this.#blockWhileLoading, true);
+  }
+
+  public override focus(options?: FocusOptions): void {
+    this.#button()?.focus(options);
+  }
+
+  public override blur(): void {
+    this.#button()?.blur();
+  }
+
+  public override click(): void {
+    this.#button()?.click();
+  }
+
+  protected template(configuration: ButtonConfiguration): TemplateResult {
+    return button(configuration, configuration.content);
+  }
+
+  #button(): HTMLButtonElement | null {
+    return this.querySelector<HTMLButtonElement>(':scope > button');
+  }
+
+  readonly #blockWhileLoading = (event: Event): void => {
+    if (this.configuration?.loading !== true) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+}
+
+/** StateBloom's default tag for the button (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineButton} to register under another. */
+export const BUTTON_DEFAULT_TAG = 'sb-button';
+
+/**
+ * Register {@link ButtonElement} under `tag` (default {@link BUTTON_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineButton(tag: `${string}-${string}` = resolveTag('button')): void {
+  defineElement(tag, ButtonElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-button': ButtonElement;
+  }
 }

@@ -30,6 +30,7 @@ import {
   ifDefined,
   nothing,
   ref,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
@@ -212,7 +213,7 @@ export class InputOtpElement extends FormAssociatedElement<
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size
     // to its container, as in `input.ts`/`textarea.ts`.
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
     this.#listening?.abort();
     this.#listening = new AbortController();
     // On the document, where every engine reports the caret of the focused text control.

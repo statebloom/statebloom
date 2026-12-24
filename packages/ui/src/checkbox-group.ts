@@ -21,7 +21,7 @@
 //     through the guarded, idempotent `defineElement`.
 //   - It returns an imperative handle, not a template: the item tag is a runtime value, which a
 //     lit-html template cannot render, so items are built with `document.createElement(tag)`.
-import { tag as resolveTag } from '@statebloom/view/view';
+import { defineElement, tag as resolveTag } from '@statebloom/view/view';
 import { cn } from './cn.js';
 import {
   defineCheckbox,
@@ -29,6 +29,7 @@ import {
   type CheckboxElement,
   type CheckboxLayout,
 } from './checkbox.js';
+import { ConfigurationElement } from './configuration-element.js';
 
 /** One item in a {@link checkboxGroup}. */
 export interface CheckboxGroupItem {
@@ -131,25 +132,14 @@ export function checkboxGroupSummaryState(
 const fieldsetClass = 'flex flex-col gap-2 rounded-control border border-border p-3';
 const legendClass = 'px-1 text-sm font-semibold text-app-fg';
 
-/**
- * Build a Checkbox Group: a `<fieldset>` containing a derived-summary "select all" checkbox plus one
- * checkbox per item, composing `checkbox.ts` for every rendered control (see packages/ui/DESIGN.md for the
- * derivation/ownership/tag-collision reasoning):
- *
- * ```ts
- * const group = checkboxGroup({
- *   items: [
- *     { checked: false, label: 'Free', value: 'free' },
- *     { checked: true, label: 'Pro', value: 'pro' },
- *   ],
- *   label: 'Plans',
- *   onChange: (next) => { items = next; },
- *   tag: 'sb-checkbox', // required once the host has bound its own tag; see the file header
- * });
- * host.append(group.element);
- * ```
- */
-export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandle {
+/** What {@link checkboxGroup} and {@link CheckboxGroupElement} drive the shared group through. */
+interface CheckboxGroupController extends Pick<CheckboxGroupHandle, 'element' | 'update'> {
+  /** Replace every option except `tag`, including the set of items and their order. */
+  configure(next: CheckboxGroupOptions): void;
+}
+
+function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupController {
+  let options = initial;
   const tag = options.tag ?? resolveTag('checkbox');
   // Caller-invoked, guarded, idempotent; see `defineCheckbox`'s own doc comment and this file's
   // header on tag ownership.
@@ -158,14 +148,17 @@ export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandl
   let current = options.items;
 
   const fieldset = document.createElement('fieldset');
-  fieldset.className = cn(fieldsetClass, options.class);
-  fieldset.disabled = options.disabled === true;
-  if (options.testId) fieldset.dataset.testid = options.testId;
-
   const legend = document.createElement('legend');
   legend.className = legendClass;
-  legend.textContent = options.label;
   fieldset.append(legend);
+
+  function renderFrame(): void {
+    fieldset.className = cn(fieldsetClass, options.class);
+    fieldset.disabled = options.disabled === true;
+    if (options.testId) fieldset.dataset.testid = options.testId;
+    else delete fieldset.dataset.testid;
+    legend.textContent = options.label;
+  }
 
   // Pushing a new `checked`/`indeterminate` onto an already-configured checkbox is a plain
   // `.configuration =` update: `CheckboxElement.configurationIdentity()` makes its state part of its
@@ -233,11 +226,42 @@ export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandl
       itemSlots.set(item.value, renderCheckbox(slot, itemConfiguration(item)));
     }
   }
+  /** Put the item boxes in the order of `slots`, around the one that holds focus: a move drops it. */
+  function arrange(slots: readonly CheckboxElement[]): void {
+    const placed = [...fieldset.children].slice(2); // after the legend and the summary
+    if (slots.every((slot, index) => slot === placed[index])) return;
+    const focused = slots.findIndex((slot) => slot.contains(document.activeElement));
+    const fixed = Math.max(focused, 0);
+    slots[fixed]!.before(...slots.slice(0, fixed));
+    slots[fixed]!.after(...slots.slice(fixed + 1));
+  }
+
+  renderFrame();
   render();
 
   return {
-    destroy: (): void => {
-      fieldset.remove();
+    configure: (next: CheckboxGroupOptions): void => {
+      const configured = new Map(options.items.map((item) => [item.value, item.checked]));
+      const chosen = new Map(current.map((item) => [item.value, item.checked]));
+      options = next;
+      // An item whose configured `checked` did not change keeps the user's choice, as `sb-checkbox`
+      // keeps its draft.
+      current = next.items.map((item) =>
+        configured.get(item.value) === item.checked
+          ? { ...item, checked: chosen.get(item.value) ?? item.checked }
+          : item
+      );
+      const values = new Set(current.map((item) => item.value));
+      for (const [value, slot] of itemSlots) {
+        if (values.has(value)) continue;
+        slot.remove();
+        itemSlots.delete(value);
+      }
+      // Every item takes the group-wide options again (`disabled`, `name`, `layout`).
+      renderedItems.clear();
+      renderFrame();
+      render();
+      arrange([...values].map((value) => itemSlots.get(value)!));
     },
     element: fieldset,
     update: (next: readonly CheckboxGroupItem[]): void => {
@@ -248,4 +272,110 @@ export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandl
       render();
     },
   };
+}
+
+/**
+ * Build a Checkbox Group: a `<fieldset>` containing a derived-summary "select all" checkbox plus one
+ * checkbox per item, composing `checkbox.ts` for every rendered control (see packages/ui/DESIGN.md for the
+ * derivation/ownership/tag-collision reasoning):
+ *
+ * ```ts
+ * const group = checkboxGroup({
+ *   items: [
+ *     { checked: false, label: 'Free', value: 'free' },
+ *     { checked: true, label: 'Pro', value: 'pro' },
+ *   ],
+ *   label: 'Plans',
+ *   onChange: (next) => { items = next; },
+ *   tag: 'sb-checkbox', // required once the host has bound its own tag; see the file header
+ * });
+ * host.append(group.element);
+ * ```
+ */
+export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandle {
+  const { element, update } = createCheckboxGroup(options);
+  return {
+    destroy: (): void => {
+      element.remove();
+    },
+    element,
+    update,
+  };
+}
+
+/** Configuration for `<sb-checkbox-group>`: the options of {@link checkboxGroup}, with an optional
+ * callback, since the element also dispatches `items-change`. */
+export interface CheckboxGroupConfiguration extends Omit<CheckboxGroupOptions, 'onChange'> {
+  /** Called with the full next item array after every toggle. */
+  readonly onChange?: (items: readonly CheckboxGroupItem[]) => void;
+}
+
+/** Detail of the `items-change` event of `<sb-checkbox-group>`. */
+export interface CheckboxGroupItemsChangeDetail {
+  /** Every item, with its state after the toggle. */
+  readonly items: readonly CheckboxGroupItem[];
+}
+
+/**
+ * `<sb-checkbox-group>`: {@link checkboxGroup} as an element. Unlike the handle, a new configuration
+ * can change everything, including which items there are and their order; the checkbox of an item
+ * that stays is kept, with its focus. Only `tag` is read once, at the first render. A toggle calls `configuration.onChange` and dispatches
+ * `items-change`. As in `<sb-checkbox>`, a new configuration that repeats the `checked` value the
+ * previous one had for an item keeps what the user has chosen since.
+ */
+export class CheckboxGroupElement extends ConfigurationElement<CheckboxGroupConfiguration> {
+  protected readonly displayClass = 'contents';
+  #group: CheckboxGroupController | undefined;
+
+  protected update(): void {
+    this.writeTagClasses(this.displayClass);
+    const { configuration } = this;
+    if (configuration === null) {
+      this.#group?.element.remove();
+      this.#group = undefined;
+      return;
+    }
+    const options: CheckboxGroupOptions = { ...configuration, onChange: this.#change };
+    if (this.#group) {
+      this.#group.configure(options);
+    } else {
+      this.#group = createCheckboxGroup(options);
+      this.append(this.#group.element);
+    }
+  }
+
+  readonly #change = (items: readonly CheckboxGroupItem[]): void => {
+    this.configuration?.onChange?.(items);
+    this.dispatchEvent(
+      new CustomEvent<CheckboxGroupItemsChangeDetail>('items-change', {
+        bubbles: true,
+        composed: true,
+        detail: { items },
+      })
+    );
+  };
+}
+
+/** StateBloom's default tag for the checkbox group (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineCheckboxGroup} to register under another. */
+export const CHECKBOX_GROUP_DEFAULT_TAG = 'sb-checkbox-group';
+
+/**
+ * Register {@link CheckboxGroupElement} under `tag` (default {@link CHECKBOX_GROUP_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineCheckboxGroup(
+  tag: `${string}-${string}` = resolveTag('checkbox-group')
+): void {
+  defineElement(tag, CheckboxGroupElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementEventMap {
+    'items-change': CustomEvent<CheckboxGroupItemsChangeDetail>;
+  }
+  interface HTMLElementTagNameMap {
+    'sb-checkbox-group': CheckboxGroupElement;
+  }
 }

@@ -146,10 +146,17 @@ card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`
 ```
 
 Template functions (not custom elements) for the stateless case because they tree-shake cleanly, carry no
-registration lifecycle, and move into the StateBloom styled-layer package unchanged. Elements are used
-**only** when a primitive is genuinely stateful (e.g. `input`, on the `FormAssociatedElement` /
-ElementInternals base), and then they register via ADR-0006's guarded/prefixed path, never a bare
+registration lifecycle, and move into the StateBloom styled-layer package unchanged. A primitive that
+is genuinely stateful (e.g. `input`, on the `FormAssociatedElement` / ElementInternals base) is an
+element only. Elements register via ADR-0006's guarded/prefixed path, never a bare
 `customElements.define`.
+
+Every template function also ships an element that renders it, in the same module, so that a page or
+framework without lit templates can use the component (`<sb-button>` for `button()`). Extend
+`TemplateElement`, or `ConfigurationElement` when the content is arbitrary children, from
+`packages/ui/src/configuration-element.ts`, and call the template function; write no markup in the
+element. `packages/ui/DESIGN.md`, "configuration-element.ts", has the rules for children, callbacks and
+events. In a lit template, keep using the function: it has no registration and no extra node.
 
 ### Adoption is a deletion
 

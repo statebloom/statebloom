@@ -44,6 +44,227 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/badge.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "BadgeElement",
+          "tagName": "sb-badge",
+          "description": "Default tag registered by `defineBadge()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "ConfigurationElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "BadgeOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--sb-radius-sm"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-badge",
+          "declaration": {
+            "name": "BadgeElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/breadcrumb.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "BreadcrumbElement",
+          "tagName": "sb-breadcrumb",
+          "description": "Default tag registered by `defineBreadcrumb()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "BreadcrumbOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-breadcrumb",
+          "declaration": {
+            "name": "BreadcrumbElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/button.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ButtonElement",
+          "tagName": "sb-button",
+          "description": "Default tag registered by `defineButton()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "ButtonConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--spacing"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-button",
+          "declaration": {
+            "name": "ButtonElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/card.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CardElement",
+          "tagName": "sb-card",
+          "description": "Default tag registered by `defineCard()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "ConfigurationElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "CardOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-card",
+          "declaration": {
+            "name": "CardElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/checkbox-group.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "CheckboxGroupElement",
+          "tagName": "sb-checkbox-group",
+          "description": "Default tag registered by `defineCheckboxGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "ConfigurationElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "CheckboxGroupConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "items-change",
+              "type": {
+                "text": "CustomEvent<CheckboxGroupItemsChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-checkbox-group",
+          "declaration": {
+            "name": "CheckboxGroupElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/checkbox.ts",
       "declarations": [
         {
@@ -86,6 +307,47 @@
           "name": "sb-checkbox",
           "declaration": {
             "name": "CheckboxElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/data-list.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "DataListElement",
+          "tagName": "sb-data-list",
+          "description": "Default tag registered by `defineDataList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "DataListConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-data-list",
+          "declaration": {
+            "name": "DataListElement"
           }
         }
       ]
@@ -141,6 +403,96 @@
           "name": "sb-date-picker",
           "declaration": {
             "name": "DatePickerElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/emptyState.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "EmptyStateElement",
+          "tagName": "sb-empty-state",
+          "description": "Default tag registered by `defineEmptyState()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "EmptyStateConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-empty-state",
+          "declaration": {
+            "name": "EmptyStateElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/errorState.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ErrorStateElement",
+          "tagName": "sb-error-state",
+          "description": "Default tag registered by `defineErrorState()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "ErrorStateConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "error-state-action",
+              "type": {
+                "text": "CustomEvent<ErrorStateActionDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-error-state",
+          "declaration": {
+            "name": "ErrorStateElement"
           }
         }
       ]
@@ -291,6 +643,241 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/item.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ItemElement",
+          "tagName": "sb-item",
+          "description": "Default tag registered by `defineItem()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "ItemConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-item",
+          "declaration": {
+            "name": "ItemElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/pagination.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "PaginationElement",
+          "tagName": "sb-pagination",
+          "description": "Default tag registered by `definePagination()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "PaginationOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "page-change",
+              "type": {
+                "text": "CustomEvent<PaginationPageChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-pagination",
+          "declaration": {
+            "name": "PaginationElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/progress.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "ProgressElement",
+          "tagName": "sb-progress",
+          "description": "Default tag registered by `defineProgress()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "ProgressOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--surface-muted"
+            },
+            {
+              "name": "--accent-strong"
+            },
+            {
+              "name": "--neutral-strong"
+            },
+            {
+              "name": "--info-strong"
+            },
+            {
+              "name": "--success-strong"
+            },
+            {
+              "name": "--warning-strong"
+            },
+            {
+              "name": "--danger-strong"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-progress",
+          "declaration": {
+            "name": "ProgressElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/reject-notice.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "RejectNoticeElement",
+          "tagName": "sb-reject-notice",
+          "description": "Default tag registered by `defineRejectNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "RejectNoticeOptions<R>"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-reject-notice",
+          "declaration": {
+            "name": "RejectNoticeElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/skeleton.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SkeletonElement",
+          "tagName": "sb-skeleton",
+          "description": "Default tag registered by `defineSkeleton()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "SkeletonOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-skeleton",
+          "declaration": {
+            "name": "SkeletonElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/slider.ts",
       "declarations": [
         {
@@ -346,6 +933,92 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/sparkline.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SparklineElement",
+          "tagName": "sb-sparkline",
+          "description": "Default tag registered by `defineSparkline()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "SparklineConfiguration"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--surface-muted"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-sparkline",
+          "declaration": {
+            "name": "SparklineElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/spinner.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SpinnerElement",
+          "tagName": "sb-spinner",
+          "description": "Default tag registered by `defineSpinner()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "SpinnerOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-spinner",
+          "declaration": {
+            "name": "SpinnerElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/switch.ts",
       "declarations": [
         {
@@ -385,6 +1058,47 @@
           "name": "sb-switch",
           "declaration": {
             "name": "SwitchElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/sync-status.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SyncStatusElement",
+          "tagName": "sb-sync-status",
+          "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "TemplateElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "SyncStatusOptions"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-sync-status",
+          "declaration": {
+            "name": "SyncStatusElement"
           }
         }
       ]

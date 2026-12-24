@@ -17,6 +17,7 @@ import {
 } from 'vue';
 import type { App, VNode } from 'vue';
 import { asHtmlElement } from '../spec/as-html-element.js';
+import { mountVueComponent } from '../components/hosts/vue.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import { assignHostOwnedProperties } from './property-channel.js';
 import type {
@@ -161,6 +162,7 @@ export function createVueAdapter(): HostAdapter {
           }),
       };
     },
+    mountComponent: mountVueComponent,
     name: 'vue',
     propertyChannel:
       "`h()`/template `.` prop modifier — `'.config'`, `'.onCountChange'` — which forces `patchProp`'s DOM-property path before and after upgrade alike",

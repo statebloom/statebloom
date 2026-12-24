@@ -5,6 +5,7 @@
 // The interface is the reason there is one specification rather than one per host: a scenario can
 // only be expressed in terms a host can honour, so anything a framework cannot do shows up here as a
 // missing capability rather than as a quietly weakened per-framework assertion.
+import type { MountComponent } from '../components/types.js';
 import type { FixtureConfig } from '../fixture/interop-fixture.js';
 
 /** The inputs a host owns and writes into the element. `count` is intentionally absent: it is host
@@ -86,6 +87,8 @@ export interface HostAdapter {
    * here; see its adapter for why. */
   readonly maxTemplateRunsPerClick: number;
   mount(container: HTMLElement, options: HostMountOptions): Promise<HostHandle>;
+  /** Renders one shipped component from data, for the component cases. */
+  readonly mountComponent: MountComponent;
   readonly name: string;
   /** The documented way this host writes a rich JS property rather than an attribute: the
    * "supported input channels" answer. Reported verbatim in the matrix. */

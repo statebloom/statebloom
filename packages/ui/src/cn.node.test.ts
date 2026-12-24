@@ -8,9 +8,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // A string that exists in a minified tailwind-merge bundle and in nothing else this package ships.
 const TW_MERGE_MARKER = 'conflictingClassGroups';
 
-// Per-component entry budget, gzip bytes, bundled from `src/<entry>.ts` with vite (rolldown,
-// minified, ESM, browser). Measured sizes: skeleton 3,798 / badge 4,033 / card 4,025 /
-// button 5,758 / dialog 11,468 (the merge entry alone: 9,904). Budget = measurement + ~15 % headroom;
+// Per-component budget, gzip bytes, of a page that imports only the component's template function
+// (`import { badge } from '@statebloom/ui/badge'`), bundled from `src/<entry>.ts` with vite (rolldown,
+// minified, ESM, browser). The element in the same module (`<sb-badge>`) must be shaken out of it. Measured sizes: skeleton 3,746 / badge 4,012 / card 3,953 /
+// button 5,860 / dialog 13,015 (the merge entry alone: 9,904). Budget = measurement + ~15 % headroom;
 // raise it only on purpose, and never by bundling tailwind-merge into a component entry. The dialog
 // entry was last raised for the overlay's Tab-stop test and its initial-focus and focus-return
 // fallbacks with the `initialFocus`/`fallbackFocus` options.
@@ -22,7 +23,8 @@ const ENTRY_BUDGET_GZIP: Record<string, number> = {
   dialog: 13_200,
 };
 
-async function bundle(entry: string): Promise<string> {
+/** The minified bundle of `src/<entry>.ts`: all of its exports, or only the one named `only`. */
+async function bundle(entry: string, only?: string): Promise<string> {
   const root = path.resolve(import.meta.dirname, '..');
   // vitest runs with NODE_ENV=test, which selects dev builds of dependencies and inflates the bundle.
   const previous = process.env.NODE_ENV;
@@ -32,10 +34,24 @@ async function bundle(entry: string): Promise<string> {
     mode: 'production',
     logLevel: 'silent',
     root,
+    plugins: [
+      {
+        name: 'one-export',
+        enforce: 'pre',
+        load: (id) =>
+          id.endsWith(`/src/${entry}.ts?only`)
+            ? `export { ${only} } from ${JSON.stringify(path.join(root, `src/${entry}.ts`))};`
+            : undefined,
+      },
+    ],
     build: {
       write: false,
       minify: true,
-      lib: { entry: `src/${entry}.ts`, formats: ['es'], fileName: 'out' },
+      lib: {
+        entry: path.join(root, `src/${entry}.ts${only === undefined ? '' : '?only'}`),
+        formats: ['es'],
+        fileName: 'out',
+      },
     },
   }).finally(() => {
     process.env.NODE_ENV = previous;
@@ -126,8 +142,9 @@ describe('bundle size', () => {
   it.each(Object.entries(ENTRY_BUDGET_GZIP))(
     '%s entry stays within its gzip byte budget',
     async (entry, budget) => {
-      const code = await bundle(entry);
+      const code = await bundle(entry, entry);
       expect(code).not.toContain(TW_MERGE_MARKER);
+      expect(code).not.toContain('observedAttributes');
       expect(gzipSync(code).length).toBeLessThanOrEqual(budget);
     },
     60_000

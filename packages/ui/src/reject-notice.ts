@@ -27,9 +27,18 @@
 // callback on every render (as `button()`'s `attrs` relies on), and calls the previous one with
 // `undefined` when the container leaves the document.
 import { announce } from '@statebloom/view/announcer';
-import { html, keyedRepeat, nothing, ref, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  keyedRepeat,
+  nothing,
+  ref,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { button } from './button.js';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /** Why a write is listed: the server refused it, or it never answered within the retry cap. */
 export type RejectNoticeReason = 'refused' | 'unanswered';
@@ -154,7 +163,8 @@ function focusAfterResolve(
   const active = root.ownerDocument.activeElement;
   // The user moved focus to something still on the page while the action ran: leave it there.
   if (active !== null && active !== root.ownerDocument.body && active.isConnected) return;
-  const items = [...root.querySelectorAll<HTMLElement>('[data-reject-id]')];
+  // A container the application removed still holds its last notices, which cannot take focus.
+  const items = root.isConnected ? [...root.querySelectorAll<HTMLElement>('[data-reject-id]')] : [];
   const target =
     items.find((item) => item.dataset.rejectId === next) ?? items[0] ?? returnFocus?.() ?? root;
   if (target.isConnected) target.focus();
@@ -344,4 +354,37 @@ export function rejectNotice<R extends RejectNoticeReject>(
           </ul>`
     }
   </div>`;
+}
+
+/**
+ * `<sb-reject-notice>`: {@link rejectNotice} as an element. Keep it in the page, also while there is
+ * nothing to list, and set a new configuration as the rejects change: it announces the new ones and
+ * moves focus on from a resolved one. When the host removes it instead, focus goes to
+ * `configuration.returnFocus()`.
+ */
+export class RejectNoticeElement<
+  R extends RejectNoticeReject = RejectNoticeReject,
+> extends TemplateElement<RejectNoticeOptions<R>> {
+  protected template(configuration: RejectNoticeOptions<R>): TemplateResult {
+    return rejectNotice(configuration);
+  }
+}
+
+/** StateBloom's default tag for the reject notice (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineRejectNotice} to register under another. */
+export const REJECT_NOTICE_DEFAULT_TAG = 'sb-reject-notice';
+
+/**
+ * Register {@link RejectNoticeElement} under `tag` (default {@link REJECT_NOTICE_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineRejectNotice(tag: `${string}-${string}` = resolveTag('reject-notice')): void {
+  defineElement(tag, RejectNoticeElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-reject-notice': RejectNoticeElement;
+  }
 }
