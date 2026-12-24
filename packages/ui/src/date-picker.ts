@@ -84,6 +84,10 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-siz
 // the overlay modules' `tabbable.ts` handles arbitrary slotted content and is not exported.
 const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
 
+/** How long a range chosen in the dialog waits to be announced, so that a screen reader has said the
+ * trigger that focus returned to. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
+const RANGE_ANNOUNCE_DELAY_MS = 500;
+
 /** An inclusive civil-date range as `YYYY-MM-DD` strings. Every commit enforces `start <= end`
  * before this shape reaches a caller: a reversed calendar pick is swapped, a reversed typed range is
  * rejected, so a caller never sees `start > end`. */
@@ -927,6 +931,8 @@ export class DatePickerElement extends HTMLElementBase {
   #initialRange: CivilRange | null = null;
   /** State the browser restored before the first `configuration`; applied once that is set. */
   #pendingRestoredState: string | null = null;
+  /** The range announcement that waits for focus to be back on the trigger. */
+  #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
   readonly #anchor = new AnchorController(null, {
     floating: () => this.querySelector<HTMLElement>('[data-dp-dialog]'),
@@ -1310,8 +1316,15 @@ export class DatePickerElement extends HTMLElementBase {
     this.#rangeEntryError = null;
     config.onChange?.({ end: toISO(end), start: toISO(start) });
     // The dialog closes on every route but typed entry, and its own live region leaves with it, so
-    // the commit is spoken here (#49).
-    announce(this.#rangeMessage({ end, start }));
+    // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
+    // screen reader says about that drops an announcement made in the same moment (#456).
+    const message = this.#rangeMessage({ end, start });
+    clearTimeout(this.#rangeAnnouncement);
+    if (this.#open) {
+      this.#rangeAnnouncement = setTimeout(() => announce(message), RANGE_ANNOUNCE_DELAY_MS);
+    } else {
+      announce(message);
+    }
   }
 
   /** The "Selected range" sentence for a committed range, in the configured locale. */
