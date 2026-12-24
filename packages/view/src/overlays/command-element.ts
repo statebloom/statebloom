@@ -31,7 +31,9 @@
 //     full count, and the arrow keys stay within the rendered rows.
 //   - Delegated listeners on the grid serve every row (`data-index`): a click runs it, and a pointer
 //     that moved over it, or pressed it, makes it active (`pointer-highlight.ts`).
-//   - The `role="status"` live region stays inside the element, not in the shared announcer.
+//   - The `role="status"` live region stays inside the element, not in the shared announcer. Its text
+//     follows the match count {@link RESULTS_ANNOUNCE_DELAY_MS} after the last change: written at once,
+//     "0 results" lands under the first letter and the echo of the next ones cuts it off (#459).
 //   - Row state is expressed as classes, not `data-*` attributes; consumers rely on that output.
 //     `data-index` is the row's position for the delegated handlers, not a styling hook.
 import { html, nothing, type TemplateResult } from 'lit-html';
@@ -43,7 +45,11 @@ import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { render } from '../render.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
-import { clampedStep, scrollActiveIntoView } from './list-active-index.js';
+import {
+  clampedStep,
+  RESULTS_ANNOUNCE_DELAY_MS,
+  scrollActiveIntoView,
+} from './list-active-index.js';
 import { isPointerAction } from './pointer-highlight.js';
 
 /**
@@ -98,11 +104,12 @@ export interface CommandConfiguration {
   /**
    * Called with the raw query text on every keystroke. A host that wants this debounced (so a registry
    * does not recompute results per character) debounces in its own
-   * callback; the primitive stays synchronous and owns no timers.
+   * callback; the rows follow each keystroke, and only the spoken match count waits for a pause.
    */
   readonly onQueryChange?: (query: string) => void;
   readonly placeholder?: string;
-  /** Live-region copy for the current match count. Default {@link defaultResultsLabel}. */
+  /** Live-region copy for the match count, spoken once the user pauses. It chooses its own singular
+   * and plural. Default {@link defaultResultsLabel}. */
   readonly resultsLabel?: (count: number) => string;
   /** `data-testid` on the query input. */
   readonly testId?: string;
@@ -120,7 +127,8 @@ export interface CommandHandle {
 export const DEFAULT_EMPTY_LABEL = 'No matching commands';
 
 /** Default live-region copy: the bare match count. */
-export const defaultResultsLabel = (count: number): string => `${count} results`;
+export const defaultResultsLabel = (count: number): string =>
+  `${count} ${count === 1 ? 'result' : 'results'}`;
 
 /** Most rows rendered at once. The matches after it collapse into one "N more" line. */
 const MAX_RENDERED_ROWS = 100;
@@ -168,6 +176,9 @@ class CommandView {
   #activeIndex = 0;
   /** Whether the user typed or moved since the field got focus: see `aria-activedescendant` above. */
   #navigated = false;
+  /** What the live region says, and the pending change of it. */
+  #status: string;
+  #statusTimer: ReturnType<typeof setTimeout> | null = null;
   // Filter memo, per (query, items, filter): the key handler, the template and `configure` all ask
   // for the matches of one keystroke.
   #memoFilter: CommandConfiguration['filter'] | null = null;
@@ -179,6 +190,7 @@ class CommandView {
     this.#host = host;
     this.#config = configuration;
     this.#idPrefix = configuration.idPrefix ?? `sb-command-${(commandSeq += 1)}`;
+    this.#status = this.#resultsLabel();
     this.renderView();
   }
 
@@ -188,6 +200,7 @@ class CommandView {
     if (this.#activeIndex >= this.#renderedCount()) {
       this.#activeIndex = 0;
     }
+    this.#scheduleStatus();
     this.renderView();
   }
 
@@ -197,6 +210,22 @@ class CommandView {
 
   public renderView(): void {
     render(this.#template(), this.#host);
+  }
+
+  #resultsLabel(): string {
+    return (this.#config.resultsLabel ?? defaultResultsLabel)(this.#filtered().length);
+  }
+
+  /** Say the match count once it has been the same for the delay. */
+  #scheduleStatus(): void {
+    if (this.#statusTimer !== null) clearTimeout(this.#statusTimer);
+    this.#statusTimer = null;
+    if (this.#resultsLabel() === this.#status) return;
+    this.#statusTimer = setTimeout(() => {
+      this.#statusTimer = null;
+      this.#status = this.#resultsLabel();
+      this.renderView();
+    }, RESULTS_ANNOUNCE_DELAY_MS);
   }
 
   get #gridId(): string {
@@ -254,6 +283,7 @@ class CommandView {
     this.#query = (event.target as HTMLInputElement).value;
     this.#activeIndex = 0;
     this.#navigated = true;
+    this.#scheduleStatus();
     this.renderView();
     this.#config.onQueryChange?.(this.#query);
   };
@@ -320,9 +350,7 @@ class CommandView {
       this.#navigated && rows.length > 0 ? this.#cellId(this.#activeIndex) : undefined;
     return html`
       <div class="space-y-3">
-        <div aria-live="polite" class=${visuallyHiddenClass()} role="status">
-          ${(config.resultsLabel ?? defaultResultsLabel)(filtered.length)}
-        </div>
+        <div aria-live="polite" class=${visuallyHiddenClass()} role="status">${this.#status}</div>
         <input
           aria-activedescendant=${activeId ?? nothing}
           aria-controls=${this.#gridId}

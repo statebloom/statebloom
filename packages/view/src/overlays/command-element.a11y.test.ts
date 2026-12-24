@@ -350,7 +350,7 @@ describe('command primitive — filtering', () => {
 });
 
 describe('command primitive — announcements and rendered state', () => {
-  it('announces the result count in a visually-hidden polite live region', () => {
+  it('announces the result count in a visually-hidden polite live region once typing pauses', async () => {
     const { el, input } = mount({ resultsLabel: (count) => `Results: ${count}` });
     const status = el.querySelector<HTMLElement>('[role="status"]');
     expect(status).not.toBeNull();
@@ -358,8 +358,28 @@ describe('command primitive — announcements and rendered state', () => {
     expect(status!.className).toContain('sr-only');
     expect(status!.textContent).toContain('Results: 3');
 
+    // Written under the first letter, the count is cut off by the echo of the next ones (#459).
+    const spoken: string[] = [];
+    new MutationObserver(() => spoken.push(status!.textContent.trim())).observe(status!, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    type(input, 'g');
+    type(input, 'gz');
     type(input, 'members');
-    expect(el.querySelector('[role="status"]')!.textContent).toContain('Results: 1');
+    expect(status!.textContent).toContain('Results: 3');
+    await expect.poll(() => status!.textContent.trim()).toBe('Results: 1');
+    expect(spoken).toEqual(['Results: 1']);
+  });
+
+  it('says "1 result" and "0 results"', async () => {
+    const { el, input } = mount();
+    const status = el.querySelector<HTMLElement>('[role="status"]')!;
+    type(input, 'members');
+    await expect.poll(() => status.textContent.trim()).toBe('1 result');
+    type(input, 'zzz');
+    await expect.poll(() => status.textContent.trim()).toBe('0 results');
   });
 
   // A role-based control must express unavailability with `aria-disabled`, never the native

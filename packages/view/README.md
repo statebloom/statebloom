@@ -1193,10 +1193,9 @@ control inside the listbox, and keys an earlier handler called `preventDefault()
 alone. Toolbars, tab lists and the other roles have no type-ahead.
 
 The combobox and the command palette each have a visually hidden `role="status"` region that speaks
-the match count, and the combobox's listbox is named by its `label`. The combobox waits 400 ms after
-the last keystroke (or after the list opens) before it speaks, so typing a word is one announcement;
-the command palette speaks on every change, and a host that wants a pause debounces its own
-`onQueryChange`. Set `resultsLabel` on either configuration to change the wording. A combobox says
+the match count, and the combobox's listbox is named by its `label`. Both wait 400 ms after the last
+keystroke (the combobox also after its list opens) before they speak, so typing a word is one
+announcement. Set `resultsLabel` on either configuration to change the wording. A combobox says
 "No matches" (or its `noMatchLabel`) for zero results.
 
 Both render at most 100 matches, then one "N more" line that is not an option (`moreLabel` changes

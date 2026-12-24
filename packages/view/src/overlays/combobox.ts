@@ -25,7 +25,11 @@ import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
-import { clampedStep, scrollActiveIntoView } from './list-active-index.js';
+import {
+  clampedStep,
+  RESULTS_ANNOUNCE_DELAY_MS,
+  scrollActiveIntoView,
+} from './list-active-index.js';
 import type { Dispose } from '../signals.js';
 import { listenOutsidePointer } from './popover-visibility.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
@@ -113,10 +117,6 @@ const MAX_RENDERED_OPTIONS = 100;
 const NO_OPTIONS: readonly ComboboxOption[] = [];
 
 const defaultMoreLabel = (count: number): string => `${count} more`;
-
-/** How long the match count waits after the last keystroke or open before it is spoken, so typing
- * `berlin` is one announcement and not six. */
-const RESULTS_ANNOUNCE_DELAY_MS = 400;
 
 let comboboxSeq = 0;
 
