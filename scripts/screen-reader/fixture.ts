@@ -525,8 +525,14 @@ CASES['open'] = () => {
     const handle =
       body === 'alert'
         ? alertDialog({ actions, description: 'Variant message.', onClose, title })
-        : body === 'drawer'
-          ? drawer({ actions, body: field(''), onClose, placement: 'inline-end', title })
+        : body.startsWith('drawer')
+          ? drawer({
+              actions,
+              body: field(body === 'drawerfilled' ? 'Quarterly report' : ''),
+              onClose,
+              placement: 'inline-end',
+              title,
+            })
           : dialog({
               actions,
               body:
@@ -543,9 +549,13 @@ CASES['open'] = () => {
                     ></sb-command>`
                   : body === 'attr'
                     ? html`<label>Variant name <input value="Quarterly report" /></label>`
-                    : body === 'prop'
-                      ? html`<label>Variant name <input .value=${'Quarterly report'} /></label>`
-                      : field(body === 'filled' ? 'Quarterly report' : ''),
+                    : body === 'area'
+                      ? html`<label
+                          >Variant name <textarea .value=${'Quarterly report'}></textarea>
+                        </label>`
+                      : body === 'prop'
+                        ? html`<label>Variant name <input .value=${'Quarterly report'} /></label>`
+                        : field(body === 'filled' ? 'Quarterly report' : ''),
               onClose,
               title,
             });
