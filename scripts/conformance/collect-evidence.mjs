@@ -14,7 +14,7 @@
 // A check that fails keeps the issue number of an earlier failure of the same check. A new failure has
 // none, so `pnpm run check:conformance` fails until you have ruled out the harness, filed the bug and
 // added its number.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -45,8 +45,16 @@ function drive(sections) {
   const id = /\/runs\/(\d+)/.exec(url)?.[1];
   if (id === undefined) throw new Error(`gh did not name the run it started: ${url}`);
   console.log(`Waiting for ${url}`);
+  // `gh run watch` gives up on a run that has no jobs yet, so it is asked again until the run is over.
   // A red job means that a section could not be driven; what the others heard still counts.
-  run('gh', ['run', 'watch', id, '--repo', REPOSITORY], { stdio: ['ignore', 'ignore', 'inherit'] });
+  const status = () =>
+    run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', 'status', '--jq', '.status']);
+  while (status() !== 'completed') {
+    spawnSync('gh', ['run', 'watch', id, '--repo', REPOSITORY, '--interval', '30'], {
+      stdio: 'ignore',
+    });
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+  }
   return id;
 }
 
