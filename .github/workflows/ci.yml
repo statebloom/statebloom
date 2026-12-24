@@ -145,6 +145,8 @@ jobs:
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
+      - run: pnpm run check:benchmark-baselines
+      - run: pnpm run check:benchmark-published
       - run: pnpm run test:guards
 
   unit-tests:
@@ -222,7 +224,7 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs four real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs five real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
@@ -238,7 +240,12 @@ jobs:
     #     step) in Chromium against the built `@statebloom/view/view` entry and its workspace
     #     dependencies, checks the counter renders and increments, and checks the request graph
     #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
-    # A failure prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
+    #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
+    #     and compares its DOM calls, document changes, signal recomputations, template evaluations
+    #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
+    #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
+    #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
+    # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, add that package to WORKSPACE_IMPORTS in
     # scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
@@ -263,6 +270,7 @@ jobs:
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
+      - run: pnpm run check:benchmark-counts
 
   gallery:
     # check:gallery builds examples/gallery, serves its dist/ and loads it in one engine, once per
