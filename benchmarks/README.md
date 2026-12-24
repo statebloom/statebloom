@@ -1,0 +1,106 @@
+# Benchmarks
+
+This directory measures StateBloom beside Lit, Solid, Preact, Vue and React with
+[js-framework-benchmark](https://github.com/krausest/js-framework-benchmark) (keyed), and holds
+StateBloom to committed baselines so that it does not get slower unnoticed. No measured run has been
+made yet, so there are no results here.
+
+## What runs
+
+| Library    | Implementation          | Version       |
+| ---------- | ----------------------- | ------------- |
+| StateBloom | `benchmarks/statebloom` | the workspace |
+| Lit        | `keyed/lit`             | 3.2.0         |
+| Solid      | `keyed/solid`           | 1.9.3         |
+| Preact     | `keyed/preact-hooks`    | 11.0.0        |
+| Vue        | `keyed/vue`             | 3.5.39        |
+| React      | `keyed/react-hooks`     | 19.2.0        |
+
+The other libraries run js-framework-benchmark's own implementations, unchanged, at one pinned
+commit (its `chrome158` tag), with the versions its lockfiles pin and its production builds. Where
+it has several implementations for a library, `harness/config.mjs` names the one used and why.
+Everything runs in one pinned Chrome for Testing. The runner downloads all of it into
+`benchmarks/.work/`, which git ignores; none of it is copied into this repository. It stays under
+its own licences (js-framework-benchmark: Apache-2.0).
+
+`benchmarks/statebloom` is written the way the docs tell an application author to write a list: two
+signals, one `defineView` and `keyedRepeat`, from the public API. It is built with `vite build`, as a
+scaffolded app is. Two differences from the Lit entry matter when reading a comparison with it: that entry
+minifies its templates at build time and delegates row events by hand, and ours does neither.
+
+## The measured run
+
+On a Mac with nothing else running, on mains power, with every browser closed and the work
+committed:
+
+```
+pnpm bench
+```
+
+It first downloads and builds what it needs, and checks every implementation with upstream's own
+keyed, markup and Content-Security-Policy checks. It refuses to start when the load average is high,
+another browser runs, the machine is on battery or in Low Power Mode, macOS reports a thermal limit,
+or the working tree has uncommitted changes. Browser, power and thermal state are checked again
+before every round. After a refusal or an interruption, the same command continues where it stopped;
+`--restart` discards the unfinished run. Chrome opens windows during the run: keep the pointer out of
+them.
+
+- `pnpm bench --estimate` runs one iteration of everything for StateBloom and prints how long the
+  measured run takes at most.
+- `pnpm bench --smoke` runs one iteration of everything for all six libraries, to prove that the
+  harness works. It skips the refusals, and the gates and the baseline reject its output.
+- `pnpm bench --libraries statebloom` measures StateBloom alone, which is enough for the timing gate.
+
+A run has 10 rounds. Each round measures every library in every benchmark, in an order shuffled for
+that round, and every unit starts its own browser. The raw samples and the environment (hardware
+model, macOS, Chrome, library versions, commit, date, preflight readings) go to
+`benchmarks/results/<time>-<sha>.json`. The `.summary.json` beside it is computed from that file:
+per library and benchmark the median, quartiles, interquartile range, minimum, maximum and the
+deviation between rounds, then the verdict.
+
+## What is compared
+
+- **update**: the geometric mean of the medians of the nine CPU operations, each weighing the same.
+  Upstream's result table weighs them differently, so its overall figure is another number.
+- **startup**: upstream's first paint, with the page's files compressed.
+- **memory**: the geometric mean of the medians of upstream's three memory benchmarks (after load,
+  after creating 1,000 rows, after creating and clearing them five times).
+- **transferred**: the page's HTML and scripts compressed with brotli, without the stylesheet all
+  implementations share.
+
+StateBloom counts as fast when it is at or better than the median of the other five on each of the
+four, and none of the nine operations takes more than 1.5 times the median. The rule was fixed
+before any result existed (`FAST_RULE` in `harness/config.mjs`). The summary has `fast` for each
+metric and names each operation past the limit.
+
+## Gates
+
+**Counts, on every pull request.** `pnpm check:benchmark-counts` runs the nine operations in
+Playwright's Chromium and counts, for each, the DOM calls and document changes, the signal
+recomputations, effect runs and flushes, and the template evaluations. They must equal
+`baselines/counts.json` exactly, fewer as well as more. The gzipped bundle may differ by 1%, because
+Node versions bundle different zlib builds and every byte of a runtime change would otherwise need a
+new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
+that is matched by position in place of `keyedRepeat`.
+
+**Timing, before a release.** `pnpm bench:gate <results file>` compares a measured run with the
+timing baseline. It runs only on the machine the baseline came from and refuses in CI, where
+the machine is different and shared. Each benchmark's tolerance is three times the deviation between
+the baseline's own rounds, and at least 2%. A run whose rounds deviate by more than 10% gets no
+verdict, and neither does one from other hardware or another Chrome.
+
+**Baselines.** A baseline changes only through a command that takes a reason:
+
+```
+pnpm bench:baseline counts --reason "keyedRepeat now moves one row on a swap"
+pnpm bench:baseline timing --from benchmarks/results/<file>.json --reason "first measured run"
+```
+
+It writes the baseline and a record in `baselines/updates/`. Commit both: `pnpm
+check:benchmark-baselines` fails when a baseline does not match its last record.
+
+**Published numbers.** A page states a benchmark number only inside a generated region, which
+`scripts/statebloom-guards/benchmark-published.mjs --write` fills from the timing baseline; its header
+lists the region names. Each such page also carries the `benchmark.stamp` region with the date,
+the StateBloom version, the Chrome version and the machine. `pnpm check:benchmark-published` fails when a
+region differs from the baseline, so a new baseline cannot leave an old number behind.

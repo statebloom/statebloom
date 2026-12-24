@@ -5,7 +5,8 @@ import rootConfig, { scaledTimeout } from '../../vitest.config.ts';
 import { SITE_DEPENDENCY_TESTS } from './site-dependency-tests.ts';
 
 // `pnpm run test:guards`: the guards' negative controls, and those of the disclosure checks in
-// scripts/disclosure/. The root config's `include` covers package
+// scripts/disclosure/, and the benchmark harness's unit tests (its summary, threshold, order and
+// preflight). The root config's `include` covers package
 // sources only, so this config narrows it to this directory. Each case starts the guard as a
 // process (lit-analyzer and @tailwindcss/cli among them), hence the longer deadline.
 // The guards job installs the root workspace only, not site/, so a site test that imports a site
@@ -19,6 +20,7 @@ export default defineConfig({
     include: [
       'scripts/statebloom-guards/**/*.test.ts',
       'scripts/disclosure/**/*.test.ts',
+      'benchmarks/harness/*.test.ts',
       'site/scripts/**/*.test.mjs',
     ],
     exclude: [...(rootConfig.test?.exclude ?? []), ...SITE_DEPENDENCY_TESTS],

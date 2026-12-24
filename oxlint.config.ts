@@ -22,6 +22,7 @@ export default defineConfig({
       },
       files: [
         'scripts/**/*',
+        'benchmarks/**/*.mjs',
         'packages/*/scripts/**',
         // Compiled CLI entry: plain JS output outside a typed tsconfig project.
         'packages/create-statebloom/bin/**',
@@ -32,6 +33,14 @@ export default defineConfig({
       rules: {
         'no-console': 'off',
       },
+    },
+    {
+      // The count gate's page probe, and the functions it evaluates in the page.
+      env: {
+        browser: true,
+        node: true,
+      },
+      files: ['benchmarks/gate/**/*.{js,mjs}'],
     },
     {
       // Classic scripts the gallery page loads as they are, outside its TypeScript build.

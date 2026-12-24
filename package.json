@@ -40,6 +40,7 @@
     "check:inline-style-attributes": "node scripts/statebloom-guards/inline-style-attributes.mjs",
     "check:parse-once": "node scripts/statebloom-guards/parse-once.mjs",
     "check:size-budget": "node scripts/statebloom-guards/size-budget.mjs",
+    "bench": "node benchmarks/run.mjs",
     "check:ui-styles-drift": "node scripts/statebloom-guards/ui-styles-drift.mjs",
     "check:disclosure": "node scripts/disclosure/scan-forbidden.mjs --public-only .",
     "check:imports": "node scripts/disclosure/check-imports.mjs .",

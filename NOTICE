@@ -6,3 +6,8 @@ Licensed under the Apache License 2.0 (see LICENSE); each package carries its ow
 packages/ui/themes/catppuccin.css derives its colour values from the Catppuccin palette
 (https://github.com/catppuccin/palette), Copyright (c) 2021 Catppuccin, used under the MIT License
 (see licenses/MIT.txt).
+
+benchmarks/statebloom/ implements the page that js-framework-benchmark
+(https://github.com/krausest/js-framework-benchmark), by Stefan Krause and contributors, prescribes:
+its markup, element ids and row labels come from that project, used under the Apache License 2.0
+(see LICENSE). The project itself is downloaded to run the benchmark and is not distributed here.
