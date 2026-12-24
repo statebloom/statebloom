@@ -2094,9 +2094,17 @@ export class DatePickerElement extends HTMLElementBase {
     `;
   }
 
+  /** A click on the label of a picker without a text field focuses the trigger. The browser would also
+   * press it, which opens the calendar. */
+  readonly #onLabelClick = (event: Event): void => {
+    event.preventDefault();
+    this.focus();
+  };
+
   #triggerTemplate(config: DatePickerConfiguration): TemplateResult {
     const labelId = `${this.#baseId}-label`;
     const valueId = `${this.#baseId}-value`;
+    const triggerId = config.id ?? this.#baseId;
     const dialogId = `${this.#baseId}-dialog`;
     const disabled = this.#isDisabled();
     const openLabel = config.openLabel ?? 'Choose date';
@@ -2114,13 +2122,16 @@ export class DatePickerElement extends HTMLElementBase {
       : this.#value
         ? formatMedium(this.#value, this.#locale())
         : openLabel;
+    // `aria-labelledby` names the trigger, and `for` ties the label to it as well: without it VoiceOver
+    // says only the value once that has changed (#455).
     return html`
       <label
         class=${cx(
           config.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'
         )}
+        for=${triggerId}
         id=${labelId}
-        @click=${(): void => this.focus()}
+        @click=${this.#onLabelClick}
       >
         ${config.label}
       </label>
@@ -2135,7 +2146,7 @@ export class DatePickerElement extends HTMLElementBase {
         ?data-invalid=${invalid}
         data-testid=${config.testId ?? nothing}
         ?disabled=${disabled}
-        id=${config.id ?? this.#baseId}
+        id=${triggerId}
         type="button"
         @click=${(): void => this.#openDialog()}
         @keydown=${this.#onTriggerKeydown}
