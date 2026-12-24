@@ -93,6 +93,16 @@ const END_KEY = unsaidBy(
   ['100', '70'],
   'VoiceOver moves its own cursor on End, so the new value is not heard, as with a plain range input; the value did change.'
 );
+const TOOLBAR_NAME = unsaidBy(
+  'voiceover',
+  ['Time range', say.toolbar],
+  'VoiceOver does not say the name or role of the toolbar, and does not for a plain ARIA toolbar either.'
+);
+const DISABLED_COMBOBOX = unsaidBy(
+  'voiceover',
+  ['Office city', say.combobox, say.disabled],
+  'The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.'
+);
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -301,6 +311,7 @@ export const SCENARIOS = {
     reading('a disabled field is read as unavailable', [read()], {
       lines: [['Office city', say.combobox, say.disabled]],
       fresh: true,
+      unsaid: DISABLED_COMBOBOX,
     }),
     reading('for comparison, a plain disabled combobox', [read()], {
       comparison: true,
@@ -938,6 +949,7 @@ export const SCENARIOS = {
   'segmented-control': [
     operation('focus reads one named toolbar and the pressed segment', [focus('sb-toggle|Week')], {
       hear: ['Time range', say.toolbar, 'Week', say.pressed],
+      unsaid: TOOLBAR_NAME,
     }),
     operation('Arrow Right moves without pressing', [press('ArrowRight')], {
       dom: activeIs('Month'),
@@ -989,8 +1001,8 @@ export const SCENARIOS = {
     }),
     overlay('Enter chooses it and closes the list', [press('Enter')], {
       dom: `document.activeElement.getAttribute('aria-expanded') !== 'true' && document.querySelector('.gallery-demo').textContent.includes('Current value: pt')`,
-      hear: ['Portugal'],
     }),
+    operation('the trigger then reads the chosen value', reread, { hear: ['Portugal'] }),
     overlay(
       'a multiple list says when an option is selected',
       [focus('sb-select-trigger|Topics'), press('Enter'), press('Home'), press('Enter')],
