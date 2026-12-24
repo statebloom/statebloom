@@ -43,11 +43,12 @@ export default defineConfig({
       files: ['benchmarks/gate/**/*.{js,mjs}'],
     },
     {
-      // Classic scripts the gallery page loads as they are, outside its TypeScript build.
+      // Classic scripts the gallery page loads as they are, outside its TypeScript build; the second is
+      // added to it by the screen reader runs.
       env: {
         browser: true,
       },
-      files: ['examples/gallery/public/**'],
+      files: ['examples/gallery/public/**', 'scripts/screen-reader/page-agent.js'],
     },
     {
       env: {

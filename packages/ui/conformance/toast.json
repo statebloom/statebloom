@@ -1,0 +1,567 @@
+{
+  "section": "toast",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
+      "sourceHash": "sha256-7a3f830c68d41387782d1a1465189458f57928badc861dddebedc912b8dd9466"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The dismiss sign is named \"Dismiss\".",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "A named region holds the visible toast; its text and buttons are in reading order.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no field for information about the user.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Error and success are told apart by their message and by the border style under forced colors. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Buttons are identified by their text; the dismiss glyph uses the text colour of the toast.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "F6 went to the toast and back, and Enter raised each toast. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "A success toast goes after five seconds by default. The duration can be raised or turned off, the timer stopped while the pointer or the focus was on the toast, and errors and toasts with an action have no timer.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself. A toast that times out is covered by 2.2.1.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Tab order follows the reading order (\"Show success\", \"Show error\", \"Archive message\", \"Show persistent error\", \"Save note\"). A toast does not take the focus; F6 goes to it and back.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Show success\", \"Show error\", \"Archive message\", \"Show persistent error\", \"Save note\".",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "At 1280 px and at 320 by 256 px with a toast shown, no focused control was entirely behind the toast.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The dismiss button shows only a sign; the others are named by their text.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No setting whose change could change the context.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Every toast closes with a button named \"Dismiss\".",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component asks for no input.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. A named region holds the visible toast; its text and buttons are in reading order.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each toast is written to a polite or assertive live region as it appears, action label included, and nothing moves the focus.",
+      "sourceHash": "sha256-5925339d2d880900038982b9cbe833a3b81d3cf26de190be2f3b2748c086c0fa"
+    }
+  ]
+}

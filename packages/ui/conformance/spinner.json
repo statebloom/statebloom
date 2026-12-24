@@ -1,0 +1,567 @@
+{
+  "section": "spinner",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
+      "sourceHash": "sha256-71d5080c0bda3f9e53866ffc01d0f59ca9735c33d08ce0a06e72f4eca6b015b9"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each spinner holds its label as text.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each spinner is a status that holds its label as text.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no field for information about the user.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No information is given by colour.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The arc is the accent colour, which measures at least 4.5:1 against the page in the themes measured.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component can be operated.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The spinner turns without end, also under a reduced motion preference (one turn a second). It shows that work is going on, which the criterion treats as essential; it goes when the application removes it.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The motion is one cycle in one or two seconds and does not flash.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Loading messages\".",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component can be operated.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No control with a visible label.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No setting whose change could change the context.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No repeated function to identify.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component asks for no input.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. Each spinner is a status that holds its label as text.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The label is written to the polite live region when the spinner appears; its own status role is silent on purpose.",
+      "sourceHash": "sha256-6ce50bc9f82bbe9ac0fa6921349fb33bca61029c4b711c6ce5e97ed560c2933a"
+    }
+  ]
+}

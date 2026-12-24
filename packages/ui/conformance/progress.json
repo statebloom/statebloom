@@ -1,0 +1,567 @@
+{
+  "section": "progress",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
+      "sourceHash": "sha256-6e44f6027fef9b3f7dbfc41384753c50c5ca54952badbc43c5b6a0f86831c642"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each bar has a name and a value.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each bar is a progressbar with its value and maximum; the indeterminate one has no value.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no field for information about the user.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The filled length carries the value; tones are named in text beside the bar. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The fill measures at least 3.12:1 against its track in six themes measured (lowest: warning, light).",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component can be operated.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The indeterminate bar pulses while the task runs, which is essential, and stands still under a reduced motion preference.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The motion is one cycle in one or two seconds and does not flash.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Upload, 25 percent\", \"Reviewed, 3 of 8 files\".",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component can be operated.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No control with a visible label.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the component takes focus.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No setting whose change could change the context.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No repeated function to identify.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component asks for no input.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. Each bar is a progressbar with its value and maximum; the indeterminate one has no value.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "A progressbar role carries the progress of the task; the package adds no live region.",
+      "sourceHash": "sha256-cccb4ef6d1b0e893c89e6c4b758d4ee902ed711fab0fd9ce118fd61d131b0c44"
+    }
+  ]
+}
