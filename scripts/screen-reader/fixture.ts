@@ -463,6 +463,9 @@ CASES['open'] = () => {
         const input = target() as HTMLInputElement;
         input.setSelectionRange(input.value.length, input.value.length);
       },
+      disp: () => {
+        element.style.display = 'flex';
+      },
       foc: () => target().focus(),
       hdr: () => host.watchHeader(element, element.querySelector('header')!, region),
       layout: () => void element.offsetHeight,
@@ -476,9 +479,12 @@ CASES['open'] = () => {
       raf: () => new Promise((done) => requestAnimationFrame(() => done())),
       ro: () => new ResizeObserver(() => {}).observe(element),
       show: () => element.showModal(),
+      style: () => void getComputedStyle(element).color,
       t0: () => wait(0),
       t100: () => wait(100),
+      t1500: () => wait(1500),
       t300: () => wait(300),
+      undisp: () => void element.style.removeProperty('display'),
       unaf: () => {
         marked?.removeAttribute('autofocus');
         element.removeAttribute('autofocus');
@@ -532,7 +538,11 @@ CASES['open'] = () => {
                         label: 'Variant name',
                       }}
                     ></sb-command>`
-                  : field(body === 'filled' ? 'Quarterly report' : ''),
+                  : body === 'attr'
+                    ? html`<label>Variant name <input value="Quarterly report" /></label>`
+                    : body === 'prop'
+                      ? html`<label>Variant name <input .value=${'Quarterly report'} /></label>`
+                      : field(body === 'filled' ? 'Quarterly report' : ''),
               onClose,
               title,
             });
