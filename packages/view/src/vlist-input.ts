@@ -5,7 +5,13 @@ import { emitDiagnostic } from './diagnostics.js';
 import { type BudgetOptions, type BudgetReport, measureBudget } from './latency-budget.js';
 import { resolveTextDirection } from './text-direction.js';
 import { enterCell, releaseCell } from './vlist-cells.js';
-import { beginEdit, moveActiveColumn, setActiveColumn } from './vlist-editing.js';
+import {
+  beginEdit,
+  leaveHiddenColumn,
+  moveActiveColumn,
+  moveToEndColumn,
+  setActiveColumn,
+} from './vlist-editing.js';
 import { isSelectionEmpty } from './vlist-identity.js';
 import { keymapAction, pressPreview } from './vlist-keymap.js';
 import {
@@ -159,6 +165,9 @@ export function handleFocus<Row>(s: VListState<Row>, e: FocusEvent): void {
 export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   // A handler before this one (a cell control, or the application) already took the key.
   if (e.defaultPrevented) return;
+  // The resize observer (virtual-list.ts) does this as soon as a header cell is hidden; this covers a
+  // column hidden in the rows alone, or with `visibility`, which changes no size.
+  leaveHiddenColumn(s);
   if (fromRowControl(e)) {
     handleCellKey(s, e);
     return;
@@ -260,7 +269,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
     else toggleSelection(s);
     return;
   }
-  // Left/Right move the active cell over the focused row's columns, which a right-to-left page
+  // Left/Right move the active cell over the focused row's shown columns, which a right-to-left page
   // mirrors.
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
@@ -280,7 +289,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
     clearSelection(s);
     return;
   }
-  // Home/End move to the row's first or last cell while a cell is active, and to the first or last
+  // Home/End move to the row's first or last shown cell while a cell is active, and to the first or last
   // row otherwise. Ctrl/Cmd+Home/End always go to that row (and, with a cell active, to its first or
   // last cell) and, like Ctrl/Cmd+Arrow, leave the selection alone. Shift extends it, below.
   if ((e.key === 'Home' || e.key === 'End') && !e.shiftKey) {
@@ -288,7 +297,7 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
     if (modifier || onCell) {
       e.preventDefault();
       if (modifier) moveFocus(s, e.key === 'Home' ? 0 : s.count - 1);
-      if (onCell) setActiveColumn(s, s.columns.at(e.key === 'Home' ? 0 : -1)?.key ?? null);
+      if (onCell) moveToEndColumn(s, e.key === 'Home' ? 1 : -1);
       return;
     }
   }

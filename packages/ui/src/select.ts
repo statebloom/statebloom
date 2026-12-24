@@ -12,7 +12,8 @@
 //     `state-disabled:` (trigger, item) and `state-selected:` (item), declared in
 //     packages/ui/variants.css; without that import these strings compile to nothing. The
 //     highlighted item is the root's roving highlight, which the item mirrors as the ADR-0008
-//     `data-highlighted` attribute, so it is styled `data-[highlighted]:`.
+//     `data-highlighted` attribute, so it is styled `data-[highlighted]:`, as `menuItemClass()`
+//     (`menu.ts`) is: the accent tint and a one-pixel outline that has 3:1 (WCAG 1.4.11).
 //   - Indicators: the trigger's chevron and the selected item's check mark are drawn by the part's
 //     own `::after` / `::before` from two borders, with empty content, so assistive technology reads
 //     only the part's text and ARIA. Rotation and border width are shape changes and survive forced
@@ -134,7 +135,7 @@ export function selectContentClass(options: SelectContentClassOptions = {}): str
  */
 export function selectItemClass(options: SelectItemClassOptions = {}): string {
   return cn(
-    `flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text state-selected:font-medium state-selected:before:border-r-2 state-selected:before:border-b-2 state-selected:before:border-current state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:data-[highlighted]:outline forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] forced-colors:state-disabled:line-through forced-colors:state-disabled:[color:GrayText]`,
+    `flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring state-selected:font-medium state-selected:before:border-r-2 state-selected:before:border-b-2 state-selected:before:border-current state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:data-[highlighted]:outline forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] forced-colors:state-disabled:line-through forced-colors:state-disabled:[color:GrayText]`,
     options.class
   );
 }

@@ -1,0 +1,82 @@
+---
+// Theme and direction controls for a component page's demo frame (`iframe.component-demo`, written
+// by scripts/gen-component-pages.mjs), and a height that fits the demo. The controls are added by
+// script because they do nothing without it; the demo itself works either way.
+//
+// The frame's address carries the choice: the gallery reads `?theme=<id>` and `&dir=rtl`
+// (examples/gallery/public/theme.js, where an unknown theme id means `system`).
+---
+<script>
+  const THEMES: Array<[string, string]> = [
+    ['system', 'System'],
+    ['light', 'Light'],
+    ['dark', 'Dark'],
+    ['high-contrast', 'High contrast'],
+    ['dark-high-contrast', 'Dark high contrast'],
+    ['latte', 'Latte'],
+    ['frappe', 'Frappe'],
+    ['macchiato', 'Macchiato'],
+    ['mocha', 'Mocha'],
+  ];
+  const DIRECTIONS: Array<[string, string]> = [
+    ['ltr', 'Left to right'],
+    ['rtl', 'Right to left'],
+  ];
+
+  function picker(name: string, options: Array<[string, string]>) {
+    const label = document.createElement('label');
+    const select = document.createElement('select');
+    select.dataset.testid = `demo.${name.toLowerCase()}`;
+    select.append(...options.map(([value, text]) => new Option(text, value)));
+    label.append(`${name} `, select);
+    return { label, select };
+  }
+
+  for (const frame of document.querySelectorAll<HTMLIFrameElement>('iframe.component-demo')) {
+    const source = frame.getAttribute('src');
+    const theme = picker('Theme', THEMES);
+    const direction = picker('Direction', DIRECTIONS);
+    const controls = document.createElement('div');
+    controls.className = 'demo-controls';
+    controls.append(theme.label, direction.label);
+    frame.before(controls);
+
+    function reload() {
+      const query = `&theme=${theme.select.value}${direction.select.value === 'rtl' ? '&dir=rtl' : ''}`;
+      // `replace`, so that picking a theme adds no history entry for the Back button to step through.
+      frame.contentWindow?.location.replace(`${source}${query}`);
+    }
+    theme.select.addEventListener('change', reload);
+    direction.select.addEventListener('change', reload);
+
+    // The generated `height` is the minimum; a taller demo grows the frame rather than being cut off.
+    const minimum = Number(frame.getAttribute('height'));
+    let observer: ResizeObserver | undefined;
+    function fit() {
+      const demo = frame.contentDocument;
+      if (!demo?.querySelector('.gallery-demo')) return;
+      observer?.disconnect();
+      observer = new ResizeObserver(() => {
+        const content = Math.ceil(demo.documentElement.getBoundingClientRect().height);
+        // The frame's 1px top and bottom border is inside its height.
+        frame.style.height = `${Math.max(minimum, content + 2)}px`;
+      });
+      observer.observe(demo.documentElement);
+    }
+    frame.addEventListener('load', fit);
+    fit();
+  }
+</script>
+
+<style is:global>
+  .demo-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.25rem;
+    margin: 0 0 0.75rem;
+  }
+  .demo-controls select {
+    min-height: 2rem;
+    font: inherit;
+  }
+</style>

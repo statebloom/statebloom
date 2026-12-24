@@ -1,23 +1,41 @@
 // Inline cell editing for `createVirtualList`. The editor itself renders in vlist-rows.ts; this
 // module owns opening, closing, committing, and re-keying an open edit across deltas.
-import { scrollActiveCellIntoView } from './vlist-cells.js';
+import {
+  focusedElement,
+  focusIsNowhere,
+  releaseCell,
+  scrollActiveCellIntoView,
+} from './vlist-cells.js';
 import { buildRankIdMaps, remapEditingIdentity } from './vlist-identity.js';
-import { isRendered, nameCursor, type VListState } from './vlist-state.js';
+import { isShown, nearestShown, shownIndex } from './vlist-shown.js';
+import {
+  isRendered,
+  nameCursor,
+  rowAt,
+  rowCells,
+  syncCursorReference,
+  type VListState,
+} from './vlist-state.js';
 import type { Column } from './vlist-types.js';
 
 /**
  * Begin editing a cell of the focused row; the row effect focuses the editor. The cell is the
  * editable column `columnKey` names, else the active cell, else the row's first editable column.
- * A `columnKey` that names no editable column, and a row that is not rendered (outside the window,
- * or past the viewport's slice of it, so there is no host to edit in), make this a no-op.
+ * A `columnKey` that names no editable column, a column hidden with CSS (its editor could not take
+ * focus), and a row that is not rendered (outside the window, or past the viewport's slice of it, so
+ * there is no host to edit in), make this a no-op.
  */
 export function beginEdit<Row>(s: VListState<Row>, columnKey?: string): void {
   if (s.count === 0 || s.editing.peek()) return;
   const rank = s.selected.peek();
   const key = columnKey ?? s.activeColumn.peek();
-  const col =
-    key === null ? s.columns.find((c) => c.edit) : s.columns.find((c) => c.key === key && c.edit);
-  if (!col || !isRendered(s, rank)) return;
+  if (!isRendered(s, rank)) return;
+  const cells = rowCells(s, rank);
+  const col = s.columns.find((c, i) => {
+    const cell = cells[i];
+    return c.edit && (key === null || c.key === key) && cell && isShown(cell);
+  });
+  if (!col) return;
   s.editing.set({ columnKey: col.key, rank });
 }
 
@@ -33,14 +51,53 @@ export function setActiveColumn<Row>(s: VListState<Row>, columnKey: string | nul
 }
 
 /**
- * Move the active cell to the previous (`step` -1) or next (+1) column of the cursor row. Back from
- * the first column gives focus to the row, and on from the last stays put.
+ * Move the active cell to the previous (`step` -1) or next (+1) shown column of the cursor row. Back
+ * from the first one gives focus to the row, and on from the last stays put.
  */
 export function moveActiveColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
   const current = s.activeColumn.peek();
   const at = current === null ? -1 : s.columns.findIndex((c) => c.key === current);
-  const next = Math.min(Math.max(at + step, -1), s.columns.length - 1);
-  if (next !== at) setActiveColumn(s, s.columns[next]?.key ?? null);
+  const next = shownIndex(rowCells(s, s.selected.peek()), at + step, step);
+  if (next >= 0) setActiveColumn(s, s.columns[next]?.key ?? null);
+  else if (step === -1 && at >= 0) setActiveColumn(s, null);
+}
+
+/** Make the first (`step` 1) or last (-1) shown cell of the cursor row the active one. */
+export function moveToEndColumn<Row>(s: VListState<Row>, step: -1 | 1): void {
+  const from = step === 1 ? 0 : s.columns.length - 1;
+  const at = shownIndex(rowCells(s, s.selected.peek()), from, step);
+  setActiveColumn(s, s.columns[at]?.key ?? null);
+}
+
+/**
+ * Take the grid out of a column that CSS has hidden since it was entered (a narrower window, say).
+ * The active cell moves to the nearest shown column, or back to the row when there is none. An open
+ * editor commits, as when it loses focus, and a control in a cell gives focus back to the grid: the
+ * browser may drop focus from a hidden element without telling anyone.
+ */
+export function leaveHiddenColumn<Row>(s: VListState<Row>): void {
+  const active = s.activeColumn.peek();
+  if (active !== null) {
+    const at = s.columns.findIndex((c) => c.key === active);
+    const next = nearestShown(rowCells(s, s.selected.peek()), at);
+    if (next !== at) {
+      s.activeColumn.set(s.columns[next]?.key ?? null);
+      syncCursorReference(s);
+      scrollActiveCellIntoView(s);
+    }
+  }
+  if (s.entered !== null && !isShown(s.entered)) releaseCell(s);
+  const edit = s.editing.peek();
+  if (edit === null) return;
+  const at = s.columns.findIndex((c) => c.key === edit.columnKey);
+  const cell = rowCells(s, edit.rank)[at];
+  if (!cell || isShown(cell)) return;
+  const editor = cell.querySelector<HTMLSelectElement>('select.cell-editor');
+  const row = rowAt(s, edit.rank);
+  const col = s.columns[at];
+  const refocus = focusIsNowhere(s) || focusedElement(s) === editor;
+  if (editor && row !== null && col) commitEdit(s, edit.rank, row, col, editor.value, refocus);
+  else endEdit(s, refocus);
 }
 
 /**

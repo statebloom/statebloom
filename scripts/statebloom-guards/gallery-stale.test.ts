@@ -69,6 +69,17 @@ describe('staleFailures', () => {
     expect(staleFailures(single)).toEqual([]);
   });
 
+  it('reports a theme that one engine skipped, though another engine ran it', () => {
+    const merged = mergeReports([
+      report('chromium', none),
+      report('firefox', none, { themes: ['light'] }),
+      report('webkit', none),
+    ]);
+    expect(coverageGaps(merged)).toEqual(['theme dark in firefox']);
+    const sharded = mergeReports([merged, report('firefox', none, { themes: ['dark'] })]);
+    expect(coverageGaps(sharded)).toEqual([]);
+  });
+
   it('judges a `when` entry only in a run under that condition', () => {
     const full = [report('chromium', none), report('firefox', none), report('webkit', none)];
     expect(staleFailures(mergeReports(full)).join('\n')).not.toContain('issue #8');

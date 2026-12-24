@@ -5,6 +5,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CheckboxElement, type CheckboxConfiguration } from './checkbox.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 import { SwitchElement, type SwitchConfiguration } from './switch.js';
 
 beforeAll(() => {
@@ -61,7 +62,7 @@ describe.each(cases)('$tag required and error display ($control, layout: $layout
     const alert = el.querySelector('[role="alert"]')!;
     expect(alert.textContent!.trim()).toBe('You must accept.');
     expect(control.getAttribute('aria-invalid')).toBe('true');
-    expect(control.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(control.getAttribute('aria-describedby')).toBe(descriptionIdOf(alert));
     expect(el.hasAttribute('data-invalid')).toBe(true);
   });
 

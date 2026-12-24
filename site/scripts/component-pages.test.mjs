@@ -21,10 +21,11 @@ describe('the section-to-element map (COMPONENT_MAP)', () => {
   });
 
   it('names a gallery section that has no entry', () => {
-    const withoutButton = { ...COMPONENT_MAP };
-    delete withoutButton.button;
-    expect(componentProblems(sections, elements, withoutButton)).toEqual([
-      expect.stringContaining('The gallery section "button" (examples/gallery/src/sections/button.ts) has no entry'),
+    // A section that shows no element of its own, so only the section is missing.
+    const without = { ...COMPONENT_MAP };
+    delete without['nested-layers'];
+    expect(componentProblems(sections, elements, without)).toEqual([
+      expect.stringContaining('The gallery section "nested-layers" (examples/gallery/src/sections/nested-layers.ts) has no entry'),
     ]);
   });
 
@@ -65,7 +66,7 @@ describe('the section-to-element map (COMPONENT_MAP)', () => {
 describe('the component sidebar groups', () => {
   it('has the index, then one group per gallery group in gallery order, one page per section', () => {
     const nav = componentNavGroups(sections, groups);
-    expect(nav[0]).toEqual({ group: 'Components', pages: [{ href: '/components/', title: 'Component Gallery' }] });
+    expect(nav[0]).toEqual({ group: 'Components', pages: [{ href: '/components/', title: 'All components' }] });
     expect(nav.slice(1).map((entry) => entry.group)).toEqual(groups.map((group) => `Components: ${group}`));
     const hrefs = nav.slice(1).flatMap((entry) => entry.pages.map((page) => page.href));
     expect(hrefs.toSorted()).toEqual(sections.map((section) => `/components/${section.id}/`).toSorted());

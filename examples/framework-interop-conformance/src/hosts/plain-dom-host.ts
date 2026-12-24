@@ -6,6 +6,7 @@
 // identity key changes. Its value is that every scenario has a reading with no framework in the
 // picture at all, so a failure elsewhere in the matrix is attributable to the host rather than to
 // the fixture or to `defineView`.
+import { mountPlainDomComponent } from '../components/hosts/plain-dom.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import type {
   EventProbeHandle,
@@ -33,6 +34,7 @@ export function createPlainDomAdapter(): HostAdapter {
     mount(container, options) {
       return Promise.resolve(mountPlainDom(container, options));
     },
+    mountComponent: mountPlainDomComponent,
     name: 'plain-dom',
     propertyChannel: 'direct assignment — `el.config = value`',
     version: 'n/a (no framework)',

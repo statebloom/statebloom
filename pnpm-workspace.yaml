@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'examples/*'
+  - 'benchmarks'
 
 # Floors for transitive dependencies, carried over from the source repository. Each holds a
 # dependency at or above a patched release; raise a floor when an advisory moves its fix.
@@ -35,6 +36,9 @@ overrides:
   ws: ^8.20.1
   # postcss source-map path traversal, fixed in 8.5.18.
   postcss: ^8.5.18
+  # Optional screen recorder of the screen reader setup CLI. Unused here, and it would add
+  # ffmpeg-static with its install script; `-` removes it.
+  '@guidepup/setup>@guidepup/record': '-'
 
 # lit-analyzer 2.0.3 reads TypeScript's classic API (ScriptTarget/ModuleKind enums) that TypeScript 7
 # no longer ships, and crashes at load if it resolves typescript 7. `pnpm run check:lit-analyzer`

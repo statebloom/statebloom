@@ -1,12 +1,12 @@
 {
   "entries": {
-    ".": 74600,
-    "./view": 15850,
-    "./overlays": 37050,
-    "./virtual-list": 16450,
-    "./table": 18150,
+    ".": 78000,
+    "./view": 15950,
+    "./overlays": 37950,
+    "./virtual-list": 20050,
+    "./table": 21950,
     "./context": 3000,
-    "./announcer": 1300,
+    "./announcer": 1400,
     "./anchor": 7700
   }
 }

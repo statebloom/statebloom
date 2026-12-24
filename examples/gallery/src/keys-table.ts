@@ -1,5 +1,5 @@
 // The keyboard table under a section's demo. Plain markup: the keys come from `GallerySection.keys`,
-// the one source the docs' keyboard reference reads too (site/scripts/lib/gallery-keys.mjs).
+// the one source the docs' component pages read too (site/scripts/lib/gallery-keys.mjs).
 import { html, type TemplateResult } from '@statebloom/view/view';
 import type { GalleryKey } from './section.js';
 

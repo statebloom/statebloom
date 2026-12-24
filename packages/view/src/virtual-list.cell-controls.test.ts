@@ -117,6 +117,27 @@ afterEach(() => {
   clicked.mockClear();
 });
 
+describe('VirtualList cell controls: back to the grid', () => {
+  // An active descendant that never changed says nothing in VoiceOver when focus returns (#457).
+  it('names the active cell anew once the grid has focus again', async () => {
+    mount(mkRows(10));
+    await settle();
+    await enterTitleCell();
+    const cell = activeDescendant();
+    expect(cell?.contains(document.activeElement)).toBe(true);
+    let atFocus: string | null | undefined;
+    const look = (): void => {
+      atFocus = container.getAttribute('aria-activedescendant');
+    };
+    container.addEventListener('focus', look, true);
+    await userEvent.keyboard('{Escape}');
+    container.removeEventListener('focus', look, true);
+    expect(document.activeElement).toBe(container);
+    expect(atFocus).toBeNull();
+    expect(activeDescendant()).toBe(cell);
+  });
+});
+
 describe('VirtualList cell controls: one Tab stop', () => {
   it('Tab goes into the grid and out of it in one press each, in both directions', async () => {
     mount(mkRows(10));

@@ -553,7 +553,7 @@ describe('Select — root disabled guard', () => {
     const { changes, el, items, trigger } = mount({ value: 'a' });
     el.setAttribute('disabled', '');
 
-    items[1]!.dispatchEvent(new Event('pointerenter'));
+    items[1]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     items[1]!.click();
 
     expect(el.value).toBe('a');
@@ -573,7 +573,7 @@ describe('Select — root disabled guard', () => {
     typeKey(trigger, 'b');
     typeKey(trigger, 'Enter');
     typeKey(trigger, ' ');
-    items[1]!.dispatchEvent(new Event('pointerenter'));
+    items[1]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     items[1]!.click();
 
     expect(el.values).toEqual(['a']);

@@ -140,6 +140,29 @@ export {
   type TableQuery,
   type TableSortState,
 } from './table.js';
+// The two as elements, for a page or framework that does not render lit templates: `<sb-virtual-list>`
+// and `<sb-table>` are the containers, driven by one `configuration` property.
+export {
+  VIRTUAL_LIST_DEFAULT_TAG,
+  VirtualListElement,
+  defineVirtualList,
+  type CursorChangeDetail,
+  type EditCommitDetail,
+  type GridConfiguration,
+  type GridKeymap,
+  type RowActivateDetail,
+  type RowPreviewDetail,
+  type SelectionChangeDetail,
+  type VirtualListConfiguration,
+  type WindowChangeDetail,
+} from './virtual-list-element.js';
+export {
+  TABLE_DEFAULT_TAG,
+  TableElement,
+  defineTable,
+  type SortChangeDetail,
+  type TableConfiguration,
+} from './table-element.js';
 // `applyTableQuery`: the opt-in in-memory row model for Table's `TableQuery`. Table itself never
 // calls this. It is a separate resolver for a consumer whose data lives in memory rather than a
 // backend, so a backend-resolved consumer never pays for it (`sideEffects: false` plus ESM
@@ -404,6 +427,11 @@ export { keyedMap, type KeyedEntry, type KeyedMap, type KeyedMapOptions } from '
 // `clsx` npm package (this package keeps its two external dependencies); a `cn`
 // (`twMerge(clsx(...))`, Tailwind-conflict resolution) stays outside this package. See `cx.ts`'s header.
 export { cx, type CxInput } from './cx.js';
+// Two helpers for a hand-written element's `connectedCallback`, used by every element this package and
+// `@statebloom/ui` ship: `upgradeProperties` applies what a host assigned before the tag was defined,
+// and `setDefaultDisplay` gives the tag a `display` that `hidden` and the host's own style still beat.
+export { setDefaultDisplay } from './default-display.js';
+export { upgradeProperties } from './upgrade-properties.js';
 // The shared `sr-only`-equivalent class primitive, with an explicit `focusable` mode for a
 // hidden-until-focused control. See the module header for why it lives in `packages/view` rather
 // than `packages/ui` (dependency direction) and the Tailwind purge problem that placement avoids.

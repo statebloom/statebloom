@@ -15,8 +15,16 @@
 // State without a component: the previous phase is kept per rendered line in a `WeakMap`, read
 // through a `ref` callback that lit calls on every render (see `reject-notice.ts`).
 import { announce } from '@statebloom/view/announcer';
-import { html, nothing, ref, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  ref,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /**
  * Where the writes stand, most urgent first: `offline` (no connection), `stalled` (writes the store
@@ -225,4 +233,33 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
   >
     ${phase === 'synced' ? nothing : text}
   </p>`;
+}
+
+/**
+ * `<sb-sync-status>`: {@link syncStatus} as an element. Keep it in the page and set a new
+ * configuration as the numbers change: it announces the changes between phases.
+ */
+export class SyncStatusElement extends TemplateElement<SyncStatusOptions> {
+  protected template(configuration: SyncStatusOptions): TemplateResult {
+    return syncStatus(configuration);
+  }
+}
+
+/** StateBloom's default tag for the sync status (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineSyncStatus} to register under another. */
+export const SYNC_STATUS_DEFAULT_TAG = 'sb-sync-status';
+
+/**
+ * Register {@link SyncStatusElement} under `tag` (default {@link SYNC_STATUS_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineSyncStatus(tag: `${string}-${string}` = resolveTag('sync-status')): void {
+  defineElement(tag, SyncStatusElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-sync-status': SyncStatusElement;
+  }
 }

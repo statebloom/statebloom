@@ -57,6 +57,7 @@
 // `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `toggle-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
+import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
@@ -181,9 +182,17 @@ export class ToggleGroupElement extends CompoundHostElement {
     return this.getAttribute('orientation') === 'vertical' ? 'vertical' : 'horizontal';
   }
 
+  public set orientation(next: 'horizontal' | 'vertical') {
+    reflectAttribute(this, 'orientation', next);
+  }
+
   /** `"single"` (default) or `"multiple"`; mirrors the `type` attribute. */
   public get type(): 'multiple' | 'single' {
     return this.#type;
+  }
+
+  public set type(next: 'multiple' | 'single') {
+    reflectAttribute(this, 'type', next);
   }
 
   /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"`
@@ -211,6 +220,7 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
+    this.upgradeProperties('type', 'orientation');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     // The authored `value` is the initial state, read on the first connect only. A later
     // re-insertion must keep what the user did (including clearing a deselectable selection, which
@@ -518,6 +528,10 @@ export class ToggleElement extends CompoundHostElement {
     return this.getAttribute('value') ?? '';
   }
 
+  public set value(next: string) {
+    reflectAttribute(this, 'value', next);
+  }
+
   /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership,
    * driven by the Root, so setting it while grouped is a no-op; drive state through the group's
    * `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
@@ -535,6 +549,7 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
+    this.upgradeProperties('value');
     this.ariaDefaults.set('role', 'button');
     this.addEventListener('click', this.#onClick);
     this.connectHost(); // resolves #groupContext synchronously when a Root ancestor is listening

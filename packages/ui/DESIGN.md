@@ -92,7 +92,8 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
-between hosts without rework. Only stateful controls such as `input.ts` are elements. It belongs to
+between hosts without rework. `<sb-button>` wraps it for hosts that do not render lit templates (see
+"configuration-element.ts"). It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
 domain concept.
 
@@ -161,6 +162,10 @@ fieldset to form-associated custom elements exists (`checkbox.a11y.test.ts` cove
 Custom Elements specification is uneven. The fieldset attribute stays as defence in depth, and the
 explicit per-item flag is what the tests can assert.
 
+The element can remove an item, which the handle cannot. When the removed box has focus, focus moves on
+before the box goes, to a neighbour that can take it: the user stays in the list they were working in
+(`<body>` would send them to the top of the page).
+
 Toggle-all leaves disabled items inert without overriding their state, the same posture as
 `radio-group.ts`'s arrow navigation.
 
@@ -170,7 +175,9 @@ tag, so the group takes `tag` rather than hardcoding `CHECKBOX_DEFAULT_TAG`. Tha
 value, and a lit-html template's element tags are static parts of the literal, so `<${tag}>` cannot
 be written in `html`. That is why the group is an imperative handle built with
 `document.createElement(tag)`, like `dialog()`, while `card()` and `dataList()`, which compose only
-native elements, are template functions.
+native elements, are template functions. `<sb-checkbox-group>` drives the same group through
+`configure()`, which also changes the options and the set of items; the handle keeps its narrower
+`update()`.
 
 Form participation is described in the README's
 [`checkboxGroup`: form participation](./README.md#checkboxgroup-form-participation) section.
@@ -210,6 +217,42 @@ as the gallery's radio-group and toggle-group cards do. Disabled card text uses
 `data-[disabled]:text-text-muted` because opacity on a container fades its text below readable
 contrast; the button keeps `disabled:opacity-50`, which fades only the control. The card sets no
 height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the caller gives it.
+
+## configuration-element.ts
+
+The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
+them, so each also has an element, built on one of the two base classes in this file. The element
+calls the template function and adds no markup of its own, so the two forms cannot drift.
+
+`<sb-card>` and `<sb-badge>` hold arbitrary content. A framework adds, removes and changes children on
+every render, while `defineView`'s projection reads them once (ADR-0017), so these two style their own
+tag and render nothing. For the other elements the content sits in named regions inside markup the
+element renders. Two writers in one parent would break the one-writer rule, so the host passes that
+content through `configuration`. Text covers most of it, and a DOM element covers the rest: the
+element places the node, and the host stays the only writer of what is inside it.
+
+A rendering element's tag is `display: contents`. Several templates size their root in percentages
+(`w-full`) or are flex and grid items, and an extra box between them and the page's layout would change
+both. Because the tag has no box and no role, there is one node with the role and the name, the one the
+template renders.
+
+The `display` comes from a class and not from an inline style: Vue's `v-show` and a framework's `style`
+binding write `style.display` themselves. An author class overrides the browser's `[hidden]` rule, and
+`styles.css` ships no reset to restore it, so the element leaves its display class out while the tag is
+`hidden`.
+
+The host may write the tag's `class` attribute, and a framework that changes it rewrites it whole. The
+element therefore observes the attribute and adds its own names again. It records which names it added,
+so an update never removes one that the host had put there.
+
+Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
+event listener. Notifications (`onPageChange`, `onActivate`, a group's `onChange`) are paired with a
+`CustomEvent`. The handlers of `button()`'s `on` and a crumb's `onClick` receive the native event,
+which already bubbles through the tag, so a second event would only repeat it. `rejectNotice()`'s
+`reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
+
+An element renders only while it is connected. A state announced by a render that happens outside the
+document would otherwise be spoken before it can be seen, and then not again.
 
 ## data-list.ts
 
@@ -523,8 +566,11 @@ tab stop, so styling it would show one item as active in a closed menubar. The m
 `aria-expanded` for its open look instead.
 
 The highlighted item holds focus, so it takes the accent tint (the combobox option's colours) and
-no separate focus ring. Under forced colors the tint is replaced, so a highlighted item, and an open
-menubar item, also get an inset `Highlight` outline: a non-colour change. Disabled items use muted
+no separate focus ring. The tint is a soft fill, at most 1.4:1 against the popup's surface, so the
+item also has a one-pixel inset outline in `--focus-ring`, which has at least 3:1 in every theme
+(WCAG 1.4.11). A darker tint was the alternative; it would have changed the text contrast on it.
+Under forced colors the tint is replaced, so a highlighted item, and an open menubar item, get a
+two-pixel inset `Highlight` outline: a non-colour change. Disabled items use muted
 text, a neutral tint when highlighted, and `GrayText` plus `line-through` under forced colors, as in
 `segmented-control.ts`. The dropdown trigger is `button.ts`'s small outline button with a chevron
 drawn by `::after`, as in `accordion.ts`, rotated from down to up while open; a submenu-owning item
@@ -660,9 +706,11 @@ other orientation inside a pane does not change it.
 
 The divider is a line drawn by the handle's `::before`, centred with zero size and auto margins and
 given its thickness by a border. A border, unlike a background, stays visible under forced colors,
-where it takes the forced text colour. While a drag is in progress the line doubles in width (a
-non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The handle and
-each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
+where it takes the forced text colour. At rest the line is `--border-control`, which has 3:1 against
+the gutter. Under the pointer the handle takes the accent tint, where that colour drops below 3:1 in
+some themes, so the line turns `--accent-strong` there. While a drag is in progress the line doubles
+in width (a non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The
+handle and each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
 inside the gutter's padding. Both repeat the `target-size.ts` floor as a class, beside the floor the
 element writes inline, so it holds whatever happens to the inline style.
 
@@ -748,7 +796,8 @@ and a bottom border, rotated 45 degrees. Every row keeps the empty box so labels
 selected row gets the borders, so forced colors, which can make a transparent border visible, have
 nothing to show on the others. Both marks are shape changes with empty `content`, so they survive
 forced colors and add nothing to the accessible name. Under forced colors the highlighted row's
-background is replaced, so it gets a `Highlight` outline inside its box.
+background is replaced, so it gets a `Highlight` outline inside its box; in the other modes it has the
+thin `--focus-ring` outline of a menu item, for the reason given under "menu.ts".
 
 Disabled is muted text, never opacity. Under forced colors a disabled item adds `GrayText` and
 `line-through`, as `segmented-control.ts` does; a disabled trigger adds `GrayText` and a dashed

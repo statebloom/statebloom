@@ -21,7 +21,8 @@
 //     the dialog the one scroller and the header scrolls with the body.
 //   - The content region has `tabindex="0"` so it is keyboard-scrollable. It is one of the stops the
 //     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
-//     initial-focus target.
+//     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
+//     says that name and leaves out the dialog's role and message (#453).
 //   - The close button keeps a fixed `h-8 w-8` (32×32 px) hit area, above the WCAG 2.2 SC 2.5.8
 //     24×24 minimum. Do not loosen it to `min-h`/`min-w`.
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
@@ -49,10 +50,11 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 // via the `@statebloom/view` barrel.
 import { render } from '../render.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { focusTransiently } from '../transient-focus.js';
-import { addOpenModal, removeOpenModal } from '../open-modals.js';
-import { firstTabbable, nextTabStop, tabOrder } from './tabbable.js';
+import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
+import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import {
   registerMountedOverlay,
   resolveDefaultOverlayMessages,
@@ -148,6 +150,10 @@ export interface OverlayConfiguration {
    * an element in `content` with the `autofocus` attribute, else to the first Tab stop in `content`,
    * else to the close button. An `initialFocus` that cannot take focus falls through to the same
    * order.
+   *
+   * A text field whose `value` was set gets the focus two frames after the dialog opened, so that
+   * VoiceOver reads the dialog first. In Safari its caret is then at the start of the value. To choose
+   * the caret or a selection, set it before the dialog opens.
    */
   initialFocus?: HTMLElement;
   /**
@@ -207,6 +213,18 @@ let overlaySeq = 0;
 function focusTook(target: HTMLElement): boolean {
   target.focus();
   return document.activeElement === target;
+}
+
+/** Whether `target` is a text field that puts its caret at the end of its value when it takes focus,
+ * where setting the `value` property leaves it. Email and number fields do not tell. A selection, or a
+ * caret the caller put elsewhere, does not count. */
+function restoresCaret(target: HTMLElement): boolean {
+  if (target.localName !== 'input' && target.localName !== 'textarea') return false;
+  const { selectionStart, type, value } = target as HTMLInputElement | HTMLTextAreaElement;
+  if (value === '') return false;
+  return selectionStart === null
+    ? type === 'email' || type === 'number'
+    : selectionStart === value.length;
 }
 
 // The last-resort focus restore target (see `OverlayConfiguration.fallbackFocus`): the page's main
@@ -401,8 +419,15 @@ export class OverlayElement extends HTMLElementBase {
   /** Re-runs {@link fitOverlayHeader} when the dialog or its header changes size. */
   private headerObserver: ResizeObserver | null = null;
 
+  /** A configuration was set while the element was out of the document, where a dialog cannot open. */
+  private openOnConnect = false;
+
   public set configuration(value: OverlayConfiguration) {
     this.config = value;
+    if (!this.isConnected) {
+      this.openOnConnect = true;
+      return;
+    }
     this.requestRender();
     this.openDialog();
   }
@@ -411,7 +436,12 @@ export class OverlayElement extends HTMLElementBase {
     // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
     // locale-change signal) can re-run its template.
     registerMountedOverlay(this.requestRender);
+    upgradeProperties(this, ['configuration']);
     this.requestRender();
+    if (this.openOnConnect) {
+      this.openOnConnect = false;
+      this.openDialog();
+    }
   }
 
   public disconnectedCallback(): void {
@@ -527,13 +557,43 @@ export class OverlayElement extends HTMLElementBase {
       this.querySelector<HTMLElement>('[data-overlay-close]'),
     ];
     for (const target of targets) {
-      if (target && focusTook(target)) break;
+      if (!target) continue;
+      if (modal && restoresCaret(target) && isTabbable(target)) {
+        this.focusOnceLaidOut(dialog, target);
+        break;
+      }
+      if (focusTook(target)) break;
     }
     // Recorded after focus is placed: the toast stack and live regions that move in never hold it.
     if (modal) {
       this.openModal = dialog;
       addOpenModal(dialog);
     }
+  }
+
+  /**
+   * Initial focus on a field that restores its caret, two frames after the dialog opened (#461).
+   * VoiceOver with Safari reads the dialog only when both hold:
+   *   - The browser's own dialog focusing steps place the focus. After `focus()` WebKit reports the
+   *     restored caret as a move of the user, and VoiceOver says the word there over the dialog.
+   *   - The dialog is in the accessibility tree by then. A single focus change that comes along with
+   *     the dialog itself is often lost, and VoiceOver stays on the control that opened it.
+   * So the dialog opens at once, with nothing focused, and is opened again in place for the focus.
+   * Focus that went somewhere in the meantime stays there.
+   */
+  private focusOnceLaidOut(dialog: HTMLDialogElement, target: HTMLElement): void {
+    (document.activeElement as HTMLElement | null)?.blur();
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        if (topmostOpenModal() !== dialog || document.activeElement !== document.body) return;
+        const { autofocus } = target;
+        target.autofocus = true;
+        this.closeOwnDialog();
+        dialog.showModal();
+        target.autofocus = autofocus;
+        focusTook(target);
+      });
+    });
   }
 
   // Fitted once at open, before focus is placed, so the focused control is scrolled into view in the
@@ -785,7 +845,6 @@ export class OverlayElement extends HTMLElementBase {
           </button>
         </header>
         <div
-          aria-labelledby=${this.titleId}
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
           data-overlay-content
           role="group"

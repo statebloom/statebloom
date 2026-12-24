@@ -22,6 +22,7 @@
     "gen:counts": "node ../scripts/gen-statebloom-counts.mjs",
     "gen:designer-docs": "node ./scripts/gen-designer-docs.mjs",
     "gen:components": "node ./scripts/gen-component-pages.mjs",
+    "gen:conformance": "node ./scripts/gen-conformance-pages.mjs",
     "gen:md-mirrors": "node ./scripts/gen-markdown-mirrors.mjs",
     "gen:llms-full": "node ./scripts/gen-llms-full.mjs",
     "sync:gallery": "node ./scripts/sync-gallery.mjs",

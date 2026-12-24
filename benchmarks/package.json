@@ -1,0 +1,17 @@
+{
+  "name": "statebloom-benchmarks",
+  "version": "0.0.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "description": "StateBloom's js-framework-benchmark implementation, the runner that measures it beside other libraries, and the performance gates.",
+  "scripts": {
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@statebloom/view": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
+  }
+}

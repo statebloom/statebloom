@@ -2,6 +2,7 @@ import './test-setup.js';
 import { html } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InputElement, type InputConfiguration } from './input.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 // Guard registration: the transform may prune the module-level `defineElement` side effect when the
 // element is only referenced in erased type positions (the un-upgraded-element trap).
@@ -65,7 +66,7 @@ describe('InputElement a11y', () => {
     // error message announced + associated
     const error = el.querySelector('[role="alert"]')!;
     expect(error.textContent?.trim()).toBe('Name is required');
-    expect(input.getAttribute('aria-describedby')).toBe(error.id);
+    expect(input.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
   });
 
   it('keeps aria-invalid while invalid stays true across input events ', () => {
@@ -171,7 +172,7 @@ describe('InputElement a11y', () => {
       const input = inputOf(el);
       const hint = el.querySelector('p:not([role="alert"])')!;
       const error = el.querySelector('[role="alert"]')!;
-      expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${error.id}`);
+      expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${descriptionIdOf(error)}`);
       // Neither source silently replaces the other — both markup nodes still exist and are correct.
       expect(hint.textContent?.trim()).toBe('Use your legal name');
       expect(error.textContent?.trim()).toBe('Name is required');
@@ -182,7 +183,7 @@ describe('InputElement a11y', () => {
       const input = inputOf(el);
       expect(el.querySelector('p:not([role="alert"])')).toBeNull();
       const error = el.querySelector('[role="alert"]')!;
-      expect(input.getAttribute('aria-describedby')).toBe(error.id);
+      expect(input.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
     });
 
     it('drops the hint element (and its describedby entry) once hint is cleared', () => {
@@ -332,7 +333,7 @@ describe('InputElement a11y', () => {
       // Accessible name still comes from the associated <label>.
       expect(label.getAttribute('for')).toBe(input.id);
       // Accessible description is the hint+error chain, in that order.
-      expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${error.id}`);
+      expect(input.getAttribute('aria-describedby')).toBe(`${hint.id} ${descriptionIdOf(error)}`);
       // State channels.
       expect(input.required).toBe(true);
       expect(input.disabled).toBe(true);

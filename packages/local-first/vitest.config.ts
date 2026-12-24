@@ -19,6 +19,9 @@ export default mergeConfig(
       //: scaled by the host budget (scripts/lib/timeout-scale.ts); 30s outside a gate.
       testTimeout: scaledTimeout(30_000),
       hookTimeout: scaledTimeout(30_000),
+      // The concurrent cases (data-dir.browser.test.ts) each run a browser. With five at once, a
+      // hosted runner took over a minute to boot a store, past `createStore`'s own deadline.
+      maxConcurrency: 2,
       // Boot each in-memory PGlite from a once-per-file initdb template (see the file).
       setupFiles: [path.join(here, 'test/pglite-template.setup.ts')],
     },

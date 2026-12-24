@@ -1,9 +1,9 @@
 // gallery-keys.mjs
 //
-// Reads the keyboard tables of the component gallery for the docs page. Each gallery section
+// Reads the component gallery's sections for the docs site. Each gallery section
 // (examples/gallery/src/sections/<id>.ts) may declare `keys: [{ keys, action }, …]`; the gallery
-// renders that array under the demo, and src/pages/components.astro renders the same array as the
-// docs' keyboard reference, so there is one source.
+// renders that array under the demo, and each component page (scripts/gen-component-pages.mjs)
+// renders the same array as its keyboard table, so there is one source.
 //
 // The section files import the primitives, which need a DOM, so they cannot be run here. They are
 // read as text instead, with a small scanner and no dependency (the CI jobs that run this module's
@@ -230,9 +230,4 @@ export function loadGallerySections(galleryDir) {
         groups.indexOf(a.group) - groups.indexOf(b.group) || a.title.localeCompare(b.title, 'en')
     ),
   };
-}
-
-/** Every section that declares keys, in the gallery's page order. */
-export function loadGalleryKeys(galleryDir) {
-  return loadGallerySections(galleryDir).sections.filter((section) => section.keys.length > 0);
 }

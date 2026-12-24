@@ -25,7 +25,12 @@ import {
   handleCellMutations,
   observeCells,
 } from './vlist-cells.js';
-import { beginEdit, cancelEdit, remapEditingByIdentity } from './vlist-editing.js';
+import {
+  beginEdit,
+  cancelEdit,
+  leaveHiddenColumn,
+  remapEditingByIdentity,
+} from './vlist-editing.js';
 import {
   createPointerInput,
   handleDoubleClick,
@@ -50,6 +55,7 @@ import {
   selectedRanks,
   selectIndex,
   selectRange,
+  setSelection,
   toggleSelection,
   trackSelectionByIdentity,
 } from './vlist-selection.js';
@@ -63,6 +69,8 @@ export type {
   VirtualList,
   VirtualListKeymap,
   VirtualListOptions,
+  VirtualListSelection,
+  VirtualListSnapshot,
 } from './vlist-types.js';
 
 /**
@@ -167,11 +175,14 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     selectable,
     options.label
   );
+  const { restore } = options;
+  const activeColumn = restore?.activeColumn ?? null;
   const s: VListState<Row> = {
     options,
     container,
     columns,
     rowHeight,
+    header: scaffold.header,
     headerHeight: scaffold.headerHeight,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
@@ -179,15 +190,16 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     live: scaffold.live,
     rowDomId: (pos) => `${rowIdPrefix}-row-${pos}`,
     rowIdPrefix: `${rowIdPrefix}-row-`,
-    namesCursor: false,
+    namesCursor: restore?.namesCursor ?? false,
+    namedRow: null,
     windowStart: 0,
     rows: [],
     count: 0,
-    selected: signal(0),
-    activeColumn: signal<string | null>(null),
-    cursorSelects: signal(true),
-    selection: signal(EMPTY_SELECTION),
-    anchor: 0,
+    selected: signal(restore?.cursor ?? 0),
+    activeColumn: signal(columns.some((c) => c.key === activeColumn) ? activeColumn : null),
+    cursorSelects: signal(restore?.cursorSelects ?? true),
+    selection: signal(restore?.selection ?? EMPTY_SELECTION),
+    anchor: restore?.anchor ?? 0,
     editing: signal<EditingCell | null>(null),
     editDraft: null,
     entered: null,
@@ -226,17 +238,23 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
   // the browser delivers right after `observe()` sees the height the list mounted at, so it never
   // emits the initial window, which the host owns. An explicit `viewportHeight` is fixed. Without
   // `ResizeObserver` the list re-slices on the next scroll.
+  //
+  // The header cells are observed too: one that CSS hides loses its box, which is how the list learns
+  // that the column it has focus in is gone.
   let observedHeight = container.clientHeight;
   const resizeObserver =
-    options.viewportHeight === undefined && typeof ResizeObserver === 'function'
+    typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
+          leaveHiddenColumn(s);
+          if (options.viewportHeight !== undefined) return;
           const height = container.clientHeight;
           if (height === observedHeight) return;
           observedHeight = height;
           followViewport(s);
         })
       : null;
-  resizeObserver?.observe(container);
+  if (options.viewportHeight === undefined) resizeObserver?.observe(container);
+  for (const cell of scaffold.header.children) resizeObserver?.observe(cell);
 
   return {
     apply(delta) {
@@ -253,6 +271,15 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     selectAll: () => selectAll(s),
     selectRange: (rank) => selectRange(s, rank),
     selectIndex: (rank) => selectIndex(s, rank),
+    setSelection: (selection) => setSelection(s, selection),
+    snapshot: () => ({
+      activeColumn: s.activeColumn.peek(),
+      anchor: s.anchor,
+      cursor: s.selected.peek(),
+      cursorSelects: s.cursorSelects.peek(),
+      namesCursor: s.namesCursor,
+      selection: s.selection.peek(),
+    }),
     toggleSelection: (rank) => toggleSelection(s, rank),
     get editing() {
       return s.editing.peek();

@@ -1,0 +1,105 @@
+# Conformance records
+
+One file per section of the component gallery (`examples/gallery/src/sections/`). Each says what was
+checked for accessibility, how, when, on which code, and what failed. The records cover the shipped
+components as the gallery shows them. They say nothing about an application built with them. They are
+not part of the npm package.
+
+## An entry
+
+`scripts/conformance/records.mjs` defines the format. The fields that need care:
+
+- `check` is a WCAG 2.2 success criterion (`1.4.11`), a screen reader check (`sr-reading`,
+  `sr-operation`, `sr-overlay`, `sr-announcements`) or `check-gallery`.
+  `scripts/conformance/criteria.mjs` lists the criteria each section must answer and those left to the
+  application.
+- `method` says who judged. A success criterion takes `agent-review` or `human`. `automated`: a script drove the page and compared the outcome, and `run`
+  links to it. `agent-review`: a coding agent read the source, measured the page in headless Chromium
+  and wrote the verdict. `human`: a person did it.
+- `result` is `pass`, `fail`, `not-applicable` or `not-tested`. A pass was observed. A `fail` names
+  its open issue.
+- `approval` is `{ link, reason }`: the owner's decision to release although this `not-tested` entry
+  leaves its question open. Only the owner adds one. A new result for the entry replaces it.
+- `sourceHash` is taken over the files `scripts/conformance/source-files.mjs` names for the section,
+  after `scripts/conformance/normalise-source.mjs` has removed comments and layout. When the code
+  changes, the entry is stale: it describes the older code.
+
+## When an entry is stale
+
+What counts as a change is any difference in the normalised text of the section's files:
+
+- the gallery section itself and the gallery helpers it imports;
+- the modules of `@statebloom/ui` and `@statebloom/view` that define what it imports and what its docs
+  page documents, followed through their own imports. This includes class strings, so a restyled
+  component is a changed one.
+
+Comments, formatting and test files do not count. Neither do the stylesheets and tokens, whose effects
+`check:gallery` measures again on every pull request, nor the runtime every section stands on
+(`defineView`, `html`, `render` and the signals), which has its own tests in three engines.
+
+A stale entry does not fail a pull request, since nobody can be asked for a screen reader pass on every
+change. What it does:
+
+- `check:conformance` lists it, in CI too.
+- The docs site shows its result as "older code".
+- `pnpm release` refuses a real publish while a review or screen reader entry is stale or missing, or
+  says `not-tested` without an `approval`. An entry that says `not-tested` no longer counts once
+  another method has answered the same question. A `--dry-run` lists them. The `check-gallery` entry does not block, because CI runs that check again.
+
+`check:conformance` fails when a section has no record, a record leaves a question open, or a `fail`
+names no issue.
+
+## Commands
+
+```bash
+pnpm run check:conformance                          # every section has a valid record; lists stale and untested entries
+pnpm run conformance:evidence --section menu,select # repeat the screen reader checks and update the records
+pnpm run conformance:probe --section menu           # print the measurements a review starts from
+pnpm run conformance:record --section menu ...      # write down what a person found
+pnpm run check:accessibility-claims                 # no published text claims more than the records
+```
+
+The evidence command starts `.github/workflows/screen-reader-evidence.yml` on the current branch, which
+must be pushed, and waits for it. The runners drive NVDA with Firefox and Chrome on Windows and
+VoiceOver with Safari on macOS. The steps and what must be heard are in
+`scripts/screen-reader/scenarios.mjs`. The raw transcripts are artifacts of the run.
+
+[HUMAN-CHECKLIST.md](HUMAN-CHECKLIST.md) lists what only a person can check, the steps, and the one
+command that records each result.
+
+To repeat a review, build the gallery (`pnpm --filter gallery... run build`), run the probe, read the
+component's source, and write each verdict with the new `sourceHash`.
+
+## What the records allow us to say
+
+`scripts/conformance/claims.mjs` maps the wording to the evidence, and `check:accessibility-claims`
+holds the README files, the docs site, the guides, `llms.txt`, the agent guides and skills, the package
+descriptions, the definition of StateBloom and the published doc comments to it:
+
+- "accessible": every section has a current result by a person for each screen reader check, and no
+  failure is open except the known gaps the owner approved (`APPROVED_GAPS` in that file).
+- "tested with a screen reader": every section has a current result by a person for each of those checks.
+- "WCAG conformant": as "accessible", with no failure at all and nothing stale or untested.
+
+A sentence that uses such a word and claims nothing about StateBloom, such as a page title, is listed
+with the reason in `scripts/conformance/reviewed-wording.json`. The list holds whole sentences, so an
+edited one is reviewed again.
+
+The docs site publishes the records at `/conformance/`.
+
+## What the screen reader runs cannot tell
+
+- The harness places the focus with a script before some steps. From there on, every key is a real key
+  sent through the screen reader.
+- VoiceOver only exposes its latest phrase. The harness reads it without pause, but a phrase replaced
+  at once can be missed, and one phrase said twice in a row counts as one.
+- Matching looks for the name, role, state and value a user needs. Whether the whole sounds clear is for
+  a person to judge.
+- A section with a miss is driven once more from the start, since the shared runners are slow and a
+  phrase can be lost. A step passes when one of the two tries passes, and the notes say so
+  ("Heard only on the second attempt").
+- Some things a reader leaves out of every page, including a plain ARIA control without any of our code.
+  The runs include such controls for comparison. What a plain control shares is left out of the verdict, and the
+  notes name it.
+- The readers run with a few settings of their own, listed in `scripts/screen-reader/readers.mjs`. The
+  VoiceOver cursor does not drag the mouse pointer along, which is an option some people turn on.

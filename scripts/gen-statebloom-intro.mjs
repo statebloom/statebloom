@@ -3,18 +3,17 @@
 // docs home page's examples, identical to their sources (site/scripts/lib/intro.mjs says which).
 //
 // It stamps these `<!-- generated:NAME -->…<!-- /generated:NAME -->` regions:
-//   - `definition`, the one-sentence definition (`DEFINITION`), into README.md,
+//   - `definition`, the definition of StateBloom (`DEFINITION`), into README.md,
 //     site/public/llms.txt and packages/view/README.md;
 //   - in README.md only, which follows the home page's order: `counter-sample` (the counter from
-//     examples/devtools-demo/src/hello-counter.ts), the SB201 exchange (`sb201-wrong`,
-//     `sb201-thrown`, `sb201-help`, `sb201-corrected`, from the fixtures
-//     packages/view/src/sb201-exchange.node.test.ts captures) and `view-entry-budget` (the `./view` entry
-//     of packages/view/size-budget.json).
+//     examples/devtools-demo/src/hello-counter.ts) and `view-entry-budget` (the `./view` entry of
+//     packages/view/size-budget.json).
 // It also stamps the copyright notice (`COPYRIGHT_MARKDOWN`, site/scripts/lib/copyright.mjs) into the
 // `copyright` region at the end of site/public/llms.txt.
-// The home page (site/src/pages/index.astro: its title and opening paragraph) and the Getting Started
-// opener render `DEFINITION` from the module itself, so they cannot hold another wording; this
-// script fails when one of them no longer imports and uses it.
+// The home page (site/src/pages/index.astro: its opening paragraph, with `HOME_TITLE`, the first
+// sentence, as its title) and the Getting Started opener render `DEFINITION` from the module itself,
+// so they cannot hold another wording; this script fails when one of them no longer imports and uses
+// it.
 //
 // `node scripts/check-statebloom-generated.mjs` runs this and fails when a stamped file changed;
 // `--write` (or running this script) restamps them.
@@ -25,9 +24,6 @@ import {
   COUNTER_SOURCE,
   counterSample,
   DEFINITION,
-  SB201_HELP_FIXTURE,
-  SB201_THROWN_FIXTURE,
-  sb201Exchange,
   SIZE_BUDGET,
   viewEntryBudget,
 } from '../site/scripts/lib/intro.mjs';
@@ -74,15 +70,10 @@ export function generateIntro({ root }) {
   checkDefinitionPages({ root });
   const read = (rel) => readFileSync(join(root, rel), 'utf8');
   const sample = counterSample(read(COUNTER_SOURCE));
-  const exchange = sb201Exchange(sample, read(SB201_THROWN_FIXTURE), read(SB201_HELP_FIXTURE));
   const values = {
     'README.md': {
       definition: block(DEFINITION),
       'counter-sample': fenced('ts', sample),
-      'sb201-wrong': fenced('text', exchange.wrong),
-      'sb201-thrown': fenced('text', exchange.thrown),
-      'sb201-help': fenced('text', exchange.help),
-      'sb201-corrected': fenced('text', exchange.corrected),
       'view-entry-budget': viewEntryBudget(JSON.parse(read(SIZE_BUDGET))),
     },
     'site/public/llms.txt': { definition: DEFINITION, copyright: COPYRIGHT_MARKDOWN },

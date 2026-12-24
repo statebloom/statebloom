@@ -1,15 +1,18 @@
 // intro.mjs: what StateBloom's entry docs say first, stated once.
 //
-// `DEFINITION` is the one sentence that says what StateBloom is. Five places print it:
-//   - rendered from this module: the docs home page (src/pages/index.astro, as its title and its
-//     opening paragraph) and the Getting Started opener (src/pages/getting-started.astro);
+// `DEFINITION` is the text that says what StateBloom is: what it helps you build, then the
+// ready-made components. `HOME_TITLE` is its first sentence without the full stop, short enough
+// for the home page's `<title>`. Five places print `DEFINITION`:
+//   - rendered from this module: the docs home page (src/pages/index.astro, as its opening
+//     paragraph, with `HOME_TITLE` as its title) and the Getting Started opener
+//     (src/pages/getting-started.astro);
 //   - stamped into a `<!-- generated:definition -->` region by scripts/gen-statebloom-intro.mjs:
 //     the repository README.md, site/public/llms.txt and packages/view/README.md.
 // `node scripts/check-statebloom-generated.mjs` fails when a stamped copy differs or one of the
 // two pages stops rendering `DEFINITION`. Change the wording here, then run it with `--write`.
 //
-// The other helpers turn tested files into the home page's code sample and its SB201 exchange, so
-// the home page and the README (which follows the home page's order) print the same text:
+// The other helpers turn tested files into the code sample of the home page and the README (which
+// follows the home page's order), and into the agents page's SB201 exchange:
 //   - the counter: the `defineView` docgen-example block of examples/devtools-demo/src/hello-counter.ts
 //     (hello-counter.test.ts exercises it), extracted by ./doc-examples.mjs;
 //   - the exchange: that counter's template line with the call removed, what it throws and what
@@ -17,8 +20,9 @@
 //     packages/view/src/__fixtures__/), and the counter's own line as the correction.
 import { exampleFromText } from './doc-examples.mjs';
 
-export const DEFINITION =
-  'StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.';
+export const HOME_TITLE = 'StateBloom helps you build interfaces using web standards';
+
+export const DEFINITION = `${HOME_TITLE}. Ready-made components can be used alone or inside React, Vue, and other frameworks.`;
 
 /** Repository-relative sources the intro reads. */
 export const COUNTER_SOURCE = 'examples/devtools-demo/src/hello-counter.ts';

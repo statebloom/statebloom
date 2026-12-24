@@ -33,14 +33,21 @@ export function fieldLabel(options: FieldLabelOptions): TemplateResult {
   >`;
 }
 
+/**
+ * The text a control's `aria-describedby` points at while its error is shown: a hidden copy, beside the
+ * visible `role="alert"` that announces the error when it appears. VoiceOver leaves out a description
+ * that is an alert or holds one, so it said "invalid data" and never why (#454). Rendered before the
+ * alert, which stays the last child for spacing utilities.
+ */
+export function errorDescription(id: string, message: string): TemplateResult {
+  return html`<span hidden id=${id}>${message}</span>`;
+}
+
 /** The consumer-owned error message under a control, announced when it appears. `id` is what the
  * control's `aria-describedby` points at. */
 export function fieldErrorMessage(id: string, message: string, extraClass = ''): TemplateResult {
-  return html`<p
-    class="mt-1 text-xs font-medium text-destructive-soft-text ${extraClass}"
-    id=${id}
-    role="alert"
-  >
-    ${message}
-  </p>`;
+  return html`${errorDescription(id, message)}
+    <p class="mt-1 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
+      ${message}
+    </p>`;
 }

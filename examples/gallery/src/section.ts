@@ -26,7 +26,7 @@ export interface GallerySection {
   readonly id: string;
   /**
    * The keys that operate the primitive, read from its key handling, shown as a table under the demo
-   * and in the docs' keyboard reference. Written as plain string literals: the docs build reads the
+   * and in the docs' component pages. Written as plain string literals: the docs build reads the
    * array without running the section. Omit it for a primitive nothing in the demo can focus.
    */
   readonly keys?: readonly GalleryKey[];

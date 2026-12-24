@@ -1,5 +1,6 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import {
   DatePickerElement,
   type RangeDatePickerConfiguration,
@@ -63,6 +64,20 @@ describe('DatePickerElement a11y', () => {
     expect(labelledby).toContain(`${el.querySelector('[data-dp-trigger]')?.id}-label`);
     expect(dialog(el)).toBeNull();
   });
+
+  // Without `for`, VoiceOver drops the label from the name once a date is chosen (#455). A native
+  // `for` would press the trigger as well, and open the calendar.
+  it.each([undefined, 'due'])(
+    'ties the label to the trigger, and its click only focuses it (id %s)',
+    async (id) => {
+      const { el, trigger } = mount(id === undefined ? {} : { id });
+      const label = el.querySelector('label')!;
+      expect([...trigger.labels]).toEqual([label]);
+      await userEvent.click(label);
+      expect(document.activeElement).toBe(trigger);
+      expect(dialog(el)).toBeNull();
+    }
+  );
 
   it('participates in the field()/error-summary contract: id + invalid + describedBy', () => {
     const { trigger } = mount({ describedBy: 'due-error', id: 'due', invalid: true });

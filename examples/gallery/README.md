@@ -113,8 +113,8 @@ The class `gallery-error` is reserved for the shell's section-failure state. A d
 ### Keys
 
 Every section whose primitive can take focus declares `keys`, one row per key or chord. The shell
-renders them as a table named "Keyboard" under the demo, and the docs page (`/components/`) renders
-the same rows in its keyboard reference, so there is one list to keep right.
+renders them as a table named "Keyboard" under the demo, and each component page of the docs site
+(`/components/<id>/`) renders the same rows, so there is one list to keep right.
 
 ```ts
 keys: [
@@ -160,6 +160,9 @@ export const section: GallerySection = {
 Import from the primitive's subpath (`@statebloom/ui/badge`), not the package root, and import
 `html` and the other template helpers from `@statebloom/view/view`. Imports use the `.js` suffix
 for local files (`../section.js`).
+
+Such a primitive also has an element (`<sb-badge>`). End the demo with a group headed "As an element"
+that shows it, defined as described below.
 
 ### A custom-element primitive and where `define*()` goes
 
@@ -328,9 +331,10 @@ WebKit on macOS (`--browser webkit`), because Playwright's Linux WebKit is not t
 uses. It fails when a theme does not apply, a section file does not
 render or shows the error state, the page logs an error or requests another origin, the page scrolls
 horizontally at 320 CSS px, a demo is wider than its frame or an open overlay leaves the screen there,
-a state such as "selected" cannot be seen in forced colors, axe finds a WCAG 2.0, 2.1 or 2.2 A/AA violation on the page or inside
-an overlay opened by a `data-gallery-open` trigger, or such an overlay does not open, or does not
-close on Escape (or on its `data-gallery-close` button). It needs the three engines
+a state such as "selected" cannot be seen in forced colors, the highlighted row, the edge of a field
+or the line of a separator has less than 3:1 contrast, axe finds a WCAG 2.0, 2.1 or 2.2 A/AA violation
+on the page or inside an overlay opened by a `data-gallery-open` trigger, or such an overlay does not
+open, or does not close on Escape (or on its `data-gallery-close` button). It needs the three engines
 (`pnpm exec playwright install chromium firefox webkit`).
 
 To check one section quickly while you write it:

@@ -55,36 +55,54 @@ const day = (el: DatePickerElement, date: string): HTMLElement => {
 const open = (el: DatePickerElement): void =>
   el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
 
+/** The one announcement of a commit that closed the dialog. */
+const spoken = (): Promise<void> => expect.poll(() => announce.mock.calls.length).toBe(1);
+
 describe('range commit announcement', () => {
-  it('announces the range once when the second calendar day is picked', () => {
+  // Announced in the same moment as focus returns to the trigger, VoiceOver drops it (#456).
+  it('announces a calendar range half a second after focus is back on the trigger', async () => {
+    const el = mountRange();
+    open(el);
+    day(el, '2026-06-20').click();
+    day(el, '2026-06-24').click();
+    const trigger = el.querySelector('[data-dp-trigger]');
+    expect(document.activeElement).toBe(trigger);
+    const from = performance.now();
+    expect(announce).not.toHaveBeenCalled();
+    await expect.poll(() => announce.mock.calls.length).toBe(1);
+    expect(performance.now() - from).toBeGreaterThan(400);
+  });
+
+  it('announces the range once when the second calendar day is picked', async () => {
     const el = mountRange();
     open(el);
     day(el, '2026-06-20').click();
     expect(announce).not.toHaveBeenCalled(); // one endpoint is not a range yet
     day(el, '2026-06-24').click();
 
-    expect(announce).toHaveBeenCalledTimes(1);
+    await spoken();
     expect(announce).toHaveBeenCalledWith(
       'Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026'
     );
     expect(el.querySelector('[data-dp-dialog]')).toBeNull(); // the dialog's own region is gone
   });
 
-  it('announces the swapped, ascending range for a reversed pick', () => {
+  it('announces the swapped, ascending range for a reversed pick', async () => {
     const el = mountRange();
     open(el);
     day(el, '2026-06-24').click();
     day(el, '2026-06-20').click();
+    await spoken();
     expect(announce).toHaveBeenCalledWith(
       'Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026'
     );
   });
 
-  it('announces a preset', () => {
+  it('announces a preset', async () => {
     const el = mountRange();
     open(el);
     el.querySelector<HTMLButtonElement>('[data-dp-preset]')?.click();
-    expect(announce).toHaveBeenCalledTimes(1);
+    await spoken();
     expect(announce.mock.calls[0]?.[0]).toMatch(/^Selected range: /);
   });
 
@@ -108,7 +126,7 @@ describe('range commit announcement', () => {
     );
   });
 
-  it('uses rangeSelectedMessage with the locale-formatted endpoints', () => {
+  it('uses rangeSelectedMessage with the locale-formatted endpoints', async () => {
     const el = mountRange({
       locale: 'de-DE',
       rangeSelectedMessage: (start, end) => `Zeitraum ${start} bis ${end}`,
@@ -116,6 +134,7 @@ describe('range commit announcement', () => {
     open(el);
     day(el, '2026-06-20').click();
     day(el, '2026-06-24').click();
+    await spoken();
     expect(announce).toHaveBeenCalledWith(
       'Zeitraum Samstag, 20. Juni 2026 bis Mittwoch, 24. Juni 2026'
     );

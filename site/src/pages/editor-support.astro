@@ -68,8 +68,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <code>configuration</code> property shows exactly that one property, which is most of the
     <code>@statebloom/ui</code> elements. Events are the <code>CustomEvent</code>s an element
     dispatches (such as <code>change</code> on <code>sb-select</code> and
-    <code>overlay-close</code> on <code>sb-overlay</code>). The <code>@statebloom/ui</code>
-    elements dispatch none of their own. CSS custom properties are the <code>var(--…)</code> reads
+    <code>overlay-close</code> on <code>sb-overlay</code>, or <code>page-change</code> on
+    <code>sb-pagination</code>). CSS custom properties are the <code>var(--…)</code> reads
     in the element's module; colours that reach an element through utility classes are tokens from
     <code>tokens.css</code> and are not listed. Slots and parts are empty: the elements render into
     the <a href="/glossary/#light-dom">light DOM</a> and have no <code>part</code> attribute.
@@ -81,12 +81,14 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <strong>The stateless template-function primitives.</strong> A Custom Elements Manifest describes
     custom elements, and these are not custom elements — they are plain functions returning a
     lit-html template, called from your own template rather than registered in the tag registry.
-    There is no tag for the manifest to name. <code>@statebloom/ui</code> ships these:
+    There is no tag for the manifest to name. Most of them also have an element that renders them,
+    such as <code>&lt;sb-button&gt;</code> for <code>button()</code>, and the manifest does list
+    that element. <code>@statebloom/ui</code> ships these functions:
     <code>badge()</code>, <code>breadcrumb()</code>, <code>button()</code>, <code>card()</code>,
     <code>dataList()</code>, <code>dialogBody()</code>, <code>emptyState()</code>,
     <code>errorState()</code>, <code>item()</code>, <code>pagination()</code>,
-    <code>progress()</code>, <code>skeleton()</code>, <code>sparkline()</code> and
-    <code>spinner()</code>.
+    <code>progress()</code>, <code>rejectNotice()</code>, <code>skeleton()</code>,
+    <code>sparkline()</code>, <code>spinner()</code> and <code>syncStatus()</code>.
   </p>
 
   <p>
@@ -287,7 +289,7 @@ declare global {
   </p>
 
   <p>
-    See also the <a href="/components/">Component Gallery</a> for every primitive rendered live, and
+    See also the <a href="/components/">components</a>, each with a live demo, and
     <a href="/getting-started/">Getting Started</a> for the current install status.
   </p>
 </DocsLayout>

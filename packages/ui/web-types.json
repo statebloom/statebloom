@@ -21,6 +21,78 @@
           }
         },
         {
+          "name": "sb-badge",
+          "description": "Default tag registered by `defineBadge()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "BadgeOptions"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-breadcrumb",
+          "description": "Default tag registered by `defineBreadcrumb()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "BreadcrumbOptions"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-button",
+          "description": "Default tag registered by `defineButton()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "ButtonConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-card",
+          "description": "Default tag registered by `defineCard()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "CardOptions"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-checkbox-group",
+          "description": "Default tag registered by `defineCheckboxGroup()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "CheckboxGroupConfiguration"
+              }
+            ],
+            "events": [
+              {
+                "name": "items-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<CheckboxGroupItemsChangeDetail>"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-checkbox",
           "description": "Default tag registered by `defineCheckbox()`. The tag is configurable — pass a different value to the factory to override it.",
           "js": {
@@ -29,6 +101,19 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "CheckboxConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-data-list",
+          "description": "Default tag registered by `defineDataList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "DataListConfiguration"
               }
             ]
           }
@@ -51,6 +136,39 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "DatePickerConfiguration | null"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-empty-state",
+          "description": "Default tag registered by `defineEmptyState()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "EmptyStateConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-error-state",
+          "description": "Default tag registered by `defineErrorState()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "ErrorStateConfiguration"
+              }
+            ],
+            "events": [
+              {
+                "name": "error-state-action",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<ErrorStateActionDetail>"
               }
             ]
           }
@@ -113,6 +231,78 @@
           }
         },
         {
+          "name": "sb-item",
+          "description": "Default tag registered by `defineItem()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "ItemConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-pagination",
+          "description": "Default tag registered by `definePagination()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "PaginationOptions"
+              }
+            ],
+            "events": [
+              {
+                "name": "page-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<PaginationPageChangeDetail>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-progress",
+          "description": "Default tag registered by `defineProgress()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "ProgressOptions"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-reject-notice",
+          "description": "Default tag registered by `defineRejectNotice()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "RejectNoticeOptions<R>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-skeleton",
+          "description": "Default tag registered by `defineSkeleton()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "SkeletonOptions"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-slider",
           "description": "Default tag registered by `defineSlider()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
@@ -135,6 +325,32 @@
           }
         },
         {
+          "name": "sb-sparkline",
+          "description": "Default tag registered by `defineSparkline()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "SparklineConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-spinner",
+          "description": "Default tag registered by `defineSpinner()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "SpinnerOptions"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-switch",
           "description": "Default tag registered by `defineSwitch()`. The tag is configurable — pass a different value to the factory to override it.",
           "js": {
@@ -143,6 +359,19 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "SwitchConfiguration"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-sync-status",
+          "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "SyncStatusOptions"
               }
             ]
           }

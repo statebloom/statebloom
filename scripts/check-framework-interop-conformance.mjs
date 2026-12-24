@@ -2,8 +2,11 @@
 // Real-browser framework-interop conformance suite.
 //
 // Runs `examples/framework-interop-conformance`'s shared specification (the same file the
-// happy-dom vitest leg runs) inside real engines (chromium, webkit, firefox), against all six
-// hosts: plain DOM, React, Vue, Svelte, Solid and Angular.
+// happy-dom vitest leg runs) inside real engines (chromium, webkit, firefox), against all eight
+// hosts: plain DOM, React, Vue, Svelte, Solid, Angular, Lit and Preact. Then one case per shipped
+// component in each host (`src/components/component-spec.ts`), which runs only here.
+//
+// Usage: node scripts/check-framework-interop-conformance.mjs [--browser chromium,firefox,webkit]
 //
 // Why a second leg: two of the eighteen cases have no assertions under happy-dom, and neither gap
 // can be closed there:
@@ -20,15 +23,15 @@
 // Runs in CI (`.github/workflows/ci.yml`, job `browser-checks`, with the native-upgrade and
 // island checks) and on demand as `pnpm check:framework-interop`; it needs the three Playwright
 // engines (`pnpm exec playwright install chromium firefox webkit`). The happy-dom leg covers
-// sixteen of the eighteen cases; this one covers all eighteen.
+// sixteen of the eighteen fixture cases; this one covers all eighteen and the component cases.
 //
 // Loads: one page, bundled by vite (no import map): the example's own sources, its framework
-// devDependencies and the built `dist/` of @statebloom/view, which vite resolves through the
+// devDependencies and the built `dist/` of @statebloom/view and @statebloom/ui, which vite resolves through the
 // workspace link. That `dist/` must exist before the bundle, and so must the `dist/` of the
 // workspace packages it reaches: `@statebloom/observe` (and the core and boundaries it imports),
 // loaded by a dynamic import in the development-mode flush trace, which this development-mode
 // bundle includes. view's own `boundaries` imports are type-only and erased. The build step is
-// `pnpm --filter @statebloom/view... run build`, which builds view's workspace dependencies first,
+// `pnpm --filter @statebloom/ui... run build`, which builds ui's workspace dependencies first,
 // so it also works on a fresh checkout. The registry is never contacted.
 //
 // No extra dependencies: `@playwright/test`'s three launchers come from an existing root
@@ -37,10 +40,12 @@
 // see `create-statebloom-smoke.mjs`'s `bootCheck`).
 import { chromium, firefox, webkit } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { dirname, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseCliArgsOrExit } from './lib/cli-args.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -72,6 +77,12 @@ const EXPECTED_CASES = [
   'real-primitive-overlay-close-3650',
   'callback-prop-interception-diagnostic-3651',
 ];
+// One more case per component, from the list `check:component-elements` compares with the elements the
+// packages ship. The page builds its cases from another file, so a component dropped there fails here.
+const EXPECTED_COMPONENTS = Object.keys(
+  JSON.parse(readFileSync(join(EXAMPLE_DIR, 'src/components/coverage.json'), 'utf8'))
+);
+EXPECTED_CASES.push(...EXPECTED_COMPONENTS.map((tag) => `component-${tag}`));
 const EXPECTED_IDS = EXPECTED_HOSTS.flatMap((host) =>
   EXPECTED_CASES.map((caseId) => `${host}:${caseId}`)
 );
@@ -81,6 +92,10 @@ const ENGINES = [
   { launcher: firefox, name: 'firefox' },
   { launcher: webkit, name: 'webkit' },
 ];
+
+const USAGE = `usage: node scripts/check-framework-interop-conformance.mjs [--browser ${ENGINES.map(
+  ({ name }) => name
+).join(',')}]`;
 
 const CONTENT_TYPES = {
   '.css': 'text/css; charset=utf-8',
@@ -230,13 +245,21 @@ async function runEngine(engineName, launcher, baseUrl) {
 }
 
 async function main() {
+  const { values } = parseCliArgsOrExit({ browser: { type: 'string' } }, { usage: USAGE });
+  const wanted = values.browser?.split(',') ?? ENGINES.map(({ name }) => name);
+  const unknown = wanted.find((name) => !ENGINES.some((engine) => engine.name === name));
+  if (unknown !== undefined) {
+    console.error(`Unknown browser "${unknown}".\n${USAGE}`);
+    process.exit(2);
+  }
+  const engines = ENGINES.filter(({ name }) => wanted.includes(name));
   let failedStep = null;
   let server = null;
   const engineResults = [];
   try {
     failedStep = 'build-runtime';
-    console.log('\n[build-runtime] pnpm --filter @statebloom/view... run build');
-    runInherit('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], repoRoot);
+    console.log('\n[build-runtime] pnpm --filter @statebloom/ui... run build');
+    runInherit('pnpm', ['--filter', '@statebloom/ui...', 'run', 'build'], repoRoot);
 
     failedStep = 'build-fixture-bundle';
     console.log(
@@ -264,7 +287,7 @@ async function main() {
     console.log(`\n[start-server] listening at ${baseUrl}`);
 
     failedStep = 'browser-check';
-    for (const { launcher, name } of ENGINES) {
+    for (const { launcher, name } of engines) {
       console.log(
         `\n[browser-check:${name}] running ${EXPECTED_IDS.length} host/case combinations`
       );

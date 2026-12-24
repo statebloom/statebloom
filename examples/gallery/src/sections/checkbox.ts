@@ -41,18 +41,15 @@ function acceptTerms(): TemplateResult {
           .configuration=${
             {
               checked: accepted(),
-              label: 'I accept the terms (required)',
+              errorMessage: 'Accept the terms to continue.',
+              invalid: missing(),
+              label: 'I accept the terms',
               name: 'terms',
               onChange: (checked: boolean) => accepted.set(checked),
+              required: true,
             } satisfies CheckboxConfiguration
           }
         ></sb-checkbox>`
-    )}
-    ${live(
-      () =>
-        html`<p class="text-sm font-medium text-app-fg" ?hidden=${!missing()}>
-          Error: accept the terms to continue.
-        </p>`
     )}
     <div>${button({ on: { click: () => submitted.set(true) } }, 'Continue')}</div>
   </div>`;

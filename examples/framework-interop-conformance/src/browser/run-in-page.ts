@@ -8,6 +8,7 @@
 //   - the real-Enter accessibility case, because a synthetic `KeyboardEvent` does not drive a native
 //     button's default activation identically across engines, so the keypress has to come from
 //     outside the page. That is the handshake below.
+import { COMPONENT_CASES } from '../components/component-spec.js';
 import { CONFORMANCE_CASES } from '../spec/conformance-spec.js';
 import { defineInteropFixture, INTEROP_FIXTURE_TAG } from '../fixture/interop-fixture.js';
 import { createAdapters } from '../spec/adapters.js';
@@ -88,7 +89,7 @@ async function main(): Promise<void> {
       version: adapter.version,
     };
 
-    for (const conformanceCase of CONFORMANCE_CASES) {
+    for (const conformanceCase of [...CONFORMANCE_CASES, ...COMPONENT_CASES]) {
       const environment = createRecordingEnvironment({
         pressEnter: requestEnterKey,
         realBrowser: true,

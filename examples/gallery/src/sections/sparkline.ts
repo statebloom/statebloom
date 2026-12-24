@@ -1,4 +1,4 @@
-import { sparkline } from '@statebloom/ui/sparkline';
+import { defineSparkline, sparkline } from '@statebloom/ui/sparkline';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -49,8 +49,9 @@ export const section: GallerySection = {
   module: '@statebloom/ui/sparkline',
   summary:
     'A tiny inline trend line scaled to its own data. Pass a `label` to expose it as an image with that name; without one the drawing is hidden from assistive technology.',
-  render: () =>
-    html`<div class="gallery-grid">
+  render: () => {
+    defineSparkline(); // registers <sb-sparkline>
+    return html`<div class="gallery-grid">
       ${SERIES.map(
         (series) =>
           html`<div class="gallery-stack">
@@ -59,5 +60,17 @@ export const section: GallerySection = {
             <p>${series.description}</p>
           </div>`
       )}
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <sb-sparkline
+          .configuration=${{
+            color: 'var(--accent-strong)',
+            data: [3, 4, 4, 6, 9, 8, 12],
+            label: 'Sign-ups rose from 3 to 12 over seven days.',
+          }}
+        ></sb-sparkline>
+        <p>Sign-ups rose from 3 to 12 over seven days.</p>
+      </div>
+    </div>`;
+  },
 };

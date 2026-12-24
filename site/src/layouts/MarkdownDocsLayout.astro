@@ -12,6 +12,7 @@
 // "Edit this page" links to `source`, the repo-relative path of the README, guide or source file a
 // generated page is built from, which its generator writes into the frontmatter. A hand-written
 // Markdown page has none, so it links to its own file under site/src/pages/.
+import DemoControls from '../components/DemoControls.astro';
 import DocsLayout from './DocsLayout.astro';
 
 interface Frontmatter {
@@ -31,4 +32,5 @@ const source = frontmatter.source ?? `site/src/pages/${slug === '' ? 'index' : s
 ---
 <DocsLayout title={frontmatter.title} description={frontmatter.description} source={source}>
   <slot />
+  <DemoControls />
 </DocsLayout>

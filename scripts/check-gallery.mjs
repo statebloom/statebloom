@@ -16,7 +16,11 @@
 //     trigger inside an overlay (a submenu's item, a select in a dialog) is operated with that overlay
 //     open, and closing what it opens must leave the outer one open. For an overlay that Escape does not close (a toast), the
 //     trigger's `data-gallery-close` names a button inside the overlay by its accessible name; the
-//     check clicks that button instead of pressing Escape, and the overlay must close.
+//     check clicks that button instead of pressing Escape, and the overlay must close,
+//   - the marks axe has no rule for have 3:1 contrast against the colour next to them (WCAG 1.4.11):
+//     the highlight of the active row in a menu, list or command palette, the edge of a text field,
+//     and a separator's line at rest and under the pointer, on the page and in each open overlay.
+//     scripts/lib/gallery-contrast.mjs lists the marks and measures their computed colours.
 // The light theme runs twice, the second time at 320 by 256 CSS px (a 1280 by 1024 screen at 400%
 // zoom, WCAG 1.4.10), where it also proves that the page does not scroll horizontally, that no demo is
 // wider than its frame (which scrolls, so it would hide that from the page) and that each open overlay
@@ -110,6 +114,7 @@ import { constants as osConstants } from 'node:os';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
+import { contrastProblems, installContrast, markContrasts } from './lib/gallery-contrast.mjs';
 import { staleFailures } from './lib/gallery-stale.mjs';
 import { prepareStates, stateProblems } from './lib/gallery-states.mjs';
 
@@ -219,15 +224,7 @@ async function reachWithKeys(trigger, page) {
 /** How a trigger is operated, by its `data-gallery-open` value. */
 const OPEN_ACTIONS = new Map([
   ['', (trigger) => trigger.click({ timeout: 5000 })],
-  [
-    'focus',
-    async (trigger, page) => {
-      // A pointer left where the last click was hovers whatever focusing scrolls under it, and a
-      // hover that arrives after Escape opens the tooltip again.
-      await page.mouse.move(0, 0);
-      await trigger.focus({ timeout: 5000 });
-    },
-  ],
+  ['focus', (trigger) => trigger.focus({ timeout: 5000 })],
   ['contextmenu', (trigger) => trigger.click({ button: 'right', timeout: 5000 })],
   ['ArrowDown', openWithArrowDown],
 ]);
@@ -440,6 +437,9 @@ const inPage = {
   leaveNested: () => {
     window.__galleryOverlay = window.__galleryParent;
   },
+  /** Whether no modal dialog is open, or focus has been placed. */
+  modalHasFocus: () =>
+    document.querySelector('dialog:modal') === null || document.activeElement !== document.body,
   /** Hidden `data-gallery-open` triggers of `sections` that no opened overlay showed. */
   unseenTriggers: (sections) =>
     sections.flatMap((id) =>
@@ -997,7 +997,8 @@ async function runAxe(page, state, include, fallbackSection) {
 /**
  * Checks one theme on a fresh page, at 1280 CSS px wide, or with `narrow` at REFLOW_VIEWPORT, where
  * it also measures the page, each demo and each open overlay for reflow (WCAG 1.4.10). Returns
- * `{ failures, violations, excepted, overlays }`.
+ * `{ failures, violations, excepted, overlays, marks }`, `marks` being how many marks had their
+ * contrast measured.
  */
 async function checkTheme(browser, baseUrl, theme, options) {
   const { sections: selected, allSections, lightBg, exceptions, narrow = false } = options;
@@ -1033,6 +1034,7 @@ async function checkTheme(browser, baseUrl, theme, options) {
     await page.goto(`${baseUrl}/index.html?theme=${theme}`, { waitUntil: 'load' });
     await page.waitForSelector('section[data-testid^="gallery.section."]', { timeout: 10_000 });
     await page.evaluate(inPage.installDescribe);
+    await installContrast(page);
 
     // Theme applied, and the colours really changed.
     const applied = await page.evaluate(inPage.theme);
@@ -1090,6 +1092,19 @@ async function checkTheme(browser, baseUrl, theme, options) {
       }
     };
     await measureReflow(false);
+    let marks = 0;
+    const measureContrast = async (roots, where) => {
+      if (narrow) return;
+      const contrasts = await markContrasts(page, roots);
+      marks += contrasts.length;
+      for (const { message, section } of contrastProblems(contrasts)) {
+        failures.push(`${where ?? section ?? PAGE_SECTION}: ${message}`);
+      }
+    };
+    await measureContrast(
+      selected.map((id) => `section[id="${id}"] .gallery-demo`),
+      null
+    );
 
     // Overlays: open each trigger, run axe on what opening it changed, close it with Escape. The scan
     // covers the trigger's section (its expanded state, an inline panel) and every element the
@@ -1102,6 +1117,10 @@ async function checkTheme(browser, baseUrl, theme, options) {
     const overlays = await visitOverlays(page, selected, OPEN_ACTIONS, failures, async (open) => {
       await runAxe(page, state, [`section[id="${open.id}"]`, ...open.overlay.added], open.id);
       await measureReflow(true, open.label);
+      if (narrow) return;
+      // Opened with the mouse, a menu or list may highlight nothing until an arrow key moves in it.
+      if (await page.evaluate(inPage.arrowsMove)) await page.keyboard.press('ArrowDown');
+      await measureContrast(open.overlay.added, open.label);
     });
 
     if (pageErrors.length > 0) failures.push(`page errors:\n      ${pageErrors.join('\n      ')}`);
@@ -1112,7 +1131,7 @@ async function checkTheme(browser, baseUrl, theme, options) {
     if (foreignRequests.length > 0) {
       failures.push(`requests to another origin:\n      ${foreignRequests.join('\n      ')}`);
     }
-    return { failures, violations: state.violations, excepted: state.excepted, overlays };
+    return { failures, violations: state.violations, excepted: state.excepted, overlays, marks };
   } finally {
     await context.close();
   }
@@ -1142,6 +1161,13 @@ async function galleryTriggers(page, sections) {
 }
 
 /**
+ * Waits for the focus of a modal dialog that opens on a filled field, which comes two frames later
+ * (#461). Focus that never comes is for the caller to report.
+ */
+const focusPlaced = (page) =>
+  page.waitForFunction(inPage.modalHasFocus, null, { timeout: 1000 }).catch(() => {});
+
+/**
  * Operates `trigger` with the action `actions` holds for its `data-gallery-open` value and waits
  * for a new overlay. Returns `inPage.overlaySelectors`' result; throws when nothing opened.
  */
@@ -1152,6 +1178,9 @@ async function openOverlay(page, trigger, actions) {
     const known = [...actions.keys()].map((key) => `"${key}"`).join(', ');
     throw new Error(`data-gallery-open="${mode}" is not one of ${known}`);
   }
+  // A pointer left where the last click was hovers whatever scrolls under it. A tooltip that opens so
+  // counts as already open below, or opens again after Escape.
+  if (mode === 'focus') await page.mouse.move(0, 0);
   // Scrolled to first, so that opening it does not scroll the page under the popup it places.
   await trigger.scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.evaluate(inPage.rememberOverlays, OVERLAY_SELECTOR);
@@ -1166,6 +1195,7 @@ async function openOverlay(page, trigger, actions) {
     // oxlint-disable-next-line no-undef -- runs inside the page
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   );
+  await focusPlaced(page);
   return page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR);
 }
 
@@ -1732,7 +1762,9 @@ async function checkKeyboard(
             () => true,
             () => false
           );
-        return found ? page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR) : null;
+        if (!found) return null;
+        await focusPlaced(page);
+        return page.evaluate(inPage.overlaySelectors, OVERLAY_SELECTOR);
       };
       const placement = () => trigger.evaluate(inPage.focusPlacement);
       const gone = () =>
@@ -1934,6 +1966,7 @@ async function checkEngine(browser, engine, baseUrl, options) {
     if (problems === 0) {
       console.log(
         `ok   ${engine} ${label}: ${sections.length} section(s), ${result.overlays} overlay(s), axe clean` +
+          (narrow ? '' : `, ${result.marks} mark(s) at 3:1 or more`) +
           (result.excepted > 0 ? `, ${result.excepted} excepted` : '')
       );
       continue;

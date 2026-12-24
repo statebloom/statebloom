@@ -22,6 +22,7 @@ export default defineConfig({
       },
       files: [
         'scripts/**/*',
+        'benchmarks/**/*.mjs',
         'packages/*/scripts/**',
         // Compiled CLI entry: plain JS output outside a typed tsconfig project.
         'packages/create-statebloom/bin/**',
@@ -34,11 +35,20 @@ export default defineConfig({
       },
     },
     {
-      // Classic scripts the gallery page loads as they are, outside its TypeScript build.
+      // The count gate's page probe, and the functions it evaluates in the page.
+      env: {
+        browser: true,
+        node: true,
+      },
+      files: ['benchmarks/gate/**/*.{js,mjs}'],
+    },
+    {
+      // Classic scripts the gallery page loads as they are, outside its TypeScript build; the second is
+      // added to it by the screen reader runs.
       env: {
         browser: true,
       },
-      files: ['examples/gallery/public/**'],
+      files: ['examples/gallery/public/**', 'scripts/screen-reader/page-agent.js'],
     },
     {
       env: {

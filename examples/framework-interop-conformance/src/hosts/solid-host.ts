@@ -31,6 +31,7 @@ import { render } from 'solid-js/web';
 // solid-js exports no `version`; the reported version is read from the installed manifest, as the
 // Svelte host does.
 import solidPackage from 'solid-js/package.json';
+import { mountSolidComponent } from '../components/hosts/solid.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import type {
   EventProbeHandle,
@@ -180,6 +181,7 @@ export function createSolidAdapter(): HostAdapter {
         writeBack: (value) => drive(() => probe.controller?.setCount(value)),
       };
     },
+    mountComponent: mountSolidComponent,
     name: 'solid',
     propertyChannel:
       '`h()`/JSX prop — Solid writes any prop on a hyphenated tag as a DOM property, before and after definition; the `on*`-named callback needs the `prop:` namespace (`prop:onCountChange`), which under `h` takes an accessor, `() => fn`',

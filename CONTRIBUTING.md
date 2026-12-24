@@ -102,6 +102,11 @@ CI also builds the docs site and runs the browser conformance checks (see the `c
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
 `ast-grep` CLI).
 
+A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
+`guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
+(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
+check`, which the pre-push hook runs, tests only `create-statebloom`.
+
 A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
@@ -277,6 +282,22 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 - When a happy-dom test would need a workaround for one of the three (a guard against the second
   `connectedCallback`, a simulated order), write the test in jsdom or a browser test instead.
 
+## Benchmarks
+
+`benchmarks/` compares StateBloom with five other libraries and gates its performance;
+[benchmarks/README.md](benchmarks/README.md) has the method and every command. For a change to
+`@statebloom/view` two things matter:
+
+- CI runs `pnpm check:benchmark-counts` in the `browser-checks` job. It counts the DOM operations,
+  signal recomputations and template evaluations of each benchmark operation and compares them with
+  `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
+  intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
+  it writes; a baseline changed any other way fails `pnpm check`.
+- CI never measures time. `pnpm bench` does, on a quiet Mac. Do not run it on a machine in use.
+
+A benchmark number in a README or on the docs site belongs in a generated region
+(`pnpm check:benchmark-published`).
+
 ## Releasing
 
 Packages are published by the Publish workflow (`.github/workflows/publish.yml`), dispatched by
@@ -286,9 +307,40 @@ published tarball carries a provenance attestation that names the commit and wor
 from. Its `dry-run` input is ticked by default.
 
 A release publishes the versions `pnpm changeset version` wrote. Commit and push that result to
-`main`, then dispatch the workflow from `main` with `dry-run` ticked, then again with it unticked.
+`main`, run the timing gate and the screen reader pass below, then dispatch the workflow from `main`
+with `dry-run` ticked, then again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
+
+The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
+commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark
+past its tolerance blocks the release until it is fixed, or accepted with
+`pnpm bench:baseline timing --from <results file> --reason "<why>"`. Until a first measured run is
+adopted that way, `bench:gate` exits 2 and says so, and the release goes on without it.
+
+### Screen reader pass before a release
+
+`pnpm release` refuses to publish while a conformance record
+([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
+is missing, was made on older code, or says `not-tested` without the owner's approval. Before you
+dispatch the workflow:
+
+1. List what is stale or not tested: `pnpm run check:conformance`.
+2. On a pushed branch with the sources of the release, repeat the screen reader runs for those
+   sections: `pnpm run conformance:evidence --section menu,select`. It drives NVDA and VoiceOver on
+   hosted runners and updates the records. For each new `fail`, file a bug and add its number.
+3. Repeat the agent review of those sections, as the README of the records describes.
+4. Where a stale entry has the method `human`, a person repeats it with
+   [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
+   command, for example
+   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
+5. Where an entry still says `not-tested`, a person answers it in the same way, or the owner accepts it:
+   add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
+6. Commit the records and merge them to `main`. Commits that change only the records leave them
+   current.
+
+`pnpm run check:accessibility-claims` fails when a published text says more than these records support,
+for example that the components are "accessible" before a person has listened to all of them.
 
 A real publish runs as two jobs, so that the job able to publish runs none of the workspace's
 dependencies:
@@ -314,7 +366,8 @@ before anything is published:
    (`refs/heads/main`). npm attaches provenance only from a public repository that matches every
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
-   Outside GitHub Actions there is nothing to check.
+   Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above).
 2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
@@ -329,9 +382,9 @@ before anything is published:
 
 `pnpm release --dry-run`, the workflow's default, publishes nothing. It runs the pack check
 unchanged, fails on the closure and unlisted-package findings of step 3, and lists without failing
-what blocks a real publish: each package still `"private": true`, and a repository or ref step 1
-would refuse. Then it runs `pnpm publish --dry-run` for each package in `PUBLIC_PACKAGES`, in that
-order, with lifecycle scripts off: this packs the output the pack check built exactly as the
+what blocks a real publish: each package still `"private": true`, and a repository, ref or conformance
+record step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
+`PUBLIC_PACKAGES`, in that order, with lifecycle scripts off: this packs the output the pack check built exactly as the
 publish would and prints each `<name>@<version>` with the registry it would go to. The dry run
 is a separate job outside the `npm-publish` environment, so it waits for no approval and makes no
 trusted-publishing token exchange. A dry run does not show which versions are already on the

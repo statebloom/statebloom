@@ -21,28 +21,28 @@ every run, so a drift between this table and reality is visible without trusting
 | Host      | Version | Notes                                                                      |
 | --------- | ------- | -------------------------------------------------------------------------- |
 | plain DOM | —       | The control: no framework, hand-written render/keying/conditional logic    |
-| React     | 19.2.7  | `createRoot` + `act`, `createElement` (no JSX intrinsic tag)               |
-| Vue       | 3.5.41  | `createApp` + a render-function component (`h`), no SFC compiler           |
-| Svelte    | 5.56.9  | A real compiled `.svelte` component, runes, `mount`/`tick`                 |
-| Solid     | 1.9.17  | `render` + `solid-js/h` hyperscript (no JSX compiler), `Show keyed`        |
-| Angular   | 22.2.2  | JIT (`@angular/compiler` at run time), zoneless, `CUSTOM_ELEMENTS_SCHEMA`  |
+| React     | 19.3.1  | `createRoot` + `act`, `createElement` (no JSX intrinsic tag)               |
+| Vue       | 3.5.47  | `createApp` + a render-function component (`h`), no SFC compiler           |
+| Svelte    | 5.60.2  | A real compiled `.svelte` component, runes, `mount`/`tick`                 |
+| Solid     | 1.9.20  | `render` + `solid-js/h` hyperscript (no JSX compiler), `Show keyed`        |
+| Angular   | 22.2.3  | JIT (`@angular/compiler` at run time), zoneless, `CUSTOM_ELEMENTS_SCHEMA`  |
 | Lit       | 3.3.3   | A real `LitElement` host, `lit/static-html.js` templates, `.prop`/`@event` |
-| Preact    | 11.2.0  | `render` + `h` + hooks, `act` from `preact/test-utils` (no JSX compiler)   |
+| Preact    | 11.3.0  | `render` + `h` + hooks, `act` from `preact/test-utils` (no JSX compiler)   |
 
 Angular is JIT-only on purpose: its AOT compiler (`@angular/compiler-cli`) requires a TypeScript
 version this repository does not use, so the template compiler runs in the page instead of at build
-time. That leaves AOT's build-time template type-checker unmeasured. The pinned 22.2.2 is the newest
-release the workspace's 7-day `minimumReleaseAge` admitted at install time.
+time. That leaves AOT's build-time template type-checker unmeasured. The four `@angular/*` packages
+are pinned to the exact version above, so that they move together.
 
 Engines for the real-browser leg: chromium, webkit and firefox, the same three
 `playwright.config.ts` covers.
 
 ## The two legs
 
-| Leg                | Command                        | Coverage                             |
-| ------------------ | ------------------------------ | ------------------------------------ |
-| happy-dom (vitest) | `pnpm test` here               | 16 of 18 cases × 8 hosts             |
-| real browser       | `pnpm check:framework-interop` | 18 of 18 cases × 8 hosts × 3 engines |
+| Leg                | Command                        | Coverage                                                          |
+| ------------------ | ------------------------------ | ----------------------------------------------------------------- |
+| happy-dom (vitest) | `pnpm test` here               | 16 of the 18 fixture cases × 8 hosts                              |
+| real browser       | `pnpm check:framework-interop` | the 18 fixture cases and 42 component cases × 8 hosts × 3 engines |
 
 Both legs run **the same file** — `src/spec/conformance-spec.ts`. Neither leg has assertions of its
 own; `src/conformance.test.ts` and `src/browser/run-in-page.ts` are drivers. That is what makes this
@@ -56,6 +56,45 @@ Two cases are real-browser only, for measured reasons:
 - `a11y-real-enter-key-activates-the-control` — a synthetic `KeyboardEvent` does not drive a native
   button's default activation identically across engines, so the press has to come from outside the
   page. The harness and the page hand off through `window.__conformance.keyboardRequests`.
+
+`pnpm check:framework-interop --browser chromium` runs one engine.
+
+## The component cases
+
+The 18 cases above use a fixture element and measure the hosts. `src/components/` measures every shipped
+component: one case for each `sb-*` element of `@statebloom/ui` and `@statebloom/view`, in each host. The
+elements of a compound (accordion, radio group, select, toggle group) are one case. The case
+
+1. mounts the component with a first configuration, through the host's property syntax, and with the
+   children the host owns, if it has any;
+2. focuses a control and changes something as a user would, then renders the host again with equal, newly
+   built input, and expects the same element, the same focus and the user's change;
+3. sets a second configuration, and expects it to show with focus where it was;
+4. adds and removes host-owned children, and expects the others to stay the same nodes;
+5. acts as a user behind every event the component declares, and expects the host's own event syntax to
+   hear each exactly once; a component whose callback has no event is checked through the callback in its
+   configuration;
+6. unmounts, with nothing written to the console at any point.
+
+`component-cases.ts` has one entry per component, `component-spec.ts` runs the steps, and `hosts/` has one
+generic component per framework that renders an entry in that framework's syntax. `coverage.json` lists
+the components, the parts of the compounds and the declared events. `pnpm check:component-elements`
+compares that list with the shipped elements, so a new element or event without a case fails there.
+
+These cases need a real browser: happy-dom has no popovers, dialogs or form internals.
+
+### What a host has to know
+
+- **Preact and `value`.** Preact compares a `value` prop with the DOM property on every render and
+  writes it when they differ, as it does for an input. `value` on `sb-accordion`, `sb-radio-group`,
+  `sb-select` and `sb-toggle-group` is therefore always the host's: keep it in state from `change`, or omit the
+  prop to leave the choice to the element. The other hosts write a property only when the host's own
+  value changed. The four entries declare this (`overwrites`), and their cases expect it.
+- **`sb-slider`** shows the `value` of every configuration it gets, in every host. Store the value that
+  `onChange` reports.
+- **`sb-overlay`** opens when it gets a `configuration`. Render it while it should be open, and stop
+  rendering it on `overlay-close`.
+- **Solid** writes any prop on a hyphenated tag as a DOM property. Write an attribute as `attr:name`.
 
 ## Supported input channels, per host
 
@@ -273,10 +312,11 @@ Two more channel facts the matrix pins:
 
 ```
 src/fixture/interop-fixture.ts    the one StateBloom element every host embeds
-src/spec/conformance-spec.ts      the shared specification: 18 cases
+src/spec/conformance-spec.ts      the shared specification: 18 fixture cases
 src/spec/types.ts                 the host-adapter contract
 src/spec/runner.ts                what counts as a pass, defined once
 src/hosts/*                       the eight hosts
+src/components/*                  one case per shipped component, and the hosts that render them
 src/conformance.test.ts           happy-dom driver
 src/browser/run-in-page.ts        real-browser driver
 ```

@@ -3,6 +3,7 @@ import {
   type ButtonSize,
   type ButtonTone,
   type ButtonVariant,
+  defineButton,
 } from '@statebloom/ui/button';
 import { html, icon } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
@@ -37,8 +38,9 @@ export const section: GallerySection = {
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous button.' },
     { keys: 'Enter or Space', action: 'Activate the focused button.' },
   ],
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineButton(); // registers <sb-button>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Variants</h3>
         <div class="gallery-row">
@@ -71,5 +73,19 @@ export const section: GallerySection = {
           ${button({ loading: true, variant: 'outline' }, 'Loading outline')}
         </div>
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <div class="gallery-row">
+          <sb-button .configuration=${{ content: 'Save' }}></sb-button>
+          <sb-button
+            .configuration=${{
+              content: [icon('Download', { size: 'sm' }), 'Export'],
+              variant: 'outline',
+            }}
+          ></sb-button>
+          <sb-button .configuration=${{ content: 'Saving', loading: true }}></sb-button>
+        </div>
+      </div>
+    </div>`;
+  },
 };

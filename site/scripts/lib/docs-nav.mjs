@@ -38,15 +38,15 @@ export function locate(nav, sections, pathname) {
 
 /**
  * The routes of the files under `src/pages/`, given their paths relative to it (POSIX separators).
- * `api/**` and `404` are not pages to list. A file whose name has a `[` is a dynamic route and is
- * skipped; there is none today.
+ * `api/**`, `404` and the pages under the conformance index are not pages to list. A file whose name
+ * has a `[` is a dynamic route and is skipped; there is none today.
  */
 export function pageRoutes(files) {
   const routes = [];
   for (const file of files) {
     if (!/\.(astro|md|mdx)$/.test(file) || file.includes('[')) continue;
     const slug = file.replace(/\.(astro|md|mdx)$/, '').replace(/(^|\/)index$/, '');
-    if (slug === '404' || slug === 'api' || slug.startsWith('api/')) continue;
+    if (slug === '404' || slug === 'api' || /^(?:api|conformance)\//.test(slug)) continue;
     routes.push(slug === '' ? '/' : `/${slug}/`);
   }
   return routes;
@@ -82,11 +82,11 @@ export function listFiles(dir, prefix = '') {
 
 /**
  * Throws when `src/pages/` (`pagesDir`) and `nav` disagree. The generated pages (tutorial, tokens,
- * override-contract, components/<id>) exist only after `npm run gen:api`, `npm run
- * gen:designer-docs` and `npm run gen:components`, which `pnpm build:site` runs first. The component
- * pages are checked like any other: their sidebar entries come from the same gallery sections the
- * generator writes pages for (scripts/lib/component-pages.mjs), so a page left over from a removed
- * section, or an entry for a page that was not generated, fails here.
+ * override-contract, components/<id>, conformance) exist only after `npm run gen:api`, `npm run
+ * gen:designer-docs`, `npm run gen:components` and `npm run gen:conformance`, which `pnpm build:site`
+ * runs first. The component pages are checked like any other: their sidebar entries come from the same
+ * gallery sections the generator writes pages for (scripts/lib/component-pages.mjs), so a page left
+ * over from a removed section, or an entry for a page that was not generated, fails here.
  */
 export function checkNavCoversPages(nav, pagesDir) {
   const problems = navProblems(nav, listFiles(pagesDir));

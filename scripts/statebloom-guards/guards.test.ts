@@ -61,10 +61,11 @@ describe('design-tokens', () => {
     'packages/ui/src/a.ts': "export const c = 'bg-success-soft z-overlay ms-2';\n",
   };
 
-  it('passes semantic utilities, comments that name a banned one, and the icon registry', () => {
+  it('passes semantic utilities, comments that name a banned one, tag names and the icon registry', () => {
     const root = fixture({
       ...ok,
-      'packages/view/src/b.ts': '// bg-red-500 and z-50 named in prose\nexport const d = 1;\n',
+      'packages/view/src/b.ts':
+        "// bg-red-500 and z-50 named in prose\nexport const CARD_DEFAULT_TAG = 'sb-card';\n",
       'packages/view/src/icon.ts': 'export const i = `<svg viewBox="0 0 24 24"></svg>`;\n',
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);
@@ -473,6 +474,130 @@ describe('element-registration', () => {
   });
 });
 
+describe('component-elements', () => {
+  const manifest = (declarations: object[]) => JSON.stringify({ modules: [{ declarations }] });
+  const MAP = 'site/scripts/lib/component-pages.mjs';
+  const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+  const ALIASES = 'scripts/component-element-aliases.json';
+  const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
+  const demo = {
+    approval: 'https://example.com/decision',
+    reason: 'A demo of others.',
+    section: 'demo',
+  };
+  const ok = {
+    'examples/gallery/src/sections/demo.ts': '',
+    'examples/gallery/src/sections/tabs.ts': '',
+    'packages/ui/custom-elements.json': manifest([
+      { events: [{ name: 'change' }], tagName: 'sb-tabs' },
+      { tagName: 'sb-tab' },
+    ]),
+    'packages/view/custom-elements.json': manifest([]),
+    [COVERAGE]: JSON.stringify({ 'sb-tabs': { events: ['change'], parts: ['sb-tab'] } }),
+    [EXCLUSIONS]: JSON.stringify([demo]),
+    [ALIASES]: '[]',
+    [MAP]: "export const COMPONENT_MAP = { demo: {}, tabs: { elements: ['sb-tabs'] } };\n",
+  };
+  // A section that lists an element of another section.
+  const borrowed = {
+    'examples/gallery/src/sections/chart.ts': '',
+    [MAP]:
+      "export const COMPONENT_MAP = { chart: { elements: ['sb-tab'] }, demo: {}, tabs: { elements: ['sb-tabs'] } };\n",
+  };
+  const alias = { element: 'sb-tab', reason: 'The chart is drawn by it.', section: 'chart' };
+
+  it('passes a section with an element, an approved exclusion and a covered compound', () => {
+    const result = guard('component-elements', ['--root', fixture(ok)]);
+    expect(result.out).toContain('2 gallery section(s) and 2 element(s)');
+    expect(result.status).toBe(0);
+  });
+
+  it('passes a section whose element has another name, given its alias', () => {
+    const files = { ...ok, ...borrowed, [ALIASES]: JSON.stringify([alias]) };
+    const result = guard('component-elements', ['--root', fixture(files)]);
+    expect(result.out).toContain('3 gallery section(s)');
+    expect(result.status).toBe(0);
+  });
+
+  it.each([
+    [
+      'a section with no element and no exclusion',
+      { 'examples/gallery/src/sections/chart.ts': '' },
+      'The gallery section "chart" shows no custom element',
+    ],
+    [
+      'a section that lists only the element of another one',
+      borrowed,
+      'The gallery section "chart" shows no custom element of its own',
+    ],
+    [
+      'an alias for an element the section does not list',
+      { ...borrowed, [ALIASES]: JSON.stringify([{ ...alias, element: 'sb-tabs' }]) },
+      '<sb-tabs> is not a shipped element that COMPONENT_MAP',
+    ],
+    [
+      'an alias without a reason',
+      { ...borrowed, [ALIASES]: JSON.stringify([{ ...alias, reason: ' ' }]) },
+      '"chart" needs a `reason`',
+    ],
+    [
+      'an alias of a section that is gone',
+      { [ALIASES]: JSON.stringify([alias]) },
+      '"chart", which is no gallery section',
+    ],
+    [
+      'an alias of a section that has an element of its name',
+      { [ALIASES]: JSON.stringify([{ ...alias, section: 'tabs' }]) },
+      '"tabs", which has <sb-tabs>',
+    ],
+    [
+      'an exclusion of a section that is gone',
+      { [EXCLUSIONS]: JSON.stringify([demo, { ...demo, section: 'gone' }]) },
+      '"gone", which is no gallery section',
+    ],
+    [
+      'an exclusion of a section that has an element',
+      { [EXCLUSIONS]: JSON.stringify([demo, { ...demo, section: 'tabs' }]) },
+      '"tabs", which has an element',
+    ],
+    [
+      'an exclusion without an approval',
+      { [EXCLUSIONS]: JSON.stringify([{ ...demo, approval: undefined }]) },
+      "link to the owner's decision",
+    ],
+    [
+      'an element with no interop case',
+      { [COVERAGE]: JSON.stringify({ 'sb-tabs': { events: ['change'] } }) },
+      '<sb-tab> has no interop case',
+    ],
+    [
+      'an event no case exercises',
+      { [COVERAGE]: JSON.stringify({ 'sb-tabs': { parts: ['sb-tab'] } }) },
+      '<sb-tabs> declares "change"',
+    ],
+    [
+      'a case for an element that is not shipped',
+      {
+        [COVERAGE]: JSON.stringify({
+          'sb-old': {},
+          'sb-tabs': { events: ['change'], parts: ['sb-tab'] },
+        }),
+      },
+      '<sb-old>, which is not shipped',
+    ],
+  ])('fails on %s', (_, files, message) => {
+    const result = guard('component-elements', ['--root', fixture({ ...ok, ...files })]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(message);
+  });
+
+  it('refuses to report green when a file it reads is missing', () => {
+    const files: Record<string, string> = { ...ok };
+    delete files[COVERAGE];
+    expect(guard('component-elements', ['--root', fixture(files)]).status).toBe(2);
+  });
+});
+
 describe('docs-site-build-output', () => {
   const MIRRORS = [
     'index',
@@ -481,6 +606,7 @@ describe('docs-site-build-output', () => {
     'tutorial',
     'tokens',
     'override-contract',
+    'conformance',
     'api/view',
     'api/local-first',
     'api/boundaries',

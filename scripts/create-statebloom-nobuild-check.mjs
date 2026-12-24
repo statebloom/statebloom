@@ -62,6 +62,7 @@ const NO_BUILD_HTML_SRC = join(repoRoot, 'packages/create-statebloom/template/no
 const LIT_HTML_SPECIFIERS = [
   'lit-html',
   'lit-html/directive.js',
+  'lit-html/directive-helpers.js',
   'lit-html/directives/if-defined.js',
   'lit-html/directives/live.js',
   'lit-html/directives/ref.js',

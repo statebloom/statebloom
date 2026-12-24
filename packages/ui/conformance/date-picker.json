@@ -1,0 +1,783 @@
+{
+  "section": "date-picker",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either. VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The calendar icon is hidden and the month arrows are named \"Previous month\" and \"Next month\".",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The calendar is a named dialog with a grid whose column headers are the full weekday names; a range with typed entry is a named group.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The hint gives the format in text.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No field in the demo collects information about the user.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Today has a border, a chosen day a filled background and heavier text, both kept under forced colors. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The trigger, the text fields and the border of the current day measure at least 3:1 in every theme measured.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Enter opened the calendar, arrows and Page Down moved, Enter chose a day and Escape closed; typed entry was committed with Enter. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Tab order follows the reading order (\"Start date Choose date\", \"Delivery date Choose date\", \"Due date\", \"Choose date\", \"Report period Choose date\" and others). Opening moves the focus inside and closing returns it to the control.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Start date Choose date\", \"Delivery date Choose date\", \"Due date\", \"Choose date\", \"Report period Choose date\" and others.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Every control is named by its visible text or label.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Changing the value changes only that value and the text that shows it.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Each picker uses \"Choose date\", \"Previous month\" and \"Next month\".",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "After \"2031-02-30\" the field had aria-invalid and the description \"Enter a date in the format YYYY-MM-DD.\" besides its hint.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Every field has a label, and typed entry a hint with the format.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The error repeats the expected format.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. The calendar is a named dialog with a grid whose column headers are the full weekday names; a range with typed entry is a named group.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The month heading is a polite live region, a chosen range is announced and a typing error is an alert.",
+      "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
+    }
+  ]
+}

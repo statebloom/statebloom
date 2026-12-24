@@ -22,7 +22,9 @@ import { defineToaster } from './overlays/toaster-element.js';
 import { defineTooltip } from './overlays/tooltip-element.js';
 import { defineRadioGroup } from './radio-group.js';
 import { defineResizable } from './resizable.js';
+import { defineTable } from './table-element.js';
 import { defineToggleGroup } from './toggle-group.js';
+import { defineVirtualList } from './virtual-list-element.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -36,8 +38,10 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineOverlay, ['overlay']],
   [definePopover, ['popover']],
   [defineResizable, ['resizable']],
+  [defineTable, ['table']],
   [defineToaster, ['toaster']],
   [defineTooltip, ['tooltip']],
+  [defineVirtualList, ['virtual-list']],
   [defineAccordion, ['accordion', 'accordion-item', 'accordion-trigger', 'accordion-panel']],
   [defineRadioGroup, ['radio-group', 'radio']],
   [defineSelect, ['select', 'select-trigger', 'select-content', 'select-item']],
