@@ -418,6 +418,37 @@ CASES['reference-grid'] = () => {
   </div>`;
 };
 
+/** A dialog made on the click, as the overlay makes it, that opens on a field: read by which focus? */
+CASES['variant-form'] = () => {
+  const flags = new Set(new URLSearchParams(location.search).get('v')?.split(','));
+  const show = (): void => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    render(
+      html`<dialog aria-labelledby="variant-form-title" aria-describedby="variant-form-text">
+        <h2 id="variant-form-title">Variant title</h2>
+        <p id="variant-form-text">Variant message.</p>
+        <button type="button" aria-label="Close">x</button>
+        <div role="group" tabindex="0">
+          <label
+            >Variant name <input .value=${flags.has('value') ? 'Quarterly report' : ''}
+          /></label>
+        </div>
+      </dialog>`,
+      host
+    );
+    const element = host.querySelector('dialog')!;
+    const field = host.querySelector('input')!;
+    element.addEventListener('close', () => host.remove());
+    field.autofocus = flags.has('once') || flags.has('again');
+    element.autofocus = flags.has('dialog');
+    element.showModal();
+    if (flags.has('again')) field.blur();
+    if (!flags.has('once')) field.focus();
+  };
+  return html`<button type="button" @click=${show}>Variant form</button>`;
+};
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];
