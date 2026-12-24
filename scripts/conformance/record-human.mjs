@@ -5,7 +5,7 @@
 //     --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item read once."
 //
 // `--check` takes screen reader checks (sr-reading, sr-operation, sr-overlay, sr-announcements) and
-// WCAG criteria (1.4.10). `--result fail` needs `--issue <number>`, the open bug. The entry is made
+// WCAG criteria (1.4.11). `--result fail` needs `--issue <number>`, the open bug. The entry is made
 // against the sources of the working tree, so record it from the checkout whose gallery you used.
 // `--date` defaults to today. A later result for the same check, screen reader and browser replaces it.
 // packages/ui/conformance/HUMAN-CHECKLIST.md says what to do for each check.

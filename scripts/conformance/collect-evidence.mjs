@@ -64,8 +64,12 @@ function drive(sections) {
     'workflow',
     'run',
     WORKFLOW,
-    ...['--repo', REPOSITORY, '--ref', branch],
-    ...['--field', `sections=${sections.join(',')}`],
+    '--repo',
+    REPOSITORY,
+    '--ref',
+    branch,
+    '--field',
+    `sections=${sections.join(',')}`,
   ]);
   const id = /\/runs\/(\d+)/.exec(url)?.[1];
   if (id === undefined) throw new Error(`gh did not name the run it started: ${url}`);
@@ -158,8 +162,15 @@ const id = values.run ?? drive(wanted);
 const downloads = mkdtempSync(join(tmpdir(), 'statebloom-transcripts-'));
 try {
   run('gh', [
-    ...['run', 'download', id, '--repo', REPOSITORY],
-    ...['--pattern', 'transcripts-*', '--dir', downloads],
+    'run',
+    'download',
+    id,
+    '--repo',
+    REPOSITORY,
+    '--pattern',
+    'transcripts-*',
+    '--dir',
+    downloads,
   ]);
   const transcripts = readdirSync(downloads, { recursive: true })
     .filter((name) => name.endsWith('.json'))

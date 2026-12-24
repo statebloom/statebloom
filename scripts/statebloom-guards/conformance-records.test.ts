@@ -85,6 +85,11 @@ describe('conformance-records', () => {
       { method: 'automated', run: 'https://github.com/statebloom/statebloom/actions/runs/1' },
       'its method is agent-review or human',
     ],
+    [
+      'a screen reader check judged by an agent',
+      { check: 'sr-reading', method: 'agent-review' },
+      'its method is automated or human',
+    ],
     ['an approval of a tested entry', { approval: APPROVAL }, 'has an approval but its result'],
     [
       'an approval without a reason',

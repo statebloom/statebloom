@@ -97,6 +97,9 @@ export function entryProblems(entry) {
   if (entry.method === 'automated' && isCriterion(entry.check)) {
     problems.push('is a criterion a script cannot judge: its method is agent-review or human');
   }
+  if (entry.method === 'agent-review' && isScreenReaderCheck(entry.check)) {
+    problems.push('is what a screen reader said: its method is automated or human');
+  }
   if (!RESULTS.includes(entry.result)) problems.push(`needs a result: ${RESULTS.join(', ')}`);
   if (!isVersioned(entry.tool)) problems.push('needs a tool { name, version }');
   if (!isVersioned(entry.browser)) problems.push('needs a browser { name, version }');
