@@ -21,18 +21,18 @@ every run, so a drift between this table and reality is visible without trusting
 | Host      | Version | Notes                                                                      |
 | --------- | ------- | -------------------------------------------------------------------------- |
 | plain DOM | —       | The control: no framework, hand-written render/keying/conditional logic    |
-| React     | 19.2.7  | `createRoot` + `act`, `createElement` (no JSX intrinsic tag)               |
-| Vue       | 3.5.41  | `createApp` + a render-function component (`h`), no SFC compiler           |
-| Svelte    | 5.56.9  | A real compiled `.svelte` component, runes, `mount`/`tick`                 |
-| Solid     | 1.9.17  | `render` + `solid-js/h` hyperscript (no JSX compiler), `Show keyed`        |
-| Angular   | 22.2.2  | JIT (`@angular/compiler` at run time), zoneless, `CUSTOM_ELEMENTS_SCHEMA`  |
+| React     | 19.3.1  | `createRoot` + `act`, `createElement` (no JSX intrinsic tag)               |
+| Vue       | 3.5.47  | `createApp` + a render-function component (`h`), no SFC compiler           |
+| Svelte    | 5.60.2  | A real compiled `.svelte` component, runes, `mount`/`tick`                 |
+| Solid     | 1.9.20  | `render` + `solid-js/h` hyperscript (no JSX compiler), `Show keyed`        |
+| Angular   | 22.2.3  | JIT (`@angular/compiler` at run time), zoneless, `CUSTOM_ELEMENTS_SCHEMA`  |
 | Lit       | 3.3.3   | A real `LitElement` host, `lit/static-html.js` templates, `.prop`/`@event` |
-| Preact    | 11.2.0  | `render` + `h` + hooks, `act` from `preact/test-utils` (no JSX compiler)   |
+| Preact    | 11.3.0  | `render` + `h` + hooks, `act` from `preact/test-utils` (no JSX compiler)   |
 
 Angular is JIT-only on purpose: its AOT compiler (`@angular/compiler-cli`) requires a TypeScript
 version this repository does not use, so the template compiler runs in the page instead of at build
-time. That leaves AOT's build-time template type-checker unmeasured. The pinned 22.2.2 is the newest
-release the workspace's 7-day `minimumReleaseAge` admitted at install time.
+time. That leaves AOT's build-time template type-checker unmeasured. The four `@angular/*` packages
+are pinned to the exact version above, so that they move together.
 
 Engines for the real-browser leg: chromium, webkit and firefox, the same three
 `playwright.config.ts` covers.
