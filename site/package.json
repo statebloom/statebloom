@@ -7,7 +7,7 @@
   "description": "StateBloom public docs site — standalone Astro 7 SSG project, intentionally outside the pnpm workspace.",
   "comments": {
     "pagefind": "The search index: `npm run build` runs `pagefind --site dist` after `astro build`, which writes dist/pagefind/ (src/components/Search.astro loads it). Pinned exact, as site/ pins are. 1.6.0 published 2026-11-01, past the 7-day npm release-age cooldown (pnpm-workspace.yaml). Its binary comes from an optional dependency per platform (@pagefind/<os>-<cpu>), so no install script is needed under ignore-scripts.",
-    "typescript": "Pinned to ^6.0.2, not the repo default ^7.0.2. scripts/lib/ts-extract.mjs (used by gen:api) uses the classic TS compiler API (ts.createProgram, ts.createPrinter, ts.NewLineKind, ts.parseJsonConfigFileContent, checker.getExportsOfModule, checker.getAliasedSymbol, ts.SymbolFlags), which typescript@7's published package does not expose outside./unstable/* subpaths, so a ^7 pin breaks `docs-site-build` at the gen:api step. docs-site-build-check (path-gated in check-full) catches that. Lift this once ts-extract.mjs no longer needs the classic compiler API, or typescript@7 ships an equivalent.",
+    "typescript": "The workspace's line (pnpm-workspace.yaml packages use ^7.1.2). scripts/lib/ts-extract.mjs (used by gen:api and gen:components) reads the packages through typescript/sync and typescript/ast, which start at 7.1. 7.1.2 published 2026-12-17; the 7-day npm release-age cooldown ends 2026-12-24.",
     "zod": "Overridden to 4.6.6 for GHSA-mrhx-c7xc-m3w5 (high; memory exhaustion validating oversized constrained collections; <4.6.6, first patched 4.6.6). astro 7.3.5 and @astrojs/sitemap declare zod ^4.5.4 and the lockfile held 4.5.4; this floor keeps the resolution patched. 4.6.6 published 2026-10-11, past the 7-day npm release-age cooldown. Drop it once astro itself declares zod >= 4.6.6.",
     "devalue": "Overridden to ^5.9.3 for GHSA-j22f-vq7h-c4qm, GHSA-hx4r-w6wj-j8fg, GHSA-mcm9-63f2-9j32, GHSA-x5rw-q4pp-hg5g and GHSA-4q55-j62x-fr9h (all <= 5.9.2, first patched 5.9.3). astro 7.3.2 declares devalue ^5.8.1 and the lockfile held 5.9.2; this floor keeps the resolution patched. Drop it once astro itself declares devalue >= 5.9.3.",
     "smol-toml": "Overridden to ^1.9.0 for GHSA-r4xh-jqrq-34v2 (moderate; quadratic-time parse() via parseKey rescanning to the end of the document on each key line; <= 1.8.0, first patched 1.9.0). astro 7.3.2 declares smol-toml ^1.6.0 and the lockfile held 1.8.0; this floor keeps the resolution patched. 1.9.0 published 2026-09-22, past the 7-day npm release-age cooldown. Drop it once astro itself declares smol-toml >= 1.9.0.",
@@ -37,7 +37,7 @@
     "pagefind": "1.6.0",
     "turndown": "7.2.5",
     "turndown-plugin-gfm": "1.0.2",
-    "typescript": "^6.0.2"
+    "typescript": "^7.1.2"
   },
   "overrides": {
     "postcss": "^8.5.18",

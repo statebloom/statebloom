@@ -12,9 +12,8 @@
 // metadata behind.
 //
 // How the source is read. A syntax tree, not the type checker: each `src/**/*.ts` file is parsed
-// alone, so no type information is needed. The root workspace's `typescript` is version 7, which
-// has no JavaScript compiler API, so the parser comes from `@typescript/typescript6` (a root dev
-// dependency, the same package `packages/local-first` uses for its export guard). A syntax tree was
+// alone, so no type information is needed. The parser is TypeScript 7's: `typescript/sync` starts the
+// native compiler as a child process, which `scanElements` closes when it is done. A syntax tree was
 // chosen over a pattern scanner because the facts it reads are nested in the class structure: a
 // `customStates.set('open', …)` call belongs to the class that contains it, a getter and its setter
 // are one member, a template literal tag (`${prefix}-select`) has to be evaluated, and JSDoc has to
@@ -46,6 +45,8 @@
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { isEntryPoint } from './lib/entry-point.mjs';
 import { stampRegions } from './lib/statebloom-generated.mjs';
 
@@ -90,19 +91,6 @@ const CONFIGURATION_BASES = new Map([
   ['TemplateElement', 0],
 ]);
 
-/** Load the TypeScript 6 parser (see the header for why it is not the root `typescript`). */
-export async function loadTypeScript() {
-  try {
-    return (await import('@typescript/typescript6')).default;
-  } catch (cause) {
-    throw new Error(
-      'gen-element-manifests: cannot load `@typescript/typescript6` (a root dev dependency). ' +
-        'Run `pnpm install` at the repository root.',
-      { cause }
-    );
-  }
-}
-
 // ── Source reading ───────────────────────────────────────────────────────────
 
 const TEST_FILE = /(\.test|\.test\.support|\.browser\.test|\.d)\.ts$|(^|\/)test-setup\.ts$/;
@@ -133,7 +121,7 @@ const squash = (text) => text.replaceAll(/\s+/g, ' ').trim();
  * The first paragraph of the JSDoc immediately before `node`, as plain text (`{@link X}` becomes
  * `` `X` ``), and whether the comment carries `@internal`.
  */
-function docOf(ts, sf, node) {
+function docOf(sf, node) {
   const ranges = ts.getLeadingCommentRanges(sf.text, node.getFullStart()) ?? [];
   const docs = ranges.filter((range) => sf.text.startsWith('/**', range.pos));
   const last = docs.at(-1);
@@ -159,9 +147,9 @@ function docOf(ts, sf, node) {
   return { summary, internal };
 }
 
-const hasModifier = (ts, node, kind) => (node.modifiers ?? []).some((m) => m.kind === kind);
+const hasModifier = (node, kind) => (node.modifiers ?? []).some((m) => m.kind === kind);
 
-function stringLiteralValue(ts, node) {
+function stringLiteralValue(node) {
   return node !== undefined &&
     (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))
     ? node.text
@@ -169,7 +157,7 @@ function stringLiteralValue(ts, node) {
 }
 
 /** Every string-ish literal text under `node` (string, template head, middle, tail). */
-function literalTexts(ts, node) {
+function literalTexts(node) {
   const out = [];
   const visit = (n) => {
     if (
@@ -181,14 +169,14 @@ function literalTexts(ts, node) {
     ) {
       out.push(n.text);
     }
-    ts.forEachChild(n, visit);
+    n.forEachChild(visit);
   };
   visit(node);
   return out;
 }
 
 /** The tag a `defineElement(tagExpr, …)` call registers, with the default prefix. */
-function evaluateTag(ts, expression, fn, path) {
+function evaluateTag(expression, fn, path) {
   const fail = (why) => {
     throw new Error(
       `gen-element-manifests: ${path}: cannot evaluate the tag in \`${fn.name.text}()\` (${why}). ` +
@@ -202,7 +190,7 @@ function evaluateTag(ts, expression, fn, path) {
       ts.isIdentifier(init.expression) &&
       init.expression.text === 'resolveTag'
     ) {
-      const name = stringLiteralValue(ts, init.arguments[0]);
+      const name = stringLiteralValue(init.arguments[0]);
       if (name !== undefined) return `${DEFAULT_PREFIX}-${name}`;
     }
     return undefined;
@@ -210,7 +198,7 @@ function evaluateTag(ts, expression, fn, path) {
   const parameter = (name) =>
     fn.parameters.find((p) => ts.isIdentifier(p.name) && p.name.text === name);
 
-  const literal = stringLiteralValue(ts, expression);
+  const literal = stringLiteralValue(expression);
   if (literal !== undefined) return literal;
   if (ts.isIdentifier(expression)) {
     const tag = resolveTagName(parameter(expression.text)?.initializer);
@@ -231,7 +219,7 @@ function evaluateTag(ts, expression, fn, path) {
 }
 
 /** Registrations in a file: `[{ fn, tag, className }]` in source order. */
-function findRegistrations(ts, sf) {
+function findRegistrations(sf) {
   const classes = new Set();
   for (const statement of sf.statements) {
     if (ts.isClassDeclaration(statement) && statement.name) classes.add(statement.name.text);
@@ -252,11 +240,11 @@ function findRegistrations(ts, sf) {
         found.push({
           fn: statement,
           fnName: statement.name.text,
-          tag: evaluateTag(ts, n.arguments[0], statement, sf.fileName),
+          tag: evaluateTag(n.arguments[0], statement, sf.fileName),
           className: n.arguments[1].text,
         });
       }
-      ts.forEachChild(n, visit);
+      n.forEachChild(visit);
     };
     visit(statement.body);
   }
@@ -264,7 +252,7 @@ function findRegistrations(ts, sf) {
 }
 
 /** `[derived, …bases]` of a class through the `extends` clauses that name one of `classes`. */
-function classChain(ts, classes, cls) {
+function classChain(classes, cls) {
   const chain = [];
   let current = cls;
   while (current !== undefined && !chain.includes(current)) {
@@ -277,38 +265,37 @@ function classChain(ts, classes, cls) {
   return chain;
 }
 
-function superclassOf(ts, cls) {
+function superclassOf(cls) {
   const type = cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
   return type === undefined ? undefined : { name: type.expression.getText(), type };
 }
 
-function stringArray(ts, node) {
+function stringArray(node) {
   if (node === undefined) return undefined;
-  const target =
-    ts.isAsExpression(node) || ts.isSatisfiesExpression?.(node) ? node.expression : node;
+  const target = ts.isAsExpression(node) || ts.isSatisfiesExpression(node) ? node.expression : node;
   if (!ts.isArrayLiteralExpression(target)) return undefined;
-  const values = target.elements.map((e) => stringLiteralValue(ts, e));
+  const values = target.elements.map((e) => stringLiteralValue(e));
   return values.every((v) => v !== undefined) ? values : undefined;
 }
 
-function observedAttributesOf(ts, sf, chain) {
+function observedAttributesOf(sf, chain) {
   for (const cls of chain) {
     for (const member of cls.members) {
       if (
         !member.name ||
-        !hasModifier(ts, member, ts.SyntaxKind.StaticKeyword) ||
+        !hasModifier(member, ts.SyntaxKind.StaticKeyword) ||
         member.name.getText() !== 'observedAttributes'
       ) {
         continue;
       }
       let node;
-      if (ts.isGetAccessor(member)) {
+      if (ts.isGetAccessorDeclaration(member)) {
         const ret = member.body?.statements.find(ts.isReturnStatement);
         node = ret?.expression;
       } else if (ts.isPropertyDeclaration(member)) {
         node = member.initializer;
       }
-      const values = stringArray(ts, node);
+      const values = stringArray(node);
       if (values === undefined) {
         throw new Error(
           `gen-element-manifests: ${sf.fileName}: \`${cls.name?.text}.observedAttributes\` is not an array of string literals.`
@@ -320,38 +307,38 @@ function observedAttributesOf(ts, sf, chain) {
   return [];
 }
 
-function membersOf(ts, chain) {
+function membersOf(chain) {
   const byName = new Map();
   for (const cls of [...chain].reverse()) {
     for (const member of cls.members) {
-      const isAccessor = ts.isGetAccessor(member) || ts.isSetAccessor(member);
+      const isAccessor = ts.isGetAccessorDeclaration(member) || ts.isSetAccessorDeclaration(member);
       const isField = ts.isPropertyDeclaration(member);
       if (!(isAccessor || isField) || !member.name) continue;
-      if (hasModifier(ts, member, ts.SyntaxKind.StaticKeyword)) continue;
+      if (hasModifier(member, ts.SyntaxKind.StaticKeyword)) continue;
       if (
-        hasModifier(ts, member, ts.SyntaxKind.PrivateKeyword) ||
-        hasModifier(ts, member, ts.SyntaxKind.ProtectedKeyword) ||
+        hasModifier(member, ts.SyntaxKind.PrivateKeyword) ||
+        hasModifier(member, ts.SyntaxKind.ProtectedKeyword) ||
         ts.isPrivateIdentifier(member.name)
       ) {
         continue;
       }
       const name = member.name.getText();
       if (name.startsWith('_') || !ts.isIdentifier(member.name)) continue;
-      const doc = docOf(ts, member.getSourceFile(), member);
+      const doc = docOf(member.getSourceFile(), member);
       if (doc.internal) continue;
       const entry = byName.get(name) ?? { name, getter: false, setter: false, type: undefined };
-      if (ts.isGetAccessor(member)) {
+      if (ts.isGetAccessorDeclaration(member)) {
         entry.getter = true;
         if (member.type) entry.type = squash(member.type.getText());
-      } else if (ts.isSetAccessor(member)) {
+      } else if (ts.isSetAccessorDeclaration(member)) {
         entry.setter = true;
         const param = member.parameters[0]?.type;
         if (param && entry.type === undefined) entry.type = squash(param.getText());
       } else {
         entry.getter = true;
-        entry.setter = !hasModifier(ts, member, ts.SyntaxKind.ReadonlyKeyword);
+        entry.setter = !hasModifier(member, ts.SyntaxKind.ReadonlyKeyword);
         if (member.type) entry.type = squash(member.type.getText());
-        const initial = stringLiteralValue(ts, member.initializer);
+        const initial = stringLiteralValue(member.initializer);
         if (initial !== undefined) entry.default = initial;
       }
       if (doc.summary !== '' && entry.description === undefined) entry.description = doc.summary;
@@ -369,7 +356,7 @@ function membersOf(ts, chain) {
   });
 }
 
-function eventsOf(ts, chain) {
+function eventsOf(chain) {
   const events = new Map();
   for (const cls of chain) {
     const visit = (n) => {
@@ -378,7 +365,7 @@ function eventsOf(ts, chain) {
         ts.isIdentifier(n.expression) &&
         n.expression.text === 'CustomEvent'
       ) {
-        const name = stringLiteralValue(ts, n.arguments?.[0]);
+        const name = stringLiteralValue(n.arguments?.[0]);
         if (name !== undefined && !events.has(name)) {
           const flags = { bubbles: false, cancelable: false, composed: false };
           const init = n.arguments?.[1];
@@ -403,14 +390,14 @@ function eventsOf(ts, chain) {
           });
         }
       }
-      ts.forEachChild(n, visit);
+      n.forEachChild(visit);
     };
     visit(cls);
   }
   return [...events.values()];
 }
 
-function statesOf(ts, chain) {
+function statesOf(chain) {
   const states = [];
   for (const cls of chain) {
     const visit = (n) => {
@@ -420,18 +407,18 @@ function statesOf(ts, chain) {
         const writes =
           (callee.name.text === 'set' && /(^|\.)customStates$/.test(owner)) ||
           (callee.name.text === 'add' && /(^|\.)states$/.test(owner));
-        const name = writes ? stringLiteralValue(ts, n.arguments[0]) : undefined;
+        const name = writes ? stringLiteralValue(n.arguments[0]) : undefined;
         if (name !== undefined && !states.includes(name)) states.push(name);
       }
-      ts.forEachChild(n, visit);
+      n.forEachChild(visit);
     };
     visit(cls);
   }
   return states;
 }
 
-function moduleLiterals(ts, sf) {
-  const texts = literalTexts(ts, sf);
+function moduleLiterals(sf) {
+  const texts = literalTexts(sf);
   const unique = (matches) => [...new Set(matches)];
   const all = texts.join('\n');
   return {
@@ -443,7 +430,7 @@ function moduleLiterals(ts, sf) {
 }
 
 /** The string members of the union a type alias `name` declares, found in any source of the package. */
-function literalUnion(ts, aliases, name, seen = new Set()) {
+function literalUnion(aliases, name, seen = new Set()) {
   const alias = aliases.get(name);
   if (alias === undefined || seen.has(name)) return undefined;
   seen.add(name);
@@ -456,7 +443,7 @@ function literalUnion(ts, aliases, name, seen = new Set()) {
       return true;
     }
     if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
-      const nested = literalUnion(ts, aliases, type.typeName.text, seen);
+      const nested = literalUnion(aliases, type.typeName.text, seen);
       if (nested === undefined) return false;
       values.push(...nested);
       return true;
@@ -467,16 +454,20 @@ function literalUnion(ts, aliases, name, seen = new Set()) {
 }
 
 /** `size` values of the configuration interface a member of type `typeName` names, if any. */
-function sizesOf(ts, interfaces, aliases, typeName) {
+function sizesOf(interfaces, aliases, typeName) {
   const iface = interfaces.get(typeName);
   if (iface === undefined) return [];
   for (const member of iface.members) {
-    if (!ts.isPropertySignature(member) || member.name.getText() !== 'size' || !member.type) {
+    if (
+      !ts.isPropertySignatureDeclaration(member) ||
+      member.name.getText() !== 'size' ||
+      !member.type
+    ) {
       continue;
     }
     const type = member.type;
     if (ts.isTypeReferenceNode(type)) {
-      return literalUnion(ts, aliases, type.typeName.getText()) ?? [];
+      return literalUnion(aliases, type.typeName.getText()) ?? [];
     }
     const inline = [];
     const collect = (t) =>
@@ -489,9 +480,9 @@ function sizesOf(ts, interfaces, aliases, typeName) {
   }
   // Not its own member: an `extends Base` or `extends Omit<Base, …>` clause may bring it.
   for (const base of iface.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
-    const name = base.expression.getText();
+    const name = base.typeName.getText();
     const target = name === 'Omit' ? base.typeArguments?.[0]?.getText() : name;
-    const sizes = target === undefined ? [] : sizesOf(ts, interfaces, aliases, target);
+    const sizes = target === undefined ? [] : sizesOf(interfaces, aliases, target);
     if (sizes.length > 0) return sizes;
   }
   return [];
@@ -501,14 +492,20 @@ function sizesOf(ts, interfaces, aliases, typeName) {
  * Scan the sources of one package: `[{ path, elements: [...] }]`, modules sorted by path and
  * elements in registration order.
  *
- * @param {typeof import('@typescript/typescript6')} ts
  * @param {{ path: string, text: string }[]} sources
  */
-export function scanElements(ts, sources) {
-  const parsed = sources.map(({ path, text }) => ({
-    path,
-    sf: ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS),
-  }));
+export function scanElements(sources) {
+  const api = new API();
+  try {
+    return scanParsed(
+      sources.map(({ path, text }) => ({ path, sf: api.createSourceFile(path, text).sourceFile }))
+    );
+  } finally {
+    api.close();
+  }
+}
+
+function scanParsed(parsed) {
   const interfaces = new Map();
   const aliases = new Map();
   for (const { sf } of parsed) {
@@ -523,7 +520,7 @@ export function scanElements(ts, sources) {
       .filter((statement) => ts.isClassDeclaration(statement) && statement.name)
       .map((statement) => [statement.name.text, statement]);
   const registering = parsed
-    .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(ts, sf) }))
+    .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(sf) }))
     .filter(({ registrations }) => registrations.length > 0);
   const shared = registering.flatMap(({ sf }) => classesOf(sf));
 
@@ -531,7 +528,7 @@ export function scanElements(ts, sources) {
   const seenTags = new Map();
   for (const { path, sf, registrations } of registering) {
     const classes = new Map([...shared, ...classesOf(sf)]);
-    const literals = moduleLiterals(ts, sf);
+    const literals = moduleLiterals(sf);
     const elements = registrations.map(({ fnName, tag, className }) => {
       if (seenTags.has(tag)) {
         throw new Error(
@@ -540,10 +537,10 @@ export function scanElements(ts, sources) {
       }
       seenTags.set(tag, path);
       const cls = classes.get(className);
-      const chain = classChain(ts, classes, cls);
-      const members = membersOf(ts, chain);
+      const chain = classChain(classes, cls);
+      const members = membersOf(chain);
       const base = chain
-        .map((link) => superclassOf(ts, link))
+        .map((link) => superclassOf(link))
         .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
       const config = base?.type.typeArguments?.[CONFIGURATION_BASES.get(base.name)];
       const own = members.find((member) => member.name === 'configuration');
@@ -567,15 +564,15 @@ export function scanElements(ts, sources) {
         className,
         tagName: tag,
         defineFunction: fnName,
-        superclass: superclassOf(ts, cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement',
-        attributes: observedAttributesOf(ts, sf, chain),
+        superclass: superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement',
+        attributes: observedAttributesOf(sf, chain),
         members,
-        events: eventsOf(ts, chain),
-        cssStates: statesOf(ts, chain),
+        events: eventsOf(chain),
+        cssStates: statesOf(chain),
         cssProperties: literals.cssProperties,
         // A tag such as `sb-data-list` is no attribute name.
         dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
-        sizes: configType === undefined ? [] : sizesOf(ts, interfaces, aliases, configType),
+        sizes: configType === undefined ? [] : sizesOf(interfaces, aliases, configType),
       };
     });
     modules.push({ path, elements });
@@ -696,12 +693,11 @@ export function buildStylingHooksTable(modules, { events = false, sizes = false 
 const json = (value) => `${JSON.stringify(value, null, 2)}\n`;
 
 /** Every generated file's new text: `Map<repo-relative path, text>`. Pure apart from reading. */
-export async function renderElementManifests({ root }) {
-  const ts = await loadTypeScript();
+export function renderElementManifests({ root }) {
   const out = new Map();
   const tables = new Map();
   for (const pkg of ELEMENT_PACKAGES) {
-    const modules = scanElements(ts, readPackageSources(root, pkg));
+    const modules = scanElements(readPackageSources(root, pkg));
     tables.set(pkg, modules);
     out.set(`packages/${pkg}/custom-elements.json`, json(buildManifest(modules)));
     const webTypesPath = `packages/${pkg}/web-types.json`;
@@ -723,14 +719,14 @@ export async function renderElementManifests({ root }) {
 }
 
 /** Write the manifests and the README table; the `check:generated` step compares the result. */
-export async function generateElementManifests({ root }) {
-  for (const [path, text] of await renderElementManifests({ root })) {
+export function generateElementManifests({ root }) {
+  for (const [path, text] of renderElementManifests({ root })) {
     writeFileSync(join(root, path), text);
   }
 }
 
 if (isEntryPoint(import.meta.url)) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-  await generateElementManifests({ root });
+  generateElementManifests({ root });
   console.log('gen-element-manifests: wrote the element manifests and the ui styling-hooks table');
 }

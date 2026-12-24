@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import ts from '@typescript/typescript6';
+import { afterAll, describe, expect, it } from 'vitest';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import * as kernel from './index.js';
 // Load the barrel's own source text (Vite `?raw`) so the guard can parse its declared type-only
 // exports: those vanish from the module object but still leak into the public `.d.ts`.
@@ -100,14 +101,11 @@ function collectTypeOnlyExportNames(sourceText: string): string[] {
   return names;
 }
 
+const api = new API();
+afterAll(() => api.close());
+
 function parseModule(sourceText: string): ts.SourceFile {
-  return ts.createSourceFile(
-    'kernel-guard-target.ts',
-    sourceText,
-    ts.ScriptTarget.Latest,
-    false,
-    ts.ScriptKind.TS
-  );
+  return api.createSourceFile('kernel-guard-target.ts', sourceText).sourceFile;
 }
 
 /**

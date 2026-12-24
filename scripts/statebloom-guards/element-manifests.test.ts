@@ -10,15 +10,13 @@ import {
   buildManifest,
   buildStylingHooksTable,
   buildWebTypes,
-  loadTypeScript,
   renderElementManifests,
   scanElements,
 } from '../gen-element-manifests.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const ts = await loadTypeScript();
 
-const scan = (text: string, path = 'src/x.ts') => scanElements(ts, [{ path, text }]);
+const scan = (text: string, path = 'src/x.ts') => scanElements([{ path, text }]);
 
 const SOURCE = `
 import { defineElement, getTagPrefix, resolveTag } from './define-element.js';
@@ -148,7 +146,7 @@ describe('scanElements', () => {
       }
       export function defineTable(tag = resolveTag('table')): void { defineElement(tag, TableElement); }
     `;
-    const modules = scanElements(ts, [
+    const modules = scanElements([
       { path: 'src/table.ts', text: table },
       { path: 'src/list.ts', text: grid },
     ]);
@@ -221,8 +219,8 @@ describe('outputs', () => {
 });
 
 describe('the committed manifests', () => {
-  it('are what the element sources generate', async () => {
-    const rendered = await renderElementManifests({ root: ROOT });
+  it('are what the element sources generate', () => {
+    const rendered = renderElementManifests({ root: ROOT });
     const drift = [...rendered]
       .filter(([path, text]) => readFileSync(resolve(ROOT, path), 'utf8') !== text)
       .map(([path]) => path);
