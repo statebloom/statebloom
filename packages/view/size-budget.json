@@ -1,10 +1,10 @@
 {
   "entries": {
-    ".": 77250,
+    ".": 77750,
     "./view": 15950,
     "./overlays": 37700,
-    "./virtual-list": 19600,
-    "./table": 21500,
+    "./virtual-list": 19850,
+    "./table": 21750,
     "./context": 3000,
     "./announcer": 1300,
     "./anchor": 7700

@@ -2,6 +2,8 @@
 // configurations, and the cursor, selection, scroll position and row nodes follow the rows.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { html } from 'lit-html';
+import { batch } from './signals.js';
 import type { Column } from './virtual-list.js';
 import {
   defineVirtualList,
@@ -187,6 +189,75 @@ describe('<sb-virtual-list> across a new configuration', () => {
     expect(document.activeElement).toBe(grid(element));
     const active = grid(element).getAttribute('aria-activedescendant')!;
     expect(document.getElementById(active)).toBe(rowOf(element, 'Task 4'));
+  });
+
+  /** Columns with two buttons in the cells of `actions`. */
+  const withActions = (header: string): ReadonlyArray<Column<Task>> => [
+    COLUMNS[0]!,
+    {
+      cell: (row) => html`<button>Edit ${row.title}</button><button>Delete ${row.title}</button>`,
+      header,
+      key: 'actions',
+    },
+  ];
+  const focusedText = (): string | null | undefined => document.activeElement?.textContent;
+
+  it.each([
+    ['a renamed column', { columns: withActions('Aktionen') }],
+    ['another row height', { columns: withActions('Actions'), rowHeight: ROW + 4 }],
+    ['the columns in another order', { columns: withActions('Actions').toReversed() }],
+  ])('puts focus back on the control of a cell after %s', async (_name, extra) => {
+    const rows = tasks(100);
+    const element = mount(config(rows, { columns: withActions('Actions') }));
+    grid(element).scrollTop = 40 * ROW;
+    await expect.poll(() => rowOf(element, 'Task 42')).toBeDefined();
+    const before = rowOf(element, 'Task 42')!.querySelectorAll('button')[1]!;
+    before.focus();
+    expect(document.activeElement).toBe(before);
+    // Two rows more in front, so the row also has another rank.
+    element.configuration = config([...tasks(2, 500), ...rows], extra);
+    expect(grid(element).contains(document.activeElement)).toBe(true);
+    await Promise.resolve();
+    expect(before.isConnected).toBe(false);
+    expect(focusedText()).toBe('Delete Task 42');
+    await userEvent.keyboard('{Escape}');
+    expect(document.activeElement).toBe(grid(element));
+  });
+
+  it('puts focus back when the configuration is set in a batch', async () => {
+    const element = mount(config(tasks(5), { columns: withActions('Actions') }));
+    rowOf(element, 'Task 1')!.querySelector('button')!.focus();
+    batch(() => {
+      element.configuration = config(tasks(5), { columns: withActions('Aktionen') });
+    });
+    await Promise.resolve();
+    expect(focusedText()).toBe('Edit Task 1');
+  });
+
+  it('keeps focus on the grid when the cell of the focused control is gone', async () => {
+    const element = mount(config(tasks(5), { columns: withActions('Actions') }));
+    rowOf(element, 'Task 1')!.querySelector('button')!.focus();
+    element.configuration = config(tasks(5));
+    await Promise.resolve();
+    expect(document.activeElement).toBe(grid(element));
+    // Focus in a control leaves the cursor on the first row.
+    await userEvent.keyboard('{ArrowDown}');
+    expect(cursor(element)).toBe('Task 1');
+  });
+
+  it('shows what a blur handler in the cell set while the list is created again', async () => {
+    const columns = withActions('Actions');
+    const element = mount(config(tasks(5), { columns }));
+    const button = rowOf(element, 'Task 1')!.querySelector('button')!;
+    button.focus();
+    button.addEventListener('blur', () => {
+      element.configuration = config(tasks(3), { columns: withActions('Newest') });
+    });
+    element.configuration = config(tasks(4), { columns: withActions('Older') });
+    await Promise.resolve();
+    expect(titles(element)).toHaveLength(3);
+    expect(element.querySelectorAll('[role="columnheader"]')[1]!.textContent).toBe('Newest');
+    expect(grid(element).contains(document.activeElement)).toBe(true);
   });
 
   it('shows a window of a larger result and asks for the next one', async () => {

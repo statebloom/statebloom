@@ -961,7 +961,9 @@ handle's methods take otherwise. To change anything, set a new `configuration`:
 `selection` and `sort` are applied when they differ from the previous configuration's, so rendering again
 before you stored the user's choice does not undo it. Cells render again when `columns` is a new array;
 keep the array when nothing in it changed. Adding, removing or renaming a column, and changing the row
-height or the keymap, builds the grid anew with its cursor, selection and scroll position.
+height or the keymap, builds the grid anew with its cursor, selection and scroll position. Focus in a
+cell returns to the same control of that row and column, or to the grid when it is gone. Setting
+`configuration` to `null` forgets all of this.
 
 A cell returns a string, a number, a DOM node or a lit template. Return the same node for the same row
 each time, or its state is lost when the cell renders again.

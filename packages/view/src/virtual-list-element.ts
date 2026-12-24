@@ -12,6 +12,7 @@
 //     into moves, so the cursor, active cell, selection, open editor and scroll position all follow.
 //   - What the list reads once (row height, overscan, the set of columns, the keymap's shape) is
 //     compared too; a change creates the list again on the same container, with its state carried over.
+//     Focus in a cell goes to the same control of the new cell, or to the grid when there is none.
 //   - `selection` (and `<sb-table>`'s `sort`) are applied when they differ from the previous
 //     assignment, so a host that renders again before it stored the user's choice does not undo it.
 //
@@ -41,6 +42,7 @@ import {
   type VirtualListSelection,
   type VirtualListSnapshot,
 } from './virtual-list.js';
+import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
 import { defaultAnnounce } from './vlist-state.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, whose preview needs
@@ -146,6 +148,13 @@ export interface GridParts<Row> {
   readonly list: VirtualList<Row>;
 }
 
+/** A control by the row and column it belongs to, which can have another place in the new list. */
+interface HeldControl {
+  readonly columnKey: string;
+  readonly place: CellControl;
+  readonly rowId: string;
+}
+
 /** Where `configuration.rows` are in the result. */
 function windowOf<Row>({ count, rows, start = 0 }: GridConfiguration<Row>) {
   return { count: count ?? start + rows.length, rows: rows as Row[], start };
@@ -198,6 +207,8 @@ export abstract class GridElement<
   /** What the list was created from; see {@link shape}. */
   #shape = '';
   #snapshot: VirtualListSnapshot | undefined;
+  /** The control that had focus when its list was destroyed, until the new one has rendered. */
+  #heldControl: HeldControl | null = null;
   #scrollLeft = 0;
   #scrollTop = 0;
   // Read by the rendered cells, so that a new array renders them again.
@@ -259,7 +270,8 @@ export abstract class GridElement<
 
   public set configuration(configuration: Configuration | null | undefined) {
     this.#configuration = configuration ?? null;
-    if (this.isConnected) this.#update();
+    // `null` forgets the state at once, so a configuration set after it starts anew in any case.
+    if (this.isConnected || this.#configuration === null) this.#update();
   }
 
   public get configuration(): Configuration | null {
@@ -316,13 +328,22 @@ export abstract class GridElement<
     const next = this.#configuration;
     if (next === null) {
       this.#destroy();
+      this.#container?.remove();
+      this.#container = null;
       this.#applied = null;
       this.#snapshot = undefined;
+      this.#scrollTop = 0;
+      this.#scrollLeft = 0;
       return;
     }
     const before = this.#applied;
     const shape = JSON.stringify(this.shape(next));
     const recreate = this.#parts === null || shape !== this.#shape;
+    if (recreate) {
+      this.#holdFocus();
+      // A blur handler in the cell set a newer configuration, which is already shown.
+      if (this.#configuration !== next) return;
+    }
     // One flush, so no rendered row meets the new cell functions with its old data.
     batch(() => {
       if (recreate) this.#destroy();
@@ -348,6 +369,45 @@ export abstract class GridElement<
     });
     if (recreate) this.#restoreScroll();
   }
+
+  /**
+   * Before the rows go, move focus from a cell to the grid, which stays, and remember the control.
+   * {@link #returnFocus} runs in a microtask, since the new rows are not there yet when the
+   * configuration was set inside a `batch()`, as in any template event handler.
+   */
+  #holdFocus(): void {
+    const container = this.#container;
+    const before = this.#applied;
+    if (this.#parts === null || container === null || before === null) return;
+    this.#parts.list.cancelEdit(); // gives focus back to the grid itself
+    const focused = focusedIn(container);
+    if (focused === null || focused === container || !container.contains(focused)) return;
+    const place = locateControl(container, focused);
+    const row = place && before.rows[place.rank - (before.start ?? 0)];
+    if (place && row) {
+      const { key: columnKey } = before.columns[place.column]!;
+      this.#heldControl = { columnKey, place, rowId: before.rowId(row) };
+      queueMicrotask(this.#returnFocus);
+    }
+    container.focus({ preventScroll: true });
+  }
+
+  /** Focus the held control's counterpart, unless focus has left the grid since. */
+  readonly #returnFocus = (): void => {
+    const held = this.#heldControl;
+    this.#heldControl = null;
+    const applied = this.#applied;
+    const container = this.#container;
+    if (held === null || applied === null || container === null || this.#parts === null) return;
+    if (focusedIn(container) !== container) return;
+    const { columns, rowId, rows, start = 0 } = applied;
+    const at = rows.findIndex((row) => row !== null && rowId(row) === held.rowId);
+    const column = columns.findIndex(({ key }) => key === held.columnKey);
+    if (at === -1 || column === -1) return;
+    // The list renders the rows at the restored scroll position on its scroll event, which is later.
+    this.#parts.apply(resetTo(applied));
+    focusControl(container, { ...held.place, column, rank: start + at });
+  };
 
   #createContainer(): HTMLElement {
     const container = document.createElement('div');
@@ -466,11 +526,6 @@ export abstract class GridElement<
     this.#snapshot = parts.list.snapshot();
     this.#parts = null;
     parts.destroy();
-    if (this.#configuration !== null) return;
-    this.#container?.remove();
-    this.#container = null;
-    this.#scrollTop = 0;
-    this.#scrollLeft = 0;
   }
 
   readonly #onScroll = (): void => {
