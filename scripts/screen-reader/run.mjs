@@ -173,7 +173,7 @@ async function main() {
   const known = Object.keys(SCENARIOS);
   let sections = values.section === undefined ? known : values.section.split(',');
   for (const id of sections)
-    if (id.startsWith('open.')) SCENARIOS[id] = id.split('+').flatMap(openings);
+    if (/^(?:open|page)\./.test(id)) SCENARIOS[id] = id.split('+').flatMap(openings);
   const unknown = sections.filter((id) => !(id in SCENARIOS));
   const shard = /^(\d+)\/(\d+)$/.exec(values.shard ?? '1/1');
   if (
