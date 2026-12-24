@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@statebloom/ui": "workspace:*",
     "@statebloom/view": "workspace:*"
   },
   "devDependencies": {

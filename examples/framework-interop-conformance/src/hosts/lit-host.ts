@@ -14,6 +14,7 @@ import { LitElement, nothing, render } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
 import { html, unsafeStatic } from 'lit/static-html.js';
+import { mountLitComponent } from '../components/hosts/lit.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import type {
   EventProbeHandle,
@@ -187,6 +188,7 @@ export function createLitAdapter(): HostAdapter {
           }),
       };
     },
+    mountComponent: mountLitComponent,
     name: 'lit',
     propertyChannel:
       '`.prop=${value}` binding — Lit always writes a DOM property, before and after the tag is defined (an own data property on a not-yet-upgraded element); `.onCountChange=${fn}` delivers the callback as a property because Lit never reads an `on*` name as an event',

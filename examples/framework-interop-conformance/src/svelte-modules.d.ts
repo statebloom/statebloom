@@ -36,3 +36,21 @@ declare module '*/SvelteEventProbe.svelte' {
   }>;
   export default SvelteEventProbe;
 }
+
+/** The host of the component cases (`components/component-spec.ts`). */
+declare module '*/ComponentHost.svelte' {
+  import type { Component } from 'svelte';
+  import type { ComponentInputs, HostNode } from './components/types.js';
+
+  const ComponentHost: Component<{
+    children: readonly HostNode[];
+    connect: (controller: {
+      element: () => HTMLElement | null;
+      update: (inputs: ComponentInputs) => void;
+    }) => void;
+    initial: ComponentInputs;
+    onEvent: (event: Event) => void;
+    tag: string;
+  }>;
+  export default ComponentHost;
+}

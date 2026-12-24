@@ -10,6 +10,7 @@ import { mount, tick, unmount } from 'svelte';
 import sveltePackage from 'svelte/package.json';
 import SvelteEventProbe from './SvelteEventProbe.svelte';
 import SvelteInteropHost from './SvelteInteropHost.svelte';
+import { mountSvelteComponent } from '../components/hosts/svelte.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import type { SvelteHostProbe } from './svelte-probe.js';
 import type {
@@ -68,6 +69,7 @@ export function createSvelteAdapter(): HostAdapter {
         writeBack: (value) => drive(() => probe.controller?.setCount(value)),
       };
     },
+    mountComponent: mountSvelteComponent,
     name: 'svelte',
     propertyChannel:
       'declarative attribute binding for data props (Svelte writes a DOM property once the name exists on the upgraded instance), plus `bind:this` + `$effect` for the `on*`-named callback prop, which Svelte would otherwise intercept as `addEventListener`',

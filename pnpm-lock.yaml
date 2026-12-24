@@ -114,6 +114,9 @@ importers:
 
   examples/framework-interop-conformance:
     dependencies:
+      '@statebloom/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       '@statebloom/view':
         specifier: workspace:*
         version: link:../../packages/view
