@@ -436,7 +436,8 @@ CASES['reference-interruptions'] = () => {
     <dialog aria-labelledby="ref-value-title" id="ref-value-dialog">
       <h2 id="ref-value-title">Reference value title</h2>
       <span id="ref-folder">Reference folder</span>
-      <div role="combobox" tabindex="0" autofocus aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ref-folder" id="ref-folder-value">Choose</div>
+      <button type="button">Close</button>
+      <div role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ref-folder" id="ref-folder-value">Choose</div>
     </dialog>
     <button type="button" id="ref-open-command">Reference command dialog</button>
     <dialog aria-labelledby="ref-command-title" id="ref-command-dialog">
@@ -474,9 +475,10 @@ CASES['reference-interruptions'] = () => {
   });
   get('ref-open-value').addEventListener('click', () => {
     (get('ref-value-dialog') as HTMLDialogElement).showModal();
-    queueMicrotask(() => {
-      get('ref-folder-value').textContent = 'Reference inbox';
-    });
+    get('ref-folder-value').focus();
+    // A custom element's trigger writes its state and label once more after it took the focus.
+    get('ref-folder-value').ariaExpanded = 'false';
+    get('ref-folder-value').textContent = 'Reference inbox';
   });
   get('ref-open-command').addEventListener('click', () =>
     (get('ref-command-dialog') as HTMLDialogElement).showModal()
