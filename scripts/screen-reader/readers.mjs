@@ -215,10 +215,11 @@ export async function startReader(browser, server, firstUrl) {
             virtualBuffers: { autoSayAllOnPageLoad: 'False' },
           },
         }
-      : {}
+      : // Guidepup's profile drags the mouse pointer along with the VoiceOver cursor, which is an option
+        // and not the default. The pointer then highlights rows that the user did not choose.
+        { settings: { SCRConfigurationCursorTrackingMToVO: false } }
   );
   parkPointer(id);
-  if (id === 'voiceover') console.log(JSON.stringify(reader.getSettings()));
   const log = new SpeechLog();
   const stopListening = id === 'nvda' ? listenToNvda(log) : listenToVoiceOver(log);
   const activate = () =>
