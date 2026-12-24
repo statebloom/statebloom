@@ -1,0 +1,27 @@
+[
+  {
+    "section": "dialog",
+    "element": "sb-overlay",
+    "reason": "The functions of the dialog module drive this element."
+  },
+  {
+    "section": "drawer",
+    "element": "sb-overlay",
+    "reason": "The function of the drawer module drives this element."
+  },
+  {
+    "section": "radio-card",
+    "element": "sb-radio-group",
+    "reason": "The section shows this element with the classes of the radio-card module."
+  },
+  {
+    "section": "segmented-control",
+    "element": "sb-toggle-group",
+    "reason": "The section shows this element with the classes of the segmented-control module."
+  },
+  {
+    "section": "toast",
+    "element": "sb-toaster",
+    "reason": "This element shows every toast."
+  }
+]
