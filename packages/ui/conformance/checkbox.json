@@ -20,6 +20,223 @@
       "sourceHash": "sha256-406986bd7cbaaa587d291219642914872445e87027f20c5992c8f97b80fa998c"
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. Keys: Tab, Space.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. Keys: Tab, Space.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "fail",
+      "notes": "the box then reads as required and invalid, with its error: expected \"Accept the terms to continue\", heard \"I accept the terms required invalid data unchecked checkbox\". Keys: Tab, Space.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "issue": 454,
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-379013a60d50d0eabb4fe3b0e259b03eaaf60ef9a4476032c7507f078bb383c6"
+    },
+    {
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {

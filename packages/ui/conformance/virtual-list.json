@@ -20,6 +20,223 @@
       "sourceHash": "sha256-153a9386755132c8c5592c033aa23343581a1597d90f0dc13843d2e60209646b"
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "fail",
+      "notes": "focus reads the grid name and the first row: expected \"Draft report 1\", heard \"list box Tasks table 3 columns, 2,001 rows / Row 1 of 2000\". Arrow Down reads the next row: expected \"Review schedule 2\", heard \"Row 2 of 2000\". the element reads its name and rows: expected \"Review schedule 2\", heard \"list box / Row 2 of 500\". VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "issue": 457,
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+    },
+    {
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {

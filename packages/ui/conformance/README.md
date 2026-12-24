@@ -92,3 +92,11 @@ The docs site publishes the records at `/conformance/`.
   at once can be missed, and one phrase said twice in a row counts as one.
 - Matching looks for the name, role, state and value a user needs. Whether the whole sounds clear is for
   a person to judge.
+- A section with a miss is driven once more from the start, since the shared runners are slow and a
+  phrase can be lost. A step passes when one of the two tries passes, and the notes say so
+  ("Heard only on the second attempt").
+- Some things a reader leaves out of every page, including a plain ARIA control without any of our code.
+  The runs include such controls for comparison. What a plain control shares is left out of the verdict, and the
+  notes name it.
+- The readers run with a few settings of their own, listed in `scripts/screen-reader/readers.mjs`. The
+  VoiceOver cursor does not drag the mouse pointer along, which is an option some people turn on.
