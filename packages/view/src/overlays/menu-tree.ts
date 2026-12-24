@@ -27,6 +27,7 @@ import {
   isMenuItemDisabled,
   menuKeyIntent,
 } from './menu-level.js';
+import { isPointerAction } from './pointer-highlight.js';
 import { initPopoverContent, nameFromTrigger, setPopoverVisible } from './popover-visibility.js';
 
 /** The row of top items above a menubar's dropdowns. Its items are owners outside any content. */
@@ -35,7 +36,7 @@ export interface MenuBar {
   readonly click: (item: HTMLElement) => void;
   /** The next- or previous-menu key on a depth 0 level with no submenu to open. */
   readonly hop: (direction: 1 | -1) => void;
-  /** The pointer is over a top item. */
+  /** The pointer moved over a top item, or pressed it. */
   readonly hover: (item: HTMLElement) => void;
   /** A key press outside every content, i.e. on a top item. */
   readonly keydown: (
@@ -93,7 +94,8 @@ export class MenuTree {
     // Capture before bubble, both registered before the caller's own item click handlers are reached.
     this.#listenOn.addEventListener('click', this.#onClickCapture, true);
     this.#listenOn.addEventListener('click', this.#onClick);
-    this.#listenOn.addEventListener('pointerover', this.#onPointerOver);
+    this.#listenOn.addEventListener('pointermove', this.#onPointer);
+    this.#listenOn.addEventListener('pointerdown', this.#onPointer);
     this.#listenOn.addEventListener('mousedown', this.#onMouseDown);
   }
 
@@ -108,7 +110,8 @@ export class MenuTree {
     this.#listenOn.removeEventListener('keydown', this.#onKeydown);
     this.#listenOn.removeEventListener('click', this.#onClickCapture, true);
     this.#listenOn.removeEventListener('click', this.#onClick);
-    this.#listenOn.removeEventListener('pointerover', this.#onPointerOver);
+    this.#listenOn.removeEventListener('pointermove', this.#onPointer);
+    this.#listenOn.removeEventListener('pointerdown', this.#onPointer);
     this.#listenOn.removeEventListener('mousedown', this.#onMouseDown);
     this.#open.forEach((level) => level.anchor.stop());
     this.#open.length = 0;
@@ -359,9 +362,10 @@ export class MenuTree {
   };
 
   // APG: the highlight follows the pointer, moving the roving tabindex and focus with it so keyboard
-  // navigation continues from the hovered row. Hovering never opens a submenu.
-  readonly #onPointerOver = (event: PointerEvent): void => {
-    const item = this.#itemOf(event);
+  // navigation continues from the hovered row. Hovering never opens a submenu. A row that scrolls or
+  // opens under a resting pointer is not hovered (`pointer-highlight.ts`).
+  readonly #onPointer = (event: PointerEvent): void => {
+    const item = isPointerAction(event) ? this.#itemOf(event) : null;
     if (!item) return;
     const { bar, contentSelector } = this.#options;
     if (bar && item.matches(bar.selector)) {

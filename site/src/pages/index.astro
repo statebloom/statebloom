@@ -2,45 +2,30 @@
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 // First-contact page, in this order: the definition of StateBloom and a one-line status; one code
-// sample (the counter); the reasons to use it, each beside its evidence (the SB201 exchange an agent
-// gets, adopting one element at a time inside eight tested hosts, leaving one component at a time,
-// what ships beside the renderer, the size budget and the no-build page); when to use it and when to
-// pick something else; where to start, by reader, and a reading order. Every fact here is stated in
-// more depth elsewhere.
+// sample (the counter); a card per kind of reader saying where to start; the reasons to use it, each
+// a few sentences with a link to the page that carries the evidence; when to use it and when to pick
+// something else. Every fact here is stated in more depth elsewhere.
 //
-// README.md follows the same order; keep the two in step. The definition, the code sample, the
-// SB201 exchange and the size budget are read at build time from the files below, through
-// site/scripts/lib/intro.mjs, and scripts/gen-statebloom-intro.mjs stamps the same text into the
-// README (`pnpm check:generated` fails when it drifts). The SB201 output is captured by
-// packages/view/src/sb201-exchange.node.test.ts, which fails when the emitted text changes. The host
-// list comes from examples/framework-interop-conformance.
+// README.md follows the same order; keep the two in step. The definition, the code sample and the
+// size budget are read at build time from the files below, through site/scripts/lib/intro.mjs, and
+// scripts/gen-statebloom-intro.mjs stamps the same text into the README (`pnpm check:generated`
+// fails when it drifts). The host list comes from examples/framework-interop-conformance.
 // @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
 // project (see astro/client env types); the string it returns is exactly the file's text content.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
-import sb201Thrown from '../../../packages/view/src/__fixtures__/sb201-thrown.txt?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
-import sb201Help from '../../../packages/view/src/__fixtures__/sb201-help.txt?raw';
 import sizeBudget from '../../../packages/view/size-budget.json';
-import {
-  counterSample,
-  DEFINITION,
-  sb201Exchange,
-  viewEntryBudget,
-} from '../../scripts/lib/intro.mjs';
+import { counterSample, DEFINITION, HOME_TITLE, viewEntryBudget } from '../../scripts/lib/intro.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const sample = counterSample(counterSource);
-const exchange = sb201Exchange(sample, sb201Thrown, sb201Help);
 const budget = viewEntryBudget(sizeBudget);
 const COUNTER_TEST = publicSourceUrl('examples/devtools-demo/src/hello-counter.test.ts');
-const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
 const INTEROP = publicSourceUrl('examples/framework-interop-conformance', { tree: true });
 const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.html');
 ---
 <DocsLayout
-  title={DEFINITION}
-  description="A counter written with defineView, the reasons to use StateBloom with their evidence, when to pick something else, and where to start reading."
+  title={HOME_TITLE}
+  description="A counter written with defineView, where to start reading, the reasons to use StateBloom and when to pick something else."
 >
   <h1>StateBloom</h1>
   <p>{DEFINITION}</p>
@@ -58,75 +43,67 @@ const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.h
   </p>
   <CodeBlock lang="ts" code={sample} />
 
+  <h2>Start here</h2>
+  <ul class="start-cards">
+    <li>
+      <a href="/getting-started/">Install</a>
+      <p>Render your first element from a source checkout.</p>
+    </li>
+    <li>
+      <a href="/tutorial/">Tutorial</a>
+      <p>Build one component, then take over its code line by line.</p>
+    </li>
+    <li>
+      <a href="/components/">Components</a>
+      <p>Ready-made, styled pieces, each with a live demo.</p>
+    </li>
+    <li>
+      <span class="card-title">Coming from a framework</span>
+      <p>
+        <a href="/coming-from-react/">React</a>, <a href="/coming-from-vue/">Vue</a>,
+        <a href="/coming-from-svelte/">Svelte</a>, <a href="/coming-from-angular/">Angular</a> or
+        <a href="/coming-from-solid/">Solid</a>. Then <a href="/context/">Where's context?</a>
+      </p>
+    </li>
+    <li>
+      <a href="/agents/">Coding agents</a>
+      <p>What ships for an agent, its feedback loop and a starter prompt.</p>
+    </li>
+  </ul>
+  <p><a href="/concepts/">Concepts</a> describes the model without assuming a framework.</p>
+
   <h2>Why use it</h2>
-
-  <h3>An agent can fix its own mistakes</h3>
-  <p>
-    StateBloom is built for code that coding agents write and people review. A mistake it can detect
-    raises a coded diagnostic that names the fix, so an agent can repair the code without asking a
-    person. This exchange is captured from a real run by
-    <a href={EXCHANGE_TEST}><code>sb201-exchange.node.test.ts</code></a>. The counter's template line with
-    the signal read but not called:
-  </p>
-  <CodeBlock lang="html" code={exchange.wrong} />
-  <p>Rendering the element throws:</p>
-  <CodeBlock lang="text" code={exchange.thrown} />
-  <p><code>npx --no statebloom-help SB201</code> prints the rewrite, offline:</p>
-  <CodeBlock lang="text" code={exchange.help} />
-  <p>The corrected line, as the counter has it:</p>
-  <CodeBlock lang="html" code={exchange.corrected} />
-  <p>
-    <a href="/diagnostics/">Diagnostics</a> lists every code with its rewrite. Strict types across the
-    public API and <code>statebloom-lint-preset</code> report problems before the code runs, and
-    <code>AGENT_GUIDE.md</code>, an authoring guide shipped inside <code>@statebloom/view</code>,
-    matches the installed version.
-  </p>
-
-  <h3>Adopt one element at a time</h3>
-  <p>
-    A StateBloom element is a custom element that an existing app renders like any other tag, and
-    <a href={INTEROP}><code>examples/framework-interop-conformance</code></a> checks inside eight hosts
-    (plain DOM, React, Vue, Svelte, Solid, Angular, Lit and Preact) that the element and the host
-    framework never write the same part of the DOM.
-  </p>
-
-  <h3>Leave one component at a time</h3>
-  <p>
-    The <a href="/tutorial/">tutorial</a> takes one component from a <code>defineView()</code> call to
-    a hosted <a href="/glossary/#controller">controller</a>, then <a href="/glossary/#eject">ejects</a> it into a hand-written <code>HTMLElement</code> subclass that you
-    own line by line. <code>signal</code>, <code>html</code>, <code>render</code>,
-    <a href="/glossary/#effect"><code>effect</code></a> and the controller carry over unchanged, and each stage passes the same tests.
-  </p>
-
-  <h3>More than a renderer</h3>
-  <p>Beside <code>@statebloom/view</code>, the repository ships:</p>
   <ul>
     <li>
-      <code>@statebloom/ui</code>, a styled <a href="/components/">component catalog</a> whose gallery
-      axe scans with its WCAG A and AA rules in every theme (these rules test part of the standard);
+      <strong>An agent can fix its own mistakes.</strong> A mistake StateBloom can detect raises a
+      coded diagnostic that names the fix. <a href="/agents/#loop">See a captured exchange</a>.
     </li>
     <li>
-      <code>@statebloom/local-first</code>, a local store whose writes apply at once and
-      <a href="/local-first-sync/">sync to your server</a>;
+      <strong>Adopt one element at a time.</strong> A StateBloom element is a custom element an
+      existing app renders like any other tag,
+      <a href={INTEROP}>tested inside eight hosts</a>: plain DOM, React, Vue, Svelte, Solid,
+      Angular, Lit and Preact.
     </li>
-    <li><code>@statebloom/router</code>, a router built on the Navigation API;</li>
-    <li><code>@statebloom/devtools</code>, an inspector, render HUD and time-travel panel;</li>
-    <li><code>@statebloom/testing</code>, fixtures and lifecycle helpers for element tests.</li>
+    <li>
+      <strong>Leave one component at a time.</strong> The <a href="/tutorial/">tutorial</a>
+      <a href="/glossary/#eject">ejects</a> a component into a hand-written
+      <code>HTMLElement</code> subclass that you own.
+    </li>
+    <li>
+      <strong>More than a renderer.</strong> The same repository ships
+      <a href="/components/">styled components</a>, a
+      <a href="/local-first-sync/">local store that syncs to your server</a>, a router, devtools and
+      testing helpers.
+    </li>
+    <li>
+      <strong>Small, and runs without a build.</strong> The lean entry,
+      <code>@statebloom/view/view</code>, has a budget of {budget} bytes minified and gzipped, which
+      CI enforces, and <a href={NO_BUILD}><code>no-build.html</code></a> runs the counter with no
+      bundler.
+    </li>
   </ul>
-  <p>
-    Lit, Solid and Preact Signals ship neither UI components nor a local data store
-    (<a href="/comparison/">at a glance</a>).
-  </p>
 
-  <h3>Small, and runs without a build</h3>
-  <p>
-    The lean entry, <code>@statebloom/view/view</code>, has a budget of {budget} bytes minified and
-    gzipped, which CI enforces. <a href={NO_BUILD}><code>no-build.html</code></a>, shipped with
-    <code>create-statebloom</code>, runs the counter from an import map and one module script, with
-    no bundler; <a href="/getting-started/">Getting Started</a> shows it.
-  </p>
-
-  <h2>Use it when, and pick something else when</h2>
+  <h2>Is StateBloom right for you?</h2>
   <p>Use StateBloom when:</p>
   <ul>
     <li>you want components that any page or framework renders as standard elements;</li>
@@ -146,49 +123,26 @@ const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.h
     <a href="/comparison/">Compared with Lit, Solid and Preact Signals</a> gives the reasons for each.
   </p>
 
-  <h2>Where to start</h2>
-  <ul>
-    <li>
-      <strong>New to StateBloom:</strong> <a href="/getting-started/">Getting Started</a> installs
-      it and renders a first element. <a href="/concepts/">StateBloom Concepts</a> describes the
-      model without assuming a framework.
-    </li>
-    <li>
-      <strong>Coming from a framework:</strong> read the page for yours,
-      <a href="/coming-from-react/">React</a>, <a href="/coming-from-vue/">Vue</a>,
-      <a href="/coming-from-svelte/">Svelte</a>, <a href="/coming-from-angular/">Angular</a> or
-      <a href="/coming-from-solid/">Solid</a>. <a href="/context/">Where's context?</a> answers the
-      question most of them raise.
-    </li>
-    <li>
-      <strong>Using a coding agent:</strong> <a href="/agents/">StateBloom for coding agents</a>
-      lists what ships for an agent, shows the feedback loop and has a starter prompt to paste into
-      it. <a href="/diagnostics/">Diagnostics</a> lists the coded errors it will meet, each with its
-      rewrite.
-    </li>
-  </ul>
-
-  <h2>A reading order</h2>
-  <ol>
-    <li><a href="/getting-started/">Getting Started</a>: install and render your first element.</li>
-    <li><a href="/concepts/">Concepts</a>: the model, one page per topic.</li>
-    <li>
-      <a href="/tutorial/">Tutorial</a>: one component taken from <code>defineView()</code> to a
-      controller to an ejected, fully owned element.
-    </li>
-    <li>
-      The guides, when you need them: <a href="/accessibility/">Accessible Components</a>,
-      <a href="/content-projection/">Content &amp; Slots</a>,
-      <a href="/theming/">Theming &amp; Tokens</a> and <a href="/overrides/">Overrides</a>.
-    </li>
-    <li>
-      <a href="/components/">Component Gallery</a>: the installable styled primitives, rendered
-      live in eight themes.
-    </li>
-    <li>
-      <a href="/api-reference/">API Reference</a>, <a href="/diagnostics/">Diagnostics</a>,
-      <a href="/security/">Security model</a>, <a href="/local-first-sync/">Sync Policy</a> and
-      <a href="/editor-support/">Editor Support</a>: look these up as questions come.
-    </li>
-  </ol>
+  <style>
+    .start-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+      gap: 0.75rem;
+      padding: 0;
+      list-style: none;
+    }
+    .start-cards li {
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--docs-border);
+      border-radius: 8px;
+    }
+    .start-cards li > a,
+    .start-cards .card-title {
+      font-weight: 600;
+    }
+    .start-cards p {
+      margin: 0.35rem 0 0;
+      font-size: 0.9rem;
+    }
+  </style>
 </DocsLayout>

@@ -1,0 +1,783 @@
+{
+  "section": "drawer",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo has no control to operate.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo has no control to operate.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo has no control to operate.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The close sign is named \"Close dialog\".",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "A dialog named by its h2 and described by its description. The scrolling content is an unnamed group.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "No field in the demo collects information about the user.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "No information is given by colour.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The field inside uses the edge measured for the input section (at least 3.2:1); buttons are identified by their text.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The drawer opened with Enter and closed with Escape. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Tab order follows the reading order (\"Open from the start edge…\", \"Open from the end edge…\", \"Open from the bottom edge…\"). Opening moves the focus inside and closing returns it to the control.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Open from the start edge…\", \"Open from the end edge…\", \"Open from the bottom edge…\".",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Every control is named by its visible text or label.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Changing the value changes only that value and the text that shows it.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Every drawer closes with a button named \"Close dialog\", as a dialog does.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Every field has a label.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. A dialog named by its h2 and described by its description. The scrolling content is an unnamed group.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component shows no message about the result of an action.",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
+    }
+  ]
+}

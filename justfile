@@ -24,5 +24,9 @@ fmt-check:
 # Fast static checks: no build, no tests
 check-fast: lint fmt-check
 
-# The standard local verification set
-check: check-fast test
+# Build and test what the changes since origin/main can affect
+test-changed:
+    node scripts/test-changed.mjs
+
+# The standard local verification set, which the pre-push hook runs. CI runs every test.
+check: check-fast test-changed

@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
 
 <!-- /generated:definition -->
 
@@ -34,91 +34,45 @@ export const HelloCounter = defineView({
 
 <!-- /generated:counter-sample -->
 
+## Start here
+
+- **Install:** [Getting Started](https://docs.statebloom.dev/getting-started/) renders your first
+  element from a source checkout.
+- **Tutorial:** [build one component](https://docs.statebloom.dev/tutorial/), then take over its code
+  line by line.
+- **Components:** [ready-made, styled pieces](https://docs.statebloom.dev/components/), each with a
+  live demo.
+- **Coming from a framework:**
+  [React](https://docs.statebloom.dev/coming-from-react/),
+  [Vue](https://docs.statebloom.dev/coming-from-vue/),
+  [Svelte](https://docs.statebloom.dev/coming-from-svelte/),
+  [Angular](https://docs.statebloom.dev/coming-from-angular/) or
+  [Solid](https://docs.statebloom.dev/coming-from-solid/). Then
+  [Where's context?](https://docs.statebloom.dev/context/)
+- **Coding agents:** [what ships for an agent](https://docs.statebloom.dev/agents/), its feedback
+  loop and a starter prompt.
+
+[Concepts](https://docs.statebloom.dev/concepts/) describes the model without assuming a framework.
+
 ## Why use it
 
-### An agent can fix its own mistakes
+- **An agent can fix its own mistakes.** A mistake StateBloom can detect raises a coded diagnostic
+  that names the fix. [See a captured exchange](https://docs.statebloom.dev/agents/#loop).
+- **Adopt one element at a time.** A StateBloom element is a custom element an existing app renders
+  like any other tag,
+  [tested inside eight hosts](examples/framework-interop-conformance): plain DOM, React, Vue, Svelte,
+  Solid, Angular, Lit and Preact.
+- **Leave one component at a time.** The [tutorial](https://docs.statebloom.dev/tutorial/) ejects a
+  component into a hand-written `HTMLElement` subclass that you own.
+- **More than a renderer.** The same repository ships styled components, a local store that syncs to
+  your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
+- **Small, and runs without a build.** The lean entry, `@statebloom/view/view`, has a budget of
+  <!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes minified and
+  gzipped, which `pnpm check:size-budget` enforces in CI, and
+  [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
+  bundler.
 
-StateBloom is built for code that coding agents write and people review. A mistake it can detect
-raises a coded diagnostic that names the fix, so an agent can repair the code without asking a person.
-This exchange is captured from a real run by
-[`packages/view/src/sb201-exchange.node.test.ts`](packages/view/src/sb201-exchange.node.test.ts). The counter's
-template line with the signal read but not called:
-
-<!-- generated:sb201-wrong -->
-
-```text
-<button type="button" @click=${() => count.set(count() + 1)}>count is ${count}</button>
-```
-
-<!-- /generated:sb201-wrong -->
-
-Rendering the element throws:
-
-<!-- generated:sb201-thrown -->
-
-```text
-SignalStringifiedError: [SB201] A StateBloom signal was converted to a string — usually `${count}` in an html`` template or a string where `${count()}` was meant. Call the signal to read its value. See: https://docs.statebloom.dev/diagnostics/#bare-signal-read.
-```
-
-<!-- /generated:sb201-thrown -->
-
-`npx --no statebloom-help SB201` prints the rewrite, offline:
-
-<!-- generated:sb201-help -->
-
-```text
-SB201  Bare signal read in a template interpolation
-  Rewrite: Write ${count()} instead of ${count}: call the signal to read its value.
-  Docs:    https://docs.statebloom.dev/diagnostics/#bare-signal-read
-  Was:     SIGNAL_STRINGIFIED
-```
-
-<!-- /generated:sb201-help -->
-
-The corrected line, as the counter has it:
-
-<!-- generated:sb201-corrected -->
-
-```text
-<button type="button" @click=${() => count.set(count() + 1)}>count is ${count()}</button>
-```
-
-<!-- /generated:sb201-corrected -->
-
-[Diagnostics](https://docs.statebloom.dev/diagnostics/) lists every code with its rewrite. Strict
-types across the public API and `statebloom-lint-preset` report problems before the code runs, and
-`AGENT_GUIDE.md`, an authoring guide shipped inside `@statebloom/view`, matches the installed version.
-
-### Adopt one element at a time
-
-A StateBloom element is a custom element that an existing app renders like any other tag, and
-[`examples/framework-interop-conformance`](examples/framework-interop-conformance) checks inside eight
-hosts (plain DOM, React, Vue, Svelte, Solid, Angular, Lit and Preact) that the element and the host
-framework never write the same part of the DOM.
-
-### Leave one component at a time
-
-The [tutorial](https://docs.statebloom.dev/tutorial/) takes one component from a `defineView()` call
-to a hosted controller, then ejects it into a hand-written `HTMLElement` subclass that you own line by
-line. `signal`, `html`, `render`, `effect` and the controller carry over unchanged, and each stage
-passes the same tests.
-
-### More than a renderer
-
-Beside `@statebloom/view`, the repository ships `@statebloom/ui`, a styled component catalog whose gallery
-axe scans with its WCAG A and AA rules in every theme (these rules test part of the standard); `@statebloom/local-first`, a local store whose writes apply
-at once and sync to your server; `@statebloom/router`, `@statebloom/devtools` and
-`@statebloom/testing`. [Packages](#packages) lists them all. Lit, Solid and Preact Signals ship
-neither UI components nor a local data store.
-
-### Small, and runs without a build
-
-The lean entry, `@statebloom/view/view`, has a budget of <!-- generated:view-entry-budget -->15,850<!-- /generated:view-entry-budget -->
-bytes minified and gzipped, which `pnpm check:size-budget` enforces in CI.
-[`no-build.html`](packages/create-statebloom/template/no-build.html), shipped with
-`create-statebloom`, runs the counter from an import map and one module script, with no bundler.
-
-## Use it when, and pick something else when
+## Is StateBloom right for you?
 
 Use StateBloom when:
 
@@ -137,43 +91,6 @@ Pick something else when:
 
 [Compared with Lit, Solid and Preact Signals](https://docs.statebloom.dev/comparison/) gives the
 reasons for each.
-
-## Where to start
-
-- **New to StateBloom:** [Getting Started](https://docs.statebloom.dev/getting-started/) installs
-  it and renders a first element. [StateBloom Concepts](https://docs.statebloom.dev/concepts/)
-  describes the model without assuming a framework.
-- **Coming from a framework:** read the page for yours,
-  [React](https://docs.statebloom.dev/coming-from-react/),
-  [Vue](https://docs.statebloom.dev/coming-from-vue/),
-  [Svelte](https://docs.statebloom.dev/coming-from-svelte/),
-  [Angular](https://docs.statebloom.dev/coming-from-angular/) or
-  [Solid](https://docs.statebloom.dev/coming-from-solid/).
-  [Where's context?](https://docs.statebloom.dev/context/) answers the question most of them raise.
-- **Using a coding agent:** [StateBloom for coding agents](https://docs.statebloom.dev/agents/)
-  lists what ships for an agent, shows the feedback loop and has a starter prompt to paste into it.
-  [Diagnostics](https://docs.statebloom.dev/diagnostics/) lists the coded errors it will meet, each
-  with its rewrite.
-
-## A reading order
-
-1. [Getting Started](https://docs.statebloom.dev/getting-started/): install and render your first
-   element.
-2. [Concepts](https://docs.statebloom.dev/concepts/): the model, one page per topic.
-3. [Tutorial](https://docs.statebloom.dev/tutorial/): one component taken from `defineView()` to a
-   controller to an ejected, fully owned element.
-4. The guides, when you need them:
-   [Accessible Components](https://docs.statebloom.dev/accessibility/),
-   [Content & Slots](https://docs.statebloom.dev/content-projection/),
-   [Theming & Tokens](https://docs.statebloom.dev/theming/) and
-   [Overrides](https://docs.statebloom.dev/overrides/).
-5. [Component Gallery](https://docs.statebloom.dev/components/): the installable styled primitives,
-   rendered live in eight themes.
-6. [API Reference](https://docs.statebloom.dev/api-reference/),
-   [Diagnostics](https://docs.statebloom.dev/diagnostics/),
-   [Security model](https://docs.statebloom.dev/security/),
-   [Sync Policy](https://docs.statebloom.dev/local-first-sync/) and
-   [Editor Support](https://docs.statebloom.dev/editor-support/): look these up as questions come.
 
 ## Packages
 
@@ -242,7 +159,7 @@ that package's tests, against the dependencies' current `dist/`.
 
 Generated files (`API.md` in five packages, the API pages, `help-exports.json`, the counts stamped
 into `site/public/llms.txt` and the view README, and the definition of StateBloom stamped into this
-README, `site/public/llms.txt` and the view README, with this README's code sample, SB201 exchange and
+README, `site/public/llms.txt` and the view README, with this README's code sample and
 size budget): `pnpm gen:docs` regenerates them and `pnpm check:generated` fails when a committed one is
 stale; CI runs the check on every push and pull request. The definition's one source is
 `site/scripts/lib/intro.mjs`; the docs pages render it from there.
@@ -264,8 +181,8 @@ Chromium that the no-build island hydrates, styles and validates with only an im
 `@floating-ui/dom` or `motion`. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
 `pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
-pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island` and
-`check:create-statebloom-nobuild`; `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
+pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
+`check:create-statebloom-nobuild` and `check:benchmark-counts` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 

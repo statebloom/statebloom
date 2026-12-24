@@ -97,6 +97,10 @@ export {
 export { styleProperties, type StyleProperties } from './style-properties.js';
 export { fromObject, type SignalBag } from './from-object.js';
 export { cx, type CxInput } from './cx.js';
+// What a hand-written element's `connectedCallback` needs to behave under any host: the properties
+// assigned before its tag was defined, and a `display` of its own that `hidden` still beats.
+export { setDefaultDisplay } from './default-display.js';
+export { upgradeProperties } from './upgrade-properties.js';
 
 // Leaf modules that `@statebloom/ui` factories (`avatar`, `checkbox`, `input`, `switch`, `textarea`,
 // `tabs`, `slider`) need, so those factories can import from this entry instead of the root barrel.

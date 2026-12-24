@@ -2,7 +2,7 @@
 // sync-gallery.mjs
 //
 // Copies the built component gallery (examples/gallery/dist/) to public/gallery/, replacing what is
-// there, so the Astro build ships it at /gallery/index.html and src/pages/components.astro can embed
+// there, so the Astro build ships it at /gallery/index.html and the component pages can embed
 // it. public/gallery/ is build output and git-ignored. The gallery builds with relative asset URLs,
 // so the copied document works under /gallery/ unchanged, except for one addition: a footer with
 // the site's copyright notice (lib/copyright.mjs), because the gallery is reachable on its own at

@@ -137,21 +137,21 @@ describe('MenuElement a11y', () => {
 
     // Hovering the last item highlights it and moves the roving tabindex/focus, so a subsequent
     // ArrowDown continues from the hovered row rather than a stale keyboard position.
-    items[2]!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    items[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(items[2]!.hasAttribute('data-highlighted')).toBe(true);
     expect(items[0]!.hasAttribute('data-highlighted')).toBe(false);
     expect(items[2]!.getAttribute('tabindex')).toBe('0');
     expect(document.activeElement).toBe(items[2]);
 
-    // A pointerover bubbling up from an item's descendant still resolves to that item.
+    // A move bubbling up from an item's descendant still resolves to that item.
     const child = document.createElement('span');
     items[1]!.append(child);
-    child.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    child.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(items[1]!.hasAttribute('data-highlighted')).toBe(true);
     expect(items[2]!.hasAttribute('data-highlighted')).toBe(false);
 
     // Content chrome that is not an item (e.g. a separator) leaves the current highlight intact.
-    content.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    content.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(items[1]!.hasAttribute('data-highlighted')).toBe(true);
   });
 
@@ -415,7 +415,7 @@ describe('MenuElement submenus', () => {
   it('the pointer moves the highlight within a level and never opens a submenu', () => {
     const { $, sub, trigger } = mountTree();
     trigger.click();
-    $('Share').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    $('Share').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(document.activeElement).toBe($('Share'));
     expect(sub('Share').hidden).toBe(true);
   });

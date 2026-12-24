@@ -39,9 +39,11 @@ import {
   nothing,
   render,
   resolveTextDirection,
+  setDefaultDisplay,
   styleProperties,
-  type TemplateResult,
   tag as resolveTag,
+  type TemplateResult,
+  upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
@@ -304,7 +306,8 @@ export class SliderElement extends HTMLElementBase {
   public connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the track size to its
     // container (same imperative-style idiom as `combobox`/`input`, no shared stylesheet edit).
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     if (this.#config) this.#renderView();
   }
 

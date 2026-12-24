@@ -11,8 +11,8 @@ import { SITE_URL } from './scripts/lib/site-url.mjs';
 
 // The StateBloom public docs site.
 // Plain SSG (`output: 'static'`, the default). No framework-renderer integration is added: the
-// component gallery is embedded via an <iframe> onto its own already-built, self-contained HTML
-// document (see src/pages/components.astro), not as an Astro/framework island, so there is nothing
+// component demos are embedded via an <iframe> onto the gallery's own already-built, self-contained
+// HTML document (see scripts/gen-component-pages.mjs), not as an Astro/framework island, so there is nothing
 // here for a renderer adapter to do.
 //
 // `site` + the `sitemap()` integration: `site` is required for @astrojs/sitemap to emit absolute

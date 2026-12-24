@@ -5,7 +5,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // agent, what `create-statebloom` sets up, the order in which an agent meets feedback, the starter
 // prompt and the machine-readable copies of these docs. Each claim names the file it comes from.
 //
-// The SB201 exchange is the one the home page prints: read at build time from the captured
+// The SB201 exchange is read at build time from the captured
 // fixtures through site/scripts/lib/intro.mjs, so it cannot drift from what the library emits
 // (packages/view/src/sb201-exchange.node.test.ts fails when the emitted text changes).
 // @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone

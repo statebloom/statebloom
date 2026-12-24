@@ -2,7 +2,14 @@
 // not a fixed 24x24 lucide glyph, so it does not fit the icon() shape (variable viewBox, dynamic
 // `points`, no stroke-width/currentColor convention). Views use it instead of raw inline `<svg>`
 // markup, which the design-token-inline-svg guardrail forbids outside sanctioned modules.
-import { html, ifDefined, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  ifDefined,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
+import { TemplateElement } from './configuration-element.js';
 
 const WIDTH = 200;
 const HEIGHT = 32;
@@ -27,7 +34,7 @@ export interface SparklineOptions {
  * ```
  */
 export function sparkline(
-  data: number[],
+  data: readonly number[],
   color: string,
   { label }: SparklineOptions = {}
 ): TemplateResult {
@@ -68,4 +75,38 @@ export function sparkline(
       <polyline fill="none" points="${points}" stroke="${color}" stroke-width="1.5" />
     </svg>
   `;
+}
+
+/** Configuration for `<sb-sparkline>`: the arguments of {@link sparkline}. */
+export interface SparklineConfiguration extends SparklineOptions {
+  /** The line's CSS colour, e.g. `var(--accent-strong)`. */
+  readonly color: string;
+  /** The samples, oldest first. Fewer than two finite ones render a dimmed empty bar. */
+  readonly data: readonly number[];
+}
+
+/** `<sb-sparkline>`: {@link sparkline} as an element. */
+export class SparklineElement extends TemplateElement<SparklineConfiguration> {
+  protected template(configuration: SparklineConfiguration): TemplateResult {
+    return sparkline(configuration.data, configuration.color, configuration);
+  }
+}
+
+/** StateBloom's default tag for the sparkline (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineSparkline} to register under another. */
+export const SPARKLINE_DEFAULT_TAG = 'sb-sparkline';
+
+/**
+ * Register {@link SparklineElement} under `tag` (default {@link SPARKLINE_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineSparkline(tag: `${string}-${string}` = resolveTag('sparkline')): void {
+  defineElement(tag, SparklineElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-sparkline': SparklineElement;
+  }
 }

@@ -164,12 +164,17 @@ async function load(page: Page): Promise<void> {
   await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
 }
 
+// Firefox makes no click of a tap whose touchend comes more than `apz.max_tap_time` (300ms) after its
+// touchstart. Playwright sends the two back to back, but on a loaded machine the first touchstart of
+// a new browser can take longer than that to handle, so the limit is put out of reach.
+const launchOptions = { firefoxUserPrefs: { 'apz.max_tap_time': 600_000 } };
+
 describe.each(engines)('a finger tap in %s', (_name, type) => {
   let browser: Browser | undefined;
   let page: Page;
 
   beforeAll(async () => {
-    browser = await type.launch();
+    browser = await type.launch(launchOptions);
   }, scaled(60_000));
 
   afterAll(async () => {

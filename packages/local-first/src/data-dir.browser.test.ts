@@ -137,40 +137,45 @@ const CASES = [
   { type: webkit, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
 ];
 
-describe.each(CASES)('wipe() of $dataDir', ({ type, dataDir, databases, directories }) => {
-  const suite = browserSuite(type);
+// The cases run at once: each launches its own browser and opens its own storage, and one after
+// another they took most of the package's test time in CI.
+describe.concurrent.each(CASES)(
+  'wipe() of $dataDir',
+  ({ type, dataDir, databases, directories }) => {
+    const suite = browserSuite(type);
 
-  it(
-    `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
-    async () => {
-      const page = await suite.tab();
-      await page.evaluate(async (dir) => {
-        await harness.open({ dataDir: dir });
-        await harness.write();
-        await harness.destroy();
-      }, dataDir);
-      // The scan sees what a closed store leaves, where `removeDataDir` expects it.
-      expect(await page.evaluate(() => harness.stored())).toEqual({
-        databases,
-        directories,
-        hasMarker: true,
-      });
+    it(
+      `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
+      async () => {
+        const page = await suite.tab();
+        await page.evaluate(async (dir) => {
+          await harness.open({ dataDir: dir });
+          await harness.write();
+          await harness.destroy();
+        }, dataDir);
+        // The scan sees what a closed store leaves, where `removeDataDir` expects it.
+        expect(await page.evaluate(() => harness.stored())).toEqual({
+          databases,
+          directories,
+          hasMarker: true,
+        });
 
-      await page.evaluate(async (dir) => {
-        await harness.open({ dataDir: dir });
-        await harness.wipe();
-      }, dataDir);
-      expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+        await page.evaluate(async (dir) => {
+          await harness.open({ dataDir: dir });
+          await harness.wipe();
+        }, dataDir);
+        expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
 
-      await page.evaluate(async (dir) => {
-        await harness.open({ dataDir: dir, userId: 'user-b' });
-        await harness.destroy();
-      }, dataDir);
-      expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
-    },
-    scaled(90_000)
-  ); // Firefox opens the 1000 files of an `opfs-ahp://` pool in seconds
-});
+        await page.evaluate(async (dir) => {
+          await harness.open({ dataDir: dir, userId: 'user-b' });
+          await harness.destroy();
+        }, dataDir);
+        expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
+      },
+      scaled(90_000)
+    ); // Firefox opens the 1000 files of an `opfs-ahp://` pool in seconds
+  }
+);
 
 describe('a store worker killed mid-write', () => {
   const suite = browserSuite(chromium);

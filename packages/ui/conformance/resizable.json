@@ -1,0 +1,783 @@
+{
+  "section": "resizable",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. Keys: ArrowRight, Home, End, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. Keys: ArrowRight, Home, End, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. VoiceOver moves its own cursor on End, so the new value is not heard, as with a plain range input; the value did change. Keys: ArrowRight, Home, End, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The minus and plus signs on the step buttons are named, for example \"Narrow the folders\".",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "A named group holds two named panes and a separator with its value.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no field for information about the user.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No information is given by colour.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The line that marks the separator measures at least 3.01:1 against its gutter in all eight themes, and at least 3.92:1 under the pointer.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Arrow Right, Home and End changed the size. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Tab order follows the reading order (\"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others).",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "A drag needs one pointer and no path; the step buttons and the keyboard do the same.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The size follows the pointer and can be moved back before the release (source: pointermove from the press on).",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "The step buttons show only a sign, which their name explains.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "\"Widen the folders\" changed the size from 30 to 35 with one click.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "No setting whose change could change the context.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Controls with the same function carry the same name throughout the demo.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component asks for no input.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. A named group holds two named panes and a separator with its value.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-23",
+      "result": "not-applicable",
+      "notes": "The component shows no message about the result of an action.",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+    }
+  ]
+}

@@ -1,8 +1,9 @@
 import { button } from '@statebloom/ui/button';
 import {
   checkboxGroup,
-  checkboxGroupSummaryState,
   type CheckboxGroupItem,
+  checkboxGroupSummaryState,
+  defineCheckboxGroup,
 } from '@statebloom/ui/checkbox-group';
 import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
@@ -36,6 +37,7 @@ export const section: GallerySection = {
     { keys: 'Space', action: 'Toggle the focused checkbox, including the select-all box.' },
   ],
   render: () => {
+    defineCheckboxGroup(); // registers <sb-checkbox-group>
     const items = signal<readonly CheckboxGroupItem[]>(ITEMS);
     const handle = checkboxGroup({
       items: ITEMS,
@@ -43,6 +45,13 @@ export const section: GallerySection = {
       name: 'channel',
       onChange: (next) => items.set(next),
     });
+    const teams = signal<readonly CheckboxGroupItem[]>([
+      { checked: true, label: 'Sales', value: 'sales' },
+      { checked: false, label: 'Support', value: 'support' },
+    ]);
+    const element = document.createElement('sb-checkbox-group');
+    element.configuration = { items: teams(), label: 'Share with' };
+    element.addEventListener('items-change', (event) => teams.set(event.detail.items));
     const disabled = checkboxGroup({
       disabled: true,
       items: [
@@ -89,6 +98,10 @@ export const section: GallerySection = {
       <div class="gallery-stack gallery-narrow">
         <h3 class="gallery-label">Card layout, custom summary label</h3>
         ${card.element}
+      </div>
+      <div class="gallery-stack gallery-narrow">
+        <h3 class="gallery-label">As an element</h3>
+        ${element} ${readout('Value', () => summary(teams()))}
       </div>
     </div>`;
   },

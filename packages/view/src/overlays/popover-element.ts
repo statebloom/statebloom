@@ -2,8 +2,10 @@
 // `[data-popover-trigger]` and a `[data-popover-content]`. No application coupling, and no module-load
 // registration side-effect (which would defeat tree-shaking): callers invoke {@link definePopover}
 // explicitly. `show()` and `close()` open and dismiss it from code.
+import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
@@ -91,13 +93,24 @@ export class PopoverElement extends HTMLElementBase {
     reference: () => this.trigger,
   });
 
+  // Behind an accessor, which Svelte needs to write a property of a custom element.
+  #align: 'center' | 'end' | 'start' = 'center';
+
   /** Where, relative to the trigger, the content is aligned. */
-  public align: 'center' | 'end' | 'start' = 'center';
+  public get align(): 'center' | 'end' | 'start' {
+    return this.#align;
+  }
+
+  public set align(next: 'center' | 'end' | 'start') {
+    this.#align = next;
+  }
 
   public connectedCallback(): void {
+    upgradeProperties(this, ['align']);
     this.trigger = this.querySelector<HTMLElement>('[data-popover-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-popover-content]');
     if (!this.trigger || !this.content) {
+      whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
     const align = this.getAttribute('align');
@@ -141,6 +154,7 @@ export class PopoverElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
+    stopWaitingForParts(this);
     this.trigger?.removeEventListener('click', this.toggle);
     this.content?.removeEventListener('beforetoggle', this.onContentBeforeToggle);
     this.content?.removeEventListener('toggle', this.onContentToggle);

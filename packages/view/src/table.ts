@@ -14,7 +14,7 @@
 //     firing `onSort(columnKey, direction)`. The header row joins the grid's keyboard model instead
 //     of adding Tab stops: the grid stays one Tab stop, focus stays on the container, ArrowUp from
 //     the first row moves to the header row (from a cell, to its own column's header when that is
-//     sortable), Left/Right/Home/End move between sortable headers
+//     sortable), Left/Right/Home/End move between the sortable headers that CSS does not hide
 //     (`aria-activedescendant` names the header cell, which carries `data-active-cell`), and
 //     ArrowDown returns to the rows (the APG grid and sortable-table patterns). The header cell is
 //     the control, so what says it can be activated is its description (`sortDescription`), not a
@@ -42,6 +42,7 @@ import {
 } from './virtual-list.js';
 import { resolveTextDirection } from './text-direction.js';
 import { keymapAction } from './vlist-keymap.js';
+import { nearestShown, shownIndex } from './vlist-shown.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 
 /** The two directed sort states a column can be in (the third, `none`, is the absence of a sort). */
@@ -148,6 +149,8 @@ export interface TableOptions<Row> {
   onSort?: (columnKey: string, direction: SortDirection | 'none') => void;
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
+  /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
+  restore?: VirtualListOptions<Row>['restore'];
   rowAttrs?: VirtualListOptions<Row>['rowAttrs'];
   rowHeight: number;
   rowId?: (row: Row) => string;
@@ -264,6 +267,8 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     key: string;
   }
   const sortableCells: SortableCell[] = [];
+  /** The `cell` of each of `sortableCells`. */
+  const headerCells: HTMLElement[] = [];
   const headerIdPrefix = `sb-table-${(tableSeq += 1)}-header-`;
   // Which sortable header has the grid's focus (an index into `sortableCells`), or null while the
   // rows have it. Focus itself stays on the container; this is the header row's share of the
@@ -355,6 +360,20 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     }
   };
 
+  // CSS hid the focused header (a narrower window, say): focus goes to the nearest shown sortable
+  // one, or back to the rows when there is none.
+  const leaveHiddenHeader = (): void => {
+    if (headerFocus === null) return;
+    const next = nearestShown(headerCells, headerFocus);
+    if (next === headerFocus) return;
+    if (next < 0) {
+      returnToRows();
+      return;
+    }
+    headerFocus = lastHeader = next;
+    showHeaderFocus();
+  };
+
   const cycle = (columnKey: string): void => {
     const dir = nextSortDirection(currentSort, columnKey);
     currentSort = dir === 'none' ? null : { columnKey, direction: dir };
@@ -370,12 +389,12 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     if (sortableCells.length === 0 || e.target !== container || e.defaultPrevented || e.altKey) {
       return;
     }
+    leaveHiddenHeader();
     const chord = e.ctrlKey || e.metaKey;
     if (headerFocus === null) {
       // ArrowUp from the first row enters the header row. An open cell editor owns its keys.
       if (e.key !== 'ArrowUp' || chord || e.shiftKey) return;
       if (list.selectedRank !== 0 || list.editing !== null) return;
-      e.preventDefault();
       // From a cell, to the header above it when that one is sortable.
       const column = container
         .querySelector('[data-rowindex] > [data-active-cell]')
@@ -383,7 +402,10 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       const above = sortableCells.findIndex(
         ({ cell }) => cell.getAttribute('aria-colindex') === column
       );
-      headerFocus = above >= 0 ? above : Math.min(lastHeader, sortableCells.length - 1);
+      const next = nearestShown(headerCells, above >= 0 ? above : lastHeader);
+      if (next < 0) return; // every sortable header is hidden
+      e.preventDefault();
+      headerFocus = next;
       showHeaderFocus();
       return;
     }
@@ -394,19 +416,20 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (chord || e.shiftKey) return;
-    const last = sortableCells.length - 1;
     switch (e.key) {
       case 'ArrowLeft':
       case 'ArrowRight': {
         const forward = resolveTextDirection(container) === 'rtl' ? 'ArrowLeft' : 'ArrowRight';
-        headerFocus = Math.min(Math.max(headerFocus + (e.key === forward ? 1 : -1), 0), last);
+        const step = e.key === forward ? 1 : -1;
+        const next = shownIndex(headerCells, headerFocus + step, step);
+        if (next >= 0) headerFocus = next;
         break;
       }
       case 'Home':
-        headerFocus = 0;
+        headerFocus = shownIndex(headerCells, 0, 1);
         break;
       case 'End':
-        headerFocus = last;
+        headerFocus = shownIndex(headerCells, headerCells.length - 1, -1);
         break;
       case 'ArrowDown':
         lastHeader = headerFocus;
@@ -481,6 +504,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       };
       cell.addEventListener('click', onClick);
       sortableCells.push({ cell, key: col.key });
+      headerCells.push(cell);
       disposers.push(() => cell.removeEventListener('click', onClick));
     }
     if (sortableCells.length > 0) {
@@ -493,6 +517,11 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       container.append(hint);
       for (const { cell } of sortableCells) cell.setAttribute('aria-describedby', hint.id);
       disposers.push(() => hint.remove());
+      if (typeof ResizeObserver === 'function') {
+        const observer = new ResizeObserver(leaveHiddenHeader);
+        for (const cell of headerCells) observer.observe(cell);
+        disposers.push(() => observer.disconnect());
+      }
     }
     applySortAttrs(); // reflect any controlled initial sort
     applyFilterAttrs(); // …and any controlled initial filters/globalFilter

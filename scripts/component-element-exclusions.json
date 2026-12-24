@@ -1,0 +1,7 @@
+[
+  {
+    "section": "nested-layers",
+    "reason": "A demo that combines the dialog, the menu and the select, each of which has its element. It shows no component of its own.",
+    "approval": "https://github.com/statebloom/statebloom/issues/437#issuecomment-8013388792"
+  }
+]

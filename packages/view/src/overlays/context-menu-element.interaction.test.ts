@@ -6,7 +6,7 @@ import { defineContextMenu } from './context-menu-element.js';
 beforeAll(() => defineContextMenu());
 afterEach(async () => {
   document.body.replaceChildren();
-  // Park the pointer: an item opening under a resting pointer takes the highlight.
+  // Park the pointer, so that the next test starts with a move onto an item.
   const corner = document.createElement('div');
   document.body.append(corner);
   corner.style.cssText = 'position:fixed;right:0;bottom:0;width:4px;height:4px';

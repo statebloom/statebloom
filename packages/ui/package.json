@@ -85,6 +85,7 @@
     "@testing-library/jest-dom": "^7.0.1",
     "@types/node": "^26.6.5",
     "@vitest/browser-playwright": "5.1.2",
+    "axe-core": "4.14.1",
     "happy-dom": "^21.0.4",
     "playwright": "1.65.2",
     "typescript": "^7.1.2",

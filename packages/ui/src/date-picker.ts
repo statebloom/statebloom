@@ -62,14 +62,17 @@ import {
   nothing,
   render,
   resolveTextDirection,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
+  upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
+import { errorDescription } from './field-label.js';
 import { HostFormName } from './host-form-name.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -81,6 +84,10 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-siz
 // `tabindex`, no radio group), so a fixed selector in document order is exact;
 // the overlay modules' `tabbable.ts` handles arbitrary slotted content and is not exported.
 const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
+
+/** The pause between closing the dialog and announcing the chosen range, in which the trigger that focus
+ * returned to is read out. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
+const RANGE_ANNOUNCE_DELAY_MS = 500;
 
 /** An inclusive civil-date range as `YYYY-MM-DD` strings. Every commit enforces `start <= end`
  * before this shape reaches a caller: a reversed calendar pick is swapped, a reversed typed range is
@@ -925,6 +932,8 @@ export class DatePickerElement extends HTMLElementBase {
   #initialRange: CivilRange | null = null;
   /** State the browser restored before the first `configuration`; applied once that is set. */
   #pendingRestoredState: string | null = null;
+  /** The range announcement that waits for focus to be back on the trigger. */
+  #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
   readonly #anchor = new AnchorController(null, {
     floating: () => this.querySelector<HTMLElement>('[data-dp-dialog]'),
@@ -991,7 +1000,8 @@ export class DatePickerElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     this.addEventListener('focusout', this.#onFocusout);
     if (this.#config) this.#renderView();
   }
@@ -1307,8 +1317,15 @@ export class DatePickerElement extends HTMLElementBase {
     this.#rangeEntryError = null;
     config.onChange?.({ end: toISO(end), start: toISO(start) });
     // The dialog closes on every route but typed entry, and its own live region leaves with it, so
-    // the commit is spoken here (#49).
-    announce(this.#rangeMessage({ end, start }));
+    // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
+    // screen reader says about that drops an announcement made in the same moment (#456).
+    const message = this.#rangeMessage({ end, start });
+    clearTimeout(this.#rangeAnnouncement);
+    if (this.#open) {
+      this.#rangeAnnouncement = setTimeout(() => announce(message), RANGE_ANNOUNCE_DELAY_MS);
+    } else {
+      announce(message);
+    }
   }
 
   /** The "Selected range" sentence for a committed range, in the configured locale. */
@@ -1934,14 +1951,14 @@ export class DatePickerElement extends HTMLElementBase {
       </p>
       ${
         message !== null
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              data-dp-error
-              id=${errorId}
-              role="alert"
-            >
-              ${message}
-            </p>`
+          ? html`${errorDescription(errorId, message)}
+              <p
+                class="mt-1 text-xs font-medium text-destructive-soft-text"
+                data-dp-error
+                role="alert"
+              >
+                ${message}
+              </p>`
           : nothing
       }
     `;
@@ -2014,15 +2031,15 @@ export class DatePickerElement extends HTMLElementBase {
       </div>
     `;
     const message = (id: string, field_: string, text: string): TemplateResult =>
-      html`<p
-        class="mt-1 text-xs font-medium text-destructive-soft-text"
-        data-dp-error
-        data-dp-error-field=${field_}
-        id=${id}
-        role="alert"
-      >
-        ${text}
-      </p>`;
+      html`${errorDescription(id, text)}
+        <p
+          class="mt-1 text-xs font-medium text-destructive-soft-text"
+          data-dp-error
+          data-dp-error-field=${field_}
+          role="alert"
+        >
+          ${text}
+        </p>`;
     return html`
       <div aria-labelledby=${labelId} data-dp-group role="group">
         <span
@@ -2078,9 +2095,17 @@ export class DatePickerElement extends HTMLElementBase {
     `;
   }
 
+  /** A click on the label of a picker without a text field focuses the trigger. The browser would also
+   * press it, which opens the calendar. */
+  readonly #onLabelClick = (event: Event): void => {
+    event.preventDefault();
+    this.focus();
+  };
+
   #triggerTemplate(config: DatePickerConfiguration): TemplateResult {
     const labelId = `${this.#baseId}-label`;
     const valueId = `${this.#baseId}-value`;
+    const triggerId = config.id ?? this.#baseId;
     const dialogId = `${this.#baseId}-dialog`;
     const disabled = this.#isDisabled();
     const openLabel = config.openLabel ?? 'Choose date';
@@ -2098,13 +2123,16 @@ export class DatePickerElement extends HTMLElementBase {
       : this.#value
         ? formatMedium(this.#value, this.#locale())
         : openLabel;
+    // `aria-labelledby` names the trigger, and `for` ties the label to it as well: without it VoiceOver
+    // says only the value once that has changed (#455).
     return html`
       <label
         class=${cx(
           config.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'
         )}
+        for=${triggerId}
         id=${labelId}
-        @click=${(): void => this.focus()}
+        @click=${this.#onLabelClick}
       >
         ${config.label}
       </label>
@@ -2119,7 +2147,7 @@ export class DatePickerElement extends HTMLElementBase {
         ?data-invalid=${invalid}
         data-testid=${config.testId ?? nothing}
         ?disabled=${disabled}
-        id=${config.id ?? this.#baseId}
+        id=${triggerId}
         type="button"
         @click=${(): void => this.#openDialog()}
         @keydown=${this.#onTriggerKeydown}
@@ -2131,14 +2159,14 @@ export class DatePickerElement extends HTMLElementBase {
         !invalid
           ? nothing
           : config.errorMessage
-            ? html`<p
-                class="mt-1 text-xs font-medium text-destructive-soft-text"
-                data-dp-error
-                id=${errorId}
-                role="alert"
-              >
-                ${config.errorMessage}
-              </p>`
+            ? html`${errorDescription(errorId, config.errorMessage)}
+                <p
+                  class="mt-1 text-xs font-medium text-destructive-soft-text"
+                  data-dp-error
+                  role="alert"
+                >
+                  ${config.errorMessage}
+                </p>`
             : html`<span class=${visuallyHiddenClass()} id=${errorId}
                 >${config.invalidLabel ?? DEFAULT_INVALID_LABEL}</span
               >`

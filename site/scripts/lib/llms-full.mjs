@@ -28,9 +28,10 @@ export function listedPages(llmsText, siteUrl) {
 /**
  * Pages whose Markdown source is written under `src/pages/` by a generator that runs before the
  * build and is gitignored (gen-api-reference.mjs: `tutorial` and `api/**`; gen-designer-docs.mjs:
- * `tokens`, `override-contract`). There is no generator for a Component Reference page here.
+ * `tokens`, `override-contract`; gen-conformance-pages.mjs: `conformance`). There is no generator
+ * for a Component Reference page here.
  */
-const GENERATED_PAGES = new Set(['tutorial', 'tokens', 'override-contract']);
+const GENERATED_PAGES = new Set(['conformance', 'tutorial', 'tokens', 'override-contract']);
 
 /** True when `slug` has a page source: an `.astro` or `.md` file under `src/pages/`, or a registered generator's output. */
 export function hasPageSource(slug, sourceExists) {

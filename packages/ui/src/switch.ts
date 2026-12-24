@@ -27,6 +27,7 @@ import {
   html,
   ifDefined,
   nothing,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
@@ -193,7 +194,7 @@ export class SwitchElement extends FormAssociatedElement<
     // Light-DOM custom elements are inline by default; an inline-flex host keeps the control and its
     // label sitting alongside surrounding content (same imperative, no-shared-stylesheet idiom as
     // `input.ts`/`slider.ts`).
-    this.style.display = 'inline-flex';
+    setDefaultDisplay(this, 'inline-flex');
     // The error message wraps onto its own line under the control.
     this.style.flexWrap = 'wrap';
     super.connectedCallback();

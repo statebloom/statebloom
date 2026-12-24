@@ -15,6 +15,7 @@ import { act, createElement, useCallback, useState, version as reactVersion } fr
 import type { ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Root } from 'react-dom/client';
+import { mountReactComponent } from '../components/hosts/react.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import { assignHostOwnedProperties } from './property-channel.js';
 import type {
@@ -173,6 +174,7 @@ export function createReactAdapter(): HostAdapter {
         writeBack: (value) => drive(() => probe.controller?.setCount(value)),
       };
     },
+    mountComponent: mountReactComponent,
     name: 'react',
     propertyChannel:
       'JSX/`createElement` prop — React 19 writes it as a DOM property once the name exists on the upgraded instance; a `ref` callback covers the `on*`-named callback prop and the pre-definition case',

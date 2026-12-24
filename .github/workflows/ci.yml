@@ -1,16 +1,17 @@
 # Generated artifacts, the publish-integrity pack check, the prose check, StateBloom's guards, every
 # package's unit tests, the docs-site build and the real-browser conformance checks (native upgrade,
-# framework interop, island, the gallery once per engine, the scaffold smoke), and the gallery and
+# framework interop, island, the gallery in each engine, the scaffold smoke), and the gallery and
 # docs search again in macOS WebKit.
 # Each runs with the repository's own scripts; nothing here needs a task runner, and none has a
-# prerequisite that is not in the command (the generated, pack and docs-site jobs regenerate their
+# prerequisite that is not in the command (the generated, pack and docs-build jobs regenerate their
 # docs and install site/'s dependencies themselves; the unit-tests job builds the packages and the
 # browser jobs build what they run, and all install the browser engines they drive). Every job
 # runs on the Node in .node-version except `smoke-minimum-node`, which runs the scaffold smoke on the
 # oldest Node the packages' `engines` field allows.
 #
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
-# as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine.
+# as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine, two
+# for Firefox; a pull request that changes only documentation skips it.
 name: CI
 
 on:
@@ -23,7 +24,7 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels that pull request's run in flight (a superseded run would
-# otherwise hold up to 9 of the free plan's 20 concurrent jobs, and a macOS job of its 5). Every
+# otherwise hold most of the free plan's 20 concurrent jobs, and a macOS job of its 5). Every
 # other run gets its own group, so a push to main or a manual dispatch is never cancelled.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || github.run_id }}
@@ -105,7 +106,11 @@ jobs:
     # that scripts/statebloom-guards/dependency-audit-exceptions.tsv does not list (CONTRIBUTING.md,
     # "Dependency advisories"); it reads the registry, so an outage fails the job. On a pull request
     # it first checks that every non-merge commit carries a `Signed-off-by` line (CONTRIBUTING.md,
-    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`).
+    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`). `check:conformance`
+    # fails on a gallery section without a complete conformance record and lists the stale and untested
+    # ones, which block a release and no pull request; `check:accessibility-claims` fails when a
+    # published text claims more than the records support (packages/ui/conformance/README.md has both
+    # remedies).
     name: StateBloom guards
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -138,12 +143,20 @@ jobs:
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
+      - run: pnpm run check:component-elements
       - run: pnpm run check:layout-animations
       - run: pnpm run check:lit-analyzer
       - run: pnpm run check:aria-invalid-styling
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
+      # On a pull request, the update records of its base commit must be unchanged too.
+      - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - run: pnpm run check:benchmark-published
+      - run: pnpm run check:conformance
+      - run: pnpm run check:accessibility-claims
       - run: pnpm run test:guards
 
   unit-tests:
@@ -161,7 +174,8 @@ jobs:
     timeout-minutes: 30
     env:
       STATEBLOOM_ENGINES: chromium,firefox
-      STATEBLOOM_TIMEOUT_SCALE: '2'
+      # The component tests of a package share one Firefox, where a real click has taken 10s here.
+      STATEBLOOM_TIMEOUT_SCALE: '4'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -175,22 +189,14 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test
 
-  docs-site:
+  docs-build:
     # Builds the gallery, then the docs site (generated API pages, designer docs, Astro, the Pagefind
-    # search index, Markdown mirrors, llms-full.txt, the embedded gallery under /gallery/) and checks
-    # that its agent-readiness files and the search index landed in site/dist/.
-    # `check:docs-search` then serves site/dist/ in headless Chromium, with the Content-Security-Policy
-    # from dist/_headers, types SB201, keyedRepeat and createLocalStore into the header search with
-    # the keyboard and checks that each lists the page that documents it, then clicks results with
-    # the mouse in Chromium, Firefox and WebKit, since Safari does not focus a clicked link. It
-    # needs all three engines.
-    # `check:docs-reflow` loads every page of site/dist/ in headless Chromium and fails when one
-    # scrolls sideways at 320px or has an axe target-size or scrollable-region-focusable violation.
+    # search index, Markdown mirrors, llms-full.txt, the embedded gallery under /gallery/), checks
+    # that its agent-readiness files and the search index landed in site/dist/, and uploads both
+    # builds for the jobs that drive browsers. It installs no browser, so those jobs start sooner.
     # `test:site` runs the site tests that need site/node_modules, which `build:site` installs (the
     # guards job installs only the root workspace, so `test:guards` leaves them out).
-    # `check:audit:site` runs `npm audit` on site/package-lock.json with the same severity and
-    # exceptions as the guards job's `check:audit`.
-    name: Docs site builds with its agent-readiness files
+    name: Docs site build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -205,7 +211,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:site
       - run: pnpm run check:docs-site-build-output
-      # The built site and gallery, for the macos-webkit jobs.
+      # The built site and gallery, for the docs-site and macos-webkit jobs.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-site-and-gallery
@@ -215,20 +221,58 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - run: pnpm run test:site
+
+  docs-site:
+    # The real-browser checks of the site the docs-build job made. This job's name is a required
+    # status check, so `always()` runs it after a failed build too and the first step fails it: a
+    # skipped required check counts as passing.
+    # `check:docs-search` serves site/dist/ in headless Chromium, with the Content-Security-Policy
+    # from dist/_headers, types SB201, keyedRepeat and createLocalStore into the header search with
+    # the keyboard and checks that each lists the page that documents it, then clicks results with
+    # the mouse in Chromium, Firefox and WebKit, since Safari does not focus a clicked link. It
+    # needs all three engines.
+    # `check:docs-reflow` loads every page of site/dist/ in headless Chromium and fails when one
+    # scrolls sideways at 320px or has an axe target-size or scrollable-region-focusable violation.
+    # `check:audit:site` runs `npm audit` on site/package-lock.json with the same severity and
+    # exceptions as the guards job's `check:audit`.
+    name: Docs site builds with its agent-readiness files
+    needs: docs-build
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: The site was built
+        env:
+          RESULT: ${{ needs.docs-build.result }}
+        run: test "$RESULT" = success
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site-and-gallery
+          path: .
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:docs-search
       - run: pnpm run check:docs-reflow
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs four real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs five real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
-    #   - check:framework-interop runs the shared interop specification (18 cases) against eight
-    #     hosts (plain DOM, React, Vue, Svelte, Solid, Angular, Lit, Preact) in the same three engines.
+    #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
+    #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
+    #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
     #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
@@ -236,7 +280,12 @@ jobs:
     #     step) in Chromium against the built `@statebloom/view/view` entry and its workspace
     #     dependencies, checks the counter renders and increments, and checks the request graph
     #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
-    # A failure prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
+    #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
+    #     and compares its DOM calls, document changes, signal recomputations, template evaluations
+    #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
+    #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
+    #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
+    # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, add that package to WORKSPACE_IMPORTS in
     # scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
@@ -261,13 +310,44 @@ jobs:
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
+      - run: pnpm run check:benchmark-counts
+
+  changes:
+    # Whether the pull request can change what the gallery checks find
+    # (scripts/lib/change-scope.mjs: false only when every changed file is documentation). Every
+    # other event runs them.
+    name: What changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      gallery: ${{ steps.scope.outputs.gallery }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+      - id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then
+            node scripts/ci-gallery-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo gallery=true >> "$GITHUB_OUTPUT"
+          fi
 
   gallery:
     # check:gallery builds examples/gallery, serves its dist/ and loads it in one engine, once per
     # theme (system, light, dark, high-contrast, dark-high-contrast and the four Catppuccin flavors): it checks that the
     # theme applies, every section renders, the console and network are clean, and axe finds no
     # WCAG 2.0/2.1/2.2 A/AA violation on the page or in any overlay a `data-gallery-open` trigger
-    # opens. Violations accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
+    # opens, and highlighted rows, field edges and separator lines have 3:1 contrast. Violations
+    # accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
     # runs again at 320x256 CSS px, where no demo and no open overlay may be too wide. With forced
     # colors emulated, every control Tab reaches, on the page and in each overlay, must draw a
     # focus outline, and every state shown (checked, selected, highlighted…) must stay visible;
@@ -278,17 +358,26 @@ jobs:
     # width, the skip link, switch thumbs, the toast stack and directional
     # icons. Failures owned by another open issue, and SC 2.5.8 exceptions, are in
     # scripts/gallery-check-exceptions.json.
-    # The check is serial inside one browser (about 4 to 6 minutes an engine), so each engine gets
-    # its own runner and the three run at once; `fail-fast` is off so one run reports every engine.
-    # Each run writes a report of what it covered and what each exception matched. No one engine can
-    # tell that an exception is stale, so the `gallery-exceptions` job judges the three reports.
-    name: Gallery in ${{ matrix.engine }}
+    # The check is serial inside one browser, so each engine is split by theme over two runners
+    # (the checks that run once go with `light`, so its part has fewer themes), and
+    # `fail-fast` is off so one run reports every job. Each run writes a report of what it covered
+    # and what each exception matched. No one run can tell that an exception is stale, so the
+    # `gallery-exceptions` job judges the reports together, and fails when an engine missed a theme.
+    name: Gallery in ${{ matrix.engine }} (${{ matrix.part }} of 2)
+    needs: changes
+    if: ${{ needs.changes.outputs.gallery == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, firefox, webkit]
+        part: [1, 2]
+        include:
+          - part: 1
+            themes: light,dark,high-contrast
+          - part: 2
+            themes: system,dark-high-contrast,latte,frappe,macchiato,mocha
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -300,16 +389,19 @@ jobs:
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
-      - run: pnpm run check:gallery --browser ${{ matrix.engine }} --report "${{ runner.temp }}/gallery-report/${{ matrix.engine }}.json"
+      - env:
+          THEMES: ${{ matrix.themes }}
+          REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json
+        run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gallery-report-${{ matrix.engine }}
-          path: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}.json
+          name: gallery-report-${{ matrix.engine }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json
           if-no-files-found: error
           retention-days: 1
 
   gallery-exceptions:
-    # Merges the per-engine reports and fails for each entry of scripts/gallery-axe-exceptions.json
+    # Merges the gallery jobs' reports and fails for each entry of scripts/gallery-axe-exceptions.json
     # or scripts/gallery-check-exceptions.json that matched nothing in any engine, so the lists
     # cannot go stale (scripts/check-gallery-stale.mjs). It needs no install: the script imports
     # only Node. Entries with `when` are judged by the macOS run they name, in the macos-webkit jobs.
@@ -360,10 +452,12 @@ jobs:
     # ruleset's status-check context, so it stays when the work behind it moves between jobs: it
     # passes when every job above that makes up the conformance checks passed. `always()` runs it
     # after a failure too, so the required check reports red instead of being skipped (a skipped
-    # required check counts as passing). When a job joins or leaves the conformance checks, change
-    # `needs`.
+    # required check counts as passing). The gallery jobs may be skipped only when the `changes`
+    # job said the gallery is unaffected. When a job joins or leaves the conformance checks, change
+    # `needs`. scripts/statebloom-guards/gallery-required.test.ts fails when the gallery scans are
+    # narrowed or stop being needed here.
     name: Browser conformance in real browsers
-    needs: [browser-checks, gallery, gallery-exceptions, smoke]
+    needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -373,21 +467,28 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
-          echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+          echo "$RESULTS" | jq -e '
+            .changes.outputs.gallery as $gallery
+            | to_entries
+            | all(.value.result == "success"
+                or ($gallery == "false" and .value.result == "skipped"
+                    and (.key == "gallery" or .key == "gallery-exceptions")))
+          ' > /dev/null
 
   macos-webkit-keyboard-on:
     # Playwright's WebKit on Linux is the GTK/WPE port; on macOS it is the Cocoa port Safari uses,
     # and the two differ: macOS WebKit does not focus a clicked button or link, and its Tab skips
     # buttons and links unless the system's keyboard navigation setting is on. So the real-browser
     # checks that matter for Safari run again here, in WebKit on `macos-latest` (free on a public
-    # repository), against the gallery the docs-site job built:
+    # repository), against the gallery the docs-build job built:
     #   - check:gallery --browser webkit, with keyboard navigation on (AppleKeyboardUIMode 2, how a
     #     Mac keyboard user usually has it): every check the gallery jobs run.
-    # The docs-site job builds the gallery as part of the site, so it is not built again here;
+    # The docs-build job builds the gallery as part of the site, so it is not built again here;
     # only @statebloom/testing, whose Tab-walk helpers check:gallery imports, is built. The runs
     # with keyboard navigation off are in the macos-webkit-keyboard-off job, so the two run at once.
     name: Gallery in macOS WebKit, keyboard navigation on
-    needs: docs-site
+    needs: [changes, docs-build]
+    if: ${{ needs.changes.outputs.gallery == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -412,7 +513,7 @@ jobs:
           pnpm run check:gallery --skip-build --browser webkit
 
   macos-webkit-keyboard-off:
-    # The macOS WebKit checks under Safari's default Tab, against the site and gallery the docs-site
+    # The macOS WebKit checks under Safari's default Tab, against the site and gallery the docs-build
     # job built:
     #   - check:gallery --browser webkit --theme light, with keyboard navigation off (the macOS
     #     default): the light-theme checks, keyboard included. Its known failures are the
@@ -422,7 +523,7 @@ jobs:
     #   - `@statebloom/view`'s and `@statebloom/ui`'s component tests in Vitest Browser Mode, in WebKit.
     # Each check runs even when the one before it failed, so one run reports both.
     name: Gallery, docs search and component tests in macOS WebKit, keyboard navigation off
-    needs: docs-site
+    needs: docs-build
     runs-on: macos-latest
     timeout-minutes: 30
     steps:

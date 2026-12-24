@@ -101,13 +101,38 @@ describe('command primitive — combobox ↔ grid wiring', () => {
 
   it('tracks the active cell with aria-activedescendant + aria-selected', () => {
     const { el, input } = mount();
-    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
     expect(cells(el)[0]!.getAttribute('aria-selected')).toBe('true');
     expect(cells(el)[1]!.getAttribute('aria-selected')).toBe('false');
 
     key(input, 'ArrowDown');
     expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-1');
     expect(cells(el)[1]!.getAttribute('aria-selected')).toBe('true');
+  });
+
+  // With an active descendant on focus, a screen reader says the first result and never the field (#452).
+  it('names no active cell on focus, until the user types or moves', () => {
+    const { el, input, items } = mount();
+    input.focus();
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    expect(cells(el)[0]!.getAttribute('aria-selected')).toBe('true');
+
+    type(input, 'go to');
+    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
+
+    input.blur();
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    input.focus();
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    key(input, 'ArrowUp');
+    expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-0');
+    expect(items[0]!.run).not.toHaveBeenCalled();
+  });
+
+  it('runs the highlighted first result on Enter in the untouched field', () => {
+    const { input, items } = mount();
+    input.focus();
+    key(input, 'Enter');
+    expect(items[0]!.run).toHaveBeenCalledTimes(1);
   });
 
   it('is collapsed while nothing matches, and expanded again once something does', () => {
@@ -250,9 +275,13 @@ describe('command primitive — running items', () => {
     expect(blocked.run).not.toHaveBeenCalled();
   });
 
-  it('makes the hovered row active', () => {
+  it('makes the hovered row active, and names it in the field that has focus', () => {
     const { el, input } = mount();
-    cells(el)[2]!.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+    cells(el)[1]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
+    expect(cells(el)[1]!.getAttribute('aria-selected')).toBe('true');
+    expect(input.hasAttribute('aria-activedescendant')).toBe(false);
+    input.focus();
+    cells(el)[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
   });
 });
@@ -321,7 +350,7 @@ describe('command primitive — filtering', () => {
 });
 
 describe('command primitive — announcements and rendered state', () => {
-  it('announces the result count in a visually-hidden polite live region', () => {
+  it('announces the result count in a visually-hidden polite live region once typing pauses', async () => {
     const { el, input } = mount({ resultsLabel: (count) => `Results: ${count}` });
     const status = el.querySelector<HTMLElement>('[role="status"]');
     expect(status).not.toBeNull();
@@ -329,8 +358,28 @@ describe('command primitive — announcements and rendered state', () => {
     expect(status!.className).toContain('sr-only');
     expect(status!.textContent).toContain('Results: 3');
 
+    // Written under the first letter, the count is cut off by the echo of the next ones (#459).
+    const spoken: string[] = [];
+    new MutationObserver(() => spoken.push(status!.textContent.trim())).observe(status!, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+    type(input, 'g');
+    type(input, 'gz');
     type(input, 'members');
-    expect(el.querySelector('[role="status"]')!.textContent).toContain('Results: 1');
+    expect(status!.textContent).toContain('Results: 3');
+    await expect.poll(() => status!.textContent.trim()).toBe('Results: 1');
+    expect(spoken).toEqual(['Results: 1']);
+  });
+
+  it('says "1 result" and "0 results"', async () => {
+    const { el, input } = mount();
+    const status = el.querySelector<HTMLElement>('[role="status"]')!;
+    type(input, 'members');
+    await expect.poll(() => status.textContent.trim()).toBe('1 result');
+    type(input, 'zzz');
+    await expect.poll(() => status.textContent.trim()).toBe('0 results');
   });
 
   // A role-based control must express unavailability with `aria-disabled`, never the native
@@ -484,9 +533,10 @@ describe('command primitive — large result sets', () => {
 
   it('moves the active row with the pointer through the same delegated handler', () => {
     const { el, input } = mount();
+    input.focus();
     cells(el)[2]!
       .querySelector('span')!
-      .dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+      .dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(input.getAttribute('aria-activedescendant')).toBe('test-command-cell-2');
   });
 });

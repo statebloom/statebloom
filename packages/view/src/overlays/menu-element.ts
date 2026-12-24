@@ -25,6 +25,7 @@
 // menu behavior in `menu-tree.ts`: keyboard Enter/Space never activates a disabled item, a pointer
 // click on one is stopped in the capture phase, and it stays in the roving sequence, like
 // `command-element.ts`'s `CommandItem.disabled`.
+import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
@@ -93,6 +94,7 @@ export class MenuElement extends HTMLElementBase {
     this.trigger = this.querySelector<HTMLElement>('[data-menu-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-menu-content]');
     if (!this.trigger || !this.content) {
+      whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
     const placement = this.getAttribute('placement');
@@ -126,6 +128,7 @@ export class MenuElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
+    stopWaitingForParts(this);
     this.trigger?.removeEventListener('click', this.onTriggerClick);
     this.trigger?.removeEventListener('keydown', this.onTriggerKeydown);
     this.tree?.dispose();

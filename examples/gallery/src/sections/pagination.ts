@@ -1,4 +1,4 @@
-import { pagination } from '@statebloom/ui/pagination';
+import { definePagination, pagination } from '@statebloom/ui/pagination';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -8,6 +8,17 @@ function paged(initial: number, pageCount: number, label: string): HTMLElement {
   return live(() =>
     pagination({ label, onPageChange: (next) => page.set(next), page: page(), pageCount })
   );
+}
+
+/** `<sb-pagination>` in a host that owns the page and listens for `page-change`. */
+function pagedElement(initial: number, pageCount: number, label: string): HTMLElement {
+  const element = document.createElement('sb-pagination');
+  const show = (page: number): void => {
+    element.configuration = { label, page, pageCount };
+  };
+  element.addEventListener('page-change', (event) => show(event.detail.page));
+  show(initial);
+  return element;
 }
 
 export const section: GallerySection = {
@@ -24,8 +35,9 @@ export const section: GallerySection = {
     },
     { keys: 'Enter or Space', action: 'Go to the focused page, or to the previous or next page.' },
   ],
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    definePagination(); // registers <sb-pagination>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">First page of 12</h3>
         ${paged(1, 12, 'Pagination, first page')}
@@ -46,5 +58,10 @@ export const section: GallerySection = {
         <h3 class="gallery-label">Narrow container</h3>
         <div class="gallery-narrow">${paged(3, 12, 'Pagination, narrow')}</div>
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        ${pagedElement(6, 12, 'Pagination, element')}
+      </div>
+    </div>`;
+  },
 };

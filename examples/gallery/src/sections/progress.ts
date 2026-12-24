@@ -1,4 +1,9 @@
-import { progress, type ProgressSize, type ProgressTone } from '@statebloom/ui/progress';
+import {
+  defineProgress,
+  progress,
+  type ProgressSize,
+  type ProgressTone,
+} from '@statebloom/ui/progress';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -23,8 +28,9 @@ export const section: GallerySection = {
   module: '@statebloom/ui/progress',
   summary:
     'A progress bar with a determinate value or an indeterminate animation, in three track sizes and five tones.',
-  render: () =>
-    html`<div class="gallery-stack gallery-narrow">
+  render: () => {
+    defineProgress(); // registers <sb-progress>
+    return html`<div class="gallery-stack gallery-narrow">
       <div class="gallery-stack">
         <h3 class="gallery-label">Determinate</h3>
         ${VALUES.map((value) => progress({ label: `Upload, ${value} percent`, value }))}
@@ -51,5 +57,13 @@ export const section: GallerySection = {
               ${progress({ label: state, tone, value: 60 })}`
         )}
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <sb-progress .configuration=${{ label: 'Upload, 40 percent', value: 40 }}></sb-progress>
+        <sb-progress
+          .configuration=${{ label: 'Upload failed, 60 percent', tone: 'destructive', value: 60 }}
+        ></sb-progress>
+      </div>
+    </div>`;
+  },
 };

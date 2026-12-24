@@ -9,7 +9,22 @@ import { fileURLToPath } from 'node:url';
 import { configureTagPrefix, DEFAULT_TAG_PREFIX } from '@statebloom/view';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { defineAvatar } from './avatar.js';
-import { checkboxGroup } from './checkbox-group.js';
+import { defineBadge } from './badge.js';
+import { defineBreadcrumb } from './breadcrumb.js';
+import { defineButton } from './button.js';
+import { defineCard } from './card.js';
+import { defineDataList } from './data-list.js';
+import { defineEmptyState } from './emptyState.js';
+import { defineErrorState } from './errorState.js';
+import { defineItem } from './item.js';
+import { definePagination } from './pagination.js';
+import { defineProgress } from './progress.js';
+import { defineRejectNotice } from './reject-notice.js';
+import { defineSkeleton } from './skeleton.js';
+import { defineSparkline } from './sparkline.js';
+import { defineSpinner } from './spinner.js';
+import { defineSyncStatus } from './sync-status.js';
+import { checkboxGroup, defineCheckboxGroup } from './checkbox-group.js';
 import { defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { dialog } from './dialog.js';
@@ -27,6 +42,22 @@ const here = dirname(fileURLToPath(import.meta.url));
 /** Every `defineX()` this package ships, with the local names it registers. */
 const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineAvatar, ['avatar']],
+  [defineBadge, ['badge']],
+  [defineBreadcrumb, ['breadcrumb']],
+  [defineButton, ['button']],
+  [defineCard, ['card']],
+  [defineCheckboxGroup, ['checkbox-group']],
+  [defineDataList, ['data-list']],
+  [defineEmptyState, ['empty-state']],
+  [defineErrorState, ['error-state']],
+  [defineItem, ['item']],
+  [definePagination, ['pagination']],
+  [defineProgress, ['progress']],
+  [defineRejectNotice, ['reject-notice']],
+  [defineSkeleton, ['skeleton']],
+  [defineSparkline, ['sparkline']],
+  [defineSpinner, ['spinner']],
+  [defineSyncStatus, ['sync-status']],
   [defineCheckbox, ['checkbox']],
   [defineDatePicker, ['date-picker']],
   [defineDeclarativeForm, ['declarative-form', 'input', 'textarea']],

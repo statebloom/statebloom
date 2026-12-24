@@ -5,7 +5,7 @@ import rootConfig, { scaledTimeout } from '../../vitest.config.ts';
 import { SITE_DEPENDENCY_TESTS } from './site-dependency-tests.ts';
 
 // `pnpm run test:site`: the site tests that need site/node_modules (see site-dependency-tests.ts).
-// The docs-site job runs it after `build:site`, which installs them.
+// The docs-build job runs it after `build:site`, which installs them.
 export default defineConfig({
   ...rootConfig,
   root: resolve(dirname(fileURLToPath(import.meta.url)), '../..'),

@@ -2,6 +2,7 @@
 // fine-grained render effect per pooled host, the window render that assigns rows to hosts, and the
 // re-rank slide over those hosts.
 import { html, nothing } from 'lit-html';
+import { type ChildPart, Directive, directive } from 'lit-html/directive.js';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 // The package's own batching `render()` wrapper, not lit-html's raw export, so each row's per-row
@@ -96,6 +97,30 @@ function editorTemplate<Row>(
   >`;
 }
 
+/**
+ * Puts a DOM node a cell returned into that cell, also when the cell showed the same node before.
+ * lit-html skips a value it has already committed, but rows are recycled: the row may have been shown
+ * by another host in between, which took the node with it.
+ */
+class PlacedNodeDirective extends Directive {
+  public render(node: Node): Node {
+    return node;
+  }
+
+  public override update(part: ChildPart, [node]: [Node]): Node {
+    if (node.parentNode !== part.parentNode) part.parentNode.insertBefore(node, part.endNode);
+    return node;
+  }
+}
+const placedNode = directive(PlacedNodeDirective);
+
+/** What to render for a cell's value: anything lit-html takes, and a DOM node a row owns. */
+function cellContent(value: unknown): unknown {
+  return typeof value === 'object' && value !== null && 'nodeType' in value
+    ? placedNode(value as Node)
+    : value;
+}
+
 function rowTemplate<Row>(s: VListState<Row>, row: Row, rank: number, editingKey: string | null) {
   return html`${s.columns.map((c, colIndex) => {
     if (editingKey === c.key && c.edit) {
@@ -108,7 +133,7 @@ function rowTemplate<Row>(s: VListState<Row>, row: Row, rank: number, editingKey
       ${styleProperties(CELL_STYLE)}
       aria-readonly=${ifDefined(c.edit ? 'false' : undefined)}
       aria-colindex=${colIndex + 1}
-      >${c.cell(row)}</span
+      >${cellContent(c.cell(row))}</span
     >`;
   })}`;
 }
@@ -204,6 +229,11 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
       host.style.display = 'grid'; // the layout `layoutGridRow` gave it
       host.style.transform = `translateY(${pos * rowHeight}px)`;
       host.id = s.rowDomId(pos);
+      // A name `nameRow` gave this host at another rank.
+      const label = host.getAttribute('aria-labelledby');
+      if (label !== null && label !== host.id && label.startsWith(s.rowIdPrefix)) {
+        host.removeAttribute('aria-labelledby');
+      }
       // Parallel test hook: the generated id stays the ARIA target (aria-activedescendant),
       // while `data-rowindex` gives tests a stable selector decoupled from the id scheme: assert
       // on `data-rowindex`, never on the id string.

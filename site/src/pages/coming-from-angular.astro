@@ -179,8 +179,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     replacement that is replacement rather than state loss, one-time content projection with node
     identity kept, disconnect/reconnect cleanup, and a round-trip binding (element callback → host
     state → element input) asserted to converge inside an explicit bound. Sixteen of the eighteen
-    cases run on every push, and the same specification runs in chromium,
-    webkit and firefox on demand. The rule they test is the same for every host: at any moment one party, the element or the host, writes a given DOM region, so a host rerender must not patch nodes the element rendered
+    also run in happy-dom with the unit tests; CI runs all eighteen in Chromium, WebKit and Firefox
+    on every pull request, followed by one case per shipped component in the same eight hosts. The rule they test is the same for every host: at any moment one party, the element or the host, writes a given DOM region, so a host rerender must not patch nodes the element rendered
     (background: <a href="https://github.com/statebloom/statebloom/blob/main/adrs/0017-progressive-custom-element-ownership.md#the-one-writer-rule-normative-applies-to-every-profile">the one-writer rule in ADR-0017</a>).
   </p>
 
@@ -191,7 +191,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <tbody>
       <tr>
         <td>Angular</td>
-        <td>22.2.2 (zoneless, JIT)</td>
+        <td>22.2.3 (zoneless, JIT)</td>
         <td><code>[config]</code> property bindings for data, under
           <code>CUSTOM_ELEMENTS_SCHEMA</code>; a <code>#ref</code> view query for an
           <code>on*</code>-named callback prop</td>

@@ -98,13 +98,10 @@ export function field(
       }
       ${
         error
-          ? html`<p
-              class="text-xs font-medium text-destructive-soft-text"
-              id=${ifDefined(errorId)}
-              role="alert"
-            >
-              ${error}
-            </p>`
+          ? // The description is a hidden copy: VoiceOver leaves out one that is an alert (#454). It
+            // comes first, so the visible message stays the last child.
+            html`<span hidden id=${ifDefined(errorId)}>${error}</span>
+              <p class="text-xs font-medium text-destructive-soft-text" role="alert">${error}</p>`
           : nothing
       }
     </div>

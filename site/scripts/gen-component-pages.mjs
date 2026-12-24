@@ -8,6 +8,7 @@
 //     section alone (examples/gallery/src/main.ts);
 //   - the import line, from the exports the section's COMPONENT_MAP entry names;
 //   - the keyboard table, from the section's `keys`;
+//   - a link to its conformance page (scripts/gen-conformance-pages.mjs);
 //   - for each custom element the entry names: attributes, properties, events, slots, CSS parts and
 //     `:state()` names from the package's custom-elements.json, and, for the `@statebloom/ui`
 //     elements, the `data-*` names, custom properties and sizes from the styling-hooks table
@@ -31,6 +32,7 @@ import {
   loadManifestElements,
   parseStylingHooks,
 } from './lib/component-pages.mjs';
+import { conformanceRoute } from './lib/conformance-pages.mjs';
 import { publicSourceUrl, sourceLink } from './lib/public-repo.mjs';
 import { extractExports, loadPackageProgram } from './lib/ts-extract.mjs';
 
@@ -261,6 +263,12 @@ function renderPage(section) {
   if (section.keys.length > 0) {
     out.push('## Keyboard', '', ...table(['Keys', 'Action'], section.keys.map((key) => [`<kbd>${cell(key.keys)}</kbd>`, cell(key.action)])));
   }
+  out.push(
+    '## Accessibility checks',
+    '',
+    `[Conformance of ${section.title}](${conformanceRoute(id)}) lists what was checked in this component, by which method and with what result, the known gaps, and what was not tested.`,
+    ''
+  );
   if ((entry.elements ?? []).length > 0) {
     out.push('## Elements', '');
     for (const tag of entry.elements) out.push(...renderElement(tag));

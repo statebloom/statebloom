@@ -22,6 +22,7 @@ import {
   html,
   ifDefined,
   nothing,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
@@ -29,7 +30,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
-import { fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
 import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -430,7 +431,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size to
     // its container. Set imperatively (no shared stylesheet edit) so the primitive stays self-contained.
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
     super.connectedCallback();
   }
 
@@ -682,17 +683,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
           : nothing
       }
-      ${
-        showError
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              id=${errorId}
-              role="alert"
-            >
-              ${config.errorMessage}
-            </p>`
-          : nothing
-      }
+      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
     `;
   }
 

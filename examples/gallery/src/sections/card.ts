@@ -1,4 +1,4 @@
-import { card, type CardSize, type CardTone } from '@statebloom/ui/card';
+import { card, type CardSize, type CardTone, defineCard } from '@statebloom/ui/card';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -21,8 +21,9 @@ export const section: GallerySection = {
   group: 'Layout',
   module: '@statebloom/ui/card',
   summary: 'A bordered surface container in five tones and three padding sizes.',
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineCard(); // registers <sb-card>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Tones</h3>
         <div class="gallery-grid">
@@ -47,5 +48,19 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <div class="gallery-grid">
+          <sb-card .configuration=${{ tone: 'info' }}>
+            <p class="font-semibold">Info</p>
+            <p class="text-sm">Last synced 4 minutes ago.</p>
+          </sb-card>
+          <sb-card .configuration=${{ size: 'lg' }}>
+            <p class="font-semibold">Large padding</p>
+            <p class="text-sm">One sentence of body text.</p>
+          </sb-card>
+        </div>
+      </div>
+    </div>`;
+  },
 };

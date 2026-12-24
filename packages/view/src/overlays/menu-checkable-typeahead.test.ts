@@ -58,7 +58,7 @@ describe('checkbox and radio items', () => {
     expect(content.hidden).toBe(false);
     expect(document.activeElement).toBe(items[1]);
 
-    items[2]!.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    items[2]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     key(items[2]!, ' ');
     expect(content.hidden).toBe(false);
     expect(document.activeElement).toBe(items[2]);

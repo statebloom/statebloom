@@ -1,7 +1,7 @@
 // scripts/gen-statebloom-intro.mjs under `check-statebloom-generated`: the definition of
-// StateBloom is one sentence in six places, so a copy reworded by hand fails the check, and so does
-// a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the files
-// involved.
+// StateBloom is the same text in five places, so a copy reworded by hand fails the check, and so
+// does a page that stops rendering the shared `DEFINITION`. Each case runs on a scratch copy of the
+// files involved.
 
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -10,26 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DEFINITION_PAGES, generateIntro, INTRO_ARTIFACTS } from '../gen-statebloom-intro.mjs';
 import { checkGenerated } from '../lib/statebloom-generated.mjs';
-import {
-  COUNTER_SOURCE,
-  DEFINITION,
-  SB201_HELP_FIXTURE,
-  SB201_THROWN_FIXTURE,
-  SIZE_BUDGET,
-} from '../../site/scripts/lib/intro.mjs';
+import { COUNTER_SOURCE, DEFINITION, SIZE_BUDGET } from '../../site/scripts/lib/intro.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'statebloom-intro-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
-const INPUTS = [
-  ...INTRO_ARTIFACTS,
-  ...DEFINITION_PAGES,
-  COUNTER_SOURCE,
-  SB201_THROWN_FIXTURE,
-  SB201_HELP_FIXTURE,
-  SIZE_BUDGET,
-];
+const INPUTS = [...INTRO_ARTIFACTS, ...DEFINITION_PAGES, COUNTER_SOURCE, SIZE_BUDGET];
 
 let copies = 0;
 function copyRoot(): string {
@@ -69,7 +56,7 @@ describe('the definition guard', () => {
     const root = copyRoot();
     const file = join(root, rel);
     const text = readFileSync(file, 'utf8');
-    // Every use of DEFINITION after the import (the home page has two) becomes a sentence of its own.
+    // Every use of DEFINITION after the import becomes a sentence of its own.
     const importEnd = text.indexOf("intro.mjs';") + "intro.mjs';".length;
     const own = "'StateBloom is a local-first UI toolkit.'";
     writeFileSync(

@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { loadGalleryKeys, parseGroupOrder, parseSection } from './gallery-keys.mjs';
+import { loadGallerySections, parseGroupOrder, parseSection } from './gallery-keys.mjs';
 
 const GALLERY = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', 'examples', 'gallery');
 
@@ -58,11 +58,11 @@ describe('parseSection', () => {
   });
 });
 
-describe('loadGalleryKeys', () => {
+describe('loadGallerySections', () => {
   it.skipIf(!existsSync(join(GALLERY, 'src', 'sections')))(
     'finds the keys of every gallery section that declares them, in page order',
     () => {
-      const sections = loadGalleryKeys(GALLERY);
+      const sections = loadGallerySections(GALLERY).sections.filter((section) => section.keys.length > 0);
       const declaring = readdirSync(join(GALLERY, 'src', 'sections')).filter((name) =>
         /^ {2}keys: \[/m.test(readFileSync(join(GALLERY, 'src', 'sections', name), 'utf8'))
       );

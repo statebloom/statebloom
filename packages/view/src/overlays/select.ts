@@ -43,6 +43,7 @@
 // - Imports only sibling `@statebloom/view` modules and ships no
 //     human text: the placeholder and item labels are the consumer's light-DOM content.
 import { AnchorController } from '../anchor-controller.js';
+import { reflectAttribute } from '../reflect-attribute.js';
 import { CompoundHostElement } from '../compound-host-element.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from '../context.js';
 import { defineElement, getTagPrefix } from '../define-element.js';
@@ -60,6 +61,7 @@ import {
   type Signal,
 } from '../signals.js';
 import { scrollActiveIntoView } from './list-active-index.js';
+import { isPointerAction } from './pointer-highlight.js';
 import { listenOutsidePointer } from './popover-visibility.js';
 
 /** A registered item, as the root sees it: its current value, resolved label, and DOM node (for
@@ -946,7 +948,7 @@ export class SelectContentElement extends SelectPartElement {
  * A single option. `role="option"` + `aria-selected`, registers with the root so the root knows the
  * option set/order, and exposes `:state(selected)`/`:state(disabled)` custom states plus the
  * ADR-0008 `data-highlighted` attribute (see `sync` for why that one stays an attribute). Click
- * selects; pointer-enter highlights.
+ * selects; moving the pointer over it, or pressing it, highlights.
  */
 export class SelectItemElement extends SelectPartElement {
   // The item's own `disabled` attribute as a signal, so `sync` re-runs when it flips.
@@ -980,17 +982,23 @@ export class SelectItemElement extends SelectPartElement {
     return this.getAttribute('value') ?? '';
   }
 
+  public set value(next: string) {
+    reflectAttribute(this, 'value', next);
+  }
+
   #label(): string {
     return (this.textContent ?? '').trim();
   }
 
   protected override onContext(context: SelectContext): () => void {
+    this.upgradeProperties('value');
     this.ariaDefaults.set('role', 'option');
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
     this.#valueSig.set(this.value);
     this.setAttribute('data-select-item', '');
     this.addEventListener('click', this.#onClick);
-    this.addEventListener('pointerenter', this.#onPointerEnter);
+    this.addEventListener('pointermove', this.#onPointer);
+    this.addEventListener('pointerdown', this.#onPointer);
     const handle: SelectItemHandle = {
       disabled: () => this.hasAttribute('disabled'),
       element: this,
@@ -1008,7 +1016,8 @@ export class SelectItemElement extends SelectPartElement {
     this.#isHighlighted = isHighlighted;
     return () => {
       this.removeEventListener('click', this.#onClick);
-      this.removeEventListener('pointerenter', this.#onPointerEnter);
+      this.removeEventListener('pointermove', this.#onPointer);
+      this.removeEventListener('pointerdown', this.#onPointer);
       this.#reregister = undefined;
       this.#isSelected = undefined;
       this.#isHighlighted = undefined;
@@ -1043,9 +1052,9 @@ export class SelectItemElement extends SelectPartElement {
     context.select(this.value);
   };
 
-  readonly #onPointerEnter = (): void => {
+  readonly #onPointer = (event: PointerEvent): void => {
     const context = this.context;
-    if (!context || this.hasAttribute('disabled')) return;
+    if (!context || this.hasAttribute('disabled') || !isPointerAction(event)) return;
     context.highlight(this.value);
   };
 }

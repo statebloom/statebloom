@@ -159,8 +159,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     replacement that is replacement rather than state loss, one-time content <a href="/glossary/#content-projection">projection</a> with node
     identity kept, disconnect/reconnect cleanup, and a round-trip binding (element callback → host
     state → element input) asserted to converge inside an explicit bound, including the degenerate
-    case where the host writes back the value it was just handed. Sixteen of the eighteen run on every
-    push; all eighteen run in chromium, webkit and firefox on demand. The rule they test is the same for every host: at any moment one party, the element or the host, writes a given DOM region, so a host rerender must not patch nodes the element rendered
+    case where the host writes back the value it was just handed. Sixteen of the eighteen also run in
+    happy-dom with the unit tests; CI runs all eighteen in Chromium, WebKit and Firefox on every pull
+    request, followed by one case per shipped component in the same eight hosts. The rule they test is the same for every host: at any moment one party, the element or the host, writes a given DOM region, so a host rerender must not patch nodes the element rendered
     (background: <a href="https://github.com/statebloom/statebloom/blob/main/adrs/0017-progressive-custom-element-ownership.md#the-one-writer-rule-normative-applies-to-every-profile">the one-writer rule in ADR-0017</a>).
   </p>
 
@@ -176,18 +177,18 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr>
         <td>React</td>
-        <td>19.2.7</td>
+        <td>19.3.1</td>
         <td>Ordinary props for data; a <code>ref</code> callback for an <code>on*</code>-named
           callback prop</td>
       </tr>
       <tr>
         <td>Vue</td>
-        <td>3.5.41</td>
+        <td>3.5.47</td>
         <td>The <code>.</code> prop modifier: <code>.config</code>, <code>.onCountChange</code></td>
       </tr>
       <tr>
         <td>Svelte</td>
-        <td>5.56.9</td>
+        <td>5.60.2</td>
         <td>Ordinary attribute bindings for data; <code>bind:this</code> + <code>$effect</code> for
           an <code>on*</code>-named callback prop</td>
       </tr>

@@ -35,7 +35,7 @@
 // entry source file.
 //
 // Other pages worth knowing:
-//   - /components/ (src/pages/components.astro) is the index of the component pages and embeds the
+//   - /components/ (src/pages/components.astro) is the index of the component pages and links the
 //     whole component gallery (examples/gallery),
 //     which scripts/sync-gallery.mjs copies to public/gallery/. It is not at /gallery/ because that
 //     exact path is claimed by the copied gallery itself (Astro's public/ takes precedence over a
@@ -68,6 +68,7 @@
 //
 // On this page. The layout renders the page's slot to a string, gives each `h2`/`h3` an `id` when
 // it has none and lists them (scripts/lib/page-contents.mjs) when the page has three or more `h2`.
+// A page that is itself an index passes `contents={false}`.
 // The list is generated, so a page writes none of its own. Sections that are long lists (the API
 // pages) fold their `h3` entries into a <details>.
 //
@@ -83,8 +84,8 @@
 // built pages. The site has no runtime dependency on @statebloom/view, so this is plain markup
 // rather than its `skipLink()`.
 //
-// Length. The hand-written pages of the `WORD_LIMITED_GROUPS` sidebar groups carry
-// `data-word-limit` on <main>; the build-output guard fails such a page when its prose (the text of
+// Length. The hand-written pages of the `WORD_LIMITED_GROUPS` sidebar groups and the conformance pages
+// carry `data-word-limit` on <main>; the build-output guard fails such a page when its prose (the text of
 // <main> without code blocks) is longer. A topic that does not fit gets a page of its own.
 //
 // Description. Every page passes a one-sentence `description` (the page's `<meta name="description">`,
@@ -92,15 +93,16 @@
 // empty one, fails the build with an error naming the page, so no page falls back to a shared
 // sentence. A generated Markdown page gets it from its frontmatter (MarkdownDocsLayout.astro).
 //
-// Title. A page's `<title>` is "<title> · StateBloom docs". The home page's title is the
-// definition of StateBloom, which src/pages/index.astro passes as `title`, and stands alone.
+// Title. A page's `<title>` is "<title> · StateBloom docs". The home page's title is the first
+// sentence of the definition of StateBloom (`HOME_TITLE`, which src/pages/index.astro passes as
+// `title`), and stands alone.
 //
 // Search. The header holds the search box (src/components/Search.astro). Its index is built by
 // `pagefind --site dist` after `astro build`; only the content of `<main data-pagefind-body>` is
 // indexed, so the sidebar, header, footer and page contents are not, and 404 is left out. Guides
 // rank above the generated API pages through `data-pagefind-weight` on <main> (Pagefind's
-// per-element weight, 0 to 10, default 1): a guide's weight is `GUIDE_WEIGHT`, an API page's is the
-// default.
+// per-element weight, 0 to 10, default 1): a guide's weight is `GUIDE_WEIGHT`; an API page and the
+// conformance page of one component have the default.
 import { locate } from '../../scripts/lib/docs-nav.mjs';
 import { buildContents, withHeadingIds } from '../../scripts/lib/page-contents.mjs';
 import { wrapTables } from '../../scripts/lib/wrap-tables.mjs';
@@ -118,8 +120,9 @@ interface Props {
   // The repository path "Edit this page" links to. A page in src/nav.mjs defaults to its own
   // site/src/pages/<slug>.astro; MarkdownDocsLayout passes the `source` of a generated page.
   source?: string;
+  contents?: boolean;
 }
-const { title, description, source } = Astro.props;
+const { title, description, source, contents: showContents = true } = Astro.props;
 if (typeof description !== 'string' || description.trim() === '') {
   throw new Error(
     `${Astro.url.pathname}: the page passes no \`description\` to DocsLayout (or, for a Markdown page, has none in its frontmatter). Add one plain sentence that says what the page covers.`
@@ -127,7 +130,9 @@ if (typeof description !== 'string' || description.trim() === '') {
 }
 
 const GUIDE_WEIGHT = '5';
-const isApiPage = Astro.url.pathname.startsWith('/api/');
+const isConformancePage = Astro.url.pathname.startsWith('/conformance/');
+const isRecordPage =
+  Astro.url.pathname.startsWith('/api/') || /^\/conformance\/[^/]+/.test(Astro.url.pathname);
 const isHome = Astro.url.pathname === '/';
 const documentTitle = isHome ? title : `${title} · StateBloom docs`;
 const where = locate(NAV, SECTIONS, Astro.url.pathname);
@@ -145,7 +150,10 @@ const editUrl = sourcePath ? publicSourceUrl(sourcePath) : null;
 const generated = sourcePath !== undefined && !sourcePath.startsWith('site/src/pages/');
 const WORD_LIMITED_GROUPS = ['Start', 'Concepts', 'Guides'];
 const wordLimit =
-  !generated && where.current && WORD_LIMITED_GROUPS.includes(where.current.group) ? '1500' : undefined;
+  isConformancePage ||
+  (!generated && where.current && WORD_LIMITED_GROUPS.includes(where.current.group))
+    ? '1500'
+    : undefined;
 
 const rendered = withHeadingIds(await Astro.slots.render('default'));
 // A generated page opens with a "Generated by ..." note; it is chrome, not content, so the search
@@ -155,7 +163,7 @@ const pageHtml = wrapTables(rendered.html, title).replace(
   '$1<blockquote data-pagefind-ignore>'
 );
 const { headings } = rendered;
-const contents = buildContents(headings);
+const contents = showContents ? buildContents(headings) : null;
 const repositoryName = new URL(PUBLIC_REPO).pathname.slice(1);
 ---
 <!doctype html>
@@ -194,7 +202,7 @@ const repositoryName = new URL(PUBLIC_REPO).pathname.slice(1);
           id="main"
           tabindex="-1"
           data-pagefind-body={slug === '404' ? undefined : ''}
-          data-pagefind-weight={slug === '404' || isApiPage ? undefined : GUIDE_WEIGHT}
+          data-pagefind-weight={slug === '404' || isRecordPage ? undefined : GUIDE_WEIGHT}
           data-word-limit={wordLimit}
         >
           <Fragment set:html={pageHtml} />

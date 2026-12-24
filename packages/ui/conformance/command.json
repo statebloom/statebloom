@@ -1,0 +1,783 @@
+{
+  "section": "command",
+  "entries": [
+    {
+      "check": "check-gallery",
+      "method": "automated",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "os": "Ubuntu (GitHub-hosted)",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-64040bf5c1a3be8fdf73d21c22b56cd191908b5302f6f5a17be029fbd6a7c792"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The field is a combobox that controls a grid; each command is a row with one gridcell.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component gives no instructions.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "No field in the demo collects information about the user.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The active row has aria-selected and an outline, also under forced colors. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component has no images of text.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The row the keyboard is on has a tint and an outline of at least 3.91:1 against the surface next to it, measured in all eight themes. The edge of the field measures at least 3.04:1.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Typing and Enter ran a command; the palette opened with Enter and closed with Escape. Driven in Chromium, and check:gallery runs its keyboard walk in three engines. A pointer that rests on the open list does not undo an arrow key (pointer-highlight.interaction.test.ts, three engines).",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component sets no time limit.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Tab order follows the reading order (\"Open command palette…\", \"Commands\", \"Saved commands\"). Opening moves the focus inside and closing returns it to the control.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component has no links.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Labels say what the control or graphic is for: \"Open command palette…\", \"Commands\", \"Saved commands\".",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The highlighted row has an outline: see 1.4.11.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "No gesture with several pointers or a path.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Pressing the pointer on each control and leaving it before the release changed no state. In an open list a press highlights the row, and choosing it takes the release.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Every control is named by its visible text or label.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing is operated by dragging.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Typing filters the commands; running one takes Enter or a click.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Controls with the same function carry the same name throughout the demo.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Each field has a name and a placeholder with an example; it has no visible label, and its place above the list tells what it searches.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component detects no input errors.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Read in the accessibility tree and as keys changed it. The field is a combobox that controls a grid; each command is a row with one gridcell. The field names an active cell only after the user typed or moved, and drops it when it loses the focus.",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    },
+    {
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "os": "macOS 27.3.1",
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "The number of results is in a status next to the field, written once typing pauses (\"5 results\", \"0 results\").",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+    }
+  ]
+}

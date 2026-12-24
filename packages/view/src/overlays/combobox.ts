@@ -20,10 +20,16 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
 import { render } from '../render.js';
 import { AnchorController } from '../anchor-controller.js';
+import { setDefaultDisplay } from '../default-display.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
-import { clampedStep, scrollActiveIntoView } from './list-active-index.js';
+import {
+  clampedStep,
+  RESULTS_ANNOUNCE_DELAY_MS,
+  scrollActiveIntoView,
+} from './list-active-index.js';
 import type { Dispose } from '../signals.js';
 import { listenOutsidePointer } from './popover-visibility.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
@@ -77,9 +83,10 @@ const listboxBase =
   'z-overlay max-h-60 overflow-auto rounded-control border border-border bg-surface py-1 text-sm shadow-overlay';
 // The selected option has a check mark, drawn as in `selectItemClass` (`@statebloom/ui/select`): a
 // medium weight alone looks like the regular one in a font without it, and forced colors leave
-// nothing else. Every row keeps the space, so the labels line up.
+// nothing else. Every row keeps the space, so the labels line up. The highlighted row's tint is close
+// to the list's surface in every theme; the thin outline is what has 3:1 (WCAG 1.4.11).
 const optionBase =
-  "flex cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:text-[GrayText]";
+  "flex cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:text-[GrayText]";
 
 // ── Scope compared with reference implementations ─────────────────────────────────────────────────
 // Compared against Base UI's, Zag.js's, and Ark UI's combobox implementations (all MIT-licensed;
@@ -110,10 +117,6 @@ const MAX_RENDERED_OPTIONS = 100;
 const NO_OPTIONS: readonly ComboboxOption[] = [];
 
 const defaultMoreLabel = (count: number): string => `${count} more`;
-
-/** How long the match count waits after the last keystroke or open before it is spoken, so typing
- * `berlin` is one announcement and not six. */
-const RESULTS_ANNOUNCE_DELAY_MS = 400;
 
 let comboboxSeq = 0;
 
@@ -174,7 +177,8 @@ export class ComboboxElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     if (this.#config) this.#renderView();
   }
 

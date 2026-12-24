@@ -1,4 +1,11 @@
-import { createTable, type SortDirection } from '@statebloom/view/table';
+import {
+  applyTableQuery,
+  createTable,
+  defineTable,
+  type SortDirection,
+  type TableColumn,
+  type TableSortState,
+} from '@statebloom/view/table';
 import { html, signal } from '@statebloom/view/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
@@ -10,6 +17,49 @@ function sorted(rows: readonly Task[], key: keyof Task, direction: SortDirection
   if (direction === 'none') return [...rows];
   const sign = direction === 'ascending' ? 1 : -1;
   return rows.toSorted((a, b) => sign * a[key].localeCompare(b[key], 'en', { numeric: true }));
+}
+
+const ELEMENT_COLUMNS: ReadonlyArray<TableColumn<Task>> = [
+  {
+    key: 'title',
+    header: 'Task',
+    cell: (row) => row.title,
+    sortable: true,
+    value: (row) => row.title,
+  },
+  {
+    key: 'owner',
+    header: 'Owner',
+    cell: (row) => row.owner,
+    sortable: true,
+    value: (row) => row.owner,
+  },
+];
+
+/** `<sb-table>` in a host that answers `sort-change` with the rows in the new order. */
+function elementDemo(): HTMLElement {
+  const tasks = makeTasks(200);
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-vlist';
+  const show = (sort: TableSortState | null): void => {
+    const query = { columnFilters: {}, globalFilter: '', sort };
+    element.configuration = {
+      caption: 'Tasks, element',
+      columns: ELEMENT_COLUMNS,
+      gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+      overscan: 0,
+      rowHeight: 36,
+      rowId: (row: Task) => row.id,
+      rows: applyTableQuery(tasks, query, ELEMENT_COLUMNS),
+      sort,
+      viewportHeight: 216,
+    };
+  };
+  element.addEventListener('sort-change', ({ detail: { columnKey, direction } }) =>
+    show(direction === 'none' ? null : { columnKey, direction })
+  );
+  show(null);
+  return element;
 }
 
 export const section: GallerySection = {
@@ -67,6 +117,7 @@ export const section: GallerySection = {
     { keys: 'Enter (on a row or cell)', action: 'Open the row.' },
   ],
   render: () => {
+    defineTable(); // registers <sb-table>
     const original = makeTasks(500);
     const opened = signal('none');
     const selected = signal('nothing');
@@ -106,6 +157,8 @@ export const section: GallerySection = {
         ${readout('Order', () => order())} ${readout('Selected', () => selected())}
         ${readout('Opened', () => opened())}
       </div>
+      <h3 class="gallery-label">As an element</h3>
+      ${elementDemo()}
     </div>`;
   },
 };

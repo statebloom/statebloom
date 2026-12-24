@@ -13,8 +13,10 @@
 //   - Layout: the element writes `display: flex`, the flex direction, the pane sizes and the
 //     handle's `flex-grow: 0` inline, so nothing here sets them. The gutter is a grid, because a flex
 //     gutter could not stretch a handle whose `flex-grow` is fixed at 0.
-//   - Divider: a line drawn by the handle's own `::before` from a `border-border-strong` border. A
-//     border, not a background, so forced colors keep it visible. No element is added.
+//   - Divider: a line drawn by the handle's own `::before` from a `border-border-control` border, the
+//     colour that has 3:1 against the gutter (WCAG 1.4.11). Under the pointer the handle takes the
+//     accent tint, which is too close to that colour, so the line turns `--accent-strong`. A border
+//     keeps the line visible under forced colors, where a background is replaced. No element is added.
 //   - Dragging: `data-dragging` widens the line (a non-colour change) and colours it
 //     `--accent-strong`, `Highlight` under forced colors.
 //   - Focus: the handle and the step buttons each take focus and carry a `focus-visible:` ring
@@ -137,7 +139,7 @@ export function resizableGutterClass(options: ResizableGutterClassOptions = {}):
  */
 export function resizableHandleClass(options: ResizableHandleClassOptions = {}): string {
   return cn(
-    `relative shrink-0 ${TARGET_SIZE_MIN_CLASS} touch-none rounded-control transition-colors duration-fast ease-standard hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:bg-accent-soft before:pointer-events-none before:absolute before:border-border-strong before:content-[''] data-[dragging]:before:border-[color:var(--accent-strong)] forced-colors:data-[dragging]:before:[border-color:Highlight] aria-[orientation=vertical]:w-6 aria-[orientation=vertical]:self-stretch aria-[orientation=vertical]:before:inset-x-0 aria-[orientation=vertical]:before:inset-y-1 aria-[orientation=vertical]:before:mx-auto aria-[orientation=vertical]:before:w-0 aria-[orientation=vertical]:before:border-s-2 aria-[orientation=vertical]:data-[dragging]:before:border-s-4 aria-[orientation=horizontal]:h-6 aria-[orientation=horizontal]:self-stretch aria-[orientation=horizontal]:before:inset-x-1 aria-[orientation=horizontal]:before:inset-y-0 aria-[orientation=horizontal]:before:my-auto aria-[orientation=horizontal]:before:h-0 aria-[orientation=horizontal]:before:border-t-2 aria-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
+    `relative shrink-0 ${TARGET_SIZE_MIN_CLASS} touch-none rounded-control transition-colors duration-fast ease-standard hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:bg-accent-soft before:pointer-events-none before:absolute before:border-border-control before:content-[''] hover:before:border-[color:var(--accent-strong)] data-[dragging]:before:border-[color:var(--accent-strong)] forced-colors:data-[dragging]:before:[border-color:Highlight] aria-[orientation=vertical]:w-6 aria-[orientation=vertical]:self-stretch aria-[orientation=vertical]:before:inset-x-0 aria-[orientation=vertical]:before:inset-y-1 aria-[orientation=vertical]:before:mx-auto aria-[orientation=vertical]:before:w-0 aria-[orientation=vertical]:before:border-s-2 aria-[orientation=vertical]:data-[dragging]:before:border-s-4 aria-[orientation=horizontal]:h-6 aria-[orientation=horizontal]:self-stretch aria-[orientation=horizontal]:before:inset-x-1 aria-[orientation=horizontal]:before:inset-y-0 aria-[orientation=horizontal]:before:my-auto aria-[orientation=horizontal]:before:h-0 aria-[orientation=horizontal]:before:border-t-2 aria-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
     options.class
   );
 }
