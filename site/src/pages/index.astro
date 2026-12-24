@@ -14,7 +14,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // project (see astro/client env types); the string it returns is exactly the file's text content.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 import sizeBudget from '../../../packages/view/size-budget.json';
-import { counterSample, DEFINITION, viewEntryBudget } from '../../scripts/lib/intro.mjs';
+import { counterSample, DEFINITION, HOME_TITLE, viewEntryBudget } from '../../scripts/lib/intro.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const sample = counterSample(counterSource);
@@ -24,7 +24,7 @@ const INTEROP = publicSourceUrl('examples/framework-interop-conformance', { tree
 const NO_BUILD = publicSourceUrl('packages/create-statebloom/template/no-build.html');
 ---
 <DocsLayout
-  title={DEFINITION}
+  title={HOME_TITLE}
   description="A counter written with defineView, where to start reading, the reasons to use StateBloom and when to pick something else."
 >
   <h1>StateBloom</h1>

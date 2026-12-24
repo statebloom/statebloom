@@ -18,8 +18,9 @@
 // `index.ts`'s barrel; app code never imports `lit-html`/`lit-html/directives/*` directly.
 //   - A straight re-export is safe only for a directive that builds no nested template (`ref`,
 //     `createRef`, `live`).
-//   - `keyedRepeat` is this package's own function delegating to lit-html's `repeat`, for the
-//     auto-batching reason given at its definition below.
+//   - `keyedRepeat` is this package's own function delegating to lit-html's `repeat` (through
+//     `repeat.ts`, which removes the marker a removed row leaves), for the auto-batching reason
+//     given at its definition below.
 //   - `styleProperties` is this package's own element-position directive. lit-html's `styleMap`
 //     writes its first render with `setAttribute('style', …)`, which `style-src 'self'` blocks; see
 //     its definition in `style-properties.ts`.
@@ -28,10 +29,10 @@
 // Design decisions and rejected alternatives for each directive: packages/view/DESIGN.md,
 // `template-directives.ts`, and the README's "Curated template directives".
 import type { TemplateResult } from 'lit-html';
-import { repeat as litRepeat } from 'lit-html/directives/repeat.js';
 // The package's own event-handler auto-batching walk, exported from `render.ts` for this reuse;
 // see that export's doc comment for the mechanism.
 import { processValue } from './render.js';
+import { repeat } from './repeat.js';
 
 /** The key function `keyedRepeat` requires: the same shape as lit-html's `repeat()`'s own `keyFn`
  * parameter, but not optional. `keyedRepeat` has no "no keyFn" overload (unlike lit-html's `repeat`,
@@ -88,7 +89,7 @@ export function keyedRepeat<T>(
   // entry. `items` is iterated once.
   const list = Array.from(items);
   const built = list.map((item, index) => processValue(itemTemplate(item, index), host));
-  return litRepeat(list, keyFn, (_item, index) => built[index]);
+  return repeat(list, keyFn, (_item, index) => built[index]);
 }
 
 /**

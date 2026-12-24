@@ -10,8 +10,9 @@
     "tsBuildInfoFile": "./dist/.tsbuildinfo",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": []
+    "types": [],
+    "resolveJsonModule": true
   },
-  "references": [{ "path": "../../packages/view" }],
-  "include": ["src/**/*"]
+  "references": [{ "path": "../../packages/view" }, { "path": "../../packages/ui" }],
+  "include": ["src/**/*", "src/components/coverage.json"]
 }

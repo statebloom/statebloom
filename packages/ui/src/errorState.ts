@@ -15,8 +15,15 @@
 //     keeps focus and its tab-order place, and `button()` blocks a second click.
 //   - `role="alert"` re-announcement: entering `pending` changes no text inside the alert, so it is
 //     not announced again. An action's `label` must therefore not change during `pending`.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { contentOption, type ElementContent, TemplateElement } from './configuration-element.js';
 import { button } from './button.js';
 
 /** Layout of `errorState()`: an inline banner or a full page. The `layout` axis selects arrangement;
@@ -136,4 +143,89 @@ export function errorState(options: ErrorStateOptions): TemplateResult {
         : nothing
     }
   </div>`;
+}
+
+/** A recovery action of `<sb-error-state>`: {@link ErrorStateAction} with an optional callback, since
+ * the element also dispatches `error-state-action`. */
+export interface ErrorStateElementAction extends Omit<ErrorStateAction, 'onActivate'> {
+  /** Called when the user activates the button, never while `pending`. */
+  readonly onActivate?: () => void;
+}
+
+/** Configuration for `<sb-error-state>`. */
+export interface ErrorStateConfiguration extends Omit<
+  ErrorStateOptions,
+  'action' | 'message' | 'secondaryAction'
+> {
+  /** The primary recovery action, e.g. retry. */
+  readonly action?: ErrorStateElementAction;
+  /** What went wrong: text, a DOM element or a template. */
+  readonly message: ElementContent;
+  /** An optional second action, e.g. "Go back". */
+  readonly secondaryAction?: ErrorStateElementAction;
+}
+
+/** Detail of the `error-state-action` event of `<sb-error-state>`. */
+export interface ErrorStateActionDetail {
+  /** Which button was activated: `action` is `'primary'`, `secondaryAction` is `'secondary'`. */
+  readonly action: 'primary' | 'secondary';
+}
+
+/**
+ * `<sb-error-state>`: {@link errorState} as an element. Activating a button calls that action's
+ * `onActivate` and dispatches `error-state-action`; neither happens while the action is `pending`.
+ */
+export class ErrorStateElement extends TemplateElement<ErrorStateConfiguration> {
+  protected template(configuration: ErrorStateConfiguration): TemplateResult {
+    const { action, message, secondaryAction, ...options } = configuration;
+    return errorState({
+      ...options,
+      ...(action ? { action: { ...action, onActivate: this.#activatePrimary } } : {}),
+      message: contentOption(message),
+      ...(secondaryAction
+        ? { secondaryAction: { ...secondaryAction, onActivate: this.#activateSecondary } }
+        : {}),
+    });
+  }
+
+  readonly #activatePrimary = (): void => {
+    this.#activate('primary', this.configuration?.action);
+  };
+
+  readonly #activateSecondary = (): void => {
+    this.#activate('secondary', this.configuration?.secondaryAction);
+  };
+
+  #activate(which: ErrorStateActionDetail['action'], action?: ErrorStateElementAction): void {
+    action?.onActivate?.();
+    this.dispatchEvent(
+      new CustomEvent<ErrorStateActionDetail>('error-state-action', {
+        bubbles: true,
+        composed: true,
+        detail: { action: which },
+      })
+    );
+  }
+}
+
+/** StateBloom's default tag for the error state (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineErrorState} to register under another. */
+export const ERROR_STATE_DEFAULT_TAG = 'sb-error-state';
+
+/**
+ * Register {@link ErrorStateElement} under `tag` (default {@link ERROR_STATE_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineErrorState(tag: `${string}-${string}` = resolveTag('error-state')): void {
+  defineElement(tag, ErrorStateElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementEventMap {
+    'error-state-action': CustomEvent<ErrorStateActionDetail>;
+  }
+  interface HTMLElementTagNameMap {
+    'sb-error-state': ErrorStateElement;
+  }
 }

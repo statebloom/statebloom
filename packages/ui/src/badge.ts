@@ -2,8 +2,16 @@
 // `badge(opts, ...children) => TemplateResult`. A small tag for a short status/count label, carrying
 // only the industry-norm `tone` axis of the §1 naming spine and emitting `@theme`-bridged utilities.
 // No domain concepts, no interactive state (so no `data-*` per ADR-0008).
-import { html, ifDefined, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  ifDefined,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { ConfigurationElement } from './configuration-element.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
 /** Semantic intent: the industry-norm tone set (§1). */
@@ -72,4 +80,40 @@ export function badge(options: BadgeOptions = {}, ...children: unknown[]): Templ
     data-testid=${testId ?? nothing}
     >${children}</span
   >`;
+}
+
+/**
+ * `<sb-badge>`: {@link badge} as an element. The tag itself is the badge and its children belong to
+ * the page, which can add, change and remove them at any time. `configuration.ariaLabel` puts
+ * `role="img"` and the name on the tag.
+ */
+export class BadgeElement extends ConfigurationElement<BadgeOptions> {
+  protected readonly displayClass = 'inline-flex';
+
+  protected update(): void {
+    const options = this.configuration ?? {};
+    this.writeTagClasses(badgeClass(options));
+    this.writeTagAttribute('role', options.ariaLabel === undefined ? undefined : 'img');
+    this.writeTagAttribute('aria-label', options.ariaLabel);
+    this.writeTagAttribute('data-testid', options.testId);
+  }
+}
+
+/** StateBloom's default tag for the badge (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineBadge} to register under another. */
+export const BADGE_DEFAULT_TAG = 'sb-badge';
+
+/**
+ * Register {@link BadgeElement} under `tag` (default {@link BADGE_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineBadge(tag: `${string}-${string}` = resolveTag('badge')): void {
+  defineElement(tag, BadgeElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-badge': BadgeElement;
+  }
 }

@@ -4,6 +4,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { html } from '@statebloom/view';
 import { InputElement, type InputAddon, type InputConfiguration } from './input.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 // Guard registration: the transform may prune the module-level `defineElement` side effect when
 // the element is only referenced in erased type positions, leaving an un-upgraded element
@@ -159,7 +160,7 @@ describe('InputElement addons', () => {
     it('folds a prefix text addon id into aria-describedby (no hint, no error)', () => {
       const el = mount({ prefixAddon: currencyText });
       const input = inputOf(el);
-      const span = el.querySelector('span:not([aria-hidden])')!;
+      const span = el.querySelector('span:not([aria-hidden], [hidden])')!;
       expect(span.textContent?.trim()).toBe('USD');
       expect(span.id).toBeTruthy();
       expect(input.getAttribute('aria-describedby')).toBe(span.id);
@@ -173,16 +174,18 @@ describe('InputElement addons', () => {
         prefixAddon: currencyText,
       });
       const input = inputOf(el);
-      const prefix = el.querySelector('span:not([aria-hidden])')!;
+      const prefix = el.querySelector('span:not([aria-hidden], [hidden])')!;
       const hint = el.querySelector('p:not([role="alert"])')!;
       const error = el.querySelector('[role="alert"]')!;
-      expect(input.getAttribute('aria-describedby')).toBe(`${prefix.id} ${hint.id} ${error.id}`);
+      expect(input.getAttribute('aria-describedby')).toBe(
+        `${prefix.id} ${hint.id} ${descriptionIdOf(error)}`
+      );
     });
 
     it('composes prefix + hint (no error present)', () => {
       const el = mount({ hint: 'Enter the total in US dollars', prefixAddon: currencyText });
       const input = inputOf(el);
-      const prefix = el.querySelector('span:not([aria-hidden])')!;
+      const prefix = el.querySelector('span:not([aria-hidden], [hidden])')!;
       const hint = el.querySelector('p:not([role="alert"])')!;
       expect(input.getAttribute('aria-describedby')).toBe(`${prefix.id} ${hint.id}`);
     });
@@ -194,15 +197,15 @@ describe('InputElement addons', () => {
         prefixAddon: currencyText,
       });
       const input = inputOf(el);
-      const prefix = el.querySelector('span:not([aria-hidden])')!;
+      const prefix = el.querySelector('span:not([aria-hidden], [hidden])')!;
       const error = el.querySelector('[role="alert"]')!;
-      expect(input.getAttribute('aria-describedby')).toBe(`${prefix.id} ${error.id}`);
+      expect(input.getAttribute('aria-describedby')).toBe(`${prefix.id} ${descriptionIdOf(error)}`);
     });
 
     it('composes prefix alone (neither hint nor error present)', () => {
       const el = mount({ prefixAddon: currencyText });
       const input = inputOf(el);
-      const prefix = el.querySelector('span:not([aria-hidden])')!;
+      const prefix = el.querySelector('span:not([aria-hidden], [hidden])')!;
       expect(input.getAttribute('aria-describedby')).toBe(prefix.id);
     });
 
@@ -215,13 +218,13 @@ describe('InputElement addons', () => {
         suffixAddon: protocolText,
       });
       const input = inputOf(el);
-      const spans = Array.from(el.querySelectorAll('span:not([aria-hidden])'));
+      const spans = Array.from(el.querySelectorAll('span:not([aria-hidden], [hidden])'));
       expect(spans).toHaveLength(2);
       const [prefix, suffix] = spans;
       const hint = el.querySelector('p:not([role="alert"])')!;
       const error = el.querySelector('[role="alert"]')!;
       expect(input.getAttribute('aria-describedby')).toBe(
-        `${prefix!.id} ${hint.id} ${error.id} ${suffix!.id}`
+        `${prefix!.id} ${hint.id} ${descriptionIdOf(error)} ${suffix!.id}`
       );
     });
   });
@@ -276,7 +279,7 @@ describe('InputElement addons', () => {
   describe('text spacing — no fixed height on a text addon', () => {
     it('uses a min-h utility (a floor), never a fixed h-* utility, on the text addon segment', () => {
       const el = mount({ prefixAddon: currencyText });
-      const span = el.querySelector('span:not([aria-hidden])')!;
+      const span = el.querySelector('span:not([aria-hidden], [hidden])')!;
       const cls = span.getAttribute('class') ?? '';
       expect(cls).toMatch(/(?:^|\s)min-h-\S+/);
       expect(cls).not.toMatch(/(?:^|\s)h-\d/);

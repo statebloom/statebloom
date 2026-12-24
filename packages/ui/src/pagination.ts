@@ -19,8 +19,17 @@
 //     "Page N of M" `<li>` are both always rendered; container-query variants hide one with
 //     `display: none`, never `visibility: hidden`. Previous/Next stay visible at every width. The
 //     compact label is text, not a button.
-import { html, ifDefined, keyedRepeat, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  ifDefined,
+  keyedRepeat,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 import { buttonClass } from './button.js';
 
 /**
@@ -301,4 +310,54 @@ export function pagination(options: PaginationOptions): TemplateResult {
       </li>
     </ul>
   </nav>`;
+}
+
+/** Detail of the `page-change` event of `<sb-pagination>`. */
+export interface PaginationPageChangeDetail {
+  /** The page the user chose, 1-based. */
+  readonly page: number;
+}
+
+/**
+ * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it calls
+ * `configuration.onPageChange` and dispatches `page-change`; the page shown stays
+ * `configuration.page` until the host sets a new configuration.
+ */
+export class PaginationElement extends TemplateElement<PaginationOptions> {
+  protected template(configuration: PaginationOptions): TemplateResult {
+    return pagination({ ...configuration, onPageChange: this.#choose });
+  }
+
+  readonly #choose = (page: number): void => {
+    this.configuration?.onPageChange?.(page);
+    this.dispatchEvent(
+      new CustomEvent<PaginationPageChangeDetail>('page-change', {
+        bubbles: true,
+        composed: true,
+        detail: { page },
+      })
+    );
+  };
+}
+
+/** StateBloom's default tag for the pagination (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link definePagination} to register under another. */
+export const PAGINATION_DEFAULT_TAG = 'sb-pagination';
+
+/**
+ * Register {@link PaginationElement} under `tag` (default {@link PAGINATION_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function definePagination(tag: `${string}-${string}` = resolveTag('pagination')): void {
+  defineElement(tag, PaginationElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementEventMap {
+    'page-change': CustomEvent<PaginationPageChangeDetail>;
+  }
+  interface HTMLElementTagNameMap {
+    'sb-pagination': PaginationElement;
+  }
 }

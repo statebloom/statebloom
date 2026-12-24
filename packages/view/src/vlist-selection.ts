@@ -15,6 +15,7 @@ import { followPreview } from './vlist-keymap.js';
 import { clamp } from './vlist-layout.js';
 import { followViewport } from './vlist-rows.js';
 import { announce, rowAt, scrollIntoView, type VListState } from './vlist-state.js';
+import type { VirtualListSelection } from './vlist-types.js';
 
 /**
  * The selection as ranks, sorted ascending (`VirtualList.selectedRanks`). In the normal mode: every
@@ -303,6 +304,29 @@ export function selectAll<Row>(s: VListState<Row>): void {
     s.selection.set({ all: true, ids: new Map(), ranks: new Set() });
     s.cursorSelects.set(true);
     emitSelection(s);
+  });
+}
+
+/** Replace the selection without a gesture (see `VirtualList.setSelection`). */
+export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection): void {
+  const { rowId } = s.options;
+  if (!rowId) return;
+  const all = 'except' in next;
+  const keys = new Set(all ? next.except : next);
+  const sel = s.selection.peek();
+  if (
+    sel.all === all &&
+    sel.ranks.size === 0 &&
+    sel.ids.size === keys.size &&
+    [...keys].every((id) => sel.ids.has(id))
+  ) {
+    return;
+  }
+  const { rankById } = buildRankIdMaps(s.rows, s.windowStart, rowId);
+  const ids = new Map([...keys].map((id) => [id, rankById.get(id) ?? sel.ids.get(id) ?? null]));
+  batch(() => {
+    s.selection.set({ all, ids, ranks: new Set() });
+    s.cursorSelects.set(true);
   });
 }
 

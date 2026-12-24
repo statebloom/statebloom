@@ -417,6 +417,10 @@ comment is the full description. It checks:
 - **Axe**, in each of the eight gallery themes, on the page and again with each overlay open that a
   `data-gallery-open` trigger opens: WCAG 2.0, 2.1 and 2.2 A and AA rules, `color-contrast` included.
   Accepted violations are in `scripts/gallery-axe-exceptions.json`.
+- **Non-text contrast**, in each theme, on the page and in each open overlay: the highlight of the
+  active row in a menu, list or command palette, the edge of a text field, and a separator's line, at
+  rest and under the pointer, have 3:1 against the colour next to them (SC 1.4.11). axe has no rule
+  for this. `scripts/lib/gallery-contrast.mjs` lists the marks.
 - **Reflow**: the light theme again at 320 by 256 CSS px (a 1280 by 1024 screen at 400% zoom), axe
   included. The page does not scroll horizontally, no demo is wider than its frame, and each open
   overlay lies inside the viewport and holds nothing that scrolls sideways.

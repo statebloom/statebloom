@@ -26,6 +26,12 @@ export function takeOwnProperty(host: HTMLElement, name: string): unknown {
  * through the prototype accessor, so a property written before the upgrade reaches the element's
  * state and later assignments are no longer shadowed. Idempotent: once the own properties are gone
  * this touches nothing. Call it only once the private state the setters write is initialised.
+ *
+ * ```ts
+ * connectedCallback(): void {
+ *   upgradeProperties(this, ['configuration']);
+ * }
+ * ```
  */
 export function upgradeProperties(host: HTMLElement, names: readonly string[]): void {
   for (const name of names) {

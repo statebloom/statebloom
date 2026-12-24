@@ -95,8 +95,12 @@ describe('field — aria-describedby chaining', () => {
       )
     );
     const error = el.querySelector('[role="alert"]')!;
-    expect(error.id).toBe('f-err-error');
     expect(error.textContent?.trim()).toBe('Title is required');
+    // VoiceOver leaves out a description that is an alert or holds one (#454): a hidden copy instead.
+    const description = el.querySelector<HTMLElement>('#f-err-error')!;
+    expect(description.hidden).toBe(true);
+    expect(description.closest('[role="alert"]')).toBeNull();
+    expect(description.textContent?.trim()).toBe('Title is required');
   });
 });
 

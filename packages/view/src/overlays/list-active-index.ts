@@ -4,7 +4,12 @@
 //
 // A small helper with no external imports, not a UI primitive (no element, no `configuration`
 // surface); `combobox.ts`, `command-element.ts` and `select.ts` use it. It is not internal:
-// `@statebloom/view/overlays` exports both functions, so treat both signatures as published API.
+// `@statebloom/view/overlays` exports both functions, so treat their signatures as published API.
+
+/** How long the match count of the combobox and the command palette waits after the last keystroke
+ * before it is spoken: typing `berlin` is one announcement and not six, and the letters a screen
+ * reader echoes do not talk over it. */
+export const RESULTS_ANNOUNCE_DELAY_MS = 400;
 
 /**
  * Move `current` by a signed `delta` (`+1`/`-1` for ArrowDown/ArrowUp), clamped to the valid

@@ -9,8 +9,15 @@
 // directive is not), so Card accepts the common typed passthroughs (`class`, `testId`) rather than an
 // arbitrary `data-*` map. A call site that needs extra domain data-attributes on the same node wraps
 // the card in a plain (visually transparent) element carrying them.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { ConfigurationElement } from './configuration-element.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
 /** Semantic intent: the industry-norm tone set (§1). */
@@ -78,4 +85,38 @@ export function cardClass(options: CardOptions = {}): string {
 export function card(options: CardOptions = {}, ...children: unknown[]): TemplateResult {
   const { testId } = options;
   return html`<div class=${cardClass(options)} data-testid=${testId ?? nothing}>${children}</div>`;
+}
+
+/**
+ * `<sb-card>`: {@link card} as an element. The tag itself is the card and its children belong to the
+ * page, which can add, change and remove them at any time. Classes for the tag can go in its `class`
+ * attribute or, to replace a default, in `configuration.class`.
+ */
+export class CardElement extends ConfigurationElement<CardOptions> {
+  protected readonly displayClass = 'block';
+
+  protected update(): void {
+    const options = this.configuration ?? {};
+    this.writeTagClasses(cn(this.displayClass, cardClass(options)));
+    this.writeTagAttribute('data-testid', options.testId);
+  }
+}
+
+/** StateBloom's default tag for the card (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineCard} to register under another. */
+export const CARD_DEFAULT_TAG = 'sb-card';
+
+/**
+ * Register {@link CardElement} under `tag` (default {@link CARD_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineCard(tag: `${string}-${string}` = resolveTag('card')): void {
+  defineElement(tag, CardElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-card': CardElement;
+  }
 }

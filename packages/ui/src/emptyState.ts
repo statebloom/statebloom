@@ -6,9 +6,22 @@
 //
 // `announce` speaks the text through the shared `announce()` regions. It is off by default: an empty
 // state that is part of the page as it loads is read in place.
-import { html, nothing, ref, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  ref,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
+import {
+  contentOption,
+  contentTemplate,
+  type ElementContent,
+  TemplateElement,
+} from './configuration-element.js';
 
 /** Size axis of `emptyState()`: two steps of the naming spine's `sm`/`md`/`lg` scale, with the same
  * meaning as everywhere else (`lg` is the bigger box). There is no `md` step because there is no
@@ -135,4 +148,54 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
     }
     ${action ? html`<div class="mt-4">${action}</div>` : nothing}
   </div>`;
+}
+
+/** Configuration for `<sb-empty-state>`: the options of {@link emptyState}, whose regions can also be
+ * DOM elements. */
+export interface EmptyStateConfiguration extends Omit<
+  EmptyStateOptions,
+  'action' | 'description' | 'icon' | 'title'
+> {
+  /** An optional trailing control, e.g. a `<button>` or an `<sb-button>`. */
+  readonly action?: ElementContent;
+  /** A sentence under the title. */
+  readonly description?: ElementContent;
+  /** An icon, shown dimmed above the title. */
+  readonly icon?: ElementContent;
+  /** The text of the heading. */
+  readonly title: ElementContent;
+}
+
+/** `<sb-empty-state>`: {@link emptyState} as an element. With `announce: true` it speaks the title and
+ * description when it appears and when a new configuration changes them. */
+export class EmptyStateElement extends TemplateElement<EmptyStateConfiguration> {
+  protected template(configuration: EmptyStateConfiguration): TemplateResult {
+    const { action, description, icon, title, ...options } = configuration;
+    return emptyState({
+      ...options,
+      ...(action ? { action: contentTemplate(action) } : {}),
+      ...(description ? { description: contentOption(description) } : {}),
+      ...(icon ? { icon: contentTemplate(icon) } : {}),
+      title: contentOption(title),
+    });
+  }
+}
+
+/** StateBloom's default tag for the empty state (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineEmptyState} to register under another. */
+export const EMPTY_STATE_DEFAULT_TAG = 'sb-empty-state';
+
+/**
+ * Register {@link EmptyStateElement} under `tag` (default {@link EMPTY_STATE_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineEmptyState(tag: `${string}-${string}` = resolveTag('empty-state')): void {
+  defineElement(tag, EmptyStateElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-empty-state': EmptyStateElement;
+  }
 }

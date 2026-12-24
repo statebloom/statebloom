@@ -45,14 +45,12 @@
               {
                 "name": "type",
                 "description": "`\"single\"` (default) or `\"multiple\"` — mirrors the `type` attribute.",
-                "type": "'multiple' | 'single'",
-                "read-only": true
+                "type": "'multiple' | 'single'"
               },
               {
                 "name": "collapsible",
                 "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`.",
-                "type": "boolean",
-                "read-only": true
+                "type": "boolean"
               },
               {
                 "name": "value",
@@ -98,14 +96,12 @@
               {
                 "name": "value",
                 "description": "The value this item represents, read by the `trigger`/`panel` parts via `closestAccordionItem`. Backed by a signal so the parts' sync effects that read it re-run when a recycled item is re-keyed.",
-                "type": "string",
-                "read-only": true
+                "type": "string"
               },
               {
                 "name": "disabled",
                 "description": "Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled` attribute by `AccordionTriggerElement`.",
-                "type": "boolean",
-                "read-only": true
+                "type": "boolean"
               },
               {
                 "name": "triggerId",
@@ -306,8 +302,7 @@
             "properties": [
               {
                 "name": "value",
-                "type": "string",
-                "read-only": true
+                "type": "string"
               }
             ]
           }
@@ -403,8 +398,7 @@
             "properties": [
               {
                 "name": "value",
-                "type": "string",
-                "read-only": true
+                "type": "string"
               }
             ]
           }
@@ -482,26 +476,22 @@
               {
                 "name": "orientation",
                 "description": "The separator's orientation (see `ResizableOrientation`). Defaults to `'vertical'`.",
-                "type": "ResizableOrientation",
-                "read-only": true
+                "type": "ResizableOrientation"
               },
               {
                 "name": "min",
                 "description": "Smallest primary-pane percentage the separator can reach.",
-                "type": "number",
-                "read-only": true
+                "type": "number"
               },
               {
                 "name": "max",
                 "description": "Largest primary-pane percentage the separator can reach.",
-                "type": "number",
-                "read-only": true
+                "type": "number"
               },
               {
                 "name": "step",
                 "description": "Percentage points moved per arrow key or per step-control click.",
-                "type": "number",
-                "read-only": true
+                "type": "number"
               },
               {
                 "name": "value",
@@ -514,6 +504,56 @@
                 "name": "change",
                 "description": "bubbles: true, cancelable: false, composed: false",
                 "type": "CustomEvent<ResizableChangeDetail>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-table",
+          "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "TableConfiguration<Row>"
+              }
+            ],
+            "events": [
+              {
+                "name": "sort-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SortChangeDetail>"
+              },
+              {
+                "name": "row-activate",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              {
+                "name": "edit-commit",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              {
+                "name": "cursor-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              {
+                "name": "window-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<WindowChangeDetail>"
+              },
+              {
+                "name": "selection-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              {
+                "name": "row-preview",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowPreviewDetail<Row>>"
               }
             ]
           }
@@ -556,14 +596,12 @@
               {
                 "name": "orientation",
                 "description": "`\"horizontal\"` (default) or `\"vertical\"`; mirrors the `orientation` attribute. It picks the arrow keys that move focus: Left/Right or Up/Down. The other pair is left to the page. A toolbar also exposes it as `aria-orientation`.",
-                "type": "'horizontal' | 'vertical'",
-                "read-only": true
+                "type": "'horizontal' | 'vertical'"
               },
               {
                 "name": "type",
                 "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute.",
-                "type": "'multiple' | 'single'",
-                "read-only": true
+                "type": "'multiple' | 'single'"
               },
               {
                 "name": "value",
@@ -616,8 +654,7 @@
               {
                 "name": "value",
                 "description": "The value this toggle registers under when grouped (ignored when standalone).",
-                "type": "string",
-                "read-only": true
+                "type": "string"
               },
               {
                 "name": "pressed",
@@ -630,6 +667,51 @@
                 "name": "change",
                 "description": "bubbles: true, cancelable: false, composed: false",
                 "type": "CustomEvent<ToggleChangeDetail>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-virtual-list",
+          "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "VirtualListConfiguration<Row>"
+              }
+            ],
+            "events": [
+              {
+                "name": "row-activate",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              {
+                "name": "edit-commit",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              {
+                "name": "cursor-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              {
+                "name": "window-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<WindowChangeDetail>"
+              },
+              {
+                "name": "selection-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              {
+                "name": "row-preview",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowPreviewDetail<Row>>"
               }
             ]
           }

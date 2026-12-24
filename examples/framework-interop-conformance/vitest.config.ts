@@ -26,7 +26,9 @@ export default mergeConfig(
       // `lit` import loads the `development` one, and two copies of lit-html warn "Multiple
       // versions of Lit loaded".
       server: {
-        deps: { inline: [/solid-js/, /\/lit(-html|-element)?\//, /@lit\//, /@statebloom\/view/] },
+        deps: {
+          inline: [/solid-js/, /\/lit(-html|-element)?\//, /@lit\//, /@statebloom\/(view|ui)/],
+        },
       },
     },
   })

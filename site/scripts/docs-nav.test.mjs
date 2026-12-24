@@ -3,23 +3,26 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { NAV, SECTIONS } from '../src/nav.mjs';
 import { componentPageFiles, loadComponentSections } from './lib/component-pages.mjs';
+import { conformancePageFiles } from './lib/conformance-pages.mjs';
 import { flattenNav, listFiles, locate, navProblems, pageRoutes } from './lib/docs-nav.mjs';
 
 const pagesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'pages');
 
-// The pages `npm run gen:api`, `npm run gen:designer-docs` and `npm run gen:components` write into
-// src/pages/ (gitignored), so they are absent from a fresh checkout. src/nav.mjs lists them; the
-// component pages are one per gallery section.
+// The pages `npm run gen:api`, `npm run gen:designer-docs`, `npm run gen:components` and `npm run
+// gen:conformance` write into src/pages/ (gitignored), so they are absent from a fresh checkout.
+// src/nav.mjs lists them; the component pages are one per gallery section, and so are the pages under
+// the conformance index, which it does not list.
 const GENERATED_FILES = [
   'tutorial.md',
   'tokens.md',
   'override-contract.md',
   ...componentPageFiles(loadComponentSections().sections),
+  ...conformancePageFiles(loadComponentSections().sections),
 ];
 // Listed from disk, minus what a site build leaves there, so the result is the same before and after
 // one: the pages `gen:*` write, and `api/**`.
 const handWritten = listFiles(pagesDir).filter(
-  (file) => !file.startsWith('api/') && !file.startsWith('components/') && !GENERATED_FILES.includes(file)
+  (file) => !/^(?:api|components|conformance)\//.test(file) && !GENERATED_FILES.includes(file)
 );
 
 describe('the docs sidebar data (src/nav.mjs)', () => {
@@ -73,10 +76,11 @@ describe('the component pages in the sidebar', () => {
 });
 
 describe('pageRoutes', () => {
-  it('maps files to routes and leaves out api/**, 404 and other file types', () => {
+  it('maps files to routes and leaves out api/**, 404, the pages under an index and other file types', () => {
     expect(
       pageRoutes(['index.astro', 'a.astro', 'b.md', 'c/index.mdx', 'api/view.md', 'api/view/forms.md', '404.astro', 'notes.txt'])
     ).toEqual(['/', '/a/', '/b/', '/c/']);
+    expect(pageRoutes(['conformance/index.md', 'conformance/menu.md'])).toEqual(['/conformance/']);
   });
 });
 
@@ -102,6 +106,13 @@ describe('locate', () => {
     expect(where.current).toBeNull();
     expect(where.section?.href).toBe('/api-reference/');
     expect(where.next).toBeNull();
+  });
+
+  it('marks the conformance index as the current page, and as the section of a component\'s page', () => {
+    expect(locate(NAV, SECTIONS, '/conformance/').current?.href).toBe('/conformance/');
+    const where = locate(NAV, SECTIONS, '/conformance/menu/');
+    expect(where.current).toBeNull();
+    expect(where.section?.href).toBe('/conformance/');
   });
 
   it('has no previous page for the first entry and no next for the last', () => {

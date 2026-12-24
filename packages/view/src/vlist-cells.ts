@@ -8,7 +8,7 @@
 // Row hosts are recycled, so a control that has focus must never end up in another row: `renderRows`
 // calls `releaseCell`, which gives focus back to the grid, before it puts another row in that host.
 import { isShown } from './vlist-shown.js';
-import type { VListState } from './vlist-state.js';
+import { syncCursorReference, type VListState } from './vlist-state.js';
 
 /** The `tabindex` attribute each control had before the grid took it out of the Tab order. */
 const parked = new WeakMap<Element, string | null>();
@@ -45,9 +45,14 @@ function cellOf<Row>(s: VListState<Row>, node: Node | null): HTMLElement | null 
   return null;
 }
 
+/** The focused element in the tree `container` is in. */
+export function focusedIn(container: Element): Element | null {
+  return (container.getRootNode() as Document | ShadowRoot).activeElement ?? null;
+}
+
 /** The focused element in the tree the grid is in. */
 export function focusedElement<Row>(s: VListState<Row>): Element | null {
-  return (s.container.getRootNode() as Document | ShadowRoot).activeElement ?? null;
+  return focusedIn(s.container);
 }
 
 /** Whether the page has no focused element: the one that had focus was removed. */
@@ -57,8 +62,12 @@ export function focusIsNowhere<Row>(s: VListState<Row>): boolean {
 }
 
 function focusGrid<Row>(s: VListState<Row>): void {
+  // Named again once the grid has focus: VoiceOver says nothing of an active cell that already was the
+  // active descendant while focus was on a control inside it (#457).
+  s.container.removeAttribute('aria-activedescendant');
   // Not scrolled to: the user may be scrolling away from the cursor row.
   s.container.focus({ preventScroll: true });
+  syncCursorReference(s);
 }
 
 /** Take every control of `cell` out of the Tab order, unless the cell is the entered one. */
@@ -210,6 +219,35 @@ export function enterCell<Row>(s: VListState<Row>, key: string): boolean {
   };
   s.container.addEventListener('keydown', swallowRepeats, true);
   return true;
+}
+
+/** Where a control in a cell is, so that its counterpart can be found in a list created anew. */
+export interface CellControl {
+  readonly column: number;
+  /** Its place among the elements of its tag in the cell. */
+  readonly index: number;
+  readonly rank: number;
+  readonly tag: string;
+}
+
+/** Where `control` is in the rows of `container`; null when it is in no cell of them. */
+export function locateControl(container: Element, control: Element): CellControl | null {
+  const row = [...container.querySelectorAll<HTMLElement>('[data-rowindex]')].find((host) =>
+    host.contains(control)
+  );
+  if (!row) return null;
+  const cells = [...row.children];
+  const column = cells.findIndex((cell) => cell.contains(control));
+  const tag = control.localName;
+  const index = [...cells[column]!.getElementsByTagName(tag)].indexOf(control);
+  return { column, index, rank: Number(row.dataset.rowindex), tag };
+}
+
+/** Focus the control at that place, if there is one that takes focus. */
+export function focusControl(container: Element, { column, index, rank, tag }: CellControl): void {
+  const cell = container.querySelector(`[data-rowindex="${rank}"]`)?.children[column];
+  const control = cell?.getElementsByTagName(tag)[index];
+  if (control) focusStop(control as HTMLElement);
 }
 
 /** Leave the entered cell: its controls go back out of the Tab order and focus to the grid. */

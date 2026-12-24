@@ -55,6 +55,7 @@ import {
   selectedRanks,
   selectIndex,
   selectRange,
+  setSelection,
   toggleSelection,
   trackSelectionByIdentity,
 } from './vlist-selection.js';
@@ -68,6 +69,8 @@ export type {
   VirtualList,
   VirtualListKeymap,
   VirtualListOptions,
+  VirtualListSelection,
+  VirtualListSnapshot,
 } from './vlist-types.js';
 
 /**
@@ -172,6 +175,8 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     selectable,
     options.label
   );
+  const { restore } = options;
+  const activeColumn = restore?.activeColumn ?? null;
   const s: VListState<Row> = {
     options,
     container,
@@ -185,15 +190,16 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     live: scaffold.live,
     rowDomId: (pos) => `${rowIdPrefix}-row-${pos}`,
     rowIdPrefix: `${rowIdPrefix}-row-`,
-    namesCursor: false,
+    namesCursor: restore?.namesCursor ?? false,
+    namedRow: null,
     windowStart: 0,
     rows: [],
     count: 0,
-    selected: signal(0),
-    activeColumn: signal<string | null>(null),
-    cursorSelects: signal(true),
-    selection: signal(EMPTY_SELECTION),
-    anchor: 0,
+    selected: signal(restore?.cursor ?? 0),
+    activeColumn: signal(columns.some((c) => c.key === activeColumn) ? activeColumn : null),
+    cursorSelects: signal(restore?.cursorSelects ?? true),
+    selection: signal(restore?.selection ?? EMPTY_SELECTION),
+    anchor: restore?.anchor ?? 0,
     editing: signal<EditingCell | null>(null),
     editDraft: null,
     entered: null,
@@ -265,6 +271,15 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     selectAll: () => selectAll(s),
     selectRange: (rank) => selectRange(s, rank),
     selectIndex: (rank) => selectIndex(s, rank),
+    setSelection: (selection) => setSelection(s, selection),
+    snapshot: () => ({
+      activeColumn: s.activeColumn.peek(),
+      anchor: s.anchor,
+      cursor: s.selected.peek(),
+      cursorSelects: s.cursorSelects.peek(),
+      namesCursor: s.namesCursor,
+      selection: s.selection.peek(),
+    }),
     toggleSelection: (rank) => toggleSelection(s, rank),
     get editing() {
       return s.editing.peek();

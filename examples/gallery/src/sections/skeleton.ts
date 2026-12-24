@@ -1,4 +1,4 @@
-import { skeleton } from '@statebloom/ui/skeleton';
+import { defineSkeleton, skeleton } from '@statebloom/ui/skeleton';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -9,8 +9,9 @@ export const section: GallerySection = {
   module: '@statebloom/ui/skeleton',
   summary:
     'A decorative placeholder shape for content that is still loading: a text line, a block or a circle.',
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineSkeleton(); // registers <sb-skeleton>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack gallery-narrow">
         <h3 class="gallery-label">Text</h3>
         ${skeleton()} ${skeleton()} ${skeleton({ class: 'w-1/2' })}
@@ -32,5 +33,16 @@ export const section: GallerySection = {
           <div class="gallery-stack">${skeleton({ class: 'w-1/2' })} ${skeleton()}</div>
         </div>
       </div>
-    </div>`,
+      <div class="gallery-stack gallery-narrow">
+        <h3 class="gallery-label">As an element</h3>
+        <div class="gallery-row">
+          <sb-skeleton .configuration=${{ shape: 'circle' }}></sb-skeleton>
+          <div class="gallery-stack">
+            <sb-skeleton .configuration=${{ class: 'w-1/2' }}></sb-skeleton>
+            <sb-skeleton></sb-skeleton>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  },
 };

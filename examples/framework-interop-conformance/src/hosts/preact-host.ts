@@ -13,6 +13,7 @@ import type { ComponentChild } from 'preact';
 import { act } from 'preact/test-utils';
 import { useCallback, useState } from 'preact/hooks';
 import preactPackage from 'preact/package.json';
+import { mountPreactComponent } from '../components/hosts/preact.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import { assignHostOwnedProperties } from './property-channel.js';
 import type {
@@ -154,6 +155,7 @@ export function createPreactAdapter(): HostAdapter {
         writeBack: (value) => drive(() => probe.controller?.setCount(value)),
       };
     },
+    mountComponent: mountPreactComponent,
     name: 'preact',
     propertyChannel:
       '`h()`/JSX prop — Preact writes a prop as a DOM property when the name exists on the upgraded instance and as an attribute otherwise; a `ref` callback covers the `on*`-named callback prop and the pre-definition case',

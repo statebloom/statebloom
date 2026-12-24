@@ -1,7 +1,8 @@
 // Coverage for the curated template directives (`keyedRepeat`, `ref`/`createRef`, `styleProperties`). Mirrors
 // render.test.ts's style for the batching assertions (a dependent effect must flush exactly once).
-import { describe, expect, it } from 'vitest';
-import { html } from 'lit-html';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { html, type RootPart } from 'lit-html';
+import { AsyncDirective, directive } from 'lit-html/async-directive.js';
 import { effect, signal } from './signals.js';
 import { render } from './render.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
@@ -196,6 +197,191 @@ describe('keyedRepeat', () => {
 
     items.set([{ id: 'again', label: 'Again' }]);
     expect(container.querySelector('li')?.textContent).toBe('Again');
+  });
+});
+
+// lit-html's `repeat` leaves the second of a row's two comment markers in the DOM when it removes the
+// row (repeat.ts), so these count every node, comments included.
+describe('keyedRepeat removes every node of a row', () => {
+  /** A list drawn into `container`, and the nodes it has per row and with no rows. */
+  function list(row: (id: string) => ReturnType<typeof html> = (id) => html`<li>${id}</li>`) {
+    const container = document.createElement('ul');
+    document.body.append(container);
+    onTestFinished(() => container.remove());
+    let root!: RootPart;
+    const draw = (ids: string): void => {
+      root = render(html`${keyedRepeat(ids, (id) => id, row)}`, container);
+    };
+    draw('');
+    const empty = container.childNodes.length;
+    draw('a');
+    const perRow = container.childNodes.length - empty;
+    draw('');
+    return {
+      container,
+      draw,
+      root: () => root,
+      rows: () => (container.childNodes.length - empty) / perRow,
+      text: () => container.textContent,
+    };
+  }
+
+  it.each([
+    ['one by one from the front', ['abcd', 'bcd', 'cd', 'd', '']],
+    ['one by one from the back', ['abcd', 'abc', 'ab', 'a', '']],
+    ['from the middle', ['abcde', 'abde', 'ae']],
+    ['all at once, repeatedly', ['abc', '', 'abc', '', 'abc', '']],
+    ['replaced by other rows', ['abc', 'def', 'gh', 'ijkl']],
+    ['removed while the others move', ['abcdef', 'fcxa', 'axcf', 'cy', 'yzc']],
+    ['only moved', ['abcd', 'dcba', 'bdac', 'abcd']],
+  ])('%s', (_name, steps) => {
+    const { draw, rows, text } = list();
+    for (const ids of steps) {
+      draw(ids);
+      expect(text()).toBe(ids);
+      expect(rows()).toBe(ids.length);
+    }
+  });
+
+  it('keeps the element, focus and text selection of a row that stays while others go', () => {
+    const { container, draw, rows } = list((id) => html`<li><input id=${id} value="text" /></li>`);
+    draw('abcd');
+    const input = container.querySelector<HTMLInputElement>('#c')!;
+    input.focus();
+    input.setSelectionRange(1, 3);
+    draw('bcd');
+    draw('c');
+    expect(container.querySelector('#c')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 3]);
+    expect(rows()).toBe(1);
+  });
+
+  it('keeps the element of a row that moves in the update that removes others', () => {
+    const { container, draw } = list((id) => html`<li id=${id}></li>`);
+    draw('abcde');
+    const [b, d] = [container.querySelector('#b'), container.querySelector('#d')];
+    draw('dxb');
+    expect([...container.children]).toEqual([d, container.querySelector('#x'), b]);
+  });
+
+  it('counts rows with nested templates, nested lists and several elements', () => {
+    const { container, draw, rows } = list(
+      (id) =>
+        html`<li>${html`<b>${id}</b>`}</li>
+          <li>
+            ${keyedRepeat(
+              [1, 2],
+              (n) => n,
+              (n) => html`<i>${n}</i>`
+            )}
+          </li>`
+    );
+    draw('abc');
+    draw('ca');
+    expect(rows()).toBe(2);
+    expect([...container.querySelectorAll('b')].map((b) => b.textContent)).toEqual(['c', 'a']);
+    draw('');
+    expect(rows()).toBe(0);
+  });
+
+  it('shrinks a list nested in a row that stays', () => {
+    const container = document.createElement('div');
+    const draw = (inner: string): void => {
+      render(
+        html`${keyedRepeat(
+          ['row'],
+          (id) => id,
+          () =>
+            html`<ul>
+              ${keyedRepeat(
+                inner,
+                (id) => id,
+                (id) => html`<li>${id}</li>`
+              )}
+            </ul>`
+        )}`,
+        container
+      );
+    };
+    draw('');
+    const list = container.querySelector('ul')!;
+    const empty = list.childNodes.length;
+    draw('abc');
+    draw('');
+    expect(container.querySelector('ul')).toBe(list);
+    expect(list.childNodes).toHaveLength(empty);
+  });
+
+  it('disconnects the directives and clears the refs of a removed row once, and no other', () => {
+    const log: string[] = [];
+    class Probe extends AsyncDirective {
+      #id = '';
+      render(id: string): string {
+        this.#id = id;
+        return id;
+      }
+      override disconnected(): void {
+        log.push(`-${this.#id}`);
+      }
+      override reconnected(): void {
+        log.push(`+${this.#id}`);
+      }
+    }
+    const probe = directive(Probe);
+    const refs = { a: createRef(), b: createRef(), c: createRef() };
+    const { draw, root } = list(
+      (id) => html`<li ${ref(refs[id as keyof typeof refs])}>${probe(id)}</li>`
+    );
+    log.length = 0;
+    draw('abc');
+    draw('ca');
+    expect(log).toEqual(['-b']);
+    expect(refs.b.value).toBeUndefined();
+    expect(refs.a.value?.textContent).toBe('a');
+    // The rows that stayed are still told when the whole tree goes and comes back.
+    root().setConnected(false);
+    root().setConnected(true);
+    expect(log.slice(1).toSorted()).toEqual(['+a', '+c', '-a', '-c']);
+  });
+
+  it('is unchanged by a row callback that throws, and removes rows on the next render', () => {
+    let failing = false;
+    const { draw, rows, text } = list((id) => {
+      if (failing && id === 'c') throw new TypeError('row blew up');
+      return html`<li>${id}</li>`;
+    });
+    draw('abc');
+    failing = true;
+    expect(() => draw('ca')).toThrow('row blew up');
+    expect(text()).toBe('abc');
+    expect(rows()).toBe(3);
+    failing = false;
+    draw('ca');
+    expect(text()).toBe('ca');
+    expect(rows()).toBe(2);
+  });
+
+  it('gives its place to another value and takes it back', () => {
+    const container = document.createElement('div');
+    const draw = (value: unknown): void => void render(html`<p>${value}</p>`, container);
+    const rowsOf = (ids: string) =>
+      keyedRepeat(
+        ids,
+        (id) => id,
+        (id) => html`<i>${id}</i>`
+      );
+    const p = () => container.querySelector('p')!;
+    draw('');
+    const empty = p().childNodes.length;
+    draw(rowsOf('abc'));
+    draw('text');
+    expect(p().childNodes).toHaveLength(empty + 1);
+    draw(['x', 'y'].map((id) => html`<i>${id}</i>`));
+    draw(rowsOf('b'));
+    expect(p().textContent).toBe('b');
+    draw(rowsOf(''));
+    expect(p().childNodes).toHaveLength(empty);
   });
 });
 

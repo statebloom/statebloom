@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 1,
+  "previous": null,
+  "sha256": "6f8c1b7285d25842060be3b64823aad8a8de5cdb7920145d17fc2e050c1554c6",
+  "date": "2026-12-24",
+  "version": "0.1.0",
+  "reason": "First baseline: the implementation as it entered the repository."
+}

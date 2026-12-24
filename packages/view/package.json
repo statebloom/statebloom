@@ -66,8 +66,8 @@
       "default": "./dist/overlays/index.js"
     },
     "./virtual-list": {
-      "types": "./dist/virtual-list.d.ts",
-      "default": "./dist/virtual-list.js"
+      "types": "./dist/virtual-list-entry.d.ts",
+      "default": "./dist/virtual-list-entry.js"
     },
     "./table": {
       "types": "./dist/table-entry.d.ts",

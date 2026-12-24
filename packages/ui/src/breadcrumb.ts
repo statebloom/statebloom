@@ -18,8 +18,15 @@
 //     axis.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). A long trail wraps (`flex-wrap`); crumbs are never
 //     dropped.
-import { html, nothing, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /** One entry in a breadcrumb trail. */
 export interface BreadcrumbItem {
@@ -120,4 +127,34 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
       })}
     </ol>
   </nav>`;
+}
+
+/**
+ * `<sb-breadcrumb>`: {@link breadcrumb} as an element. To route a crumb without a page load, listen for
+ * the native `click` on the tag (it bubbles from the crumb's `<a>`) and call `preventDefault()`, or
+ * give the item an `onClick`.
+ */
+export class BreadcrumbElement extends TemplateElement<BreadcrumbOptions> {
+  protected template(configuration: BreadcrumbOptions): TemplateResult {
+    return breadcrumb(configuration);
+  }
+}
+
+/** StateBloom's default tag for the breadcrumb (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineBreadcrumb} to register under another. */
+export const BREADCRUMB_DEFAULT_TAG = 'sb-breadcrumb';
+
+/**
+ * Register {@link BreadcrumbElement} under `tag` (default {@link BREADCRUMB_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineBreadcrumb(tag: `${string}-${string}` = resolveTag('breadcrumb')): void {
+  defineElement(tag, BreadcrumbElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-breadcrumb': BreadcrumbElement;
+  }
 }

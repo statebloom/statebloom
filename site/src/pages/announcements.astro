@@ -42,7 +42,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     The first <code>announce()</code> adds the regions to the page. When something must be heard right
     after the application starts, call <code>mountAnnouncer()</code> from
     <code>@statebloom/view</code> at startup, so that the regions are there well before the text. A
-    connected <code>&lt;sb-toaster&gt;</code> has already done it.
+    connected <code>&lt;sb-toaster&gt;</code> has already done it. While the page loads, and for a second
+    after, messages wait, because VoiceOver does not hear them earlier.
   </p>
 
   <p>

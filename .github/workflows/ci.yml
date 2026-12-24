@@ -1,6 +1,6 @@
 # Generated artifacts, the publish-integrity pack check, the prose check, StateBloom's guards, every
 # package's unit tests, the docs-site build and the real-browser conformance checks (native upgrade,
-# framework interop, island, the gallery once per engine, the scaffold smoke), and the gallery and
+# framework interop, island, the gallery in each engine, the scaffold smoke), and the gallery and
 # docs search again in macOS WebKit.
 # Each runs with the repository's own scripts; nothing here needs a task runner, and none has a
 # prerequisite that is not in the command (the generated, pack and docs-build jobs regenerate their
@@ -10,7 +10,8 @@
 # oldest Node the packages' `engines` field allows.
 #
 # The jobs have no `needs` between them except where one consumes another's output, so a run lasts
-# as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine.
+# as long as its slowest job. The gallery check, the longest, is a matrix of one job per engine, two
+# for Firefox; a pull request that changes only documentation skips it.
 name: CI
 
 on:
@@ -105,7 +106,11 @@ jobs:
     # that scripts/statebloom-guards/dependency-audit-exceptions.tsv does not list (CONTRIBUTING.md,
     # "Dependency advisories"); it reads the registry, so an outage fails the job. On a pull request
     # it first checks that every non-merge commit carries a `Signed-off-by` line (CONTRIBUTING.md,
-    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`).
+    # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`). `check:conformance`
+    # fails on a gallery section without a complete conformance record and lists the stale and untested
+    # ones, which block a release and no pull request; `check:accessibility-claims` fails when a
+    # published text claims more than the records support (packages/ui/conformance/README.md has both
+    # remedies).
     name: StateBloom guards
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -138,12 +143,20 @@ jobs:
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
+      - run: pnpm run check:component-elements
       - run: pnpm run check:layout-animations
       - run: pnpm run check:lit-analyzer
       - run: pnpm run check:aria-invalid-styling
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
+      # On a pull request, the update records of its base commit must be unchanged too.
+      - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+      - run: pnpm run check:benchmark-published
+      - run: pnpm run check:conformance
+      - run: pnpm run check:accessibility-claims
       - run: pnpm run test:guards
 
   unit-tests:
@@ -161,7 +174,8 @@ jobs:
     timeout-minutes: 30
     env:
       STATEBLOOM_ENGINES: chromium,firefox
-      STATEBLOOM_TIMEOUT_SCALE: '2'
+      # The component tests of a package share one Firefox, where a real click has taken 10s here.
+      STATEBLOOM_TIMEOUT_SCALE: '4'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,14 +264,15 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs four real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs five real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
-    #   - check:framework-interop runs the shared interop specification (18 cases) against eight
-    #     hosts (plain DOM, React, Vue, Svelte, Solid, Angular, Lit, Preact) in the same three engines.
+    #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
+    #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
+    #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
     #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
@@ -265,7 +280,12 @@ jobs:
     #     step) in Chromium against the built `@statebloom/view/view` entry and its workspace
     #     dependencies, checks the counter renders and increments, and checks the request graph
     #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
-    # A failure prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
+    #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
+    #     and compares its DOM calls, document changes, signal recomputations, template evaluations
+    #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
+    #     timing never runs in CI (CONTRIBUTING.md, "Benchmarks"). Its failure lists each count that
+    #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
+    # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, add that package to WORKSPACE_IMPORTS in
     # scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
@@ -290,6 +310,7 @@ jobs:
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild
+      - run: pnpm run check:benchmark-counts
 
   changes:
     # Whether the pull request can change what the gallery checks find
@@ -325,7 +346,8 @@ jobs:
     # theme (system, light, dark, high-contrast, dark-high-contrast and the four Catppuccin flavors): it checks that the
     # theme applies, every section renders, the console and network are clean, and axe finds no
     # WCAG 2.0/2.1/2.2 A/AA violation on the page or in any overlay a `data-gallery-open` trigger
-    # opens. Violations accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
+    # opens, and highlighted rows, field edges and separator lines have 3:1 contrast. Violations
+    # accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
     # runs again at 320x256 CSS px, where no demo and no open overlay may be too wide. With forced
     # colors emulated, every control Tab reaches, on the page and in each overlay, must draw a
     # focus outline, and every state shown (checked, selected, highlighted…) must stay visible;
@@ -432,7 +454,8 @@ jobs:
     # after a failure too, so the required check reports red instead of being skipped (a skipped
     # required check counts as passing). The gallery jobs may be skipped only when the `changes`
     # job said the gallery is unaffected. When a job joins or leaves the conformance checks, change
-    # `needs`.
+    # `needs`. scripts/statebloom-guards/gallery-required.test.ts fails when the gallery scans are
+    # narrowed or stop being needed here.
     name: Browser conformance in real browsers
     needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]
     if: ${{ always() }}

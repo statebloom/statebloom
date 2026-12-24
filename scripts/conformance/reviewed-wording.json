@@ -1,0 +1,272 @@
+[
+  {
+    "file": "README.md",
+    "text": "Browser conformance: six checks build and its workspace dependencies and run in real browsers. loads a fixture page in Chromium, Firefox and WebKit that gives an element properties and children before its definition arrives and checks the browser's own upgrade keeps them. runs the shared interop specification against eight host frameworks in the same three engines. packs and checks in Chromium that the no-build island hydrates, styles and validates with only an import map. loads the shipped no-build page in Chromium against the built entry, checks that the counter increments and that the page never requests or . builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens.",
+    "reason": "Says which axe rules run and that they test part of the standard."
+  },
+  {
+    "file": "guides/design_system_authoring.md",
+    "text": "The same policy generalizes: a persistent notification must (1) never start whatever timer the transient case uses (not even one with an enormous value), (2) always keep an accessible dismissal mechanism (a persistent state is not a trap), and (3) offer a programmatic path to clear itself once its underlying condition resolves, for the case where the user never has to click anything ( , keyed off the id its emitter returns).",
+    "reason": "A rule for authors of notifications."
+  },
+  {
+    "file": "guides/design_system_authoring.md",
+    "text": "**Tooltip hover/dismiss contract (WCAG 2.2 SC 1.4.13 Hoverable).** SC 1.4.13 requires that \"if pointer hover can trigger the additional content, then the pointer can be moved over the additional content without the additional content disappearing.\" satisfies this by listening for / on **both** the trigger and the content: leaving either one schedules a close after a short, named grace period ( in , 200ms) rather than closing immediately, so the pointer has time to cross the 's 6px anchor gap onto the content; re-entering either element cancels the pending close.",
+    "reason": "Cites one success criterion and the code that addresses it; no conformance is claimed."
+  },
+  {
+    "file": "guides/design_system_authoring.md",
+    "text": "**WCAG 2.2 SC 2.4.11 Focus Not Obscured (Minimum), Level AA**: \"When a user interface component receives keyboard focus, the component is not entirely hidden due to author-created content.\" The Understanding document names sticky headers/footers and toast notifications as the canonical failure shapes; an application built on StateBloom typically has both: the toast stack ( ) and a mobile app-shell header ( ).",
+    "reason": "Quotes the success criterion."
+  },
+  {
+    "file": "guides/design_system_authoring.md",
+    "text": "WCAG 2.2 SC 1.4.12 (Level AA) requires no loss of content or functionality when a user overrides line-height to 1.5×, paragraph spacing to 2×, letter-spacing to 0.12em, and word-spacing to 0.16em.",
+    "reason": "Says what the success criterion requires."
+  },
+  {
+    "file": "guides/design_system_authoring.md",
+    "text": "- **Leave it as-is.** Defensible; it is WCAG-conforming and functional, and the objection is purely proportional.",
+    "reason": "About the target size of a compact switch, in an alternative that was rejected."
+  },
+  {
+    "file": "guides/design_system_tokens.md",
+    "text": "- **Axe**, in each of the eight gallery themes, on the page and again with each overlay open that a trigger opens: WCAG 2.0, 2.1 and 2.2 A and AA rules, included.",
+    "reason": "Names the rule sets axe runs."
+  },
+  {
+    "file": "packages/create-statebloom/template/.agents/skills/statebloom/SKILL.md",
+    "text": "- [Accessible components : building your own accessible components — native HTML first, names and descriptions, keyboard models, focus entry and return, , reduced motion, / vs ARIA — each rule with the test that proves it, and when a component needs its own .",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "packages/create-statebloom/template/AGENTS.md",
+    "text": "It type-checks, runs the template diagnostics and the lint rules, boots in a DOM and scans it for accessibility, stopping at the first problem with its fix, and lists what it could not check.",
+    "reason": "Says what `verify` does with the reader's project."
+  },
+  {
+    "file": "packages/create-statebloom/template/README.md",
+    "text": "The StateBloom docs page \"Accessible components\" covers each rule and when a test is required.",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "packages/create-statebloom/template/README.md",
+    "text": "It checks the project in this order and stops at the first step that finds a problem: , template diagnostics ( ), lint ( and the StateBloom ast-grep rules), a boot of in happy-dom, then accessibility (an axe scan of the booted page and every ).",
+    "reason": "Says what `verify` does with the reader's project."
+  },
+  {
+    "file": "packages/create-statebloom/template/README.md",
+    "text": "The saved title is also announced to screen readers through , the shared live region from .",
+    "reason": "Says what the code of the scaffolded example calls."
+  },
+  {
+    "file": "packages/devtools/src/install.ts",
+    "text": "Omit for a single-root page — multiple concurrent installations without a label remain functionally correct, just visually/accessibly indistinguishable.",
+    "reason": "Says that two panels cannot be told apart."
+  },
+  {
+    "file": "packages/router/README.md",
+    "text": "A navigation changes the URL and must also notify keyboard and screen-reader users. is the framework default for the three things every SPA has to do and most forget: move focus into the new view (SC 2.4.3), announce the change (SC 4.1.3), and update (SC 2.4.2).",
+    "reason": "Says what `createRouteTransition` does and which criterion each step belongs to; no conformance is claimed."
+  },
+  {
+    "file": "packages/router/README.md",
+    "text": "**One spoken channel per navigation.** Focusing a heading makes the screen reader read it; writing the same text into a live region makes it read it _again_. (the default) therefore announces only when the focus move will not itself carry the route's identity — focus opted out, no target found, or a focused element whose text does not already contain the announcement. and are the explicit overrides.",
+    "reason": "Says when the function writes to the live region and why; no test with a screen reader is claimed."
+  },
+  {
+    "file": "packages/ui/README.md",
+    "text": "Where a published colour misses WCAG 2 AA on these surfaces (4.5:1 for text, 3:1 for control borders, the focus ring, the accent and danger fills and every tone fill against ), only its lightness changes.",
+    "reason": "Says why palette colours were changed; the ratios are tested per token pair."
+  },
+  {
+    "file": "packages/ui/README.md",
+    "text": "Assistive tech hears \"required\" from the control itself. and take too, and also and , which work as on .",
+    "reason": "Says where the required state is exposed; \"work as on\" is about options."
+  },
+  {
+    "file": "packages/ui/README.md",
+    "text": "**Read this before adopting anything in the list below.** Every primitive in this package has unit and a11y tests and a section in the component gallery ( , checked by ).",
+    "reason": "Says which automated tests exist: every primitive has its `*.a11y.test.ts`. The sentence is there to limit what they prove."
+  },
+  {
+    "file": "packages/ui/src/checkbox.ts",
+    "text": "The box must be checked for the owning form to be valid: sets , shows a visible after the label (hidden from assistive tech), and fails with while unchecked (so a native submit is blocked and the control is focused).",
+    "reason": "Says where the required state is shown; \"checked\" is the checkbox."
+  },
+  {
+    "file": "packages/ui/src/emptyState.ts",
+    "text": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text.",
+    "reason": "Says what an option writes to the live region."
+  },
+  {
+    "file": "packages/ui/src/input.ts",
+    "text": "**Always pass this alongside **: the border's color+width change is not sufficient on its own; literal text is the most robust, universally accessible channel explaining what is wrong.",
+    "reason": "Advice to pass an error message with the invalid state."
+  },
+  {
+    "file": "packages/ui/src/pagination.ts",
+    "text": "When passed, it is also the button's visible text unless is given, so the accessible name always contains the visible text (WCAG 2.5.3) and a localised label localises the button.",
+    "reason": "Cites the criterion an option keeps; \"passed\" is the option."
+  },
+  {
+    "file": "packages/ui/src/skeleton.ts",
+    "text": "Always : it is a decorative stand-in, never the accessible loading announcement (pair it with a or a live region when one is needed):",
+    "reason": "Says what a skeleton is not for."
+  },
+  {
+    "file": "packages/ui/src/slider.ts",
+    "text": "Screen readers announce it after the slider's own name ( , or ), so \"Price\" and \"Minimum\" read as \"Price Minimum\".",
+    "reason": "Says in which order the two parts of the accessible name come, so that the caller can word them."
+  },
+  {
+    "file": "packages/view/README.md",
+    "text": "- **Accessible pending/error states**, demonstrated in : a `role= \"status\" aria-live=\"polite\" role=\"alert\"` error announcement with a retry action, and focus moved to the newly-loaded region once it is available.",
+    "reason": "Names a pattern an example demonstrates."
+  },
+  {
+    "file": "packages/view/README.md",
+    "text": "The overlay primitives below have unit and a11y tests and a section in the component gallery ( , checked by ), but no application in this repository uses them: their API has been shaped only by a test and a gallery section, and no real view mounts and unmounts them.",
+    "reason": "Says which automated tests exist, and that no application has tried these primitives."
+  },
+  {
+    "file": "packages/view/README.md",
+    "text": "It can change at any time, so it can follow a user setting (WCAG 2.2.1).",
+    "reason": "Names the criterion an application can meet with the option; \"follow\" is about a user setting."
+  },
+  {
+    "file": "packages/view/skills/statebloom/SKILL.md",
+    "text": "- [Accessible components : building your own accessible components — native HTML first, names and descriptions, keyboard models, focus entry and return, , reduced motion, / vs ARIA — each rule with the test that proves it, and when a component needs its own .",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "packages/view/src/animation-controller.ts",
+    "text": "Motion One's filters secondary/multitouch pointers and is keyboard-accessible (Enter).",
+    "reason": "Says that a press gesture also works with Enter."
+  },
+  {
+    "file": "packages/view/src/forms/field-array.ts",
+    "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with a localized label.",
+    "reason": "Tells the caller what the label must contain; \"pass\" is the option."
+  },
+  {
+    "file": "packages/view/src/overlays/combobox.ts",
+    "text": "Speak the match count once the user pauses: the live region is always in the DOM, and only its text changes, which is what a screen reader announces (SC 4.1.3).",
+    "reason": "Explains why a function changes only the text of the live region."
+  },
+  {
+    "file": "packages/view/src/table-query.ts",
+    "text": "**An adopter who needs any of the above should use a purpose-built row model; on Lit, that is ** (TanStack Table v9's Lit adapter, a reactive controller), composed with 's accessible sortable header and 's rendering. (\"Beyond \") describes which layer owns what.",
+    "reason": "Points to another library for features this one lacks."
+  },
+  {
+    "file": "packages/view/src/vlist-input.ts",
+    "text": "Focus entering the grid names the cursor row (or its active cell) and announces it, so a screen reader hears where it is before the first arrow key.",
+    "reason": "Explains why a function writes to the live region."
+  },
+  {
+    "file": "site/public/llms.txt",
+    "text": "- [Accessible components : building your own accessible components — native HTML first, names and descriptions, keyboard models, focus entry and return, , reduced motion, / vs ARIA — each rule with the test that proves it, and when a component needs its own .",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "site/public/llms.txt",
+    "text": "- [Conformance of the components : what was checked in each shipped component against WCAG 2.2 and with screen readers, by a script, a coding agent or a person, with the results, the known gaps and what was not tested; it says nothing about an application built with them.",
+    "reason": "Says what the page lists; the results are on it."
+  },
+  {
+    "file": "site/scripts/lib/conformance-pages.mjs",
+    "text": "This page lists what was checked in each component StateBloom ships, against WCAG 2.2, levels A and AA, and with a screen reader.",
+    "reason": "Says what the page lists; the results are on it."
+  },
+  {
+    "file": "site/scripts/lib/conformance-pages.mjs",
+    "text": "It is not a claim of WCAG conformance.",
+    "reason": "Denies the claim."
+  },
+  {
+    "file": "site/src/nav.mjs",
+    "text": "Accessible Components",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "site/src/pages/accessibility-testing.astro",
+    "text": "axe: the WCAG 2.0, 2.1 and 2.2 level A and AA rules, contrast included, on the page and again with each overlay open.",
+    "reason": "Names the rule sets axe runs."
+  },
+  {
+    "file": "site/src/pages/accessibility-testing.astro",
+    "text": "Checkboxes and breadcrumb links are smaller and pass by WCAG 2.5.8's spacing exception, which the check measures.",
+    "reason": "Says by which exception of one criterion the check passes them."
+  },
+  {
+    "file": "site/src/pages/accessibility-testing.astro",
+    "text": "This is no claim of WCAG conformance: axe tests only part of WCAG, and only what the gallery shows is measured.",
+    "reason": "Denies the claim."
+  },
+  {
+    "file": "site/src/pages/accessibility.astro",
+    "text": "Accessible components",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "site/src/pages/accessibility.astro",
+    "text": "StateBloom claims no WCAG conformance.",
+    "reason": "Denies the claim."
+  },
+  {
+    "file": "site/src/pages/accessibility.astro",
+    "text": "How to build StateBloom components that work with a keyboard and a screen reader, and how to test that they do.",
+    "reason": "Describes the guide about building your own components."
+  },
+  {
+    "file": "site/src/pages/accessibility.astro",
+    "text": "To tell a screen reader user about something that happened elsewhere on the page, such as a save confirmation, call announce(message) from @statebloom/view .",
+    "reason": "Tells the reader which function to call."
+  },
+  {
+    "file": "site/src/pages/announcements.astro",
+    "text": "WCAG 2.2 success criterion 2.4.11, Focus Not Obscured (Minimum), level AA: when a control receives keyboard focus, content the author added must not hide it entirely.",
+    "reason": "Says what the success criterion requires."
+  },
+  {
+    "file": "site/src/pages/announcements.astro",
+    "text": "Accessible Components covers names, keyboard interaction and focus for the components you write, and the tests that prove them.",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "site/src/pages/announcements.astro",
+    "text": "Tell screen reader users about changes with announce(), choose between a toast that fades and an error that stays, and keep a focused control from being hidden behind sticky content.",
+    "reason": "Describes the guide."
+  },
+  {
+    "file": "site/src/pages/concepts.astro",
+    "text": "The guides apply the model to one job each: Local-first data , Routing , Testing components and Accessible Components .",
+    "reason": "The title of the guide about building your own components, or a link to it."
+  },
+  {
+    "file": "site/src/pages/diagnostics.astro",
+    "text": "With no aria-label or aria-labelledby on the element or the handle, a screen reader announces a value with no name.",
+    "reason": "Says what goes wrong without a name."
+  },
+  {
+    "file": "site/src/pages/getting-started.astro",
+    "text": "npm run verify checks the new project and stops at the first problem: the type check, template diagnostics, lint, a boot of index.html in a DOM (any coded diagnostic or error fails it), an accessibility scan and your *.a11y.test.ts files.",
+    "reason": "Says what `verify` does with the reader's project."
+  },
+  {
+    "file": "site/src/pages/routing.astro",
+    "text": "document.title is set to title . announcement (the page name in the loop above; it defaults to title ) is spoken through announce() from @statebloom/view only when the focused element's text does not already contain it, so a screen reader does not read the name twice.",
+    "reason": "Says when the function writes to the live region and why."
+  },
+  {
+    "file": "site/src/pages/theming.astro",
+    "text": "There's no independent \"dark mode\" toggle layered on top; picking a dark-flavored theme is picking dark mode, and every token resolves to a value with sufficient contrast in that theme (WCAG 2 AA, checked for the token pairs the primitives combine, by packages/ui/src/catppuccin-contrast.node.test.ts , which covers the themes in tokens.css and the Catppuccin flavors).",
+    "reason": "Text contrast of token pairs, checked by the test the sentence names."
+  },
+  {
+    "file": "site/src/pages/theming.astro",
+    "text": "The colors are Catppuccin's published palette, with lightness adjusted where a token pair would miss WCAG 2 AA; Latte's accents are darkened the most, since they are published too light for text on its light surfaces.",
+    "reason": "Says why palette colours were changed; the ratios are tested per token pair."
+  }
+]

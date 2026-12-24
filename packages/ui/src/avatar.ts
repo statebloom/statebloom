@@ -32,11 +32,13 @@ import {
   defineElement,
   html,
   icon,
+  type IconSize,
   nothing,
   render,
-  type IconSize,
-  type TemplateResult,
+  setDefaultDisplay,
   tag as resolveTag,
+  type TemplateResult,
+  upgradeProperties,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
 import { HTMLElementBase } from './html-element-base.js';
@@ -98,7 +100,8 @@ export class AvatarElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'inline-flex';
+    setDefaultDisplay(this, 'inline-flex');
+    upgradeProperties(this, ['configuration']);
     if (this.#config) {
       if (this.#config.testId) {
         this.setAttribute('data-testid', this.#config.testId);

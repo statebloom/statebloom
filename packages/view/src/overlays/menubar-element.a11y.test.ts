@@ -374,7 +374,7 @@ describe('MenubarElement a11y — hover follows highlight within an open level',
     const { fileItem, newItem, print } = mount();
     key(fileItem, 'ArrowDown');
     expect(document.activeElement).toBe(newItem);
-    print.dispatchEvent(new Event('pointerover', { bubbles: true }));
+    print.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(print.getAttribute('tabindex')).toBe('0');
     expect(document.activeElement).toBe(print);
   });
@@ -408,7 +408,7 @@ describe('MenubarElement — a click on non-item content inside an open dropdown
     const [newItem, openItem] = Array.from(el.querySelectorAll<HTMLElement>('[data-menu-item]'));
     top.click(); // open File
     expect(top.getAttribute('aria-expanded')).toBe('true');
-    openItem!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    openItem!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(openItem!.hasAttribute('data-highlighted')).toBe(true);
 
     el.querySelector<HTMLElement>('[data-sep]')!.click();

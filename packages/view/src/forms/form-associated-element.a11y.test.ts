@@ -225,7 +225,12 @@ describe('FormAssociatedElement — fieldErrorEntries() + formErrorSummary() wir
 
     expect(idA).not.toBe(b.testSummaryId());
     for (const form of [a, b]) {
-      expect(form.querySelector('[role="alert"]')!.id).toBe(form.testSummaryId());
+      // A hidden copy of the summary: VoiceOver leaves out a description that is an alert (#454).
+      const description = document.getElementById(form.testSummaryId())!;
+      const summary = form.querySelector('[role="alert"]')!;
+      expect(description.hidden).toBe(true);
+      expect(description.closest('[role="alert"]')).toBeNull();
+      expect(description.textContent!.trim()).toBe(summary.textContent!.trim());
       expect(form.querySelector('input[name="a"]')!.getAttribute('aria-describedby')).toBe(
         form.testSummaryId()
       );

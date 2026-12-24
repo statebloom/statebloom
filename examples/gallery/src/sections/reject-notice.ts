@@ -1,5 +1,9 @@
 import { button } from '@statebloom/ui/button';
-import { rejectNotice, type RejectNoticeReject } from '@statebloom/ui/reject-notice';
+import {
+  defineRejectNotice,
+  rejectNotice,
+  type RejectNoticeReject,
+} from '@statebloom/ui/reject-notice';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
@@ -32,6 +36,28 @@ function describeTask(reject: TaskReject): string {
     : `${what} was not saved.`;
 }
 
+/** `<sb-reject-notice>` over its own list, so resolving a change here leaves the one above alone. */
+function elementNotice(): HTMLElement {
+  const element = document.createElement('sb-reject-notice');
+  let rejects: readonly RejectNoticeReject[] = [{ intentId: 'reject-notice-element' }];
+  const show = (): void => {
+    element.configuration = {
+      describe: () => 'Archiving "Old plans" was not saved.',
+      messages: { label: 'Changes not saved, element' },
+      reapply: () => undefined,
+      rejects,
+      store: {
+        acknowledgeReject: (id) => {
+          rejects = rejects.filter((reject) => reject.intentId !== id);
+          show();
+        },
+      },
+    };
+  };
+  show();
+  return element;
+}
+
 export const section: GallerySection = {
   id: 'reject-notice',
   title: 'Reject notice',
@@ -47,6 +73,7 @@ export const section: GallerySection = {
     },
   ],
   render: () => {
+    defineRejectNotice(); // registers <sb-reject-notice>
     const rejects = signal<readonly TaskReject[]>(examples);
     const calls = signal<readonly string[]>([]);
     const call = (entry: string): void => calls.set([...calls(), entry].slice(-2));
@@ -92,6 +119,8 @@ export const section: GallerySection = {
         ${button({ on: { click: () => rejects.set(examples) }, variant: 'ghost' }, 'Reset')}
       </div>
       ${readout('Last store calls', () => calls().join(', ') || 'none yet')}
+      <h3 class="gallery-label">As an element</h3>
+      ${elementNotice()}
     </div>`;
   },
 };

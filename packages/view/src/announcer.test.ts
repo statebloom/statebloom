@@ -41,6 +41,9 @@ describe('announce() — region lifecycle (AC1, AC2)', () => {
     expect(assertive).not.toBeNull();
     expect(polite?.getAttribute('aria-live')).toBe('polite');
     expect(assertive?.getAttribute('aria-live')).toBe('assertive');
+    // `role="alert"` beside it makes NVDA with Firefox speak every message twice (#451).
+    expect(assertive?.hasAttribute('role')).toBe(false);
+    expect(polite?.getAttribute('role')).toBe('status');
     // Visually hidden via the repo's existing sr-only convention — never `hidden`/`display:none`,
     // which would remove the node from the accessibility tree entirely.
     expect(polite?.classList.contains('sr-only')).toBe(true);
@@ -360,5 +363,50 @@ describe('announce() — ignores empty messages', () => {
   it('does not mount or write anything for an empty string', () => {
     announce('');
     expect(politeRegion()).toBeNull();
+  });
+});
+
+// VoiceOver says nothing of a message written before it has taken in a new page (#458).
+describe('announce() — while the page is new', () => {
+  const loadedAt = (loadEventStart: number): void => {
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { loadEventStart } as PerformanceNavigationTiming,
+    ]);
+  };
+
+  beforeEach(() => {
+    vi.advanceTimersByTime(10); // 0 is what the entry holds until the page has loaded
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('holds messages back for a second while the page is loading, and speaks them together', () => {
+    loadedAt(0);
+    announce('Loading messages');
+    vi.advanceTimersByTime(900);
+    expect(politeRegion()?.textContent).toBe('');
+    announce('Saved');
+    vi.advanceTimersByTime(100);
+    expect(politeRegion()?.textContent).toBe('Loading messages Saved');
+  });
+
+  it('waits only for what is left of the second after the page has loaded', () => {
+    loadedAt(performance.now());
+    vi.advanceTimersByTime(600);
+    announce('Loading messages');
+    vi.advanceTimersByTime(399);
+    expect(politeRegion()?.textContent).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(politeRegion()?.textContent).toBe('Loading messages');
+  });
+
+  it('does not wait once the page has been there for a while', () => {
+    loadedAt(performance.now());
+    vi.advanceTimersByTime(5000);
+    announce('Saved');
+    vi.advanceTimersByTime(ANNOUNCE_REPEAT_DELAY_MS);
+    expect(politeRegion()?.textContent).toBe('Saved');
   });
 });

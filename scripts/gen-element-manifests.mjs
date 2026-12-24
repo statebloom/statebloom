@@ -29,8 +29,10 @@
 //   - `static observedAttributes` (a getter or a property whose value is an array of string
 //     literals): the attributes. A class that does not declare one inherits its same-file base's.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
-//     properties. A getter without a setter is `readonly`. A class that extends
-//     `FormAssociatedElement<Config, …>` without its own `configuration` gets one typed `Config`.
+//     properties. A getter without a setter is `readonly`. A class that extends one of the
+//     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
+//     its own `configuration` gets one typed `Config`. A base class in another file is followed when
+//     that file registers an element too (`GridElement`, which `sb-table` shares).
 //   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
 //   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`.
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
@@ -79,6 +81,14 @@ const SUFFIX_NOTE =
   'The tag is configurable — pass a different value to the factory to override it.';
 const CONFIGURATION_NOTE =
   "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.";
+
+/** Generic base classes, with the index of the type argument that types their `configuration`. */
+const CONFIGURATION_BASES = new Map([
+  ['ConfigurationElement', 0],
+  ['FormAssociatedElement', 0],
+  ['GridElement', 2],
+  ['TemplateElement', 0],
+]);
 
 /** Load the TypeScript 6 parser (see the header for why it is not the root `typescript`). */
 export async function loadTypeScript() {
@@ -253,7 +263,7 @@ function findRegistrations(ts, sf) {
   return found;
 }
 
-/** `[derived, …bases]` of a class through same-file `extends` clauses. */
+/** `[derived, …bases]` of a class through the `extends` clauses that name one of `classes`. */
 function classChain(ts, classes, cls) {
   const chain = [];
   let current = cls;
@@ -310,7 +320,7 @@ function observedAttributesOf(ts, sf, chain) {
   return [];
 }
 
-function membersOf(ts, sf, chain) {
+function membersOf(ts, chain) {
   const byName = new Map();
   for (const cls of [...chain].reverse()) {
     for (const member of cls.members) {
@@ -327,7 +337,7 @@ function membersOf(ts, sf, chain) {
       }
       const name = member.name.getText();
       if (name.startsWith('_') || !ts.isIdentifier(member.name)) continue;
-      const doc = docOf(ts, sf, member);
+      const doc = docOf(ts, member.getSourceFile(), member);
       if (doc.internal) continue;
       const entry = byName.get(name) ?? { name, getter: false, setter: false, type: undefined };
       if (ts.isGetAccessor(member)) {
@@ -477,6 +487,13 @@ function sizesOf(ts, interfaces, aliases, typeName) {
           : false;
     return collect(type) ? inline : [];
   }
+  // Not its own member: an `extends Base` or `extends Omit<Base, …>` clause may bring it.
+  for (const base of iface.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
+    const name = base.expression.getText();
+    const target = name === 'Omit' ? base.typeArguments?.[0]?.getText() : name;
+    const sizes = target === undefined ? [] : sizesOf(ts, interfaces, aliases, target);
+    if (sizes.length > 0) return sizes;
+  }
   return [];
 }
 
@@ -501,17 +518,19 @@ export function scanElements(ts, sources) {
     }
   }
 
+  const classesOf = (sf) =>
+    sf.statements
+      .filter((statement) => ts.isClassDeclaration(statement) && statement.name)
+      .map((statement) => [statement.name.text, statement]);
+  const registering = parsed
+    .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(ts, sf) }))
+    .filter(({ registrations }) => registrations.length > 0);
+  const shared = registering.flatMap(({ sf }) => classesOf(sf));
+
   const modules = [];
   const seenTags = new Map();
-  for (const { path, sf } of parsed) {
-    const registrations = findRegistrations(ts, sf);
-    if (registrations.length === 0) continue;
-    const classes = new Map();
-    for (const statement of sf.statements) {
-      if (ts.isClassDeclaration(statement) && statement.name) {
-        classes.set(statement.name.text, statement);
-      }
-    }
+  for (const { path, sf, registrations } of registering) {
+    const classes = new Map([...shared, ...classesOf(sf)]);
     const literals = moduleLiterals(ts, sf);
     const elements = registrations.map(({ fnName, tag, className }) => {
       if (seenTags.has(tag)) {
@@ -522,19 +541,20 @@ export function scanElements(ts, sources) {
       seenTags.set(tag, path);
       const cls = classes.get(className);
       const chain = classChain(ts, classes, cls);
-      const members = membersOf(ts, sf, chain);
-      const root = chain.at(-1);
-      const rootSuper = root === undefined ? undefined : superclassOf(ts, root);
-      if (
-        rootSuper?.name === 'FormAssociatedElement' &&
-        !members.some((member) => member.name === 'configuration')
-      ) {
-        const config = rootSuper.type.typeArguments?.[0];
-        if (config !== undefined) {
+      const members = membersOf(ts, chain);
+      const base = chain
+        .map((link) => superclassOf(ts, link))
+        .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
+      const config = base?.type.typeArguments?.[CONFIGURATION_BASES.get(base.name)];
+      const own = members.find((member) => member.name === 'configuration');
+      if (config !== undefined && (own === undefined || /^Configuration\b/.test(own.type?.text))) {
+        const type = { text: squash(config.getText()) };
+        if (own !== undefined) own.type = type;
+        else {
           members.unshift({
             kind: 'field',
             name: 'configuration',
-            type: { text: squash(config.getText()) },
+            type,
             description: CONFIGURATION_NOTE,
           });
         }
@@ -553,7 +573,8 @@ export function scanElements(ts, sources) {
         events: eventsOf(ts, chain),
         cssStates: statesOf(ts, chain),
         cssProperties: literals.cssProperties,
-        dataHooks: literals.dataHooks,
+        // A tag such as `sb-data-list` is no attribute name.
+        dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
         sizes: configType === undefined ? [] : sizesOf(ts, interfaces, aliases, configType),
       };
     });

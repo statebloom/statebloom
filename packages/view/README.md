@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
 
 <!-- /generated:definition -->
 
@@ -32,8 +32,8 @@ independent halves that compose but do not depend on each other beyond the share
 | `@statebloom/view/latency-budget` | The `measureBudget`/`assertWithinBudget` gate, standalone and engine-free — usable from anywhere that needs a timing budget without pulling in signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable — subpath only; not in the root barrel.                     |
 | `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, and the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. No i18n or app coupling: message text is host-injected.                                                                                                                                                                                                                                                                                                       | Stable — subpath only; not in the root barrel.                     |
 | `@statebloom/view/overlays`       | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                                                                                                   | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/virtual-list`   | `createVirtualList` and its types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/table`          | `createTable` and `applyTableQuery` with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable; a tree-shakeable subset of the root export, graph-checked. |
+| `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`) and their types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable; a tree-shakeable subset of the root export, graph-checked. |
+| `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`) and `applyTableQuery`, with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/context`        | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/announcer`      | `announce`, `mountAnnouncer` and `teardownAnnouncer`, the screen-reader announcer, with its options and timing constants. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/anchor`         | `AnchorController` and its engine, options and `Placement` types, for anchored positioning without `AnimationController`. Its only third-party import is `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Stable; a tree-shakeable subset of the root export, graph-checked. |
@@ -421,30 +421,32 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 
 <!-- generated:view-element-hooks -->
 
-| Tag                    | `:state()`                                              | Events          | `data-*`                                                                                                                                                               | Custom properties read                                                                                                               |
-| ---------------------- | ------------------------------------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `sb-accordion`         | none                                                    | `change`        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                 |
-| `sb-accordion-item`    | `:state(open)`                                          | none            | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                 |
-| `sb-accordion-panel`   | `:state(open)`                                          | none            | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                 |
-| `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none            | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                 |
-| `sb-combobox`          | none                                                    | none            | `data-combobox-listbox` `data-combobox-input` `data-highlighted` `data-index` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | none                                                                                                                                 |
-| `sb-command`           | none                                                    | none            | `data-index` `data-command-more`                                                                                                                                       | `--border` `--surface-muted` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
-| `sb-context-menu`      | none                                                    | none            | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                              | none                                                                                                                                 |
-| `sb-menu`              | none                                                    | none            | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                               | none                                                                                                                                 |
-| `sb-menubar`           | none                                                    | none            | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                            | none                                                                                                                                 |
-| `sb-overlay`           | none                                                    | `overlay-close` | `data-overlay-stacked` `data-overlay-content` `data-overlay-close` `data-overlay-description`                                                                          | `--border` `--surface` `--app-fg` `--text-muted` `--surface-muted`                                                                   |
-| `sb-popover`           | none                                                    | none            | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                             | none                                                                                                                                 |
-| `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none            | `data-radio`                                                                                                                                                           | none                                                                                                                                 |
-| `sb-radio-group`       | none                                                    | `change`        | `data-radio`                                                                                                                                                           | none                                                                                                                                 |
-| `sb-resizable`         | none                                                    | `change`        | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-collapsed` `data-orientation` `data-dragging`                                                | none                                                                                                                                 |
-| `sb-select`            | none                                                    | `change`        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                 |
-| `sb-select-content`    | `:state(open)`                                          | none            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                 |
-| `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                 |
-| `sb-select-trigger`    | `:state(open)` `:state(disabled)` `:state(placeholder)` | none            | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                 |
-| `sb-toaster`           | none                                                    | none            | `data-toast-id` `data-toast-persistent` `data-toast-type`                                                                                                              | none                                                                                                                                 |
-| `sb-toggle`            | `:state(on)` `:state(disabled)`                         | `change`        | `data-toggle-item`                                                                                                                                                     | none                                                                                                                                 |
-| `sb-toggle-group`      | none                                                    | `change`        | `data-toggle-item`                                                                                                                                                     | none                                                                                                                                 |
-| `sb-tooltip`           | none                                                    | none            | `data-tooltip-trigger` `data-tooltip-content`                                                                                                                          | none                                                                                                                                 |
+| Tag                    | `:state()`                                              | Events                                                                                                      | `data-*`                                                                                                                                                               | Custom properties read                                                                                                                                  |
+| ---------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sb-accordion`         | none                                                    | `change`                                                                                                    | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
+| `sb-accordion-item`    | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
+| `sb-accordion-panel`   | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
+| `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
+| `sb-combobox`          | none                                                    | none                                                                                                        | `data-combobox-listbox` `data-combobox-input` `data-highlighted` `data-index` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | none                                                                                                                                                    |
+| `sb-command`           | none                                                    | none                                                                                                        | `data-index` `data-command-more`                                                                                                                                       | `--border` `--surface-muted` `--border-control` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
+| `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                              | none                                                                                                                                                    |
+| `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                               | none                                                                                                                                                    |
+| `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                            | none                                                                                                                                                    |
+| `sb-overlay`           | none                                                    | `overlay-close`                                                                                             | `data-overlay-stacked` `data-overlay-content` `data-overlay-close` `data-overlay-description`                                                                          | `--border` `--surface` `--app-fg` `--text-muted` `--surface-muted`                                                                                      |
+| `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                             | none                                                                                                                                                    |
+| `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                           | none                                                                                                                                                    |
+| `sb-radio-group`       | none                                                    | `change`                                                                                                    | `data-radio`                                                                                                                                                           | none                                                                                                                                                    |
+| `sb-resizable`         | none                                                    | `change`                                                                                                    | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-collapsed` `data-orientation` `data-dragging`                                                | none                                                                                                                                                    |
+| `sb-select`            | none                                                    | `change`                                                                                                    | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
+| `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
+| `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
+| `sb-select-trigger`    | `:state(open)` `:state(disabled)` `:state(placeholder)` | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
+| `sb-table`             | none                                                    | `sort-change` `row-activate` `edit-commit` `cursor-change` `window-change` `selection-change` `row-preview` | none                                                                                                                                                                   | none                                                                                                                                                    |
+| `sb-toaster`           | none                                                    | none                                                                                                        | `data-toast-id` `data-toast-persistent` `data-toast-type`                                                                                                              | none                                                                                                                                                    |
+| `sb-toggle`            | `:state(on)` `:state(disabled)`                         | `change`                                                                                                    | `data-toggle-item`                                                                                                                                                     | none                                                                                                                                                    |
+| `sb-toggle-group`      | none                                                    | `change`                                                                                                    | `data-toggle-item`                                                                                                                                                     | none                                                                                                                                                    |
+| `sb-tooltip`           | none                                                    | none                                                                                                        | `data-tooltip-trigger` `data-tooltip-content`                                                                                                                          | none                                                                                                                                                    |
+| `sb-virtual-list`      | none                                                    | `row-activate` `edit-commit` `cursor-change` `window-change` `selection-change` `row-preview`               | none                                                                                                                                                                   | none                                                                                                                                                    |
 
 <!-- /generated:view-element-hooks -->
 
@@ -528,7 +530,8 @@ popup around it is a `<ul>`. The wrapper gets `role="none"` unless it has a role
 
 ArrowRight, Enter, Space or a click open a submenu; ArrowLeft and Escape step out one level, Escape at
 the top closes and returns focus, and Tab closes every level. Under right-to-left the two arrows and
-the side the submenu opens on swap. Hovering moves the highlight and never opens a submenu. A
+the side the submenu opens on swap. Moving the pointer moves the highlight and never opens a submenu; a
+pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.
 
 Do not put an `<sb-menu>` inside a popup of another menu, including a submenu popup: that is not
@@ -828,7 +831,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Each entry point that matters carries a byte budget, minified + gzip level 9, recorded per `exports`
-subpath in `size-budget.json`: the root barrel, `/view` (<!-- generated:view-entry-budget -->15,850<!-- /generated:view-entry-budget --> bytes), `/overlays`,
+subpath in `size-budget.json`: the root barrel, `/view` (<!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes), `/overlays`,
 `/virtual-list`, `/table`, `/context`, `/announcer` and `/anchor`. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry and for `/input`, the no-build island's graph.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the
@@ -905,6 +908,83 @@ functions, and is the most reducer-shaped code in the repository. It is also **p
 holds no signals**; that purity is what makes the intent log auditable and testable in isolation, and
 converting it would inject reactivity into a pure domain module. Each module header repeats this
 warning.
+
+## Grids as elements
+
+`<sb-virtual-list>` and `<sb-table>` are `createVirtualList` and `createTable` for a page or framework
+that does not render lit templates. The tag is the container: give it a height, register it, and set one
+`configuration` property.
+
+```js
+import { applyTableQuery, defineTable } from '@statebloom/view/table';
+
+defineTable(); // registers <sb-table>
+
+const columns = [
+  {
+    cell: (row) => row.title,
+    header: 'Task',
+    key: 'title',
+    sortable: true,
+    value: (row) => row.title,
+  },
+];
+const table = document.querySelector('sb-table');
+function show(sort) {
+  table.configuration = {
+    caption: 'Tasks',
+    columns,
+    rowHeight: 36,
+    rowId: (row) => row.id,
+    rows: applyTableQuery(tasks, { columnFilters: {}, globalFilter: '', sort }, columns),
+    sort,
+  };
+}
+table.addEventListener('sort-change', ({ detail: { columnKey, direction } }) =>
+  show(direction === 'none' ? null : { columnKey, direction })
+);
+show(null);
+```
+
+`configuration` takes the options of the function without `container`, plus the data and state that the
+handle's methods take otherwise. To change anything, set a new `configuration`:
+
+| Field                             | Meaning                                                                                                                     |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `rows`                            | The rows in order. `null` holds the place of a row that is not loaded. The same array again is taken as unchanged.          |
+| `start`, `count`                  | For a window of a larger result: the rank of the first row, and the length of the result. Answer `window-change` with them. |
+| `rowId`                           | Required. The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                      |
+| `selection`                       | The selected ids, or `{ except }` for all but those. Omit it to leave the selection to the user.                            |
+| `multiselectable`                 | With a `keymap`: whether several rows can be selected. Default: whether there is an `onSelectionChange`.                    |
+| `sort`, `filters`, `globalFilter` | `sb-table` only: what the headers show. The element does not sort or filter `rows`.                                         |
+
+`selection` and `sort` are applied when they differ from the previous configuration's, so rendering again
+before you stored the user's choice does not undo it. Cells render again when `columns` is a new array;
+keep the array when nothing in it changed. Adding, removing or renaming a column, and changing the row
+height or the keymap, builds the grid anew with its cursor, selection and scroll position. Focus in a
+cell returns to the same control of that row and column, or to the grid when it is gone. Setting
+`configuration` to `null` forgets all of this.
+
+A cell returns a string, a number, a DOM node or a lit template. Return the same node for the same row
+each time, or its state is lost when the cell renders again.
+
+Each callback also has an event, which bubbles:
+
+| Event              | Callback             | Detail                            |
+| ------------------ | -------------------- | --------------------------------- |
+| `row-activate`     | `onActivate`         | `{ rank, row }`                   |
+| `cursor-change`    | `onSelect`           | `{ rank, row }`                   |
+| `selection-change` | `onSelectionChange`  | `{ ranks, rows, ids, all }`       |
+| `edit-commit`      | `onEditCommit`       | `{ columnKey, rank, row, value }` |
+| `window-change`    | `onWindowChange`     | `{ start, end }`                  |
+| `row-preview`      | `keymap`'s `preview` | `{ rank, row, open }`             |
+| `sort-change`      | `onSort`             | `{ columnKey, direction }`        |
+
+`focus()`, `selectIndex(rank)`, `beginEdit(columnKey?)` and `closePreview()` are methods. In TypeScript,
+name the row type where you hold the element: `VirtualListElement<Task>`, `TableElement<Task>`.
+
+An element that leaves the document stops its observers and listeners, and comes back with its state when
+it is inserted again.
 
 ## Grid selection by row identity
 
@@ -1113,10 +1193,9 @@ control inside the listbox, and keys an earlier handler called `preventDefault()
 alone. Toolbars, tab lists and the other roles have no type-ahead.
 
 The combobox and the command palette each have a visually hidden `role="status"` region that speaks
-the match count, and the combobox's listbox is named by its `label`. The combobox waits 400 ms after
-the last keystroke (or after the list opens) before it speaks, so typing a word is one announcement;
-the command palette speaks on every change, and a host that wants a pause debounces its own
-`onQueryChange`. Set `resultsLabel` on either configuration to change the wording. A combobox says
+the match count, and the combobox's listbox is named by its `label`. Both wait 400 ms after the last
+keystroke (the combobox also after its list opens) before they speak, so typing a word is one
+announcement. Set `resultsLabel` on either configuration to change the wording. A combobox says
 "No matches" (or its `noMatchLabel`) for zero results.
 
 Both render at most 100 matches, then one "N more" line that is not an option (`moreLabel` changes
@@ -1131,7 +1210,8 @@ delegated click handler each, keyed by a `data-index` attribute.
 
 A `role="grid"` needs an accessible name. Pass `label` to `createVirtualList`, or set `aria-label` or
 `aria-labelledby` on the container; `createTable` takes `caption`. `label` is read once, so on a
-locale switch set `aria-label` on the container again.
+locale switch set `aria-label` on the container again. `<sb-virtual-list>` and `<sb-table>` follow the
+`label` or `caption` of each configuration.
 
 ## Grid column layout needs no stylesheet
 

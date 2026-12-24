@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 2,
+  "previous": "6f8c1b7285d25842060be3b64823aad8a8de5cdb7920145d17fc2e050c1554c6",
+  "sha256": "2cd849bd144a7012095362cfec8c82d4394b4a0a8f732bfb68f73570fec83e5d",
+  "date": "2026-12-24",
+  "version": "0.1.0",
+  "reason": "keyedRepeat removes both comment markers of a removed row (#448): replace, remove and clear now remove 5 nodes per row where they removed 4. The bundle grows by the size of that fix."
+}

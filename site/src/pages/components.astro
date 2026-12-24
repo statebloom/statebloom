@@ -16,14 +16,14 @@ const slug = (group: string) => group.toLowerCase().replace(/\s+/g, '-');
 ---
 <DocsLayout
   title="Components"
-  description="Every @statebloom/ui component, grouped by use, each linking to its page with a live demo, keyboard table and API."
+  description="Every ready-made StateBloom component, grouped by use, each linking to its page with a live demo, keyboard table and API."
   contents={false}
 >
   <h1>Components</h1>
   <p>
-    The components of <code>@statebloom/ui</code>. Each page has a live demo you can switch between
-    themes and text directions, the import line, the keys it takes and its API. To see them all on
-    one page, open the <a href="/gallery/">full gallery</a>.
+    The components of <code>@statebloom/ui</code> and <code>@statebloom/view</code>. Each page has a
+    live demo you can switch between themes and text directions, the import line, the keys it takes
+    and its API. To see them all on one page, open the <a href="/gallery/">full gallery</a>.
   </p>
 
   {GROUPS.map((group) => (
@@ -51,12 +51,14 @@ const slug = (group: string) => group.toLowerCase().replace(/\s+/g, '-');
 
 // a view
 import { button, badge } from "@statebloom/ui";
-import { DatePickerElement } from "@statebloom/ui/date-picker";  // per-factory subpath registers only its tag
+import { defineDatePicker } from "@statebloom/ui/date-picker";  // importing registers nothing
+defineDatePicker(); // registers <sb-date-picker>
 
 render(html\`\${button({ tone: "success", class: "px-6" })}\`, root);`} />
   <p>
-    <strong>Maturity:</strong> <code>@statebloom/ui</code> is <code>private</code> and not yet
-    published to npm. Its exports are listed in the <a href="/api/ui/">API Reference</a>.
+    <strong>Maturity:</strong> <code>@statebloom/ui</code> and <code>@statebloom/view</code> are
+    <code>private</code> and not yet published to npm. Their exports are listed in the
+    API Reference for <a href="/api/ui/">ui</a> and <a href="/api/view/">view</a>.
   </p>
 
   <style>

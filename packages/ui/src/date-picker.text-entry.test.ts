@@ -11,6 +11,7 @@ import {
   type RangeDatePickerConfiguration,
   type SingleDatePickerConfiguration,
 } from './date-picker.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-date-picker')) {
@@ -190,7 +191,7 @@ describe('date-picker typed entry — format hint', () => {
 
     const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
     const hintId = hintNode(el)?.id ?? '';
-    const errorId = errorNode(el)?.id ?? '';
+    const errorId = descriptionIdOf(errorNode(el));
     expect(hintId).not.toBe('');
     expect(errorId).not.toBe('');
     // Neither source silently replaces the other (the `composeDescribedBy` contract).

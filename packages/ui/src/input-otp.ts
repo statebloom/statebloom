@@ -30,13 +30,14 @@ import {
   ifDefined,
   nothing,
   ref,
+  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
-import { fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
 import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
 
@@ -212,7 +213,7 @@ export class InputOtpElement extends FormAssociatedElement<
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size
     // to its container, as in `input.ts`/`textarea.ts`.
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
     this.#listening?.abort();
     this.#listening = new AbortController();
     // On the document, where every engine reports the caret of the focused text control.
@@ -400,17 +401,7 @@ export class InputOtpElement extends FormAssociatedElement<
           ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
           : nothing
       }
-      ${
-        showError
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              id=${errorId}
-              role="alert"
-            >
-              ${config.errorMessage}
-            </p>`
-          : nothing
-      }
+      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
     `;
   }
 

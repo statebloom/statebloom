@@ -35,8 +35,16 @@
 //
 // Tone: omitted, the fill is the accent; a named tone paints it with that family's strong colour, in
 // all three fills (determinate, indeterminate, stripes).
-import { html, nothing, styleProperties, type TemplateResult } from '@statebloom/view/view';
+import {
+  defineElement,
+  html,
+  nothing,
+  styleProperties,
+  tag as resolveTag,
+  type TemplateResult,
+} from '@statebloom/view/view';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /** One size scale everywhere (§1): track height only; the fill always fills the track. */
 export type ProgressSize = 'sm' | 'md' | 'lg';
@@ -186,4 +194,30 @@ export function progress(options: ProgressOptions): TemplateResult {
   >
     <div class=${determinateFill(fill)} ${styleProperties({ width: `${pct}%` })}></div>
   </div>`;
+}
+
+/** `<sb-progress>`: {@link progress} as an element. The `role="progressbar"` node is inside the tag. */
+export class ProgressElement extends TemplateElement<ProgressOptions> {
+  protected template(configuration: ProgressOptions): TemplateResult {
+    return progress(configuration);
+  }
+}
+
+/** StateBloom's default tag for the progress bar (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineProgress} to register under another. */
+export const PROGRESS_DEFAULT_TAG = 'sb-progress';
+
+/**
+ * Register {@link ProgressElement} under `tag` (default {@link PROGRESS_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineProgress(tag: `${string}-${string}` = resolveTag('progress')): void {
+  defineElement(tag, ProgressElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-progress': ProgressElement;
+  }
 }

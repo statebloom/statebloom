@@ -1,6 +1,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TextareaElement, type TextareaConfiguration } from './textarea.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 // Guard registration: the transform may prune the module-level `defineElement` side effect when
 // the element is only referenced in erased type positions (the un-upgraded-element trap;
@@ -67,7 +68,7 @@ describe('TextareaElement a11y', () => {
       const textarea = textareaOf(el);
       const error = el.querySelector('[role="alert"]')!;
       expect(error.textContent?.trim()).toBe('Description is required');
-      expect(textarea.getAttribute('aria-describedby')).toBe(error.id);
+      expect(textarea.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
     });
 
     it('composes hint + error together, hint id first, when both are present', () => {
@@ -79,7 +80,9 @@ describe('TextareaElement a11y', () => {
       const textarea = textareaOf(el);
       const hint = el.querySelector('p:not([role="alert"])')!;
       const error = el.querySelector('[role="alert"]')!;
-      expect(textarea.getAttribute('aria-describedby')).toBe(`${hint.id} ${error.id}`);
+      expect(textarea.getAttribute('aria-describedby')).toBe(
+        `${hint.id} ${descriptionIdOf(error)}`
+      );
     });
 
     it('drops the error id (error-only case unaffected by absent hint) once invalid clears', () => {

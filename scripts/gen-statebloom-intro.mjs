@@ -3,16 +3,17 @@
 // docs home page's examples, identical to their sources (site/scripts/lib/intro.mjs says which).
 //
 // It stamps these `<!-- generated:NAME -->…<!-- /generated:NAME -->` regions:
-//   - `definition`, the one-sentence definition (`DEFINITION`), into README.md,
+//   - `definition`, the definition of StateBloom (`DEFINITION`), into README.md,
 //     site/public/llms.txt and packages/view/README.md;
 //   - in README.md only, which follows the home page's order: `counter-sample` (the counter from
 //     examples/devtools-demo/src/hello-counter.ts) and `view-entry-budget` (the `./view` entry of
 //     packages/view/size-budget.json).
 // It also stamps the copyright notice (`COPYRIGHT_MARKDOWN`, site/scripts/lib/copyright.mjs) into the
 // `copyright` region at the end of site/public/llms.txt.
-// The home page (site/src/pages/index.astro: its title and opening paragraph) and the Getting Started
-// opener render `DEFINITION` from the module itself, so they cannot hold another wording; this
-// script fails when one of them no longer imports and uses it.
+// The home page (site/src/pages/index.astro: its opening paragraph, with `HOME_TITLE`, the first
+// sentence, as its title) and the Getting Started opener render `DEFINITION` from the module itself,
+// so they cannot hold another wording; this script fails when one of them no longer imports and uses
+// it.
 //
 // `node scripts/check-statebloom-generated.mjs` runs this and fails when a stamped file changed;
 // `--write` (or running this script) restamps them.

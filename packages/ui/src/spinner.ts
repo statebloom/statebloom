@@ -10,14 +10,17 @@
 // stays generic, so callers pass their own translated `label`; a plain "Loading" fallback covers
 // call sites that have nothing more specific to say.
 import {
+  defineElement,
   html,
   nothing,
   ref,
+  tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
+import { TemplateElement } from './configuration-element.js';
 
 /** One size scale everywhere (§1). */
 export type SpinnerSize = 'sm' | 'md' | 'lg';
@@ -72,4 +75,35 @@ export function spinner(options: SpinnerOptions = {}): TemplateResult {
   >
     <span class=${visuallyHiddenClass()}>${label}</span>
   </div>`;
+}
+
+/**
+ * `<sb-spinner>`: {@link spinner} as an element; without a configuration its label is "Loading". The
+ * label is spoken when the element appears and when a new configuration changes it.
+ */
+export class SpinnerElement extends TemplateElement<SpinnerOptions> {
+  protected override readonly defaultConfiguration = {};
+
+  protected template(configuration: SpinnerOptions): TemplateResult {
+    return spinner(configuration);
+  }
+}
+
+/** StateBloom's default tag for the spinner (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
+ * {@link defineSpinner} to register under another. */
+export const SPINNER_DEFAULT_TAG = 'sb-spinner';
+
+/**
+ * Register {@link SpinnerElement} under `tag` (default {@link SPINNER_DEFAULT_TAG}). Registration is
+ * caller-invoked, so importing this module has no side effect, and idempotent via `defineElement`.
+ */
+export function defineSpinner(tag: `${string}-${string}` = resolveTag('spinner')): void {
+  defineElement(tag, SpinnerElement);
+}
+
+// The default-prefix tag (see `avatar.ts`).
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-spinner': SpinnerElement;
+  }
 }

@@ -1,6 +1,6 @@
 # StateBloom
 
-> <!-- generated:definition -->StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
+> <!-- generated:definition -->StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
 
 Every page linked below describes the real, shipped API and design system; none of it is
 aspirational. The "Install" section of Getting Started says what works from a source checkout
@@ -35,12 +35,13 @@ today.
 
 ## Reference
 
-- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/local-first`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-hmr`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->935 documented exports (`@statebloom/boundaries` 11, `@statebloom/core` 51, `@statebloom/devtools` 19, `@statebloom/local-first` 148, `@statebloom/observe` 69, `@statebloom/router` 43, `@statebloom/testing` 26, `@statebloom/ui` 216, `@statebloom/view` 346, `@statebloom/vite-hmr` 6)<!-- /generated:exports -->.
+- [API Reference](https://docs.statebloom.dev/api-reference/): landing page linking the generated per-package references for `@statebloom/view`, `@statebloom/ui`, `@statebloom/local-first`, `@statebloom/router`, `@statebloom/testing`, `@statebloom/devtools`, `@statebloom/vite-hmr`, `@statebloom/boundaries`, `@statebloom/core`, `@statebloom/observe`: <!-- generated:exports -->1017 documented exports (`@statebloom/boundaries` 11, `@statebloom/core` 51, `@statebloom/devtools` 19, `@statebloom/local-first` 148, `@statebloom/observe` 69, `@statebloom/router` 43, `@statebloom/testing` 26, `@statebloom/ui` 277, `@statebloom/view` 367, `@statebloom/vite-hmr` 6)<!-- /generated:exports -->.
 - [Design tokens](https://docs.statebloom.dev/tokens.md): the full token grammar — color, typography, spacing, layers, motion.
 - [Override contract](https://docs.statebloom.dev/override-contract.md): the `class`/tailwind-merge override contract and the `data-*` state-styling contract.
 - [Content & Slots](https://docs.statebloom.dev/content-projection/): the `inputs.content` captured-once contract and how composition works without `<slot>`.
 - [Editor support](https://docs.statebloom.dev/editor-support/): the generated `custom-elements.json` / `web-types.json` an adopter's IDE reads, what they cover, and the stateless template-function primitives they structurally cannot; the scaffold's template diagnostics (`lit-analyzer` in CI, `ts-lit-plugin` in the editor), how to declare your own elements for them, and what TypeScript, template diagnostics and runtime checks each catch.
 - [Accessible components](https://docs.statebloom.dev/accessibility/): building your own accessible components — native HTML first, names and descriptions, keyboard models, focus entry and return, `announce()`, reduced motion, `data-*`/`:state()` vs ARIA — each rule with the test that proves it, and when a component needs its own `.a11y.test.ts`.
+- [Conformance of the components](https://docs.statebloom.dev/conformance/): what was checked in each shipped component against WCAG 2.2 and with screen readers, by a script, a coding agent or a person, with the results, the known gaps and what was not tested; it says nothing about an application built with them.
 - [Diagnostics](https://docs.statebloom.dev/diagnostics/): every development-time diagnostic with its stable `SBnnn` code, the exact rewrite and a fix section; also `npx --no statebloom-help <code|export>` (from `@statebloom/view`), which resolves a diagnostic code or an export's kind, signature and import path offline, so ask it before guessing.
 - [Glossary](https://docs.statebloom.dev/glossary/): what StateBloom's own words mean (kernel, `mount*`, `MountHost`, `fromObject`, island, ownership profile, eject), each with the page that teaches it.
 - [Where's context?](https://docs.statebloom.dev/context/): the answer for anyone arriving expecting a React/Vue-style context API.
@@ -58,7 +59,7 @@ today.
 
 ## Optional
 
-- [Components](https://docs.statebloom.dev/components/): the installable `@statebloom/ui` primitives, one page each with a live demo in eight themes.
+- [Components](https://docs.statebloom.dev/components/): the ready-made components of `@statebloom/ui` and `@statebloom/view`, one page each with a live demo in eight themes.
 - [Theming & Tokens](https://docs.statebloom.dev/theming/): human framing around the token reference above (the theme switcher as a live demo).
 - [Overriding & Extending Styles](https://docs.statebloom.dev/overrides/): human framing around the override contract above.
 - [llms-full.txt](https://docs.statebloom.dev/llms-full.txt): the text of every page listed above in one file, written by the site build, for readers who would rather read once than follow each link.

@@ -44,6 +44,7 @@ import {
   ViewChild,
 } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
+import { mountAngularComponent } from '../components/hosts/angular.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';
 import type {
   EventProbeHandle,
@@ -86,7 +87,7 @@ function angularApplication(): Promise<ApplicationRef> {
  * scenario 9 asserts a clean console. */
 let componentSerial = 0;
 
-async function bootstrapInto<C>(
+export async function bootstrapInto<C>(
   container: HTMLElement,
   component: new () => C
 ): Promise<{ app: ApplicationRef; ref: ComponentRef<C> }> {
@@ -224,6 +225,7 @@ export function createAngularAdapter(): HostAdapter {
         writeBack: (value) => drive(() => probe.controller?.setCount(value)),
       };
     },
+    mountComponent: mountAngularComponent,
     name: 'angular',
     propertyChannel:
       '`[prop]` property binding under `CUSTOM_ELEMENTS_SCHEMA` (a DOM property write, before and after definition); the `on*`-named callback is rejected as a binding (NG0306), so a `#ref` + view query assigns it',

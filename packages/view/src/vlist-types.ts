@@ -1,6 +1,7 @@
 // The public types of `createVirtualList`, kept apart from `virtual-list.ts` (which re-exports every
 // one) so the `vlist-*` implementation modules can use them without an import cycle.
 import type { ProjectionDelta } from '@statebloom/boundaries';
+import type { SelectionModel } from './vlist-identity.js';
 
 /**
  * Inline editor for an enumerated cell (e.g. status/commitment). When a column carries one,
@@ -20,7 +21,8 @@ export interface CellEditor<Row> {
 /** One rendered column: its stable key, optional header text/cell content, and optional inline editor. */
 export interface Column<Row> {
   /**
-   * Cell content for a row (string | number | lit-html result). A control in it (a button, link or
+   * Cell content for a row (string, number, DOM node or lit-html result). Keep one DOM node per row
+   * and column, for example in a `Map` by row id: a new one per call replaces what the user is in. A control in it (a button, link or
    * field, or a custom element that is one) is not a Tab stop: the grid sets `tabindex="-1"` on it
    * until focus is in its cell. Enter or F2 on the active cell goes to its first control, and Escape
    * comes back. A control rendered with `tabindex="-1"` is left out of this.
@@ -82,6 +84,25 @@ export interface VirtualListKeymap<Row> {
    * toggles too. Default: Space, unless it is the preview key.
    */
   toggleSelection?: readonly string[];
+}
+
+/**
+ * A multi-selection by row id: the selected ids, or every row of the result except the ids in
+ * `except`. The shape `onSelectionChange` reports as `all ?? ids`.
+ */
+export type VirtualListSelection = readonly string[] | { readonly except: readonly string[] };
+
+/**
+ * The cursor, active cell and selection of a list, taken with `VirtualList.snapshot()` for the
+ * `restore` option of the list that replaces it. Treat it as opaque: only hand it back.
+ */
+export interface VirtualListSnapshot {
+  readonly activeColumn: string | null;
+  readonly anchor: number;
+  readonly cursor: number;
+  readonly cursorSelects: boolean;
+  readonly namesCursor: boolean;
+  readonly selection: SelectionModel;
 }
 
 /** Configuration accepted by {@link createVirtualList}: the columns to render, the row height/keying
@@ -169,6 +190,13 @@ export interface VirtualListOptions<Row> {
    */
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
+  /**
+   * Start with the cursor, active cell and selection of an earlier list, from its `snapshot()`: for
+   * a list that has to be created again, because its columns changed or its container left the page.
+   * Nothing is announced and no callback fires. Apply the same rows to it first; an active cell
+   * whose column is gone falls back to its row.
+   */
+  restore?: VirtualListSnapshot;
   /**
    * Test seam: derive arbitrary attributes (e.g. `data-task-id` / `data-task-title`) from a row.
    * Each returned entry with a defined value is set on the row host element; entries whose value
@@ -262,6 +290,14 @@ export interface VirtualList<Row> {
   selectIndex(rank: number): void;
   /** Replace the selection set with the inclusive band between the anchor and `rank`. */
   selectRange(rank: number): void;
+  /**
+   * Replace the multi-selection with the rows of these ids, loaded or not, or with every row but
+   * some. For a host that owns the selection: the cursor does not move, nothing is announced and
+   * `onSelectionChange` does not fire. A no-op when that is the selection already. Needs `rowId`.
+   */
+  setSelection(selection: VirtualListSelection): void;
+  /** The cursor, active cell and selection, for the `restore` option of the list replacing this one. */
+  snapshot(): VirtualListSnapshot;
   /** Toggle `rank` (default: the cursor) in/out of the selection set; (re)anchors at `rank`. */
   toggleSelection(rank?: number): void;
 }

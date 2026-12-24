@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { emptyState } from '@statebloom/ui/emptyState';
+import { defineEmptyState, emptyState } from '@statebloom/ui/emptyState';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -10,8 +10,9 @@ export const section: GallerySection = {
   module: '@statebloom/ui/emptyState',
   summary:
     'A dashed box for a view with no data: a title, an optional description and an optional action, with a configurable heading level.',
-  render: () =>
-    html`<div class="gallery-stack">
+  render: () => {
+    defineEmptyState(); // registers <sb-empty-state>
+    return html`<div class="gallery-stack">
       <div class="gallery-stack">
         <h3 class="gallery-label">Large, with description and action</h3>
         ${emptyState({
@@ -39,5 +40,18 @@ export const section: GallerySection = {
           title: 'No matches',
         })}
       </div>
-    </div>`,
+      <div class="gallery-stack">
+        <h3 class="gallery-label">As an element</h3>
+        <sb-empty-state
+          .configuration=${{
+            action: button({ size: 'sm', variant: 'outline' }, 'Reset the search'),
+            description: 'No project has this name.',
+            headingLevel: 4,
+            size: 'sm',
+            title: 'No projects found',
+          }}
+        ></sb-empty-state>
+      </div>
+    </div>`;
+  },
 };

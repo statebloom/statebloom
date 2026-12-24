@@ -15,6 +15,9 @@ packages/create-statebloom/bin/
 .tsbuildinfo
 stats.html
 
+# js-framework-benchmark, Chrome and unfinished runs, downloaded and written by `pnpm bench`
+benchmarks/.work/
+
 # OS
 .DS_Store
 .!*!.DS_Store

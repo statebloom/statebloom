@@ -21,7 +21,8 @@
 //     the dialog the one scroller and the header scrolls with the body.
 //   - The content region has `tabindex="0"` so it is keyboard-scrollable. It is one of the stops the
 //     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
-//     initial-focus target.
+//     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
+//     says that name and leaves out the dialog's role and message (#453).
 //   - The close button keeps a fixed `h-8 w-8` (32×32 px) hit area, above the WCAG 2.2 SC 2.5.8
 //     24×24 minimum. Do not loosen it to `min-h`/`min-w`.
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
@@ -49,6 +50,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 // via the `@statebloom/view` barrel.
 import { render } from '../render.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal } from '../open-modals.js';
@@ -401,8 +403,15 @@ export class OverlayElement extends HTMLElementBase {
   /** Re-runs {@link fitOverlayHeader} when the dialog or its header changes size. */
   private headerObserver: ResizeObserver | null = null;
 
+  /** A configuration was set while the element was out of the document, where a dialog cannot open. */
+  private openOnConnect = false;
+
   public set configuration(value: OverlayConfiguration) {
     this.config = value;
+    if (!this.isConnected) {
+      this.openOnConnect = true;
+      return;
+    }
     this.requestRender();
     this.openDialog();
   }
@@ -411,7 +420,12 @@ export class OverlayElement extends HTMLElementBase {
     // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
     // locale-change signal) can re-run its template.
     registerMountedOverlay(this.requestRender);
+    upgradeProperties(this, ['configuration']);
     this.requestRender();
+    if (this.openOnConnect) {
+      this.openOnConnect = false;
+      this.openDialog();
+    }
   }
 
   public disconnectedCallback(): void {
@@ -785,7 +799,6 @@ export class OverlayElement extends HTMLElementBase {
           </button>
         </header>
         <div
-          aria-labelledby=${this.titleId}
           class="min-h-0 flex-1 overflow-y-auto overscroll-contain data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
           data-overlay-content
           role="group"

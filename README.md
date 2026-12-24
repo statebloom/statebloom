@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
 
 <!-- /generated:definition -->
 
@@ -67,7 +67,7 @@ export const HelloCounter = defineView({
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
   your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
 - **Small, and runs without a build.** The lean entry, `@statebloom/view/view`, has a budget of
-  <!-- generated:view-entry-budget -->15,850<!-- /generated:view-entry-budget --> bytes minified and
+  <!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes minified and
   gzipped, which `pnpm check:size-budget` enforces in CI, and
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
@@ -181,8 +181,8 @@ Chromium that the no-build island hydrates, styles and validates with only an im
 `@floating-ui/dom` or `motion`. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
 `pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
-pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island` and
-`check:create-statebloom-nobuild`; `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
+pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,
+`check:create-statebloom-nobuild` and `check:benchmark-counts` ([benchmarks/README.md](benchmarks/README.md)); `gallery` runs `check:gallery` in Chromium, Firefox and WebKit; `smoke` runs
 `smoke:create-statebloom`. The macOS WebKit jobs run `check:gallery` again, with Safari's keyboard navigation on
 and off.
 
