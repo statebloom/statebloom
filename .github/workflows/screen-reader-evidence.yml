@@ -28,7 +28,15 @@ jobs:
     name: Build the gallery
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
     steps:
+      # At most four, and no more than there are sections: an idle macOS job still waits for a runner.
+      - id: shards
+        run: |
+          count=$(tr ',' '\n' <<< "$SECTIONS" | grep -c . || true)
+          of=$(( count == 0 || count > 4 ? 4 : count ))
+          echo "shards=$(seq "$of" | jq -Rnc --arg of "$of" '[inputs + "/" + $of]')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -57,7 +65,7 @@ jobs:
       matrix:
         reader: [NVDA, VoiceOver]
         browser: [firefox, chrome, safari]
-        shard: ['1/4', '2/4', '3/4', '4/4']
+        shard: ${{ fromJSON(needs.gallery.outputs.shards) }}
         exclude:
           - { reader: NVDA, browser: safari }
           - { reader: VoiceOver, browser: firefox }

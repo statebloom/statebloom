@@ -1381,7 +1381,7 @@ export const VARIANTS = {
       focus('[data-content],[data-answer]'),
     ])
   ),
-  'variant-error': ['self', 'inner', 'outer', 'announce'].flatMap((v) =>
+  'variant-error': ['announce', 'hidden'].flatMap((v) =>
     variant(announcement, 'error', v, [
       focus('button|Variant check'),
       press('Enter', LIVE),

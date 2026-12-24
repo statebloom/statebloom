@@ -467,6 +467,9 @@ CASES['variant-error'] = () => {
     if (flags.has('inner'))
       return html`<p id="variant-error"><span role="alert">${text}</span></p>`;
     if (flags.has('outer')) return html`<div role="alert"><p id="variant-error">${text}</p></div>`;
+    if (flags.has('hidden'))
+      return html`<p role="alert">${text}</p>
+        <span hidden id="variant-error">${text}</span>`;
     return html`<p id="variant-error">${text}</p>`;
   };
   effect(() => {
