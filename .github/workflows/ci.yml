@@ -174,7 +174,8 @@ jobs:
     timeout-minutes: 30
     env:
       STATEBLOOM_ENGINES: chromium,firefox
-      STATEBLOOM_TIMEOUT_SCALE: '2'
+      # The component tests of a package share one Firefox, where a real click has taken 10s here.
+      STATEBLOOM_TIMEOUT_SCALE: '4'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
