@@ -302,8 +302,8 @@ published tarball carries a provenance attestation that names the commit and wor
 from. Its `dry-run` input is ticked by default.
 
 A release publishes the versions `pnpm changeset version` wrote. Commit and push that result to
-`main`, run the timing gate below, then dispatch the workflow from `main` with `dry-run` ticked, then
-again with it unticked.
+`main`, run the timing gate and the screen reader pass below, then dispatch the workflow from `main`
+with `dry-run` ticked, then again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
 
@@ -312,6 +312,27 @@ commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it 
 past its tolerance blocks the release until it is fixed, or accepted with
 `pnpm bench:baseline timing --from <results file> --reason "<why>"`. Until a first measured run is
 adopted that way, `bench:gate` exits 2 and says so, and the release goes on without it.
+
+### Screen reader pass before a release
+
+`pnpm release` refuses to publish while a conformance record
+([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
+is missing or was made on older code. Before you dispatch the workflow:
+
+1. List what is stale: `pnpm run check:conformance`.
+2. On a pushed branch with the sources of the release, repeat the screen reader runs for those
+   sections: `pnpm run conformance:evidence --section menu,select`. It drives NVDA and VoiceOver on
+   hosted runners and updates the records. For each new `fail`, file a bug and add its number.
+3. Repeat the agent review of those sections, as the README of the records describes.
+4. Where a stale entry has the method `human`, a person repeats it with
+   [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
+   command, for example
+   `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
+5. Commit the records and merge them to `main`. Commits that change only the records leave them
+   current.
+
+`pnpm run check:accessibility-claims` fails when a published text says more than these records support,
+for example that the components are "accessible" before a person has listened to all of them.
 
 A real publish runs as two jobs, so that the job able to publish runs none of the workspace's
 dependencies:
@@ -337,7 +358,8 @@ before anything is published:
    (`refs/heads/main`). npm attaches provenance only from a public repository that matches every
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
-   Outside GitHub Actions there is nothing to check.
+   Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
+   is incomplete or stale (see "Screen reader pass before a release" above).
 2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.
@@ -352,9 +374,9 @@ before anything is published:
 
 `pnpm release --dry-run`, the workflow's default, publishes nothing. It runs the pack check
 unchanged, fails on the closure and unlisted-package findings of step 3, and lists without failing
-what blocks a real publish: each package still `"private": true`, and a repository or ref step 1
-would refuse. Then it runs `pnpm publish --dry-run` for each package in `PUBLIC_PACKAGES`, in that
-order, with lifecycle scripts off: this packs the output the pack check built exactly as the
+what blocks a real publish: each package still `"private": true`, and a repository, ref or conformance
+record step 1 would refuse. Then it runs `pnpm publish --dry-run` for each package in
+`PUBLIC_PACKAGES`, in that order, with lifecycle scripts off: this packs the output the pack check built exactly as the
 publish would and prints each `<name>@<version>` with the registry it would go to. The dry run
 is a separate job outside the `npm-publish` environment, so it waits for no approval and makes no
 trusted-publishing token exchange. A dry run does not show which versions are already on the

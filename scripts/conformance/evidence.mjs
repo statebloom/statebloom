@@ -55,7 +55,7 @@ export function releaseFindings(evidence) {
     const heard = stale.filter(({ check }) => isScreenReaderCheck(check)).length;
     if (heard > 0) reasons.push(`${heard} screen reader entries are about older code`);
     if (stale.length > heard) {
-      reasons.push(`${stale.length - heard} review entries are about older code`);
+      reasons.push(`reviews of older code: ${stale.length - heard}`);
     }
     return reasons.length === 0 ? [] : [`conformance of ${id}: ${reasons.join('; ')}`];
   });
