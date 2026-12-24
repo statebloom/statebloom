@@ -27,8 +27,8 @@ const THEMES = [
 const SCAN = [
   '- env:',
   'THEMES: ${{ matrix.themes }}',
-  'REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part || 1 }}.json',
-  'run: pnpm run check:gallery --browser ${{ matrix.engine }} ${THEMES:+--theme "$THEMES"} --report "$REPORT"',
+  'REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json',
+  'run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"',
 ];
 const JUDGE = /^- run: node scripts\/check-gallery-stale\.mjs --reports "[^"]+"$/;
 /** The one condition that may skip the gallery jobs. */
@@ -110,24 +110,30 @@ function findings(text: string): string[] {
   const matrixAt = lineAt(lines, /^matrix:$/, 6, lineAt(lines, /^gallery:$/, 2, jobs));
   const matrix = matrixAt === -1 ? [] : entries(lines, matrixAt);
   rule(
-    matrix.join() === 'include:',
-    'The matrix of the gallery job must be one `include` list, with nothing excluded.'
+    /^engine: \[[^\]]*\],part: \[[^\]]*\],include:$/.test(matrix.join()),
+    'The matrix of the gallery job must be `engine`, `part` and `include`, with nothing excluded.'
   );
-  // Each shard is `- engine: <engine>`, then its other keys; without `themes` it runs every theme.
-  const covered = new Map(ENGINES.map((engine) => [engine, new Set<string>()]));
-  let shard: { engine: string; themes: string[] } | undefined;
-  const shards: { engine: string; themes: string[] }[] = [];
-  for (const line of matrixAt === -1 ? [] : body(lines, matrixAt).map((text_) => text_.trim())) {
-    const engine = /^- engine: (\S+)$/.exec(line)?.[1];
-    const themes = /^themes: (\S+)$/.exec(line)?.[1];
-    if (engine !== undefined) shards.push((shard = { engine, themes: THEMES }));
-    else if (themes !== undefined && shard) shard.themes = themes.split(',');
+  // Every engine runs every part. `include` holds pairs of lines, `- part: <part>` and
+  // `themes: <themes>`, which give a part its themes in every engine.
+  const listed = (key: string) => {
+    const line = matrix.find((entry) => entry.startsWith(`${key}: `)) ?? '';
+    return (/\[([^\]]*)\]$/.exec(line)?.[1] ?? '').split(',').map((value) => value.trim());
+  };
+  const includeAt = matrixAt === -1 ? -1 : lineAt(lines, /^include:$/, 8, matrixAt);
+  const include = includeAt === -1 ? [] : body(lines, includeAt).map((line) => line.trim());
+  const themesOf = new Map<string, string[]>();
+  let paired = true;
+  for (let at = 0; at < include.length; at += 2) {
+    const part = /^- part: (\S+)$/.exec(include[at])?.[1];
+    const themes = /^themes: (\S+)$/.exec(include[at + 1] ?? '')?.[1];
+    if (part === undefined || themes === undefined || themesOf.has(part)) paired = false;
+    else themesOf.set(part, themes.split(','));
   }
-  for (const { engine, themes } of shards) {
-    for (const theme of themes) covered.get(engine)?.add(theme);
-  }
-  for (const [engine, themes] of covered) {
-    const missing = THEMES.filter((theme) => !themes.has(theme));
+  rule(paired, 'Each `include` entry of the gallery matrix must only give one part its themes.');
+  const engines = listed('engine');
+  const run = new Set(listed('part').flatMap((part) => themesOf.get(part) ?? []));
+  for (const engine of ENGINES) {
+    const missing = THEMES.filter((theme) => !engines.includes(engine) || !run.has(theme));
     rule(
       missing.length === 0,
       `The gallery jobs must cover every theme in ${engine}; missing ${missing.join(', ')}.`
@@ -188,10 +194,10 @@ function planted(from: string, to: string): string[] {
 }
 
 describe('the required accessibility checks of CI', () => {
-  const scan = 'pnpm run check:gallery --browser ${{ matrix.engine }} ${THEMES:+--theme "$THEMES"}';
+  const scan = 'pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES"';
   const needs = 'needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]';
   const secondShard =
-    '          - engine: firefox\n            part: 2\n            themes: system,dark-high-contrast,latte,frappe,macchiato,mocha\n';
+    '          - part: 2\n            themes: system,dark-high-contrast,latte,frappe,macchiato,mocha\n';
 
   it.each([
     ['a dropped scan', `run: ${scan}`, 'run: echo', 'must run `check:gallery`'],
@@ -203,19 +209,25 @@ describe('the required accessibility checks of CI', () => {
       'must run `check:gallery`',
     ],
     ['a scan of some sections', scan, `${scan} --section menu`, 'must run `check:gallery`'],
-    ['a dropped engine', '          - engine: webkit\n', '', 'every theme in webkit'],
+    [
+      'a dropped engine',
+      'engine: [chromium, firefox, webkit]',
+      'engine: [chromium, firefox]',
+      'every theme in webkit',
+    ],
+    ['a dropped part', 'part: [1, 2]', 'part: [1]', 'every theme in firefox; missing system'],
     ['a dropped theme shard', secondShard, '', 'every theme in firefox; missing system'],
     ['a theme no shard has', ',frappe,', ',', 'every theme in firefox; missing frappe'],
     [
       'an engine narrowed to one theme',
-      '- engine: chromium\n',
-      '- engine: chromium\n            themes: light\n',
-      'every theme in chromium',
+      '          - part: 1\n',
+      '          - engine: chromium\n            part: 1\n            themes: light\n          - part: 1\n',
+      'must only give one part its themes',
     ],
     [
       'an excluded shard',
-      '      matrix:\n        include:\n',
-      '      matrix:\n        exclude:\n          - part: 2\n        include:\n',
+      '        part: [1, 2]\n',
+      '        part: [1, 2]\n        exclude:\n          - part: 2\n',
       'nothing excluded',
     ],
     [

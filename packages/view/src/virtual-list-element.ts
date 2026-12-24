@@ -152,7 +152,7 @@ export interface GridParts<Row> {
 interface HeldControl {
   readonly columnKey: string;
   readonly place: CellControl;
-  readonly rowId: string;
+  readonly rowId: string; // parse-once-exempt: the consumer's own row id, as `rowId` returns it
 }
 
 /** Where `configuration.rows` are in the result. */
