@@ -20,6 +20,222 @@
       "sourceHash": "sha256-633ed49462731874630447ada8f66534c7b139c8afc5a6a805fbf78c69b7a2b8"
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: disabled and busy buttons are read as buttons with their state.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: disabled and busy buttons are read as buttons with their state.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: disabled and busy buttons are read as buttons with their state.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each enabled button by name; the element reads as the function does. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each enabled button by name; the element reads as the function does. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reaches each enabled button by name; the element reads as the function does. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The demo opens no overlay.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-f4bee88069c044f3566d4399e298f42bcbabd07f2c30b4148625219b3c0d4cb9"
+    },
+    {
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {

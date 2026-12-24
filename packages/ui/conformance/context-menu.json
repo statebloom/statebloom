@@ -20,6 +20,222 @@
       "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Heard only on the second attempt: an area with controls is a group, and its button names the menu. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "The component announces nothing away from the focus.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-9fa3928e14c4c18bd0ed9fca5e32222b2a8d32112dc10928b2e7c170ce2b5210"
+    },
+    {
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {

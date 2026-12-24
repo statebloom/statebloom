@@ -20,6 +20,223 @@
       "sourceHash": "sha256-35bc888b1711018a7cc4a7881c46f65337b26dfe604ae772a10079620f2ac9fa"
     },
     {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-reading",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "not-applicable",
+      "notes": "Nothing in the demo is read with the reading cursor alone.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-overlay",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
+      "check": "sr-announcements",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-24",
+      "result": "fail",
+      "notes": "no result is announced: expected \"0 results\", heard \"z / collapsed z / z / zzz\". Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "issue": 459,
+      "sourceHash": "sha256-3a9a100052e7fe02e5435fc2dd377ff5e0a6bd6bdede00a9b0eb311f0871a939"
+    },
+    {
       "check": "1.1.1",
       "method": "agent-review",
       "tool": {

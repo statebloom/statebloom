@@ -229,6 +229,16 @@ CASES['reference-states'] = () => {
       aria-describedby="reference-error"
     />
     <p id="reference-error">Reference error text.</p>
+    <label for="reference-alert-field">Reference alert field</label>
+    <input
+      id="reference-alert-field"
+      value="reference value"
+      aria-invalid="true"
+      aria-describedby="reference-alert"
+    />
+    <p id="reference-alert" role="alert">Reference alert text.</p>
+    <label for="reference-disabled">Reference disabled</label>
+    <input id="reference-disabled" role="combobox" aria-expanded="false" disabled value="Lisbon" />
     <span id="reference-label">Reference date</span>
     <button
       type="button"

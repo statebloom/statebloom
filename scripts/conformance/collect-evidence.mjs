@@ -26,7 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
-import { GALLERY_CHECK } from './criteria.mjs';
+import { GALLERY_CHECK, READERS } from './criteria.mjs';
 import { entryKey, mergeEntries, readRecord, sectionIds } from './records.mjs';
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 
@@ -190,6 +190,24 @@ try {
     const { browser, tool } = environment;
     const verdicts = entries.map(({ check, result }) => `${check} ${result}`).join(', ');
     console.log(`${section}, ${tool.name} with ${browser.name}: ${verdicts}`);
+  }
+  // A reader that did not start leaves its whole share of the sections out.
+  const heard = new Set(
+    transcripts.map(({ environment: { browser, tool }, section }) =>
+      [section, tool.name, browser.name].join(', ')
+    )
+  );
+  const missing = [...new Set([...wanted, ...transcripts.map(({ section }) => section)])].flatMap(
+    (section) =>
+      READERS.map(({ browser, tool }) => [section, tool, browser].join(', ')).filter(
+        (share) => !heard.has(share)
+      )
+  );
+  if (missing.length > 0) {
+    console.error(
+      `Run ${id} has no transcript for these; run its failed jobs again, then read it with --run ${id}:\n${missing.join('\n')}`
+    );
+    process.exitCode = 1;
   }
 } finally {
   rmSync(downloads, { force: true, recursive: true });
