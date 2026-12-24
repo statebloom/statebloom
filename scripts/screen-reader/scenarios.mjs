@@ -1399,7 +1399,7 @@ export const VARIANTS = {
     variant(operation, 'leave', v, [focus('button|Variant archive'), press('Escape', LIVE)])
   ),
   'variant-load': ['own,at1500', 'own,at0', 'at0', 'at500', 'at1500', 'at3000'].flatMap((v) =>
-    variant(announcement, 'load', v, [['reload', { wait: 8000 }]])
+    variant(announcement, 'load', v, [focus('button|Variant action'), ['reload', { wait: 8000 }]])
   ),
   'variant-trigger': [
     'delay0',
