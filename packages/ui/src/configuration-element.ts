@@ -20,7 +20,13 @@
 //     `[hidden]` rule, so that class is left out while the attribute is there.
 //   - A configuration assigned before the tag is defined is applied when the element upgrades. One
 //     assigned while the element is out of the document is applied when it connects.
-import { html, nothing, render, type TemplateResult } from '@statebloom/view/view';
+import {
+  html,
+  nothing,
+  render,
+  type TemplateResult,
+  upgradeProperties,
+} from '@statebloom/view/view';
 import { HTMLElementBase } from './html-element-base.js';
 
 /**
@@ -68,12 +74,7 @@ export abstract class ConfigurationElement<Configuration extends object> extends
   }
 
   public connectedCallback(): void {
-    // Assigned before the tag was defined: an own property that shadows the accessor above.
-    if (Object.hasOwn(this, 'configuration')) {
-      const early = this.configuration;
-      delete (this as { configuration?: unknown }).configuration;
-      this.#configuration = early ?? null;
-    }
+    upgradeProperties(this, ['configuration']);
     this.update();
   }
 
@@ -99,7 +100,7 @@ export abstract class ConfigurationElement<Configuration extends object> extends
 
   #syncTagClasses(): void {
     const wanted = new Set(this.#tagClasses);
-    if (this.hidden) wanted.delete(this.displayClass);
+    if ((this.hidden as unknown) === true) wanted.delete(this.displayClass);
     const stale = [...this.#addedClasses].filter((name) => !wanted.has(name));
     const missing = [...wanted].filter((name) => !this.classList.contains(name));
     // The writes below run `attributeChangedCallback` before they return.

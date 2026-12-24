@@ -21,9 +21,10 @@ import {
   html,
   ifDefined,
   nothing,
+  setDefaultDisplay,
   tag as resolveTag,
-  visuallyHiddenClass,
   type TemplateResult,
+  visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
@@ -185,7 +186,7 @@ export class TextareaElement extends FormAssociatedElement<
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size to
     // its container, as in `input.ts`.
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
     super.connectedCallback();
   }
 

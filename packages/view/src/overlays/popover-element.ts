@@ -4,6 +4,7 @@
 // explicitly. `show()` and `close()` open and dismiss it from code.
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { initialProperty } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
@@ -92,7 +93,7 @@ export class PopoverElement extends HTMLElementBase {
   });
 
   /** Where, relative to the trigger, the content is aligned. */
-  public align: 'center' | 'end' | 'start' = 'center';
+  public align: 'center' | 'end' | 'start' = initialProperty(this, 'align', 'center');
 
   public connectedCallback(): void {
     this.trigger = this.querySelector<HTMLElement>('[data-popover-trigger]');

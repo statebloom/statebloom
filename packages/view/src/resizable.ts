@@ -43,6 +43,7 @@
 // Under RTL the pointer math measures from the host's right edge; direction is read per interaction
 // (`resolveTextDirection(this)`), never cached. Rationale: packages/view/DESIGN.md, `resizable.ts`.
 import { AriaDefaults } from './aria-defaults.js';
+import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -431,7 +432,7 @@ export class ResizableElement extends HTMLElementBase {
   #sync(): void {
     const vertical = this.orientation === 'vertical';
     this.setAttribute('data-orientation', this.orientation);
-    this.style.display = 'flex';
+    setDefaultDisplay(this, 'flex');
     this.style.flexDirection = vertical ? 'row' : 'column';
     this.style.alignItems = 'stretch';
 

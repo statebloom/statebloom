@@ -32,7 +32,9 @@
 //     `data-index` is the row's position for the delegated handlers, not a styling hook.
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
+import { setDefaultDisplay } from '../default-display.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { render } from '../render.js';
@@ -451,7 +453,8 @@ export class CommandElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    this.style.display = 'block';
+    setDefaultDisplay(this, 'block');
+    upgradeProperties(this, ['configuration']);
     if (this.#config) this.#handle?.configure(this.#config);
   }
 

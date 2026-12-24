@@ -49,6 +49,7 @@ import { ifDefined } from 'lit-html/directives/if-defined.js';
 // via the `@statebloom/view` barrel.
 import { render } from '../render.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal } from '../open-modals.js';
@@ -401,8 +402,15 @@ export class OverlayElement extends HTMLElementBase {
   /** Re-runs {@link fitOverlayHeader} when the dialog or its header changes size. */
   private headerObserver: ResizeObserver | null = null;
 
+  /** A configuration was set while the element was out of the document, where a dialog cannot open. */
+  private openOnConnect = false;
+
   public set configuration(value: OverlayConfiguration) {
     this.config = value;
+    if (!this.isConnected) {
+      this.openOnConnect = true;
+      return;
+    }
     this.requestRender();
     this.openDialog();
   }
@@ -411,7 +419,12 @@ export class OverlayElement extends HTMLElementBase {
     // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
     // locale-change signal) can re-run its template.
     registerMountedOverlay(this.requestRender);
+    upgradeProperties(this, ['configuration']);
     this.requestRender();
+    if (this.openOnConnect) {
+      this.openOnConnect = false;
+      this.openDialog();
+    }
   }
 
   public disconnectedCallback(): void {

@@ -13,6 +13,7 @@
 // management beyond leaving the trigger's focus untouched.
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
+import { initialProperty } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { initPopoverContent, setPopoverVisible } from './popover-visibility.js';
 
@@ -56,7 +57,7 @@ export class TooltipElement extends HTMLElementBase {
   private content: HTMLElement | null = null;
   private open = false;
   /** The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above. */
-  public placement: Placement = 'top';
+  public placement: Placement = initialProperty(this, 'placement', 'top');
   // SC 1.4.13 Hoverable: pending close scheduled by a pointer leaving the trigger or content.
   // Non-null exactly while a `hideFromPointer`-scheduled close is in flight.
   private closeTimer: ReturnType<typeof setTimeout> | null = null;

@@ -404,6 +404,11 @@ export { keyedMap, type KeyedEntry, type KeyedMap, type KeyedMapOptions } from '
 // `clsx` npm package (this package keeps its two external dependencies); a `cn`
 // (`twMerge(clsx(...))`, Tailwind-conflict resolution) stays outside this package. See `cx.ts`'s header.
 export { cx, type CxInput } from './cx.js';
+// Two helpers for a hand-written element's `connectedCallback`, used by every element this package and
+// `@statebloom/ui` ship: `upgradeProperties` applies what a host assigned before the tag was defined,
+// and `setDefaultDisplay` gives the tag a `display` that `hidden` and the host's own style still beat.
+export { setDefaultDisplay } from './default-display.js';
+export { upgradeProperties } from './upgrade-properties.js';
 // The shared `sr-only`-equivalent class primitive, with an explicit `focusable` mode for a
 // hidden-until-focused control. See the module header for why it lives in `packages/view` rather
 // than `packages/ui` (dependency direction) and the Tailwind purge problem that placement avoids.
