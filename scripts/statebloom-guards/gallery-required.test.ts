@@ -1,10 +1,14 @@
-// The accessibility scans and record checks CI must keep (.github/workflows/ci.yml): `check:gallery`
-// runs in every engine, unfiltered, on every pull request; its exceptions are judged; the one required
-// check, "Browser conformance in real browsers", needs both and fails when either did not succeed; and
-// the guards job checks the conformance records and the published claims. Each rule must report a
-// planted violation; the last case holds the committed workflow to every rule.
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+// The accessibility scans and record checks CI must keep (.github/workflows/ci.yml): the gallery jobs
+// together run `check:gallery` in every engine and theme, on every pull request that changes more than
+// documentation; its exceptions are judged; the one required check, "Browser conformance in real
+// browsers", needs both and fails when either did not succeed, or was skipped although the `changes`
+// job did not say the gallery is unaffected; and the guards job checks the conformance records and the
+// published claims. Each rule must report a planted violation; the last cases hold the committed
+// workflow to every rule, and the script the `changes` job runs to what it prints.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { body, entries, lineAt } from './workflow-text.ts';
@@ -12,10 +16,52 @@ import { body, entries, lineAt } from './workflow-text.ts';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const CI = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
 
-const SCAN =
-  /^- run: pnpm run check:gallery --browser \$\{\{ matrix\.engine \}\} --report "[^"]+"$/;
+const ENGINES = ['chromium', 'firefox', 'webkit'];
+/** The themes check:gallery knows. The script runs when imported, so its list is read as text. */
+const THEMES = [
+  .../^const THEMES = \[([^\]]*)\]/m
+    .exec(readFileSync(resolve(REPO_ROOT, 'scripts/check-gallery.mjs'), 'utf8'))![1]
+    .matchAll(/'([^']+)'/g),
+].map(([, id]) => id);
+
+const SCAN = [
+  '- env:',
+  'THEMES: ${{ matrix.themes }}',
+  'REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part || 1 }}.json',
+  'run: pnpm run check:gallery --browser ${{ matrix.engine }} ${THEMES:+--theme "$THEMES"} --report "$REPORT"',
+];
 const JUDGE = /^- run: node scripts\/check-gallery-stale\.mjs --reports "[^"]+"$/;
-const ALL_SUCCEEDED = `echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null`;
+/** The one condition that may skip the gallery jobs. */
+const AFFECTED = "if: ${{ needs.changes.outputs.gallery == 'true' }}";
+/** The last step of the `changes` job, whose output that condition reads. */
+const SCOPE = [
+  '- id: scope',
+  'env:',
+  'EVENT: ${{ github.event_name }}',
+  'BASE: ${{ github.event.pull_request.base.sha }}',
+  'HEAD: ${{ github.event.pull_request.head.sha }}',
+  'run: |',
+  'if [ "$EVENT" = pull_request ]; then',
+  'node scripts/ci-gallery-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
+  'else',
+  'echo gallery=true >> "$GITHUB_OUTPUT"',
+  'fi',
+];
+/** The only step of the required check. */
+const VERDICT = [
+  '- name: Every conformance job passed',
+  'env:',
+  'RESULTS: ${{ toJSON(needs) }}',
+  'run: |',
+  String.raw`echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'`,
+  `echo "$RESULTS" | jq -e '`,
+  '.changes.outputs.gallery as $gallery',
+  '| to_entries',
+  '| all(.value.result == "success"',
+  'or ($gallery == "false" and .value.result == "skipped"',
+  'and (.key == "gallery" or .key == "gallery-exceptions")))',
+  "' > /dev/null",
+];
 /** The ruleset of `main` requires the check by this name. */
 const REQUIRED_NAME = 'name: Browser conformance in real browsers';
 
@@ -33,8 +79,13 @@ function findings(text: string): string[] {
       ? { keys: [], lines: [] }
       : { keys: entries(lines, at), lines: body(lines, at).map((line) => line.trim()) };
   };
-  const optional = (lines_: string[]) =>
-    lines_.some((line) => /^(?:- )?(?:if|continue-on-error):/.test(line));
+  /** The conditions of a job and its steps, and what lets one of them fail. */
+  const conditions = (lines_: string[]) =>
+    lines_.filter((line) => /^(?:- )?(?:if|continue-on-error):/.test(line));
+  const endsWith = (lines_: string[], step: string[]) =>
+    lines_.slice(-step.length).join('\n') === step.join('\n');
+  const contains = (lines_: string[], step: string[]) =>
+    `\n${lines_.join('\n')}\n`.includes(`\n${step.join('\n')}\n`);
 
   const on = lineAt(lines, /^on:$/, 0);
   const pullRequest = on === -1 ? -1 : lineAt(lines, /^pull_request:$/, 2, on);
@@ -43,30 +94,68 @@ function findings(text: string): string[] {
     'CI must run on every `pull_request`, with no filter.'
   );
 
+  const changes = job('changes');
+  rule(
+    changes.lines.includes('gallery: ${{ steps.scope.outputs.gallery }}') &&
+      endsWith(changes.lines, SCOPE) &&
+      conditions(changes.lines).length === 0,
+    'The changes job must take its `gallery` output from scripts/ci-gallery-scope.mjs.'
+  );
+
   const gallery = job('gallery');
   rule(
-    gallery.lines.some((line) => SCAN.test(line)),
-    'The gallery job must run `check:gallery` for its engine with no other filter.'
+    contains(gallery.lines, SCAN),
+    'The gallery job must run `check:gallery` for its engine and themes with no other filter.'
   );
+  const matrixAt = lineAt(lines, /^matrix:$/, 6, lineAt(lines, /^gallery:$/, 2, jobs));
+  const matrix = matrixAt === -1 ? [] : entries(lines, matrixAt);
   rule(
-    gallery.lines.includes('engine: [chromium, firefox, webkit]'),
-    'The gallery job must run in chromium, firefox and webkit.'
+    matrix.join() === 'include:',
+    'The matrix of the gallery job must be one `include` list, with nothing excluded.'
   );
-  rule(!optional(gallery.lines), 'No part of the gallery job may be optional.');
+  // Each shard is `- engine: <engine>`, then its other keys; without `themes` it runs every theme.
+  const covered = new Map(ENGINES.map((engine) => [engine, new Set<string>()]));
+  let shard: { engine: string; themes: string[] } | undefined;
+  const shards: { engine: string; themes: string[] }[] = [];
+  for (const line of matrixAt === -1 ? [] : body(lines, matrixAt).map((text_) => text_.trim())) {
+    const engine = /^- engine: (\S+)$/.exec(line)?.[1];
+    const themes = /^themes: (\S+)$/.exec(line)?.[1];
+    if (engine !== undefined) shards.push((shard = { engine, themes: THEMES }));
+    else if (themes !== undefined && shard) shard.themes = themes.split(',');
+  }
+  for (const { engine, themes } of shards) {
+    for (const theme of themes) covered.get(engine)?.add(theme);
+  }
+  for (const [engine, themes] of covered) {
+    const missing = THEMES.filter((theme) => !themes.has(theme));
+    rule(
+      missing.length === 0,
+      `The gallery jobs must cover every theme in ${engine}; missing ${missing.join(', ')}.`
+    );
+  }
+  rule(
+    gallery.keys.includes('needs: changes') &&
+      gallery.keys.includes(AFFECTED) &&
+      conditions(gallery.lines).length === 1,
+    'Only the `gallery` output of the changes job may make the gallery job optional.'
+  );
 
   const judge = job('gallery-exceptions');
   rule(
     judge.keys.includes('needs: gallery') && judge.lines.some((line) => JUDGE.test(line)),
     'The gallery-exceptions job must judge the reports of the gallery job.'
   );
-  rule(!optional(judge.lines), 'No part of the gallery-exceptions job may be optional.');
+  rule(
+    conditions(judge.lines).length === 0,
+    'No part of the gallery-exceptions job may be optional.'
+  );
 
   const required = job('browser-conformance');
   const needs = /^needs: \[([^\]]*)\]$/.exec(
     required.keys.find((key) => key.startsWith('needs:')) ?? ''
   )?.[1];
   const needed = needs?.split(',').map((id) => id.trim()) ?? [];
-  for (const id of ['gallery', 'gallery-exceptions']) {
+  for (const id of ['changes', 'gallery', 'gallery-exceptions']) {
     rule(needed.includes(id), `browser-conformance must need the ${id} job.`);
   }
   rule(
@@ -74,12 +163,12 @@ function findings(text: string): string[] {
     `browser-conformance must keep \`${REQUIRED_NAME}\`.`
   );
   rule(
-    required.keys.includes('if: ${{ always() }}') && required.lines.includes(ALL_SUCCEEDED),
-    'browser-conformance must always run and fail unless every job it needs succeeded.'
+    required.keys.includes('if: ${{ always() }}') && conditions(required.lines).length === 1,
+    'browser-conformance must always run, with no other condition and no ignored error.'
   );
   rule(
-    !required.lines.some((line) => line.startsWith('continue-on-error:')),
-    'browser-conformance must not continue on an error.'
+    endsWith(required.lines, ['steps:', ...VERDICT]),
+    'browser-conformance must fail unless every job it needs succeeded, or the changes job said `false` and only the gallery jobs were skipped.'
   );
 
   const guards = job('guards');
@@ -99,24 +188,65 @@ function planted(from: string, to: string): string[] {
 }
 
 describe('the required accessibility checks of CI', () => {
-  const scan = 'pnpm run check:gallery --browser ${{ matrix.engine }}';
-  const needs = 'needs: [browser-checks, gallery, gallery-exceptions, smoke]';
+  const scan = 'pnpm run check:gallery --browser ${{ matrix.engine }} ${THEMES:+--theme "$THEMES"}';
+  const needs = 'needs: [changes, browser-checks, gallery, gallery-exceptions, smoke]';
+  const secondShard =
+    '          - engine: firefox\n            part: 2\n            themes: system,dark-high-contrast,latte,frappe,macchiato,mocha\n';
 
   it.each([
-    ['a dropped scan', `- run: ${scan}`, '- run: echo', 'must run `check:gallery`'],
+    ['a dropped scan', `run: ${scan}`, 'run: echo', 'must run `check:gallery`'],
     ['a scan of one theme', scan, `${scan} --theme light`, 'must run `check:gallery`'],
-    ['a scan of some sections', scan, `${scan} --section menu`, 'must run `check:gallery`'],
     [
-      'a dropped engine',
-      'engine: [chromium, firefox, webkit]',
-      'engine: [chromium]',
-      'chromium, firefox and webkit',
+      'a scan whose themes are not those of its shard',
+      'THEMES: ${{ matrix.themes }}',
+      'THEMES: light',
+      'must run `check:gallery`',
+    ],
+    ['a scan of some sections', scan, `${scan} --section menu`, 'must run `check:gallery`'],
+    ['a dropped engine', '          - engine: webkit\n', '', 'every theme in webkit'],
+    ['a dropped theme shard', secondShard, '', 'every theme in firefox; missing system'],
+    ['a theme no shard has', ',frappe,', ',', 'every theme in firefox; missing frappe'],
+    [
+      'an engine narrowed to one theme',
+      '- engine: chromium\n',
+      '- engine: chromium\n            themes: light\n',
+      'every theme in chromium',
+    ],
+    [
+      'an excluded shard',
+      '      matrix:\n        include:\n',
+      '      matrix:\n        exclude:\n          - part: 2\n        include:\n',
+      'nothing excluded',
+    ],
+    [
+      'a gallery skipped by another condition too',
+      AFFECTED,
+      "if: ${{ needs.changes.outputs.gallery == 'true' && !github.event.pull_request.draft }}",
+      'may make the gallery job optional',
+    ],
+    [
+      'a gallery skipped by a condition that ignores the changes job',
+      AFFECTED,
+      "if: ${{ github.event_name == 'push' }}",
+      'may make the gallery job optional',
+    ],
+    [
+      'a changes job that does not ask the script',
+      'node scripts/ci-gallery-scope.mjs "$BASE" "$HEAD"',
+      'echo gallery=false',
+      'must take its `gallery` output',
+    ],
+    [
+      'a changes job whose output is fixed',
+      'gallery: ${{ steps.scope.outputs.gallery }}',
+      "gallery: 'false'",
+      'must take its `gallery` output',
     ],
     [
       'a scan that may fail',
-      `- run: ${scan}`,
-      `- continue-on-error: true\n        run: ${scan}`,
-      'may be optional',
+      `        run: ${scan}`,
+      `        continue-on-error: true\n        run: ${scan}`,
+      'may make the gallery job optional',
     ],
     [
       'exceptions nobody judges',
@@ -127,21 +257,45 @@ describe('the required accessibility checks of CI', () => {
     [
       'a required check without the gallery',
       needs,
-      'needs: [browser-checks, gallery-exceptions, smoke]',
+      'needs: [changes, browser-checks, gallery-exceptions, smoke]',
       'must need the gallery job',
     ],
     [
       'a required check without the exceptions',
       needs,
-      'needs: [browser-checks, gallery, smoke]',
+      'needs: [changes, browser-checks, gallery, smoke]',
       'must need the gallery-exceptions job',
+    ],
+    [
+      'a required check that does not know what changed',
+      needs,
+      'needs: [browser-checks, gallery, gallery-exceptions, smoke]',
+      'must need the changes job',
     ],
     ['a renamed required check', REQUIRED_NAME, 'name: Browser checks', 'must keep'],
     [
       'a required check that ignores the results',
-      ALL_SUCCEEDED,
-      'true',
+      "' > /dev/null\n",
+      "' > /dev/null || true\n",
       'every job it needs succeeded',
+    ],
+    [
+      'a required check that accepts any skip of the gallery',
+      '($gallery == "false" and .value.result == "skipped"',
+      '(.value.result == "skipped"',
+      'only the gallery jobs were skipped',
+    ],
+    [
+      'a required check that accepts a skip of another job',
+      '.key == "gallery-exceptions")',
+      '.key == "gallery-exceptions" or .key == "smoke")',
+      'only the gallery jobs were skipped',
+    ],
+    [
+      'a required check whose step is skipped',
+      '- name: Every conformance job passed\n',
+      '- name: Every conformance job passed\n        if: false\n',
+      'no other condition',
     ],
     [
       'a filtered trigger',
@@ -166,6 +320,42 @@ describe('the required accessibility checks of CI', () => {
     expect(scripts['check:gallery']).toBe('node scripts/check-gallery.mjs');
     for (const script of ['check:conformance', 'check:accessibility-claims', 'test:guards']) {
       expect(scripts.check.split(' && ')).toContain(`pnpm run ${script}`);
+    }
+  });
+
+  it('skips the gallery only when every changed file is documentation', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'statebloom-gallery-scope-'));
+    const git = (...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false']
+          .concat('-c', 'core.hooksPath=/dev/null')
+          .concat(args),
+        { cwd: repo, encoding: 'utf8' }
+      ).trim();
+    /** Commits a change to `path` and returns the commit. */
+    const commit = (path: string) => {
+      mkdirSync(dirname(join(repo, path)), { recursive: true });
+      writeFileSync(join(repo, path), path);
+      git('add', '-A');
+      git('commit', '-q', '-m', path);
+      return git('rev-parse', 'HEAD');
+    };
+    const scope = (base: string, head: string) =>
+      execFileSync(
+        process.execPath,
+        [resolve(REPO_ROOT, 'scripts/ci-gallery-scope.mjs'), base, head],
+        { cwd: repo, encoding: 'utf8' }
+      );
+    try {
+      git('init', '-q');
+      const base = commit('README.md');
+      const docs = commit('site/src/pages/index.astro');
+      const record = commit('packages/ui/conformance/menu.json');
+      expect(scope(base, docs)).toBe('gallery=false\n');
+      expect(scope(base, record)).toBe('gallery=true\n');
+    } finally {
+      rmSync(repo, { force: true, recursive: true });
     }
   });
 });

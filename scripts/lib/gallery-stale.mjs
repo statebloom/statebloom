@@ -6,7 +6,8 @@
 // entry on the light theme and every section, in every engine unless it has `when`, in which case
 // under that run condition. CI runs one engine per job, so each `check:gallery --report <file>`
 // run writes its matched counts here, and scripts/check-gallery-stale.mjs merges the reports and
-// judges the union with `staleFailures`, the same function a single full local run uses.
+// judges the union with `staleFailures`, the same function a single full local run uses. An engine
+// may be split over several runs by theme, so the union keeps which engine ran which theme.
 //
 // A report is `{ universe, engines, themes, everySection, conditions, exceptions, checkExceptions }`:
 // `universe` is every engine and theme the script knows, the rest is what this run covered, and the
@@ -40,6 +41,14 @@ function mergeEntries(reports, field) {
   return merged;
 }
 
+/** The `<engine> <theme>` pairs a report covers: a merged report's `runs`, else every pair. */
+function runsOf(report) {
+  return (
+    report.runs ??
+    report.engines.flatMap((engine) => report.themes.map((theme) => `${engine} ${theme}`))
+  );
+}
+
 /**
  * One report that covers what `reports` cover together, with each entry's `matched` summed.
  * Throws when there are no reports or they were made against different exception lists.
@@ -50,6 +59,7 @@ export function mergeReports(reports) {
     universe: reports[0].universe,
     engines: union(reports.map((report) => report.engines)),
     themes: union(reports.map((report) => report.themes)),
+    runs: union(reports.map(runsOf)),
     everySection: reports.every((report) => report.everySection),
     conditions: union(reports.map((report) => report.conditions)),
     exceptions: mergeEntries(reports, 'exceptions'),
@@ -66,6 +76,14 @@ export function coverageGaps(report) {
   }
   for (const theme of universe.themes) {
     if (!report.themes.includes(theme)) gaps.push(`theme ${theme}`);
+  }
+  const runs = new Set(runsOf(report));
+  for (const engine of report.engines) {
+    for (const theme of universe.themes) {
+      if (report.themes.includes(theme) && !runs.has(`${engine} ${theme}`)) {
+        gaps.push(`theme ${theme} in ${engine}`);
+      }
+    }
   }
   if (!report.everySection) gaps.push('some sections');
   return gaps;
