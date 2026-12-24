@@ -493,7 +493,7 @@ CASES['variant-trigger'] = () => {
   let open = false;
   let value = 'No date';
   const host = document.createElement('div');
-  const trigger = (): HTMLElement => host.querySelector<HTMLElement>('[aria-haspopup]')!;
+  const trigger = (): HTMLElement => host.querySelector<HTMLElement>('[data-trigger]')!;
   const choose = (): void => {
     value = 'June 1';
     const delay = [...flags].find((flag) => flag.startsWith('delay'))?.slice(5);
@@ -505,13 +505,23 @@ CASES['variant-trigger'] = () => {
   };
   const paint = (): void => {
     render(
-      html`<label id="variant-label">Variant date</label>
+      html`${
+          flags.has('span')
+            ? html`<span id="variant-label">Variant date</span>`
+            : html`<label id="variant-label" for=${flags.has('for') ? 'variant-trigger' : nothing}
+                >Variant date</label
+              >`
+        }
         <button
           type="button"
-          aria-haspopup="dialog"
+          id="variant-trigger"
+          data-trigger
+          aria-haspopup=${flags.has('nopopup') ? nothing : 'dialog'}
           aria-expanded=${String(open)}
-          aria-labelledby=${flags.has('aria') ? nothing : 'variant-label variant-value'}
-          aria-label=${flags.has('aria') ? `Variant date ${value}` : nothing}
+          aria-labelledby=${
+            flags.has('self') ? 'variant-trigger variant-value' : 'variant-label variant-value'
+          }
+          aria-label=${flags.has('self') ? 'Variant date' : nothing}
           @click=${() => {
             open = true;
             paint();

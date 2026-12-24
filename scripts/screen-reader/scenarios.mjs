@@ -1401,19 +1401,14 @@ export const VARIANTS = {
   'variant-load': ['own,at1500', 'own,at0', 'at0', 'at500', 'at1500', 'at3000'].flatMap((v) =>
     variant(announcement, 'load', v, [focus('button|Variant action'), ['reload', { wait: 8000 }]])
   ),
-  'variant-trigger': [
-    'delay0',
-    'first,delay0',
-    'aria,delay500',
-    'first,delay500',
-    'delay1000',
-  ].flatMap((v) =>
-    variant(overlay, 'trigger', v, [
-      focus('button|Variant date'),
-      press('Enter'),
-      press('Enter', { wait: 7000 }),
-      focus('button|Variant other'),
-      focus('button|Variant date'),
-    ])
+  'variant-trigger': ['span,delay500', 'for,delay500', 'self,delay500', 'nopopup,delay500'].flatMap(
+    (v) =>
+      variant(overlay, 'trigger', v, [
+        focus('[data-trigger]'),
+        press('Enter'),
+        press('Enter', { wait: 7000 }),
+        focus('button|Variant other'),
+        focus('[data-trigger]'),
+      ])
   ),
 };
