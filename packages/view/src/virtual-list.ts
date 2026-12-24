@@ -191,6 +191,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     rowDomId: (pos) => `${rowIdPrefix}-row-${pos}`,
     rowIdPrefix: `${rowIdPrefix}-row-`,
     namesCursor: restore?.namesCursor ?? false,
+    namedRow: null,
     windowStart: 0,
     rows: [],
     count: 0,

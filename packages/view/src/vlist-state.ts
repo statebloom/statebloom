@@ -79,6 +79,8 @@ export interface VListState<Row> {
   readonly layer: HTMLElement;
   /** The visually-hidden `aria-live` announcer (a sibling of the grid). */
   readonly live: HTMLElement;
+  /** The host of the row that has focus as a whole, which {@link nameRow} gave a name; else null. */
+  namedRow: HTMLElement | null;
   /**
    * Whether `aria-activedescendant` should name the cursor: true from the first time the list had
    * something to name. The attribute itself is absent while the cursor row is not rendered.
@@ -172,6 +174,26 @@ export function cellDomId<Row>(s: VListState<Row>, rank: number, colIndex: numbe
 }
 
 /**
+ * Give the row that has focus as a whole its own content as its name, and take the name off the row
+ * that had it. VoiceOver reads nothing of an active row without a name, only of an active cell (#457);
+ * NVDA reads the row's content either way. The reference is to the row itself, so it needs no id on
+ * the cells, leaves out hidden columns, and takes an `aria-label` from `rowAttrs` when there is one.
+ * While a cell is active the row has no name: VoiceOver would repeat it with every cell.
+ */
+function nameRow<Row>(s: VListState<Row>, host: HTMLElement | null): void {
+  const own = (row: HTMLElement): boolean =>
+    row.getAttribute('aria-labelledby')?.startsWith(s.rowIdPrefix) === true;
+  if (s.namedRow !== null && s.namedRow !== host && own(s.namedRow)) {
+    s.namedRow.removeAttribute('aria-labelledby');
+  }
+  s.namedRow = host;
+  // An `aria-labelledby` from `rowAttrs` stays.
+  if (host && (own(host) || !host.hasAttribute('aria-labelledby'))) {
+    host.setAttribute('aria-labelledby', host.id);
+  }
+}
+
+/**
  * Point `aria-activedescendant` at the cursor: the active cell when there is one (see
  * {@link VListState.activeColumn}), else the row. While the cursor row is not rendered (it is
  * scrolled out of the slice, still to be delivered, or gone) the attribute is removed: every id it
@@ -181,11 +203,13 @@ export function nameCursor<Row>(s: VListState<Row>): void {
   s.namesCursor = true;
   const rank = s.selected.peek();
   if (!isRendered(s, rank)) {
+    nameRow(s, null);
     s.container.removeAttribute('aria-activedescendant');
     return;
   }
   const key = s.activeColumn.peek();
   const colIndex = key === null ? -1 : s.columns.findIndex((c) => c.key === key);
+  nameRow(s, colIndex < 0 ? (s.pool[rank % s.pool.length]?.host ?? null) : null);
   s.container.setAttribute(
     'aria-activedescendant',
     colIndex < 0 ? s.rowDomId(rank) : cellDomId(s, rank, colIndex)

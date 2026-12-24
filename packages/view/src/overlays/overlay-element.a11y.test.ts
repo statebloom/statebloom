@@ -50,13 +50,15 @@ describe('OverlayElement a11y', () => {
     expect(dialog.hasAttribute('open')).toBe(true);
   });
 
-  it('names the scroll region, a Tab stop, after the title, and it scrolls by keyboard', async () => {
+  // Focus inside a named group makes VoiceOver say the group and leave out the dialog around it (#453).
+  it('leaves the scroll region, a Tab stop, without a name, and it scrolls by keyboard', async () => {
     const content = document.createElement('div');
     content.textContent = 'Long';
     content.style.height = '5000px';
     const { element } = mount({ content });
     const region = element.querySelector<HTMLElement>('[data-overlay-content]')!;
-    expect(page.getByRole('group', { exact: true, name: 'Resolve conflict' }).query()).toBe(region);
+    expect(page.getByRole('group').query()).toBe(region);
+    expect(page.getByRole('group', { name: 'Resolve conflict' }).query()).toBeNull();
     // The cap and the overflow come from utility classes, which this page does not load.
     region.style.height = '100px';
     region.style.overflowY = 'auto';

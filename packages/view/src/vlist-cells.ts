@@ -8,7 +8,7 @@
 // Row hosts are recycled, so a control that has focus must never end up in another row: `renderRows`
 // calls `releaseCell`, which gives focus back to the grid, before it puts another row in that host.
 import { isShown } from './vlist-shown.js';
-import type { VListState } from './vlist-state.js';
+import { syncCursorReference, type VListState } from './vlist-state.js';
 
 /** The `tabindex` attribute each control had before the grid took it out of the Tab order. */
 const parked = new WeakMap<Element, string | null>();
@@ -62,8 +62,12 @@ export function focusIsNowhere<Row>(s: VListState<Row>): boolean {
 }
 
 function focusGrid<Row>(s: VListState<Row>): void {
+  // Named again once the grid has focus: VoiceOver says nothing of an active cell that already was the
+  // active descendant while focus was on a control inside it (#457).
+  s.container.removeAttribute('aria-activedescendant');
   // Not scrolled to: the user may be scrolling away from the cursor row.
   s.container.focus({ preventScroll: true });
+  syncCursorReference(s);
 }
 
 /** Take every control of `cell` out of the Tab order, unless the cell is the entered one. */

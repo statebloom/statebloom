@@ -229,6 +229,11 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
       host.style.display = 'grid'; // the layout `layoutGridRow` gave it
       host.style.transform = `translateY(${pos * rowHeight}px)`;
       host.id = s.rowDomId(pos);
+      // A name `nameRow` gave this host at another rank.
+      const label = host.getAttribute('aria-labelledby');
+      if (label !== null && label !== host.id && label.startsWith(s.rowIdPrefix)) {
+        host.removeAttribute('aria-labelledby');
+      }
       // Parallel test hook: the generated id stays the ARIA target (aria-activedescendant),
       // while `data-rowindex` gives tests a stable selector decoupled from the id scheme: assert
       // on `data-rowindex`, never on the id string.

@@ -6,6 +6,7 @@
 // Moving between cells is covered in `virtual-list.keyboard.test.ts`, and controls inside cells in
 // `virtual-list.cell-controls.test.ts`.
 import { afterEach, describe, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
 
@@ -218,6 +219,61 @@ describe('VirtualList — focus is on a row until a key moves it to a cell', () 
     expect(cursorRow.querySelector('[id]')).toBeNull(); // no nested id — no per-cell focus target
     for (const cell of cursorRow.querySelectorAll('[role="gridcell"]')) {
       expect(cell.hasAttribute('tabindex')).toBe(false); // cells are never independently focusable
+    }
+  });
+});
+
+// VoiceOver reads nothing of an active row that has no name (#457).
+describe('VirtualList — the row that has focus is named by its content', () => {
+  const press = (key: string): void =>
+    void container.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key }));
+  const named = (): string[] =>
+    [...container.querySelectorAll<HTMLElement>('[role="row"][aria-labelledby]')].map(
+      (row) => row.dataset.rowindex!
+    );
+
+  it('moves the name with the cursor, and drops it while a cell is active', () => {
+    mount().apply(reset(0, mkRows(0, 20), 20));
+    expect(named()).toEqual([]);
+    container.focus();
+    expect(named()).toEqual(['0']);
+    press('ArrowDown');
+    expect(named()).toEqual(['1']);
+    const row = page.getByRole('row', { exact: true, name: 't1 Task 1 todo' }).query();
+    expect(row?.id).toBe(container.getAttribute('aria-activedescendant'));
+    press('ArrowRight');
+    expect(named()).toEqual([]);
+    press('ArrowLeft');
+    expect(named()).toEqual(['1']);
+  });
+
+  it('gives no stale name to a host another row takes', () => {
+    mount().apply(reset(0, mkRows(0, 200), 200));
+    container.style.height = '100px';
+    container.focus();
+    container.scrollTop = ROW_H * 100;
+    container.dispatchEvent(new Event('scroll'));
+    expect(named()).toEqual([]);
+    container.scrollTop = 0;
+    container.dispatchEvent(new Event('scroll'));
+    expect(named()).toEqual(['0']);
+  });
+
+  it('keeps a name the host gives through rowAttrs', () => {
+    mount({
+      rowAttrs: (row) => ({ 'aria-label': `Label ${row.id}` }),
+    }).apply(reset(0, mkRows(0, 5), 5));
+    container.focus();
+    expect(page.getByRole('row', { exact: true, name: 'Label t0' }).query()).not.toBeNull();
+    currentList?.destroy();
+    container.remove();
+    mount({ rowAttrs: () => ({ 'aria-labelledby': 'elsewhere' }) }).apply(
+      reset(0, mkRows(0, 5), 5)
+    );
+    container.focus();
+    press('ArrowDown');
+    for (const row of container.querySelectorAll('[data-rowindex]')) {
+      expect(row.getAttribute('aria-labelledby')).toBe('elsewhere');
     }
   });
 });
