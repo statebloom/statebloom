@@ -248,10 +248,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The close sign is named \"Close dialog\".",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.3.1",
@@ -265,10 +265,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "A dialog or alertdialog named by its h2 and described by its description. The scrolling content is an unnamed group.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.3.2",
@@ -282,10 +282,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.3.3",
@@ -299,10 +299,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.3.5",
@@ -316,10 +316,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.4.1",
@@ -333,10 +333,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The destructive action is named in words. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.4.5",
@@ -350,10 +350,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.4.11",
@@ -367,10 +367,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The field inside uses the edge measured for the input section (at least 3.2:1); buttons are identified by their text.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.4.13",
@@ -384,10 +384,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.1.1",
@@ -401,10 +401,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Both dialogs opened with Enter, kept Tab inside and closed with Escape. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.1.4",
@@ -418,10 +418,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.2.1",
@@ -435,10 +435,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.2.2",
@@ -452,10 +452,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.3.1",
@@ -469,10 +469,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.4.3",
@@ -486,10 +486,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"Rename project…\", \"Delete project…\"). Opening moves the focus inside and closing returns it to the control.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "notes": "Tab order follows the reading order (\"Rename project…\", \"Delete project…\"). Opening moves the focus inside and closing returns it to the control. The field that holds the project name gets the focus two frames after the dialog opened. Escape pressed at once still closed it and returned the focus, in three engines.",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.4.4",
@@ -503,10 +503,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.4.6",
@@ -520,10 +520,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Rename project…\", \"Delete project…\".",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.4.7",
@@ -537,10 +537,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.4.11",
@@ -554,10 +554,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.5.1",
@@ -571,10 +571,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.5.2",
@@ -588,10 +588,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Pressing a trigger changed nothing before the release, and a press on the backdrop closed the dialog only on release.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.5.3",
@@ -605,10 +605,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "2.5.7",
@@ -622,10 +622,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.2.1",
@@ -639,10 +639,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.2.2",
@@ -656,10 +656,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.2.4",
@@ -673,10 +673,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Every dialog closes with a button named \"Close dialog\".",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.3.1",
@@ -690,10 +690,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.3.2",
@@ -707,10 +707,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Every field has a label.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.3.3",
@@ -724,10 +724,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "3.3.8",
@@ -741,10 +741,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "4.1.2",
@@ -758,10 +758,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A dialog or alertdialog named by its h2 and described by its description. The scrolling content is an unnamed group.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "4.1.3",
@@ -775,10 +775,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     }
   ]
 }
