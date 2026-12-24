@@ -2,7 +2,7 @@
 // Drives a real screen reader through the component gallery and writes down what it said.
 //
 //   node scripts/screen-reader/run.mjs --browser firefox|chrome|safari --out <dir>
-//        [--section <id>[,<id>...]] [--shard <n>/<of>] [--gallery <dir>]
+//        [--section <id>[,<id>...]] [--shard <n>/<of>] [--gallery <dir>] [--repeat <times>]
 //
 // NVDA drives Firefox or Chrome on Windows, and VoiceOver drives Safari on macOS. The scenarios are in
 // scenarios.mjs. For each section it writes `<out>/<reader>-<browser>-<section>.json`: the steps, the
@@ -10,6 +10,8 @@
 // what the page showed. That file is the raw transcript; the verdict is reached from it by
 // evaluate.mjs, which can be run again on a downloaded transcript, so a changed expectation needs no
 // new run. `<out>/<reader>-<browser>.log` is the reader's own log, which the times come from.
+// `--repeat` drives every section that many times, to tell a steady failure from chance. Such a
+// transcript is no evidence for the records.
 //
 // It takes over the keyboard and starts a screen reader, so it refuses to run outside GitHub Actions.
 // .github/workflows/screen-reader-evidence.yml runs it. Exit code: 0 when every section was driven
@@ -26,7 +28,7 @@ import { inTranscript } from './speech.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const USAGE =
-  'Usage: node scripts/screen-reader/run.mjs --browser firefox|chrome|safari --out <dir> [--section <ids>] [--shard <n>/<of>] [--gallery <dir>]';
+  'Usage: node scripts/screen-reader/run.mjs --browser firefox|chrome|safari --out <dir> [--section <ids>] [--shard <n>/<of>] [--gallery <dir>] [--repeat <times>]';
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -134,13 +136,15 @@ async function act(action, { page, reader }) {
 /**
  * Drives a section, and drives it once more when something was not as expected: a reader now and then
  * drops a phrase. Both attempts stay in the transcript, and evaluate.mjs says when it took the second.
+ * With `repeat` it drives the section that many times, whatever was heard.
  */
-async function runSection(section, context) {
+async function runSection(section, context, repeat) {
   const attempts = [await attemptSection(section, context)];
   const transcript = (steps) => ({ reader: context.reader.id, section, steps });
-  if (evaluateSection(transcript(attempts[0])).some(({ problems }) => problems.length > 0)) {
-    attempts.push(await attemptSection(section, context));
-  }
+  const missed = () =>
+    evaluateSection(transcript(attempts[0])).some(({ problems }) => problems.length > 0);
+  const times = repeat ?? (missed() ? 2 : 1);
+  while (attempts.length < times) attempts.push(await attemptSection(section, context));
   return attempts.flatMap((steps, index) => steps.map((step) => ({ ...step, attempt: index + 1 })));
 }
 
@@ -180,6 +184,7 @@ async function main() {
       browser: { type: 'string' },
       gallery: { type: 'string' },
       out: { type: 'string' },
+      repeat: { type: 'string' },
       section: { type: 'string' },
       shard: { type: 'string' },
     },
@@ -188,11 +193,13 @@ async function main() {
   const known = Object.keys(SCENARIOS);
   let sections = values.section === undefined ? known : values.section.split(',');
   const unknown = sections.filter((id) => !known.includes(id));
+  const repeat = values.repeat === undefined ? undefined : Number(values.repeat);
   const shard = /^(\d+)\/(\d+)$/.exec(values.shard ?? '1/1');
   if (
     !['chrome', 'firefox', 'safari'].includes(values.browser) ||
     values.out === undefined ||
     unknown.length > 0 ||
+    (repeat !== undefined && !(Number.isInteger(repeat) && repeat > 0)) ||
     shard === null
   ) {
     console.error(
@@ -221,7 +228,7 @@ async function main() {
     await reader.activate();
     for (const section of sections) {
       const started = Date.now();
-      const steps = await runSection(section, { page, reader });
+      const steps = await runSection(section, { page, reader }, repeat);
       const transcript = {
         date: new Date().toISOString(),
         environment: reader.environment,
@@ -229,6 +236,7 @@ async function main() {
         run: process.env.GITHUB_RUN_ID ?? null,
         commit: process.env.GITHUB_SHA ?? null,
         section,
+        ...(repeat !== undefined && { repeat }),
         steps,
       };
       await writeFile(

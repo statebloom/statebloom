@@ -62,7 +62,14 @@ pnpm run check:accessibility-claims                 # no published text claims m
 The evidence command starts `.github/workflows/screen-reader-evidence.yml` on the current branch, which
 must be pushed, and waits for it. The runners drive NVDA with Firefox and Chrome on Windows and
 VoiceOver with Safari on macOS. The steps and what must be heard are in
-`scripts/screen-reader/scenarios.mjs`. The raw transcripts are artifacts of the run.
+`scripts/screen-reader/scenarios.mjs`. The raw transcripts are artifacts of the run, with the reader's own
+log beside them.
+
+To tell a steady failure from chance, drive a section several times. The records do not take such a run:
+
+```bash
+gh workflow run screen-reader-evidence.yml --ref <branch> -f sections=menu -f repeat=5
+```
 
 [HUMAN-CHECKLIST.md](HUMAN-CHECKLIST.md) lists what only a person can check, the steps, and the one
 command that records each result.
@@ -87,6 +94,38 @@ edited one is reviewed again.
 
 The docs site publishes the records at `/conformance/`.
 
+## When a phrase counts as heard
+
+A reader often drops a phrase again: the focus moves on, or something urgent comes. What it had said by
+then may be nothing. So every phrase in a transcript has a `cut`: how many milliseconds it had been
+spoken when it was dropped, 0 when it never began, or `null` when it was not dropped. A phrase that only
+waits behind another one is not cut off.
+
+Of a cut-off phrase, the words count that can have been spoken in that time: nothing in the first 30 ms,
+then one character per 50 ms. What a step requires must be among those words. A cut-off phrase never
+counts in favour of a step: a second start of a message that must be heard once is a repetition, and
+words that must not be said fail the step however short they were. A transcript without these times is
+`not-tested`, never a pass.
+
+**VoiceOver.** "Last phrase", which the harness reads, changes when VoiceOver queues a phrase. The system
+log says when the speech synthesizer began each utterance, ended it or was stopped, but hides the text.
+`scripts/screen-reader/speech.mjs` matches the two by order and length. Measured with pairs of messages
+and focus moves 0 to 1000 ms apart, in
+[run 51654930438](https://github.com/statebloom/statebloom/actions/runs/51654930438) (macOS 26.7.3):
+
+- A polite message waits until the current phrase has ended. A focus move stops the current phrase within
+  about 10 ms and empties the queue. An assertive message also removes what waits.
+- Audio starts 30 ms or more after an utterance begins (433 utterances, median 42 ms).
+- The fastest of 168 complete utterances took 56 ms per character, the median text 77 ms. The rule uses
+  50 ms, so it only takes away words that cannot have been heard.
+- The openings of #461 were stopped after 3 to 13 ms.
+
+**NVDA.** It cannot be known when NVDA spoke a phrase. The hosted Windows runners have no audio device, so
+NVDA is never told that a phrase has ended. The harness knows when NVDA queued a phrase and when it dropped
+it, both from NVDA's log. It takes each phrase to begin as early as it can have: when it was queued, or
+after the phrases before it at VoiceOver's fastest pace. NVDA's own pace was not measured. Every NVDA entry
+says so in its notes.
+
 ## What the screen reader runs cannot tell
 
 - The harness places the focus with a script before some steps. From there on, every key is a real key
@@ -97,7 +136,8 @@ The docs site publishes the records at `/conformance/`.
   a person to judge.
 - A section with a miss is driven once more from the start, since the shared runners are slow and a
   phrase can be lost. A step passes when one of the two tries passes, and the notes say so
-  ("Heard only on the second attempt").
+  ("Heard only on the second attempt"). They also say when the reader was cut off on the other try ("Cut
+  off on another attempt").
 - Some things a reader leaves out of every page, including a plain ARIA control without any of our code.
   The runs include such controls for comparison. What a plain control shares is left out of the verdict, and the
   notes name it.
