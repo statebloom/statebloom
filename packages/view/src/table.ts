@@ -149,6 +149,8 @@ export interface TableOptions<Row> {
   onSort?: (columnKey: string, direction: SortDirection | 'none') => void;
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
+  /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
+  restore?: VirtualListOptions<Row>['restore'];
   rowAttrs?: VirtualListOptions<Row>['rowAttrs'];
   rowHeight: number;
   rowId?: (row: Row) => string;

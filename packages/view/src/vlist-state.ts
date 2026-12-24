@@ -118,7 +118,8 @@ export interface VListState<Row> {
 }
 
 /** Default `announce` formatter; overridable so the library never forces English on a host. */
-const defaultAnnounce = (rank: number, count: number): string => `Row ${rank + 1} of ${count}`;
+export const defaultAnnounce = (rank: number, count: number): string =>
+  `Row ${rank + 1} of ${count}`;
 
 /** The row data backing a rank, if it is in the current window (else null). */
 export function rowAt<Row>(s: VListState<Row>, rank: number): Row | null {

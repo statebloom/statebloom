@@ -519,6 +519,56 @@
           }
         },
         {
+          "name": "sb-table",
+          "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "TableConfiguration<Row>"
+              }
+            ],
+            "events": [
+              {
+                "name": "sort-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SortChangeDetail>"
+              },
+              {
+                "name": "row-activate",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              {
+                "name": "edit-commit",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              {
+                "name": "cursor-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              {
+                "name": "window-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<WindowChangeDetail>"
+              },
+              {
+                "name": "selection-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              {
+                "name": "row-preview",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowPreviewDetail<Row>>"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-toggle-group",
           "description": "Default tag registered by `defineToggleGroup()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
@@ -630,6 +680,51 @@
                 "name": "change",
                 "description": "bubbles: true, cancelable: false, composed: false",
                 "type": "CustomEvent<ToggleChangeDetail>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-virtual-list",
+          "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "js": {
+            "properties": [
+              {
+                "name": "configuration",
+                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
+                "type": "VirtualListConfiguration<Row>"
+              }
+            ],
+            "events": [
+              {
+                "name": "row-activate",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              {
+                "name": "edit-commit",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              {
+                "name": "cursor-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              {
+                "name": "window-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<WindowChangeDetail>"
+              },
+              {
+                "name": "selection-change",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              {
+                "name": "row-preview",
+                "description": "bubbles: true, cancelable: false, composed: true",
+                "type": "CustomEvent<RowPreviewDetail<Row>>"
               }
             ]
           }

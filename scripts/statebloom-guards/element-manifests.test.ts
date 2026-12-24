@@ -133,6 +133,35 @@ describe('scanElements', () => {
     expect(byTag['sb-crate'].sizes).toEqual(['sm', 'lg']);
   });
 
+  it('follows a base class into another file that registers an element', () => {
+    const grid = `
+      export abstract class GridElement<Row, C, Configuration> extends HTMLElementBase {
+        public get configuration(): Configuration | null { return null; }
+        fire(): void { this.dispatchEvent(new CustomEvent<number>('row-activate', { bubbles: true })); }
+      }
+      class ListElement extends GridElement<Row, C, ListConfiguration<Row>> {}
+      export function defineList(tag = resolveTag('list')): void { defineElement(tag, ListElement); }
+    `;
+    const table = `
+      class TableElement extends GridElement<Row, C, TableConfiguration<Row>> {
+        sort(): void { this.dispatchEvent(new CustomEvent<string>('sort-change')); }
+      }
+      export function defineTable(tag = resolveTag('table')): void { defineElement(tag, TableElement); }
+    `;
+    const modules = scanElements(ts, [
+      { path: 'src/table.ts', text: table },
+      { path: 'src/list.ts', text: grid },
+    ]);
+    const [element] = modules[0].elements;
+    expect(element.events.map((event: { name: string }) => event.name)).toEqual([
+      'sort-change',
+      'row-activate',
+    ]);
+    expect(element.members).toMatchObject([
+      { name: 'configuration', type: { text: 'TableConfiguration<Row>' } },
+    ]);
+  });
+
   it('fails on a tag it cannot evaluate instead of dropping the element', () => {
     const odd = `
       class A extends HTMLElementBase {}

@@ -1118,6 +1118,97 @@
     },
     {
       "kind": "javascript-module",
+      "path": "src/table-element.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "TableElement",
+          "tagName": "sb-table",
+          "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "GridElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "TableConfiguration<Row>"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "sort-change",
+              "type": {
+                "text": "CustomEvent<SortChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-activate",
+              "type": {
+                "text": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "cursor-change",
+              "type": {
+                "text": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "window-change",
+              "type": {
+                "text": "CustomEvent<WindowChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-preview",
+              "type": {
+                "text": "CustomEvent<RowPreviewDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-table",
+          "declaration": {
+            "name": "TableElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/toggle-group.ts",
       "declarations": [
         {
@@ -1288,6 +1379,90 @@
           "name": "sb-toggle",
           "declaration": {
             "name": "ToggleElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/virtual-list-element.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "VirtualListElement",
+          "tagName": "sb-virtual-list",
+          "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "GridElement"
+          },
+          "attributes": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "configuration",
+              "type": {
+                "text": "VirtualListConfiguration<Row>"
+              },
+              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            }
+          ],
+          "events": [
+            {
+              "name": "row-activate",
+              "type": {
+                "text": "CustomEvent<RowActivateDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "cursor-change",
+              "type": {
+                "text": "CustomEvent<CursorChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "window-change",
+              "type": {
+                "text": "CustomEvent<WindowChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "row-preview",
+              "type": {
+                "text": "CustomEvent<RowPreviewDetail<Row>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-virtual-list",
+          "declaration": {
+            "name": "VirtualListElement"
           }
         }
       ]

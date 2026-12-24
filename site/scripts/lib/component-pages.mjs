@@ -420,15 +420,19 @@ export const COMPONENT_MAP = {
     related: ['reject-notice'],
   },
   table: {
+    elements: ['sb-table'],
     exports: {
       '@statebloom/view/table': [
         'createTable',
+        'defineTable',
         'applyTableQuery',
         'TableOptions',
         'TableColumn',
         'TableHandle',
         'TableQuery',
         'TableSortState',
+        'TableConfiguration',
+        'SortChangeDetail',
       ],
     },
     height: 480,
@@ -464,12 +468,20 @@ export const COMPONENT_MAP = {
     related: ['popover'],
   },
   'virtual-list': {
+    elements: ['sb-virtual-list'],
     exports: {
       '@statebloom/view/virtual-list': [
         'createVirtualList',
+        'defineVirtualList',
         'VirtualListOptions',
         'VirtualList',
         'Column',
+        'VirtualListConfiguration',
+        'GridConfiguration',
+        'SelectionChangeDetail',
+        'EditCommitDetail',
+        'RowActivateDetail',
+        'WindowChangeDetail',
       ],
     },
     height: 480,
