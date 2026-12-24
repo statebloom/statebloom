@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
 import { GALLERY_CHECK, READERS } from './criteria.mjs';
+import { galleryJobProblems } from './gallery-jobs.mjs';
 import { entryKey, mergeEntries, readRecord, sectionIds } from './records.mjs';
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 
@@ -94,18 +95,15 @@ function assertSameSources(commit, section, files) {
   }
 }
 
-/** The gallery jobs of a CI run, one per engine (.github/workflows/ci.yml). */
-const GALLERY_JOBS = ['Gallery in chromium', 'Gallery in firefox', 'Gallery in webkit'];
-
 /** Records the gallery jobs of CI run `id` as the `check-gallery` entry of `sections`. */
 function recordGalleryRun(id, sections) {
   const fields = 'headSha,jobs';
   const { headSha, jobs } = JSON.parse(
     run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', fields])
   );
-  const done = GALLERY_JOBS.map((name) => jobs.find((job) => job.name === name));
-  if (done.some((job) => job?.conclusion !== 'success')) {
-    throw new Error(`run ${id} did not pass ${GALLERY_JOBS.join(', ')}; read its log instead`);
+  const problems = galleryJobProblems(jobs);
+  if (problems.length > 0) {
+    throw new Error(`run ${id} is no pass of the gallery check: ${problems.join('; ')}`);
   }
   const tested = mkdtempSync(join(tmpdir(), 'statebloom-tested-'));
   try {
@@ -125,7 +123,7 @@ function recordGalleryRun(id, sections) {
           version: `Playwright ${version('@playwright/test')}`,
         },
         os: 'Ubuntu (GitHub-hosted)',
-        date: done[0].completedAt.slice(0, 10),
+        date: jobs.find(({ name }) => name === 'Gallery in chromium').completedAt.slice(0, 10),
         result: 'pass',
         notes:
           'The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.',
