@@ -15,7 +15,7 @@
       "os": "Ubuntu (GitHub-hosted)",
       "date": "2026-12-23",
       "result": "pass",
-      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8), forced colors and right to left.",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
       "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
       "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
     },
@@ -34,7 +34,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.3.1",
@@ -51,7 +51,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A named toolbar of toggle buttons with aria-pressed.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.3.2",
@@ -68,7 +68,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.3.3",
@@ -85,7 +85,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.3.5",
@@ -102,7 +102,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.4.1",
@@ -119,7 +119,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The pressed segment has heavier text (600 against 400) on a raised fill. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.4.5",
@@ -136,7 +136,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.4.11",
@@ -153,7 +153,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The fill of the pressed segment measures only 1.04:1 to 1.15:1, so the state rests on the weight of its text, which has text contrast. A person should confirm that this is enough.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "1.4.13",
@@ -170,7 +170,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.1.1",
@@ -187,7 +187,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Arrow Right moved, Enter and Space pressed. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.1.4",
@@ -204,7 +204,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.2.1",
@@ -221,7 +221,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.2.2",
@@ -238,7 +238,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.3.1",
@@ -255,7 +255,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.4.3",
@@ -272,7 +272,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Week\", \"Bold\").",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.4.4",
@@ -289,7 +289,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.4.6",
@@ -306,7 +306,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Week\", \"Bold\".",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.4.7",
@@ -323,7 +323,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.4.11",
@@ -340,7 +340,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.5.1",
@@ -357,7 +357,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.5.2",
@@ -374,7 +374,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.5.3",
@@ -391,7 +391,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "2.5.7",
@@ -408,7 +408,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.2.1",
@@ -425,7 +425,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.2.2",
@@ -442,7 +442,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.2.4",
@@ -459,7 +459,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.3.1",
@@ -476,7 +476,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.3.2",
@@ -493,7 +493,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.3.3",
@@ -510,7 +510,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "3.3.8",
@@ -527,7 +527,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "4.1.2",
@@ -544,7 +544,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A named toolbar of toggle buttons with aria-pressed.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     },
     {
       "check": "4.1.3",
@@ -561,7 +561,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-4c5bc3d0a0716a7b43fcd73fc9468cf9dbd655a132be6c8bc45fb0fa70898cf5"
+      "sourceHash": "sha256-a298c0342340ffadaa68bf701bac13a0e803430b10c8849aa720d1d9f7cda94c"
     }
   ]
 }

@@ -4,12 +4,17 @@
 //   pnpm run conformance:evidence --section menu,select     drive these sections on hosted runners
 //   pnpm run conformance:evidence                           drive every section
 //   pnpm run conformance:evidence --run <run id>            read a run that already finished
+//   pnpm run conformance:evidence --gallery-run <run id>    record the check:gallery jobs of a CI run
 //
 // It dispatches .github/workflows/screen-reader-evidence.yml on the current branch, waits for it,
 // downloads the transcripts, judges them with scripts/screen-reader/evaluate.mjs and puts the entries in
 // packages/ui/conformance/<section>.json. It needs an authenticated `gh`. The branch must be pushed: the
 // runners build the gallery from it, and a transcript of a commit whose sources differ from the
 // working tree is refused.
+//
+// With `--gallery-run` it records what the gallery jobs of a CI run decided, for every section, against
+// the sources of the commit that run tested. When those are older than the working tree, the entries
+// are stale, as they should be.
 //
 // A check that fails keeps the issue number of an earlier failure of the same check. A new failure has
 // none, so `pnpm run check:conformance` fails until you have ruled out the harness, filed the bug and
@@ -21,13 +26,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
+import { GALLERY_CHECK } from './criteria.mjs';
 import { entryKey, mergeEntries, readRecord, sectionIds } from './records.mjs';
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const REPOSITORY = 'statebloom/statebloom';
 const WORKFLOW = 'screen-reader-evidence.yml';
-const USAGE = 'Usage: pnpm run conformance:evidence [--section <id>[,<id>...]] [--run <run id>]';
+const USAGE =
+  'Usage: pnpm run conformance:evidence [--section <id>[,<id>...]] [--run <run id> | --gallery-run <run id>]';
 
 const run = (command, args, options = {}) =>
   execFileSync(command, args, { cwd: ROOT, encoding: 'utf8', ...options })?.trim();
@@ -68,8 +75,56 @@ function assertSameSources(commit, section, files) {
   }
 }
 
+/** The gallery jobs of a CI run, one per engine (.github/workflows/ci.yml). */
+const GALLERY_JOBS = ['Gallery in chromium', 'Gallery in firefox', 'Gallery in webkit'];
+
+/** Records the gallery jobs of CI run `id` as the `check-gallery` entry of `sections`. */
+function recordGalleryRun(id, sections) {
+  const fields = 'headSha,jobs';
+  const { headSha, jobs } = JSON.parse(
+    run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', fields])
+  );
+  const done = GALLERY_JOBS.map((name) => jobs.find((job) => job.name === name));
+  if (done.some((job) => job?.conclusion !== 'success')) {
+    throw new Error(`run ${id} did not pass ${GALLERY_JOBS.join(', ')}; read its log instead`);
+  }
+  const tested = mkdtempSync(join(tmpdir(), 'statebloom-tested-'));
+  try {
+    const archive = join(tested, 'sources.tar');
+    run('git', ['archive', '--output', archive, headSha, 'packages', 'examples/gallery']);
+    run('tar', ['-xf', archive, '-C', tested]);
+    const index = createSourceIndex(tested);
+    const version = (name) =>
+      JSON.parse(readFileSync(join(ROOT, 'node_modules', name, 'package.json'), 'utf8')).version;
+    for (const section of sections) {
+      const entry = {
+        check: GALLERY_CHECK,
+        method: 'automated',
+        tool: { name: 'check:gallery with axe-core', version: version('@axe-core/playwright') },
+        browser: {
+          name: 'Chromium, Firefox and WebKit',
+          version: `Playwright ${version('@playwright/test')}`,
+        },
+        os: 'Ubuntu (GitHub-hosted)',
+        date: done[0].completedAt.slice(0, 10),
+        result: 'pass',
+        notes:
+          'The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.',
+        run: `https://github.com/${REPOSITORY}/actions/runs/${id}`,
+        sourceHash: sourceHash(tested, section, index),
+      };
+      mergeEntries(ROOT, section, [entry]);
+    }
+    console.log(
+      `${GALLERY_CHECK} pass for ${sections.length} section(s) at ${headSha.slice(0, 9)}`
+    );
+  } finally {
+    rmSync(tested, { force: true, recursive: true });
+  }
+}
+
 const { values } = parseCliArgsOrExit(
-  { run: { type: 'string' }, section: { type: 'string' } },
+  { 'gallery-run': { type: 'string' }, run: { type: 'string' }, section: { type: 'string' } },
   { usage: USAGE }
 );
 const known = sectionIds(ROOT);
@@ -80,6 +135,10 @@ if (unknown.length > 0) {
   process.exit(2);
 }
 
+if (values['gallery-run'] !== undefined) {
+  recordGalleryRun(values['gallery-run'], wanted.length > 0 ? wanted : known);
+  process.exit();
+}
 const id = values.run ?? drive(wanted);
 const downloads = mkdtempSync(join(tmpdir(), 'statebloom-transcripts-'));
 try {

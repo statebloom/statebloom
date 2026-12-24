@@ -15,7 +15,7 @@
       "os": "Ubuntu (GitHub-hosted)",
       "date": "2026-12-23",
       "result": "pass",
-      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8), forced colors and right to left.",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
       "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
       "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
     },
@@ -34,7 +34,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.3.1",
@@ -51,7 +51,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A dl with one dt per term and one dd per value; a term with two values has two dd.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.3.2",
@@ -68,7 +68,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.3.3",
@@ -85,7 +85,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.3.5",
@@ -102,7 +102,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.4.1",
@@ -119,7 +119,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The status has a word. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.4.5",
@@ -136,7 +136,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.4.11",
@@ -153,7 +153,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Text only.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "1.4.13",
@@ -170,7 +170,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.1.1",
@@ -187,7 +187,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.1.4",
@@ -204,7 +204,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.2.1",
@@ -221,7 +221,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.2.2",
@@ -238,7 +238,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.3.1",
@@ -255,7 +255,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.4.3",
@@ -272,7 +272,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.4.4",
@@ -289,7 +289,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.4.6",
@@ -306,7 +306,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component itself adds no heading or label.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.4.7",
@@ -323,7 +323,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.4.11",
@@ -340,7 +340,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.5.1",
@@ -357,7 +357,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.5.2",
@@ -374,7 +374,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.5.3",
@@ -391,7 +391,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No control with a visible label.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "2.5.7",
@@ -408,7 +408,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.2.1",
@@ -425,7 +425,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.2.2",
@@ -442,7 +442,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.2.4",
@@ -459,7 +459,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No repeated function to identify.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.3.1",
@@ -476,7 +476,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.3.2",
@@ -493,7 +493,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.3.3",
@@ -510,7 +510,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "3.3.8",
@@ -527,7 +527,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "4.1.2",
@@ -544,7 +544,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no user interface control.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     },
     {
       "check": "4.1.3",
@@ -561,7 +561,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-5001ed264be02c68030e0d625ea76889732537f34e1c6f989d66d6ea6ab53f6b"
+      "sourceHash": "sha256-1bdaaf29b36e0e0f2154d35b2148c1e8501b168484b47c468144cc7fd1dbd82b"
     }
   ]
 }

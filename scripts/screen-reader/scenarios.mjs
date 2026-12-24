@@ -107,7 +107,13 @@ export const SCENARIOS = {
   ],
   badge: [
     reading('badges are read as text, and by their name where they have one', [read()], {
-      lines: [['Tones', h3], ['Expiring'], ['3 unread messages'], ['12 failed jobs']],
+      lines: [
+        ['Tones', h3],
+        ['Expiring'],
+        ['3 unread messages'],
+        ['12 failed jobs'],
+        ['5 open reviews'],
+      ],
     }),
   ],
   breadcrumb: [
@@ -139,6 +145,9 @@ export const SCENARIOS = {
         ['Export', say.button],
         ['Add item', say.button],
       ],
+    }),
+    operation('the element reads as the function does', [focus('sb-button button|Save')], {
+      hear: ['Save', say.button],
     }),
   ],
   card: [
@@ -173,6 +182,11 @@ export const SCENARIOS = {
     reading('a disabled choice is read as unavailable', [read()], {
       lines: [['Postal mail (not available)', say.checkbox, say.disabled]],
     }),
+    operation(
+      'the element takes Space on a choice',
+      [focus('sb-checkbox-group [role=checkbox]|Support'), press('Space')],
+      { dom: stateIs('aria-checked', 'true'), hear: [say.checked] }
+    ),
   ],
   checkbox: [
     operation('Tab reads each checkbox with its state', [tour()], {
@@ -481,6 +495,7 @@ export const SCENARIOS = {
         ['Members you invite appear here'],
         ['Add a member', say.button],
         ['No matches', say.heading(5)],
+        ['No projects found', h4],
       ],
     }),
     announcement(
@@ -512,6 +527,11 @@ export const SCENARIOS = {
     operation('Retry keeps focus while it is pending', [focus('button|Retry'), press('Enter')], {
       dom: activeIs('Retry'),
     }),
+    operation(
+      'Retry of the element keeps focus while it is pending',
+      [focus('sb-error-state button|Retry'), press('Enter')],
+      { dom: activeIs('Retry') }
+    ),
   ],
   'input-otp': [
     operation('Tab reads each code field by its label', [tour()], {
@@ -696,6 +716,11 @@ export const SCENARIOS = {
         hear: [say.currentPage],
       }
     ),
+    operation(
+      'the element says the page it goes to is current',
+      [focus('sb-pagination button|Page 7'), press('Enter')],
+      { dom: stateIs('aria-current', 'page'), hear: [say.currentPage] }
+    ),
   ],
   popover: [
     operation('the button says it is collapsed', [focus('button|Share')], {
@@ -721,6 +746,7 @@ export const SCENARIOS = {
         ['Upload, 25 percent', say.progress],
         ['Reviewed, 3 of 8 files', say.progress],
         ['Syncing', say.progress],
+        ['Upload failed, 60 percent', say.progress],
       ],
     }),
   ],
@@ -768,6 +794,11 @@ export const SCENARIOS = {
     operation('discarding moves focus to a neighbour', [focus('button|Discard'), press('Enter')], {
       dom: `document.activeElement !== document.body`,
     }),
+    operation(
+      'discarding in the element keeps focus on the page',
+      [focus('sb-reject-notice button|Discard'), press('Enter')],
+      { dom: `document.activeElement !== document.body` }
+    ),
   ],
   resizable: [
     operation(
@@ -896,6 +927,7 @@ export const SCENARIOS = {
         ['Rising', h3],
         ['Queued changes sent per minute rose from 12 to 48', say.graphic],
         ['Not enough data to draw a line', say.graphic],
+        ['Sign-ups rose from 3 to 12', say.graphic],
       ],
     }),
   ],
@@ -983,6 +1015,11 @@ export const SCENARIOS = {
       hear: ['Archive row-0'],
       page: '/fixture.html?case=table',
     }),
+    operation(
+      'the element reads its name and rows',
+      [focus('sb-table[role=grid], sb-table [role=grid]'), press('ArrowDown')],
+      { dom: `document.activeElement.closest('sb-table') !== null`, hear: ['Review schedule 2'] }
+    ),
   ],
   tabs: [
     operation('focus reads the strip, the tab and its state', [focus('[role=tab]|Overview')], {
@@ -1115,6 +1152,14 @@ export const SCENARIOS = {
       dom: `document.activeElement.getAttribute('role') === 'grid'`,
       hear: ['Status'],
     }),
+    operation(
+      'the element reads its name and rows',
+      [focus('sb-virtual-list[role=grid], sb-virtual-list [role=grid]'), press('ArrowDown')],
+      {
+        dom: `document.activeElement.closest('sb-virtual-list') !== null`,
+        hear: ['Review schedule 2'],
+      }
+    ),
   ],
 };
 

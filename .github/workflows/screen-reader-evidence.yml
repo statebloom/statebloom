@@ -16,9 +16,6 @@ on:
         required: false
         type: string
         default: ''
-  # TEMPORARY: iteration on the branch that adds this workflow.
-  push:
-    branches: [batch/429-lane-b]
 
 permissions:
   contents: read

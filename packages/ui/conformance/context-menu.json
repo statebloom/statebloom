@@ -15,7 +15,7 @@
       "os": "Ubuntu (GitHub-hosted)",
       "date": "2026-12-23",
       "result": "pass",
-      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8), forced colors and right to left.",
+      "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
       "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
       "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
     },
@@ -34,7 +34,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.3.1",
@@ -51,7 +51,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The area is a button or a named group, and the popup is a named menu of menuitems.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.3.2",
@@ -68,7 +68,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.3.3",
@@ -85,7 +85,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The instruction gives the keyboard way beside the right-click.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.3.5",
@@ -102,7 +102,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.4.1",
@@ -119,7 +119,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A disabled item says why in its text; a submenu item has a chevron. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.4.5",
@@ -136,7 +136,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.4.11",
@@ -154,7 +154,7 @@
       "result": "fail",
       "notes": "The row the keyboard is on is marked only by a fill of 1.00:1 to 1.39:1 against the surface next to it, in all eight themes.",
       "issue": 442,
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "1.4.13",
@@ -171,7 +171,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.1.1",
@@ -188,7 +188,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Enter and Shift+F10 opened the menu; letters, End, Arrow Right and Arrow Left moved through it and its submenu; Escape returned to the area. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.1.4",
@@ -205,7 +205,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing. Letters act only while the control has the focus.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.2.1",
@@ -222,7 +222,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.2.2",
@@ -239,7 +239,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.3.1",
@@ -256,7 +256,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.4.3",
@@ -273,7 +273,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Quarterly report.pdf\", \"Budget.xlsx\", \"Actions\"). Opening moves the focus inside and closing returns it to the control.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.4.4",
@@ -290,7 +290,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.4.6",
@@ -307,7 +307,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Quarterly report.pdf\", \"Budget.xlsx\", \"Actions\".",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.4.7",
@@ -324,7 +324,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The highlighted row can be seen, but faintly: see 1.4.11.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.4.11",
@@ -341,7 +341,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.5.1",
@@ -358,7 +358,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A press, a long press or a right-click opens the menu; none needs two pointers or a path.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.5.2",
@@ -375,7 +375,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.5.3",
@@ -392,7 +392,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Each control is named by its visible text; the second area is a group, not a control.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "2.5.7",
@@ -409,7 +409,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.2.1",
@@ -426,7 +426,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.2.2",
@@ -443,7 +443,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.2.4",
@@ -460,7 +460,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.3.1",
@@ -477,7 +477,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.3.2",
@@ -494,7 +494,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.3.3",
@@ -511,7 +511,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "3.3.8",
@@ -528,7 +528,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "4.1.2",
@@ -545,7 +545,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. The area is a button or a named group, and the popup is a named menu of menuitems.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     },
     {
       "check": "4.1.3",
@@ -562,7 +562,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "sourceHash": "sha256-d5ae04f6217f23ece1be3371a86ce728c20b99807340e9c3c044af398b2b22b3"
     }
   ]
 }
