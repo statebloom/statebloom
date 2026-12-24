@@ -138,6 +138,7 @@ jobs:
       - run: pnpm run check:design-tokens
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
+      - run: pnpm run check:component-elements
       - run: pnpm run check:layout-animations
       - run: pnpm run check:lit-analyzer
       - run: pnpm run check:aria-invalid-styling
@@ -227,8 +228,9 @@ jobs:
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
-    #   - check:framework-interop runs the shared interop specification (18 cases) against eight
-    #     hosts (plain DOM, React, Vue, Svelte, Solid, Angular, Lit, Preact) in the same three engines.
+    #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
+    #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
+    #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
     #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
