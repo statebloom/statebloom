@@ -9,7 +9,7 @@
 // {@link isTabbable} tests each one.
 
 // Elements that can be Tab stops without a `tabindex`, plus any element with one.
-export const CANDIDATES =
+const CANDIDATES =
   'a[href], area[href], audio[controls], button, iframe, input, select, summary, textarea, video[controls], [contenteditable], [tabindex]';
 
 /**

@@ -1362,18 +1362,3 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
-
-const variantForm = (v) =>
-  [1, 2, 3, 4, 5].map((time) =>
-    overlay(
-      `${v} (${time})`,
-      [focus('button|Variant form'), press('Enter', { wait: 4000 }), escape()],
-      { comparison: true, fresh: true, page: `/fixture.html?case=variant-real&v=${v}` }
-    )
-  );
-export const VARIANTS = {
-  'variant-alone': ['alone', 'alone,value', 'alone,command'].flatMap(variantForm),
-  'variant-regions': ['announcer', 'announcer,value', 'toaster', 'announcer,command'].flatMap(
-    variantForm
-  ),
-};

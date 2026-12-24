@@ -8,9 +8,7 @@ import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@state
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { defineCommand, defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
-import { mountAnnouncer } from '@statebloom/view/announcer';
-import { defineInput } from '@statebloom/ui/input';
+import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
 
@@ -418,31 +416,6 @@ CASES['reference-grid'] = () => {
         </div>`
     )}
   </div>`;
-};
-
-/** The shipped dialog on a field, alone and beside what moves into it when it opens. */
-CASES['variant-real'] = () => {
-  const flags = new Set(new URLSearchParams(location.search).get('v')?.split(','));
-  if (flags.has('announcer')) mountAnnouncer();
-  if (flags.has('toaster')) defineToaster();
-  if (flags.has('command')) defineCommand();
-  defineInput();
-  const open = (): void => {
-    const handle = dialog({
-      title: 'Variant title',
-      description: 'Variant message.',
-      body: flags.has('command')
-        ? html`<sb-command
-            .configuration=${{ items: [{ id: 'a', label: 'Open', run: () => {} }], label: 'Variant name' }}
-          ></sb-command>`
-        : html`<sb-input
-            .configuration=${{ label: 'Variant name', value: flags.has('value') ? 'Quarterly report' : '' }}
-          ></sb-input>`,
-      onClose: () => handle.destroy(),
-    });
-  };
-  return html`<button type="button" @click=${open}>Variant form</button>
-    ${flags.has('toaster') ? html`<sb-toaster></sb-toaster>` : ''}`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
