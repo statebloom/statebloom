@@ -1362,16 +1362,3 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
-
-const variantForm = (v) =>
-  [1, 2, 3, 4, 5].map((time) =>
-    overlay(
-      `${v} (${time})`,
-      [focus('button|Variant form'), press('Enter', { wait: 4000 }), escape()],
-      { comparison: true, fresh: true, page: `/fixture.html?case=variant-form&v=${v}` }
-    )
-  );
-export const VARIANTS = {
-  'variant-empty': ['twice', 'once', 'caret'].flatMap(variantForm),
-  'variant-value': ['twice,value', 'once,value', 'caret,value'].flatMap(variantForm),
-};
