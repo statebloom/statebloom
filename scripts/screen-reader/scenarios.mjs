@@ -1362,33 +1362,3 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
-
-/** Temporary (#464): each case of the `timing` fixture three times. */
-SCENARIOS.timing = [1, 2, 3].flatMap((time) =>
-  [
-    'queue-1',
-    'queue-4',
-    'queue-10',
-    'queue-20',
-    ...['focus', 'focuslive', 'livefocus', 'alert'].flatMap((kind) =>
-      [0, 30, 100, 300, 1000].map((ms) => `${kind}-${ms}`)
-    ),
-  ].map((spec) =>
-    operation(`${spec} (${time})`, [focus(`button|Go ${spec}`), press('Enter', { wait: 6000 })], {
-      comparison: true,
-      page: '/fixture.html?case=timing',
-    })
-  )
-);
-
-/** Temporary (#464): five openings of each dialog on a filled field. */
-SCENARIOS.opening = ['old|Form', 'new|Form', 'new|Native form'].flatMap((id) =>
-  [1, 2, 3, 4, 5].map((time) => {
-    const [version, name] = id.split('|');
-    return operation(`${id} (${time})`, [focus(`button|${name}`), press('Enter', { wait: 3500 })], {
-      comparison: true,
-      fresh: true,
-      page: `/fixture.html?case=opening&v=${version}`,
-    });
-  })
-);

@@ -94,28 +94,7 @@ jobs:
         run: defaults write -g AppleKeyboardUIMode -int 2
       - name: Drive the gallery
         shell: bash
-        run: |
-          mkdir -p transcripts
-          if [ "$RUNNER_OS" = macOS ]; then
-            system_profiler SPAudioDataType > transcripts/audio.txt 2>&1 || true
-            defaults read com.apple.VoiceOver4/default > transcripts/vo-prefs.txt 2>&1 || true
-            sudo mkdir -p /Library/Preferences/Logging/Subsystems
-            echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>DEFAULT-OPTIONS</key><dict><key>Enable-Private-Data</key><true/></dict></dict></plist>' | sudo tee /Library/Preferences/Logging/Subsystems/com.apple.Accessibility.plist
-            echo '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Enable-Private-Data</key><true/></dict></plist>' | sudo tee /Library/Preferences/Logging/com.apple.system.logging.plist
-            plutil -lint /Library/Preferences/Logging/Subsystems/com.apple.Accessibility.plist
-            sudo killall -HUP logd || true
-            sudo log config --reload || true
-            (log stream --style ndjson --level debug --predicate 'process == "VoiceOver" AND subsystem == "com.apple.Accessibility" AND category IN {"CoreSynthesizer", "TTSSpeechQueue", "AXTTSCommon", "ScreenReaderOutput"}' > transcripts/system.log 2>&1 &)
-          else
-            powershell -NoProfile -Command 'Get-CimInstance Win32_SoundDevice | Format-List; Get-Service Audiosrv' > transcripts/audio.txt 2>&1 || true
-          fi
-          node scripts/screen-reader/run.mjs --browser "${{ matrix.browser }}" --shard "${{ matrix.shard }}" --out transcripts ${SECTIONS:+--section "$SECTIONS"} || true
-          if [ "$RUNNER_OS" = macOS ]; then
-            pkill -f "log stream" || true
-            gzip transcripts/system.log
-          else
-            cp "$(cygpath "$TEMP")/nvda.log" transcripts/ || find / -name nvda.log 2>/dev/null | head
-          fi
+        run: node scripts/screen-reader/run.mjs --browser "${{ matrix.browser }}" --shard "${{ matrix.shard }}" --out transcripts ${SECTIONS:+--section "$SECTIONS"}
       - if: ${{ failure() && runner.os == 'macOS' }}
         run: mkdir -p transcripts && screencapture -x transcripts/screen.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

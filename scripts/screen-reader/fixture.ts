@@ -8,7 +8,7 @@ import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@state
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { defineContextMenu, defineToaster, OverlayElement, toast } from '@statebloom/view/overlays';
+import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
 
@@ -416,100 +416,6 @@ CASES['reference-grid'] = () => {
         </div>`
     )}
   </div>`;
-};
-
-/** Temporary (#464): a dialog on a filled field as it opened before #461, as it opens now, and in plain HTML. */
-CASES['opening'] = () => {
-  const old = new URLSearchParams(location.search).get('v') === 'old';
-  if (old) {
-    Object.assign(OverlayElement.prototype, {
-      focusOnceLaidOut: (_dialog: HTMLDialogElement, target: HTMLElement) => target.focus(),
-    });
-  }
-  const open = (): void => {
-    const handle = dialog({
-      actions: [{ label: 'Cancel', onSelect: () => handle.destroy() }],
-      body: html`<label>Project name <input .value=${'Quarterly report'} /></label>`,
-      onClose: () => handle.destroy(),
-      title: 'Rename project',
-    });
-  };
-  const plain = (): void => {
-    const element = document.createElement('dialog');
-    element.setAttribute('aria-labelledby', 'plain-title');
-    element.innerHTML =
-      '<h2 id="plain-title">Plain project</h2><button type="button">Close</button><label>Project name <input></label>';
-    document.body.append(element);
-    const field = element.querySelector('input')!;
-    field.value = 'Quarterly report';
-    element.showModal();
-    field.focus();
-  };
-  return html`<button type="button" @click=${open}>Form</button>
-    <button type="button" @click=${plain}>Native form</button>`;
-};
-
-/** Temporary (#464): two messages, or two focus moves, a known time apart. */
-CASES['timing'] = () => {
-  const words =
-    'Alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa quebec romeo sierra tango'.split(
-      ' '
-    );
-  const marks: [string, number][] = [];
-  Object.assign(window, { __marks: marks });
-  const at = (ms: number, label: string, run: () => void): void => {
-    const go = (): void => {
-      marks.push([label, Date.now()]);
-      run();
-    };
-    if (ms === 0) go();
-    else setTimeout(go, ms);
-  };
-  let count = 0;
-  const host = document.createElement('div');
-  host.innerHTML =
-    '<div id="t-a" aria-live="polite"></div><div id="t-b" aria-live="polite"></div><div id="t-c" aria-live="assertive"></div><button type="button" id="t-1">First target with a rather long name to read</button><button type="button" id="t-2">Second target</button>';
-  const get = (id: string): HTMLElement => host.querySelector<HTMLElement>(`#${id}`)!;
-  const say = (id: string, text: string) => (): void => {
-    get(id).textContent = `${text} ${count}`;
-  };
-  const long = words.slice(0, 8).join(' ');
-  const run = (kind: string, n: number): void => {
-    count += 1;
-    if (kind === 'queue') {
-      at(0, 'A', say('t-a', words.slice(0, n).join(' ')));
-      at(150, 'B', say('t-b', 'Zulu'));
-    } else if (kind === 'focus') {
-      at(0, 'A', () => get('t-1').focus());
-      at(n, 'B', () => get('t-2').focus());
-    } else if (kind === 'focuslive') {
-      at(0, 'A', () => get('t-1').focus());
-      at(n, 'B', say('t-b', 'Zulu'));
-    } else if (kind === 'livefocus') {
-      at(0, 'A', say('t-a', long));
-      at(n, 'B', () => get('t-2').focus());
-    } else {
-      at(0, 'A', say('t-a', long));
-      at(n, 'B', say('t-c', 'Zulu alert'));
-    }
-  };
-  return html`${[
-    'queue-1',
-    'queue-4',
-    'queue-10',
-    'queue-20',
-    ...['focus', 'focuslive', 'livefocus', 'alert'].flatMap((kind) =>
-      [0, 30, 100, 300, 1000].map((ms) => `${kind}-${ms}`)
-    ),
-  ].map(
-    (spec) =>
-      html`<button
-        type="button"
-        @click=${() => run(spec.split('-')[0]!, Number(spec.split('-')[1]))}
-      >
-        Go ${spec}
-      </button>`
-  )}${host}`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
