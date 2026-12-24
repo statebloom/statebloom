@@ -69,6 +69,26 @@ describe('OverlayElement a11y', () => {
     await expect.poll(() => region.scrollTop).toBeGreaterThan(0);
   });
 
+  // A second move, from the close button to a field with a value, makes VoiceOver leave the dialog out.
+  it.each(['first Tab stop', 'initialFocus', 'autofocus'])(
+    'moves focus into the dialog once, to the %s (#453)',
+    (kind) => {
+      const content = document.createElement('div');
+      const first = document.createElement('input');
+      const second = document.createElement('input');
+      content.append(first, second);
+      if (kind === 'autofocus') second.autofocus = true;
+      const target = kind === 'first Tab stop' ? first : second;
+      const focused: EventTarget[] = [];
+      const record = (event: Event): void => void focused.push(event.target!);
+      document.addEventListener('focusin', record);
+      mount({ content, ...(kind === 'initialFocus' ? { initialFocus: second } : {}) });
+      document.removeEventListener('focusin', record);
+      expect(focused).toEqual([target]);
+      expect(target.hasAttribute('autofocus')).toBe(kind === 'autofocus');
+    }
+  );
+
   it('applies the optional testId to the dialog', () => {
     const { element } = mount({ testId: 'conflict.modal' });
     expect(dialogOf(element).getAttribute('data-testid')).toBe('conflict.modal');

@@ -512,6 +512,32 @@ export class OverlayElement extends HTMLElementBase {
     }
   };
 
+  /** Where focus goes when the dialog opens, best first. They have layout only while it is open. */
+  private focusTargets(dialog: HTMLDialogElement): HTMLElement[] {
+    const region = dialog.querySelector<HTMLElement>('[data-overlay-content]');
+    return [
+      this.config?.initialFocus,
+      dialog.querySelector<HTMLElement>('[autofocus]'),
+      region && firstTabbable(region),
+      dialog.querySelector<HTMLElement>('[data-overlay-close]'),
+    ].filter((target) => target !== null && target !== undefined);
+  }
+
+  /**
+   * `showModal()` that puts focus on the initial target itself. Left alone it focuses the close button,
+   * and a second move from there to a field that holds a value cuts off VoiceOver's announcement of the
+   * dialog (#453).
+   */
+  private showWithFocus(dialog: HTMLDialogElement): void {
+    dialog.setAttribute('open', '');
+    const [target] = this.focusTargets(dialog);
+    dialog.removeAttribute('open');
+    const marked = target?.hasAttribute('autofocus') === false ? target : undefined;
+    marked?.setAttribute('autofocus', '');
+    dialog.showModal();
+    marked?.removeAttribute('autofocus');
+  }
+
   private openDialog(): void {
     const dialog = this.querySelector('dialog');
     if (!dialog || dialog.open) {
@@ -520,7 +546,7 @@ export class OverlayElement extends HTMLElementBase {
     this.previousFocus = (document.activeElement as HTMLElement | null) ?? document.body;
     const modal = typeof dialog.showModal === 'function';
     if (modal) {
-      dialog.showModal();
+      this.showWithFocus(dialog);
     } else {
       dialog.setAttribute('open', '');
     }
@@ -534,14 +560,8 @@ export class OverlayElement extends HTMLElementBase {
     // Initial focus: the first of these that takes it, so focus always lands inside the dialog. An
     // `[autofocus]` element was already focused by `showModal()`; it is focused again rather than
     // overridden, which also covers the non-modal fallback.
-    const targets = [
-      this.config?.initialFocus,
-      dialog.querySelector<HTMLElement>('[autofocus]'),
-      contentRegion && firstTabbable(contentRegion),
-      this.querySelector<HTMLElement>('[data-overlay-close]'),
-    ];
-    for (const target of targets) {
-      if (target && focusTook(target)) break;
+    for (const target of this.focusTargets(dialog)) {
+      if (focusTook(target)) break;
     }
     // Recorded after focus is placed: the toast stack and live regions that move in never hold it.
     if (modal) {
