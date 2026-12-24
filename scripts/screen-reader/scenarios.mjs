@@ -1362,3 +1362,18 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
+
+/** `open.<body>.<page>.<steps>`: five openings of one variant of the fixture's `open` case (#461). */
+export const openings = (section) =>
+  Array.from({ length: 5 }, (_, time) =>
+    overlay(
+      `${section} (${time + 1})`,
+      [focus('button|Variant form'), press('Enter', { wait: 3500 })],
+      {
+        comparison: true,
+        fresh: true,
+        only: 'voiceover',
+        page: `/fixture.html?case=open&v=${section.slice('open.'.length)}`,
+      }
+    )
+  );

@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from './evaluate.mjs';
 import { startReader } from './readers.mjs';
-import { SCENARIOS } from './scenarios.mjs';
+import { openings, SCENARIOS } from './scenarios.mjs';
 import { startPageServer } from './server.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -170,7 +170,8 @@ async function main() {
   );
   const known = Object.keys(SCENARIOS);
   let sections = values.section === undefined ? known : values.section.split(',');
-  const unknown = sections.filter((id) => !known.includes(id));
+  for (const id of sections) if (id.startsWith('open.')) SCENARIOS[id] = openings(id);
+  const unknown = sections.filter((id) => !(id in SCENARIOS));
   const shard = /^(\d+)\/(\d+)$/.exec(values.shard ?? '1/1');
   if (
     !['chrome', 'firefox', 'safari'].includes(values.browser) ||
