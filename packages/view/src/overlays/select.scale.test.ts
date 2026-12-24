@@ -69,7 +69,7 @@ describe('a multiple select with many selected options', () => {
     const { options, trigger } = mountMany(20);
     const reads = countLabelReads(options);
     press(trigger, 'ArrowDown');
-    options[5]!.dispatchEvent(new PointerEvent('pointerenter'));
+    options[5]!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(options[5]!.hasAttribute('data-highlighted')).toBe(true);
     expect(reads()).toBe(0);
   });

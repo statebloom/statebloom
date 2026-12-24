@@ -530,7 +530,8 @@ popup around it is a `<ul>`. The wrapper gets `role="none"` unless it has a role
 
 ArrowRight, Enter, Space or a click open a submenu; ArrowLeft and Escape step out one level, Escape at
 the top closes and returns focus, and Tab closes every level. Under right-to-left the two arrows and
-the side the submenu opens on swap. Hovering moves the highlight and never opens a submenu. A
+the side the submenu opens on swap. Moving the pointer moves the highlight and never opens a submenu; a
+pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.
 
 Do not put an `<sb-menu>` inside a popup of another menu, including a submenu popup: that is not

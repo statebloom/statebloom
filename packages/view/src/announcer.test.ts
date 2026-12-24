@@ -41,6 +41,9 @@ describe('announce() — region lifecycle (AC1, AC2)', () => {
     expect(assertive).not.toBeNull();
     expect(polite?.getAttribute('aria-live')).toBe('polite');
     expect(assertive?.getAttribute('aria-live')).toBe('assertive');
+    // `role="alert"` beside it makes NVDA with Firefox speak every message twice (#451).
+    expect(assertive?.hasAttribute('role')).toBe(false);
+    expect(polite?.getAttribute('role')).toBe('status');
     // Visually hidden via the repo's existing sr-only convention — never `hidden`/`display:none`,
     // which would remove the node from the accessibility tree entirely.
     expect(polite?.classList.contains('sr-only')).toBe(true);
