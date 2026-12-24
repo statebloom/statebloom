@@ -1284,7 +1284,7 @@ The element renders ids that embed a number unique to the instance, so two forms
 share an id: the error slot of a field is `declarative-form-<n>-<field>-error` (read it from
 `fieldErrorId(field)`), and a select or number control has the id
 `declarative-form-control-<n>-<field>`. A field name can never make a control id equal an error-slot
-id. The form-level summary id is `form-validation-error-<n>` (`validationSummaryId`). Do not
+id. The text of the form-level summary has the id `form-validation-error-<n>` (`validationSummaryId`). Do not
 hard-code these ids; query a control by `name` or `data-testid`.
 
 ## `DeclarativeFormElement`: required fields

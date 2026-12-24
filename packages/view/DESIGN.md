@@ -182,6 +182,8 @@ region that left the document resets it.
 
 Messages at the same time. The region holds one write, and a write that replaced a pending one would lose a message nobody has heard: a "Saved" toast and the spinner of the reload it triggers land in one task. A message that arrives while a write is pending joins it, and the region then holds both, in order. A message after the write replaces the text, as the screen reader has already been told about the change.
 
+A new page. While a page loads, and for a second after, messages wait and are then written together. VoiceOver with Safari does not listen to live regions until it has taken in the page: on hosted macOS runners it never said a message written as the page was built, whether through `announce()` or a plain `role="status"`, and always said one written 500 ms later (#458). The second leaves room for a larger page. NVDA says both. The wait is read from the navigation entry, which a DOM simulation does not have.
+
 Mounting ahead. The first `announce()` creates the regions 50ms before its text, which may be too short for a screen reader to notice them first. `mountAnnouncer()` lets an application, or a component that will speak later, put them in the page early. It is a call and not a module side effect, so importing the module stays free of effects.
 
 ## context.ts

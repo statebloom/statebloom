@@ -1,6 +1,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InputOtpElement, type InputOtpConfiguration } from './input-otp.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 // Guard registration: the transform may prune the module-level `defineElement` side effect when
 // the element is only referenced in erased type positions (the un-upgraded-element trap;
@@ -212,7 +213,7 @@ describe('InputOtpElement a11y', () => {
       const input = otpInputOf(el);
       const error = el.querySelector('[role="alert"]')!;
       expect(error.textContent?.trim()).toBe('Enter a valid code');
-      expect(input.getAttribute('aria-describedby')).toBe(error.id);
+      expect(input.getAttribute('aria-describedby')).toBe(descriptionIdOf(error));
     });
 
     // A color-only invalid signal collapses under forced-colors mode; every box must also carry a

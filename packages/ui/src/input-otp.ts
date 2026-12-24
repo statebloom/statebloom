@@ -37,7 +37,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
-import { fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
 import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
 
@@ -401,17 +401,7 @@ export class InputOtpElement extends FormAssociatedElement<
           ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
           : nothing
       }
-      ${
-        showError
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              id=${errorId}
-              role="alert"
-            >
-              ${config.errorMessage}
-            </p>`
-          : nothing
-      }
+      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
     `;
   }
 

@@ -30,7 +30,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
-import { fieldLabel } from './field-label.js';
+import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
 import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -683,17 +683,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
           : nothing
       }
-      ${
-        showError
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              id=${errorId}
-              role="alert"
-            >
-              ${config.errorMessage}
-            </p>`
-          : nothing
-      }
+      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
     `;
   }
 

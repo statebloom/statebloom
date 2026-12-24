@@ -31,6 +31,8 @@
 // while its write is still pending joins that write (a "Saved" toast and the spinner of the reload it
 // triggers), and the region then holds both.
 //
+// While a page loads, and for {@link PAGE_SETTLE_MS} after, messages wait and are then written together.
+//
 // Mounting. A region that enters the page moments before its text can still be missed, so an app, or a
 // component that will speak later (`toaster-element.ts`), mounts the pair ahead with
 // `mountAnnouncer()`. Without that call the first `announce()` mounts it.
@@ -74,6 +76,25 @@ export const ANNOUNCE_DEDUPE_WINDOW_MS = 500;
  * one microtask-batched mutation), short enough to be imperceptible as announcement lag.
  */
 export const ANNOUNCE_REPEAT_DELAY_MS = 50;
+
+/**
+ * How long after a page has loaded a message waits. VoiceOver with Safari does not listen to live
+ * regions until it has taken in the new page: a message written as the page was built was never said,
+ * and one written 500 ms later always was (#458). A larger page takes it longer.
+ */
+const PAGE_SETTLE_MS = 1000;
+
+/** What is left of {@link PAGE_SETTLE_MS}; the whole of it while the page is still loading. */
+function pageSettleDelay(): number {
+  // A DOM simulation and a faked clock have no navigation entry, and nobody who listens. jsdom has no
+  // such method either.
+  const { getEntriesByType } = performance as Partial<Performance>;
+  const [navigation] = (getEntriesByType?.call(performance, 'navigation') ??
+    []) as PerformanceNavigationTiming[];
+  if (navigation === undefined) return 0;
+  const loaded = navigation.loadEventStart;
+  return loaded === 0 ? PAGE_SETTLE_MS : loaded + PAGE_SETTLE_MS - performance.now();
+}
 
 interface RegionState {
   el: HTMLElement;
@@ -209,17 +230,20 @@ function ensureRegions(): Regions | undefined {
 }
 
 /** Clears `state.el`'s text synchronously, then writes `message` after {@link ANNOUNCE_REPEAT_DELAY_MS}
- * (the clear-then-set step; see the module header). A write already pending for this region takes
+ * (the clear-then-set step; see the module header), or once the page has settled when that is later. A write already pending for this region takes
  * `message` along instead. */
 function writeMessage(state: RegionState, message: string): void {
   state.pending.push(message);
   if (state.repeatTimer !== null) return;
   state.el.textContent = '';
-  state.repeatTimer = setTimeout(() => {
-    state.repeatTimer = null;
-    state.el.textContent = state.pending.join(' ');
-    state.pending = [];
-  }, ANNOUNCE_REPEAT_DELAY_MS);
+  state.repeatTimer = setTimeout(
+    () => {
+      state.repeatTimer = null;
+      state.el.textContent = state.pending.join(' ');
+      state.pending = [];
+    },
+    Math.max(ANNOUNCE_REPEAT_DELAY_MS, pageSettleDelay())
+  );
 }
 
 /**

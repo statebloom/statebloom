@@ -73,8 +73,9 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     </li>
     <li>
       Help text and error messages are descriptions. Connect them with
-      <code>aria-describedby</code>. StateBloom's <code>field()</code> chains both ids and marks the
-      error as an alert.
+      <code>aria-describedby</code>. VoiceOver does not read a description that is an alert, so point it
+      at an element without that role. StateBloom's <code>field()</code> chains both ids, marks the
+      visible error as an alert and describes the control by a hidden copy.
     </li>
   </ul>
 

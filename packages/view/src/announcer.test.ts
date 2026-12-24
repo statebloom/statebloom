@@ -365,3 +365,48 @@ describe('announce() — ignores empty messages', () => {
     expect(politeRegion()).toBeNull();
   });
 });
+
+// VoiceOver says nothing of a message written before it has taken in a new page (#458).
+describe('announce() — while the page is new', () => {
+  const loadedAt = (loadEventStart: number): void => {
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { loadEventStart } as PerformanceNavigationTiming,
+    ]);
+  };
+
+  beforeEach(() => {
+    vi.advanceTimersByTime(10); // 0 is what the entry holds until the page has loaded
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('holds messages back for a second while the page is loading, and speaks them together', () => {
+    loadedAt(0);
+    announce('Loading messages');
+    vi.advanceTimersByTime(900);
+    expect(politeRegion()?.textContent).toBe('');
+    announce('Saved');
+    vi.advanceTimersByTime(100);
+    expect(politeRegion()?.textContent).toBe('Loading messages Saved');
+  });
+
+  it('waits only for what is left of the second after the page has loaded', () => {
+    loadedAt(performance.now());
+    vi.advanceTimersByTime(600);
+    announce('Loading messages');
+    vi.advanceTimersByTime(399);
+    expect(politeRegion()?.textContent).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(politeRegion()?.textContent).toBe('Loading messages');
+  });
+
+  it('does not wait once the page has been there for a while', () => {
+    loadedAt(performance.now());
+    vi.advanceTimersByTime(5000);
+    announce('Saved');
+    vi.advanceTimersByTime(ANNOUNCE_REPEAT_DELAY_MS);
+    expect(politeRegion()?.textContent).toBe('Saved');
+  });
+});

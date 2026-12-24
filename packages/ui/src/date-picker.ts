@@ -72,6 +72,7 @@ import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
+import { errorDescription } from './field-label.js';
 import { HostFormName } from './host-form-name.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -84,8 +85,8 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-siz
 // the overlay modules' `tabbable.ts` handles arbitrary slotted content and is not exported.
 const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
 
-/** How long a range chosen in the dialog waits to be announced, so that a screen reader has said the
- * trigger that focus returned to. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
+/** The pause between closing the dialog and announcing the chosen range, in which the trigger that focus
+ * returned to is read out. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
 const RANGE_ANNOUNCE_DELAY_MS = 500;
 
 /** An inclusive civil-date range as `YYYY-MM-DD` strings. Every commit enforces `start <= end`
@@ -1950,14 +1951,14 @@ export class DatePickerElement extends HTMLElementBase {
       </p>
       ${
         message !== null
-          ? html`<p
-              class="mt-1 text-xs font-medium text-destructive-soft-text"
-              data-dp-error
-              id=${errorId}
-              role="alert"
-            >
-              ${message}
-            </p>`
+          ? html`${errorDescription(errorId, message)}
+              <p
+                class="mt-1 text-xs font-medium text-destructive-soft-text"
+                data-dp-error
+                role="alert"
+              >
+                ${message}
+              </p>`
           : nothing
       }
     `;
@@ -2030,15 +2031,15 @@ export class DatePickerElement extends HTMLElementBase {
       </div>
     `;
     const message = (id: string, field_: string, text: string): TemplateResult =>
-      html`<p
-        class="mt-1 text-xs font-medium text-destructive-soft-text"
-        data-dp-error
-        data-dp-error-field=${field_}
-        id=${id}
-        role="alert"
-      >
-        ${text}
-      </p>`;
+      html`${errorDescription(id, text)}
+        <p
+          class="mt-1 text-xs font-medium text-destructive-soft-text"
+          data-dp-error
+          data-dp-error-field=${field_}
+          role="alert"
+        >
+          ${text}
+        </p>`;
     return html`
       <div aria-labelledby=${labelId} data-dp-group role="group">
         <span
@@ -2158,14 +2159,14 @@ export class DatePickerElement extends HTMLElementBase {
         !invalid
           ? nothing
           : config.errorMessage
-            ? html`<p
-                class="mt-1 text-xs font-medium text-destructive-soft-text"
-                data-dp-error
-                id=${errorId}
-                role="alert"
-              >
-                ${config.errorMessage}
-              </p>`
+            ? html`${errorDescription(errorId, config.errorMessage)}
+                <p
+                  class="mt-1 text-xs font-medium text-destructive-soft-text"
+                  data-dp-error
+                  role="alert"
+                >
+                  ${config.errorMessage}
+                </p>`
             : html`<span class=${visuallyHiddenClass()} id=${errorId}
                 >${config.invalidLabel ?? DEFAULT_INVALID_LABEL}</span
               >`

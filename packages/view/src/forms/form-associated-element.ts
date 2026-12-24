@@ -481,9 +481,10 @@ export abstract class FormAssociatedElement<
    * re-renders). Subclasses embed it in every id they render, as `fieldErrorId` must. */
   protected readonly instanceSeq: number = (formInstanceSeq += 1);
 
-  /** The id of this instance's form-level `validationSummary()` region: the `aria-describedby`
+  /** The id of the text of this instance's form-level `validationSummary()`: the `aria-describedby`
    * target for an invalid control that has no per-field message element of its own (see
-   * {@link fieldErrorId}). */
+   * {@link fieldErrorId}). It is on a hidden copy beside the visible `[data-validation-summary]`. A
+   * subclass that renders its own summary gives this id to an element that is no alert. */
   protected get validationSummaryId(): string {
     return `form-validation-error-${this.instanceSeq}`;
   }
@@ -987,8 +988,11 @@ export abstract class FormAssociatedElement<
     if (!this.validationMessage) {
       return nothing;
     }
+    // What describes the controls is a hidden copy: VoiceOver leaves out a description that is an alert
+    // (#454). It comes first, so the summary stays the last child where it was.
     return html`
-      <div class=${formClasses.error} id=${this.validationSummaryId} role="alert" tabindex="-1">
+      <span hidden id=${this.validationSummaryId}>${this.validationMessage}</span>
+      <div class=${formClasses.error} data-validation-summary role="alert" tabindex="-1">
         ${this.validationMessage}
       </div>
     `;
@@ -1107,7 +1111,10 @@ export abstract class FormAssociatedElement<
         return;
       }
     }
-    this.querySelector<HTMLElement>(`[id="${this.validationSummaryId}"]`)?.focus();
+    // A subclass that renders its own summary gives it the id.
+    this.querySelector<HTMLElement>(
+      `[data-validation-summary], [id="${this.validationSummaryId}"]:not([hidden])`
+    )?.focus();
   }
 
   /**

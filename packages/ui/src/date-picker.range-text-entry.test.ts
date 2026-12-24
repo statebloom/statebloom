@@ -18,6 +18,7 @@ import {
   type DateRange,
   type RangeDatePickerConfiguration,
 } from './date-picker.js';
+import { descriptionIdOf } from './error-description.test.support.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-date-picker-range-text')) {
@@ -517,7 +518,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     enter(endField(m.el));
 
     const hintId = m.el.querySelector('[data-dp-hint]')?.id ?? '';
-    const startErrorId = errorFor(m.el, 'start')?.id ?? '';
+    const startErrorId = descriptionIdOf(errorFor(m.el, 'start'));
     expect(startErrorId).not.toBe('');
     const startIds = (startField(m.el).getAttribute('aria-describedby') ?? '').split(' ');
     expect(startIds).toContain('outer-help');
@@ -533,7 +534,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
   it('associates the pair-level reversed-order error with BOTH fields', () => {
     const m = mountRange();
     typeRange(m, '2026-06-26', '2026-06-20');
-    const pairErrorId = errorFor(m.el, 'range')?.id ?? '';
+    const pairErrorId = descriptionIdOf(errorFor(m.el, 'range'));
     expect(pairErrorId).not.toBe('');
     expect((startField(m.el).getAttribute('aria-describedby') ?? '').split(' ')).toContain(
       pairErrorId
