@@ -11,6 +11,8 @@
 //               focusing it changed (2.4.3, 2.4.11, 2.5.3, 3.2.1)
 //   fields      autocomplete, required and invalid state, description text (1.3.5, 3.3.1, 3.3.2)
 //   contrast    per theme, the lowest ratio of each control's edge or fill to what is behind it (1.4.11)
+//   marks       per theme, the lowest ratio of each mark scripts/lib/gallery-contrast.mjs lists, such as
+//               the highlighted row of an open menu (1.4.11)
 //   animations  what moves, with and without a reduced motion preference (2.2.2, 2.3.1)
 //   images      raster or vector content (1.1.1, 1.4.5)
 //   pressed     controls that act when the pointer goes down, before it is released (2.5.2)
@@ -22,6 +24,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
+import { installContrast, markContrasts } from '../lib/gallery-contrast.mjs';
 import { sectionIds } from './records.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -101,37 +104,7 @@ const inPage = {
     })),
   /** The strongest contrast between a control's visible parts and the colour behind it. */
   contrast: () => {
-    const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
-    const rgba = (colour) => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = colour;
-      context.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data;
-      return [r, g, b, a / 255];
-    };
-    const over = ([r, g, b, a], [x, y, z]) => [
-      r * a + x * (1 - a),
-      g * a + y * (1 - a),
-      b * a + z * (1 - a),
-      1,
-    ];
-    const behind = (el) => {
-      const layers = [];
-      for (let at = el; at; at = at.parentElement)
-        layers.push(rgba(getComputedStyle(at).backgroundColor));
-      return layers.reduceRight((below, layer) => over(layer, below), [255, 255, 255, 1]);
-    };
-    const luminance = (colour) => {
-      const [r, g, b] = colour.map((part) => {
-        const value = part / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const ratio = (a, b) => {
-      const [high, low] = [luminance(a), luminance(b)].toSorted((x, y) => y - x);
-      return (high + 0.05) / (low + 0.05);
-    };
+    const { behind, over, ratio, rgba } = window.__contrast;
     const CONTROLS =
       'button, input, select, textarea, [role=checkbox], [role=switch], [role=slider], [role=radio], [role=combobox], [role=separator], [role=progressbar], [data-dp-trigger]';
     return [...document.querySelectorAll(`.gallery-demo :is(${CONTROLS})`)]
@@ -179,12 +152,23 @@ async function serve() {
   return server;
 }
 
+/** Operates the trigger of an overlay from the keyboard, as its `data-gallery-open` value says. */
+async function openFrom(page, trigger) {
+  const how = await trigger.getAttribute('data-gallery-open');
+  await trigger.focus();
+  if (how === 'contextmenu') await page.keyboard.press('Shift+F10');
+  else if (how === 'ArrowDown') await page.keyboard.press('ArrowDown');
+  else if (how === '') await page.keyboard.press('Enter');
+  await page.waitForTimeout(250);
+}
+
 async function probeSection(browser, base, id) {
   const open = async (theme = 'light', reducedMotion = 'no-preference') => {
     const page = await browser.newPage({ reducedMotion, viewport: { height: 900, width: 1280 } });
     await page.goto(`${base}/index.html?theme=${theme}&section=${id}`);
     await page.waitForTimeout(150);
     await page.evaluate(inPage.helpers);
+    await installContrast(page);
     return page;
   };
   const facts = { section: id };
@@ -247,12 +231,7 @@ async function probeSection(browser, base, id) {
     const fresh = await open();
     const trigger = fresh.locator('[data-gallery-open]').nth(index);
     if (await trigger.isVisible()) {
-      const how = await trigger.getAttribute('data-gallery-open');
-      await trigger.focus();
-      if (how === 'contextmenu') await fresh.keyboard.press('Shift+F10');
-      else if (how === 'ArrowDown') await fresh.keyboard.press('ArrowDown');
-      else if (how === '') await fresh.keyboard.press('Enter');
-      await fresh.waitForTimeout(250);
+      await openFrom(fresh, trigger);
       facts.overlays.push({
         focus: await fresh.evaluate(inPage.focused),
         tree: await fresh.locator('body').ariaSnapshot(),
@@ -267,10 +246,25 @@ async function probeSection(browser, base, id) {
   await still.close();
 
   facts.contrast = {};
+  facts.marks = {};
   for (const theme of THEMES) {
     const themed = await open(theme);
     const controlsOf = await themed.evaluate(inPage.contrast);
     facts.contrast[theme] = controlsOf.filter(({ ratio }) => ratio < 3);
+    const marks = await markContrasts(themed, ['.gallery-demo']);
+    for (let index = 0; index < triggers; index += 1) {
+      const trigger = themed.locator('[data-gallery-open]').nth(index);
+      if (!(await trigger.isVisible())) continue;
+      await openFrom(themed, trigger);
+      await themed.keyboard.press('ArrowDown');
+      marks.push(...(await markContrasts(themed, ['body'])));
+      await themed.keyboard.press('Escape');
+    }
+    const lowest = {};
+    for (const { ratio, what } of marks) {
+      lowest[what] = Math.min(lowest[what] ?? Infinity, Math.round(ratio * 100) / 100);
+    }
+    facts.marks[theme] = lowest;
     await themed.close();
   }
   return facts;

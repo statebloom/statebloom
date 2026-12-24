@@ -18,8 +18,9 @@
 //   - Never `data-highlighted` on a menubar item: the menubar keeps it on one top-level item at all
 //     times (its roving tab stop), open or not. The menubar item's open look is `aria-expanded`.
 //   - Highlight: `data-highlighted` moves real focus with it, so the item carries no focus ring; the
-//     highlight is the focus indicator. Under forced colors the background is replaced, so a
-//     highlighted item also gets a `Highlight` outline (a non-colour change).
+//     highlight is the focus indicator. The accent tint is close to the popup's surface in every
+//     theme, so a one-pixel inset outline in the focus ring's colour gives it the 3:1 of WCAG 1.4.11.
+//     Under forced colors the background is replaced and the outline is a 2px `Highlight` one.
 //   - Open indicators are chevrons drawn by `::after` from two `currentColor` borders: down on a
 //     dropdown trigger (up while open), inline-end on a submenu-owning item. A rotation survives
 //     forced colors. Only `rotate`/`translate` transition, and `motion-reduce:` removes that.
@@ -208,10 +209,10 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
 
 /**
  * Row classes for one menu item. The highlighted row (`data-highlighted`, the keyboard and pointer
- * highlight, which also holds focus) takes the accent tint; a disabled row (`aria-disabled="true"`)
- * is muted and keeps a neutral tint when highlighted. An item that owns a submenu
- * (`aria-haspopup="menu"`), in any of the three elements, shows a chevron at its inline end and keeps
- * the tint while the submenu has focus. The submenu is the element right after it:
+ * highlight, which also holds focus) takes the accent tint and a thin outline; a disabled row
+ * (`aria-disabled="true"`) is muted and has a neutral tint inside that outline. An item that owns a
+ * submenu (`aria-haspopup="menu"`), in any of the three elements, shows a chevron at its inline end
+ * and stays highlighted while the submenu has focus. The submenu is the element right after it:
  *
  * ```ts
  * html`<button type="button" data-menu-item class=${menuItemClass()}>Share</button>
@@ -224,7 +225,7 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
  */
 export function menuItemClass(options: MenuItemClassOptions = {}): string {
   return cn(
-    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center gap-2 rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-2 py-1.5 text-start font-[family-name:inherit] text-sm font-normal text-app-fg outline-none transition-colors duration-fast ease-standard select-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through aria-[haspopup=menu]:after:ms-auto aria-[haspopup=menu]:after:block aria-[haspopup=menu]:after:size-2 aria-[haspopup=menu]:after:shrink-0 aria-[haspopup=menu]:after:-rotate-45 aria-[haspopup=menu]:after:border-r-2 aria-[haspopup=menu]:after:border-b-2 aria-[haspopup=menu]:after:border-current aria-[haspopup=menu]:after:content-[''] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:aria-[haspopup=menu]:after:rotate-[135deg]`,
+    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center gap-2 rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-2 py-1.5 text-start font-[family-name:inherit] text-sm font-normal text-app-fg outline-none transition-colors duration-fast ease-standard select-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through aria-[haspopup=menu]:after:ms-auto aria-[haspopup=menu]:after:block aria-[haspopup=menu]:after:size-2 aria-[haspopup=menu]:after:shrink-0 aria-[haspopup=menu]:after:-rotate-45 aria-[haspopup=menu]:after:border-r-2 aria-[haspopup=menu]:after:border-b-2 aria-[haspopup=menu]:after:border-current aria-[haspopup=menu]:after:content-[''] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:aria-[haspopup=menu]:after:rotate-[135deg]`,
     options.class
   );
 }

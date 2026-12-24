@@ -311,7 +311,7 @@ class CommandView {
           aria-haspopup="grid"
           aria-label=${config.label}
           autocomplete="off"
-          class="w-full rounded-control border border-[color:var(--border)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
+          class="w-full rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
           data-testid=${config.testId ?? nothing}
           placeholder=${ifDefined(config.placeholder)}
           role="combobox"
@@ -360,10 +360,11 @@ class CommandView {
   #renderRow(item: CommandItem, index: number): TemplateResult {
     const isActive = index === this.#activeIndex;
     const disabled = item.disabled === true;
-    // Forced colors override the active row's background and text colour: a `Highlight` outline marks
-    // it, as on the menu, select and combobox rows.
+    // The active row as on the menu, select and combobox rows: the tint is close to the list's own
+    // colour in every theme, so a thin outline carries the 3:1 of WCAG 1.4.11. Forced colors override
+    // the background and text colour, and the outline is a 2px `Highlight` one.
     const stateClass = isActive
-      ? 'bg-[color:var(--accent-soft)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
+      ? 'bg-[color:var(--accent-soft)] outline-solid outline-1 -outline-offset-1 outline-[color:var(--focus-ring)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
       : 'bg-transparent hover:bg-[color:var(--surface)]';
     // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
     const textClass = disabled
