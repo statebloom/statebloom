@@ -240,6 +240,10 @@ export async function startReader(browser, server, firstUrl) {
             : execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
       },
     },
+    async focusMode() {
+      if (id !== 'nvda') return;
+      await reader.perform(reader.keyboardCommands.toggleBetweenBrowseAndFocusMode, quietly);
+    },
     id,
     log,
     next: () => reader.next(quietly),

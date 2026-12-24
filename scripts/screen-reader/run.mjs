@@ -46,12 +46,17 @@ async function act(action, { page, reader }) {
       return observe(args[1]);
     }
     case 'escape': {
-      await reader.press('Escape');
-      const heard = await observe();
-      if (heard.keys.includes('Escape')) return heard;
-      await reader.press('Escape');
-      const again = await observe();
-      return { ...again, first: heard.heard };
+      const first = [];
+      for (;;) {
+        await reader.press('Escape');
+        const heard = await observe();
+        if (heard.keys.includes('Escape') || first.length === 2) return { ...heard, first };
+        first.push(heard.heard);
+      }
+    }
+    case 'focusMode': {
+      await reader.focusMode();
+      return observe();
     }
     case 'type': {
       await reader.type(args[0]);

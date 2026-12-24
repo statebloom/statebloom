@@ -15,10 +15,15 @@ const wordFor = (token, reader) =>
     ? `"${token}"`
     : String(token[reader].source).replaceAll(String.raw`\b`, '');
 
-const says = (text, token, reader) =>
-  typeof token === 'string'
-    ? ` ${text} `.includes(` ${normalise(token)} `) || text.includes(normalise(token))
-    : token[reader].test(text);
+/** NVDA reads punctuation in a name aloud: "Notes dot txt", "Ctrl plus S". */
+const withoutSigns = (text) =>
+  text.replaceAll(/ (?:dot|plus|slash|at)(?= )/g, '').replaceAll('+', ' ');
+
+const says = (text, token, reader) => {
+  if (typeof token !== 'string') return token[reader].test(text);
+  const wanted = normalise(token);
+  return text.includes(wanted) || withoutSigns(text).includes(withoutSigns(wanted));
+};
 
 /** VoiceOver's own usage hints, which come after a pause and say nothing about the component. */
 const spoken = (phrases) => phrases.filter((phrase) => !phrase.startsWith('You are currently on'));
@@ -109,6 +114,7 @@ const actionKeys = (actions) =>
   actions.flatMap(({ action, stops }) => {
     if (action[0] === 'press') return [action[1]];
     if (action[0] === 'escape') return ['Escape'];
+    if (action[0] === 'focusMode') return [];
     if (action[0] === 'type') return [`typing "${action[1]}"`];
     return stops ? ['Tab'] : [];
   });

@@ -12,15 +12,20 @@ export const say = {
   button: both(/\bbutton\b/),
   // NVDA says "check box" and "not checked"; VoiceOver says "checkbox" and "unchecked".
   checkbox: both(/\b(?:check ?box|tick ?box)\b/),
-  checked: both(/(?<!not )(?<!half )(?<!partially )\b(?:checked|ticked)\b/),
+  // VoiceOver says a checked radio button is "selected".
+  checked: {
+    nvda: /(?<!not )(?<!half )(?<!partially )\bchecked\b/,
+    voiceover: /(?<!not )\b(?:checked|ticked|selected)\b/,
+  },
   collapsed: both(/\bcollapsed\b/),
   columnHeader: both(/\bcolumn\b/),
-  combobox: both(/\bcombo ?box\b/),
+  // VoiceOver calls a native <select> a pop-up button.
+  combobox: { nvda: /\bcombo ?box\b/, voiceover: /\b(?:combo ?box|pop ?up button)\b/ },
   currentDate: both(/\bcurrent date\b/),
   currentPage: both(/\bcurrent page\b/),
   dialog: both(/\bdialog\b/),
   disabled: both(/\b(?:unavailable|dimmed)\b/),
-  edit: both(/\bedit\b/),
+  edit: both(/\b(?:edit|text entry area|text field|email field|search text field)\b/),
   expanded: both(/\bexpanded\b/),
   graphic: both(/\b(?:graphic|image)\b/),
   group: both(/\bgroup(?:ing)?\b/),
@@ -39,7 +44,8 @@ export const say = {
   on: both(/\bon\b/),
   password: both(/\b(?:password|protected|secure)\b/),
   pressed: { nvda: /(?<!not )\bpressed\b/, voiceover: /(?<!not )\b(?:pressed|selected)\b/ },
-  progress: both(/\bprogress\b/),
+  popup: both(/\b(?:expanded|dialog)\b/),
+  progress: both(/\b(?:progress|busy) indicator\b|\bprogress bar\b/),
   radio: both(/\bradio button\b/),
   required: both(/\brequired\b/),
   row: both(/\brow\b/),

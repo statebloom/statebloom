@@ -202,6 +202,146 @@ const reference = (): TemplateResult => {
 };
 CASES['reference-listbox'] = reference;
 
+/**
+ * Plain controls whose state changes on click, written with ARIA alone. They show which changes a
+ * reader says by itself, for the same comparison.
+ */
+CASES['reference-states'] = () => {
+  const flip = (attribute: string, on: string, off: string) => (event: Event) => {
+    const control = event.currentTarget as HTMLElement;
+    control.setAttribute(attribute, control.getAttribute(attribute) === on ? off : on);
+  };
+  return html`<button
+      type="button"
+      aria-pressed="false"
+      @click=${flip('aria-pressed', 'true', 'false')}
+    >
+      Reference toggle
+    </button>
+    <button type="button" aria-current="false" @click=${flip('aria-current', 'page', 'false')}>
+      Reference page
+    </button>
+    <label for="reference-field">Reference field</label>
+    <input id="reference-field" aria-invalid="true" aria-describedby="reference-error" />
+    <p id="reference-error">Reference error text.</p>
+    <table>
+      <tr>
+        <th scope="col" aria-sort="none">
+          <button
+            type="button"
+            @click=${(event: Event) => {
+              (event.currentTarget as HTMLElement).parentElement!.ariaSort = 'ascending';
+            }}
+          >
+            Reference column
+          </button>
+        </th>
+      </tr>
+      <tr>
+        <td>Reference cell</td>
+      </tr>
+    </table>`;
+};
+
+/** A popup that closes as the package's do: the state is set, the popup hidden, then focus returns. */
+CASES['reference-popup'] = () => {
+  const show = (event: Event): void => {
+    const trigger = event.currentTarget as HTMLElement;
+    const popup = trigger.nextElementSibling as HTMLElement;
+    trigger.ariaExpanded = 'true';
+    popup.hidden = false;
+    popup.querySelector('button')?.focus();
+  };
+  const hide = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    const popup = event.currentTarget as HTMLElement;
+    const trigger = popup.previousElementSibling as HTMLElement;
+    trigger.ariaExpanded = 'false';
+    popup.hidden = true;
+    trigger.focus();
+  };
+  return html`<button type="button" aria-expanded="false" @click=${show}>Reference popup</button>
+    <div role="dialog" aria-label="Reference dialog" hidden @keydown=${hide}>
+      <button type="button">Reference action</button>
+    </div>
+    <div role="menubar" aria-label="Reference bar">
+      <button type="button" role="menuitem">Reference item</button>
+    </div>`;
+};
+
+/** The three ways to write an assertive region, each filled by its button. */
+CASES['reference-alerts'] = () => {
+  const fill = (text: string) => (event: Event) => {
+    const region = (event.currentTarget as HTMLElement).nextElementSibling!;
+    region.textContent = text;
+  };
+  return html`<button type="button" @click=${fill('Both were set.')}>Role and live</button>
+    <div role="alert" aria-live="assertive" aria-atomic="true"></div>
+    <button type="button" @click=${fill('Role was set.')}>Role only</button>
+    <div role="alert"></div>
+    <button type="button" @click=${fill('Live was set.')}>Live only</button>
+    <div aria-live="assertive" aria-atomic="true"></div>`;
+};
+
+/** A status that fills itself soon after the page has loaded, and a range input. */
+CASES['reference-load'] = () => {
+  const status = document.createElement('div');
+  status.setAttribute('role', 'status');
+  setTimeout(() => {
+    status.textContent = 'Reference status after load.';
+  }, 1500);
+  return html`${status}
+    <label>Reference range <input type="range" min="0" max="100" value="40" /></label>
+    <p>Reference text after the range.</p>
+    <table role="grid" aria-label="Reference days">
+      <tr>
+        <td role="gridcell" tabindex="0" aria-selected="true">Reference day one</td>
+        <td role="gridcell" tabindex="-1" aria-selected="false">Reference day two</td>
+      </tr>
+    </table>`;
+};
+
+/** A grid driven by aria-activedescendant, without a live region of its own. */
+CASES['reference-grid'] = () => {
+  const move = (event: KeyboardEvent): void => {
+    const grid = event.currentTarget as HTMLElement;
+    const [, row, column] = (grid.getAttribute('aria-activedescendant') ?? '').split('_');
+    const by = { ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0] }[
+      event.key
+    ];
+    if (by === undefined) return;
+    event.preventDefault();
+    const id = `reference_${Number(row) + by[0]!}_${Number(column) + by[1]!}`;
+    if (document.getElementById(id)) grid.setAttribute('aria-activedescendant', id);
+  };
+  return html`<div
+    role="grid"
+    tabindex="0"
+    aria-label="Reference grid"
+    aria-activedescendant="reference_1_0"
+    @keydown=${move}
+  >
+    <div role="row">
+      ${['Fruit', 'Colour'].map((label) => html`<span role="columnheader">${label} </span>`)}
+    </div>
+    ${[
+      ['Apple', 'Red'],
+      ['Lemon', 'Yellow'],
+      ['Plum', 'Purple'],
+    ].map(
+      (cells, row) =>
+        html`<div role="row">
+          ${cells.map(
+            (label, column) =>
+              html`<span role="gridcell" id=${`reference_${String(row + 1)}_${String(column)}`}
+                >${label}
+              </span>`
+          )}
+        </div>`
+    )}
+  </div>`;
+};
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];

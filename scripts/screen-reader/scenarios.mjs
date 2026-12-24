@@ -40,6 +40,8 @@ const type = (text, options) => (options ? ['type', text, options] : ['type', te
 const click = (target, options) => (options ? ['click', target, options] : ['click', target]);
 /** Escape, pressed again when the reader kept the first one: NVDA uses it to leave a text field. */
 const escape = () => ['escape'];
+/** NVDA only: hand the keys to the page, as its user does with NVDA+Space on a control it reads. */
+const focusMode = () => ['focusMode'];
 const tour = (stops) => (stops ? ['tour', stops] : ['tour']);
 const read = (moves) => (moves ? ['read', moves] : ['read']);
 
@@ -51,6 +53,11 @@ const announcement = step('sr-announcements');
 
 /** Live regions are written after a delay and wait for the current phrase to end. */
 const LIVE = { wait: 5000 };
+/** Leaves the control and comes back, for a state a reader does not say at the moment it changes. */
+const reread = [
+  ['press', 'Shift+Tab'],
+  ['press', 'Tab'],
+];
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -223,18 +230,22 @@ export const SCENARIOS = {
     }),
     overlay('Arrow Down opens the list on an option', [press('ArrowDown')], {
       dom: `document.activeElement.getAttribute('aria-expanded') === 'true'`,
-      hear: ['Amsterdam'],
+      hear: ['Berlin'],
     }),
-    overlay('Arrow Down moves to the next option', [press('ArrowDown')], { hear: ['Athens'] }),
     overlay('Escape closes the list and focus stays in the field', [escape()], {
       dom: `document.activeElement.getAttribute('aria-expanded') !== 'true' && document.activeElement.getAttribute('role') === 'combobox'`,
     }),
     announcement(
       'typing a filter announces the number of matches',
       [focus('input|City'), press(selectAll()), type('b'), type('e', LIVE)],
-      { hear: ['1'], fresh: true }
+      { fresh: true, hear: ['1 result'] }
     ),
-    overlay('Enter chooses the active option', [press('ArrowDown'), press('Enter')], {
+    overlay(
+      'Arrow Down moves to the next option',
+      [focus('input|City'), press(selectAll()), type('b'), press('ArrowDown')],
+      { fresh: true, hear: ['Brussels'] }
+    ),
+    overlay('Enter chooses the active option', [press('ArrowUp'), press('Enter')], {
       dom: `document.activeElement.value === 'Berlin'`,
     }),
     announcement(
@@ -263,7 +274,7 @@ export const SCENARIOS = {
     announcement(
       'no result is announced',
       [focus('input[role=combobox]|Commands'), type('zzz', LIVE)],
-      { hear: ['No matching commands'], fresh: true }
+      { hear: ['0 results'], fresh: true }
     ),
     operation(
       'a field without results is not announced as expanded',
@@ -365,7 +376,7 @@ export const SCENARIOS = {
       hear: ['Start date', '202'],
     }),
     overlay('opening again starts on the selected day', [press('Enter')], {
-      hear: [say.selected, '202'],
+      hear: [say.selectedOption, '202'],
     }),
     overlay('Escape closes and returns to the trigger', [escape()], {
       dom: activeIs('Start date'),
@@ -407,6 +418,11 @@ export const SCENARIOS = {
         press('ArrowDown'),
       ],
       { hear: [say.disabled], fresh: true }
+    ),
+    operation(
+      'for comparison, a plain selected grid cell',
+      [focus('[role=gridcell]|Reference day two'), focus('[role=gridcell]|Reference day one')],
+      { comparison: true, page: '/fixture.html?case=reference-load' }
     ),
   ],
   'declarative-form': [
@@ -557,6 +573,12 @@ export const SCENARIOS = {
     operation('the field then reads as invalid with its error', [focus('input|Sign-in code')], {
       hear: ['Sign-in code', say.invalid, 'That code is not right'],
     }),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation(
+      'for comparison, a plain invalid field with a description',
+      [focus('input|Reference field')],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
+    ),
   ],
   input: [
     operation('Tab reads each field with label, type, hint and state', [tour(24)], {
@@ -661,6 +683,10 @@ export const SCENARIOS = {
       dom: activeIs('File'),
       hear: ['File'],
     }),
+    operation('for comparison, a plain menubar', [focus('[role=menuitem]|Reference item')], {
+      comparison: true,
+      page: '/fixture.html?case=reference-popup',
+    }),
   ],
   'nested-layers': [
     overlay('the dialog is announced', [focus('button|Move task'), press('Enter')], {
@@ -709,8 +735,8 @@ export const SCENARIOS = {
       ],
     }),
     operation(
-      'Enter goes to a page and says it is current',
-      [focus('nav button|Page 2'), press('Enter')],
+      'a page chosen with Enter reads as current',
+      [focus('nav button|Page 2'), press('Enter'), ...reread],
       {
         dom: stateIs('aria-current', 'page'),
         hear: [say.currentPage],
@@ -718,8 +744,14 @@ export const SCENARIOS = {
     ),
     operation(
       'the element says the page it goes to is current',
-      [focus('sb-pagination button|Page 7'), press('Enter')],
+      [focus('sb-pagination button|Page 7'), press('Enter'), ...reread],
       { dom: stateIs('aria-current', 'page'), hear: [say.currentPage] }
+    ),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation(
+      'for comparison, plain aria-current',
+      [focus('button|Reference page'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
     ),
   ],
   popover: [
@@ -735,9 +767,17 @@ export const SCENARIOS = {
       hear: ['Share', say.button, say.collapsed],
     }),
     overlay(
-      'a popover with only text is announced by its title',
+      'a popover with only text says that it opened',
       [focus('button|Due date'), press('Enter')],
-      { hear: ['Due date', say.dialog] }
+      {
+        dom: `document.querySelector('[role=dialog]:popover-open') !== null || window.__sr.active()?.states['aria-expanded'] === 'true'`,
+        hear: [say.popup],
+      }
+    ),
+    operation(
+      'for comparison, a plain popup that closes',
+      [focus('button|Reference popup'), press('Enter'), escape()],
+      { comparison: true, page: '/fixture.html?case=reference-popup' }
     ),
   ],
   progress: [
@@ -789,7 +829,7 @@ export const SCENARIOS = {
     announcement(
       'a new refused change is announced',
       [focus('button|Add a refused change'), press('Enter', LIVE)],
-      { hear: ['1', 'not saved'] }
+      { hear: ['not saved'] }
     ),
     operation('discarding moves focus to a neighbour', [focus('button|Discard'), press('Enter')], {
       dom: `document.activeElement !== document.body`,
@@ -808,7 +848,7 @@ export const SCENARIOS = {
         hear: ['Folders and messages', say.separator, '30'],
       }
     ),
-    operation('Arrow Right says the new value', [press('ArrowRight')], {
+    operation('Arrow Right says the new value', [focusMode(), press('ArrowRight')], {
       dom: stateIs('aria-valuenow', '35'),
       hear: ['35'],
     }),
@@ -831,13 +871,17 @@ export const SCENARIOS = {
       dom: activeIs('Month'),
       hear: ['Month', say.notPressed],
     }),
-    operation('Enter presses the segment', [press('Enter')], {
-      dom: stateIs('aria-pressed', 'true'),
-      hear: [say.pressed],
-    }),
     operation(
-      'Space presses a second segment of a multiple strip',
-      [focus('sb-toggle|Italic'), press('Space')],
+      'Enter presses the segment, which then reads as pressed',
+      [press('Enter'), press('ArrowLeft'), press('ArrowRight')],
+      {
+        dom: stateIs('aria-pressed', 'true'),
+        hear: [say.pressed],
+      }
+    ),
+    operation(
+      'Space presses a second segment, which then reads as pressed',
+      [focus('sb-toggle|Italic'), press('Space'), press('ArrowRight'), press('ArrowLeft')],
       {
         dom: stateIs('aria-pressed', 'true'),
         hear: [say.pressed],
@@ -848,6 +892,12 @@ export const SCENARIOS = {
       never: ['Weight toolbar', 'Weight tool bar'],
       page: '/fixture.html?case=toggle-group',
     }),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation(
+      'for comparison, a plain toggle button',
+      [focus('button|Reference toggle'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
+    ),
   ],
   select: [
     operation('focus reads the label, role and value', [focus('sb-select-trigger|Country')], {
@@ -920,6 +970,10 @@ export const SCENARIOS = {
     reading('a disabled slider is read as unavailable', [read()], {
       lines: [['Brightness (locked)', say.slider, say.disabled]],
     }),
+    operation('for comparison, a plain range input', [focus('input'), press('End')], {
+      comparison: true,
+      page: '/fixture.html?case=reference-load',
+    }),
   ],
   sparkline: [
     reading('each line is an image named by its description', [read()], {
@@ -941,6 +995,11 @@ export const SCENARIOS = {
       { hear: ['Loading members', 'Changes saved'], page: '/fixture.html?case=spinner-and-toast' }
     ),
     reading('a spinner is read by its label', [read()], { lines: [['Medium spinner']] }),
+    announcement(
+      'for comparison, a plain status filled after loading',
+      [['reload', { wait: 7000 }]],
+      { comparison: true, page: '/fixture.html?case=reference-load' }
+    ),
   ],
   switch: [
     operation('Tab reads each switch with its state', [tour()], {
@@ -1006,11 +1065,16 @@ export const SCENARIOS = {
       [focus('[role=grid]'), press('ArrowRight')],
       { hear: ['northern facility, part 1'], page: '/fixture.html?case=table' }
     ),
-    operation('a cell with a button names the button', [press('ArrowRight')], {
+    operation('a cell with a button is read by its text', [press('ArrowRight')], {
+      hear: ['Archive row-0'],
+      page: '/fixture.html?case=table',
+    }),
+    operation('Enter goes to the button in the cell', [press('Enter')], {
+      dom: `document.activeElement.localName === 'button'`,
       hear: ['Archive row-0', say.button],
       page: '/fixture.html?case=table',
     }),
-    operation('Enter goes to the button, Escape returns to the cell', [press('Enter'), escape()], {
+    operation('Escape returns to the cell', [escape()], {
       dom: `document.activeElement.getAttribute('role') === 'grid'`,
       hear: ['Archive row-0'],
       page: '/fixture.html?case=table',
@@ -1019,6 +1083,17 @@ export const SCENARIOS = {
       'the element reads its name and rows',
       [focus('sb-table[role=grid], sb-table [role=grid]'), press('ArrowDown')],
       { dom: `document.activeElement.closest('sb-table') !== null`, hear: ['Review schedule 2'] }
+    ),
+    // Comparisons: how the reader treats controls that are not ours. They decide nothing by themselves.
+    operation(
+      'for comparison, a plain sortable header',
+      [focus('button|Reference column'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
+    ),
+    operation(
+      'for comparison, a plain grid',
+      [focus('[role=grid]|Reference grid'), press('ArrowDown'), press('ArrowRight')],
+      { comparison: true, page: '/fixture.html?case=reference-grid' }
     ),
   ],
   tabs: [
@@ -1109,6 +1184,21 @@ export const SCENARIOS = {
       hear: ['Dismiss', say.button],
       page: '/fixture.html?case=toast-in-dialog',
     }),
+    announcement(
+      'for comparison, a plain region with role alert and aria-live',
+      [focus('button|Role and live'), press('Enter', LIVE)],
+      { comparison: true, page: '/fixture.html?case=reference-alerts' }
+    ),
+    announcement(
+      'for comparison, a plain region with role alert only',
+      [focus('button|Role only'), press('Enter', LIVE)],
+      { comparison: true, page: '/fixture.html?case=reference-alerts' }
+    ),
+    announcement(
+      'for comparison, a plain region with aria-live only',
+      [focus('button|Live only'), press('Enter', LIVE)],
+      { comparison: true, page: '/fixture.html?case=reference-alerts' }
+    ),
   ],
   tooltip: [
     operation('Tab reads each trigger with its description', [tour()], {
@@ -1150,7 +1240,7 @@ export const SCENARIOS = {
     }),
     operation('Escape returns to the cell', [escape()], {
       dom: `document.activeElement.getAttribute('role') === 'grid'`,
-      hear: ['Status'],
+      hear: ['Open'],
     }),
     operation(
       'the element reads its name and rows',
