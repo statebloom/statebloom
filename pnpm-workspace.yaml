@@ -1,6 +1,7 @@
 packages:
   - 'packages/*'
   - 'examples/*'
+  - 'benchmarks'
 
 # Floors for transitive dependencies, carried over from the source repository. Each holds a
 # dependency at or above a patched release; raise a floor when an advisory moves its fix.

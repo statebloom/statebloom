@@ -277,6 +277,22 @@ real engines, as do `@statebloom/ui`'s, so only their `*.node.test.ts` files cho
 - When a happy-dom test would need a workaround for one of the three (a guard against the second
   `connectedCallback`, a simulated order), write the test in jsdom or a browser test instead.
 
+## Benchmarks
+
+`benchmarks/` compares StateBloom with five other libraries and gates its performance;
+[benchmarks/README.md](benchmarks/README.md) has the method and every command. For a change to
+`@statebloom/view` two things matter:
+
+- CI runs `pnpm check:benchmark-counts` in the `browser-checks` job. It counts the DOM operations,
+  signal recomputations and template evaluations of each benchmark operation and compares them with
+  `benchmarks/baselines/counts.json`. When it fails, undo the extra work. When the change is
+  intended, or saves work, run `pnpm bench:baseline counts --reason "<why>"` and commit both files
+  it writes; a baseline changed any other way fails `pnpm check`.
+- CI never measures time. `pnpm bench` does, on a quiet Mac. Do not run it on a machine in use.
+
+A benchmark number in a README or on the docs site belongs in a generated region
+(`pnpm check:benchmark-published`).
+
 ## Releasing
 
 Packages are published by the Publish workflow (`.github/workflows/publish.yml`), dispatched by
@@ -286,9 +302,16 @@ published tarball carries a provenance attestation that names the commit and wor
 from. Its `dry-run` input is ticked by default.
 
 A release publishes the versions `pnpm changeset version` wrote. Commit and push that result to
-`main`, then dispatch the workflow from `main` with `dry-run` ticked, then again with it unticked.
+`main`, run the timing gate below, then dispatch the workflow from `main` with `dry-run` ticked, then
+again with it unticked.
 The workflow cannot push git tags, so tag the release afterwards from an up-to-date checkout:
 `pnpm changeset git-tag`, then `git push origin --tags`.
+
+The timing gate runs on the Mac the timing baseline was measured on, in a quiet window, from the
+commit being released: `pnpm bench`, then `pnpm bench:gate <the results file it wrote>`. A benchmark
+past its tolerance blocks the release until it is fixed, or accepted with
+`pnpm bench:baseline timing --from <results file> --reason "<why>"`. Until a first measured run is
+adopted that way, `bench:gate` exits 2 and says so, and the release goes on without it.
 
 A real publish runs as two jobs, so that the job able to publish runs none of the workspace's
 dependencies:

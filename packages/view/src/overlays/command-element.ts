@@ -12,6 +12,9 @@
 //   - The input is `role="combobox"` (`aria-haspopup="grid"`, since a combobox popup is otherwise
 //     taken to be a listbox; `aria-expanded` true only while the results are shown; `aria-controls` →
 //     the results; `aria-activedescendant` → the active cell) named by `aria-label=${config.label}`.
+//     `aria-activedescendant` is absent until the user types or moves in the results, and again once
+//     focus has left: with it present on focus, a screen reader says the first result and never the
+//     field. The first result is highlighted all the same, and Enter runs it.
 //   - The results are `role="grid"`, not `role="listbox"`, with `aria-rowcount`; each result is a
 //     `role="row"` with a 1-based `aria-rowindex` wrapping a `<button role="gridcell">` carrying
 //     `aria-selected`/`aria-disabled`. `command-element.a11y.test.ts` pins this.
@@ -26,7 +29,8 @@
 //   - At most {@link MAX_RENDERED_ROWS} rows are rendered, then one "N more" line beside the grid
 //     (not a row, so the grid still owns only rows). `aria-rowcount` and the live region keep the
 //     full count, and the arrow keys stay within the rendered rows.
-//   - One delegated `click` and one `mousemove` on the grid serve every row (`data-index`).
+//   - Delegated listeners on the grid serve every row (`data-index`): a click runs it, and a pointer
+//     that moved over it, or pressed it, makes it active (`pointer-highlight.ts`).
 //   - The `role="status"` live region stays inside the element, not in the shared announcer.
 //   - Row state is expressed as classes, not `data-*` attributes; consumers rely on that output.
 //     `data-index` is the row's position for the delegated handlers, not a styling hook.
@@ -40,6 +44,7 @@ import { hasCommandModifier } from '../modifier-keys.js';
 import { render } from '../render.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
 import { clampedStep, scrollActiveIntoView } from './list-active-index.js';
+import { isPointerAction } from './pointer-highlight.js';
 
 /**
  * One runnable row. Carries no domain concept: a display label, optional already-formatted trailing
@@ -161,6 +166,8 @@ class CommandView {
   #config: CommandConfiguration;
   #query = '';
   #activeIndex = 0;
+  /** Whether the user typed or moved since the field got focus: see `aria-activedescendant` above. */
+  #navigated = false;
   // Filter memo, per (query, items, filter): the key handler, the template and `configure` all ask
   // for the matches of one keystroke.
   #memoFilter: CommandConfiguration['filter'] | null = null;
@@ -246,6 +253,7 @@ class CommandView {
   readonly #onInput = (event: Event): void => {
     this.#query = (event.target as HTMLInputElement).value;
     this.#activeIndex = 0;
+    this.#navigated = true;
     this.renderView();
     this.#config.onQueryChange?.(this.#query);
   };
@@ -257,11 +265,13 @@ class CommandView {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.#activeIndex = clampedStep(this.#activeIndex, 1, count);
+      this.#navigated = true;
       this.renderView();
       this.#scrollActiveIntoView();
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       this.#activeIndex = clampedStep(this.#activeIndex, -1, count);
+      this.#navigated = true;
       this.renderView();
       this.#scrollActiveIntoView();
     } else if (event.key === 'Enter') {
@@ -271,6 +281,12 @@ class CommandView {
         this.#run(item);
       }
     }
+  };
+
+  readonly #onBlur = (): void => {
+    if (!this.#navigated) return;
+    this.#navigated = false;
+    this.renderView();
   };
 
   // Guard-and-call is shared with ComboboxElement via `scrollActiveIntoView`; resolving the active
@@ -285,10 +301,12 @@ class CommandView {
     if (hit) this.#run(hit.item);
   };
 
-  readonly #onGridMousemove = (event: MouseEvent): void => {
-    const hit = this.#itemAt(event);
+  readonly #onGridPointer = (event: PointerEvent): void => {
+    const hit = isPointerAction(event) ? this.#itemAt(event) : null;
     if (hit && this.#activeIndex !== hit.index) {
       this.#activeIndex = hit.index;
+      // Without focus in the field this is not yet a move the field has to report.
+      this.#navigated ||= this.#input() === document.activeElement;
       this.renderView();
     }
   };
@@ -298,7 +316,8 @@ class CommandView {
     const filtered = this.#filtered();
     const rows =
       filtered.length > MAX_RENDERED_ROWS ? filtered.slice(0, MAX_RENDERED_ROWS) : filtered;
-    const activeId = rows.length > 0 ? this.#cellId(this.#activeIndex) : undefined;
+    const activeId =
+      this.#navigated && rows.length > 0 ? this.#cellId(this.#activeIndex) : undefined;
     return html`
       <div class="space-y-3">
         <div aria-live="polite" class=${visuallyHiddenClass()} role="status">
@@ -311,11 +330,12 @@ class CommandView {
           aria-haspopup="grid"
           aria-label=${config.label}
           autocomplete="off"
-          class="w-full rounded-control border border-[color:var(--border)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
+          class="w-full rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
           data-testid=${config.testId ?? nothing}
           placeholder=${ifDefined(config.placeholder)}
           role="combobox"
           .value=${this.#query}
+          @blur=${this.#onBlur}
           @input=${this.#onInput}
           @keydown=${this.#onKeyDown}
         />
@@ -327,7 +347,8 @@ class CommandView {
           id=${this.#gridId}
           role="grid"
           @click=${this.#onGridClick}
-          @mousemove=${this.#onGridMousemove}
+          @pointerdown=${this.#onGridPointer}
+          @pointermove=${this.#onGridPointer}
         >
           ${rows.map((item, index) => this.#renderRow(item, index))}
         </div>
@@ -360,10 +381,11 @@ class CommandView {
   #renderRow(item: CommandItem, index: number): TemplateResult {
     const isActive = index === this.#activeIndex;
     const disabled = item.disabled === true;
-    // Forced colors override the active row's background and text colour: a `Highlight` outline marks
-    // it, as on the menu, select and combobox rows.
+    // The active row as on the menu, select and combobox rows: the tint is close to the list's own
+    // colour in every theme, so a thin outline carries the 3:1 of WCAG 1.4.11. Forced colors override
+    // the background and text colour, and the outline is a 2px `Highlight` one.
     const stateClass = isActive
-      ? 'bg-[color:var(--accent-soft)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
+      ? 'bg-[color:var(--accent-soft)] outline-solid outline-1 -outline-offset-1 outline-[color:var(--focus-ring)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
       : 'bg-transparent hover:bg-[color:var(--surface)]';
     // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
     const textClass = disabled

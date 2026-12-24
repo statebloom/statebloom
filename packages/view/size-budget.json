@@ -1,8 +1,8 @@
 {
   "entries": {
     ".": 77250,
-    "./view": 15850,
-    "./overlays": 37500,
+    "./view": 15950,
+    "./overlays": 37700,
     "./virtual-list": 19600,
     "./table": 21500,
     "./context": 3000,

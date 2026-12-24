@@ -108,3 +108,17 @@ describe('ToasterElement — persistent head does not starve later toasts', () =
     expect(texts(el)).toEqual(['Durable']);
   });
 });
+
+it('leaves no node behind for the toasts it has shown', () => {
+  const el = mount();
+  const stack = () => el.querySelector('[role="region"]')!.childNodes.length;
+  toast.success('first');
+  vi.advanceTimersByTime(5000);
+  const empty = stack();
+  for (const message of ['second', 'third', 'fourth']) {
+    toast.success(message);
+    vi.advanceTimersByTime(5000);
+  }
+  expect(texts(el)).toEqual([]);
+  expect(stack()).toBe(empty);
+});

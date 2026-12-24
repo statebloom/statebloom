@@ -115,7 +115,9 @@ function createRegion(politeness: AnnouncePoliteness): HTMLElement {
   el.setAttribute('data-sb-live-region', politeness);
   el.setAttribute('aria-live', politeness);
   el.setAttribute('aria-atomic', 'true');
-  el.setAttribute('role', politeness === 'assertive' ? 'alert' : 'status');
+  // No `role="alert"` on the assertive region: with it, NVDA with Firefox speaks the changed text and
+  // then the alert (#451). See DESIGN.md, `announcer.ts`.
+  if (politeness === 'polite') el.setAttribute('role', 'status');
   // Visually hidden but present in the accessibility tree. The declarations are written through the
   // CSSOM, so the region is hidden in an app with no stylesheet (a scaffolded project ships none)
   // and under a CSP that forbids inline styles; `sr-only` stays as an additive class hook for a

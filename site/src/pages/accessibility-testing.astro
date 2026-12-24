@@ -81,14 +81,19 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
 
   <p>
     In this repository, <code>pnpm check:gallery</code> loads the component gallery in Chromium,
-    Firefox and WebKit. Its axe scan runs in each of the eight gallery themes and the
-    <code>system</code> setting. The other checks run in the light theme.
+    Firefox and WebKit. Its axe scan and its non-text contrast check run in each of the eight gallery
+    themes and the <code>system</code> setting. The other checks run in the light theme.
   </p>
 
   <ul>
     <li>
       <strong>axe:</strong> the WCAG 2.0, 2.1 and 2.2 level A and AA rules, contrast included, on the
       page and again with each overlay open.
+    </li>
+    <li>
+      <strong>Non-text contrast:</strong> the highlighted row of a menu, list or command palette, the
+      edge of a text field and the line of a resizable separator have 3:1 against the color next to
+      them (WCAG 1.4.11), which axe does not test.
     </li>
     <li>
       <strong>Keyboard:</strong> Tab through the page finds a visible focus indicator on each stop,

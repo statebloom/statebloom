@@ -130,6 +130,16 @@ region that relied on a Tailwind class would render as page text in any app that
 `'unsafe-inline'`, which a `style` attribute in markup does not. `sr-only` stays on the element as a
 hook for a consumer's own selectors.
 
+The assertive region has `aria-live="assertive"` and no `role="alert"`. With both, NVDA with Firefox
+speaks a message twice: once for the changed live text and once for the alert (#451). `role="alert"`
+alone is spoken once there, with the word "alert" before each message, and Chromium raises an alert
+event for that role whenever its element is inserted, which happens here each time the region moves
+into a modal dialog and back. `aria-live="assertive"` alone was spoken once by NVDA with Firefox and
+with Chrome. It depends only on the text changing, which is how these regions work: created empty,
+filled later. The three variants were not compared in VoiceOver, which reads `aria-live` regions and
+said a toast once with both attributes. The polite region keeps `role="status"`: the doubling was
+found on assertive messages only, and that role raises no alert event.
+
 Per-consumer live regions would each pick their own politeness, placement and clearing strategy. Two
 surfaces reacting to one underlying event (a durable inline error and a supplemental toast for the
 same failure) would each own a live region unaware of the other, and a screen-reader user would hear
@@ -688,6 +698,12 @@ thing that moves focus.
 only `repeat()` with a real key function reconciles by identity. A raw re-export would silently break
 auto-batching, so `keyedRepeat` wraps it; the mechanism is described at its definition.
 
+It does not wrap lit-html's directive itself but the subclass in `repeat.ts`, which the toast stack
+uses too. lit-html puts two comment markers around a row and removes only the first with the row
+(3.3.3), so a list would keep one comment per row it ever removed. The subclass lets lit-html update
+the list and then removes the second marker of each row that is gone. A reconciler of our own would
+fix it as well, but would duplicate lit-html's keyed algorithm and its bookkeeping for directives.
+
 `ref`/`createRef` answer "a stable DOM reference without selector-string plumbing". As
 element-position directives with no nested template construction, there is nothing to wrap.
 
@@ -908,6 +924,8 @@ The module is the generic half of a command palette. An application keeps its co
 The input carries `aria-label=${config.label}`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate config field. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
 
 The results popup is a grid rather than a listbox for two reasons. Grid is a legitimate WAI-ARIA APG combobox popup type (the pattern permits `listbox`, `grid`, `tree` or `dialog`), and it is the right one here: each row carries more than one meaningful piece of content, a label and a keyboard shortcut or group, which is the condition under which APG points at `grid`. Because a combobox popup is taken to be a listbox unless the input says otherwise, the input sets `aria-haspopup="grid"`, and `aria-expanded` follows whether the grid is shown (it is hidden when nothing matches). Switching to listbox would also change what assistive technology announces for existing consumers, and `command-element.a11y.test.ts` pins the grid semantics. Keeping focus in the input, with active-descendant rather than roving tabindex, is what lets the user keep typing.
+
+The active descendant waits for the user. The first result is highlighted from the start and Enter runs it, but `aria-activedescendant` appears only once the user has typed, pressed an arrow key or moved the pointer over a row, and goes again when the field loses focus. With it present on focus, NVDA and VoiceOver go straight to the first cell and never say that they are in a field to type in (#452). The APG pattern for a combobox with a grid popup sets it when the user moves into the popup, too.
 
 Filtering is a caller-supplied hook. The default matcher uses case-insensitive substring matching over `label` and `keywords` joined into one haystack, with no fuzzy matching. Taking the matcher as a hook lets a host keep its own matching semantics and lets callers choose fuzzy matching without a breaking change to every consumer.
 

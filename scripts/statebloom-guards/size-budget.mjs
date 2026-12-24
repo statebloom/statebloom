@@ -121,20 +121,31 @@ export function evaluateBudget(measured, budget, where) {
   };
 }
 
-/** Gzip level 9 size of the minified production bundle of the built entry `file`. */
-export async function measureEntry(file) {
+/**
+ * The minified production bundle of the entry `file`, as described in the header. `options` adds to
+ * the esbuild options (the benchmark count gate bundles a development build and a planted one).
+ * @param {string} file
+ * @param {import('esbuild').BuildOptions} [options]
+ */
+export async function bundleEntry(file, options = {}) {
   const { outputFiles } = await build({
     entryPoints: [file],
     bundle: true,
     minify: true,
     format: 'esm',
     platform: 'browser',
-    write: false,
     logLevel: 'silent',
     define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },
+    ...options,
+    write: false,
   });
-  return gzipSync(outputFiles[0].contents, { level: 9 }).length;
+  return outputFiles[0].contents;
 }
+
+export const gzipSize = (contents) => gzipSync(contents, { level: 9 }).length;
+
+/** Gzip level 9 size of the minified production bundle of the built entry `file`. */
+export const measureEntry = async (file) => gzipSize(await bundleEntry(file));
 
 async function main(argv) {
   const root = rootFrom(parseOptions(argv, ['root']));
