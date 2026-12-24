@@ -45,6 +45,14 @@ async function act(action, { page, reader }) {
       await reader.press(args[0]);
       return observe(args[1]);
     }
+    case 'escape': {
+      await reader.press('Escape');
+      const heard = await observe();
+      if (heard.keys.includes('Escape')) return heard;
+      await reader.press('Escape');
+      const again = await observe();
+      return { ...again, first: heard.heard };
+    }
     case 'type': {
       await reader.type(args[0]);
       return observe(args[1]);
@@ -68,12 +76,9 @@ async function act(action, { page, reader }) {
       await page.open(() => page.evaluate('setTimeout(() => location.reload(), 50)'));
       return observe(args[0]);
     }
-    // Tab from the start of the demo until focus leaves it.
+    // Tab from the start of the demo to its end.
     case 'tour': {
-      await page.evaluate(
-        `const demo = document.querySelector('.gallery-demo'); demo.tabIndex = -1; demo.focus(); demo.scrollIntoView();`
-      );
-      await settle();
+      await act(['focus', '[data-sr-end]|Start of demo'], { page, reader });
       // Option+Tab is Safari's key for every control while its own setting for that is off.
       const key = reader.id === 'voiceover' ? 'Alt+Tab' : 'Tab';
       const stops = [];
@@ -86,24 +91,15 @@ async function act(action, { page, reader }) {
     }
     // Move the reader's own cursor through the demo, item by item.
     case 'read': {
-      await page.evaluate(
-        `document.activeElement?.blur(); const demo = document.querySelector('.gallery-demo'); demo.tabIndex = -1; demo.focus(); window.scrollTo(0, 0);`
-      );
-      await settle();
-      if (reader.id === 'nvda') {
-        await reader.press('Control+Home');
-      }
-      const lines = [await settle()];
-      let same = 0;
-      for (let move = 0; move < (args[0] ?? 60) && same < 3; move += 1) {
+      await act(['focus', '[data-sr-end]|Start of demo'], { page, reader });
+      const lines = [];
+      let silent = 0;
+      for (let move = 0; move < (args[0] ?? 90) && silent < 4; move += 1) {
         const at = reader.log.phrases.length;
         await reader.next();
-        const heard = await reader.log.settled(at, {
-          ...reader.timing,
-          first: 900,
-          quiet: 350,
-        });
-        same = heard.length === 0 || heard.join() === lines.at(-1).join() ? same + 1 : 0;
+        const heard = await reader.log.settled(at, { ...reader.timing, first: 1000, quiet: 350 });
+        if (heard.some((phrase) => phrase.includes('End of demo'))) break;
+        silent = heard.length === 0 ? silent + 1 : 0;
         lines.push(heard);
       }
       return { action, lines };
@@ -129,9 +125,9 @@ async function runSection(section, context) {
         );
         shown = url;
         await sleep(400);
-        if (!(await page.evaluate('return document.hasFocus()'))) await reader.activate();
         await reader.log.settled(reader.log.phrases.length, { first: 500, max: 4000, quiet: 400 });
       }
+      if (!(await page.evaluate('return document.hasFocus()'))) await reader.activate();
       for (const action of step.actions) record.actions.push(await act(action, context));
       if (step.dom) record.dom = await page.evaluate(`return Boolean(${step.dom})`);
     } catch (error) {

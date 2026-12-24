@@ -75,7 +75,6 @@ repeat
       log phrase
     end if
   end try
-  delay 0.02
 end repeat`;
   let stopped = false;
   let child;
@@ -97,6 +96,22 @@ end repeat`;
     stopped = true;
     child.kill();
   };
+}
+
+/**
+ * Takes the pointer off the page. Left where the runner put it, it lies over the demo, and an overlay
+ * that opens under it, or scrolls, highlights the row it happens to touch.
+ */
+function parkPointer(id) {
+  if (id === 'voiceover') {
+    const move =
+      "ObjC.import('CoreGraphics'); $.CGWarpMouseCursorPosition($.CGPointMake(500, 3)); $.CGAssociateMouseAndMouseCursorPosition(true);";
+    execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', move], { stdio: 'ignore' });
+    return;
+  }
+  const move =
+    'Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point(0, 0)';
+  execFileSync('powershell', ['-NoProfile', '-Command', move], { stdio: 'ignore' });
 }
 
 function windowsProgram(...names) {
@@ -188,10 +203,17 @@ export async function startReader(browser, server, firstUrl) {
 
   await reader.start(
     id === 'nvda'
-      ? // Reading the page aloud by itself on load would speak over what a scenario waits for.
-        { settings: { virtualBuffers: { autoSayAllOnPageLoad: 'False' } } }
+      ? // Reading the page aloud by itself on load would speak over what a scenario waits for,
+        // and its speech viewer is a window of its own that can take the focus from the browser.
+        {
+          settings: {
+            speechViewer: { showSpeechViewerAtStartup: 'False' },
+            virtualBuffers: { autoSayAllOnPageLoad: 'False' },
+          },
+        }
       : {}
   );
+  parkPointer(id);
   const log = new SpeechLog();
   const stopListening = id === 'nvda' ? listenToNvda(log) : listenToVoiceOver(log);
   const activate = () =>

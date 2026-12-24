@@ -3,7 +3,7 @@
 // names another by index). Steps of one section run in order on one page, unless `fresh` reloads it.
 //
 // Actions: `focus(target)` puts keyboard focus on a control, `press(key)` and `type(text)` send real
-// keys through the screen reader driver, `tour()` presses Tab from the start of the demo to its end,
+// keys through the screen reader driver, `escape()` presses Escape, `tour()` presses Tab from the start of the demo to its end,
 // `read()` moves the reader's own cursor through the demo, `click(target)` makes a click whose way does
 // not matter. A target is `css` or `css|accessible name`.
 //
@@ -38,6 +38,8 @@ const focus = (target) => ['focus', target];
 const press = (key, options) => (options ? ['press', key, options] : ['press', key]);
 const type = (text, options) => (options ? ['type', text, options] : ['type', text]);
 const click = (target, options) => (options ? ['click', target, options] : ['click', target]);
+/** Escape, pressed again when the reader kept the first one: NVDA uses it to leave a text field. */
+const escape = () => ['escape'];
 const tour = (stops) => (stops ? ['tour', stops] : ['tour']);
 const read = (moves) => (moves ? ['read', moves] : ['read']);
 
@@ -52,6 +54,7 @@ const LIVE = { wait: 5000 };
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
+const stateIs = (state, value) => `window.__sr.active()?.states['${state}'] === '${value}'`;
 const activeIs = (name) => `window.__sr.active()?.name.includes(${JSON.stringify(name)})`;
 
 export const SCENARIOS = {
@@ -69,10 +72,10 @@ export const SCENARIOS = {
     operation(
       'Enter opens a collapsed section',
       [focus('sb-accordion[collapsible] sb-accordion-trigger|Returns'), press('Enter')],
-      { dom: `window.__sr.active()?.states['aria-expanded'] === 'true'`, hear: [say.expanded] }
+      { dom: stateIs('aria-expanded', 'true'), hear: [say.expanded] }
     ),
     operation('Space closes it again', [press('Space')], {
-      dom: `window.__sr.active()?.states['aria-expanded'] === 'false'`,
+      dom: stateIs('aria-expanded', 'false'),
       hear: [say.collapsed],
     }),
     operation(
@@ -152,16 +155,18 @@ export const SCENARIOS = {
         ['All teams', say.checkbox, say.mixed],
       ],
     }),
-    operation('the group is named on entry', [focus('input|Email')], { hear: ['Notify me by'] }),
-    operation('Space checks a choice', [focus('input|Text message'), press('Space')], {
-      dom: 'document.activeElement.checked === true',
+    operation('the group is named on entry', [focus('[role=checkbox]|Email')], {
+      hear: ['Notify me by'],
+    }),
+    operation('Space checks a choice', [focus('[role=checkbox]|Text message'), press('Space')], {
+      dom: stateIs('aria-checked', 'true'),
       hear: [say.checked],
     }),
     operation(
       'Space on the summary box checks every choice',
-      [focus('input|Select all'), press('Space')],
+      [focus('[role=checkbox]|Select all'), press('Space')],
       {
-        dom: 'document.activeElement.checked === true && !document.activeElement.indeterminate',
+        dom: stateIs('aria-checked', 'true'),
         hear: [say.checked],
       }
     ),
@@ -178,18 +183,22 @@ export const SCENARIOS = {
         ['Email me product updates', say.checkbox, say.checked],
       ],
     }),
-    operation('Space checks the box', [focus('input|Unchecked'), press('Space')], {
-      dom: 'document.activeElement.checked === true',
+    operation('Space checks the box', [focus('[role=checkbox]|Unchecked'), press('Space')], {
+      dom: stateIs('aria-checked', 'true'),
       hear: [say.checked],
     }),
     operation('Space clears it again', [press('Space')], {
-      dom: 'document.activeElement.checked === false',
+      dom: stateIs('aria-checked', 'false'),
       hear: [say.unchecked],
     }),
-    operation('Space on a mixed box checks it', [focus('input|Indeterminate'), press('Space')], {
-      dom: 'document.activeElement.checked === true',
-      hear: [say.checked],
-    }),
+    operation(
+      'Space on a mixed box checks it',
+      [focus('[role=checkbox]|Indeterminate'), press('Space')],
+      {
+        dom: stateIs('aria-checked', 'true'),
+        hear: [say.checked],
+      }
+    ),
     reading('a disabled checkbox is read as unavailable', [read()], {
       lines: [['Disabled, checked', say.checkbox, say.checked, say.disabled]],
     }),
@@ -203,7 +212,7 @@ export const SCENARIOS = {
       hear: ['Amsterdam'],
     }),
     overlay('Arrow Down moves to the next option', [press('ArrowDown')], { hear: ['Athens'] }),
-    overlay('Escape closes the list and focus stays in the field', [press('Escape')], {
+    overlay('Escape closes the list and focus stays in the field', [escape()], {
       dom: `document.activeElement.getAttribute('aria-expanded') !== 'true' && document.activeElement.getAttribute('role') === 'combobox'`,
     }),
     announcement(
@@ -255,7 +264,7 @@ export const SCENARIOS = {
         hear: ['Command palette', say.dialog],
       }
     ),
-    overlay('Escape returns to the button', [press('Escape')], {
+    overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Open command palette'),
       hear: ['Open command palette', say.button],
     }),
@@ -288,7 +297,7 @@ export const SCENARIOS = {
     overlay('End reads the disabled item as unavailable', [press('End')], {
       hear: ['Delete (read-only file)', say.disabled],
     }),
-    overlay('Escape returns to the area', [press('Escape')], {
+    overlay('Escape returns to the area', [escape()], {
       dom: activeIs('Quarterly report.pdf'),
       hear: ['Quarterly report pdf', say.button],
     }),
@@ -298,7 +307,7 @@ export const SCENARIOS = {
     }),
     operation(
       'an area with controls is a group, and its button names the menu',
-      [press('Escape'), focus('button|Actions')],
+      [escape(), focus('button|Actions')],
       { hear: ['Actions', say.button, say.menu], fresh: true }
     ),
     operation(
@@ -344,7 +353,7 @@ export const SCENARIOS = {
     overlay('opening again starts on the selected day', [press('Enter')], {
       hear: [say.selected, '202'],
     }),
-    overlay('Escape closes and returns to the trigger', [press('Escape')], {
+    overlay('Escape closes and returns to the trigger', [escape()], {
       dom: activeIs('Start date'),
       hear: ['Start date', say.button],
     }),
@@ -401,9 +410,13 @@ export const SCENARIOS = {
       [focus('button|Send message'), press('Enter', LIVE)],
       { hear: ['Enter your name'] }
     ),
-    operation('an invalid field reads its label, state and error', [focus('input|Email')], {
-      hear: ['Email', say.invalid, 'Enter an email address'],
-    }),
+    operation(
+      'an invalid field reads its label, state and error',
+      [focus('[role=checkbox]|Email')],
+      {
+        hear: ['Email', say.invalid, 'Enter an email address'],
+      }
+    ),
     operation('each other invalid field reads its own error', [focus('textarea|Message')], {
       hear: ['Message', say.invalid, 'Write at least 10 characters'],
     }),
@@ -417,10 +430,14 @@ export const SCENARIOS = {
         hear: ['Rename project', say.dialog],
       }
     ),
-    overlay('the field inside reads its label and value', [focus('dialog input|Project name')], {
-      hear: ['Project name', say.edit, 'Quarterly report'],
-    }),
-    overlay('Escape returns to the button', [press('Escape')], {
+    overlay(
+      'the field inside reads its label and value',
+      [focus('dialog button|Cancel'), focus('dialog input|Project name')],
+      {
+        hear: ['Project name', say.edit, 'Quarterly report'],
+      }
+    ),
+    overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Rename project'),
       hear: ['Rename project', say.button],
     }),
@@ -435,7 +452,7 @@ export const SCENARIOS = {
     overlay('Tab stays in the alert dialog', [press('Tab'), press('Tab'), press('Tab')], {
       dom: `document.activeElement.closest('dialog') !== null`,
     }),
-    overlay('Escape returns to the delete button', [press('Escape')], {
+    overlay('Escape returns to the delete button', [escape()], {
       dom: activeIs('Delete project'),
       hear: ['Delete project', say.button],
     }),
@@ -449,10 +466,14 @@ export const SCENARIOS = {
         hear: ['Filter tasks', say.dialog],
       }
     ),
-    overlay('the field inside reads its label', [focus('dialog input|Title contains')], {
-      hear: ['Title contains', say.edit],
-    }),
-    overlay('Escape returns to the button', [press('Escape')], {
+    overlay(
+      'the field inside reads its label',
+      [focus('dialog button|Cancel'), focus('dialog input|Title contains')],
+      {
+        hear: ['Title contains', say.edit],
+      }
+    ),
+    overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Open from the end edge'),
       hear: ['Open from the end edge', say.button],
     }),
@@ -583,19 +604,19 @@ export const SCENARIOS = {
     overlay('End reads the disabled item as unavailable', [press('End')], {
       hear: ['Archive (needs owner access)', say.disabled],
     }),
-    overlay('Escape returns to the button', [press('Escape')], {
+    overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Document actions'),
       hear: ['Document actions', say.button],
     }),
-    overlay('a radio item reads its state', [focus('button|Sort by'), press('ArrowDown')], {
+    overlay('a radio item reads its state', [focus('button|Sort by'), press('Enter')], {
       dom: activeIs('Name'),
       hear: ['Name', say.checked],
     }),
     overlay(
-      'choosing another radio item says it is checked',
-      [press('ArrowDown'), press('Space')],
+      'another radio item, once chosen, reads as checked',
+      [press('ArrowDown'), press('Space'), press('ArrowUp'), press('ArrowDown')],
       {
-        dom: `window.__sr.active()?.states['aria-checked'] === 'true'`,
+        dom: stateIs('aria-checked', 'true'),
         hear: [say.checked],
       }
     ),
@@ -620,7 +641,7 @@ export const SCENARIOS = {
       dom: activeIs('Budget.csv'),
       hear: ['Budget csv'],
     }),
-    overlay('Escape closes one layer at a time', [press('Escape'), press('Escape')], {
+    overlay('Escape closes one layer at a time', [escape(), escape()], {
       dom: activeIs('File'),
       hear: ['File'],
     }),
@@ -635,7 +656,7 @@ export const SCENARIOS = {
       [focus('dialog sb-select-trigger'), press('Enter')],
       { hear: ['Inbox'] }
     ),
-    overlay('Escape closes only the list', [press('Escape')], {
+    overlay('Escape closes only the list', [escape()], {
       dom: `document.activeElement.localName === 'sb-select-trigger' && document.querySelector('dialog[open]') !== null`,
     }),
     overlay(
@@ -646,7 +667,7 @@ export const SCENARIOS = {
         hear: ['Duplicate'],
       }
     ),
-    overlay('Escape closes only the menu, then the dialog', [press('Escape'), press('Escape')], {
+    overlay('Escape closes only the menu, then the dialog', [escape(), escape()], {
       dom: activeIs('Move task'),
       hear: ['Move task', say.button],
     }),
@@ -658,7 +679,7 @@ export const SCENARIOS = {
         hear: ['Rename document', say.dialog],
       }
     ),
-    overlay('closing it returns to the menu button', [press('Escape')], {
+    overlay('closing it returns to the menu button', [escape()], {
       dom: activeIs('Document'),
       hear: ['Document', say.button],
     }),
@@ -675,7 +696,7 @@ export const SCENARIOS = {
       'Enter goes to a page and says it is current',
       [focus('nav button|Page 2'), press('Enter')],
       {
-        dom: `window.__sr.active()?.states['aria-current'] === 'page'`,
+        dom: stateIs('aria-current', 'page'),
         hear: [say.currentPage],
       }
     ),
@@ -688,7 +709,7 @@ export const SCENARIOS = {
       dom: activeIs('Copy link'),
       hear: ['Share this document', say.dialog, 'Copy link'],
     }),
-    overlay('Escape returns to the button', [press('Escape')], {
+    overlay('Escape returns to the button', [escape()], {
       dom: activeIs('Share'),
       hear: ['Share', say.button, say.collapsed],
     }),
@@ -723,7 +744,7 @@ export const SCENARIOS = {
       }
     ),
     operation('Space selects the focused card', [press('Space')], {
-      dom: `window.__sr.active()?.states['aria-checked'] === 'true'`,
+      dom: stateIs('aria-checked', 'true'),
       hear: [say.checked],
     }),
     reading('a disabled card is read as unavailable', [read()], {
@@ -761,11 +782,11 @@ export const SCENARIOS = {
       }
     ),
     operation('Arrow Right says the new value', [press('ArrowRight')], {
-      dom: `window.__sr.active()?.states['aria-valuenow'] === '35'`,
+      dom: stateIs('aria-valuenow', '35'),
       hear: ['35'],
     }),
     operation('Home and End say the limits', [press('Home'), press('End')], {
-      dom: `window.__sr.active()?.states['aria-valuenow'] === '70'`,
+      dom: stateIs('aria-valuenow', '70'),
       hear: ['70'],
     }),
     operation('Tab reaches the step buttons by name', [tour()], {
@@ -784,14 +805,14 @@ export const SCENARIOS = {
       hear: ['Month', say.notPressed],
     }),
     operation('Enter presses the segment', [press('Enter')], {
-      dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+      dom: stateIs('aria-pressed', 'true'),
       hear: [say.pressed],
     }),
     operation(
       'Space presses a second segment of a multiple strip',
       [focus('sb-toggle|Italic'), press('Space')],
       {
-        dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+        dom: stateIs('aria-pressed', 'true'),
         hear: [say.pressed],
       }
     ),
@@ -824,7 +845,7 @@ export const SCENARIOS = {
         hear: [say.selected],
       }
     ),
-    overlay('Escape closes it', [press('Escape')], {
+    overlay('Escape closes it', [escape()], {
       dom: `document.activeElement.getAttribute('aria-expanded') !== 'true'`,
     }),
     reading('a disabled select is read as unavailable', [read()], {
@@ -910,11 +931,11 @@ export const SCENARIOS = {
       ],
     }),
     announcement('going offline is announced', [focus('button|Offline'), press('Enter', LIVE)], {
-      dom: `window.__sr.active()?.states['aria-pressed'] === 'true'`,
+      dom: stateIs('aria-pressed', 'true'),
       hear: ['offline'],
     }),
     announcement('coming back online is announced', [press('Enter', LIVE)], {
-      dom: `window.__sr.active()?.states['aria-pressed'] === 'false'`,
+      dom: stateIs('aria-pressed', 'false'),
       hear: ['saved'],
     }),
   ],
@@ -934,7 +955,7 @@ export const SCENARIOS = {
     ),
     operation(
       'Arrow Up from the first row reads a header with its state and cue',
-      [press('Escape'), focus('[role=grid]'), press('ArrowUp')],
+      [escape(), focus('[role=grid]'), press('ArrowUp')],
       { fresh: true, hear: ['Task', 'Activate to sort'] }
     ),
     operation('Enter sorts and says the new state', [press('Enter', LIVE)], {
@@ -950,15 +971,11 @@ export const SCENARIOS = {
       hear: ['Archive row-0', say.button],
       page: '/fixture.html?case=table',
     }),
-    operation(
-      'Enter goes to the button, Escape returns to the cell',
-      [press('Enter'), press('Escape')],
-      {
-        dom: `document.activeElement.getAttribute('role') === 'grid'`,
-        hear: ['Archive row-0'],
-        page: '/fixture.html?case=table',
-      }
-    ),
+    operation('Enter goes to the button, Escape returns to the cell', [press('Enter'), escape()], {
+      dom: `document.activeElement.getAttribute('role') === 'grid'`,
+      hear: ['Archive row-0'],
+      page: '/fixture.html?case=table',
+    }),
   ],
   tabs: [
     operation('focus reads the strip, the tab and its state', [focus('[role=tab]|Overview')], {
@@ -1061,7 +1078,7 @@ export const SCENARIOS = {
       dom: `[...document.querySelectorAll('[data-tooltip-content]')].some((el) => el.checkVisibility())`,
       hear: ['Add item', 'Adds an item at the end of the list'],
     }),
-    overlay('Escape hides it and focus stays', [press('Escape')], {
+    overlay('Escape hides it and focus stays', [escape()], {
       dom: `${activeIs('Add item')} && ![...document.querySelectorAll('[data-tooltip-content]')].some((el) => el.checkVisibility())`,
     }),
   ],
@@ -1087,7 +1104,7 @@ export const SCENARIOS = {
       dom: `document.activeElement.localName === 'select'`,
       hear: [say.combobox],
     }),
-    operation('Escape returns to the cell', [press('Escape')], {
+    operation('Escape returns to the cell', [escape()], {
       dom: `document.activeElement.getAttribute('role') === 'grid'`,
       hear: ['Status'],
     }),

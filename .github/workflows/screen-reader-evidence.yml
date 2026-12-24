@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 env:
-  SECTIONS: ${{ inputs.sections || (github.event_name == 'push' && 'button,checkbox,dialog,toast,select,menu') || '' }}
+  SECTIONS: ${{ inputs.sections }}
 
 jobs:
   gallery:
@@ -60,7 +60,7 @@ jobs:
       matrix:
         reader: [NVDA, VoiceOver]
         browser: [firefox, chrome, safari]
-        shard: ['1/3', '2/3', '3/3']
+        shard: ['1/4', '2/4', '3/4', '4/4']
         exclude:
           - { reader: NVDA, browser: safari }
           - { reader: VoiceOver, browser: firefox }

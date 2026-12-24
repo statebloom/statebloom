@@ -20,6 +20,9 @@ const says = (text, token, reader) =>
     ? ` ${text} `.includes(` ${normalise(token)} `) || text.includes(normalise(token))
     : token[reader].test(text);
 
+/** VoiceOver's own usage hints, which come after a pause and say nothing about the component. */
+const spoken = (phrases) => phrases.filter((phrase) => !phrase.startsWith('You are currently on'));
+
 const quote = (phrases) => {
   const text = phrases.join(' / ');
   return text === '' ? '(silence)' : `"${text.length > 160 ? `${text.slice(0, 157)}…` : text}"`;
@@ -30,6 +33,9 @@ function judge(expected, observed, reader) {
   if (observed.error !== undefined) return [{ kind: 'undriven', text: observed.error }];
   const problems = [];
   const last = observed.actions.at(-1);
+  const heard = spoken(
+    (expected.at === undefined ? last : observed.actions[expected.at]).heard ?? []
+  );
   const missing = (text, tokens) => tokens.filter((token) => !says(text, token, reader));
   if (expected.dom && observed.dom === false) {
     problems.push({
@@ -37,35 +43,34 @@ function judge(expected, observed, reader) {
       text: `the page did not reach the expected state (${expected.dom})`,
     });
   }
-  const at = expected.at === undefined ? last : observed.actions[expected.at];
   if (expected.hear) {
-    const text = normalise(at.heard.join(' '));
+    const text = normalise(heard.join(' '));
     const lost = missing(text, expected.hear);
     if (lost.length > 0) {
       problems.push({
         kind: 'speech',
-        text: `expected ${lost.map((token) => wordFor(token, reader)).join(', ')}, heard ${quote(at.heard)}`,
+        text: `expected ${lost.map((token) => wordFor(token, reader)).join(', ')}, heard ${quote(heard)}`,
       });
     }
   }
   if (expected.never) {
-    const text = normalise(at.heard.join(' '));
+    const text = normalise(heard.join(' '));
     for (const token of expected.never) {
       if (says(text, token, reader)) {
         problems.push({
           kind: 'speech',
-          text: `expected no ${wordFor(token, reader)}, heard ${quote(at.heard)}`,
+          text: `expected no ${wordFor(token, reader)}, heard ${quote(heard)}`,
         });
       }
     }
   }
   if (expected.once) {
-    const phrases = at.heard.map(normalise);
+    const phrases = heard.map(normalise);
     const count = phrases.filter((phrase) => phrase.includes(normalise(expected.once))).length;
     if (count !== 1) {
       problems.push({
         kind: 'speech',
-        text: `expected "${expected.once}" once, heard it ${count} times in ${quote(at.heard)}`,
+        text: `expected "${expected.once}" once, heard it ${count} times in ${quote(heard)}`,
       });
     }
   }
@@ -103,6 +108,7 @@ function judge(expected, observed, reader) {
 const actionKeys = (actions) =>
   actions.flatMap(({ action, stops }) => {
     if (action[0] === 'press') return [action[1]];
+    if (action[0] === 'escape') return ['Escape'];
     if (action[0] === 'type') return [`typing "${action[1]}"`];
     return stops ? ['Tab'] : [];
   });

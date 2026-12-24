@@ -84,6 +84,22 @@
     { capture: true }
   );
 
+  // A control before and one after the demo, so that a Tab walk starts at a known place and ends inside
+  // the page instead of in the browser's toolbar, and so that reading knows where the demo ends.
+  const addEnds = () => {
+    const main = document.querySelector('main');
+    for (const [where, name] of [
+      ['beforebegin', 'Start of demo'],
+      ['afterend', 'End of demo'],
+    ]) {
+      const end = document.createElement('button');
+      end.type = 'button';
+      end.dataset.srEnd = name;
+      end.textContent = name;
+      main.insertAdjacentElement(where, end);
+    }
+  };
+
   const post = (path, body) =>
     fetch(path, {
       body: JSON.stringify(body),
@@ -92,6 +108,7 @@
     });
 
   const poll = async () => {
+    addEnds();
     const page = crypto.randomUUID();
     await post('/__sr/hello', { page, url: location.href, userAgent: navigator.userAgent });
     for (;;) {
