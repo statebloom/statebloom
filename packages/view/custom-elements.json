@@ -317,6 +317,9 @@
               "name": "--surface-muted"
             },
             {
+              "name": "--border-control"
+            },
+            {
               "name": "--surface"
             },
             {
