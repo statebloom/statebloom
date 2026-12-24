@@ -72,7 +72,7 @@ export const HelloCounter = defineView({
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
 
-## Use it when, and pick something else when
+## Is StateBloom right for you?
 
 Use StateBloom when:
 
