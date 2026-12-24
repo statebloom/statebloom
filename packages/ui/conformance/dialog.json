@@ -34,8 +34,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-reading",
@@ -52,8 +52,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-operation",
@@ -88,8 +88,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-operation",
@@ -106,8 +106,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-operation",
@@ -124,8 +124,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-overlay",
@@ -142,8 +142,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-overlay",
@@ -160,8 +160,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-overlay",
@@ -176,11 +176,10 @@
         "version": "26.7.3"
       },
       "date": "2026-12-24",
-      "result": "fail",
-      "notes": "the dialog is announced with its title and description: expected \"Rename project\", dialog, heard \"report\". Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "issue": 461,
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "result": "pass",
+      "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-announcements",
@@ -197,8 +196,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-announcements",
@@ -215,8 +214,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "sr-announcements",
@@ -233,8 +232,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-6b39450c58c42101a53a63e97e8f7f0a3a65f2dc738bc651eb55b0b4c2e76f77"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
       "check": "1.1.1",

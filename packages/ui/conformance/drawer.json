@@ -34,8 +34,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-reading",
@@ -52,8 +52,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-operation",
@@ -88,8 +88,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-operation",
@@ -106,8 +106,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-operation",
@@ -124,8 +124,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-overlay",
@@ -142,8 +142,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-overlay",
@@ -160,8 +160,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-overlay",
@@ -178,8 +178,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the drawer is announced with its title; the field inside reads its label; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-announcements",
@@ -196,8 +196,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-announcements",
@@ -214,8 +214,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "sr-announcements",
@@ -232,8 +232,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-62990465e367a70a3e0934576da380c9f93797b330b249b9c7a289583a77b613"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "sourceHash": "sha256-e389f1bf1547ea380baedcdbcb6cdc9abc900a671007bb3320e5edb9f305e5c1"
     },
     {
       "check": "1.1.1",
