@@ -40,6 +40,7 @@
 // No animation; never animate a layout property (`pnpm run check:layout-animations`). Imports only sibling
 // modules, ships no human text. Design decisions: packages/view/DESIGN.md, `accordion.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
+import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
@@ -159,10 +160,18 @@ export class AccordionElement extends CompoundHostElement {
     return this.#type;
   }
 
+  public set type(next: 'multiple' | 'single') {
+    reflectAttribute(this, 'type', next);
+  }
+
   /** Whether the single open item can be closed to an all-closed state — mirrors the `collapsible`
    * boolean attribute. Ignored in `type="multiple"`. */
   public get collapsible(): boolean {
     return this.#collapsible;
+  }
+
+  public set collapsible(next: boolean) {
+    reflectAttribute(this, 'collapsible', next);
   }
 
   /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use
@@ -185,6 +194,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
+    this.upgradeProperties('type', 'collapsible');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
     this.#collapsible = this.hasAttribute('collapsible');
@@ -548,10 +558,18 @@ export class AccordionItemElement extends CompoundHostElement {
     return this.#valueSig();
   }
 
+  public set value(next: string) {
+    reflectAttribute(this, 'value', next);
+  }
+
   /** Whether this whole item (trigger + panel) is disabled. Combined with the trigger's own `disabled`
    * attribute by `AccordionTriggerElement`. */
   public get disabled(): boolean {
     return this.#disabledSig();
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
   }
 
   /** The `trigger` part's DOM `id`, the `panel`'s `aria-labelledby` target: the author's, else a
@@ -568,6 +586,7 @@ export class AccordionItemElement extends CompoundHostElement {
 
   public connectedCallback(): void {
     this.setAttribute('data-accordion-item', '');
+    this.upgradeProperties('value', 'disabled');
     this.#disabledSig.set(this.hasAttribute('disabled'));
     this.connectHost();
     // A part whose tag was defined before this item's joined without it; it re-resolves now.

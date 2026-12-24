@@ -51,6 +51,8 @@ import { checkResizableName } from './resizable-name-check.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
+import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
+import { reflectAttribute } from './reflect-attribute.js';
 import { upgradeProperties } from './upgrade-properties.js';
 
 /** The separator's orientation, written verbatim into `aria-orientation`. `'vertical'` is a vertical
@@ -119,8 +121,6 @@ export class ResizableElement extends HTMLElementBase {
   #initialised = false;
   /** `value` was assigned through the property before the first connect; it outranks the attribute. */
   #assigned = false;
-  /** Present only while connected with panes/handle still missing. */
-  #lateParts: MutationObserver | null = null;
   // This element extends `HTMLElementBase`, not `CompoundHostElement`, so it holds its own writer
   // rather than inheriting the `ariaDefaults` accessor. `AriaDefaults` attaches its
   // `ElementInternals` lazily, so constructing it here costs nothing until the first `set()`.
@@ -145,9 +145,17 @@ export class ResizableElement extends HTMLElementBase {
     return this.getAttribute('orientation') === 'horizontal' ? 'horizontal' : 'vertical';
   }
 
+  public set orientation(next: ResizableOrientation) {
+    reflectAttribute(this, 'orientation', next);
+  }
+
   /** Smallest primary-pane percentage the separator can reach. */
   public get min(): number {
     return numberAttribute(this.getAttribute('min'), DEFAULT_MIN);
+  }
+
+  public set min(next: number) {
+    reflectAttribute(this, 'min', next);
   }
 
   /** Largest primary-pane percentage the separator can reach. */
@@ -155,9 +163,17 @@ export class ResizableElement extends HTMLElementBase {
     return numberAttribute(this.getAttribute('max'), DEFAULT_MAX);
   }
 
+  public set max(next: number) {
+    reflectAttribute(this, 'max', next);
+  }
+
   /** Percentage points moved per arrow key or per step-control click. */
   public get step(): number {
     return numberAttribute(this.getAttribute('step'), DEFAULT_STEP);
+  }
+
+  public set step(next: number) {
+    reflectAttribute(this, 'step', next);
   }
 
   /** The primary pane's size, as a percentage of the host's content box along the split axis.
@@ -182,7 +198,9 @@ export class ResizableElement extends HTMLElementBase {
   public connectedCallback(): void {
     // A `value` written before the tag was defined is re-applied while still disconnected, so it
     // lands as a pre-connect assignment: silent, clamped below, and outranking the attribute.
-    if (!this.#initialised) upgradeProperties(this, ['value']);
+    if (!this.#initialised) {
+      upgradeProperties(this, ['orientation', 'min', 'max', 'step', 'value']);
+    }
     this.#connected = true;
     // `AriaDefaults` defers to an author-set `role` (ownership is tracked per attribute, on every
     // write, so a role set after connect also wins) and falls back to `internals.role`.
@@ -201,15 +219,12 @@ export class ResizableElement extends HTMLElementBase {
       // silently (no `change`).
       this.#value = this.#clamp(this.#value);
     }
-    // Parts that are not there yet are picked up by `#observeLateParts`.
-    if (!this.#wire()) this.#observeLateParts();
-    this.#sync();
+    this.#start();
   }
 
   public disconnectedCallback(): void {
     this.#connected = false;
-    this.#lateParts?.disconnect();
-    this.#lateParts = null;
+    stopWaitingForParts(this);
     this.#endDrag();
     this.#unwire();
   }
@@ -298,19 +313,10 @@ export class ResizableElement extends HTMLElementBase {
     for (const dispose of this.#scrollStops.splice(0)) dispose();
   }
 
-  /** The host connected before its panes/handle existed (the HTML parser runs `connectedCallback`
-   * at the start tag; Svelte/Solid insert the parent first). Watch the subtree until the parts
-   * arrive, wire once, and stop; the observer never outlives either event. */
-  #observeLateParts(): void {
-    this.#lateParts?.disconnect();
-    const observer = new MutationObserver(() => {
-      if (!this.#wire()) return;
-      observer.disconnect();
-      this.#lateParts = null;
-      this.#sync();
-    });
-    observer.observe(this, { childList: true, subtree: true });
-    this.#lateParts = observer;
+  /** Wire the parts, waiting for those that are not there yet, and show the state on what is. */
+  #start(): void {
+    if (!this.#wire()) whenPartsArrive(this, () => this.#start());
+    this.#sync();
   }
 
   /** Copy the host's name onto the handle, replacing an earlier copy. A name the consumer wrote on

@@ -43,6 +43,7 @@
 // - Imports only sibling `@statebloom/view` modules and ships no
 //     human text: the placeholder and item labels are the consumer's light-DOM content.
 import { AnchorController } from '../anchor-controller.js';
+import { reflectAttribute } from '../reflect-attribute.js';
 import { CompoundHostElement } from '../compound-host-element.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from '../context.js';
 import { defineElement, getTagPrefix } from '../define-element.js';
@@ -980,11 +981,16 @@ export class SelectItemElement extends SelectPartElement {
     return this.getAttribute('value') ?? '';
   }
 
+  public set value(next: string) {
+    reflectAttribute(this, 'value', next);
+  }
+
   #label(): string {
     return (this.textContent ?? '').trim();
   }
 
   protected override onContext(context: SelectContext): () => void {
+    this.upgradeProperties('value');
     this.ariaDefaults.set('role', 'option');
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
     this.#valueSig.set(this.value);

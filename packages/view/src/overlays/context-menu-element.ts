@@ -61,6 +61,7 @@
 //
 // Disabled items use `aria-disabled`, never `disabled`, enforced by `menu-tree.ts`.
 // No live region: moving focus into the menu is the announcement.
+import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement, type VirtualElement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
@@ -166,6 +167,7 @@ export class ContextMenuElement extends HTMLElementBase {
     this.trigger = this.querySelector<HTMLElement>('[data-context-menu-trigger]');
     this.content = this.querySelector<HTMLElement>('[data-context-menu-content]');
     if (!this.trigger || !this.content) {
+      whenPartsArrive(this, () => this.connectedCallback());
       return;
     }
     const placement = this.getAttribute('placement');
@@ -218,6 +220,7 @@ export class ContextMenuElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
+    stopWaitingForParts(this);
     this.trigger?.removeEventListener('contextmenu', this.onContextMenu);
     this.trigger?.removeEventListener('keydown', this.onTriggerKeydown);
     this.trigger?.removeEventListener('click', this.onTriggerClick);

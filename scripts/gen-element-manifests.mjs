@@ -351,14 +351,7 @@ function membersOf(ts, chain) {
         entry.getter = true;
         entry.setter = !hasModifier(ts, member, ts.SyntaxKind.ReadonlyKeyword);
         if (member.type) entry.type = squash(member.type.getText());
-        // `initialProperty(this, 'align', 'center')` names the default last.
-        const { initializer } = member;
-        const initial = stringLiteralValue(
-          ts,
-          initializer && ts.isCallExpression(initializer)
-            ? initializer.arguments.at(-1)
-            : initializer
-        );
+        const initial = stringLiteralValue(ts, member.initializer);
         if (initial !== undefined) entry.default = initial;
       }
       if (doc.summary !== '' && entry.description === undefined) entry.description = doc.summary;

@@ -41,6 +41,7 @@
 // Imports only sibling `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
+import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
@@ -433,7 +434,12 @@ export class RadioElement extends CompoundHostElement {
     return this.getAttribute('value') ?? '';
   }
 
+  public set value(next: string) {
+    reflectAttribute(this, 'value', next);
+  }
+
   public connectedCallback(): void {
+    this.upgradeProperties('value');
     this.connectHost();
   }
 

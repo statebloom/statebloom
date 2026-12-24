@@ -40,19 +40,3 @@ export function upgradeProperties(host: HTMLElement, names: readonly string[]): 
     }
   }
 }
-
-/**
- * The initial value of the plain field `name`: what `host` was given before the upgrade, else
- * `fallback`. A class field is defined on the instance by the constructor, which would replace the
- * early value, so a public field with a default takes its initializer from here.
- */
-export function initialProperty<Value>(
-  host: HTMLElement,
-  name: string,
-  fallback: NoInfer<Value>
-): Value {
-  // The same unvalidated boundary as `takeOwnProperty`.
-  return Object.hasOwn(host, name)
-    ? ((host as unknown as Record<string, unknown>)[name] as Value)
-    : fallback;
-}

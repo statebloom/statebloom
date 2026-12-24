@@ -848,6 +848,49 @@ because the key up would go to another element.
 `aria-multiselectable` stays on a list without `keymap` whether or not it has `onSelectionChange`, for
 compatibility: `selectedRanks` makes such a selection readable. `keymap` opts into the stricter rule.
 
+## virtual-list-element.ts
+
+The element is one `configuration` because the alternative, an `apply()` method beside it, would give a
+host two ways to say what the rows are. What a host has after a change is
+its new rows, so the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
+are a `patch`, which slides nothing and touches only the edited rows. Everything else is a `reset`, which
+already moves the cursor, selection, editor and focus by id. `insert` and `remove` deltas would add only
+the slide animation, and finding them needs a diff of the whole result on every render.
+
+`rowId` is required here, although it is optional in `createVirtualList`: without ids every new array
+would drop the selection, and a host that renders often would lose it at once.
+
+The list keeps one options object for its life. Its functions read the current configuration, and the
+rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A framework that builds the
+configuration in its render function hands over new closures every time; with this, only a new `columns`
+array renders cells again.
+
+What the list reads once (`rowHeight`, the columns and their headers, the keymap) is compared as a string,
+and a difference creates the list again from `snapshot()` through the `restore` option. The old rows are
+applied first, so the ordinary `reset` rules carry the state to the new ones.
+
+`selection` and `sort` are compared with the previous configuration and never with the grid. A host whose
+state lags behind the user by a render would otherwise undo the user's action, and an event would be
+needed for every correction.
+
+The tag and the grid are two nodes. The live region has to sit beside the grid, since a `role="grid"` may
+own only rows, and it has to leave the document with the element.
+
+An element that is moved disconnects and connects in one task, so it is destroyed only when a microtask
+later it is still out. A scroll position does not survive leaving the document in any engine, so the
+element remembers it and sets it again.
+
+## reflect-attribute.ts, late-parts.ts
+
+Both answer how frameworks put an element together. React, Preact and Vue write `value="a"` as a property when
+the element has one of that name; a getter without a setter made React throw while rendering
+`<sb-radio value="a">` and Vue warn and drop it. A property that mirrors an attribute therefore always
+has a setter, which writes the attribute. Svelte looks for accessors on the prototype and writes a plain
+field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip` are accessors.
+
+Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
+popup and finds neither waits for the next change to its children, once, and looks again.
+
 ## forms/field-array.ts
 
 `fieldArray()` covers the add/remove repeated field groups pattern, such as a task form's list of checkpoints or a project form's list of collaborators. It does not own the array's data. That data stays where the draft-to-commit model of `FormAssociatedElement` puts per-field data: in the concrete form's `Draft`. The primitive holds no array of its own to mutate, so a form wires `onAdd` and `onRemove` straight to its own protected `updateDraft`.
