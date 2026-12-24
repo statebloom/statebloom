@@ -54,7 +54,7 @@ import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal } from '../open-modals.js';
-import { firstTabbable, nextTabStop, tabOrder } from './tabbable.js';
+import { CANDIDATES, firstTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import {
   registerMountedOverlay,
   resolveDefaultOverlayMessages,
@@ -526,16 +526,23 @@ export class OverlayElement extends HTMLElementBase {
   /**
    * `showModal()` that puts focus on the initial target itself. Left alone it focuses the close button,
    * and a second move from there to a field that holds a value cuts off VoiceOver's announcement of the
-   * dialog (#453).
+   * dialog (#453). Of the elements marked `autofocus` it takes the first that can have focus, which
+   * nothing can tell before the dialog has a layout. Opening it for a moment to find out makes
+   * VoiceOver miss the dialog as well.
    */
   private showWithFocus(dialog: HTMLDialogElement): void {
-    dialog.setAttribute('open', '');
-    const [target] = this.focusTargets(dialog);
-    dialog.removeAttribute('open');
-    const marked = target?.hasAttribute('autofocus') === false ? target : undefined;
-    marked?.setAttribute('autofocus', '');
+    const { initialFocus } = this.config ?? {};
+    const candidates = dialog.querySelectorAll<HTMLElement>(
+      `[data-overlay-content] :is(${CANDIDATES})`
+    );
+    const added = initialFocus
+      ? [initialFocus].filter((target) => !target.autofocus)
+      : dialog.querySelector('[autofocus]')
+        ? []
+        : [...candidates].filter((target) => target.tabIndex >= 0);
+    for (const target of added) target.autofocus = true;
     dialog.showModal();
-    marked?.removeAttribute('autofocus');
+    for (const target of added) target.autofocus = false;
   }
 
   private openDialog(): void {

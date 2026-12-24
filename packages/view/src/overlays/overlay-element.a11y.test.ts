@@ -74,9 +74,11 @@ describe('OverlayElement a11y', () => {
     'moves focus into the dialog once, to the %s (#453)',
     (kind) => {
       const content = document.createElement('div');
+      const hidden = document.createElement('input');
+      hidden.hidden = true;
       const first = document.createElement('input');
       const second = document.createElement('input');
-      content.append(first, second);
+      content.append(hidden, first, second);
       if (kind === 'autofocus') second.autofocus = true;
       const target = kind === 'first Tab stop' ? first : second;
       const focused: EventTarget[] = [];
@@ -85,7 +87,9 @@ describe('OverlayElement a11y', () => {
       mount({ content, ...(kind === 'initialFocus' ? { initialFocus: second } : {}) });
       document.removeEventListener('focusin', record);
       expect(focused).toEqual([target]);
-      expect(target.hasAttribute('autofocus')).toBe(kind === 'autofocus');
+      expect([...content.querySelectorAll('[autofocus]')]).toEqual(
+        kind === 'autofocus' ? [second] : []
+      );
     }
   );
 
