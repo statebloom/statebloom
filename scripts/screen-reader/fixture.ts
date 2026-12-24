@@ -164,6 +164,44 @@ const CASES: Record<string, () => TemplateResult> = {
   },
 };
 
+/**
+ * A listbox written straight from the WAI-ARIA pattern, with none of the package's code. When a reader
+ * leaves a state out here too, the omission is the reader's and says nothing about `sb-select`.
+ */
+const reference = (): TemplateResult => {
+  const move = (event: KeyboardEvent): void => {
+    const list = event.currentTarget as HTMLElement;
+    const options = [...list.querySelectorAll<HTMLElement>('[role=option]')];
+    const at = options.findIndex(({ id }) => id === list.getAttribute('aria-activedescendant'));
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      const next = options[Math.min(Math.max(at + step, 0), options.length - 1)];
+      if (next) list.setAttribute('aria-activedescendant', next.id);
+    } else if (event.key === ' ') {
+      event.preventDefault();
+      const option = options[at];
+      option?.setAttribute('aria-selected', String(option.ariaSelected !== 'true'));
+    }
+  };
+  return html`<div
+    role="listbox"
+    tabindex="0"
+    aria-label="Reference topics"
+    aria-multiselectable="true"
+    aria-activedescendant="reference-0"
+    @keydown=${move}
+  >
+    ${['Billing', 'Security', 'Releases'].map(
+      (label, index) =>
+        html`<div role="option" id=${`reference-${index}`} aria-selected=${String(index === 1)}>
+          ${label}
+        </div>`
+    )}
+  </div>`;
+};
+CASES['reference-listbox'] = reference;
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];

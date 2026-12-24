@@ -44,6 +44,8 @@ export const say = {
   required: both(/\brequired\b/),
   row: both(/\brow\b/),
   selected: both(chosen),
+  // NVDA leaves out that an option is selected and says only when one is not.
+  selectedOption: { nvda: /^(?!.*\bnot selected\b)/, voiceover: chosen },
   separator: both(/\b(?:separator|splitter)\b/),
   slider: both(/\bslider\b/),
   sortedAscending: both(/\b(?:sorted )?ascending\b/),

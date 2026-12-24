@@ -105,7 +105,7 @@ end repeat`;
 function parkPointer(id) {
   if (id === 'voiceover') {
     const move =
-      "ObjC.import('CoreGraphics'); $.CGWarpMouseCursorPosition($.CGPointMake(500, 3)); $.CGAssociateMouseAndMouseCursorPosition(true);";
+      "ObjC['import']('CoreGraphics'); $.CGWarpMouseCursorPosition($.CGPointMake(500, 3)); $.CGAssociateMouseAndMouseCursorPosition(true);";
     execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', move], { stdio: 'ignore' });
     return;
   }
@@ -229,7 +229,7 @@ export async function startReader(browser, server, firstUrl) {
       },
       os:
         id === 'nvda'
-          ? `Windows Server (${release()})`
+          ? `Windows Server (build ${release()})`
           : `macOS ${execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim()}`,
       tool: {
         name: id === 'nvda' ? 'NVDA' : 'VoiceOver',

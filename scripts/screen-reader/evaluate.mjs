@@ -120,7 +120,7 @@ const actionKeys = (actions) =>
 export function evaluateSection(transcript) {
   const { reader, section, steps } = transcript;
   const scenario = (SCENARIOS[section] ?? []).filter(
-    ({ only }) => only === undefined || only === reader
+    ({ comparison, only }) => comparison !== true && (only === undefined || only === reader)
   );
   return Object.keys(CHECKS).map((check) => {
     const expected = scenario.filter((step) => step.check === check);

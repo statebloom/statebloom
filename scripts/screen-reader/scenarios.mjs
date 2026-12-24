@@ -410,13 +410,9 @@ export const SCENARIOS = {
       [focus('button|Send message'), press('Enter', LIVE)],
       { hear: ['Enter your name'] }
     ),
-    operation(
-      'an invalid field reads its label, state and error',
-      [focus('[role=checkbox]|Email')],
-      {
-        hear: ['Email', say.invalid, 'Enter an email address'],
-      }
-    ),
+    operation('an invalid field reads its label, state and error', [focus('input|Email')], {
+      hear: ['Email', say.invalid, 'Enter an email address'],
+    }),
     operation('each other invalid field reads its own error', [focus('textarea|Message')], {
       hear: ['Message', say.invalid, 'Write at least 10 characters'],
     }),
@@ -828,7 +824,7 @@ export const SCENARIOS = {
     }),
     overlay('Enter opens the list on the selected option', [press('Enter')], {
       dom: `document.activeElement.getAttribute('aria-expanded') === 'true'`,
-      hear: ['France', say.selected],
+      hear: ['France', say.selectedOption],
     }),
     overlay('Arrow Down reads the next option', [press('ArrowDown')], { hear: ['Italy'] }),
     overlay('typing moves to the option that starts with the letters', [press('p')], {
@@ -851,6 +847,17 @@ export const SCENARIOS = {
     reading('a disabled select is read as unavailable', [read()], {
       lines: [['Plan', say.combobox, say.disabled]],
     }),
+    // No expectation: it shows how the reader treats a listbox that is not ours, for comparison.
+    overlay(
+      'for comparison, a listbox written straight from the ARIA pattern',
+      [
+        focus('[role=listbox]|Reference topics'),
+        press('ArrowDown'),
+        press('ArrowDown'),
+        press('Space'),
+      ],
+      { comparison: true, page: '/fixture.html?case=reference-listbox' }
+    ),
   ],
   skeleton: [
     reading('placeholders are silent between the headings', [read()], {
