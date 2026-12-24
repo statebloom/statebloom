@@ -29,7 +29,12 @@ it('ties the error to the required checkbox and announces it', () => {
 
   const failed = named('I accept the terms');
   expect(failed?.getAttribute('aria-invalid')).toBe('true');
-  const error = document.getElementById(failed?.getAttribute('aria-describedby') ?? '');
-  expect(error?.textContent).toContain('Accept the terms to continue.');
-  expect(error?.getAttribute('role')).toBe('alert');
+  const description = document.getElementById(failed?.getAttribute('aria-describedby') ?? '');
+  expect(description?.textContent).toContain('Accept the terms to continue.');
+  // VoiceOver leaves out a description that is an alert, so the visible alert is a second element.
+  expect(description?.closest('[role="alert"]')).toBeNull();
+  const alerts = [...document.querySelectorAll('[role="alert"]')].map((alert) =>
+    alert.textContent?.trim()
+  );
+  expect(alerts).toEqual(['Accept the terms to continue.']);
 });
