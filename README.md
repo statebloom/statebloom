@@ -2,7 +2,7 @@
 
 <!-- generated:definition -->
 
-StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.
+StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.
 
 <!-- /generated:definition -->
 

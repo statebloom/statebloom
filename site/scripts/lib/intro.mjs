@@ -1,8 +1,11 @@
 // intro.mjs: what StateBloom's entry docs say first, stated once.
 //
-// `DEFINITION` is the one sentence that says what StateBloom is. Five places print it:
-//   - rendered from this module: the docs home page (src/pages/index.astro, as its title and its
-//     opening paragraph) and the Getting Started opener (src/pages/getting-started.astro);
+// `DEFINITION` is the text that says what StateBloom is: what it helps you build, then the
+// ready-made components. `HOME_TITLE` is its first sentence without the full stop, short enough
+// for the home page's `<title>`. Five places print `DEFINITION`:
+//   - rendered from this module: the docs home page (src/pages/index.astro, as its opening
+//     paragraph, with `HOME_TITLE` as its title) and the Getting Started opener
+//     (src/pages/getting-started.astro);
 //   - stamped into a `<!-- generated:definition -->` region by scripts/gen-statebloom-intro.mjs:
 //     the repository README.md, site/public/llms.txt and packages/view/README.md.
 // `node scripts/check-statebloom-generated.mjs` fails when a stamped copy differs or one of the
@@ -17,8 +20,9 @@
 //     packages/view/src/__fixtures__/), and the counter's own line as the correction.
 import { exampleFromText } from './doc-examples.mjs';
 
-export const DEFINITION =
-  'StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.';
+export const HOME_TITLE = 'StateBloom helps you build interfaces using web standards';
+
+export const DEFINITION = `${HOME_TITLE}. Ready-made components can be used alone or inside React, Vue, and other frameworks.`;
 
 /** Repository-relative sources the intro reads. */
 export const COUNTER_SOURCE = 'examples/devtools-demo/src/hello-counter.ts';

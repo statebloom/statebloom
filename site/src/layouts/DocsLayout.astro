@@ -93,8 +93,9 @@
 // empty one, fails the build with an error naming the page, so no page falls back to a shared
 // sentence. A generated Markdown page gets it from its frontmatter (MarkdownDocsLayout.astro).
 //
-// Title. A page's `<title>` is "<title> · StateBloom docs". The home page's title is the
-// definition of StateBloom, which src/pages/index.astro passes as `title`, and stands alone.
+// Title. A page's `<title>` is "<title> · StateBloom docs". The home page's title is the first
+// sentence of the definition of StateBloom (`HOME_TITLE`, which src/pages/index.astro passes as
+// `title`), and stands alone.
 //
 // Search. The header holds the search box (src/components/Search.astro). Its index is built by
 // `pagefind --site dist` after `astro build`; only the content of `<main data-pagefind-body>` is

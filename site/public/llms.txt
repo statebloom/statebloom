@@ -1,6 +1,6 @@
 # StateBloom
 
-> <!-- generated:definition -->StateBloom is a frontend runtime and component library built on standard custom elements and signals, with a local-first data store.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
+> <!-- generated:definition -->StateBloom helps you build interfaces using web standards. Ready-made components can be used alone or inside React, Vue, and other frameworks.<!-- /generated:definition --> Components are written in TypeScript and rendered with `lit-html` templates. No virtual DOM, JSX, compiler step or SSR. Status: pre-release; every package is a private `0.1.0` and nothing is on npm yet. This file curates the pages worth reading before adopting or evaluating it; it does not list every page on the site.
 
 Every page linked below describes the real, shipped API and design system; none of it is
 aspirational. The "Install" section of Getting Started says what works from a source checkout
@@ -59,7 +59,7 @@ today.
 
 ## Optional
 
-- [Components](https://docs.statebloom.dev/components/): the installable `@statebloom/ui` primitives, one page each with a live demo in eight themes.
+- [Components](https://docs.statebloom.dev/components/): the ready-made components of `@statebloom/ui` and `@statebloom/view`, one page each with a live demo in eight themes.
 - [Theming & Tokens](https://docs.statebloom.dev/theming/): human framing around the token reference above (the theme switcher as a live demo).
 - [Overriding & Extending Styles](https://docs.statebloom.dev/overrides/): human framing around the override contract above.
 - [llms-full.txt](https://docs.statebloom.dev/llms-full.txt): the text of every page listed above in one file, written by the site build, for readers who would rather read once than follow each link.
