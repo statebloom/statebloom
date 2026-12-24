@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from './evaluate.mjs';
 import { startReader } from './readers.mjs';
-import { openings, SCENARIOS } from './scenarios.mjs';
+import { SCENARIOS } from './scenarios.mjs';
 import { startPageServer } from './server.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -32,13 +32,11 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 async function act(action, { page, reader }) {
   const [kind, ...args] = action;
   const from = reader.log.phrases.length;
-  const started = Date.now();
   const settle = (wait) =>
     reader.log.settled(from, { ...reader.timing, ...(wait && { atLeast: wait, first: wait }) });
   const observe = async (options) => ({
     action,
     heard: await settle(options?.wait),
-    times: reader.log.phrases.slice(from).map(({ at }) => at - started),
     active: await page.evaluate('return window.__sr.active()'),
     ...(await page.evaluate('return window.__sr.received()')),
   });
@@ -172,9 +170,7 @@ async function main() {
   );
   const known = Object.keys(SCENARIOS);
   let sections = values.section === undefined ? known : values.section.split(',');
-  for (const id of sections)
-    if (/^(?:open|page)\./.test(id)) SCENARIOS[id] = id.split('+').flatMap(openings);
-  const unknown = sections.filter((id) => !(id in SCENARIOS));
+  const unknown = sections.filter((id) => !known.includes(id));
   const shard = /^(\d+)\/(\d+)$/.exec(values.shard ?? '1/1');
   if (
     !['chrome', 'firefox', 'safari'].includes(values.browser) ||
@@ -219,10 +215,7 @@ async function main() {
         steps,
       };
       await writeFile(
-        join(
-          out,
-          `${reader.id}-${values.browser}-${section.includes('+') ? `batch-${sections.indexOf(section)}` : section}.json`
-        ),
+        join(out, `${reader.id}-${values.browser}-${section}.json`),
         `${JSON.stringify(transcript, null, 1)}\n`
       );
       undriven += steps.filter((step) => step.error !== undefined).length;

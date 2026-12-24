@@ -1362,26 +1362,3 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
-
-/**
- * Five openings (#461) of `open.<body>.<page>.<steps>`, a variant of the fixture's `open` case, or of
- * `page.<section>.<button>`, an overlay of the gallery.
- */
-export const openings = (id) => {
-  const [kind, section, button] = id.split('.');
-  const fixture = kind === 'open';
-  return Array.from({ length: 5 }, (_, time) =>
-    overlay(
-      `${id} (${time + 1})`,
-      [focus(`button|${fixture ? 'Variant form' : button}`), press('Enter', { wait: 3500 })],
-      {
-        comparison: true,
-        fresh: true,
-        only: 'voiceover',
-        page: fixture
-          ? `/fixture.html?case=open&v=${id.slice('open.'.length)}`
-          : `/index.html?theme=light&section=${section}`,
-      }
-    )
-  );
-};

@@ -2,26 +2,15 @@
 // `/fixture.html?case=<name>`. Built beside the gallery by build-fixture.mjs.
 import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
-import { alertDialog, dialog } from '@statebloom/ui/dialog';
-import { drawer } from '@statebloom/ui/drawer';
+import { dialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/emptyState';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
-import { defineInput } from '@statebloom/ui/input';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { mountAnnouncer } from '@statebloom/view/announcer';
-import {
-  defineCommand,
-  defineContextMenu,
-  defineToaster,
-  OverlayElement,
-  toast,
-} from '@statebloom/view/overlays';
+import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
-import { addOpenModal } from '../../packages/view/dist/open-modals.js';
-import { firstTabbable } from '../../packages/view/dist/overlays/tabbable.js';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>
@@ -427,140 +416,6 @@ CASES['reference-grid'] = () => {
         </div>`
     )}
   </div>`;
-};
-
-/**
- * `?case=open&v=<body>.<page>.<steps>`: the overlay opened by a list of steps, to find the one that
- * makes VoiceOver miss it (#461). `shipped` as the steps leaves the element as it is.
- */
-CASES['open'] = () => {
-  const [body = '', page = '', order = 'shipped'] = (
-    new URLSearchParams(location.search).get('v') ?? ''
-  ).split('.');
-  interface Internals extends HTMLElement {
-    config: { initialFocus?: HTMLElement } | null;
-    holdsScrollLock: boolean;
-    openModal: HTMLDialogElement | null;
-    previousFocus: Element | null;
-    watchHeader(dialog: HTMLDialogElement, header: Element, region: Element): void;
-  }
-  const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
-  const run = (host: Internals, steps: string[]): void => {
-    const element = host.querySelector('dialog')!;
-    const region = element.querySelector<HTMLElement>('[data-overlay-content]')!;
-    const marked =
-      host.config?.initialFocus ??
-      region.querySelector<HTMLElement>('input, button, [tabindex="0"]');
-    const target = (): HTMLElement =>
-      host.config?.initialFocus ??
-      firstTabbable(region) ??
-      element.querySelector<HTMLElement>('[data-overlay-close]')!;
-    const STEPS: Record<string, () => Promise<void> | void> = {
-      af: () => marked?.setAttribute('autofocus', ''),
-      afd: () => element.setAttribute('autofocus', ''),
-      blur: () => (document.activeElement as HTMLElement).blur(),
-      end: () => {
-        const input = target() as HTMLInputElement;
-        input.setSelectionRange(input.value.length, input.value.length);
-      },
-      close: () => element.close(),
-      disp: () => {
-        element.style.display = 'flex';
-      },
-      foc: () => target().focus(),
-      hdr: () => host.watchHeader(element, element.querySelector('header')!, region),
-      layout: () => void element.offsetHeight,
-      lock: () => {
-        document.documentElement.style.overflow = 'hidden';
-      },
-      mod: () => {
-        host.openModal = element;
-        addOpenModal(element);
-      },
-      raf: () => new Promise((done) => requestAnimationFrame(() => done())),
-      dlg: () => element.focus(),
-      reg: () => region.focus(),
-      ro: () => new ResizeObserver(() => {}).observe(element),
-      show: () => element.showModal(),
-      style: () => void getComputedStyle(element).color,
-      t0: () => wait(0),
-      t100: () => wait(100),
-      t1500: () => wait(1500),
-      t300: () => wait(300),
-      undisp: () => void element.style.removeProperty('display'),
-      unaf: () => {
-        marked?.removeAttribute('autofocus');
-        element.removeAttribute('autofocus');
-      },
-    };
-    const next = (at: number): void => {
-      for (let index = at; index < steps.length; index += 1) {
-        const pending = STEPS[steps[index]!]!();
-        if (pending) {
-          void pending.then(() => next(index + 1));
-          return;
-        }
-      }
-    };
-    next(0);
-  };
-  if (order !== 'shipped') {
-    (OverlayElement.prototype as unknown as { openDialog(): void }).openDialog = function (
-      this: Internals
-    ): void {
-      if (this.querySelector('dialog')?.open !== false) return;
-      this.previousFocus = document.activeElement;
-      run(this, order.split('-'));
-    };
-  }
-  if (page === 'ann') mountAnnouncer();
-  defineCommand();
-  defineInput();
-  const field = (value: string): TemplateResult =>
-    html`<sb-input .configuration=${{ label: 'Variant name', value }}></sb-input>`;
-  const open = (): void => {
-    const title = 'Variant title';
-    const onClose = (): void => handle.destroy();
-    const actions = [{ label: 'Cancel', onSelect: onClose }];
-    const handle =
-      body === 'alert'
-        ? alertDialog({ actions, description: 'Variant message.', onClose, title })
-        : body.startsWith('drawer')
-          ? drawer({
-              actions,
-              body: field(body === 'drawerfilled' ? 'Quarterly report' : ''),
-              onClose,
-              placement: 'inline-end',
-              title,
-            })
-          : dialog({
-              actions,
-              body:
-                body === 'command'
-                  ? html`<sb-command
-                      .configuration=${{
-                        items: ['Open', 'Invite', 'Settings'].map((label) => ({
-                          id: label,
-                          label,
-                          run: () => {},
-                        })),
-                        label: 'Variant name',
-                      }}
-                    ></sb-command>`
-                  : body === 'attr'
-                    ? html`<label>Variant name <input value="Quarterly report" /></label>`
-                    : body === 'area'
-                      ? html`<label
-                          >Variant name <textarea .value=${'Quarterly report'}></textarea>
-                        </label>`
-                      : body === 'prop'
-                        ? html`<label>Variant name <input .value=${'Quarterly report'} /></label>`
-                        : field(body === 'filled' ? 'Quarterly report' : ''),
-              onClose,
-              title,
-            });
-  };
-  return html`<button type="button" @click=${open}>Variant form</button>`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
