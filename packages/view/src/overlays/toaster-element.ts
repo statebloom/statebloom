@@ -53,8 +53,8 @@
 // {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
 // caller-invoked {@link defineToaster} helper, not a module-load side-effect.
 import { html, nothing } from 'lit-html';
-import { repeat } from 'lit-html/directives/repeat.js';
 import { render } from '../render.js';
+import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';

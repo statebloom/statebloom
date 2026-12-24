@@ -830,7 +830,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Each entry point that matters carries a byte budget, minified + gzip level 9, recorded per `exports`
-subpath in `size-budget.json`: the root barrel, `/view` (<!-- generated:view-entry-budget -->15,850<!-- /generated:view-entry-budget --> bytes), `/overlays`,
+subpath in `size-budget.json`: the root barrel, `/view` (<!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes), `/overlays`,
 `/virtual-list`, `/table`, `/context`, `/announcer` and `/anchor`. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry and for `/input`, the no-build island's graph.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the

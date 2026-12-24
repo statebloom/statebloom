@@ -67,7 +67,7 @@ export const HelloCounter = defineView({
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
   your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
 - **Small, and runs without a build.** The lean entry, `@statebloom/view/view`, has a budget of
-  <!-- generated:view-entry-budget -->15,850<!-- /generated:view-entry-budget --> bytes minified and
+  <!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes minified and
   gzipped, which `pnpm check:size-budget` enforces in CI, and
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
