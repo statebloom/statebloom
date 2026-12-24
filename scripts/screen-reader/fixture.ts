@@ -8,7 +8,7 @@ import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@state
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import { defineContextMenu, defineToaster, OverlayElement, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
 
@@ -416,6 +416,37 @@ CASES['reference-grid'] = () => {
         </div>`
     )}
   </div>`;
+};
+
+/** Temporary (#464): a dialog on a filled field as it opened before #461, as it opens now, and in plain HTML. */
+CASES['opening'] = () => {
+  const old = new URLSearchParams(location.search).get('v') === 'old';
+  if (old) {
+    Object.assign(OverlayElement.prototype, {
+      focusOnceLaidOut: (_dialog: HTMLDialogElement, target: HTMLElement) => target.focus(),
+    });
+  }
+  const open = (): void => {
+    const handle = dialog({
+      actions: [{ label: 'Cancel', onSelect: () => handle.destroy() }],
+      body: html`<label>Project name <input .value=${'Quarterly report'} /></label>`,
+      onClose: () => handle.destroy(),
+      title: 'Rename project',
+    });
+  };
+  const plain = (): void => {
+    const element = document.createElement('dialog');
+    element.setAttribute('aria-labelledby', 'plain-title');
+    element.innerHTML =
+      '<h2 id="plain-title">Plain project</h2><button type="button">Close</button><label>Project name <input></label>';
+    document.body.append(element);
+    const field = element.querySelector('input')!;
+    field.value = 'Quarterly report';
+    element.showModal();
+    field.focus();
+  };
+  return html`<button type="button" @click=${open}>Form</button>
+    <button type="button" @click=${plain}>Native form</button>`;
 };
 
 /** Temporary (#464): two messages, or two focus moves, a known time apart. */

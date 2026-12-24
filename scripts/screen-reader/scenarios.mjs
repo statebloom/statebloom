@@ -1380,3 +1380,15 @@ SCENARIOS.timing = [1, 2, 3].flatMap((time) =>
     })
   )
 );
+
+/** Temporary (#464): five openings of each dialog on a filled field. */
+SCENARIOS.opening = ['old|Form', 'new|Form', 'new|Native form'].flatMap((id) =>
+  [1, 2, 3, 4, 5].map((time) => {
+    const [version, name] = id.split('|');
+    return operation(`${id} (${time})`, [focus(`button|${name}`), press('Enter', { wait: 3500 })], {
+      comparison: true,
+      fresh: true,
+      page: `/fixture.html?case=opening&v=${version}`,
+    });
+  })
+);

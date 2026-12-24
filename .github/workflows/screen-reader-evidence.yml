@@ -99,8 +99,7 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then
             system_profiler SPAudioDataType > transcripts/audio.txt 2>&1 || true
             defaults read com.apple.VoiceOver4/default > transcripts/vo-prefs.txt 2>&1 || true
-            sudo log config --mode "level:debug" || true
-            (log stream --style ndjson --level debug --predicate 'process == "VoiceOver" OR process CONTAINS[c] "speech" OR process CONTAINS[c] "synth" OR subsystem CONTAINS[c] "speech" OR subsystem CONTAINS[c] "voiceover" OR subsystem CONTAINS[c] "TTS"' > transcripts/system.log 2>&1 &)
+            (log stream --style ndjson --level debug --predicate 'process == "VoiceOver" AND subsystem == "com.apple.Accessibility" AND category IN {"CoreSynthesizer", "TTSSpeechQueue", "AXTTSCommon", "ScreenReaderOutput"}' > transcripts/system.log 2>&1 &)
           else
             powershell -NoProfile -Command 'Get-CimInstance Win32_SoundDevice | Format-List; Get-Service Audiosrv' > transcripts/audio.txt 2>&1 || true
           fi
