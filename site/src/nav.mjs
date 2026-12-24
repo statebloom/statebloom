@@ -14,7 +14,9 @@
 // exception: those pages are not listed one by one; the sidebar marks "API Reference" as the
 // current section for every route under `SECTIONS` below. The component pages
 // (src/pages/components/<id>.md, from `npm run gen:components`) are listed, through the generated
-// entries, so the build fails when one is missing or left over.
+// entries, so the build fails when one is missing or left over. The conformance pages
+// (src/pages/conformance/<id>.md, from `npm run gen:conformance`) are not: their index is, and each
+// component page links to its own.
 
 import { componentNavGroups, loadComponentSections } from '../scripts/lib/component-pages.mjs';
 
@@ -59,6 +61,7 @@ export const NAV = [
         title: 'Accessible Components',
         children: [
           { href: '/accessibility-testing/', title: 'Testing accessibility' },
+          { href: '/conformance/', title: 'Conformance of the components' },
           { href: '/announcements/', title: 'Announcements, toasts and focus' },
         ],
       },
@@ -111,4 +114,7 @@ export const NAV = [
  * `prefix` shows the sidebar with the page at `section` marked as the current section.
  * @type {Array<{ prefix: string, section: string }>}
  */
-export const SECTIONS = [{ prefix: '/api/', section: '/api-reference/' }];
+export const SECTIONS = [
+  { prefix: '/api/', section: '/api-reference/' },
+  { prefix: '/conformance/', section: '/conformance/' },
+];

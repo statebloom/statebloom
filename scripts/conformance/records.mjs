@@ -62,7 +62,7 @@ const isDate = (value) =>
   !Number.isNaN(Date.parse(value)) &&
   new Date(value).toISOString().startsWith(value);
 
-const isScreenReaderCheck = (check) => Object.hasOwn(CHECKS, check);
+export const isScreenReaderCheck = (check) => Object.hasOwn(CHECKS, check);
 const isKnownCheck = (check) =>
   isScreenReaderCheck(check) || Object.hasOwn(REVIEW_CRITERIA, check) || check === GALLERY_CHECK;
 

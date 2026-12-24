@@ -16,6 +16,7 @@ npm run sync:gallery       # copy examples/gallery/dist/ to public/gallery/ (fai
 npm run gen:api            # src/pages/api/** (the API reference) and src/pages/tutorial.md; see CONTRIBUTING.md, "The API reference"
 npm run gen:designer-docs  # src/pages/tokens.md and src/pages/override-contract.md
 npm run gen:components     # src/pages/components/<id>.md, one page per gallery section
+npm run gen:conformance    # src/pages/conformance/, an index and one page per section, from packages/ui/conformance/
 npx astro build            # -> dist/
 npx pagefind --site dist   # the search index -> dist/pagefind/ (after astro build; `npm run build` runs both)
 npm run gen:md-mirrors     # -> a dist/<slug>.md sibling for every page (needs dist/ to exist)
@@ -41,8 +42,9 @@ Components, Reference). It is the one place a page is listed:
 - The component pages are listed too, but not by hand: `scripts/lib/component-pages.mjs` builds the
   "Components" groups of the sidebar from the gallery's sections and `src/nav.mjs` imports them, so
   a new gallery section adds its page and its sidebar entry together.
-- The generated API pages are not listed one by one. For a route under `SECTIONS` in `src/nav.mjs`
-  the sidebar marks the "API Reference" entry as the current section.
+- The generated API pages are not listed one by one, and neither are the conformance pages of the
+  single components. For a route under `SECTIONS` in `src/nav.mjs` the sidebar marks the "API
+  Reference" or the "Conformance of the components" entry as the current section.
 - "On this page" is generated from a page's `h2` and `h3` headings when it has three or more `h2`
   (`scripts/lib/page-contents.mjs`, called from `src/layouts/DocsLayout.astro`); a page writes no
   list of its own.
@@ -113,7 +115,8 @@ the new place.
 
 The hand-written pages of the Start, Concepts and Guides groups may hold at most 1,500 words of prose
 (the text of `<main>` without code blocks): the layout marks them with `data-word-limit` and the same
-check fails a longer one. A topic that does not fit gets a page of its own.
+check fails a longer one. A topic that does not fit gets a page of its own. The conformance pages have
+the same limit.
 
 ## Markdown copies
 
@@ -195,3 +198,12 @@ when a gallery section or a manifest element has no entry, when an entry names a
 section that does not exist, or when a listed export is missing or has no doc comment.
 `scripts/component-pages.test.mjs` checks the same rule in `pnpm run test:guards`. To add a
 component page, add the section module and one `COMPONENT_MAP` entry.
+
+## Conformance pages
+
+`npm run gen:conformance` (`scripts/gen-conformance-pages.mjs`) writes `src/pages/conformance/`
+(gitignored) from the records in `packages/ui/conformance/`: the index at `/conformance/`, and
+`/conformance/<id>/` for each gallery section, which its component page links to. The text is in
+`scripts/lib/conformance-pages.mjs`. What a page says was done, by whom and when is computed from the
+entries, so a new entry, a person's included, appears without a change to the site. The
+`check:accessibility-claims` guard holds the wording of the whole site to the same records.
