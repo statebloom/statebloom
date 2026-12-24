@@ -1398,8 +1398,9 @@ export const VARIANTS = {
   'variant-leave': ['sync', 'before', 'after', 'after,frame'].flatMap((v) =>
     variant(operation, 'leave', v, [focus('button|Variant archive'), press('Escape', LIVE)])
   ),
-  'variant-load': ['own,at1500', 'own,at0', 'at0', 'at500', 'at1500', 'at3000'].flatMap((v) =>
-    variant(announcement, 'load', v, [focus('button|Variant action'), ['reload', { wait: 8000 }]])
+  // The reader's own cursor is inside the page before the reload: outside it nothing is heard at all.
+  'variant-load': ['own,at0', 'own,at1500', 'at0', 'at500', 'at1500'].flatMap((v) =>
+    variant(announcement, 'load', v, [read(4), ['reload', { wait: 8000 }]])
   ),
   'variant-trigger': ['span,delay500', 'for,delay500', 'self,delay500', 'nopopup,delay500'].flatMap(
     (v) =>
