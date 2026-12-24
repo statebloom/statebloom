@@ -34,8 +34,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-reading",
@@ -52,8 +52,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-operation",
@@ -88,8 +88,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-operation",
@@ -106,8 +106,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-operation",
@@ -122,11 +122,10 @@
         "version": "26.7.3"
       },
       "date": "2026-12-24",
-      "result": "fail",
-      "notes": "the field then reads as invalid with its error: expected \"That code is not right\", heard \"111111 Insertion on word: 111111 , between characters: and Sign-in code invalid data edit text\". Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "issue": 454,
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-overlay",
@@ -143,8 +142,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-overlay",
@@ -161,8 +160,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-overlay",
@@ -179,8 +178,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-announcements",
@@ -197,8 +196,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-announcements",
@@ -215,8 +214,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "sr-announcements",
@@ -233,8 +232,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.1.1",
@@ -251,7 +250,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.3.1",
@@ -268,7 +267,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "One text field per code, tied to its label and its hint; the digit boxes are not exposed.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.3.2",
@@ -285,7 +284,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.3.3",
@@ -302,7 +301,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Hints are about the value to enter.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.3.5",
@@ -319,7 +318,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every field carries autocomplete one-time-code.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.4.1",
@@ -336,7 +335,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "An error is a sentence under the field; required has an asterisk. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.4.5",
@@ -353,7 +352,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.4.11",
@@ -370,7 +369,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The edges of the fields measure at least 3.2:1 in every theme measured.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "1.4.13",
@@ -387,7 +386,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.1.1",
@@ -404,7 +403,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Digits and Backspace worked in the one field; Verify was pressed with Enter. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.1.4",
@@ -421,7 +420,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.2.1",
@@ -438,7 +437,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.2.2",
@@ -455,7 +454,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.3.1",
@@ -472,7 +471,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.4.3",
@@ -489,7 +488,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Verification code\", \"PIN\", \"Sign-in code\", \"Verify\", \"Clear\" and others).",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.4.4",
@@ -506,7 +505,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.4.6",
@@ -523,7 +522,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Verification code\", \"PIN\", \"Sign-in code\", \"Verify\", \"Clear\" and others.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.4.7",
@@ -540,7 +539,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.4.11",
@@ -557,7 +556,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.5.1",
@@ -574,7 +573,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.5.2",
@@ -591,7 +590,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.5.3",
@@ -608,7 +607,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "2.5.7",
@@ -625,7 +624,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.2.1",
@@ -642,7 +641,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.2.2",
@@ -659,7 +658,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.2.4",
@@ -676,7 +675,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.3.1",
@@ -693,7 +692,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "After a wrong code the field had aria-invalid and the description \"That code is not right. Check it and try again.\"",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.3.2",
@@ -710,7 +709,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every field has a label; the hint gives the length and an asterisk marks the required one.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.3.3",
@@ -727,7 +726,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The error asks to check the code; nothing more can be suggested without giving the code away.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "3.3.8",
@@ -744,7 +743,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pasting \"123-456\" filled in 123456, and the fields carry autocomplete one-time-code, so nothing has to be remembered or copied by hand.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "4.1.2",
@@ -761,7 +760,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. One text field per code, tied to its label and its hint; the digit boxes are not exposed.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
       "check": "4.1.3",
@@ -778,7 +777,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Pressing Verify with a wrong code showed the error as an alert.",
-      "sourceHash": "sha256-3d39a9c55d87e6272684e82ae393e896ca01e4b7a361ae04d997cba45cc6603c"
+      "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     }
   ]
 }

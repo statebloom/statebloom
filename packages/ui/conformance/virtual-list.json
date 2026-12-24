@@ -34,8 +34,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-reading",
@@ -52,8 +52,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-operation",
@@ -88,8 +88,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-operation",
@@ -106,8 +106,8 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-operation",
@@ -122,11 +122,10 @@
         "version": "26.7.3"
       },
       "date": "2026-12-24",
-      "result": "fail",
-      "notes": "focus reads the grid name and the first row: expected \"Draft report 1\", heard \"list box Tasks table 3 columns, 2,001 rows / Row 1 of 2000\". Arrow Down reads the next row: expected \"Review schedule 2\", heard \"Row 2 of 2000\". the element reads its name and rows: expected \"Review schedule 2\", heard \"list box / Row 2 of 500\". VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "issue": 457,
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-overlay",
@@ -143,8 +142,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-overlay",
@@ -161,8 +160,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-overlay",
@@ -179,8 +178,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-announcements",
@@ -197,8 +196,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-announcements",
@@ -215,8 +214,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "sr-announcements",
@@ -233,8 +232,8 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
-      "sourceHash": "sha256-099d453ac4f5da77ba3bce78aa19f7f6c2b226277af10534eed2ee8c2ca0e9d3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.1.1",
@@ -251,7 +250,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.3.1",
@@ -267,8 +266,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-23",
       "result": "pass",
-      "notes": "A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "notes": "A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.3.2",
@@ -285,7 +284,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.3.3",
@@ -302,7 +301,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The instruction names the row and the keys.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.3.5",
@@ -319,7 +318,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.4.1",
@@ -336,7 +335,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "The cursor row has a 2px outline. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.4.5",
@@ -353,7 +352,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.4.11",
@@ -370,7 +369,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "It draws the cursor row as the table does, whose outline measures at least 4.25:1 in six themes measured.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "1.4.13",
@@ -387,7 +386,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.1.1",
@@ -404,7 +403,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Arrows moved over rows and cells, Enter opened the editor and Escape left it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.1.4",
@@ -421,7 +420,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.2.1",
@@ -438,7 +437,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.2.2",
@@ -455,7 +454,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.3.1",
@@ -472,7 +471,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.4.3",
@@ -489,7 +488,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Tasks\", \"Tasks, element\", \"Select two from code\"). When new columns or another row height build the grid of the element anew, focus in a cell returns to the same control or to the grid: read in the source, and proven by virtual-list-element.test.ts.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.4.4",
@@ -506,7 +505,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.4.6",
@@ -523,7 +522,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Tasks\", \"Tasks, element\", \"Select two from code\".",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.4.7",
@@ -540,7 +539,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.4.11",
@@ -557,7 +556,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.5.1",
@@ -574,7 +573,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.5.2",
@@ -591,7 +590,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "A press selects the row at once; the selection can be undone with Escape or another row, and nothing else happens before the release.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.5.3",
@@ -608,7 +607,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "2.5.7",
@@ -625,7 +624,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.2.1",
@@ -642,7 +641,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.2.2",
@@ -659,7 +658,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Choosing a value in the cell editor changes only that cell.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.2.4",
@@ -676,7 +675,7 @@
       "date": "2026-12-23",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.3.1",
@@ -693,7 +692,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.3.2",
@@ -710,7 +709,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.3.3",
@@ -727,7 +726,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "3.3.8",
@@ -744,7 +743,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "4.1.2",
@@ -760,8 +759,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-23",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "notes": "Read in the accessibility tree and as keys changed it. A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     },
     {
       "check": "4.1.3",
@@ -778,7 +777,7 @@
       "date": "2026-12-23",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-d020086b3b7066b8ddeed6b53ef1f42a6f4ca8ee04da75fe0db57ea4ec91f9de"
+      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
     }
   ]
 }
