@@ -7,8 +7,9 @@
 //
 // An entry whose `sourceHash` differs from the section's current sources is stale: the evidence is
 // about older code. Stale entries are listed and do not fail, because no pull request can be asked for
-// a screen reader pass. `pnpm release` refuses to publish while there are any
-// (`releaseFindings` in scripts/conformance/evidence.mjs); `--release true` asks the same here.
+// a screen reader pass, and neither do the review and screen reader entries that say `not-tested`.
+// `pnpm release` refuses to publish while there are any, except a `not-tested` one with the owner's
+// `approval` (`releaseFindings` in scripts/conformance/evidence.mjs); `--release true` asks the same here.
 //
 // Remedy: `pnpm run conformance:evidence --section <ids>` repeats the screen reader runs;
 // packages/ui/conformance/README.md says how to repeat the review.
@@ -16,8 +17,8 @@
 // Usage: node scripts/statebloom-guards/conformance-records.mjs [--root <dir>] [--release true]
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { readEvidence, releaseFindings } from '../conformance/evidence.mjs';
-import { isScreenReaderCheck, RECORDS_DIR } from '../conformance/records.mjs';
+import { openEntries, readEvidence, releaseFindings } from '../conformance/evidence.mjs';
+import { entryQuestion, isScreenReaderCheck, RECORDS_DIR } from '../conformance/records.mjs';
 import { parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
 await runGuard('conformance-records', () => {
@@ -48,6 +49,12 @@ await runGuard('conformance-records', () => {
     );
     const counts = [...old].map(([kind, stale]) => `${stale.length} ${kind}`);
     console.log(`stale: ${fileOf(id)}: ${counts.join(', ')}`);
+  }
+  for (const { entries, id } of evidence) {
+    for (const entry of openEntries(entries)) {
+      const approved = entry.approval ? ` (approved: ${entry.approval.link})` : '';
+      console.log(`not tested: ${fileOf(id)}: ${entryQuestion(entry)}${approved}`);
+    }
   }
   for (const problem of problems) console.error(problem);
   const blockers = options.release === 'true' ? releaseFindings(evidence) : [];

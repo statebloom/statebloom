@@ -2,7 +2,13 @@
 // the record checker, the release gate, the claim guard and the conformance pages of the docs site. It
 // uses only Node, so each of them runs without an install.
 import { createSourceIndex, sourceHash } from './source-files.mjs';
-import { isScreenReaderCheck, readRecord, recordProblems, sectionIds } from './records.mjs';
+import {
+  entryQuestion,
+  isScreenReaderCheck,
+  readRecord,
+  recordProblems,
+  sectionIds,
+} from './records.mjs';
 
 /**
  * Every gallery section with its evidence: `{ id, problems, entries }`. `problems` says what is wrong
@@ -42,6 +48,20 @@ export function readEvidence(root) {
  */
 const isManual = ({ check, method }) => method !== 'automated' || isScreenReaderCheck(check);
 
+/**
+ * The review and screen reader entries that say `not-tested` while no other entry answers the same
+ * question: a person's result also closes what a script or an agent left open.
+ */
+export function openEntries(entries) {
+  const answered = new Set(
+    entries.filter(({ result }) => result !== 'not-tested').map(entryQuestion)
+  );
+  return entries.filter(
+    (entry) =>
+      entry.result === 'not-tested' && isManual(entry) && !answered.has(entryQuestion(entry))
+  );
+}
+
 /** What keeps the evidence from supporting a release, one line per section; empty when nothing does. */
 export function releaseFindings(evidence) {
   return evidence.flatMap(({ entries, id, problems }) => {
@@ -56,6 +76,12 @@ export function releaseFindings(evidence) {
     if (heard > 0) reasons.push(`${heard} screen reader entries are about older code`);
     if (stale.length > heard) {
       reasons.push(`reviews of older code: ${stale.length - heard}`);
+    }
+    const open = openEntries(entries).filter(({ approval }) => approval === undefined);
+    if (open.length > 0) {
+      reasons.push(
+        `not tested, without the owner's approval: ${open.map(entryQuestion).join(', ')}`
+      );
     }
     return reasons.length === 0 ? [] : [`conformance of ${id}: ${reasons.join('; ')}`];
   });

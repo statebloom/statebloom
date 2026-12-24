@@ -88,6 +88,16 @@ describe('accessibility-claims', () => {
       '/** Accessible by default. */\nexport const other = 1;\n',
     ],
     ['wording around the word', 'README.md', 'Accessibility is built in.\n'],
+    ['a compound', 'README.md', 'Every StateBloom component is accessibility-tested.\n'],
+    ['praise', 'README.md', 'The components have excellent accessibility.\n'],
+    [
+      'what is heard',
+      'README.md',
+      'Every component is announced correctly by NVDA and VoiceOver.\n',
+    ],
+    ['a standard that is followed', 'README.md', 'StateBloom follows WCAG 2.2.\n'],
+    ['a standard as the aim', 'README.md', 'The components are built to WCAG 2.2.\n'],
+    ['operation', 'README.md', 'Fully keyboard and screen-reader operable.\n'],
   ])('fails an overclaim in %s', (_name, file, text) => {
     expect(published(file, text)).toMatchObject({
       out: expect.stringContaining(`${file}: "`),

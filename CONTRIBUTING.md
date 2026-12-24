@@ -317,9 +317,10 @@ adopted that way, `bench:gate` exits 2 and says so, and the release goes on with
 
 `pnpm release` refuses to publish while a conformance record
 ([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
-is missing or was made on older code. Before you dispatch the workflow:
+is missing, was made on older code, or says `not-tested` without the owner's approval. Before you
+dispatch the workflow:
 
-1. List what is stale: `pnpm run check:conformance`.
+1. List what is stale or not tested: `pnpm run check:conformance`.
 2. On a pushed branch with the sources of the release, repeat the screen reader runs for those
    sections: `pnpm run conformance:evidence --section menu,select`. It drives NVDA and VoiceOver on
    hosted runners and updates the records. For each new `fail`, file a bug and add its number.
@@ -328,7 +329,9 @@ is missing or was made on older code. Before you dispatch the workflow:
    [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
    command, for example
    `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
-5. Commit the records and merge them to `main`. Commits that change only the records leave them
+5. Where an entry still says `not-tested`, a person answers it in the same way, or the owner accepts it:
+   add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
+6. Commit the records and merge them to `main`. Commits that change only the records leave them
    current.
 
 `pnpm run check:accessibility-claims` fails when a published text says more than these records support,
@@ -359,7 +362,7 @@ before anything is published:
    manifest's `repository.url`
    ([npm: generating provenance statements](https://docs.npmjs.com/generating-provenance-statements)).
    Outside GitHub Actions there is nothing to check. In any place it refuses while a conformance record
-   is incomplete or stale (see "Screen reader pass before a release" above).
+   is incomplete, stale or not tested (see "Screen reader pass before a release" above).
 2. `pnpm pack:check` packs every package in `PUBLIC_PACKAGES`
    (`scripts/lib/statebloom-publish.mjs`), checks the tarballs, installs them into a clean project
    and scaffolds an app with the packed `create-statebloom`.

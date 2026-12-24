@@ -347,8 +347,7 @@ html`<div
 ```
 
 The state a screen reader consumes (`role`, `aria-selected`) and the state CSS consumes (`data-*`) are emitted
-**together** by the primitive, so they can't drift: a selection that is announced but invisible, or visible but
-unannounced, cannot happen.
+**together** by the primitive, so they can't drift: neither says "selected" without the other.
 
 ### Reference recipe: `tabClass` (TAB1)
 

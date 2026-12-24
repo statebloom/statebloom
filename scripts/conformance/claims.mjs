@@ -83,7 +83,7 @@ export const CLAIMS = [
       /\baccessibl[ey]\b/i.test(text) ||
       both(
         /\b(?:accessibility|a11y)\b/i,
-        /\b(?:built[- ]in|baked[- ]in|by default|out of the box|first|ready|guarantee[ds]?|complete|full|compliant)\b/i
+        /\b(?:built[- ]in|baked[- ]in|by default|out of the box|first|ready|guarantee[ds]?|complete|full|fully|compliant|tested|verified|audited|checked|proven|certified|excellent|great|best|strong|robust|outstanding)\b/i
       )(text),
     unsupported: (evidence, approvedGaps = APPROVED_GAPS) => [
       ...incomplete(evidence),
@@ -100,7 +100,7 @@ export const CLAIMS = [
       /\bconformant\b/i.test(text) ||
       both(
         /\b(?:WCAG|Section 508|EN 301 549|ADA|EAA)\b/,
-        /\b(?:conform\w*|compl(?:y|ies|iant|iance)|certif\w+|meets?|satisf\w+|pass(?:es|ed)?|AAA?)\b/i
+        /\b(?:conform\w*|compl(?:y|ies|ied|iant|iance)|certif\w+|meet(?:s|ing)?|met|satisf\w+|pass(?:es|ed|ing)?|follow(?:s|ed|ing)?|adher\w+|align(?:s|ed)?|built (?:to|for|against)|tested|verified|audited|AAA?)\b/i
       )(text),
     unsupported: (evidence) => [
       ...incomplete(evidence),
@@ -119,7 +119,7 @@ export const CLAIMS = [
     says: 'StateBloom or its components were tested with a screen reader',
     matches: both(
       /\b(?:screen[- ]?readers?|assistive tech\w*|NVDA|JAWS|VoiceOver|TalkBack|Narrator)\b/i,
-      /\b(?:test(?:ed|s|ing)?|verified|checked|certified|works?|working|support(?:s|ed)?|compatib\w+|friendly|ready|optimi[sz]ed|proven)\b/i
+      /\b(?:test(?:ed|s|ing)?|verified|checked|certified|works?|working|support(?:s|ed)?|compatib\w+|friendly|ready|optimi[sz]ed|proven|audited|announce[ds]?|operable|usable|accessible)\b/i
     ),
     unsupported: (evidence) => [...incomplete(evidence), ...unheard(evidence)],
   },
