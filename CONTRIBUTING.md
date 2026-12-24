@@ -102,6 +102,11 @@ CI also builds the docs site and runs the browser conformance checks (see the `c
 See [README.md](README.md) for the prerequisites (Playwright Chromium, Firefox and WebKit, and the
 `ast-grep` CLI).
 
+A change counts as documentation only when every file it touches is under `site/`, `adrs/` or
+`guides/`, or is `LICENSE`, `NOTICE` or a Markdown file at the root
+(`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
+check`, which the pre-push hook runs, tests only `create-statebloom`.
+
 A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
