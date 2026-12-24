@@ -477,6 +477,8 @@ CASES['open'] = () => {
         addOpenModal(element);
       },
       raf: () => new Promise((done) => requestAnimationFrame(() => done())),
+      dlg: () => element.focus(),
+      reg: () => region.focus(),
       ro: () => new ResizeObserver(() => {}).observe(element),
       show: () => element.showModal(),
       style: () => void getComputedStyle(element).color,

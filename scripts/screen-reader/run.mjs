@@ -172,7 +172,8 @@ async function main() {
   );
   const known = Object.keys(SCENARIOS);
   let sections = values.section === undefined ? known : values.section.split(',');
-  for (const id of sections) if (id.startsWith('open.')) SCENARIOS[id] = openings(id);
+  for (const id of sections)
+    if (id.startsWith('open.')) SCENARIOS[id] = id.split('+').flatMap(openings);
   const unknown = sections.filter((id) => !(id in SCENARIOS));
   const shard = /^(\d+)\/(\d+)$/.exec(values.shard ?? '1/1');
   if (
@@ -218,7 +219,10 @@ async function main() {
         steps,
       };
       await writeFile(
-        join(out, `${reader.id}-${values.browser}-${section}.json`),
+        join(
+          out,
+          `${reader.id}-${values.browser}-${section.includes('+') ? `batch-${sections.indexOf(section)}` : section}.json`
+        ),
         `${JSON.stringify(transcript, null, 1)}\n`
       );
       undriven += steps.filter((step) => step.error !== undefined).length;
