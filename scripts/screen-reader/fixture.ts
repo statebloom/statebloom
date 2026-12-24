@@ -418,6 +418,84 @@ CASES['reference-grid'] = () => {
   </div>`;
 };
 
+/**
+ * Two changes at once, of which a reader may cut off the first: plain controls that do what the
+ * package's do at the moments where that was seen (#464).
+ */
+CASES['reference-interruptions'] = () => {
+  const host = document.createElement('div');
+  host.innerHTML = `
+    <div role="menu" aria-label="Reference menu">
+      <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded="false" id="ref-owner">Reference owner</button>
+      <div role="menu" aria-labelledby="ref-owner" id="ref-submenu" hidden>
+        <button type="button" role="menuitem">Reference subitem</button>
+        <button type="button" role="menuitem">Reference other</button>
+      </div>
+    </div>
+    <button type="button" id="ref-open-value">Reference value dialog</button>
+    <dialog aria-labelledby="ref-value-title" id="ref-value-dialog">
+      <h2 id="ref-value-title">Reference value title</h2>
+      <span id="ref-folder">Reference folder</span>
+      <div role="combobox" tabindex="0" autofocus aria-haspopup="listbox" aria-expanded="false" aria-labelledby="ref-folder" id="ref-folder-value">Choose</div>
+    </dialog>
+    <button type="button" id="ref-open-command">Reference command dialog</button>
+    <dialog aria-labelledby="ref-command-title" id="ref-command-dialog">
+      <h2 id="ref-command-title">Reference command title</h2>
+      <input role="combobox" autofocus aria-label="Reference commands" aria-haspopup="grid" aria-expanded="true" aria-controls="ref-command-grid" />
+      <div role="grid" aria-label="Reference commands" id="ref-command-grid">
+        <div role="row"><span role="gridcell" aria-selected="true">Reference first command</span></div>
+        <div role="row"><span role="gridcell" aria-selected="false">Reference second command</span></div>
+      </div>
+    </dialog>
+    <label>Reference city <input role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="ref-cities" value="Berlin" id="ref-city" /></label>
+    <div role="listbox" aria-label="Reference cities" id="ref-cities" hidden>
+      <div role="option" aria-selected="true" id="ref-berlin">Berlin</div>
+    </div>
+    <div role="status" id="ref-count"></div>
+    <label>Reference email <input aria-invalid="true" aria-describedby="ref-email-error" /></label>
+    <p role="alert" id="ref-email-error">Reference email error, a sentence.</p>
+    <label>Reference topic <select><option>Choose a topic</option></select></label>
+    <h2 aria-live="polite" id="ref-month">December 2026</h2>
+    <div role="grid" aria-label="Reference days" id="ref-days">
+      <div role="row"><button type="button" role="gridcell">Reference December day</button></div>
+      <div role="row"><button type="button" role="gridcell" aria-disabled="true">Reference January day</button></div>
+    </div>`;
+  const get = (id: string): HTMLElement => host.querySelector<HTMLElement>(`#${id}`)!;
+  const onKey = (id: string, key: string, run: () => void): void =>
+    get(id).addEventListener('keydown', (event) => {
+      if (event.key !== key) return;
+      event.preventDefault();
+      run();
+    });
+  onKey('ref-owner', 'ArrowRight', () => {
+    get('ref-submenu').hidden = false;
+    get('ref-owner').ariaExpanded = 'true';
+    get('ref-submenu').querySelector('button')!.focus();
+  });
+  get('ref-open-value').addEventListener('click', () => {
+    (get('ref-value-dialog') as HTMLDialogElement).showModal();
+    queueMicrotask(() => {
+      get('ref-folder-value').textContent = 'Reference inbox';
+    });
+  });
+  get('ref-open-command').addEventListener('click', () =>
+    (get('ref-command-dialog') as HTMLDialogElement).showModal()
+  );
+  onKey('ref-city', 'ArrowDown', () => {
+    get('ref-cities').hidden = false;
+    get('ref-city').ariaExpanded = 'true';
+    get('ref-city').setAttribute('aria-activedescendant', 'ref-berlin');
+    setTimeout(() => {
+      get('ref-count').textContent = '1 result';
+    }, 400);
+  });
+  onKey('ref-days', 'PageDown', () => {
+    get('ref-month').textContent = 'January 2027';
+    get('ref-days').querySelectorAll('button')[1]!.focus();
+  });
+  return html`${host}`;
+};
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];

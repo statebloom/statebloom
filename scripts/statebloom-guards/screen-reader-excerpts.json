@@ -507,5 +507,65 @@
       "DEBUG - speech.manager.SpeechManager._doRemoveCancelledSpeechCommands (19:44:14.380) - MainThread:\r",
       "SpeechManager- Cancel and push speech"
     ]
+  },
+  "stoppedByHarness": {
+    "phrases": [
+      {
+        "at": 1798143530305,
+        "text": "Review schedule 2 Daniel Reyes In review list box Tasks table 3 columns, 501 rows"
+      },
+      {
+        "at": 1798143530334,
+        "text": "Review schedule 2 Daniel Reyes In review 2 rows selected"
+      },
+      {
+        "at": 1798143530384,
+        "text": "Review schedule 2 Daniel Reyes In review list box"
+      },
+      {
+        "at": 1798143530457,
+        "text": "Row 2 of 500"
+      }
+    ],
+    "started": 1798143530054,
+    "until": 1798143531357,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:18:50.275154+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.279541+0000",
+        "eventMessage": "Completed utterance with id ymT0Ls"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.281714+0000",
+        "eventMessage": "Run Item => Utterance [ id: 44kWRJ, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.329116+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.352264+0000",
+        "eventMessage": "Completed utterance with id 44kWRJ"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.356043+0000",
+        "eventMessage": "Run Item => Utterance [ id: gtA2hb, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.373223+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.373408+0000",
+        "eventMessage": "Completed utterance with id gtA2hb"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.374397+0000",
+        "eventMessage": "Run Item => Utterance [ id: Mt1E1J, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
   }
 }

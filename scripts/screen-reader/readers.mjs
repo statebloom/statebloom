@@ -16,6 +16,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Every phrase the reader gave out, and when. That is not when it was spoken: speech.mjs finds that. */
 class SpeechLog {
   phrases = [];
+  /** Whether the reader is speaking, where that can be known. */
+  isSpeaking = () => false;
 
   add(text) {
     const phrase = text.replaceAll(/\s+/g, ' ').trim();
@@ -24,7 +26,9 @@ class SpeechLog {
 
   /**
    * The phrases after index `from`, once nothing new was said for `quiet` ms. `atLeast` keeps listening
-   * that long whatever is said, for a message that waits for the current phrase to end.
+   * that long whatever is said, for a message that waits for the current phrase to end. When there is
+   * more than one phrase, the reader may finish: cut short by the next action, its log could not tell
+   * which of them it was speaking.
    */
   async settled(from, { atLeast = 0, first, max, quiet }) {
     const start = Date.now();
@@ -34,6 +38,7 @@ class SpeechLog {
       const last = this.phrases.length > from ? this.phrases.at(-1).at : null;
       if (now - start >= max) break;
       if (now - start < atLeast) continue;
+      if (this.phrases.length > from + 1 && this.isSpeaking()) continue;
       if (last === null ? now - start >= first : now - last >= quiet) break;
     }
     return this.phrases.slice(from);
@@ -105,7 +110,7 @@ end repeat`;
 
 /**
  * Follows what VoiceOver gives its speech synthesizer to say, from the system log: when each utterance
- * began and when it ended.
+ * began and when it ended. The next one in the queue begins about 10 ms after the one before it.
  */
 function followSynthesizer() {
   const from =
@@ -117,13 +122,18 @@ function followSynthesizer() {
   );
   const lines = [];
   let rest = '';
+  let idleSince = 0;
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     const parts = (rest + chunk).split('\n');
     rest = parts.pop();
     lines.push(...parts);
+    for (const line of parts) {
+      if (line.includes('Run Item =>')) idleSince = Infinity;
+      else if (line.includes('Completed utterance')) idleSince = Date.now();
+    }
   });
-  return { lines, stop: () => child.kill() };
+  return { isSpeaking: () => Date.now() - idleSince < 200, lines, stop: () => child.kill() };
 }
 
 /**
@@ -252,6 +262,7 @@ export async function startReader(browser, server, firstUrl) {
   const activate = () =>
     id === 'nvda' ? windowsActivate(app.path, app.title) : macOSActivate('Safari');
   const synthesizer = id === 'voiceover' ? followSynthesizer() : null;
+  if (synthesizer) log.isSpeaking = synthesizer.isSpeaking;
   /** The raw log the times come from. */
   const speechLog = () =>
     id === 'nvda'

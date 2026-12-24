@@ -159,7 +159,7 @@ const missed = ({ begun, stopped }) => (stopped !== null && stopped - begun < 50
  * Adds `begun` and `dropped` to VoiceOver's phrases. VoiceOver gives out a phrase when it queues it and
  * keeps the queue to itself: the synthesizer gets one utterance at a time, and the log hides its text.
  * Both come in the same order, so they are matched like two versions of a list, with as few left over as
- * possible and each utterance with the latest phrase that fits. A phrase left over was dropped before it
+ * possible and each utterance with the phrase nearest to its begin. A phrase left over was dropped before it
  * began, by the next one that did begin. An utterance left over is the phrase before it said again, which
  * does not show as a new phrase, or one so short that the harness missed it.
  */
@@ -174,7 +174,7 @@ export function timeVoiceOver(phrases, lines) {
     j < utterances.length ? missed(utterances[j]) + cost[i * width + j + 1] : Infinity;
   const matched = (i, j) =>
     i < phrases.length && j < utterances.length && fits(phrases[i], utterances[j])
-      ? cost[(i + 1) * width + j + 1] + Math.max(0, utterances[j].begun - phrases[i].at) * 1e-7
+      ? cost[(i + 1) * width + j + 1] + Math.abs(utterances[j].begun - phrases[i].at) * 1e-7
       : Infinity;
   for (let i = phrases.length; i >= 0; i -= 1) {
     for (let j = utterances.length; j >= 0; j -= 1) {

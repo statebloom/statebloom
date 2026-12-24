@@ -82,6 +82,13 @@ describe('what VoiceOver said', () => {
     expect(urgent).toMatchObject({ cut: null, text: 'Zulu alert 20' });
   });
 
+  it('takes an utterance the harness stopped for the phrase it began with, not for a later one', () => {
+    const [first, , row, position] = heardIn('stoppedByHarness');
+    expect(first!.cut).toBeLessThan(100);
+    expect(row).toMatchObject({ cut: null, text: expect.stringMatching(/^Review schedule 2/) });
+    expect(position).toMatchObject({ cut: null, text: 'Row 2 of 500' });
+  });
+
   it('takes a phrase that starts again at once as heard', () => {
     expect(heardIn('repeated')).toMatchObject([{ cut: null, text: 'France selected (2 of 5)' }]);
   });
