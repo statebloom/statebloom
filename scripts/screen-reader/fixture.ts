@@ -442,11 +442,17 @@ CASES['variant-dialog'] = () => {
       <p id="variant-dialog-text">Variant message.</p>
       ${flags.has('close') ? html`<button type="button" aria-label="Close">x</button>` : ''}
       ${
-        flags.has('group')
-          ? html`<div role="group" aria-labelledby="variant-dialog-title" tabindex="0">
+        flags.has('bare')
+          ? answer
+          : html`<div
+              data-content
+              role=${flags.has('generic') ? nothing : 'group'}
+              aria-labelledby=${flags.has('named') ? 'variant-dialog-title' : nothing}
+              aria-label=${flags.has('other') ? 'Variant content' : nothing}
+              tabindex="0"
+            >
               ${answer}
             </div>`
-          : answer
       }
     </dialog>`;
 };
@@ -557,6 +563,10 @@ CASES['variant-grid'] = () => {
       }
       grid().setAttribute('aria-activedescendant', cell.id);
     }
+    if (flags.has('self')) {
+      if (onCell) row.removeAttribute('aria-labelledby');
+      else row.setAttribute('aria-labelledby', row.id);
+    }
     if (flags.has('live') && !onCell) {
       document.querySelector('[data-variant-live]')!.textContent = `Row ${at + 1} of 3`;
     }
@@ -585,8 +595,9 @@ CASES['variant-grid'] = () => {
             id=${`variant-row-${index}`}
             aria-selected=${flags.has('tree') ? 'false' : nothing}
             aria-label=${flags.has('rowlabel') ? cells.join(' ') : nothing}
+            style="display: grid; grid-auto-flow: column"
           >
-            ${cells.map((label) => html`<span role="gridcell">${label} </span>`)}
+            ${cells.map((label) => html`<span role="gridcell">${label}</span>`)}
           </div>`
       )}
     </div>
@@ -599,15 +610,18 @@ CASES['variant-leave'] = () => {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     const grid = event.currentTarget as HTMLElement;
-    const wait = [...flags].find((flag) => flag.startsWith('wait'))?.slice(4);
-    if (wait !== undefined) {
-      grid.removeAttribute('aria-activedescendant');
-      setTimeout(
-        () => grid.setAttribute('aria-activedescendant', 'variant-leave-cell'),
-        Number(wait)
-      );
-    }
+    const point = (): void => grid.setAttribute('aria-activedescendant', 'variant-leave-cell');
+    if (flags.has('before')) grid.removeAttribute('aria-activedescendant');
     grid.focus();
+    if (flags.has('sync')) grid.removeAttribute('aria-activedescendant');
+    if (flags.has('sync') || flags.has('before')) point();
+    if (flags.has('after')) {
+      setTimeout(() => {
+        grid.removeAttribute('aria-activedescendant');
+        if (flags.has('frame')) requestAnimationFrame(point);
+        else point();
+      });
+    }
   };
   return html`<div
     role="grid"
@@ -626,10 +640,20 @@ CASES['variant-leave'] = () => {
 
 /** A status written `at<ms>` after the page was built, into a region mounted at once. */
 CASES['variant-load'] = () => {
-  const at = [...flags].find((flag) => flag.startsWith('at'))?.slice(2);
-  mountAnnouncer();
-  setTimeout(() => announce('Variant status at load.'), Number(at));
-  return html`<p>Variant page</p>`;
+  const at = Number([...flags].find((flag) => flag.startsWith('at'))?.slice(2));
+  const text = 'Variant status at load.';
+  const own = document.createElement('div');
+  own.setAttribute('role', 'status');
+  if (flags.has('own')) {
+    setTimeout(() => (own.textContent = text), at);
+  } else {
+    mountAnnouncer();
+    setTimeout(() => announce(text), at);
+  }
+  return html`${own}
+    <label>Variant range <input type="range" min="0" max="100" value="40" /></label>
+    <p>Variant page</p>
+    <button type="button">Variant action</button>`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';

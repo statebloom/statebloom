@@ -1374,14 +1374,12 @@ const variant = (check, name, v, actions) =>
     })
   );
 export const VARIANTS = {
-  'variant-dialog': [
-    'close,refocus',
-    'group,refocus',
-    'close,group,refocus',
-    'close,group,autofocus',
-    'close,group,autofocus,refocus',
-  ].flatMap((v) =>
-    variant(overlay, 'dialog', v, [focus('button|Variant warning'), press('Enter', LIVE)])
+  'variant-dialog': ['bare', 'named', 'group', 'other', 'generic'].flatMap((v) =>
+    variant(overlay, 'dialog', `close,refocus,${v}`, [
+      focus('button|Variant warning'),
+      press('Enter', LIVE),
+      focus('[data-content],[data-answer]'),
+    ])
   ),
   'variant-error': ['self', 'inner', 'outer', 'announce'].flatMap((v) =>
     variant(announcement, 'error', v, [
@@ -1390,18 +1388,18 @@ export const VARIANTS = {
       focus('input|Variant field'),
     ])
   ),
-  'variant-grid': ['tree', 'rowlabel', 'cell', 'cell,live', 'named', 'named,live'].flatMap((v) =>
+  'variant-grid': ['rowlabel', 'self', 'self,live'].flatMap((v) =>
     variant(operation, 'grid', v, [
       focus('[data-variant-grid]'),
       press('ArrowDown', { wait: 3000 }),
       press('ArrowRight', { wait: 3000 }),
     ])
   ),
-  'variant-leave': ['plain', 'wait0', 'wait100', 'wait300'].flatMap((v) =>
+  'variant-leave': ['sync', 'before', 'after', 'after,frame'].flatMap((v) =>
     variant(operation, 'leave', v, [focus('button|Variant archive'), press('Escape', LIVE)])
   ),
-  'variant-load': ['at0', 'at500', 'at1000', 'at2000'].flatMap((v) =>
-    variant(announcement, 'load', v, [['reload', { wait: 7000 }]])
+  'variant-load': ['own,at1500', 'own,at0', 'at0', 'at500', 'at1500', 'at3000'].flatMap((v) =>
+    variant(announcement, 'load', v, [['reload', { wait: 8000 }]])
   ),
   'variant-trigger': [
     'delay0',
