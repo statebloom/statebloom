@@ -8,7 +8,9 @@ import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@state
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import { defineCommand, defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import { mountAnnouncer } from '@statebloom/view/announcer';
+import { defineInput } from '@statebloom/ui/input';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
 
@@ -418,35 +420,29 @@ CASES['reference-grid'] = () => {
   </div>`;
 };
 
-/** A dialog made on the click, as the overlay makes it, that opens on a field: read by which focus? */
-CASES['variant-form'] = () => {
+/** The shipped dialog on a field, alone and beside what moves into it when it opens. */
+CASES['variant-real'] = () => {
   const flags = new Set(new URLSearchParams(location.search).get('v')?.split(','));
-  const show = (): void => {
-    const host = document.createElement('div');
-    document.body.append(host);
-    render(
-      html`<dialog aria-labelledby="variant-form-title" aria-describedby="variant-form-text">
-        <h2 id="variant-form-title">Variant title</h2>
-        <p id="variant-form-text">Variant message.</p>
-        <button type="button" aria-label="Close">x</button>
-        <div role="group" tabindex="0">
-          <label
-            >Variant name <input .value=${flags.has('value') ? 'Quarterly report' : ''}
-          /></label>
-        </div>
-      </dialog>`,
-      host
-    );
-    const element = host.querySelector('dialog')!;
-    const field = host.querySelector('input')!;
-    element.addEventListener('close', () => host.remove());
-    field.autofocus = flags.has('once') || flags.has('again');
-    element.autofocus = flags.has('dialog');
-    element.showModal();
-    if (flags.has('again')) field.blur();
-    if (!flags.has('once')) field.focus();
+  if (flags.has('announcer')) mountAnnouncer();
+  if (flags.has('toaster')) defineToaster();
+  if (flags.has('command')) defineCommand();
+  defineInput();
+  const open = (): void => {
+    const handle = dialog({
+      title: 'Variant title',
+      description: 'Variant message.',
+      body: flags.has('command')
+        ? html`<sb-command
+            .configuration=${{ items: [{ id: 'a', label: 'Open', run: () => {} }], label: 'Variant name' }}
+          ></sb-command>`
+        : html`<sb-input
+            .configuration=${{ label: 'Variant name', value: flags.has('value') ? 'Quarterly report' : '' }}
+          ></sb-input>`,
+      onClose: () => handle.destroy(),
+    });
   };
-  return html`<button type="button" @click=${show}>Variant form</button>`;
+  return html`<button type="button" @click=${open}>Variant form</button>
+    ${flags.has('toaster') ? html`<sb-toaster></sb-toaster>` : ''}`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';

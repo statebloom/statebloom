@@ -1368,11 +1368,12 @@ const variantForm = (v) =>
     overlay(
       `${v} (${time})`,
       [focus('button|Variant form'), press('Enter', { wait: 4000 }), escape()],
-      { comparison: true, fresh: true, page: `/fixture.html?case=variant-form&v=${v}` }
+      { comparison: true, fresh: true, page: `/fixture.html?case=variant-real&v=${v}` }
     )
   );
-const WAYS = ['twice', 'once', 'again', 'dialog'];
 export const VARIANTS = {
-  'variant-empty': WAYS.flatMap(variantForm),
-  'variant-value': WAYS.map((way) => `${way},value`).flatMap(variantForm),
+  'variant-alone': ['alone', 'alone,value', 'alone,command'].flatMap(variantForm),
+  'variant-regions': ['announcer', 'announcer,value', 'toaster', 'announcer,command'].flatMap(
+    variantForm
+  ),
 };
