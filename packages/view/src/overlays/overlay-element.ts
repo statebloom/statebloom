@@ -150,6 +150,10 @@ export interface OverlayConfiguration {
    * an element in `content` with the `autofocus` attribute, else to the first Tab stop in `content`,
    * else to the close button. An `initialFocus` that cannot take focus falls through to the same
    * order.
+   *
+   * A text field whose `value` was set gets the focus two frames after the dialog opened, so that
+   * VoiceOver reads the dialog first. In Safari its caret is then at the start of the value. To choose
+   * the caret or a selection, set it before the dialog opens.
    */
   initialFocus?: HTMLElement;
   /**
@@ -211,14 +215,16 @@ function focusTook(target: HTMLElement): boolean {
   return document.activeElement === target;
 }
 
-/** Whether `target` is a text field that will put its caret back after the start of its value when it
- * takes focus, as a field whose `value` property was set does. Email and number fields do not tell. */
+/** Whether `target` is a text field that puts its caret at the end of its value when it takes focus,
+ * where setting the `value` property leaves it. Email and number fields do not tell. A selection, or a
+ * caret the caller put elsewhere, does not count. */
 function restoresCaret(target: HTMLElement): boolean {
   if (target.localName !== 'input' && target.localName !== 'textarea') return false;
-  const { selectionEnd, type, value } = target as HTMLInputElement | HTMLTextAreaElement;
-  return selectionEnd === null
-    ? value !== '' && (type === 'email' || type === 'number')
-    : selectionEnd > 0;
+  const { selectionStart, type, value } = target as HTMLInputElement | HTMLTextAreaElement;
+  if (value === '') return false;
+  return selectionStart === null
+    ? type === 'email' || type === 'number'
+    : selectionStart === value.length;
 }
 
 // The last-resort focus restore target (see `OverlayConfiguration.fallbackFocus`): the page's main

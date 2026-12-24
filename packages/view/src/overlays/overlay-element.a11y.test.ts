@@ -238,6 +238,79 @@ describe('OverlayElement a11y', () => {
     expect(document.activeElement).toBe(input);
   });
 
+  // VoiceOver with Safari leaves the dialog out when the focus of such a field comes from `focus()`, or
+  // along with the dialog itself (#461).
+  describe('a field that holds a value', () => {
+    const frames = async (count: number): Promise<void> => {
+      for (let frame = 0; frame < count; frame += 1) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+      }
+    };
+    const filledField = (): { content: HTMLElement; field: HTMLInputElement } => {
+      const content = document.createElement('div');
+      const field = document.createElement('input');
+      field.value = 'Quarterly report';
+      content.append(field);
+      return { content, field };
+    };
+
+    it('takes the focus once, after the open dialog has been laid out', async () => {
+      const { content, field } = filledField();
+      const events: string[] = [];
+      for (const type of ['focus', 'blur']) {
+        field.addEventListener(type, () => events.push(type));
+      }
+      const { element, onClose } = mount({ content });
+      expect(dialogOf(element).open).toBe(true);
+      expect(document.activeElement).toBe(document.body);
+      await expect.poll(() => document.activeElement).toBe(field);
+      expect(events).toEqual(['focus']);
+      expect(field.autofocus).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+      await nativeClose(dialogOf(element));
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not take the focus from where it went in the meantime', async () => {
+      const { element } = mount({ content: filledField().content });
+      closeButtonOf(element).focus();
+      await frames(4);
+      expect(document.activeElement).toBe(closeButtonOf(element));
+    });
+
+    it('stays closed, with the focus on the opener, when it closes before that', async () => {
+      const opener = document.createElement('button');
+      document.body.append(opener);
+      opener.focus();
+      const { element } = mount({ content: filledField().content });
+      closeButtonOf(element).click();
+      await frames(4);
+      expect(dialogOf(element).open).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    });
+
+    it('keeps a selection made before the dialog opened, and takes the focus at once', async () => {
+      const { content, field } = filledField();
+      document.body.append(content);
+      field.select();
+      mount({ content });
+      expect(document.activeElement).toBe(field);
+      await frames(4);
+      expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
+    });
+
+    it('stays under a dialog that opened on top of it', async () => {
+      mount({ content: filledField().content });
+      const { content, field } = filledField();
+      const { element: top } = mount({ content });
+      await expect.poll(() => document.activeElement).toBe(field);
+      await frames(4);
+      expect(document.activeElement).toBe(field);
+      closeButtonOf(top).focus();
+      expect(document.activeElement).toBe(closeButtonOf(top));
+    });
+  });
+
   it('restores focus to the previously-focused element after close', () => {
     const trigger = document.createElement('button');
     document.body.append(trigger);

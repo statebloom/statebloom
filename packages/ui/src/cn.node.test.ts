@@ -11,7 +11,7 @@ const TW_MERGE_MARKER = 'conflictingClassGroups';
 // Per-component budget, gzip bytes, of a page that imports only the component's template function
 // (`import { badge } from '@statebloom/ui/badge'`), bundled from `src/<entry>.ts` with vite (rolldown,
 // minified, ESM, browser). The element in the same module (`<sb-badge>`) must be shaken out of it. Measured sizes: skeleton 3,746 / badge 4,012 / card 3,953 /
-// button 5,860 / dialog 13,321 (the merge entry alone: 9,904). Budget = measurement + ~15 % headroom;
+// button 5,860 / dialog 13,319 (the merge entry alone: 9,904). Budget = measurement + ~15 % headroom;
 // raise it only on purpose, and never by bundling tailwind-merge into a component entry. The dialog
 // entry was last raised for the initial focus on a field that holds a value (#461).
 const ENTRY_BUDGET_GZIP: Record<string, number> = {
