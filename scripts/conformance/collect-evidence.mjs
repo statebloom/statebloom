@@ -39,6 +39,24 @@ const USAGE =
 const run = (command, args, options = {}) =>
   execFileSync(command, args, { cwd: ROOT, encoding: 'utf8', ...options })?.trim();
 
+const query = (id, field) =>
+  JSON.parse(run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', field]))[field];
+
+const neverRan = ({ conclusion, steps }) => conclusion === 'cancelled' && steps.length === 0;
+
+/**
+ * Waits until run `id` is over. `gh run watch` gives up on a run that has no jobs yet, so it is asked
+ * again. A red job means that a section could not be driven; what the others heard still counts.
+ */
+function waitFor(id) {
+  do {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10_000);
+    spawnSync('gh', ['run', 'watch', id, '--repo', REPOSITORY, '--interval', '30'], {
+      stdio: 'ignore',
+    });
+  } while (query(id, 'status') !== 'completed');
+}
+
 /** Starts the workflow for `sections` and returns the id of its run, once it has finished. */
 function drive(sections) {
   const branch = run('git', ['branch', '--show-current']);
@@ -52,15 +70,12 @@ function drive(sections) {
   const id = /\/runs\/(\d+)/.exec(url)?.[1];
   if (id === undefined) throw new Error(`gh did not name the run it started: ${url}`);
   console.log(`Waiting for ${url}`);
-  // `gh run watch` gives up on a run that has no jobs yet, so it is asked again until the run is over.
-  // A red job means that a section could not be driven; what the others heard still counts.
-  const status = () =>
-    run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', 'status', '--jq', '.status']);
-  while (status() !== 'completed') {
-    spawnSync('gh', ['run', 'watch', id, '--repo', REPOSITORY, '--interval', '30'], {
-      stdio: 'ignore',
-    });
-    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+  waitFor(id);
+  // A macOS job can end cancelled without ever getting a runner (CONTRIBUTING.md); it says nothing, so
+  // such jobs are asked for again.
+  for (let again = 0; again < 3 && query(id, 'jobs').some(neverRan); again += 1) {
+    run('gh', ['run', 'rerun', id, '--repo', REPOSITORY, '--failed']);
+    waitFor(id);
   }
   return id;
 }

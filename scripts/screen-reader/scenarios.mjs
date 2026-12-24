@@ -10,6 +10,8 @@
 // Expectations: `hear` (every token), `never`, `once` (one phrase holds it), `stops` (per Tab stop:
 // its name, then tokens), `lines` (somewhere while reading: every token of the row), `dom` (an
 // expression that must hold in the page, so a key that never arrived is told from a silent one).
+// `unsaid` names what one reader does not say of a plain ARIA control either, as a comparison step
+// showed: `{ <reader>: { tokens, note } }`. The note goes into the record.
 import { say } from './vocabulary.mjs';
 
 /** The checks a section can have, each one entry per screen reader and browser in its record. */
@@ -58,6 +60,39 @@ const reread = [
   ['press', 'Shift+Tab'],
   ['press', 'Tab'],
 ];
+const unsaidBy = (reader, tokens, note) => ({ [reader]: { note, tokens } });
+const CELL_SELECTED = unsaidBy(
+  'voiceover',
+  [say.selected, say.selectedOption],
+  'VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either.'
+);
+const MENUBAR_NAME = {
+  ...unsaidBy(
+    'nvda',
+    ['Document', say.menubar],
+    'NVDA does not say the name or role of the menubar, and does not for a plain ARIA menubar either.'
+  ),
+  ...unsaidBy(
+    'voiceover',
+    ['Document', say.menubar],
+    'VoiceOver does not say the name or role of the menubar, and does not for a plain ARIA menubar either.'
+  ),
+};
+const COLUMN_NAME = unsaidBy(
+  'voiceover',
+  ['Owner'],
+  'VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid.'
+);
+const SORT_CHANGE = unsaidBy(
+  'voiceover',
+  [say.sortedAscending],
+  'VoiceOver does not say that the sorting changed, and does not for a plain ARIA header either.'
+);
+const END_KEY = unsaidBy(
+  'voiceover',
+  ['100', '70'],
+  'VoiceOver moves its own cursor on End, so the new value is not heard, as with a plain range input; the value did change.'
+);
 const h3 = say.heading(3);
 const h4 = say.heading(4);
 
@@ -377,6 +412,7 @@ export const SCENARIOS = {
     }),
     overlay('opening again starts on the selected day', [press('Enter')], {
       hear: [say.selectedOption, '202'],
+      unsaid: CELL_SELECTED,
     }),
     overlay('Escape closes and returns to the trigger', [escape()], {
       dom: activeIs('Start date'),
@@ -397,7 +433,7 @@ export const SCENARIOS = {
     overlay(
       'the days between the ends of a range read as selected',
       [press('Enter'), press('ArrowRight')],
-      { hear: [say.selected] }
+      { hear: [say.selected], unsaid: CELL_SELECTED }
     ),
     operation(
       'an invalid typed date is announced with its error',
@@ -423,6 +459,16 @@ export const SCENARIOS = {
       'for comparison, a plain selected grid cell',
       [focus('[role=gridcell]|Reference day two'), focus('[role=gridcell]|Reference day one')],
       { comparison: true, page: '/fixture.html?case=reference-load' }
+    ),
+    operation(
+      'for comparison, a plain button named by a label and its value',
+      [
+        focus('button|Reference date'),
+        press('Enter'),
+        focus('button|Reference toggle'),
+        focus('button|Reference date'),
+      ],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
     ),
   ],
   'declarative-form': [
@@ -482,6 +528,16 @@ export const SCENARIOS = {
       dom: activeIs('Delete project'),
       hear: ['Delete project', say.button],
     }),
+    overlay(
+      'for comparison, a native dialog on a field',
+      [focus('button|Reference form'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-dialogs' }
+    ),
+    overlay(
+      'for comparison, a native alert dialog',
+      [escape(), focus('button|Reference warning'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-dialogs' }
+    ),
   ],
   drawer: [
     overlay(
@@ -662,6 +718,7 @@ export const SCENARIOS = {
   menubar: [
     operation('focus reads the menubar and its item', [focus('[data-menubar-item]|File')], {
       hear: ['Document', say.menubar, 'File'],
+      unsaid: MENUBAR_NAME,
     }),
     operation('Arrow Right moves to the next item', [press('ArrowRight')], {
       dom: activeIs('Edit'),
@@ -855,6 +912,7 @@ export const SCENARIOS = {
     operation('Home and End say the limits', [press('Home'), press('End')], {
       dom: stateIs('aria-valuenow', '70'),
       hear: ['70'],
+      unsaid: END_KEY,
     }),
     operation('Tab reaches the step buttons by name', [tour()], {
       stops: [
@@ -898,6 +956,10 @@ export const SCENARIOS = {
       [focus('button|Reference toggle'), press('Enter')],
       { comparison: true, page: '/fixture.html?case=reference-states' }
     ),
+    operation('for comparison, a plain toolbar', [focus('button|Reference tool')], {
+      comparison: true,
+      page: '/fixture.html?case=reference-states',
+    }),
   ],
   select: [
     operation('focus reads the label, role and value', [focus('sb-select-trigger|Country')], {
@@ -959,7 +1021,11 @@ export const SCENARIOS = {
     ),
     operation('Arrow Right says the new value', [press('ArrowRight')], { hear: ['41'] }),
     operation('Page Up takes the large step', [press('PageUp')], { hear: ['51'] }),
-    operation('End says the maximum', [press('End')], { hear: ['100'] }),
+    operation('End says the maximum', [press('End')], {
+      dom: stateIs('aria-valuenow', '100'),
+      hear: ['100'],
+      unsaid: END_KEY,
+    }),
     operation('Tab reads each thumb of a range by its own name', [tour()], {
       stops: [
         ['Page size', say.slider, '25'],
@@ -1049,6 +1115,7 @@ export const SCENARIOS = {
       [press('ArrowRight'), press('ArrowRight')],
       {
         hear: ['Daniel Reyes', 'Owner'],
+        unsaid: COLUMN_NAME,
       }
     ),
     operation(
@@ -1059,6 +1126,7 @@ export const SCENARIOS = {
     operation('Enter sorts and says the new state', [press('Enter', LIVE)], {
       dom: `document.querySelector('[role=columnheader]').getAttribute('aria-sort') === 'ascending'`,
       hear: [say.sortedAscending],
+      unsaid: SORT_CHANGE,
     }),
     operation(
       'a cell cut off by its column is read in full',
@@ -1232,6 +1300,7 @@ export const SCENARIOS = {
       [press('Home'), press('ArrowRight'), press('ArrowRight')],
       {
         hear: ['Maya Okafor', 'Owner'],
+        unsaid: COLUMN_NAME,
       }
     ),
     operation('Enter edits an editable cell', [press('ArrowRight'), press('Enter')], {
@@ -1249,6 +1318,11 @@ export const SCENARIOS = {
         dom: `document.activeElement.closest('sb-virtual-list') !== null`,
         hear: ['Review schedule 2'],
       }
+    ),
+    operation(
+      'for comparison, a plain grid that moves by row',
+      [focus('[role=grid]|Reference rows'), press('ArrowDown')],
+      { comparison: true, page: '/fixture.html?case=reference-rows' }
     ),
   ],
 };

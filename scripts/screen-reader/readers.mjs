@@ -21,14 +21,18 @@ class SpeechLog {
     if (phrase !== '') this.phrases.push({ at: Date.now(), text: phrase });
   }
 
-  /** The phrases after index `from`, once nothing new was said for `quiet` ms. */
-  async settled(from, { first, max, quiet }) {
+  /**
+   * The phrases after index `from`, once nothing new was said for `quiet` ms. `atLeast` keeps listening
+   * that long whatever is said, for a message that waits for the current phrase to end.
+   */
+  async settled(from, { atLeast = 0, first, max, quiet }) {
     const start = Date.now();
     for (;;) {
       await sleep(40);
       const now = Date.now();
       const last = this.phrases.length > from ? this.phrases.at(-1).at : null;
       if (now - start >= max) break;
+      if (now - start < atLeast) continue;
       if (last === null ? now - start >= first : now - last >= quiet) break;
     }
     return this.phrases.slice(from).map(({ text }) => text);

@@ -71,15 +71,27 @@
       if (!found) throw new Error(`nothing on the page matches ${target}`);
       return found;
     },
-    /** Trusted keys the page received since the last call: proof that a key reached the browser. */
-    keys: () => received.splice(0),
+    /**
+     * The trusted keys and pointer moves the page received since the last call: proof that a key
+     * reached the browser, and a warning when a pointer nobody moved acted on the page.
+     */
+    received: () => ({ keys: keys.splice(0), pointer: pointer.splice(0) }),
   };
 
-  const received = [];
+  const keys = [];
+  const pointer = [];
   addEventListener(
     'keydown',
     (event) => {
-      if (event.isTrusted) received.push(event.key);
+      if (event.isTrusted) keys.push(event.key);
+    },
+    { capture: true }
+  );
+  addEventListener(
+    'pointerover',
+    (event) => {
+      const { clientX, clientY, isTrusted, target } = event;
+      if (isTrusted) pointer.push(`${clientX},${clientY} ${text(target.textContent).slice(0, 30)}`);
     },
     { capture: true }
   );

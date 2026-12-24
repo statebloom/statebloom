@@ -222,8 +222,26 @@ CASES['reference-states'] = () => {
       Reference page
     </button>
     <label for="reference-field">Reference field</label>
-    <input id="reference-field" aria-invalid="true" aria-describedby="reference-error" />
+    <input
+      id="reference-field"
+      value="reference value"
+      aria-invalid="true"
+      aria-describedby="reference-error"
+    />
     <p id="reference-error">Reference error text.</p>
+    <span id="reference-label">Reference date</span>
+    <button
+      type="button"
+      aria-labelledby="reference-label reference-value"
+      @click=${(event: Event) => {
+        (event.currentTarget as HTMLElement).firstElementChild!.textContent = 'June 1';
+      }}
+    >
+      <span id="reference-value">No date</span>
+    </button>
+    <div role="toolbar" aria-label="Reference tools">
+      <button type="button" aria-pressed="true">Reference tool</button>
+    </div>
     <table>
       <tr>
         <th scope="col" aria-sort="none">
@@ -267,6 +285,54 @@ CASES['reference-popup'] = () => {
     <div role="menubar" aria-label="Reference bar">
       <button type="button" role="menuitem">Reference item</button>
     </div>`;
+};
+
+/** Native modal dialogs: one that opens on a field with a value, and an alert dialog with a message. */
+CASES['reference-dialogs'] = () => {
+  const show = (event: Event): void =>
+    (event.currentTarget as HTMLElement).nextElementSibling!.closest('dialog')!.showModal();
+  return html`<button type="button" @click=${show}>Reference form</button>
+    <dialog aria-labelledby="reference-form-title" aria-describedby="reference-form-text">
+      <h2 id="reference-form-title">Reference form title</h2>
+      <p id="reference-form-text">Reference form text.</p>
+      <label>Reference name <input autofocus value="Quarterly report" /></label>
+    </dialog>
+    <button type="button" @click=${show}>Reference warning</button>
+    <dialog
+      role="alertdialog"
+      aria-labelledby="reference-warning-title"
+      aria-describedby="reference-warning-text"
+    >
+      <h2 id="reference-warning-title">Reference warning title</h2>
+      <p id="reference-warning-text">Reference warning text.</p>
+      <button type="button" autofocus>Reference answer</button>
+    </dialog>`;
+};
+
+/** A grid whose active descendant is the whole row, as the virtual list's is, with no live region. */
+CASES['reference-rows'] = () => {
+  const move = (event: KeyboardEvent): void => {
+    const grid = event.currentTarget as HTMLElement;
+    const at = Number(grid.getAttribute('aria-activedescendant')?.split('-').at(-1));
+    const next = at + ({ ArrowDown: 1, ArrowUp: -1 }[event.key] ?? 0);
+    if (!document.getElementById(`reference-row-${next}`)) return;
+    event.preventDefault();
+    grid.setAttribute('aria-activedescendant', `reference-row-${next}`);
+  };
+  return html`<div
+    role="grid"
+    tabindex="0"
+    aria-label="Reference rows"
+    aria-activedescendant="reference-row-1"
+    @keydown=${move}
+  >
+    ${['Apple', 'Lemon', 'Plum'].map(
+      (label, index) =>
+        html`<div role="row" id=${`reference-row-${String(index + 1)}`}>
+          <span role="gridcell">${label}</span> <span role="gridcell">Fruit</span>
+        </div>`
+    )}
+  </div>`;
 };
 
 /** The three ways to write an assertive region, each filled by its button. */

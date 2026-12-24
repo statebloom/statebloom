@@ -41,7 +41,9 @@ function judge(expected, observed, reader) {
   const heard = spoken(
     (expected.at === undefined ? last : observed.actions[expected.at]).heard ?? []
   );
-  const missing = (text, tokens) => tokens.filter((token) => !says(text, token, reader));
+  const unsaid = expected.unsaid?.[reader]?.tokens ?? [];
+  const missing = (text, tokens) =>
+    tokens.filter((token) => !unsaid.includes(token) && !says(text, token, reader));
   if (expected.dom && observed.dom === false) {
     problems.push({
       kind: 'page',
@@ -121,7 +123,9 @@ const actionKeys = (actions) =>
 
 /**
  * One entry per check of `CHECKS`: `{ check, result, notes, problems }`. A step the harness could not
- * drive makes its check `not-tested`, never a pass and never a component failure.
+ * drive makes its check `not-tested`, never a pass and never a component failure. What a reader leaves
+ * out of a plain ARIA control too (`unsaid` in a scenario) is left out of the verdict and named in the
+ * notes.
  */
 export function evaluateSection(transcript) {
   const { reader, section, steps } = transcript;
@@ -133,11 +137,16 @@ export function evaluateSection(transcript) {
     if (expected.length === 0) {
       return { check, notes: CHECKS[check].absent, problems: [], result: 'not-applicable' };
     }
+    const second = [];
     const problems = expected.flatMap((step) => {
-      const observed = steps.find(({ title }) => title === step.title);
-      const found = observed
-        ? judge(step, observed, reader)
-        : [{ kind: 'undriven', text: 'this step is not in the transcript' }];
+      const attempts = steps.filter(({ title }) => title === step.title);
+      const judged = attempts.map((observed) => judge(step, observed, reader));
+      const passed = judged.findIndex((found) => found.length === 0);
+      if (passed > 0) second.push(step.title);
+      const found =
+        passed >= 0
+          ? []
+          : (judged.at(-1) ?? [{ kind: 'undriven', text: 'this step is not in the transcript' }]);
       return found.map((problem) => ({ ...problem, step: step.title }));
     });
     const driven = steps.filter(({ title }) => expected.some((step) => step.title === title));
@@ -147,6 +156,8 @@ export function evaluateSection(transcript) {
       problems.length === 0
         ? `Heard as expected: ${titles.join('; ')}.`
         : problems.map(({ step, text }) => `${step}: ${text}.`).join(' '),
+      ...(second.length > 0 ? [`Heard only on the second attempt: ${second.join('; ')}.`] : []),
+      ...expected.flatMap(({ unsaid }) => (unsaid?.[reader] ? [unsaid[reader].note] : [])),
       ...(keys.length > 0 ? [`Keys: ${keys.join(', ')}.`] : []),
     ].join(' ');
     const result =

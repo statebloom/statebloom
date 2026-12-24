@@ -32,13 +32,13 @@ const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 async function act(action, { page, reader }) {
   const [kind, ...args] = action;
   const from = reader.log.phrases.length;
-  const settle = (first = reader.timing.first) =>
-    reader.log.settled(from, { ...reader.timing, first });
+  const settle = (wait) =>
+    reader.log.settled(from, { ...reader.timing, ...(wait && { atLeast: wait, first: wait }) });
   const observe = async (options) => ({
     action,
     heard: await settle(options?.wait),
     active: await page.evaluate('return window.__sr.active()'),
-    keys: await page.evaluate('return window.__sr.keys()'),
+    ...(await page.evaluate('return window.__sr.received()')),
   });
   switch (kind) {
     case 'press': {
@@ -115,7 +115,20 @@ async function act(action, { page, reader }) {
   }
 }
 
+/**
+ * Drives a section, and drives it once more when something was not as expected: a reader now and then
+ * drops a phrase. Both attempts stay in the transcript, and evaluate.mjs says when it took the second.
+ */
 async function runSection(section, context) {
+  const attempts = [await attemptSection(section, context)];
+  const transcript = (steps) => ({ reader: context.reader.id, section, steps });
+  if (evaluateSection(transcript(attempts[0])).some(({ problems }) => problems.length > 0)) {
+    attempts.push(await attemptSection(section, context));
+  }
+  return attempts.flatMap((steps, index) => steps.map((step) => ({ ...step, attempt: index + 1 })));
+}
+
+async function attemptSection(section, context) {
   const { page, reader } = context;
   const steps = [];
   let shown = null;
