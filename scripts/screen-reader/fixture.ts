@@ -463,6 +463,7 @@ CASES['open'] = () => {
         const input = target() as HTMLInputElement;
         input.setSelectionRange(input.value.length, input.value.length);
       },
+      close: () => element.close(),
       disp: () => {
         element.style.display = 'flex';
       },
