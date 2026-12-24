@@ -9,8 +9,9 @@ import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmen
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
 import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import { announce, mountAnnouncer } from '@statebloom/view/announcer';
 import { createTable } from '@statebloom/view/table';
-import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
+import { effect, html, nothing, render, signal, type TemplateResult } from '@statebloom/view/view';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>
@@ -416,6 +417,219 @@ CASES['reference-grid'] = () => {
         </div>`
     )}
   </div>`;
+};
+
+/** `&v=a,b`: which of the ways below a variant case is built. */
+const flags = new Set(new URLSearchParams(location.search).get('v')?.split(','));
+
+/** An alert dialog opened in the ways ours could be: which part keeps VoiceOver from its message? */
+CASES['variant-dialog'] = () => {
+  const show = (event: Event): void => {
+    const element = (event.currentTarget as HTMLElement).nextElementSibling as HTMLDialogElement;
+    const answer = element.querySelector<HTMLElement>('[data-answer]')!;
+    answer.toggleAttribute('autofocus', flags.has('autofocus'));
+    element.showModal();
+    if (flags.has('refocus')) answer.focus();
+  };
+  const answer = html`<button type="button" data-answer>Variant answer</button>`;
+  return html`<button type="button" @click=${show}>Variant warning</button>
+    <dialog
+      role="alertdialog"
+      aria-labelledby="variant-dialog-title"
+      aria-describedby="variant-dialog-text"
+    >
+      <h2 id="variant-dialog-title">Variant title</h2>
+      <p id="variant-dialog-text">Variant message.</p>
+      ${flags.has('close') ? html`<button type="button" aria-label="Close">x</button>` : ''}
+      ${
+        flags.has('group')
+          ? html`<div role="group" aria-labelledby="variant-dialog-title" tabindex="0">
+              ${answer}
+            </div>`
+          : answer
+      }
+    </dialog>`;
+};
+
+/** An error that appears under a field and describes it. */
+CASES['variant-error'] = () => {
+  const failed = signal(false);
+  const host = document.createElement('div');
+  const text = 'Variant error text.';
+  const error = (): TemplateResult => {
+    if (flags.has('self')) return html`<p id="variant-error" role="alert">${text}</p>`;
+    if (flags.has('inner'))
+      return html`<p id="variant-error"><span role="alert">${text}</span></p>`;
+    if (flags.has('outer')) return html`<div role="alert"><p id="variant-error">${text}</p></div>`;
+    return html`<p id="variant-error">${text}</p>`;
+  };
+  effect(() => {
+    render(
+      html`<label for="variant-field">Variant field</label>
+        <input
+          id="variant-field"
+          value="variant value"
+          aria-invalid=${String(failed())}
+          aria-describedby="variant-error"
+        />${failed() ? error() : ''}`,
+      host
+    );
+  });
+  const check = (): void => {
+    failed.set(true);
+    if (flags.has('announce')) announce(text);
+  };
+  return html`${host}<button type="button" @click=${check}>Variant check</button>`;
+};
+
+/** A trigger named by a label and its value, whose popup closes with a choice and an announcement. */
+CASES['variant-trigger'] = () => {
+  let open = false;
+  let value = 'No date';
+  const host = document.createElement('div');
+  const trigger = (): HTMLElement => host.querySelector<HTMLElement>('[aria-haspopup]')!;
+  const choose = (): void => {
+    value = 'June 1';
+    const delay = [...flags].find((flag) => flag.startsWith('delay'))?.slice(5);
+    if (delay !== undefined) setTimeout(() => announce('Variant range chosen.'), Number(delay));
+    if (flags.has('first')) trigger().focus();
+    open = false;
+    paint();
+    if (!flags.has('first')) trigger().focus();
+  };
+  const paint = (): void => {
+    render(
+      html`<label id="variant-label">Variant date</label>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded=${String(open)}
+          aria-labelledby=${flags.has('aria') ? nothing : 'variant-label variant-value'}
+          aria-label=${flags.has('aria') ? `Variant date ${value}` : nothing}
+          @click=${() => {
+            open = true;
+            paint();
+            host.querySelector<HTMLElement>('[data-day]')?.focus();
+          }}
+        >
+          <span id="variant-value">${value}</span>
+        </button>
+        ${
+          open
+            ? html`<div role="dialog" aria-label="Variant calendar">
+                <button type="button" data-day @click=${choose}>Variant day</button>
+              </div>`
+            : ''
+        }`,
+      host
+    );
+  };
+  paint();
+  return html`${host}<button type="button">Variant other</button>`;
+};
+
+/** A grid that moves by row, in the ways a row could be read. */
+CASES['variant-grid'] = () => {
+  const rows = [
+    ['Apple', 'Red'],
+    ['Lemon', 'Yellow'],
+    ['Plum', 'Purple'],
+  ];
+  const byCell = flags.has('cell') || flags.has('named');
+  let at = 0;
+  let onCell = false;
+  const grid = (): HTMLElement => document.querySelector<HTMLElement>('[data-variant-grid]')!;
+  const show = (): void => {
+    const row = grid().querySelectorAll<HTMLElement>('[data-row]')[at]!;
+    for (const cell of grid().querySelectorAll('[role=gridcell]')) {
+      cell.removeAttribute('id');
+      cell.removeAttribute('aria-labelledby');
+    }
+    const cell = row.firstElementChild!;
+    if (!byCell && !onCell) {
+      grid().setAttribute('aria-activedescendant', row.id);
+    } else {
+      cell.id = `${row.id}-${onCell ? 'cell' : 'lead'}`;
+      if (flags.has('named') && !onCell) {
+        const rest = row.lastElementChild!;
+        rest.id = `${row.id}-rest`;
+        cell.setAttribute('aria-labelledby', `${cell.id} ${rest.id}`);
+      }
+      grid().setAttribute('aria-activedescendant', cell.id);
+    }
+    if (flags.has('live') && !onCell) {
+      document.querySelector('[data-variant-live]')!.textContent = `Row ${at + 1} of 3`;
+    }
+  };
+  const move = (event: KeyboardEvent): void => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step !== undefined) at = Math.min(Math.max(at + step, 0), 2);
+    else if (event.key === 'ArrowRight') onCell = true;
+    else return;
+    event.preventDefault();
+    show();
+  };
+  queueMicrotask(show);
+  return html`<div
+      data-variant-grid
+      role=${flags.has('tree') ? 'treegrid' : 'grid'}
+      tabindex="0"
+      aria-label="Variant grid"
+      @keydown=${move}
+    >
+      ${rows.map(
+        (cells, index) =>
+          html`<div
+            data-row
+            role="row"
+            id=${`variant-row-${index}`}
+            aria-selected=${flags.has('tree') ? 'false' : nothing}
+            aria-label=${flags.has('rowlabel') ? cells.join(' ') : nothing}
+          >
+            ${cells.map((label) => html`<span role="gridcell">${label} </span>`)}
+          </div>`
+      )}
+    </div>
+    <div data-variant-live aria-live="polite" class="sr-only"></div>`;
+};
+
+/** Leaving a button in a cell for the grid, whose active descendant is that cell. */
+CASES['variant-leave'] = () => {
+  const leave = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    const grid = event.currentTarget as HTMLElement;
+    const wait = [...flags].find((flag) => flag.startsWith('wait'))?.slice(4);
+    if (wait !== undefined) {
+      grid.removeAttribute('aria-activedescendant');
+      setTimeout(
+        () => grid.setAttribute('aria-activedescendant', 'variant-leave-cell'),
+        Number(wait)
+      );
+    }
+    grid.focus();
+  };
+  return html`<div
+    role="grid"
+    tabindex="0"
+    aria-label="Variant leave"
+    aria-activedescendant="variant-leave-cell"
+    @keydown=${leave}
+  >
+    <div role="row">
+      <span role="gridcell" id="variant-leave-cell"
+        ><button type="button" tabindex="-1">Variant archive</button></span
+      >
+    </div>
+  </div>`;
+};
+
+/** A status written `at<ms>` after the page was built, into a region mounted at once. */
+CASES['variant-load'] = () => {
+  const at = [...flags].find((flag) => flag.startsWith('at'))?.slice(2);
+  mountAnnouncer();
+  setTimeout(() => announce('Variant status at load.'), Number(at));
+  return html`<p>Variant page</p>`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';

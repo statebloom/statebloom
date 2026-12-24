@@ -1362,3 +1362,60 @@ export const SCENARIOS = {
 function selectAll() {
   return process.platform === 'darwin' ? 'Command+a' : 'Control+a';
 }
+
+// Ways a component could be written, tried side by side on the readers (`--section variant-<name>`).
+// They are no part of a run of every section and decide nothing.
+const variant = (check, name, v, actions) =>
+  [1, 2].map((time) =>
+    check(`${v} (${time})`, actions, {
+      comparison: true,
+      fresh: true,
+      page: `/fixture.html?case=variant-${name}&v=${v}`,
+    })
+  );
+export const VARIANTS = {
+  'variant-dialog': [
+    'close,refocus',
+    'group,refocus',
+    'close,group,refocus',
+    'close,group,autofocus',
+    'close,group,autofocus,refocus',
+  ].flatMap((v) =>
+    variant(overlay, 'dialog', v, [focus('button|Variant warning'), press('Enter', LIVE)])
+  ),
+  'variant-error': ['self', 'inner', 'outer', 'announce'].flatMap((v) =>
+    variant(announcement, 'error', v, [
+      focus('button|Variant check'),
+      press('Enter', LIVE),
+      focus('input|Variant field'),
+    ])
+  ),
+  'variant-grid': ['tree', 'rowlabel', 'cell', 'cell,live', 'named', 'named,live'].flatMap((v) =>
+    variant(operation, 'grid', v, [
+      focus('[data-variant-grid]'),
+      press('ArrowDown', { wait: 3000 }),
+      press('ArrowRight', { wait: 3000 }),
+    ])
+  ),
+  'variant-leave': ['plain', 'wait0', 'wait100', 'wait300'].flatMap((v) =>
+    variant(operation, 'leave', v, [focus('button|Variant archive'), press('Escape', LIVE)])
+  ),
+  'variant-load': ['at0', 'at500', 'at1000', 'at2000'].flatMap((v) =>
+    variant(announcement, 'load', v, [['reload', { wait: 7000 }]])
+  ),
+  'variant-trigger': [
+    'delay0',
+    'first,delay0',
+    'aria,delay500',
+    'first,delay500',
+    'delay1000',
+  ].flatMap((v) =>
+    variant(overlay, 'trigger', v, [
+      focus('button|Variant date'),
+      press('Enter'),
+      press('Enter', { wait: 7000 }),
+      focus('button|Variant other'),
+      focus('button|Variant date'),
+    ])
+  ),
+};
