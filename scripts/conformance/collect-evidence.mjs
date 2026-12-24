@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
 import { GALLERY_CHECK, READERS } from './criteria.mjs';
-import { galleryJobProblems } from './gallery-jobs.mjs';
+import { galleryDate, galleryJobProblems } from './gallery-jobs.mjs';
 import { entryKey, mergeEntries, readRecord, sectionIds } from './records.mjs';
 import { createSourceIndex, sourceHash } from './source-files.mjs';
 
@@ -131,7 +131,7 @@ function recordGalleryRun(id, sections) {
           version: `Playwright ${version('@playwright/test')}`,
         },
         os: 'Ubuntu (GitHub-hosted)',
-        date: jobs.find(({ name }) => name === 'Gallery in chromium').completedAt.slice(0, 10),
+        date: galleryDate(jobs),
         result: 'pass',
         notes:
           'The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.',

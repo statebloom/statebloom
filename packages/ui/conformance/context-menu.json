@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51463155027",
-      "sourceHash": "sha256-c8d76152553fd91b7dd23b1bd3223b8575d902eafc3dd4899258624c4be188d2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
       "check": "sr-reading",

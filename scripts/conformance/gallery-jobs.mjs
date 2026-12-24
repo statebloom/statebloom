@@ -2,6 +2,16 @@
 // engine's themes and are named `Gallery in <engine> (<part> of <parts>)`.
 const ENGINES = ['chromium', 'firefox', 'webkit'];
 
+/** The day (`YYYY-MM-DD`) the last of the gallery jobs in `jobs` finished. */
+export function galleryDate(jobs) {
+  const name = new RegExp(`^Gallery in (?:${ENGINES.join('|')})\\b`);
+  return jobs
+    .filter((job) => name.test(job.name))
+    .map((job) => job.completedAt.slice(0, 10))
+    .toSorted()
+    .at(-1);
+}
+
 /**
  * What keeps `jobs` (`gh run view --json jobs`) from being a pass of the gallery check in every
  * engine: a job that is absent, a part that is absent, or one that did not succeed.
