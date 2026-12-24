@@ -11,6 +11,7 @@
 // `lang` is a Shiki language id: `ts`, `tsx`, `html`, `css`, `bash`, or `text` for output with no
 // syntax.
 import { Code } from 'astro:components';
+import type { ComponentProps } from 'astro/types';
 import {
   CODE_DEFAULT_COLOR,
   CODE_THEMES,
@@ -19,7 +20,7 @@ import {
 
 interface Props {
   code: string;
-  lang: string;
+  lang: NonNullable<ComponentProps<typeof Code>['lang']>;
 }
 const { code, lang } = Astro.props;
 ---

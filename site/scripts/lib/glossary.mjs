@@ -138,5 +138,8 @@ export const GLOSSARY = [
   },
 ];
 
-/** Where a `see` link goes: its site path, or the repository file on `main`. */
+/**
+ * Where a `see` link goes: its site path, or the repository file on `main`.
+ * @param {GlossaryEntry['see']} see
+ */
 export const seeHref = ({ path, repoPath }) => path ?? `${PUBLIC_REPO}/blob/main/${repoPath}`;

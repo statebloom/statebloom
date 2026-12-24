@@ -196,6 +196,7 @@ jobs:
     # builds for the jobs that drive browsers. It installs no browser, so those jobs start sooner.
     # `test:site` runs the site tests that need site/node_modules, which `build:site` installs (the
     # guards job installs only the root workspace, so `test:guards` leaves them out).
+    # `check:types:site` type-checks the .astro files with `tsc` and Astro's content mapper.
     name: Docs site build
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -221,6 +222,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
       - run: pnpm run test:site
+      - run: pnpm run check:types:site
 
   docs-site:
     # The real-browser checks of the site the docs-build job made. This job's name is a required

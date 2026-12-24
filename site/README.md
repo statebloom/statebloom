@@ -80,6 +80,10 @@ scrolls in its own focusable box (the layout wraps tables, so a page writes a pl
 in Chromium and fails on sideways scroll at 320px and on an axe `target-size` or
 `scrollable-region-focusable` violation at 320px or 1280px.
 
+`pnpm run check:types:site` (CI's `docs-site` job) type-checks the `.astro` files, their inline
+scripts included. `astro build` does not. `tsc` reads the files through
+`@astrojs/ts-content-mapper`, set up in `tsconfig.json`.
+
 A page must give `DocsLayout` a `description`, one plain sentence; a page without one fails the
 build with a message naming it. A generated Markdown page gets it from its frontmatter.
 

@@ -10,16 +10,10 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 //   - the sync contract: packages/local-first/src/sync/sync-source.ts; the snapshot batches:
 //     examples/reference-consumer/src/reference-consumer.test.ts.
 // The limits are stated in full on /local-first-sync/; keep the summary below in step with it.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import todoStoreSource from '../../../packages/create-statebloom/template/src/todo-store.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as todoStoreSource above.
 import todoStoreTestSource from '../../../packages/create-statebloom/template/src/todo-store.test.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as todoStoreSource above.
 import appSource from '../../../packages/create-statebloom/template/src/app.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as todoStoreSource above.
 import syncSourceSource from '../../../packages/local-first/src/sync/sync-source.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as todoStoreSource above.
 import referenceTestSource from '../../../examples/reference-consumer/src/reference-consumer.test.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';

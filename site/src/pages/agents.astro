@@ -8,12 +8,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // The SB201 exchange is read at build time from the captured
 // fixtures through site/scripts/lib/intro.mjs, so it cannot drift from what the library emits
 // (packages/view/src/sb201-exchange.node.test.ts fails when the emitted text changes).
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
 import sb201Thrown from '../../../packages/view/src/__fixtures__/sb201-thrown.txt?raw';
-// @ts-expect-error — same `?raw` suffix-import caveat as counterSource above.
 import sb201Help from '../../../packages/view/src/__fixtures__/sb201-help.txt?raw';
 // The starter prompt below: one source (site/scripts/lib/agent-prompt.mjs), rendered into the static
 // HTML so it reads without scripts; the inline script at the end of the page only adds copying.
@@ -249,7 +245,7 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
       const prompt = document.getElementById('agent-prompt-text');
       const button = document.getElementById('agent-prompt-copy');
       const status = document.getElementById('agent-prompt-status');
-      if (!prompt || !button || !status || !navigator.clipboard) return;
+      if (!prompt || !button?.parentElement || !status || !navigator.clipboard) return;
       button.parentElement.hidden = false;
       button.addEventListener('click', () => {
         navigator.clipboard.writeText(prompt.textContent).then(
