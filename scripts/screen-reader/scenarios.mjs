@@ -258,6 +258,16 @@ export const SCENARIOS = {
     reading('a disabled checkbox is read as unavailable', [read()], {
       lines: [['Disabled, checked', say.checkbox, say.checked, say.disabled]],
     }),
+    announcement(
+      'continuing without the required box says the error',
+      [focus('button|Continue'), press('Enter', LIVE)],
+      { fresh: true, hear: ['Accept the terms to continue'] }
+    ),
+    operation(
+      'the box then reads as required and invalid, with its error',
+      [focus('[role=checkbox]|I accept the terms')],
+      { hear: ['I accept the terms', say.required, say.invalid, 'Accept the terms to continue'] }
+    ),
   ],
   combobox: [
     operation('focus reads the label, role and value', [focus('input|City')], {
@@ -291,6 +301,10 @@ export const SCENARIOS = {
     reading('a disabled field is read as unavailable', [read()], {
       lines: [['Office city', say.combobox, say.disabled]],
       fresh: true,
+    }),
+    reading('for comparison, a plain disabled combobox', [read()], {
+      comparison: true,
+      page: '/fixture.html?case=reference-states',
     }),
   ],
   command: [
@@ -1193,6 +1207,11 @@ export const SCENARIOS = {
     reading('a disabled field is read as unavailable', [read()], {
       lines: [['Audit log', say.edit, say.disabled]],
     }),
+    operation(
+      'for comparison, a plain invalid field described by an alert',
+      [focus('input|Reference alert field')],
+      { comparison: true, page: '/fixture.html?case=reference-states' }
+    ),
   ],
   toast: [
     announcement(

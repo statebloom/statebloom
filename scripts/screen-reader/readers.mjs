@@ -218,6 +218,7 @@ export async function startReader(browser, server, firstUrl) {
       : {}
   );
   parkPointer(id);
+  if (id === 'voiceover') console.log(JSON.stringify(reader.getSettings()));
   const log = new SpeechLog();
   const stopListening = id === 'nvda' ? listenToNvda(log) : listenToVoiceOver(log);
   const activate = () =>
