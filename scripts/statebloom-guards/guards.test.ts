@@ -478,6 +478,7 @@ describe('component-elements', () => {
   const manifest = (declarations: object[]) => JSON.stringify({ modules: [{ declarations }] });
   const MAP = 'site/scripts/lib/component-pages.mjs';
   const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+  const ALIASES = 'scripts/component-element-aliases.json';
   const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
   const demo = {
     approval: 'https://example.com/decision',
@@ -494,12 +495,27 @@ describe('component-elements', () => {
     'packages/view/custom-elements.json': manifest([]),
     [COVERAGE]: JSON.stringify({ 'sb-tabs': { events: ['change'], parts: ['sb-tab'] } }),
     [EXCLUSIONS]: JSON.stringify([demo]),
+    [ALIASES]: '[]',
     [MAP]: "export const COMPONENT_MAP = { demo: {}, tabs: { elements: ['sb-tabs'] } };\n",
   };
+  // A section that lists an element of another section.
+  const borrowed = {
+    'examples/gallery/src/sections/chart.ts': '',
+    [MAP]:
+      "export const COMPONENT_MAP = { chart: { elements: ['sb-tab'] }, demo: {}, tabs: { elements: ['sb-tabs'] } };\n",
+  };
+  const alias = { element: 'sb-tab', reason: 'The chart is drawn by it.', section: 'chart' };
 
   it('passes a section with an element, an approved exclusion and a covered compound', () => {
     const result = guard('component-elements', ['--root', fixture(ok)]);
     expect(result.out).toContain('2 gallery section(s) and 2 element(s)');
+    expect(result.status).toBe(0);
+  });
+
+  it('passes a section whose element has another name, given its alias', () => {
+    const files = { ...ok, ...borrowed, [ALIASES]: JSON.stringify([alias]) };
+    const result = guard('component-elements', ['--root', fixture(files)]);
+    expect(result.out).toContain('3 gallery section(s)');
     expect(result.status).toBe(0);
   });
 
@@ -508,6 +524,31 @@ describe('component-elements', () => {
       'a section with no element and no exclusion',
       { 'examples/gallery/src/sections/chart.ts': '' },
       'The gallery section "chart" shows no custom element',
+    ],
+    [
+      'a section that lists only the element of another one',
+      borrowed,
+      'The gallery section "chart" shows no custom element of its own',
+    ],
+    [
+      'an alias for an element the section does not list',
+      { ...borrowed, [ALIASES]: JSON.stringify([{ ...alias, element: 'sb-tabs' }]) },
+      '<sb-tabs> is not a shipped element that COMPONENT_MAP',
+    ],
+    [
+      'an alias without a reason',
+      { ...borrowed, [ALIASES]: JSON.stringify([{ ...alias, reason: ' ' }]) },
+      '"chart" needs a `reason`',
+    ],
+    [
+      'an alias of a section that is gone',
+      { [ALIASES]: JSON.stringify([alias]) },
+      '"chart", which is no gallery section',
+    ],
+    [
+      'an alias of a section that has an element of its name',
+      { [ALIASES]: JSON.stringify([{ ...alias, section: 'tabs' }]) },
+      '"tabs", which has <sb-tabs>',
     ],
     [
       'an exclusion of a section that is gone',

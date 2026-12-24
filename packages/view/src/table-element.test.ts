@@ -155,6 +155,22 @@ describe('<sb-table>', () => {
     expect(header(element, 'Name').dataset.filtered).toBeUndefined();
   });
 
+  it.each([
+    ['in the document', (_element: HTMLElement): void => {}],
+    ['while it is out of the document', (element: HTMLElement): void => element.remove()],
+  ])('forgets the user’s sort when the configuration is reset %s', async (_name, before) => {
+    const element = mount(config());
+    await userEvent.click(header(element, 'Name'));
+    expect(header(element, 'Name').getAttribute('aria-sort')).toBe('ascending');
+    before(element);
+    await Promise.resolve();
+    element.configuration = null;
+    expect(element.querySelector('[role="grid"]')).toBeNull();
+    element.configuration = config();
+    document.body.append(element);
+    expect(header(element, 'Name').getAttribute('aria-sort')).toBe('none');
+  });
+
   it('keeps the sort the user chose when its columns change', async () => {
     const element = mount(config());
     await userEvent.click(header(element, 'Name'));

@@ -18,14 +18,15 @@
 // version, browser and machine, and a page with any number must have it. Before a run is adopted
 // there is no value for any region, so a page that has one fails.
 //
-// Outside a region, a paragraph that names js-framework-benchmark may not state a measurement (a
-// number with ms, kB, MB, KiB, MiB or x). A number in a paragraph that does not name the benchmark
-// is not recognized.
+// Outside a region, a paragraph that names js-framework-benchmark may not state a measurement: a number
+// with a unit of time or size, a percentage or x, or a comparison such as "twice as fast" and "three
+// times the memory". A number in a paragraph that does not name the benchmark is not recognized.
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readTimingBaseline } from '../../benchmarks/baselines.mjs';
 import { summarize } from '../../benchmarks/harness/summary.mjs';
+import { isEntryPoint } from '../lib/entry-point.mjs';
 import { stampRegions } from '../lib/statebloom-generated.mjs';
 import { lineOf, listFiles, parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
@@ -35,7 +36,14 @@ const REGION = /<!-- generated:(benchmark\.[\w.-]+) -->([\s\S]*?)<!-- \/generate
 const MARKER = /<!-- \/?generated:benchmark\./g;
 const STAMP = 'benchmark.stamp';
 const NAMES_BENCHMARK = /js-framework-benchmark/i;
-const MEASUREMENT = /\b\d[\d,.]*\s?(?:ms|[kKM]i?B|x|×)(?![\w])/;
+const MEASUREMENT = new RegExp(
+  [
+    String.raw`\b\d[\d,.]*(?:\s|&nbsp;|-)?(?:[mµn]?s|(?:milli|micro)?sec(?:ond)?s?|[kKMG]i?B|(?:kilo|mega)?bytes?|x|×|%|per ?cent)(?!\w)`,
+    // "Twice" and "10 times" alone also count runs, so these need what they compare.
+    String.raw`\b(?:(?:[\d,.]+|two|three|four|five|six|seven|eight|nine|ten)[\s-]times|twice|half|double|triple)\s+(?:as|the|that|faster|slower|quicker|smaller|larger|lighter|less|fewer|more)\b`,
+  ].join('|'),
+  'i'
+);
 
 const FORMAT = {
   ms: (value) => `${value.toFixed(1)} ms`,
@@ -143,4 +151,5 @@ function main(argv) {
   return 0;
 }
 
-await runGuard('benchmark-published', () => main(process.argv.slice(2)));
+if (isEntryPoint(import.meta.url))
+  await runGuard('benchmark-published', () => main(process.argv.slice(2)));

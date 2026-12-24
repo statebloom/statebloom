@@ -5,16 +5,22 @@
 // Usage: node scripts/statebloom-guards/component-elements.mjs [--root <dir>]   (pnpm run check:component-elements)
 // Exit: 0 clean; 1 a violation, each printed with its remedy; 2 the guard could not run.
 //
-// Reads four committed files and the gallery's section directory:
+// Reads five committed files and the gallery's section directory:
 //   packages/{ui,view}/custom-elements.json              the shipped elements and their events
 //   site/scripts/lib/component-pages.mjs, COMPONENT_MAP   which elements a gallery section shows
 //   scripts/component-element-exclusions.json             the sections that have no element: `section`,
 //     `reason`, and `approval`, a link to where the owner approved it
+//   scripts/component-element-aliases.json                the sections whose element has another name:
+//     `section`, `element` and `reason`
 //   examples/framework-interop-conformance/src/components/coverage.json   the component cases: by tag,
 //     with the `parts` of a compound element and the `events` the case makes the host hear
 //
+// A section has an element when COMPONENT_MAP lists the shipped element named after it (`sb-<section>`)
+// or the one its alias names. Any other element it lists is a part or a neighbour.
+//
 // Fails when a gallery section has neither an element nor an exclusion; when an exclusion names no
-// section, names one that has an element, or gives no reason or approval; and when a shipped element,
+// section, names one that has an element, or gives no reason or approval; when an alias names no
+// section or an element COMPONENT_MAP does not list for it, or is not needed; and when a shipped element,
 // or an event it declares, is missing from the component cases, or the cases name one that is not
 // shipped. That the cases run and pass is `pnpm check:framework-interop`.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -24,6 +30,7 @@ import { isEntryPoint } from '../lib/entry-point.mjs';
 import { parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
 const EXCLUSIONS = 'scripts/component-element-exclusions.json';
+const ALIASES = 'scripts/component-element-aliases.json';
 const COVERAGE = 'examples/framework-interop-conformance/src/components/coverage.json';
 const MAP = 'site/scripts/lib/component-pages.mjs';
 const SECTIONS = 'examples/gallery/src/sections';
@@ -46,10 +53,27 @@ function shippedElements(root) {
   );
 }
 
-/** Problems with the sections that have no element. */
-export function sectionProblems({ elements, exclusions, map, sections }) {
+/** Problems with the sections that have no element, and with the lists that explain them. */
+export function sectionProblems({ aliases, elements, exclusions, map, sections }) {
   const problems = [];
-  const hasElement = (id) => (map[id]?.elements ?? []).some((tag) => elements.has(tag));
+  const lists = (id, tag) => elements.has(tag) && (map[id]?.elements ?? []).includes(tag);
+  const hasElement = (id) =>
+    lists(id, `sb-${id}`) ||
+    aliases.some(({ element, section }) => section === id && lists(id, element));
+  for (const { element, reason, section } of aliases) {
+    if (!sections.includes(section)) {
+      problems.push(
+        `${ALIASES} lists "${section}", which is no gallery section. Remove the entry.`
+      );
+    } else if (lists(section, `sb-${section}`)) {
+      problems.push(`${ALIASES} lists "${section}", which has <sb-${section}>. Remove the entry.`);
+    } else if (!lists(section, element)) {
+      problems.push(
+        `${ALIASES}: <${element}> is not a shipped element that COMPONENT_MAP (${MAP}) lists for "${section}".`
+      );
+    }
+    if (!reason?.trim()) problems.push(`${ALIASES}: "${section}" needs a \`reason\`.`);
+  }
   const excluded = new Set();
   for (const { approval, reason, section } of exclusions) {
     if (excluded.has(section)) problems.push(`${EXCLUSIONS} lists "${section}" twice.`);
@@ -70,7 +94,7 @@ export function sectionProblems({ elements, exclusions, map, sections }) {
   for (const section of sections) {
     if (excluded.has(section) || hasElement(section)) continue;
     problems.push(
-      `The gallery section "${section}" shows no custom element. Ship one and list it in COMPONENT_MAP (${MAP}); an exclusion in ${EXCLUSIONS} needs the owner's approval.`
+      `The gallery section "${section}" shows no custom element of its own. Ship <sb-${section}> and list it in COMPONENT_MAP (${MAP}), or name the element it is about in ${ALIASES}; an exclusion in ${EXCLUSIONS} needs the owner's approval.`
     );
   }
   return problems;
@@ -122,7 +146,13 @@ async function main(argv) {
   }
   const { COMPONENT_MAP: map } = await import(pathToFileURL(join(root, MAP)).href);
   const problems = [
-    ...sectionProblems({ elements, exclusions: readJson(root, EXCLUSIONS), map, sections }),
+    ...sectionProblems({
+      aliases: readJson(root, ALIASES),
+      elements,
+      exclusions: readJson(root, EXCLUSIONS),
+      map,
+      sections,
+    }),
     ...coverageProblems({ coverage: readJson(root, COVERAGE), elements }),
   ];
   if (problems.length > 0) {

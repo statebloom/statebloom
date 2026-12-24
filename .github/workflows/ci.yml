@@ -106,8 +106,8 @@ jobs:
     # "Dependency advisories"); it reads the registry, so an outage fails the job. On a pull request
     # it first checks that every non-merge commit carries a `Signed-off-by` line (CONTRIBUTING.md,
     # "Developer Certificate of Origin"; remedy: `git rebase --signoff <base>`). `check:conformance`
-    # fails on a gallery section without a complete conformance record and lists the stale ones, which
-    # block a release and no pull request; `check:accessibility-claims` fails when a published text
+    # fails on a gallery section without a complete conformance record and lists the stale and untested
+    # ones, which block a release and no pull request; `check:accessibility-claims` fails when a published text
     # claims more than the records support (packages/ui/conformance/README.md has both remedies).
     name: StateBloom guards
     runs-on: ubuntu-latest
@@ -148,7 +148,10 @@ jobs:
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift
-      - run: pnpm run check:benchmark-baselines
+      # On a pull request, the update records of its base commit must be unchanged too.
+      - run: pnpm run check:benchmark-baselines ${BASE:+--base "$BASE"}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
       - run: pnpm run check:benchmark-published
       - run: pnpm run check:conformance
       - run: pnpm run check:accessibility-claims

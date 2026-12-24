@@ -13,11 +13,13 @@ not part of the npm package.
   `sr-operation`, `sr-overlay`, `sr-announcements`) or `check-gallery`.
   `scripts/conformance/criteria.mjs` lists the criteria each section must answer and those left to the
   application.
-- `method` says who judged. `automated`: a script drove the page and compared the outcome, and `run`
+- `method` says who judged. A success criterion takes `agent-review` or `human`. `automated`: a script drove the page and compared the outcome, and `run`
   links to it. `agent-review`: a coding agent read the source, measured the page in headless Chromium
   and wrote the verdict. `human`: a person did it.
 - `result` is `pass`, `fail`, `not-applicable` or `not-tested`. A pass was observed. A `fail` names
   its open issue.
+- `approval` is `{ link, reason }`: the owner's decision to release although this `not-tested` entry
+  leaves its question open. Only the owner adds one. A new result for the entry replaces it.
 - `sourceHash` is taken over the files `scripts/conformance/source-files.mjs` names for the section,
   after `scripts/conformance/normalise-source.mjs` has removed comments and layout. When the code
   changes, the entry is stale: it describes the older code.
@@ -40,8 +42,9 @@ change. What it does:
 
 - `check:conformance` lists it, in CI too.
 - The docs site shows its result as "older code".
-- `pnpm release` refuses a real publish while a review or screen reader entry is stale or missing. A
-  `--dry-run` lists them. The `check-gallery` entry does not block, because CI runs that check again.
+- `pnpm release` refuses a real publish while a review or screen reader entry is stale or missing, or
+  says `not-tested` without an `approval`. An entry that says `not-tested` no longer counts once
+  another method has answered the same question. A `--dry-run` lists them. The `check-gallery` entry does not block, because CI runs that check again.
 
 `check:conformance` fails when a section has no record, a record leaves a question open, or a `fail`
 names no issue.
@@ -49,7 +52,7 @@ names no issue.
 ## Commands
 
 ```bash
-pnpm run check:conformance                          # every section has a valid record; lists stale ones
+pnpm run check:conformance                          # every section has a valid record; lists stale and untested entries
 pnpm run conformance:evidence --section menu,select # repeat the screen reader checks and update the records
 pnpm run conformance:probe --section menu           # print the measurements a review starts from
 pnpm run conformance:record --section menu ...      # write down what a person found

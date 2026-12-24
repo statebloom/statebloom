@@ -885,6 +885,11 @@ What the list reads once (`rowHeight`, the columns and their headers, the keymap
 and a difference creates the list again from `snapshot()` through the `restore` option. The old rows are
 applied first, so the ordinary `reset` rules carry the state to the new ones.
 
+Focus in a cell cannot stay, because its node goes with the old rows. The grid takes it before they are
+removed, which also lets a blur handler in the cell run while its row still exists. The same control of the
+new cell gets it back in a microtask: inside a `batch()`, which every template event handler is, the new
+rows render only when the handler ends.
+
 `selection` and `sort` are compared with the previous configuration and never with the grid. A host whose
 state lags behind the user by a render would otherwise undo the user's action, and an event would be
 needed for every correction.

@@ -55,9 +55,24 @@
     "reason": "Says what `verify` does with the reader's project."
   },
   {
+    "file": "packages/create-statebloom/template/README.md",
+    "text": "The saved title is also announced to screen readers through , the shared live region from .",
+    "reason": "Says what the code of the scaffolded example calls."
+  },
+  {
     "file": "packages/devtools/src/install.ts",
     "text": "Omit for a single-root page — multiple concurrent installations without a label remain functionally correct, just visually/accessibly indistinguishable.",
     "reason": "Says that two panels cannot be told apart."
+  },
+  {
+    "file": "packages/router/README.md",
+    "text": "A navigation changes the URL and must also notify keyboard and screen-reader users. is the framework default for the three things every SPA has to do and most forget: move focus into the new view (SC 2.4.3), announce the change (SC 4.1.3), and update (SC 2.4.2).",
+    "reason": "Says what `createRouteTransition` does and which criterion each step belongs to; no conformance is claimed."
+  },
+  {
+    "file": "packages/router/README.md",
+    "text": "**One spoken channel per navigation.** Focusing a heading makes the screen reader read it; writing the same text into a live region makes it read it _again_. (the default) therefore announces only when the focus move will not itself carry the route's identity — focus opted out, no target found, or a focused element whose text does not already contain the announcement. and are the explicit overrides.",
+    "reason": "Says when the function writes to the live region and why; no test with a screen reader is claimed."
   },
   {
     "file": "packages/ui/README.md",
@@ -70,9 +85,19 @@
     "reason": "Says where the required state is exposed; \"work as on\" is about options."
   },
   {
+    "file": "packages/ui/README.md",
+    "text": "**Read this before adopting anything in the list below.** Every primitive in this package has unit and a11y tests and a section in the component gallery ( , checked by ).",
+    "reason": "Says which automated tests exist: every primitive has its `*.a11y.test.ts`. The sentence is there to limit what they prove."
+  },
+  {
     "file": "packages/ui/src/checkbox.ts",
     "text": "The box must be checked for the owning form to be valid: sets , shows a visible after the label (hidden from assistive tech), and fails with while unchecked (so a native submit is blocked and the control is focused).",
     "reason": "Says where the required state is shown; \"checked\" is the checkbox."
+  },
+  {
+    "file": "packages/ui/src/emptyState.ts",
+    "text": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text.",
+    "reason": "Says what an option writes to the live region."
   },
   {
     "file": "packages/ui/src/input.ts",
@@ -90,9 +115,24 @@
     "reason": "Says what a skeleton is not for."
   },
   {
+    "file": "packages/ui/src/slider.ts",
+    "text": "Screen readers announce it after the slider's own name ( , or ), so \"Price\" and \"Minimum\" read as \"Price Minimum\".",
+    "reason": "Says in which order the two parts of the accessible name come, so that the caller can word them."
+  },
+  {
     "file": "packages/view/README.md",
     "text": "- **Accessible pending/error states**, demonstrated in : a `role= \"status\" aria-live=\"polite\" role=\"alert\"` error announcement with a retry action, and focus moved to the newly-loaded region once it is available.",
     "reason": "Names a pattern an example demonstrates."
+  },
+  {
+    "file": "packages/view/README.md",
+    "text": "The overlay primitives below have unit and a11y tests and a section in the component gallery ( , checked by ), but no application in this repository uses them: their API has been shaped only by a test and a gallery section, and no real view mounts and unmounts them.",
+    "reason": "Says which automated tests exist, and that no application has tried these primitives."
+  },
+  {
+    "file": "packages/view/README.md",
+    "text": "It can change at any time, so it can follow a user setting (WCAG 2.2.1).",
+    "reason": "Names the criterion an application can meet with the option; \"follow\" is about a user setting."
   },
   {
     "file": "packages/view/skills/statebloom/SKILL.md",
@@ -110,9 +150,19 @@
     "reason": "Tells the caller what the label must contain; \"pass\" is the option."
   },
   {
+    "file": "packages/view/src/overlays/combobox.ts",
+    "text": "Speak the match count once the user pauses: the live region is always in the DOM, and only its text changes, which is what a screen reader announces (SC 4.1.3).",
+    "reason": "Explains why a function changes only the text of the live region."
+  },
+  {
     "file": "packages/view/src/table-query.ts",
     "text": "**An adopter who needs any of the above should use a purpose-built row model; on Lit, that is ** (TanStack Table v9's Lit adapter, a reactive controller), composed with 's accessible sortable header and 's rendering. (\"Beyond \") describes which layer owns what.",
     "reason": "Points to another library for features this one lacks."
+  },
+  {
+    "file": "packages/view/src/vlist-input.ts",
+    "text": "Focus entering the grid names the cursor row (or its active cell) and announces it, so a screen reader hears where it is before the first arrow key.",
+    "reason": "Explains why a function writes to the live region."
   },
   {
     "file": "site/public/llms.txt",
@@ -170,6 +220,11 @@
     "reason": "Describes the guide about building your own components."
   },
   {
+    "file": "site/src/pages/accessibility.astro",
+    "text": "To tell a screen reader user about something that happened elsewhere on the page, such as a save confirmation, call announce(message) from @statebloom/view .",
+    "reason": "Tells the reader which function to call."
+  },
+  {
     "file": "site/src/pages/announcements.astro",
     "text": "WCAG 2.2 success criterion 2.4.11, Focus Not Obscured (Minimum), level AA: when a control receives keyboard focus, content the author added must not hide it entirely.",
     "reason": "Says what the success criterion requires."
@@ -180,14 +235,29 @@
     "reason": "The title of the guide about building your own components, or a link to it."
   },
   {
+    "file": "site/src/pages/announcements.astro",
+    "text": "Tell screen reader users about changes with announce(), choose between a toast that fades and an error that stays, and keep a focused control from being hidden behind sticky content.",
+    "reason": "Describes the guide."
+  },
+  {
     "file": "site/src/pages/concepts.astro",
     "text": "The guides apply the model to one job each: Local-first data , Routing , Testing components and Accessible Components .",
     "reason": "The title of the guide about building your own components, or a link to it."
   },
   {
+    "file": "site/src/pages/diagnostics.astro",
+    "text": "With no aria-label or aria-labelledby on the element or the handle, a screen reader announces a value with no name.",
+    "reason": "Says what goes wrong without a name."
+  },
+  {
     "file": "site/src/pages/getting-started.astro",
     "text": "npm run verify checks the new project and stops at the first problem: the type check, template diagnostics, lint, a boot of index.html in a DOM (any coded diagnostic or error fails it), an accessibility scan and your *.a11y.test.ts files.",
     "reason": "Says what `verify` does with the reader's project."
+  },
+  {
+    "file": "site/src/pages/routing.astro",
+    "text": "document.title is set to title . announcement (the page name in the loop above; it defaults to title ) is spoken through announce() from @statebloom/view only when the focused element's text does not already contain it, so a screen reader does not read the name twice.",
+    "reason": "Says when the function writes to the live region and why."
   },
   {
     "file": "site/src/pages/theming.astro",

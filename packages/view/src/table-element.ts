@@ -96,7 +96,8 @@ export class TableElement<Row = unknown> extends GridElement<
     before: TableConfiguration<Row> | null
   ): void {
     const { filters = {}, globalFilter = '', gridTemplateColumns, sort } = next;
-    if (sort !== undefined && JSON.stringify(sort) !== JSON.stringify(before?.sort)) {
+    if (before === null) this.#sort = sort ?? null;
+    else if (sort !== undefined && JSON.stringify(sort) !== JSON.stringify(before.sort)) {
       this.#sort = sort;
     }
     table.setSort(this.#sort);

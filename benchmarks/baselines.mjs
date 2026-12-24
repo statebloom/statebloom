@@ -7,7 +7,8 @@
 //                                             benchmarks/results/ that is the timing baseline and
 //                                             the only source of published numbers; absent until
 //                                             the first measured run is adopted
-//   benchmarks/baselines/updates/<baseline>-<NNNN>.json   one per update, never edited:
+//   benchmarks/baselines/updates/<baseline>-<NNNN>.json   one per update, never edited
+//                                             (compared with the base commit):
 //                                             `{ baseline, sequence, previous, sha256, date,
 //                                             version, reason }`
 //

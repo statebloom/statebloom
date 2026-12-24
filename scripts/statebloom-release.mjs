@@ -6,7 +6,8 @@
 //      `PUBLISH_REF` (`main`). Checked before anything is built; outside GitHub Actions there is
 //      nothing to check. Then the conformance gate (`releaseFindings` in
 //      scripts/conformance/evidence.mjs): every gallery section has a complete conformance record
-//      whose review and screen reader entries were made against the sources being released;
+//      whose review and screen reader entries were made against the sources being released, and none
+//      says `not-tested` without the owner's approval;
 //   1. `pnpm run pack:check` packs every package in `PUBLIC_PACKAGES` (each `prepack` builds it),
 //      checks the tarballs and installs them into a clean project;
 //   2. `releaseCheck` over the workspace manifests: no package in `PUBLIC_PACKAGES` is still

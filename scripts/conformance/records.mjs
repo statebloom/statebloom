@@ -14,6 +14,8 @@
 //   notes       what was observed, or why the check does not apply or was not made
 //   issue       the open issue of a 'fail' (required there, and allowed nowhere else)
 //   run         the CI run of an 'automated' entry (required there)
+//   approval    { link, reason }: the owner's decision to release although this 'not-tested' entry
+//               leaves its question open (allowed nowhere else)
 //   sourceHash  the state of the section's sources it was made against (source-files.mjs)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +40,7 @@ const FIELDS = [
   'notes',
   'issue',
   'run',
+  'approval',
   'sourceHash',
 ];
 
@@ -56,6 +59,11 @@ const isVersioned = (value) =>
   Object.keys(value).toSorted().join() === 'name,version' &&
   isText(value.name) &&
   isText(value.version);
+const isApproval = (value) =>
+  isObject(value) &&
+  Object.keys(value).toSorted().join() === 'link,reason' &&
+  isText(value.reason) &&
+  /^https:\/\/\S+$/.test(value.link);
 const isDate = (value) =>
   typeof value === 'string' &&
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
@@ -63,16 +71,16 @@ const isDate = (value) =>
   new Date(value).toISOString().startsWith(value);
 
 export const isScreenReaderCheck = (check) => Object.hasOwn(CHECKS, check);
+const isCriterion = (check) => Object.hasOwn(REVIEW_CRITERIA, check);
 const isKnownCheck = (check) =>
-  isScreenReaderCheck(check) || Object.hasOwn(REVIEW_CRITERIA, check) || check === GALLERY_CHECK;
+  isScreenReaderCheck(check) || isCriterion(check) || check === GALLERY_CHECK;
 
-/** What identifies an entry: a new answer to the same question replaces the old one. */
-export const entryKey = (entry) =>
-  [
-    entry.check,
-    entry.method,
-    ...(isScreenReaderCheck(entry.check) ? [entry.tool?.name, entry.browser?.name] : []),
-  ].join(' ');
+/** The question an entry answers: its check, for a screen reader check with one reader and browser. */
+export const entryQuestion = ({ browser, check, tool }) =>
+  isScreenReaderCheck(check) ? `${check} by ${tool?.name} with ${browser?.name}` : `${check}`;
+
+/** What identifies an entry: a new answer by the same method replaces the old one. */
+export const entryKey = (entry) => `${entry.method} ${entryQuestion(entry)}`;
 
 const CHECK_ORDER = [GALLERY_CHECK, ...Object.keys(CHECKS), ...Object.keys(REVIEW_CRITERIA)];
 
@@ -86,6 +94,9 @@ export function entryProblems(entry) {
   if (!isKnownCheck(entry.check))
     problems.push(`has an unknown check ${JSON.stringify(entry.check)}`);
   if (!METHODS.includes(entry.method)) problems.push(`needs a method: ${METHODS.join(', ')}`);
+  if (entry.method === 'automated' && isCriterion(entry.check)) {
+    problems.push('is a criterion a script cannot judge: its method is agent-review or human');
+  }
   if (!RESULTS.includes(entry.result)) problems.push(`needs a result: ${RESULTS.join(', ')}`);
   if (!isVersioned(entry.tool)) problems.push('needs a tool { name, version }');
   if (!isVersioned(entry.browser)) problems.push('needs a browser { name, version }');
@@ -107,6 +118,11 @@ export function entryProblems(entry) {
   }
   if (entry.run !== undefined && !(typeof entry.run === 'string' && RUN.test(entry.run))) {
     problems.push('has a run that is not the URL of a CI run');
+  }
+  if (entry.approval !== undefined && entry.result !== 'not-tested') {
+    problems.push(`has an approval but its result is ${JSON.stringify(entry.result)}`);
+  } else if (entry.approval !== undefined && !isApproval(entry.approval)) {
+    problems.push("needs an approval { link, reason }, the link to the owner's decision");
   }
   return problems;
 }

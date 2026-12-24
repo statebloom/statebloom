@@ -11,6 +11,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { hashOf } from '../../benchmarks/baselines.mjs';
 import { compareCounts } from '../../benchmarks/gate/counts-compare.mjs';
 import { compareTiming, incomparable, unusable } from '../../benchmarks/gate/timing-compare.mjs';
+import { auditText } from './benchmark-published.mjs';
 import { syntheticResults } from '../../benchmarks/harness/synthetic-results.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -179,6 +180,95 @@ describe('benchmark-baselines', () => {
   });
 });
 
+describe('benchmark-baselines against the base commit', () => {
+  const [first, second, third] = [{ bytes: 1 }, { bytes: 2 }, { bytes: 3 }];
+  const updates = 'benchmarks/baselines/updates';
+  // A Git hook sets variables that would point these commands at the repository it runs for.
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_'))
+  );
+  const run = (root: string, command: string, ...args: string[]) => {
+    const { status, stderr, stdout } = spawnSync(command, args, {
+      cwd: root,
+      encoding: 'utf8',
+      env,
+    });
+    return { out: stdout + stderr, status };
+  };
+  const git = (root: string, ...args: string[]): void => {
+    const identity = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com'];
+    const { out, status } = run(root, 'git', ...identity, '-c', 'commit.gpgsign=false', ...args);
+    if (status !== 0) throw new Error(out);
+  };
+  const check = (root: string, ...args: string[]) =>
+    run(root, process.execPath, join(HERE, 'benchmark-baselines.mjs'), '--root', root, ...args);
+  const put = (root: string, file: string, content: unknown): void =>
+    writeFileSync(join(root, file), JSON.stringify(content, null, 2));
+
+  /** A clone on a branch that left `base`, which has two recorded updates. */
+  function repository(base = 'main'): string {
+    const root = fixture({
+      'benchmarks/baselines/counts.json': second,
+      [`${updates}/counts-0001.json`]: record('counts', 1, null, first),
+      [`${updates}/counts-0002.json`]: record('counts', 2, hashOf(first), second),
+    });
+    git(root, 'init', '--quiet', `--initial-branch=${base}`);
+    git(root, 'add', '.');
+    git(root, 'commit', '--quiet', '-m', 'base');
+    git(root, 'checkout', '--quiet', '-b', 'change');
+    return root;
+  }
+  /** What the finding was: a new baseline, with the hash in the latest record rewritten to match. */
+  function rewrite(root: string): void {
+    put(root, 'benchmarks/baselines/counts.json', third);
+    put(root, `${updates}/counts-0002.json`, record('counts', 2, hashOf(first), third));
+  }
+
+  it('fails when the latest record was rewritten for a new baseline, committed or not', () => {
+    const root = repository();
+    expect(check(root, '--base', 'main')).toMatchObject({ status: 0 });
+    rewrite(root);
+    const failure = { out: expect.stringContaining('counts-0002.json was edited'), status: 1 };
+    expect(check(root, '--base', 'main')).toMatchObject(failure);
+    expect(check(root)).toMatchObject(failure);
+    git(root, 'commit', '--quiet', '-am', 'rewrite');
+    expect(check(root, '--base', 'main')).toMatchObject(failure);
+  });
+
+  it('fails when every record was replaced by one', () => {
+    const root = repository();
+    git(root, 'rm', '--quiet', `${updates}/counts-0002.json`);
+    put(root, `${updates}/counts-0001.json`, record('counts', 1, null, second));
+    const { out, status } = check(root, '--base', 'main');
+    expect(status).toBe(1);
+    expect(out).toContain('counts-0001.json was edited');
+    expect(out).toContain('counts-0002.json was removed');
+  });
+
+  it('passes a new record, and a later change to it on the same branch', () => {
+    const root = repository();
+    const add = (data: unknown): void => {
+      put(root, 'benchmarks/baselines/counts.json', data);
+      put(root, `${updates}/counts-0003.json`, record('counts', 3, hashOf(second), data));
+      git(root, 'add', '.');
+      git(root, 'commit', '--quiet', '-m', 'update');
+    };
+    add(third);
+    expect(check(root, '--base', 'main')).toMatchObject({ status: 0 });
+    add({ bytes: 4 });
+    expect(check(root, '--base', 'main')).toMatchObject({ status: 0 });
+  });
+
+  it('does not run against a base it cannot find, and says when it has none', () => {
+    const root = repository('trunk');
+    expect(check(root, '--base', 'main')).toMatchObject({ status: 2 });
+    expect(check(root)).toMatchObject({
+      out: expect.stringContaining('were not compared'),
+      status: 0,
+    });
+  });
+});
+
 describe('benchmark-published', () => {
   const results = syntheticResults({ value: (library) => (library === 'statebloom' ? 20 : 40) });
   const timing = { results: 'benchmarks/results/a.json', sha256: hashOf(results) };
@@ -232,5 +322,26 @@ describe('benchmark-published', () => {
     expect(guard('benchmark-published', fixture(typed)).out).toContain('outside a region');
     const unrelated = page('<p>js-framework-benchmark creates 1,000 rows.</p>\n\n<p>16 ms</p>');
     expect(guard('benchmark-published', fixture(unrelated)).status).toBe(0);
+  });
+
+  it.each([
+    '40% faster in js-framework-benchmark',
+    '40 percent less memory in js-framework-benchmark',
+    'js-framework-benchmark: 1.2 s startup',
+    'js-framework-benchmark: ready in 1.2 seconds',
+    'js-framework-benchmark: 48KB transferred',
+    'Twice as fast in js-framework-benchmark',
+    'Three times faster in js-framework-benchmark',
+    'js-framework-benchmark: half the memory',
+  ])('recognizes the result in "%s"', (text) => {
+    expect(auditText(text, null)).toEqual([expect.stringContaining('outside a region')]);
+  });
+
+  it.each([
+    'js-framework-benchmark runs each operation 10 times.',
+    'The setup of js-framework-benchmark has 2 stages and 9 operations.',
+    'js-framework-benchmark is run twice before a release.',
+  ])('leaves "%s" alone', (text) => {
+    expect(auditText(text, null)).toEqual([]);
   });
 });
