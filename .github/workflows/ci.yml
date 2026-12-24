@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 # A new push to a pull request cancels that pull request's run in flight (a superseded run would
-# otherwise hold about half of the free plan's 20 concurrent jobs, and a macOS job of its 5). Every
+# otherwise hold most of the free plan's 20 concurrent jobs, and a macOS job of its 5). Every
 # other run gets its own group, so a push to main or a manual dispatch is never cancelled.
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.event.pull_request.number) || github.run_id }}
@@ -336,12 +336,12 @@ jobs:
     # width, the skip link, switch thumbs, the toast stack and directional
     # icons. Failures owned by another open issue, and SC 2.5.8 exceptions, are in
     # scripts/gallery-check-exceptions.json.
-    # The check is serial inside one browser, so each engine gets its own runner. Firefox, the
-    # slowest, is split by theme over two (the checks that run once go with `light`), and
+    # The check is serial inside one browser, so each engine is split by theme over two runners
+    # (the checks that run once go with `light`, so its part has fewer themes), and
     # `fail-fast` is off so one run reports every job. Each run writes a report of what it covered
     # and what each exception matched. No one run can tell that an exception is stale, so the
     # `gallery-exceptions` job judges the reports together, and fails when an engine missed a theme.
-    name: Gallery in ${{ matrix.engine }}${{ matrix.part && format(' ({0} of 2)', matrix.part) || '' }}
+    name: Gallery in ${{ matrix.engine }} (${{ matrix.part }} of 2)
     needs: changes
     if: ${{ needs.changes.outputs.gallery == 'true' }}
     runs-on: ubuntu-latest
@@ -349,15 +349,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        engine: [chromium, firefox, webkit]
+        part: [1, 2]
         include:
-          - engine: chromium
-          - engine: firefox
-            part: 1
+          - part: 1
             themes: light,dark,high-contrast
-          - engine: firefox
-            part: 2
+          - part: 2
             themes: system,dark-high-contrast,latte,frappe,macchiato,mocha
-          - engine: webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -371,12 +369,12 @@ jobs:
       - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - env:
           THEMES: ${{ matrix.themes }}
-          REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part || 1 }}.json
-        run: pnpm run check:gallery --browser ${{ matrix.engine }} ${THEMES:+--theme "$THEMES"} --report "$REPORT"
+          REPORT: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json
+        run: pnpm run check:gallery --browser ${{ matrix.engine }} --theme "$THEMES" --report "$REPORT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gallery-report-${{ matrix.engine }}-${{ matrix.part || 1 }}
-          path: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part || 1 }}.json
+          name: gallery-report-${{ matrix.engine }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/gallery-report/${{ matrix.engine }}-${{ matrix.part }}.json
           if-no-files-found: error
           retention-days: 1
 
