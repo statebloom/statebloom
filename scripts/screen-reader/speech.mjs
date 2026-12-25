@@ -29,8 +29,8 @@ export function audible({ cut, text }) {
  * ended the action, at `until`, was cut off by that and not by the page.
  */
 export const inTranscript = ({ phrases, started, until }) =>
-  phrases.map(({ at, begun, dropped, text }) => {
-    const phrase = { at: Math.round(at - started), text };
+  phrases.map(({ at, begun, caption, dropped, text }) => {
+    const phrase = { at: Math.round(at - started), ...(caption && { caption }), text };
     if (dropped === undefined) return phrase;
     if (dropped === null || dropped > until) return { ...phrase, cut: null };
     return { ...phrase, cut: begun === null ? 0 : Math.max(0, Math.round(dropped - begun)) };
@@ -106,6 +106,13 @@ export function timeNvda(phrases, log) {
   }
 }
 
+/** When a line of the system log was written. `2026-12-24 18:50:40.587235+0000` is no date to Date.parse. */
+export const logTime = ({ timestamp }) =>
+  Date.parse(`${timestamp.slice(0, 10)}T${timestamp.slice(11, 23)}${timestamp.slice(26)}`);
+
+/** Matches the message that VoiceOver's synthesizer begins an utterance; the group is its id. */
+export const BEGINS = /^Run Item => Utterance \[ id: (\w+)/;
+
 /**
  * What VoiceOver had the synthesizer say, in order: when each utterance `begun`, when it `ended` or was
  * `stopped`, and the earliest time a phrase can have been `waitedSince` to become it.
@@ -114,12 +121,10 @@ function readSynthesizerLog(lines) {
   const utterances = [];
   for (const line of lines) {
     if (!line.startsWith('{')) continue;
-    const { eventMessage: message, timestamp } = JSON.parse(line);
-    // `2026-12-24 18:50:40.587235+0000`, which Date.parse does not take as it is.
-    const time = Date.parse(
-      `${timestamp.slice(0, 10)}T${timestamp.slice(11, 23)}${timestamp.slice(26)}`
-    );
-    const run = /^Run Item => Utterance \[ id: (\w+)/.exec(message);
+    const entry = JSON.parse(line);
+    const { eventMessage: message } = entry;
+    const time = logTime(entry);
+    const run = BEGINS.exec(message);
     const completed = /^Completed utterance with id (\w+)/.exec(message);
     const last = utterances.at(-1);
     if (run) {
