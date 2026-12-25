@@ -83,34 +83,23 @@ const FIELD = `
     for (const other of document.querySelectorAll('input')) { const host = other.closest('sb-input, sb-combobox'); if (host !== input.closest('sb-input, sb-combobox')) host?.remove(); }
   };
 `;
+const WAIT = 'await new Promise((done) => setTimeout(done, 3000));';
 const CITY = {
   'as it is': '',
   'plain copy': `clone(field('City'));`,
-  'no autocomplete': `field('City').removeAttribute('autocomplete');`,
-  'no aria-autocomplete': `field('City').removeAttribute('aria-autocomplete');`,
-  'no placeholder': `field('City').removeAttribute('placeholder');`,
-  'other label': `rename(field('City'), 'Probe City place');`,
-  'no other field': `only(field('City'));`,
-  'no region': `for (const el of document.querySelectorAll('main section')) { el.removeAttribute('aria-labelledby'); el.removeAttribute('aria-label'); }`,
+  'as it is, 3 s after the load': WAIT,
+  'plain copy, 3 s after the load': `clone(field('City')); ${WAIT}`,
+  'label Probe place': `rename(field('City'), 'Probe place');`,
+  'no other field, label Probe place': `const f = field('City'); only(f); rename(f, 'Probe place');`,
+  'no other field, 3 s after the load': `only(field('City')); ${WAIT}`,
+  'a plain button in its place': `const b = document.createElement('button'); b.textContent = 'Probe start'; field('City').closest('sb-combobox').before(b);`,
 };
 const DISPLAY_NAME = {
-  'as it is': '',
-  'plain copy': `clone(field('Display name'));`,
-  'other label': `rename(field('Display name'), 'Probe label');`,
-  'other name': `field('Display name').name = 'probe';`,
-  'other label and name': `const f = field('Display name'); f.name = 'probe'; rename(f, 'Probe label');`,
-  'autocomplete off': `field('Display name').autocomplete = 'off';`,
-  'no maxlength': `field('Display name').removeAttribute('maxlength');`,
-  'no hint': `field('Display name').removeAttribute('aria-describedby');`,
-  'from a button': `const b = document.createElement('button'); b.textContent = 'Probe start'; field('Display name').closest('sb-input').before(b);`,
-  'plain field before it': `const w = field('Website'); w.removeAttribute('autocomplete'); w.type = 'text'; w.name = 'probe';`,
+  'autocomplete nickname': `field('Display name').autocomplete = 'nickname';`,
+  'autocomplete name': `field('Display name').autocomplete = 'name';`,
 };
 const PASSWORD = {
-  'as it is': '',
-  'plain copy': `clone(field('Password'));`,
   'no autocomplete': `field('Password').removeAttribute('autocomplete');`,
-  'current-password': `field('Password').autocomplete = 'current-password';`,
-  'plain field before it': `const w = field('Country'); w.removeAttribute('autocomplete'); w.name = 'probe';`,
 };
 
 const MENUBAR_NAME = {
@@ -784,10 +773,23 @@ export const SCENARIOS = {
   // TEMPORARY (#467, #470): the gallery's own fields with one condition changed per step.
   'label-speech': [
     ...Object.entries(CITY).map(([name, code]) =>
-      operation(`470 City: ${name}`, [['run', `${FIELD}${code}`], focus('input|City')], {
-        ...PROBE,
-        page: '/index.html?theme=light&section=combobox',
-      })
+      operation(
+        `470 City: ${name}`,
+        [
+          ['run', `${FIELD}${code}`],
+          focus(
+            name.includes('button')
+              ? 'button|Probe start'
+              : name.includes('place')
+                ? 'input|Probe place'
+                : 'input|City'
+          ),
+        ],
+        {
+          ...PROBE,
+          page: '/index.html?theme=light&section=combobox',
+        }
+      )
     ),
     ...Object.entries(DISPLAY_NAME).map(([name, code]) =>
       operation(
