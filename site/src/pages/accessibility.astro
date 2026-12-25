@@ -210,7 +210,8 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     <strong>Proven by:</strong> <code>packages/view/src/animation-controller.test.ts</code> —
     "honors prefers-reduced-motion: short-circuits without touching the engine";
     <code>packages/ui/src/drawer.a11y.test.ts</code> — "closes and removes the node with
-    prefers-reduced-motion set".
+    prefers-reduced-motion set". <code>pnpm check:gallery</code> records every animation in the
+    component gallery with reduced motion emulated and fails on one that moves something.
   </p>
 
   <h2 id="state">Styling state and ARIA state</h2>

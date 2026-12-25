@@ -356,7 +356,8 @@ jobs:
     # accepted for now are in scripts/gallery-axe-exceptions.json. The light theme
     # runs again at 320x256 CSS px, where no demo and no open overlay may be too wide. With forced
     # colors emulated, every control Tab reaches, on the page and in each overlay, must draw a
-    # focus outline, and every state shown (checked, selected, highlighted…) must stay visible;
+    # focus outline, and every state shown (checked, selected, highlighted…) and the shape of every
+    # control, popup and icon must stay visible; with reduced motion, nothing may move but a loading ring;
     # every interactive element must measure at least 24x24 CSS px; and the WCAG 1.4.12 text-spacing
     # values must not cut off or overlap any text. A keyboard pass presses Tab through the page and
     # opens each overlay from the keyboard (focus placement, containment in a modal, return on

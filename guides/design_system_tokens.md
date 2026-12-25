@@ -427,10 +427,20 @@ comment is the full description. It checks:
 - **Forced-colors focus**: with forced colors emulated, every control that Tab reaches on the page
   and inside each open overlay draws a computed focus outline (see "Focus indicators" below).
 - **Forced-colors state**: with forced colors emulated, in Chromium and Firefox, each state shown on
-  the page and in each open overlay (checked, selected, highlighted, current, invalid, filled up to a
-  value) can still be seen: the element is screenshotted with and without the state's styling, and
+  the page and in each open overlay (checked, selected, highlighted, current, invalid, disabled,
+  filled up to a value, a loading ring's gap) can still be seen: the element is screenshotted with and without the state's styling, and
   the two pictures must differ. `scripts/lib/gallery-states.mjs` lists the states; an element in a
   state the list does not cover fails too.
+- **Forced-colors shape**: on the same pages, a control with a visible fill or border in the theme's
+  own colours keeps one in forced colors, as do each field, popup, arrow, separator line and icon, at
+  3:1. Chromium also measures a dark system palette. `FORCED_MARKS` in
+  `scripts/lib/gallery-contrast.mjs` lists them.
+- **Reduced motion**: with `prefers-reduced-motion: reduce`, every transition, CSS animation and Web
+  Animation that starts while the page loads, while each overlay opens, changes and closes, and while
+  each control is operated is recorded. Two things may run: a change of colour or opacity of at most
+  300ms (the `slow` duration token), and an endless rotation in place of a ring up to 48px inside
+  `role="status"` or `aria-busy="true"`, since a still loading ring looks hung. An indeterminate
+  progress bar and a skeleton stand still. `scripts/lib/gallery-motion.mjs` has the rule.
 - **Target size**: every visible, enabled interactive element on the page and in each open overlay
   measures at least 24 by 24 CSS px, or has a `<label>` that does (SC 2.5.8).
 - **Text spacing**: with SC 1.4.12's line, letter, word and paragraph spacing applied over the
@@ -566,8 +576,8 @@ invalid trigger), slider (dragging), the compound controls radio-group/toggle-gr
 (disabled, and radio-group/toggle-group's checked/pressed equivalent of "selected"), and the
 status surfaces: badge, card (both via the shared tone table), error-state (both variants), and
 toast (error/success). `pnpm check:gallery` also renders the states the gallery shows in forced colors
-(checked, pressed, selected, highlighted, current, invalid, and the extent of a slider or progress
-bar) and fails when one cannot be seen. It does not measure the disabled state, or the tones of the
-status surfaces.
+(checked, pressed, selected, highlighted, current, invalid, disabled, and the extent of a slider or
+progress bar) and fails when one cannot be seen, or when a control, field, popup or icon loses its
+shape. It does not measure the tones of the status surfaces.
 
 Not covered: accordion's own open/closed `data-state`, and any component not listed above.

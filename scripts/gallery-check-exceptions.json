@@ -18,5 +18,124 @@
     "section": "breadcrumb",
     "wcag": "spacing",
     "reason": "Breadcrumb links are text-sized (20px line height) and separated by the separator glyphs; the spacing exception is verified per link."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "button",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "checkbox",
+    "target": "button \"Continue\"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "dialog",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "drawer",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "empty-state",
+    "target": "button \"Add a member\"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "error-state",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "input-otp",
+    "target": "button \"Verify\"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "nested-layers",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "pagination",
+    "target": "button \"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "popover",
+    "target": "button \"Copy link\"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "reject-notice",
+    "target": "button \"Retry\"",
+    "issue": 477,
+    "reason": "A filled button has no border, and forced colors replace its fill with the button face colour, so it looks like plain text. Same button in every section."
+  },
+  {
+    "check": "forced-colors-shape",
+    "section": "sparkline",
+    "target": "img \"",
+    "issue": 477,
+    "reason": "The line keeps the colour of the light theme on a dark system palette: 2.78:1 against black. Chromium only, since Firefox emulates no dark palette."
+  },
+  {
+    "check": "forced-colors-state",
+    "section": "spinner",
+    "target": "div[role=status]",
+    "issue": 477,
+    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
+  },
+  {
+    "check": "forced-colors-state",
+    "section": "button",
+    "target": "span \"\"",
+    "issue": 477,
+    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
+  },
+  {
+    "check": "forced-colors-state",
+    "section": "error-state",
+    "target": "span \"\"",
+    "issue": 477,
+    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
+  },
+  {
+    "check": "forced-colors-state",
+    "section": "input-otp",
+    "target": "input#sb-input-otp",
+    "issue": 477,
+    "reason": "A disabled code differs from an enabled one only by a muted text colour, which forced colors replace."
+  },
+  {
+    "check": "reduced-motion",
+    "section": "switch",
+    "target": "[role=switch]",
+    "issue": 477,
+    "reason": "The thumb slides for 120ms under reduced motion: its transition has no motion-reduce variant."
   }
 ]

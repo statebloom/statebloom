@@ -120,9 +120,20 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     </li>
     <li>
       <strong>Forced-colors state:</strong> in Chromium and Firefox, screenshots show that the
-      states in the gallery (checked, pressed, selected, highlighted, current, invalid, today, a
-      slider or progress value) stay visible. Playwright's WebKit keeps author colors, so this is not
-      measured there.
+      states in the gallery (checked, pressed, selected, highlighted, current, invalid, disabled,
+      today, a slider or progress value, a turning loading ring) stay visible. Playwright's WebKit
+      keeps author colors, so this is not measured there.
+    </li>
+    <li>
+      <strong>Forced-colors shape:</strong> in Chromium and Firefox, each control that has a visible
+      fill or border in normal colors, each text field and each popup keeps an edge, and each icon
+      stays visible, at 3:1 against what is around it. Chromium also measures a dark palette.
+    </li>
+    <li>
+      <strong>Reduced motion:</strong> with <code>prefers-reduced-motion: reduce</code>, every
+      animation that starts while the page loads, while overlays open and close and while controls
+      are operated is recorded. Only a change of color or opacity of at most 300ms, and the turning
+      ring of something that is loading, may run.
     </li>
     <li>
       <strong>Right to left:</strong> the reflow measurements, the skip link, switch thumbs, the toast
@@ -134,8 +145,8 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     This is no claim of WCAG conformance: axe tests only part of WCAG, and only what the gallery
     shows is measured. <a href="/conformance/">Conformance of the components</a> has what was recorded
     for each component, by which method, and what was not tested. Forced colors are emulated, and
-    Windows High Contrast itself is not tested. The gallery check does not measure the disabled state
-    or the tones of badges, cards and toasts in forced colors; unit tests check the class names those
+    Windows High Contrast itself is not tested. The gallery check does not measure the tones of
+    badges, cards and toasts in forced colors; unit tests check the class names those
     emit, such as "gives every tone a forced-colors border-style class, and no two tones share the
     same combination" in <code>packages/ui/src/badge.a11y.test.ts</code>.
   </p>

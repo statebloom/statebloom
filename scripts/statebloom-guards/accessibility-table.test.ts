@@ -15,7 +15,8 @@ import {
 } from './conformance-fixture.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const sources = readFeatureSources(REPO_ROOT);
+// Without the bugs that are open today, which come and go with the exceptions.
+const sources = { ...readFeatureSources(REPO_ROOT), checkExceptions: [] };
 
 afterAll(removeRepositories);
 
@@ -49,12 +50,12 @@ describe('the table of accessibility features', () => {
       'Meaning without color alone': 'tested',
       'Narrow screens': 'tested',
       'NVDA with Firefox and Chrome': 'tested',
-      'Reduced motion': 'partly tested',
+      'Reduced motion': 'tested',
       'Sufficient contrast': 'tested',
       'Target size': 'tested',
       'Voice Control': 'not tested',
       'VoiceOver with Safari': 'tested',
-      'Windows high contrast': 'partly tested',
+      'Windows high contrast': 'tested',
     });
   });
 

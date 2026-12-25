@@ -1,5 +1,6 @@
 // gallery-contrast.mjs: the contrast of the marks that show a control or its state, for check:gallery
 // (scripts/check-gallery.mjs, in every theme) and for the review probe (scripts/conformance/probe.mjs).
+// With forced colors it measures FORCED_MARKS instead (the `forced-colors-shape` check).
 //
 // WCAG 1.4.11 asks for 3:1 between the visual information needed to identify a control or its state
 // and the colour next to it. axe has no rule for it. This measures computed colours, composited over
@@ -16,7 +17,10 @@ export const NON_TEXT_CONTRAST = 3;
  *   - `outline`: its outline against what is around it;
  *   - `frame`: its border, or that of a box around it inside the same component (a field with an
  *     icon or a unit beside it has its border there), against what is around that box;
- *   - `line`: the border of its `::before`, against the element's own background.
+ *   - `line`: the border of its `::before`, against the element's own background;
+ *   - `edge`: its border against what is around it;
+ *   - `arrow`: the border of its `::after`, against the element's own background;
+ *   - `graphic`: the fill or stroke of a shape in the SVG, against what is around it.
  * `hover` measures the element a second time with the pointer on it, where its colours differ.
  */
 export const MARKS = [
@@ -36,6 +40,56 @@ export const MARKS = [
     parts: ['line'],
     hover: true,
   },
+];
+
+const ENABLED = ':not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *, :disabled *)';
+const FIELD = ':is(input:not([type="hidden"]), textarea)';
+
+/**
+ * What must stay visible with forced colors, which replace every background, border and text colour
+ * and remove every shadow. `drawn` measures only an element whose mark has 3:1 with the theme's own
+ * colours: a button that is only text there (a ghost button, a link) may stay only text, but a filled
+ * one must keep a shape. A tab is one label in a strip: only its selected state needs a shape, and the
+ * `forced-colors-state` check has that. Disabled controls are left out, as SC 1.4.11 leaves them out.
+ */
+const FORCED_MARKS = [
+  {
+    what: 'the shape of the control',
+    on: `:is(button, select, ${[
+      'button',
+      'checkbox',
+      'combobox',
+      'gridcell',
+      'menuitem',
+      'option',
+      'radio',
+      'slider',
+      'switch',
+    ]
+      .map((role) => `[role="${role}"]`)
+      .join(', ')}):not(input, [role="tab"])${ENABLED}, sb-input-otp [aria-hidden="true"] > *`,
+    // Not its outline: that is the focus indicator.
+    parts: ['fill', 'edge'],
+    drawn: true,
+  },
+  {
+    what: 'the edge of the field',
+    on: `:is(sb-input, sb-textarea, sb-combobox, sb-command, sb-date-picker, sb-declarative-form) ${FIELD}${ENABLED}`,
+    parts: ['fill', 'frame'],
+  },
+  {
+    what: 'the edge of the popup',
+    on: 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"], [role="tooltip"], [data-testid="toast"]',
+    parts: ['edge', 'outline'],
+  },
+  {
+    what: 'the arrow or frame drawn on it',
+    on: `:is(button, [role="button"], [role="combobox"])${ENABLED}`,
+    parts: ['arrow'],
+    drawn: true,
+  },
+  { what: 'the line of the separator', on: '[data-resizable-handle]', parts: ['line'] },
+  { what: 'the graphic', on: `svg${ENABLED}`, parts: ['graphic'] },
 ];
 
 /* oxlint-disable no-undef -- these callbacks run inside the page */
@@ -77,8 +131,44 @@ const inPage = {
     };
     window.__contrast = { behind, over, ratio, rgba };
   },
-  measure: ({ marks, roots, hovered }) => {
+  /**
+   * Shows the page as it is without forced colors while they stay on, or ends that: author colours
+   * are kept and no `forced-colors` media rule applies.
+   */
+  authorColours: (on) => {
+    if (window.__contrast.author === undefined) {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('*, *::before, *::after { forced-color-adjust: none !important; }');
+      const mediaOf = (rules) =>
+        [...rules].flatMap((rule) => [
+          ...(rule.media?.mediaText.includes('forced-colors') ? [rule.media] : []),
+          ...mediaOf(rule.cssRules ?? []),
+        ]);
+      const media = [...document.styleSheets, ...document.adoptedStyleSheets]
+        .flatMap(({ cssRules }) => mediaOf(cssRules))
+        .map((list) => ({ list, text: list.mediaText }));
+      document.adoptedStyleSheets.push(sheet);
+      window.__contrast.author = { media, sheet };
+    }
+    const { media, sheet } = window.__contrast.author;
+    sheet.disabled = !on;
+    for (const { list, text } of media) list.mediaText = on ? 'not all' : text;
+  },
+  /**
+   * `keepFrom` remembers the elements that reach this ratio; a later call measures `drawn` marks on
+   * them only. `highlight` is the ratio to give the system colour `Highlight`: the user's palette
+   * decides how far it stands out (2.94:1 on white in Firefox's emulation), not the component.
+   */
+  measure: ({ marks, roots, hovered, keepFrom, highlight }) => {
     const { behind, over, ratio, rgba } = window.__contrast;
+    let chosen;
+    if (highlight !== undefined) {
+      const probe = document.createElement('div');
+      probe.style.color = 'Highlight';
+      document.body.append(probe);
+      chosen = getComputedStyle(probe).color;
+      probe.remove();
+    }
     for (const animation of document.getAnimations()) {
       if (animation.transitionProperty !== undefined) animation.finish();
     }
@@ -88,7 +178,9 @@ const inPage = {
         1,
         ...sides
           .filter(([, width, style]) => Number.parseFloat(width) > 0 && style !== 'none')
-          .map(([colour]) => ratio(over(rgba(colour), next), next))
+          .map(([colour]) =>
+            colour === chosen ? highlight : ratio(over(rgba(colour), next), next)
+          )
       );
     const sidesOf = (style) =>
       ['Top', 'Right', 'Bottom', 'Left'].map((side) => [
@@ -97,13 +189,28 @@ const inPage = {
         style[`border${side}Style`],
       ]);
     const PARTS = {
-      fill: (el) => ratio(behind(el), behind(el.parentElement)),
+      arrow: (el) => strongest(sidesOf(getComputedStyle(el, '::after')), behind(el)),
+      edge: (el) => strongest(sidesOf(getComputedStyle(el)), behind(el.parentElement)),
+      fill: (el) =>
+        getComputedStyle(el).backgroundColor === chosen
+          ? highlight
+          : ratio(behind(el), behind(el.parentElement)),
       frame: (el) => {
         const ratios = [];
         for (let at = el; at === el || !at.localName.includes('-'); at = at.parentElement)
           ratios.push(strongest(sidesOf(getComputedStyle(at)), behind(at.parentElement)));
         return Math.max(...ratios);
       },
+      graphic: (el) =>
+        strongest(
+          [...el.querySelectorAll('circle, ellipse, line, path, polygon, polyline, rect, text')]
+            .map((shape) => getComputedStyle(shape))
+            .flatMap(({ fill, stroke, strokeWidth }) => [
+              [fill, '1', fill],
+              [stroke, strokeWidth, stroke],
+            ]),
+          behind(el.parentElement)
+        ),
       line: (el) => strongest(sidesOf(getComputedStyle(el, '::before')), behind(el)),
       outline: (el) => {
         const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(el);
@@ -111,20 +218,30 @@ const inPage = {
       },
     };
     const elements = roots.flatMap((css) => [...document.querySelectorAll(css)]);
-    return marks.flatMap(({ on, parts, what }, mark) =>
-      [...new Set(elements.flatMap((root) => [...root.querySelectorAll(on)]))]
+    const matching = (root, on) => [
+      ...(root.matches(on) ? [root] : []),
+      ...root.querySelectorAll(on),
+    ];
+    if (keepFrom !== undefined) window.__contrast.drawn = marks.map(() => new Set());
+    return marks.flatMap(({ drawn, on, parts, what }, mark) =>
+      [...new Set(elements.flatMap((root) => matching(root, on)))]
         .filter((el) => el.checkVisibility() && (!hovered || el.matches(':hover')))
-        .map((el) => ({
-          mark,
-          name: (el.getAttribute('aria-label') ?? el.textContent)
-            .trim()
-            .replaceAll(/\s+/g, ' ')
-            .slice(0, 40),
-          ratio: Math.max(...parts.map((part) => PARTS[part](el))),
-          role: el.getAttribute('role') ?? el.localName,
-          section: el.closest('section[id]')?.id ?? null,
-          what: hovered ? `${what}, under the pointer,` : what,
-        }))
+        .filter((el) => !drawn || keepFrom !== undefined || window.__contrast.drawn[mark].has(el))
+        .map((el) => {
+          const ratio = Math.max(...parts.map((part) => PARTS[part](el)));
+          if (keepFrom !== undefined && ratio >= keepFrom) window.__contrast.drawn[mark].add(el);
+          return {
+            mark,
+            name: (el.getAttribute('aria-label') ?? el.textContent)
+              .trim()
+              .replaceAll(/\s+/g, ' ')
+              .slice(0, 40),
+            ratio,
+            role: el.getAttribute('role') ?? el.localName,
+            section: el.closest('section[id]')?.id ?? null,
+            what: hovered ? `${what}, under the pointer,` : what,
+          };
+        })
     );
   },
 };
@@ -159,6 +276,30 @@ export async function markContrasts(page, roots) {
   return found;
 }
 
+/**
+ * The contrast of every FORCED_MARKS mark inside `roots`, on a page with forced colors emulated and
+ * {@link installContrast}: with a light system palette, and with a dark one, which only Chromium
+ * emulates (the other engines give the light one twice). The page's own theme stays the light one,
+ * so a colour that an SVG brings with it is measured on both.
+ */
+export async function forcedMarkContrasts(page, roots) {
+  const measure = (options) =>
+    page.evaluate(inPage.measure, { hovered: false, marks: FORCED_MARKS, roots, ...options });
+  const highlight = NON_TEXT_CONTRAST;
+  // Not `emulateMedia({ forcedColors: 'none' })`: Firefox does not change a page that is open.
+  await page.evaluate(inPage.authorColours, true);
+  await measure({ keepFrom: NON_TEXT_CONTRAST });
+  await page.evaluate(inPage.authorColours, false);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  const dark = await measure({ highlight });
+  await page.emulateMedia({ colorScheme: 'light' });
+  const light = await measure({ highlight });
+  return light.map((mark, index) => {
+    const other = dark[index];
+    return other.ratio < mark.ratio ? { ...other, what: `${mark.what}, in a dark palette,` } : mark;
+  });
+}
+
 /** One message per mark of `contrasts` under {@link NON_TEXT_CONTRAST}, with its section. */
 export const contrastProblems = (contrasts) =>
   contrasts
@@ -166,4 +307,5 @@ export const contrastProblems = (contrasts) =>
     .map(({ name, ratio, role, section, what }) => ({
       message: `${role} "${name}": ${what} is ${ratio.toFixed(2)}:1 against the colour next to it (needs ${NON_TEXT_CONTRAST}:1, WCAG 1.4.11)`,
       section,
+      target: `${role} "${name}"`,
     }));
