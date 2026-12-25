@@ -38,15 +38,28 @@ function mount(
   };
 }
 
+// The item of the new menu gets the focus later (#465), and its old place has just been hidden.
+it('a lateral move with a menu open keeps the focus in the menubar', async () => {
+  const { edit, file, newItem } = mount(
+    '',
+    '<div data-menu-content><button data-menu-item>Cut</button></div>'
+  );
+  key(file, 'Enter');
+  await expect.poll(() => document.activeElement).toBe(newItem);
+  key(newItem, 'ArrowRight');
+  expect(document.activeElement).toBe(edit);
+  await expect.poll(() => document.activeElement).toBe(edit.nextElementSibling!.firstElementChild);
+});
+
 describe('menubar lateral move onto a top item that cannot open', () => {
-  it('closes the open menu and focuses a disabled top item', () => {
+  it('closes the open menu and focuses a disabled top item', async () => {
     const { edit, file, fileContent, newItem } = mount(
       'aria-disabled="true"',
       '<div data-menu-content><button data-menu-item>Cut</button></div>'
     );
     key(file, 'Enter');
     expect(fileContent.hidden).toBe(false);
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
 
     key(newItem, 'ArrowRight');
     expect(fileContent.hidden).toBe(true);

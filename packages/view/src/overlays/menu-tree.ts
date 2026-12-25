@@ -16,6 +16,9 @@
 // Disabled items (`aria-disabled`) are refused at two points: `open`, which every way of opening a
 // submenu goes through, and the capture-phase click listener, which always runs before the item's own
 // bubble-phase listener and stops the click there.
+//
+// An item of a popup that opened is highlighted at once and focused {@link FOCUS_DELAY_MS} later; until
+// then its owner has the focus. A key pressed in between acts on the highlighted item (#465).
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { resolveTextDirection } from '../text-direction.js';
@@ -49,6 +52,10 @@ export interface MenuBar {
   readonly selector: string;
 }
 
+/** Whether `element` has the focus, also inside a shadow root. */
+const hasFocus = (element: HTMLElement): boolean =>
+  (element.getRootNode() as Document | ShadowRoot).activeElement === element;
+
 export interface MenuTreeOptions {
   /** A menubar's top row; listeners then sit on `host`. */
   readonly bar?: MenuBar;
@@ -68,6 +75,13 @@ export interface MenuTreeOptions {
   readonly root?: HTMLElement;
 }
 
+/**
+ * How long the focus waits on the owner of a popup that opened, in ms. VoiceOver with Safari says the
+ * owner again about 110 ms after its popup appears, whether or not `aria-expanded` changed, and cuts off
+ * an item that has the focus by then: after 100 ms it was never heard, after 200 ms always (#465).
+ */
+const FOCUS_DELAY_MS = 200;
+
 /** One currently open popup owned by an item: a submenu, or a menubar's top dropdown. */
 interface OpenLevel {
   readonly anchor: AnchorController;
@@ -82,6 +96,12 @@ export class MenuTree {
   /** Indexed by depth; a rooted tree leaves depth 0, its root popup, empty. */
   readonly #open: OpenLevel[] = [];
   readonly #typeAhead = new TypeAhead();
+  /** The highlighted item of the popup that opened last, while `owner` still has the focus. */
+  #waiting: {
+    readonly item: HTMLElement;
+    readonly owner: HTMLElement;
+    readonly timer: ReturnType<typeof setTimeout>;
+  } | null = null;
 
   /** Wires the root popup's items and their submenus, and adds the listeners. */
   public constructor(options: MenuTreeOptions) {
@@ -113,6 +133,7 @@ export class MenuTree {
     this.#listenOn.removeEventListener('pointermove', this.#onPointer);
     this.#listenOn.removeEventListener('pointerdown', this.#onPointer);
     this.#listenOn.removeEventListener('mousedown', this.#onMouseDown);
+    this.#stopWaiting();
     this.#open.forEach((level) => level.anchor.stop());
     this.#open.length = 0;
   }
@@ -160,7 +181,8 @@ export class MenuTree {
   }
 
   /** Open `owner`'s popup as level `depth`, closing anything already open at `depth` or deeper, and
-   * highlight `focusIndex` in it. A disabled owner does not open. */
+   * highlight `focusIndex` in it; the focus follows ({@link FOCUS_DELAY_MS}). A disabled owner does not
+   * open. */
   public open(owner: HTMLElement, depth: number, focusIndex: number): void {
     const content = this.ownedContent(owner);
     if (!content || isMenuItemDisabled(owner)) return;
@@ -184,11 +206,33 @@ export class MenuTree {
     });
     anchor.start();
     this.#open[depth] = { anchor, content, owner };
-    applyRovingHighlight(this.items(content), focusIndex);
+    const item = applyRovingHighlight(this.items(content), focusIndex, false);
+    if (!item) return;
+    // The focus may be in the popup that has just closed, or nowhere after a press in Safari.
+    if (!hasFocus(owner)) owner.focus();
+    const timer = setTimeout(() => {
+      if (hasFocus(owner)) item.focus();
+      this.#waiting = null;
+    }, FOCUS_DELAY_MS);
+    this.#waiting = { item, owner, timer };
+  }
+
+  #stopWaiting(): void {
+    clearTimeout(this.#waiting?.timer);
+    this.#waiting = null;
+  }
+
+  /** Gives the focus to the item that waits for it, and returns that item. */
+  #focusWaiting(): HTMLElement | undefined {
+    const item = this.#waiting?.item;
+    this.#stopWaiting();
+    item?.focus();
+    return item;
   }
 
   /** Close every open level from `depth` down, deepest first. Does not move focus. */
   public closeFrom(depth: number): void {
+    this.#stopWaiting();
     for (let d = this.#open.length - 1; d >= depth; d -= 1) {
       const level = this.#open[d];
       if (!level) continue;
@@ -235,7 +279,7 @@ export class MenuTree {
     // Option+Tab moves focus in Safari, so Tab still closes the menus.
     if (event.key !== 'Tab' && hasCommandModifier(event)) return;
     const { bar, contentSelector, host } = this.#options;
-    const target = event.target as HTMLElement;
+    const target = this.#focusWaiting() ?? (event.target as HTMLElement);
     // Only the inline axis inverts, resolved per keystroke and never cached, so a runtime `dir` flip
     // takes effect immediately.
     const rtl = resolveTextDirection(host) === 'rtl';
@@ -376,6 +420,8 @@ export class MenuTree {
     if (!content || this.#depthOf(content) < 0 || item.getAttribute('tabindex') === '0') return;
     const items = this.items(content);
     const index = items.indexOf(item);
-    if (index >= 0) applyRovingHighlight(items, index);
+    if (index < 0) return;
+    this.#stopWaiting();
+    applyRovingHighlight(items, index);
   };
 }

@@ -168,7 +168,7 @@ describe('long press', () => {
   });
 });
 
-it('a long press opens a menu with submenus closed, and tapping an owner opens its submenu', () => {
+it('a long press opens a menu with submenus closed, and tapping an owner opens its submenu', async () => {
   const el = document.createElement('sb-context-menu');
   el.innerHTML = `<div data-context-menu-trigger>Row</div>
     <div data-context-menu-content>
@@ -188,5 +188,5 @@ it('a long press opens a menu with submenus closed, and tapping an owner opens i
   pointer(share!, 'pointerdown');
   click(share!);
   expect(submenu.hidden).toBe(false);
-  expect(document.activeElement).toBe(email);
+  await expect.poll(() => document.activeElement).toBe(email);
 });
