@@ -1,6 +1,8 @@
 // The table of accessibility features in the root README and on the docs site's /conformance/ page,
 // by the features people use. Each row names the evidence it rests on; its status is computed from
-// that evidence and never written here.
+// that evidence and never written here. A result counts whether or not the code changed since it was
+// recorded, so a component change alone never changes the table; a release is held to current results
+// (evidence.mjs). The README shows `by`, the docs site `how` and how often.
 //   - `readers` and `criteria` are questions every gallery section's record answers;
 //   - `gallery` names checks of scripts/check-gallery.mjs, whose result each record holds in its
 //     `check-gallery` entry;
@@ -42,17 +44,20 @@ const screenReader = (tool, browser) => ({ browser, tool });
 
 export const FEATURES = [
   {
+    by: 'Script driving VoiceOver',
     feature: 'VoiceOver with Safari',
     how: 'A script drives VoiceOver through each component and compares what is spoken.',
     readers: [screenReader('VoiceOver', 'Safari')],
   },
   {
+    by: 'Script driving NVDA',
     feature: 'NVDA with Firefox and Chrome',
     how: 'A script drives NVDA through each component in both browsers and compares what is spoken.',
     readers: [screenReader('NVDA', 'Firefox'), screenReader('NVDA', 'Chrome')],
   },
   {
     criteria: ['2.1.1', '2.1.4', '2.4.3', '2.4.7'],
+    by: 'Automated, 3 browser engines; AI review',
     feature: 'Keyboard',
     gallery: ['keyboard'],
     how: 'The gallery check presses Tab through the components and opens each overlay from the keyboard, in Chromium, Firefox and WebKit.',
@@ -60,38 +65,48 @@ export const FEATURES = [
   },
   {
     criteria: ['1.4.11'],
+    by: 'Automated, every theme; AI review',
     feature: 'Sufficient contrast',
     gallery: ['axe', 'mark-contrast'],
     how: 'axe measures text contrast in every theme, and the gallery check measures field edges, highlighted rows and separator lines.',
     reviewed: 'other non-text contrast',
   },
   {
+    by: 'Automated',
     feature: 'Dark interface',
     gallery: ['dark-themes', 'axe', 'mark-contrast'],
     how: 'The same axe and contrast checks run in each dark theme.',
   },
   {
+    by: 'Automated',
     feature: 'Larger text',
     gallery: ['reflow', 'text-spacing'],
-    gap: { text: 'Enlarging the text alone to 200% is not checked.' },
+    gap: {
+      status: 'zoom and spacing; no text-only 200%',
+      text: 'Enlarging the text alone to 200% is not checked.',
+    },
     how: 'The gallery check covers page zoom (no sideways scrolling at 320 CSS pixels wide) and wider text spacing.',
   },
   {
+    by: 'Automated',
     feature: 'Narrow screens',
     gallery: ['reflow', 'rtl'],
     how: 'At 320 CSS pixels wide, nothing may scroll sideways, left to right or right to left.',
   },
   {
+    by: 'Automated',
     feature: 'Target size',
     gallery: ['target-size'],
     how: 'Each enabled control or its label measures at least 24 by 24 CSS pixels, or has enough space around it.',
   },
   {
     criteria: ['1.4.1'],
+    by: 'AI review only',
     feature: 'Meaning without color alone',
     reviewed: 'each component (criterion 1.4.1)',
   },
   {
+    by: 'Automated, some components',
     feature: 'Reduced motion',
     gap: { issue: 477, text: 'No check covers every component.' },
     how: 'Unit tests cover the animation controller, accordion, drawer, progress bar, select and skeleton.',
@@ -105,18 +120,21 @@ export const FEATURES = [
     ],
   },
   {
+    by: 'Automated: focus and states',
     feature: 'Windows high contrast',
     gallery: ['forced-colors-focus', 'forced-colors-state'],
     gap: { issue: 477, text: 'Other parts of the components are not checked.' },
     how: 'The gallery check emulates forced colors and checks focus outlines and shown states.',
   },
   {
+    by: '-',
     feature: 'Voice Control',
     how: 'Nothing runs Voice Control.',
     related: ['2.5.3'],
     reviewed: 'label in name only (criterion 2.5.3)',
   },
   {
+    by: 'No media shipped',
     feature: 'Captions and audio descriptions',
     how: 'The components ship no audio or video.',
     notApplicable: '1.2.1-1.2.5',
@@ -189,12 +207,8 @@ function questionsOf(row) {
   return questions;
 }
 
-/**
- * Whether the entry is a result about the current code. `check-gallery` never counts as old: CI runs
- * that check again on every pull request that changes the code.
- */
-const isCurrent = (entry) =>
-  entry.result !== 'not-tested' && (!entry.stale || entry.check === GALLERY_CHECK);
+/** Whether the entry is a result, however old the code it was made on. */
+const isResult = (entry) => entry.result !== 'not-tested';
 
 /** The open bugs of the failing records and of the excepted gallery checks of `row`. */
 function bugsOf(row, evidence, sources) {
@@ -223,7 +237,7 @@ function statusOf(row, evidence, sources) {
   let open = 0;
   for (const { entries } of evidence) {
     for (const asks of questions) {
-      if (entries.some((entry) => asks(entry) && isCurrent(entry))) answered += 1;
+      if (entries.some((entry) => asks(entry) && isResult(entry))) answered += 1;
       else open += 1;
     }
   }
@@ -232,9 +246,10 @@ function statusOf(row, evidence, sources) {
     row.gallery?.includes('axe') &&
     sources.axeExceptions.some(({ rule }) => rule.includes('contrast'));
   if (row.gap !== undefined || open > 0 || excepted) {
-    return withBugs(
-      open > 0 ? 'partly tested (results missing or older than the code)' : 'partly tested'
+    const why = [row.gap?.status, open > 0 ? 'some results are missing' : undefined].filter(
+      Boolean
     );
+    return withBugs(why.length === 0 ? 'partly tested' : `partly tested: ${why.join('; ')}`);
   }
   return bugs.length === 0 ? 'tested' : `tested with open bugs ${bugs.map(issueLink).join(' ')}`;
 }
@@ -242,7 +257,7 @@ function statusOf(row, evidence, sources) {
 /** The sections of `evidence` where a person answered one of `matches`. */
 const byPerson = (evidence, matches) =>
   evidence.filter(({ entries }) =>
-    entries.some((entry) => entry.method === 'human' && isCurrent(entry) && matches(entry))
+    entries.some((entry) => entry.method === 'human' && isResult(entry) && matches(entry))
   ).length;
 
 function howOf(row, evidence) {
@@ -274,9 +289,21 @@ function howOf(row, evidence) {
   return parts.join(' ');
 }
 
+/** `by`, with the people the records name added, so the short column never leaves one out. */
+function byOf(row, evidence) {
+  const checks = row.criteria ?? row.related;
+  const people = byPerson(evidence, (entry) =>
+    isScreenReaderCheck(entry.check)
+      ? row.readers?.some(({ tool }) => tool === entry.tool?.name)
+      : checks?.includes(entry.check)
+  );
+  return people === 0 ? row.by : `${row.by}; a person, ${people} of ${evidence.length} components`;
+}
+
 const EVERY_CHANGE =
   'Every pull request that changes more than documentation, and every push to `main`';
 
+/** How often the row's checks run; empty where nothing tests the feature. */
 function oftenOf(row) {
   const parts = [];
   if (row.gallery !== undefined) parts.push(`${EVERY_CHANGE}.`);
@@ -284,19 +311,19 @@ function oftenOf(row) {
   if (row.readers !== undefined) {
     parts.push('Started by hand after a component changes. Required for a release.');
   }
-  if (row.reviewed !== undefined) {
+  if (row.criteria !== undefined) {
     const again = 'repeated after a component changes. Required for a release.';
     parts.push(row.gallery === undefined ? `R${again.slice(1)}` : `Review: ${again}`);
   }
-  if (row.notApplicable !== undefined) parts.push('Every pull request and every push to `main`.');
   return parts.join(' ');
 }
 
-/** The rows of the table: `{ feature, status, how, often }`. Throws on a check that is gone. */
+/** The rows of the table: `{ feature, status, by, how, often }`. Throws on a check that is gone. */
 export function featureRows(evidence, sources, features = FEATURES) {
   return features.map((row) => {
     assertChecksExist(row, sources);
     return {
+      by: byOf(row, evidence),
       feature: row.feature,
       how: howOf(row, evidence),
       often: oftenOf(row),
@@ -324,20 +351,34 @@ function hearing(evidence) {
     : `A person has listened to ${heard} of ${evidence.length} components with a screen reader.`;
 }
 
+const COLUMNS = {
+  full: [
+    ['Feature', 'feature'],
+    ['Status', 'status'],
+    ['How it is checked', 'how'],
+    ['How often', 'often'],
+  ],
+  short: [
+    ['Feature', 'feature'],
+    ['Status', 'status'],
+    ['Checked by', 'by'],
+  ],
+};
+
 /**
- * The sentence above the table, the table and what blocks a release, as Markdown. `results` is the
- * link to the per-component results.
+ * The sentence above the table, the table and what holds a release back, as Markdown. `results` is
+ * the link to the per-component results; `columns` is `short` for the README, `full` for the docs.
  */
-export function featureSection(evidence, sources, { results }) {
-  const rows = featureRows(evidence, sources);
+export function featureSection(evidence, sources, { columns, results }) {
+  const shown = COLUMNS[columns];
   return [
     `This table describes what is tested in the components. An app built with them must still be tested itself. ${hearing(evidence)}`,
     '',
     ...table([
-      ['Feature', 'Status', 'How it is checked', 'How often'],
-      ...rows.map(({ feature, status, how, often }) => [feature, status, how, often]),
+      shown.map(([title]) => title),
+      ...featureRows(evidence, sources).map((row) => shown.map(([, key]) => row[key])),
     ]),
     '',
-    `A release is blocked while a screen reader or review result is missing, older than the component's code, or still open without the owner's approval. A result stays valid while that code is unchanged. A recorded failure with a filed bug does not block a release. [Results for each component](${results}).`,
+    `A screen reader or review result can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one is missing, or still open without the owner's approval. A recorded failure with a filed bug does not block a release. [Results for each component](${results}).`,
   ].join('\n');
 }

@@ -31,7 +31,7 @@ if (without.length > 0) {
 // This directory is this script's output alone: clear it so a page for a removed section never ships.
 rmSync(OUT_DIR, { force: true, recursive: true });
 mkdirSync(OUT_DIR, { recursive: true });
-const features = featureSection(evidence, readFeatureSources(REPO_ROOT), { results: '#components' });
+const features = featureSection(evidence, readFeatureSources(REPO_ROOT), { columns: 'full', results: '#components' });
 writeFileSync(path.join(OUT_DIR, 'index.md'), conformanceIndex(sections, evidence, features));
 for (const section of sections) {
   const page = conformancePage(section, evidence.find(({ id }) => id === section.id));

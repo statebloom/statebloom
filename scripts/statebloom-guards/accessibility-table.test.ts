@@ -45,7 +45,7 @@ describe('the table of accessibility features', () => {
       'Captions and audio descriptions': 'not applicable',
       'Dark interface': 'tested',
       Keyboard: 'tested',
-      'Larger text': 'partly tested',
+      'Larger text': 'partly tested: zoom and spacing; no text-only 200%',
       'Meaning without color alone': 'tested',
       'Narrow screens': 'tested',
       'NVDA with Firefox and Chrome': 'tested',
@@ -76,26 +76,23 @@ describe('the table of accessibility features', () => {
   });
 
   it.each([
-    ['stale', changed(isVoiceOver, { sourceHash: `sha256-${'0'.repeat(64)}` })],
     ['not tested', changed(isVoiceOver, { result: 'not-tested' })],
     ['missing', (entries: Entry[]) => entries.filter((entry) => !isVoiceOver(entry))],
   ])('changes the row of a %s record', (_name, change) => {
     expect(statuses(evidenceOf(change))).toEqual({
       ...passing,
-      'VoiceOver with Safari': 'partly tested (results missing or older than the code)',
+      'VoiceOver with Safari': 'partly tested: some results are missing',
     });
+  });
+
+  it('keeps the whole table when every result is older than the code', () => {
+    const old = evidenceOf(changed(() => true, { sourceHash: `sha256-${'0'.repeat(64)}` }));
+    expect(featureRows(old, sources)).toEqual(featureRows(evidenceOf(), sources));
   });
 
   it('shows "not tested" when no section has a result', () => {
     const none = evidenceOf((entries) => entries.filter(({ check }) => check !== '1.4.1'));
     expect(statuses(none)['Meaning without color alone']).toBe('not tested');
-  });
-
-  it('keeps a gallery row when the recorded gallery run is older than the code', () => {
-    const old = evidenceOf(
-      changed(({ check }) => check === 'check-gallery', { sourceHash: `sha256-${'0'.repeat(64)}` })
-    );
-    expect(statuses(old)).toEqual(passing);
   });
 
   it('shows the open bug of an excepted gallery check', () => {
@@ -122,7 +119,7 @@ describe('the table of accessibility features', () => {
 
   it('says whether a person has listened from the human entries', () => {
     const section = (evidence: ReturnType<typeof readEvidence>) =>
-      featureSection(evidence, sources, { results: '#components' });
+      featureSection(evidence, sources, { columns: 'short', results: '#components' });
     expect(section(evidenceOf())).toContain(
       'No person who uses a screen reader has reviewed them yet.'
     );

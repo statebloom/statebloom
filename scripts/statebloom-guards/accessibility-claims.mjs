@@ -51,7 +51,10 @@ function conformancePagesText(root, evidence) {
       items.find(({ id }) => id === section.id)
     )
   );
-  const features = featureSection(items, readFeatureSources(root), { results: '#components' });
+  const features = featureSection(items, readFeatureSources(root), {
+    columns: 'full',
+    results: '#components',
+  });
   const index = conformanceIndex(sections, items, features);
   return proseOf('conformance.md', [index, ...pages].join('\n\n'));
 }

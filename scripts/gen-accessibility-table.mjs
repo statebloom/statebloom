@@ -22,6 +22,7 @@ export const ACCESSIBILITY_ARTIFACTS = ['README.md'];
 
 export function generateAccessibilityTable({ root }) {
   const section = featureSection(readEvidence(root), readFeatureSources(root), {
+    columns: 'short',
     results: `${SITE_URL}${CONFORMANCE_ROUTE}`,
   });
   for (const rel of ACCESSIBILITY_ARTIFACTS) {

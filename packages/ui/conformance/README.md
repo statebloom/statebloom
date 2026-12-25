@@ -98,8 +98,9 @@ The docs site publishes the records at `/conformance/`.
 
 `scripts/conformance/features.mjs` lists the features, each with the checks it rests on, and computes
 the status of each from the records. `pnpm gen:docs` writes the table into the root README, and the
-docs site shows it at `/conformance/`. When a change to a component makes records stale, or a record
-changes, `check:generated` fails until the table is generated again.
+docs site shows a longer form of it at `/conformance/`. The table shows the last recorded result, so
+a component change alone leaves it as it is. A result that becomes failing, missing or `not-tested`
+changes it, and `check:generated` fails until the table is generated again.
 
 ## When a phrase counts as heard
 

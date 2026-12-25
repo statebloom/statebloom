@@ -64,8 +64,8 @@ export const APPLICATION_CRITERIA = {
 
 /**
  * What `pnpm check:gallery` decides on every pull request, in three engines: axe's rules (contrast
- * 1.4.3 among them), reflow (1.4.10) and with it 1.4.4, text spacing (1.4.12), no keyboard trap (2.1.2),
- * target size (2.5.8). One `automated` entry per section names the CI run.
+ * 1.4.3 among them), reflow (1.4.10), which covers 1.4.4 for page zoom only (text enlarged alone is
+ * not checked), text spacing (1.4.12), no keyboard trap (2.1.2), target size (2.5.8). One `automated` entry per section names the CI run.
  */
 export const GALLERY_CHECK = 'check-gallery';
 
