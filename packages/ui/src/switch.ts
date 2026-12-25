@@ -176,7 +176,7 @@ const trackBase = `group relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARG
 // this: without a CSS reset (the island stylesheet ships none) a `<button>` keeps the browser's own
 // padding, which moves the thumb's static origin.
 const thumbBase =
-  'pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-surface shadow ring-0 transition-transform duration-fast ease-standard group-data-[state=on]:translate-x-5 forced-colors:bg-[CanvasText] forced-colors:group-data-[state=on]:bg-[HighlightText]';
+  'pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-surface shadow ring-0 transition-transform duration-fast ease-standard motion-reduce:transition-none group-data-[state=on]:translate-x-5 forced-colors:bg-[CanvasText] forced-colors:group-data-[state=on]:bg-[HighlightText]';
 
 const isToggleKey = (key: string): boolean => key === ' ' || key === 'Spacebar' || key === 'Enter';
 

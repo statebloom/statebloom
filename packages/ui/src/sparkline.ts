@@ -63,6 +63,7 @@ export function sparkline(
       return `${(i / (values.length - 1)) * WIDTH},${y}`;
     })
     .join(' ');
+  // Forced colors leave SVG paint alone, so the polyline's class replaces the caller's colour there.
   return html`
     <svg
       aria-hidden=${ifDefined(label === undefined ? 'true' : undefined)}
@@ -72,7 +73,13 @@ export function sparkline(
       preserveAspectRatio="none"
       viewBox="0 0 ${WIDTH} ${HEIGHT}"
     >
-      <polyline fill="none" points="${points}" stroke="${color}" stroke-width="1.5" />
+      <polyline
+        class="forced-colors:[stroke:CanvasText]"
+        fill="none"
+        points="${points}"
+        stroke="${color}"
+        stroke-width="1.5"
+      />
     </svg>
   `;
 }

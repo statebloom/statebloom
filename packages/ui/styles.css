@@ -2222,6 +2222,9 @@
         transparent 4px 8px
       );
     }
+    .motion-reduce\:transition-none {
+      transition-property: none;
+    }
     .motion-reduce\:after\:transition-none::after {
       content: var(--tw-content);
       transition-property: none;
@@ -2319,6 +2322,12 @@
       --tw-border-style: solid;
       border-style: solid;
     }
+    .forced-colors\:\[border-color\:GrayText\] {
+      border-color: GrayText;
+    }
+    .forced-colors\:border-t-\[Canvas\] {
+      border-top-color: Canvas;
+    }
     .forced-colors\:bg-\[CanvasText\] {
       background-color: CanvasText;
     }
@@ -2328,9 +2337,15 @@
     .forced-colors\:bg-\[Highlight\] {
       background-color: Highlight;
     }
+    .forced-colors\:\[stroke\:CanvasText\] {
+      stroke: CanvasText;
+    }
     .forced-colors\:font-bold {
       --tw-font-weight: var(--font-weight-bold);
       font-weight: var(--font-weight-bold);
+    }
+    .forced-colors\:\[color\:GrayText\] {
+      color: GrayText;
     }
     .forced-colors\:text-\[GrayText\] {
       color: GrayText;
@@ -2376,8 +2391,37 @@
     ) {
       background-color: HighlightText;
     }
+    .forced-colors\:before\:pointer-events-none::before {
+      content: var(--tw-content);
+      pointer-events: none;
+    }
+    .forced-colors\:before\:absolute::before {
+      content: var(--tw-content);
+      position: absolute;
+    }
+    .forced-colors\:before\:inset-0::before {
+      content: var(--tw-content);
+      inset: 0px;
+    }
+    .forced-colors\:before\:rounded-\[inherit\]::before {
+      content: var(--tw-content);
+      border-radius: inherit;
+    }
+    .forced-colors\:before\:border::before {
+      content: var(--tw-content);
+      border-style: var(--tw-border-style);
+      border-width: 1px;
+    }
+    .forced-colors\:before\:\[border-color\:ButtonText\]::before {
+      content: var(--tw-content);
+      border-color: ButtonText;
+    }
     .forced-colors\:focus\:\[outline-color\:Highlight\]:focus {
       outline-color: Highlight;
+    }
+    .forced-colors\:disabled\:before\:\[border-color\:GrayText\]:disabled::before {
+      content: var(--tw-content);
+      border-color: GrayText;
     }
     .forced-colors\:aria-disabled\:\[color\:GrayText\][aria-disabled='true'] {
       color: GrayText;
@@ -2401,6 +2445,15 @@
     .forced-colors\:aria-expanded\:outline-solid[aria-expanded='true'] {
       --tw-outline-style: solid;
       outline-style: solid;
+    }
+    .forced-colors\:aria-\[current\=page\]\:before\:border-2[aria-current='page']::before {
+      content: var(--tw-content);
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    .forced-colors\:aria-\[current\=page\]\:before\:\[border-color\:Highlight\][aria-current='page']::before {
+      content: var(--tw-content);
+      border-color: Highlight;
     }
     .forced-colors\:data-\[context-menu-open\]\:border-2[data-context-menu-open] {
       border-style: var(--tw-border-style);

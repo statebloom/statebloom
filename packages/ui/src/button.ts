@@ -139,9 +139,10 @@ const buttonBase = `relative inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-ce
 // on a `primary` button's accent-colored fill) and not a new inline SVG element (banned by the
 // `design-token-inline-svg` guardrail outside icon.ts). `border-current` inherits the button's own
 // text color, so it stays legible across every variant/tone pairing. No `motion-reduce:animate-none`,
-// as with `./spinner`: a frozen loading ring reads as "hung", not "reduced motion".
+// as with `./spinner`: a frozen loading ring reads as "hung", not "reduced motion". Forced colors
+// paint the transparent top side like the others, so there it takes the background colour.
 const loadingSpinnerClass =
-  'inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent';
+  'inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent forced-colors:border-t-[Canvas]';
 
 // A size recipe here is padding + type scale, never a height, so the rendered height is `py-*` (plus
 // the border, on `outline`/`subtle`) + whatever line box the content establishes:
@@ -162,12 +163,19 @@ const buttonSizes: Record<ButtonSize, string> = {
 
 // `outline` and `subtle` draw a 1px border, so their block padding gives that pixel back and every
 // variant of one size has one height. A transparent border on `primary`/`ghost` instead would turn
-// visible under forced colors.
+// visible under forced colors, which `ghost`, text in every mode, must not.
 const borderedButtonSizes: Record<ButtonSize, string> = {
   sm: 'px-3 py-[calc(var(--spacing)*1.5-1px)] text-sm',
   md: 'px-4 py-[calc(var(--spacing)*2-1px)] text-sm',
   lg: 'px-6 py-[calc(var(--spacing)*2.5-1px)] text-base',
 };
+
+// `primary` is only its fill, which forced colors replace with the button face colour, so it gets a
+// border there and nowhere else. The border is drawn by a `::before` laid over the button (`::after`
+// is the pressed frame), so it takes no space and leaves the caller's padding and border classes in
+// charge of the box. A disabled button's border takes the colour of its text.
+const filledForcedColors =
+  'forced-colors:before:pointer-events-none forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-[inherit] forced-colors:before:border forced-colors:before:[border-color:ButtonText] forced-colors:disabled:before:[border-color:GrayText]';
 
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
 // (`--color-{tone}-strong`/`--color-{tone}-strong-hover`/`--color-{tone}-contrast`), sourced from the
@@ -267,6 +275,7 @@ export function buttonClass(options: ButtonOptions = {}): string {
     buttonBase,
     (variant === 'outline' || variant === 'subtle' ? borderedButtonSizes : buttonSizes)[size],
     buttonTones[tone][variant],
+    variant === 'primary' && filledForcedColors,
     // Loading blocks interaction without the native `disabled` attribute (see file header), so the
     // pointer/cursor treatment `disabled:pointer-events-none` would otherwise give it is applied
     // explicitly here.
