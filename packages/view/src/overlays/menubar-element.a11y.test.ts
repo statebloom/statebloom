@@ -136,33 +136,33 @@ describe('MenubarElement a11y — structure', () => {
 });
 
 describe('MenubarElement a11y — opening a top-level menu', () => {
-  it('ArrowDown on a top item opens its menu and focuses the first item', () => {
+  it('ArrowDown on a top item opens its menu and focuses the first item', async () => {
     const { fileItem, newItem } = mount();
     key(fileItem, 'ArrowDown');
     expect(fileItem.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
     expect(newItem.getAttribute('tabindex')).toBe('0');
   });
 
-  it('ArrowUp on a top item opens its menu focused on the LAST item', () => {
+  it('ArrowUp on a top item opens its menu focused on the LAST item', async () => {
     const { fileItem, print } = mount();
     key(fileItem, 'ArrowUp');
-    expect(document.activeElement).toBe(print);
+    await expect.poll(() => document.activeElement).toBe(print);
   });
 
-  it('Enter and Space on a top item also open the menu to the first item', () => {
+  it('Enter and Space on a top item also open the menu to the first item', async () => {
     for (const k of ['Enter', ' ']) {
       const { fileItem, newItem } = mount();
       key(fileItem, k);
-      expect(document.activeElement).toBe(newItem);
+      await expect.poll(() => document.activeElement).toBe(newItem);
     }
   });
 
-  it('click on a top item opens its menu', () => {
+  it('click on a top item opens its menu', async () => {
     const { fileItem, newItem } = mount();
     fileItem.click();
     expect(fileItem.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
   });
 });
 
@@ -200,38 +200,38 @@ describe('MenubarElement a11y — roving tabindex across top-level items', () =>
 });
 
 describe('MenubarElement a11y — the menubar-distinguishing behavior: lateral traversal while open', () => {
-  it('ArrowRight with a menu open closes it and opens the ADJACENT top-level menu', () => {
+  it('ArrowRight with a menu open closes it and opens the ADJACENT top-level menu', async () => {
     const { cut, editItem, fileItem, newItem } = mount();
     key(fileItem, 'ArrowDown'); // opens File, focuses New
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
 
     key(newItem, 'ArrowRight'); // New owns no submenu + depth 0 -> move to Edit, open it
     expect(fileItem.getAttribute('aria-expanded')).toBe('false');
     expect(editItem.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(cut);
+    await expect.poll(() => document.activeElement).toBe(cut);
     // roving tabindex on the strip followed too
     expect(editItem.getAttribute('tabindex')).toBe('0');
     expect(fileItem.getAttribute('tabindex')).toBe('-1');
   });
 
-  it('ArrowLeft with a menu open closes it and opens the PREVIOUS top-level menu (wrapping)', () => {
+  it('ArrowLeft with a menu open closes it and opens the PREVIOUS top-level menu (wrapping)', async () => {
     const { cut, editItem, fileItem } = mount();
     key(fileItem, 'ArrowDown');
     key(document.activeElement as HTMLElement, 'ArrowLeft'); // wraps to Edit (the only other item)
     expect(editItem.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(cut);
+    await expect.poll(() => document.activeElement).toBe(cut);
   });
 });
 
 describe('MenubarElement a11y — submenu open/close (recursive)', () => {
-  it('ArrowRight on a submenu-owning item opens the submenu and focuses its first item', () => {
+  it('ArrowRight on a submenu-owning item opens the submenu and focuses its first item', async () => {
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown'); // open File, focus New
     key(newItem, 'ArrowDown'); // move highlight to Open Recent
     expect(document.activeElement).toBe(openRecent);
     key(openRecent, 'ArrowRight'); // open submenu
     expect(openRecent.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
     // the parent level's own expanded state is untouched — only the submenu opened
     expect(fileItem.getAttribute('aria-expanded')).toBe('true');
   });
@@ -245,12 +245,12 @@ describe('MenubarElement a11y — submenu open/close (recursive)', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('ArrowLeft on an item inside an open submenu closes ONE level and returns focus to the owning item', () => {
+  it('ArrowLeft on an item inside an open submenu closes ONE level and returns focus to the owning item', async () => {
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown');
     key(newItem, 'ArrowDown');
     key(openRecent, 'ArrowRight');
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
 
     key(doc1, 'ArrowLeft');
     expect(openRecent.getAttribute('aria-expanded')).toBe('false');
@@ -259,12 +259,12 @@ describe('MenubarElement a11y — submenu open/close (recursive)', () => {
     expect(fileItem.getAttribute('aria-expanded')).toBe('true');
   });
 
-  it('Escape closes ONE level at a time: submenu first, then the top-level dropdown', () => {
+  it('Escape closes ONE level at a time: submenu first, then the top-level dropdown', async () => {
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown');
     key(newItem, 'ArrowDown');
     key(openRecent, 'ArrowRight');
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
 
     key(doc1, 'Escape');
     expect(openRecent.getAttribute('aria-expanded')).toBe('false');
@@ -342,12 +342,12 @@ describe('MenubarElement a11y — Escape and Tab at the top-level dropdown', () 
     expect(document.activeElement).toBe(fileItem);
   });
 
-  it('Tab closes the whole open tree (dismiss-before-leaving), and does not preventDefault', () => {
+  it('Tab closes the whole open tree (dismiss-before-leaving), and does not preventDefault', async () => {
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown');
     key(newItem, 'ArrowDown');
     key(openRecent, 'ArrowRight');
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
     const event = key(doc1, 'Tab');
     expect(fileItem.getAttribute('aria-expanded')).toBe('false');
     expect(openRecent.getAttribute('aria-expanded')).toBe('false');
@@ -357,12 +357,12 @@ describe('MenubarElement a11y — Escape and Tab at the top-level dropdown', () 
 });
 
 describe('MenubarElement a11y — outside pointer close', () => {
-  it('closes the open menu on an outside pointerdown without stealing focus back', () => {
+  it('closes the open menu on an outside pointerdown without stealing focus back', async () => {
     const { fileItem, newItem } = mount();
     const outside = document.createElement('button');
     document.body.append(outside);
     key(fileItem, 'ArrowDown');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
     outside.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     expect(fileItem.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).not.toBe(fileItem);
@@ -370,10 +370,10 @@ describe('MenubarElement a11y — outside pointer close', () => {
 });
 
 describe('MenubarElement a11y — hover follows highlight within an open level', () => {
-  it('hovering an item in an open level highlights AND focuses it', () => {
+  it('hovering an item in an open level highlights AND focuses it', async () => {
     const { fileItem, newItem, print } = mount();
     key(fileItem, 'ArrowDown');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
     print.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
     expect(print.getAttribute('tabindex')).toBe('0');
     expect(document.activeElement).toBe(print);
@@ -381,10 +381,10 @@ describe('MenubarElement a11y — hover follows highlight within an open level',
 });
 
 describe('MenubarElement a11y — reconnect resync', () => {
-  it('resets to fully closed after a disconnect while open, and opens correctly on the next interaction', () => {
+  it('resets to fully closed after a disconnect while open, and opens correctly on the next interaction', async () => {
     const { el, fileItem, newItem } = mount();
     key(fileItem, 'ArrowDown');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
 
     el.remove();
     document.body.append(el);
@@ -447,7 +447,7 @@ describe('MenubarElement a11y — grouped items', () => {
     }
   });
 
-  it('arrows across groups without leaking between levels', () => {
+  it('arrows across groups without leaking between levels', async () => {
     const $ = mountGrouped();
     key($('File'), 'ArrowDown');
     // The last press stays on the level's last item.
@@ -456,7 +456,7 @@ describe('MenubarElement a11y — grouped items', () => {
       expect(document.activeElement).toBe($(text));
     }
     key($('Recent'), 'ArrowRight');
-    expect(document.activeElement).toBe($('a.txt'));
+    await expect.poll(() => document.activeElement).toBe($('a.txt'));
     for (const text of ['b.txt', 'b.txt']) {
       key(document.activeElement as HTMLElement, 'ArrowDown');
       expect(document.activeElement).toBe($(text));
@@ -465,7 +465,7 @@ describe('MenubarElement a11y — grouped items', () => {
 });
 
 describe('MenubarElement a11y — an owner and its popup wrapped for layout', () => {
-  it('works at both levels and gives a wrapper without a role role=none', () => {
+  it('works at both levels and gives a wrapper without a role role=none', async () => {
     const el = document.createElement('sb-menubar');
     el.innerHTML = `
       <li><button data-menubar-item>File</button>
@@ -486,11 +486,11 @@ describe('MenubarElement a11y — an owner and its popup wrapped for layout', ()
     key(file!, 'ArrowRight');
     expect(document.activeElement).toBe(edit);
     key(edit!, 'ArrowDown');
-    expect(document.activeElement).toBe(cut);
+    await expect.poll(() => document.activeElement).toBe(cut);
     key(cut!, 'ArrowRight');
-    expect(document.activeElement).toBe(recent);
+    await expect.poll(() => document.activeElement).toBe(recent);
     key(recent!, 'ArrowRight');
-    expect(document.activeElement).toBe(doc);
+    await expect.poll(() => document.activeElement).toBe(doc);
     key(doc!, 'ArrowLeft');
     expect(document.activeElement).toBe(recent);
   });

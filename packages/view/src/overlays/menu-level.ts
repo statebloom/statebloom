@@ -67,9 +67,14 @@ export function isMenuItemDisabled(item: HTMLElement): boolean {
   return item.getAttribute('aria-disabled') === 'true';
 }
 
-/** Move the roving highlight to `index` (clamped): that item becomes the single tabbable, focused
- * item and carries `data-highlighted` (ADR-0008 boolean seam); every other item is un-highlighted. */
-export function applyRovingHighlight(items: readonly HTMLElement[], index: number): void {
+/** Move the roving highlight to `index` (clamped): that item becomes the single tabbable item and
+ * carries `data-highlighted` (ADR-0008 boolean seam); every other item is un-highlighted. It takes the
+ * focus too, unless `focus` is false. Returns the item. */
+export function applyRovingHighlight(
+  items: readonly HTMLElement[],
+  index: number,
+  focus = true
+): HTMLElement | undefined {
   const next = Math.max(0, Math.min(index, items.length - 1));
   items.forEach((item, i) => {
     const active = i === next;
@@ -80,8 +85,9 @@ export function applyRovingHighlight(items: readonly HTMLElement[], index: numbe
     item.toggleAttribute('data-highlighted', active);
   });
   const item = items[next];
-  if (!item) return;
-  item.focus();
+  if (!item) return undefined;
+  if (focus) item.focus();
   // Firefox does not scroll to a focused item that is already partly in view.
   scrollActiveIntoView(item);
+  return item;
 }

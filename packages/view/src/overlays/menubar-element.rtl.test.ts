@@ -116,19 +116,19 @@ describe('menubar top-level roving tabindex in a right-to-left document', () => 
 });
 
 describe('menubar lateral traversal while a menu is open, under rtl', () => {
-  it('ArrowLeft (rtl) closes the current menu and opens the NEXT one', () => {
+  it('ArrowLeft (rtl) closes the current menu and opens the NEXT one', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { cut, editItem, fileItem, newItem } = mount();
     key(fileItem, 'ArrowDown');
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
     key(newItem, 'ArrowLeft');
     expect(editItem.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(cut);
+    await expect.poll(() => document.activeElement).toBe(cut);
   });
 });
 
 describe('menubar submenu open/close inverts under rtl', () => {
-  it('ArrowLeft opens a submenu under rtl (the physical "open" key swaps)', () => {
+  it('ArrowLeft opens a submenu under rtl (the physical "open" key swaps)', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown');
@@ -136,26 +136,26 @@ describe('menubar submenu open/close inverts under rtl', () => {
     expect(document.activeElement).toBe(openRecent);
     key(openRecent, 'ArrowLeft');
     expect(openRecent.getAttribute('aria-expanded')).toBe('true');
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
   });
 
-  it('ArrowRight closes a submenu under rtl (the physical "close" key swaps)', () => {
+  it('ArrowRight closes a submenu under rtl (the physical "close" key swaps)', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { doc1, fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown');
     key(newItem, 'ArrowDown');
     key(openRecent, 'ArrowLeft'); // open
-    expect(document.activeElement).toBe(doc1);
+    await expect.poll(() => document.activeElement).toBe(doc1);
     key(doc1, 'ArrowRight'); // close under rtl
     expect(openRecent.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(openRecent);
   });
 
-  it('ArrowUp/ArrowDown highlight movement inside a level is NOT direction-sensitive under rtl', () => {
+  it('ArrowUp/ArrowDown highlight movement inside a level is NOT direction-sensitive under rtl', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { fileItem, newItem, openRecent } = mount();
     key(fileItem, 'ArrowDown'); // focuses New (first item)
-    expect(document.activeElement).toBe(newItem);
+    await expect.poll(() => document.activeElement).toBe(newItem);
     key(newItem, 'ArrowDown'); // still moves down to Open Recent, unaffected by rtl
     expect(document.activeElement).toBe(openRecent);
   });

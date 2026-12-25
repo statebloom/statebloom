@@ -48,6 +48,16 @@ describe('menu submenus with real input', () => {
     expect(chosen).toHaveBeenCalledExactlyOnceWith('Email');
   });
 
+  it('a key pressed right after the one that opened the submenu acts in it', async () => {
+    const { trigger, share, chosen, focused } = mount();
+    trigger.focus();
+    await userEvent.keyboard('{Enter}{ArrowDown}');
+    await focused(share);
+    await userEvent.keyboard('{ArrowRight}{Enter}');
+    await focused(trigger);
+    expect(chosen).toHaveBeenCalledExactlyOnceWith('Email');
+  });
+
   it('hovering an owner highlights it without opening', async () => {
     const { trigger, share, submenu, focused } = mount();
     await userEvent.click(trigger);

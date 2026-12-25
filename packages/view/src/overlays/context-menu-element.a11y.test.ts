@@ -568,12 +568,12 @@ describe('ContextMenuElement submenus', () => {
     return { el, email, open, share, submenu, trigger };
   }
 
-  it('opens a submenu from the keyboard, steps out, and closes to the trigger', () => {
+  it('opens a submenu from the keyboard, steps out, and closes to the trigger', async () => {
     const { el, email, open, share, submenu, trigger } = mountTree();
     el.show();
     keydown(open, 'ArrowDown');
     keydown(share, 'ArrowRight');
-    expect(document.activeElement).toBe(email);
+    await expect.poll(() => document.activeElement).toBe(email);
     expect(submenu.getAttribute('role')).toBe('menu');
     expect(submenu.getAttribute('aria-labelledby')).toBe(share.id);
     keydown(email, 'ArrowLeft');
@@ -613,13 +613,13 @@ describe('ContextMenuElement submenus', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it('swaps the submenu arrows under rtl', () => {
+  it('swaps the submenu arrows under rtl', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const { el, email, open, share } = mountTree();
     el.show();
     keydown(open, 'ArrowDown');
     keydown(share, 'ArrowLeft');
-    expect(document.activeElement).toBe(email);
+    await expect.poll(() => document.activeElement).toBe(email);
     keydown(email, 'ArrowRight');
     expect(document.activeElement).toBe(share);
   });

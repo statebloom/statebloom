@@ -2,8 +2,8 @@
 // together run `check:gallery` in every engine and theme, on every pull request that changes more than
 // documentation; its exceptions are judged; the one required check, "Browser conformance in real
 // browsers", needs both and fails when either did not succeed, or was skipped although the `changes`
-// job did not say the gallery is unaffected; and the guards job checks the conformance records and the
-// published claims. Each rule must report a planted violation; the last cases hold the committed
+// job did not say the gallery is unaffected; each macOS job is skipped only when the `changes` job
+// says so; and the guards job checks the conformance records and the published claims. Each rule must report a planted violation; the last cases hold the committed
 // workflow to every rule, and the script the `changes` job runs to what it prints.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -33,7 +33,12 @@ const SCAN = [
 const JUDGE = /^- run: node scripts\/check-gallery-stale\.mjs --reports "[^"]+"$/;
 /** The one condition that may skip the gallery jobs. */
 const AFFECTED = "if: ${{ needs.changes.outputs.gallery == 'true' }}";
-/** The last step of the `changes` job, whose output that condition reads. */
+/** The condition of each macOS job. */
+const ON_MACOS = {
+  'macos-webkit-keyboard-on': "if: ${{ needs.changes.outputs.webkit_gallery == 'true' }}",
+  'macos-webkit-keyboard-off': "if: ${{ needs.changes.outputs.webkit == 'true' }}",
+};
+/** The last step of the `changes` job, whose outputs those conditions read. */
 const SCOPE = [
   '- id: scope',
   'env:',
@@ -42,9 +47,9 @@ const SCOPE = [
   'HEAD: ${{ github.event.pull_request.head.sha }}',
   'run: |',
   'if [ "$EVENT" = pull_request ]; then',
-  'node scripts/ci-gallery-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
+  'node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
   'else',
-  'echo gallery=true >> "$GITHUB_OUTPUT"',
+  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true >> "$GITHUB_OUTPUT"`,
   'fi',
 ];
 /** The only step of the required check. */
@@ -96,10 +101,12 @@ function findings(text: string): string[] {
 
   const changes = job('changes');
   rule(
-    changes.lines.includes('gallery: ${{ steps.scope.outputs.gallery }}') &&
+    ['gallery', 'webkit', 'webkit_gallery'].every((output) =>
+      changes.lines.includes(`${output}: \${{ steps.scope.outputs.${output} }}`)
+    ) &&
       endsWith(changes.lines, SCOPE) &&
       conditions(changes.lines).length === 0,
-    'The changes job must take its `gallery` output from scripts/ci-gallery-scope.mjs.'
+    'The changes job must take its outputs from scripts/ci-scope.mjs.'
   );
 
   const gallery = job('gallery');
@@ -177,6 +184,16 @@ function findings(text: string): string[] {
     'browser-conformance must fail unless every job it needs succeeded, or the changes job said `false` and only the gallery jobs were skipped.'
   );
 
+  for (const [id, condition] of Object.entries(ON_MACOS)) {
+    const macos = job(id);
+    rule(
+      macos.keys.includes('needs: [changes, docs-build]') &&
+        macos.keys.includes(condition) &&
+        macos.lines.filter((line) => /^(?:- )?continue-on-error:/.test(line)).length === 0,
+      `Only the changes job may make the ${id} job optional.`
+    );
+  }
+
   const guards = job('guards');
   for (const script of ['check:conformance', 'check:accessibility-claims', 'test:guards']) {
     rule(
@@ -244,15 +261,33 @@ describe('the required accessibility checks of CI', () => {
     ],
     [
       'a changes job that does not ask the script',
-      'node scripts/ci-gallery-scope.mjs "$BASE" "$HEAD"',
+      'node scripts/ci-scope.mjs "$BASE" "$HEAD"',
       'echo gallery=false',
-      'must take its `gallery` output',
+      'must take its outputs',
     ],
     [
       'a changes job whose output is fixed',
       'gallery: ${{ steps.scope.outputs.gallery }}',
       "gallery: 'false'",
-      'must take its `gallery` output',
+      'must take its outputs',
+    ],
+    [
+      'a push that skips the macOS jobs',
+      'webkit=true webkit_gallery=true >>',
+      'webkit=false webkit_gallery=false >>',
+      'must take its outputs',
+    ],
+    [
+      'a macOS gallery job skipped by another condition',
+      ON_MACOS['macos-webkit-keyboard-on'],
+      "if: ${{ github.event_name == 'push' }}",
+      'the macos-webkit-keyboard-on job optional',
+    ],
+    [
+      'a macOS test job that reads the wrong output',
+      ON_MACOS['macos-webkit-keyboard-off'],
+      ON_MACOS['macos-webkit-keyboard-on'],
+      'the macos-webkit-keyboard-off job optional',
     ],
     [
       'a scan that may fail',
@@ -354,18 +389,19 @@ describe('the required accessibility checks of CI', () => {
       return git('rev-parse', 'HEAD');
     };
     const scope = (base: string, head: string) =>
-      execFileSync(
-        process.execPath,
-        [resolve(REPO_ROOT, 'scripts/ci-gallery-scope.mjs'), base, head],
-        { cwd: repo, encoding: 'utf8' }
-      );
+      execFileSync(process.execPath, [resolve(REPO_ROOT, 'scripts/ci-scope.mjs'), base, head], {
+        cwd: repo,
+        encoding: 'utf8',
+      });
     try {
       git('init', '-q');
       const base = commit('README.md');
       const docs = commit('site/src/pages/index.astro');
       const record = commit('packages/ui/conformance/menu.json');
-      expect(scope(base, docs)).toBe('gallery=false\n');
-      expect(scope(base, record)).toBe('gallery=true\n');
+      const source = commit('packages/view/src/signals.ts');
+      expect(scope(base, docs)).toBe('gallery=false\nwebkit=false\nwebkit_gallery=false\n');
+      expect(scope(base, record)).toBe('gallery=true\nwebkit=false\nwebkit_gallery=false\n');
+      expect(scope(record, source)).toBe('gallery=true\nwebkit=true\nwebkit_gallery=true\n');
     } finally {
       rmSync(repo, { force: true, recursive: true });
     }

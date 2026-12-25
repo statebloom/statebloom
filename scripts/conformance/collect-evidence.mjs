@@ -26,6 +26,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliArgsOrExit } from '../lib/cli-args.mjs';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
+import { downloadTranscripts } from './artifacts.mjs';
 import { GALLERY_CHECK, READERS } from './criteria.mjs';
 import { galleryDate, galleryJobProblems } from './gallery-jobs.mjs';
 import { entryKey, mergeEntries, readRecord, sectionIds } from './records.mjs';
@@ -37,8 +38,10 @@ const WORKFLOW = 'screen-reader-evidence.yml';
 const USAGE =
   'Usage: pnpm run conformance:evidence [--section <id>[,<id>...]] [--run <run id> | --gallery-run <run id>]';
 
-const run = (command, args, options = {}) =>
-  execFileSync(command, args, { cwd: ROOT, encoding: 'utf8', ...options })?.trim();
+const execInRoot = (command, args, options = {}) =>
+  execFileSync(command, args, { cwd: ROOT, encoding: 'utf8', ...options });
+
+const run = (command, args) => execInRoot(command, args).trim();
 
 const query = (id, field) =>
   JSON.parse(run('gh', ['run', 'view', id, '--repo', REPOSITORY, '--json', field]))[field];
@@ -167,17 +170,7 @@ if (values['gallery-run'] !== undefined) {
 const id = values.run ?? drive(wanted);
 const downloads = mkdtempSync(join(tmpdir(), 'statebloom-transcripts-'));
 try {
-  run('gh', [
-    'run',
-    'download',
-    id,
-    '--repo',
-    REPOSITORY,
-    '--pattern',
-    'transcripts-*',
-    '--dir',
-    downloads,
-  ]);
+  downloadTranscripts({ dir: downloads, id, repository: REPOSITORY, run: execInRoot });
   const transcripts = readdirSync(downloads, { recursive: true })
     .filter((name) => name.endsWith('.json'))
     .map((name) => JSON.parse(readFileSync(join(downloads, name), 'utf8')))
