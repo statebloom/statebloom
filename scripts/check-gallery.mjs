@@ -38,6 +38,16 @@
 //     bar) must be visible: screenshots of the element with and without the state's styling must
 //     differ. scripts/lib/gallery-states.mjs lists the states, and an element in a state it does not
 //     cover fails. Chromium and Firefox only: Playwright's WebKit keeps author colours.
+//   - forced-colors-shape: on the same pages, a control that has a visible fill or border in the
+//     theme's own colours still has a shape in forced colors, and so do the edge of a field and of
+//     each popup, arrows, separator lines and every icon, at 3:1 against what is around them.
+//     FORCED_MARKS in scripts/lib/gallery-contrast.mjs lists them. Chromium and Firefox only;
+//     Chromium also measures a dark system palette, which Firefox does not emulate.
+//   - reduced-motion: with `prefers-reduced-motion: reduce`, every transition, CSS animation and Web
+//     Animation that starts while the page loads, while each overlay opens, changes and closes, and
+//     while each control is operated is recorded. Only a short fade and the turning ring of
+//     something that is loading may run; scripts/lib/gallery-motion.mjs has the rule. See
+//     `checkReducedMotion`.
 //   - target-size: every visible, enabled interactive element on the page and in each open
 //     overlay must measure at least 24 by 24 CSS px, or have a `<label>` that does (WCAG 2.5.8).
 //   - text-spacing: WCAG 1.4.12's line, letter, word and paragraph spacing is applied over the
@@ -114,9 +124,15 @@ import { constants as osConstants } from 'node:os';
 import { dirname, extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseCliArgsOrExit } from './lib/cli-args.mjs';
-import { contrastProblems, installContrast, markContrasts } from './lib/gallery-contrast.mjs';
+import {
+  contrastProblems,
+  forcedMarkContrasts,
+  installContrast,
+  markContrasts,
+} from './lib/gallery-contrast.mjs';
+import { recorderWorks, recordMotion, takeMotion } from './lib/gallery-motion.mjs';
 import { staleFailures } from './lib/gallery-stale.mjs';
-import { prepareStates, stateProblems } from './lib/gallery-states.mjs';
+import { prepareStates, replacesColours, stateProblems } from './lib/gallery-states.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const GALLERY_DIR = join(repoRoot, 'examples/gallery');
@@ -128,6 +144,8 @@ const CHECK_EXCEPTIONS_FILE = join(repoRoot, 'scripts/gallery-check-exceptions.j
 const CHECKS = [
   'forced-colors-focus',
   'forced-colors-state',
+  'forced-colors-shape',
+  'reduced-motion',
   'target-size',
   'text-spacing',
   'keyboard',
@@ -833,6 +851,46 @@ const inPage = {
         trigger.getAttribute('role') === 'combobox',
     };
   },
+  /**
+   * Finds the enabled controls of `sections` that change something when operated, and keeps them for
+   * `operate`. Those that open an overlay are left out: `visitOverlays` operates them. Returns how
+   * many there are.
+   */
+  findOperable: (sections) => {
+    const selector = [
+      'button',
+      ...['button', 'checkbox', 'columnheader', 'radio', 'slider', 'switch', 'tab'].map(
+        (role) => `[role="${role}"]`
+      ),
+      '[role="grid"][tabindex="0"]',
+      '[role="separator"][tabindex="0"]',
+    ].join(', ');
+    window.__galleryOperable = sections.flatMap((id) =>
+      [...document.querySelectorAll(`section[id="${id}"] .gallery-demo :is(${selector})`)].filter(
+        (el) =>
+          !el.matches(':disabled, [aria-disabled="true"], [data-gallery-open], [aria-haspopup]') &&
+          el.checkVisibility()
+      )
+    );
+    return window.__galleryOperable.length;
+  },
+  /**
+   * Scrolls operable control `index` into view and says how to operate it: `{ x, y, clicks }`, or
+   * `{ key }` with the control focused. Null when an earlier control removed or disabled it.
+   */
+  operate: (index) => {
+    const el = window.__galleryOperable[index];
+    if (!el.isConnected || !el.checkVisibility() || el.matches(':disabled')) return null;
+    el.scrollIntoView({ block: 'center' });
+    if (el.matches('[role="slider"], [role="separator"], [role="grid"]')) {
+      el.focus();
+      return { key: el.matches('[role="grid"]') ? 'ArrowDown' : 'ArrowRight' };
+    }
+    const { left, top, width, height } = el.getBoundingClientRect();
+    // Opening and closing a panel can animate differently.
+    const clicks = el.hasAttribute('aria-expanded') ? 2 : 1;
+    return { x: left + width / 2, y: top + height / 2, clicks };
+  },
   /** Moves focus into the open overlay (its first focusable element), so Escape reaches it. */
   focusIntoOverlay: () => {
     const layer = window.__galleryOverlay;
@@ -1396,14 +1454,17 @@ async function checkForcedColorsFocus(browser, baseUrl, checked, { tabWalk }) {
 }
 
 /**
- * Forced colors: every state shown on the page and in each open overlay (checked, selected, current,
- * highlighted, filled up to a value) can still be seen. scripts/lib/gallery-states.mjs lists the
- * states and compares screenshots. Playwright's WebKit reports forced colors as active and keeps
- * author colours, as does Safari, which has no such mode, so there is nothing to measure there.
+ * Forced colors, on the page and in each open overlay: every state shown (checked, selected, current,
+ * highlighted, invalid, disabled, filled up to a value) can still be seen, by the screenshots
+ * scripts/lib/gallery-states.mjs compares, and every control, field, popup and icon keeps a shape, by
+ * the computed colours of scripts/lib/gallery-contrast.mjs. Playwright's WebKit reports forced colors
+ * as active and keeps author colours, as does Safari, which has no such mode, so there is nothing to
+ * measure there.
  */
-async function checkForcedColorsState(browser, engine, baseUrl, checked) {
+async function checkForcedColorsRendering(browser, engine, baseUrl, checked) {
   const errors = [];
   const problems = [];
+  const shapeProblems = [];
   const context = await browser.newContext({
     colorScheme: 'light',
     forcedColors: 'active',
@@ -1414,17 +1475,32 @@ async function checkForcedColorsState(browser, engine, baseUrl, checked) {
     const page = await openGalleryPage(context, baseUrl);
     if (!(await prepareStates(page))) {
       if (engine !== 'webkit') errors.push('forced colors did not replace a background colour');
-      return { errors, problems, summary: 'not measured: this engine keeps author colours' };
+      const summary = 'not measured: this engine keeps author colours';
+      return {
+        'forced-colors-state': { errors, problems, summary },
+        'forced-colors-shape': { errors: [], problems: shapeProblems, summary },
+      };
     }
+    await installContrast(page);
     const sections = (await page.evaluate(inPage.sections))
       .map((section) => section.id)
       .filter(checked);
     let count = 0;
+    let marks = 0;
     const measure = async (roots, section, where) => {
       const found = await stateProblems(page, roots);
       count += found.count;
       for (const problem of found.problems) {
         problems.push({
+          section: section ?? problem.section,
+          target: problem.target,
+          message: `${where}${problem.message}`,
+        });
+      }
+      const contrasts = await forcedMarkContrasts(page, roots);
+      marks += contrasts.length;
+      for (const problem of contrastProblems(contrasts)) {
+        shapeProblems.push({
           section: section ?? problem.section,
           target: problem.target,
           message: `${where}${problem.message}`,
@@ -1441,7 +1517,86 @@ async function checkForcedColorsState(browser, engine, baseUrl, checked) {
       if (await page.evaluate(inPage.arrowsMove)) await page.keyboard.press('ArrowDown');
       await measure(overlay.added, id, `${label} overlay: `);
     });
-    return { errors, problems, summary: `${count} state(s) on the page and in overlays` };
+    // Emulation that stopped on the way would let every comparison above pass.
+    if (!(await replacesColours(page))) errors.push('forced colors stopped during the check');
+    return {
+      'forced-colors-state': {
+        errors,
+        problems,
+        summary: `${count} state(s) on the page and in overlays`,
+      },
+      'forced-colors-shape': {
+        errors: [],
+        problems: shapeProblems,
+        summary: `${marks} control(s), popup(s) and icon(s) on the page and in overlays`,
+      },
+    };
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Reduced motion, on one light-theme page: what starts to animate while the page loads, while each
+ * overlay opens, moves its highlight or month and closes, and while each other control is operated
+ * once, with the mouse, or with an arrow key where that is what changes it. `motionProblem` in
+ * scripts/lib/gallery-motion.mjs decides what may.
+ */
+async function checkReducedMotion(browser, baseUrl, checked) {
+  const errors = [];
+  const problems = new Map();
+  const context = await browser.newContext({
+    colorScheme: 'light',
+    reducedMotion: 'reduce',
+    viewport: { width: 1280, height: 900 },
+  });
+  try {
+    await recordMotion(context);
+    const page = await openGalleryPage(context, baseUrl);
+    let count = 0;
+    const judge = async (trigger, where) => {
+      for (const { section, name, label, problem } of await takeMotion(page)) {
+        const inSection = trigger ?? section;
+        if (!checked(inSection)) continue;
+        count += 1;
+        if (problem === null) continue;
+        const message = `${where}${label}: ${name} ${problem}`;
+        problems.set(`${inSection} ${message}`, {
+          section: inSection ?? PAGE_SECTION,
+          target: label,
+          message,
+        });
+      }
+    };
+    await judge(null, '');
+    if (!(await recorderWorks(page))) {
+      errors.push('the recorder missed a movement started to test it, or motion is not reduced');
+    }
+    const sections = (await page.evaluate(inPage.sections)).map((section) => section.id);
+    const checkedSections = sections.filter(checked);
+    await visitOverlays(page, checkedSections, OPEN_ACTIONS, errors, async ({ id, label }) => {
+      if (await page.evaluate(inPage.arrowsMove)) await page.keyboard.press('ArrowDown');
+      // oxlint-disable-next-line no-undef -- runs inside the page
+      else if (await page.evaluate(() => document.activeElement.closest('[role="grid"]') !== null))
+        await page.keyboard.press('PageDown');
+      return () => judge(id, `${label} overlay: `);
+    });
+    const operable = await page.evaluate(inPage.findOperable, checkedSections);
+    let operated = 0;
+    for (let index = 0; index < operable; index += 1) {
+      const how = await page.evaluate(inPage.operate, index);
+      if (how === null) continue;
+      operated += 1;
+      if (how.key !== undefined) await page.keyboard.press(how.key);
+      for (let click = 0; click < (how.clicks ?? 0); click += 1)
+        await page.mouse.click(how.x, how.y);
+    }
+    await judge(null, '');
+    return {
+      errors,
+      problems: [...problems.values()],
+      summary: `${count} animation(s) recorded, in overlays and with ${operated} control(s) operated`,
+    };
   } finally {
     await context.close();
   }
@@ -1932,7 +2087,8 @@ async function checkEngine(browser, engine, baseUrl, options) {
     const checked = (section) => (section === null ? full : sections.includes(section));
     const results = {
       'forced-colors-focus': await checkForcedColorsFocus(browser, baseUrl, checked, keyboard),
-      'forced-colors-state': await checkForcedColorsState(browser, engine, baseUrl, checked),
+      ...(await checkForcedColorsRendering(browser, engine, baseUrl, checked)),
+      'reduced-motion': await checkReducedMotion(browser, baseUrl, checked),
       ...(await checkLayout(browser, baseUrl, checked)),
       keyboard: await checkKeyboard(browser, baseUrl, checked, keyboard, condition),
       rtl: await checkRtl(browser, baseUrl, checked),

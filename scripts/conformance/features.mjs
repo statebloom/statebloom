@@ -31,9 +31,11 @@ const GALLERY_PROOFS = {
   axe: /from '@axe-core\/playwright'/,
   'dark-themes': /const DARK_THEMES = new Set\(\[[^\]]*'dark'/,
   'forced-colors-focus': listed('forced-colors-focus'),
+  'forced-colors-shape': listed('forced-colors-shape'),
   'forced-colors-state': listed('forced-colors-state'),
   keyboard: listed('keyboard'),
   'mark-contrast': /from '\.\/lib\/gallery-contrast\.mjs'/,
+  'reduced-motion': listed('reduced-motion'),
   reflow: /const REFLOW_VIEWPORT = \{ width: 320,/,
   rtl: listed('rtl'),
   'target-size': listed('target-size'),
@@ -106,10 +108,10 @@ export const FEATURES = [
     reviewed: 'each component (criterion 1.4.1)',
   },
   {
-    by: 'Automated, some components',
+    by: 'Automated, 3 browser engines',
     feature: 'Reduced motion',
-    gap: { issue: 477, text: 'No check covers every component.' },
-    how: 'Unit tests cover the animation controller, accordion, drawer, progress bar, select and skeleton.',
+    gallery: ['reduced-motion'],
+    how: 'The gallery check asks for reduced motion, then opens each overlay, operates the controls and records every animation: only short fades and the ring of a loading indicator may run. Unit tests cover single components.',
     tests: [
       ['packages/view/src/animation-controller.test.ts', 'honors prefers-reduced-motion'],
       ['packages/ui/src/accordion.test.ts', 'transition off under reduced motion'],
@@ -120,11 +122,16 @@ export const FEATURES = [
     ],
   },
   {
-    by: 'Automated: focus and states',
+    by: 'Automated, emulated in 2 browser engines',
     feature: 'Windows high contrast',
-    gallery: ['forced-colors-focus', 'forced-colors-state'],
-    gap: { issue: 477, text: 'Other parts of the components are not checked.' },
-    how: 'The gallery check emulates forced colors and checks focus outlines and shown states.',
+    gallery: ['forced-colors-focus', 'forced-colors-state', 'forced-colors-shape'],
+    how: 'The gallery check emulates forced colors in Chromium and Firefox and checks focus outlines, shown states, the shapes of controls, fields and popups, and icons. Unit tests check that status tones differ. Windows itself is not tested.',
+    tests: [
+      [
+        'packages/ui/src/tone-forced-colors.test.ts',
+        'gives every tone a distinct combination of forced-colors classes',
+      ],
+    ],
   },
   {
     by: '-',

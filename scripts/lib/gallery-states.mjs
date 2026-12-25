@@ -13,13 +13,23 @@
 // medium weight differs from a regular one depends on the fonts of the machine.
 
 /**
+ * A day in the middle of a month. A line through the 1 of the first is too short to tell two pictures
+ * apart.
+ */
+const MIDDLE_DAY =
+  '[data-dp-day]:is([data-date$="-15"], [data-date$="-16"], [data-date$="-17"]):not([data-selected], [data-in-range], [data-today])';
+
+/**
  * One state: `on` selects the elements that show it, `state` names it in a failure, `change` says how
  * to take its styling away, and `first` measures only the first match of each root (for a `change`
  * that puts the state on an element without it). A `change` is one of
  *   - `hide`: a selector inside the element (`':scope'` for itself) whose own painting is hidden,
  *     its children's kept. An element with no box (a progress bar at 0) is passed over;
  *   - `attribute` and `to`: set the attribute to `to`, or remove it for `null`, or, when the element
- *     lacks it, `to: ''` adds it;
+ *     lacks it, `to: ''` adds it. `inherited` does the same to every ancestor that has it, for a
+ *     state that a host or a fieldset gives its controls;
+ *   - `host` and `configuration`: add `configuration` to that of the closest `host`, for a state only
+ *     its script draws;
  *   - `host` and `values`: set the `value`/`values` property of the closest `host`, for a state the
  *     element keeps in its internals (`:state()`), where no attribute can take it away;
  *   - `like` and `within`: give the element the classes of the first `like` in the closest `within`.
@@ -135,6 +145,71 @@ export const STATES = [
     first: true,
     change: { attribute: 'data-active-cell', to: '' },
   },
+  // An invalid switch looks like a valid one in every colour: only its error message shows it.
+  {
+    state: 'the invalid state',
+    on: 'sb-checkbox [role="checkbox"][aria-checked="false"]:enabled:not([aria-invalid="true"])',
+    first: true,
+    change: { host: 'sb-checkbox', configuration: { invalid: true } },
+  },
+  {
+    state: 'the invalid state',
+    on: 'sb-input-otp input:enabled:not([aria-invalid="true"])',
+    first: true,
+    change: { host: 'sb-input-otp', configuration: { invalid: true } },
+  },
+  {
+    state: 'the invalid state',
+    on: 'sb-date-picker',
+    first: true,
+    change: { host: 'sb-date-picker', configuration: { invalid: true } },
+  },
+  {
+    state: 'the disabled state',
+    on: ':is(button, input, textarea):disabled:not(sb-input-otp *), :is(sb-radio, sb-toggle, sb-select-trigger, sb-select-item)[aria-disabled="true"], sb-accordion-item[disabled] sb-accordion-trigger',
+    change: { attribute: 'disabled', to: null, inherited: true },
+  },
+  {
+    state: 'the disabled state',
+    on: 'sb-input-otp input:disabled',
+    change: { host: 'sb-input-otp', configuration: { disabled: false } },
+  },
+  {
+    state: 'the disabled state',
+    on: '[data-slider-track][data-disabled]',
+    change: { attribute: 'data-disabled', to: null },
+  },
+  {
+    state: 'the disabled state',
+    on: `${MIDDLE_DAY}[data-disabled]`,
+    first: true,
+    change: { attribute: 'data-disabled', to: null },
+  },
+  {
+    state: 'the disabled state',
+    on: `${MIDDLE_DAY}:not([data-disabled])`,
+    first: true,
+    change: { attribute: 'data-disabled', to: '' },
+  },
+  {
+    state: 'the disabled state',
+    on: ':is([role="menuitem"], nav button)[aria-disabled="true"]',
+    change: { attribute: 'aria-disabled', to: null },
+  },
+  {
+    state: 'the disabled state',
+    on: 'sb-command [role="gridcell"][aria-disabled="true"]',
+    change: {
+      like: '[role="gridcell"][aria-selected="false"][aria-disabled="false"]',
+      within: 'sb-command',
+    },
+  },
+  {
+    state: 'the gap that shows its ring turning',
+    on: '.animate-spin',
+    first: true,
+    change: { attribute: 'style', to: 'border-color: CanvasText' },
+  },
 ];
 
 /**
@@ -154,6 +229,10 @@ const STATEFUL = [
   '[data-today]',
   '[role="slider"]',
   '[role="progressbar"]',
+  ':disabled',
+  // A busy button shows its ring instead, an open panel that cannot be closed is not disabled, and one
+  // day stands for the other days.
+  '[aria-disabled="true"]:not([aria-busy="true"], [aria-expanded="true"], [data-dp-day])',
 ].join(', ');
 
 /**
@@ -161,7 +240,7 @@ const STATEFUL = [
  * 255) in a colour channel. Redrawing the same thing can shade the edge pixels of a rounded or
  * transformed box slightly differently; the smallest mark here, the mixed dash, is 10 by 2.
  */
-const CHANNEL_STEP = 64;
+const CHANNEL_STEP = 48;
 const DIFFERENT_PIXELS = 8;
 
 /** Pixels around the element that count as its picture: an outline may lie outside its box. */
@@ -259,12 +338,23 @@ const inPage = {
         for (const node of [target, ...children]) node.style.removeProperty('visibility');
       };
     } else if (change.attribute !== undefined) {
-      const { attribute, to } = change;
-      const before = el.getAttribute(attribute);
-      const set = (value) =>
-        value === null ? el.removeAttribute(attribute) : el.setAttribute(attribute, value);
-      set(to);
-      item.undo = () => set(before);
+      const { attribute, inherited, to } = change;
+      const holders = inherited ? [] : [el];
+      for (let at = el; inherited && at; at = at.parentElement) {
+        if (at.hasAttribute(attribute)) holders.push(at);
+      }
+      const before = holders.map((holder) => holder.getAttribute(attribute));
+      const set = (holder, value) =>
+        value === null ? holder.removeAttribute(attribute) : holder.setAttribute(attribute, value);
+      for (const holder of holders) set(holder, to);
+      item.undo = () => holders.forEach((holder, index) => set(holder, before[index]));
+    } else if (change.configuration !== undefined) {
+      const host = el.closest(change.host);
+      const before = host.currentConfiguration ?? host.configuration;
+      host.configuration = { ...before, ...change.configuration };
+      item.undo = () => {
+        host.configuration = before;
+      };
     } else if (change.host !== undefined) {
       const host = el.closest(change.host);
       const property = change.values ? 'values' : 'value';
@@ -312,10 +402,13 @@ const inPage = {
 };
 /* oxlint-enable no-undef */
 
+/** Whether the engine of `page` replaces author colours, and still does. */
+export const replacesColours = (page) => page.evaluate(inPage.replacesColours);
+
 /** Prepares `page` for {@link stateProblems}; false when its engine leaves author colours alone. */
 export async function prepareStates(page) {
   await page.evaluate(inPage.oneWeight);
-  return page.evaluate(inPage.replacesColours);
+  return replacesColours(page);
 }
 
 async function samePicture(page, a, b) {

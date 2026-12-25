@@ -392,6 +392,10 @@ html[data-view='section']
   .gallery-tab[data-selected] {
     border-color: Highlight;
   }
+
+  .gallery-tab:disabled {
+    text-decoration: line-through;
+  }
 }
 
 /* The check mark of a checkable menu item: the menu draws none, so the demo does, from `aria-checked`. */
