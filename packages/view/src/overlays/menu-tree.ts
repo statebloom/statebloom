@@ -82,6 +82,10 @@ export interface MenuTreeOptions {
  */
 const FOCUS_DELAY_MS = 200;
 
+/** The same after a move to the next menu of a menubar. One popup closes and another opens, VoiceOver
+ * says both owners again, and 200 ms were too short in 2 of 10 tries. */
+const HOP_FOCUS_DELAY_MS = 400;
+
 /** One currently open popup owned by an item: a submenu, or a menubar's top dropdown. */
 interface OpenLevel {
   readonly anchor: AnchorController;
@@ -209,11 +213,15 @@ export class MenuTree {
     const item = applyRovingHighlight(this.items(content), focusIndex, false);
     if (!item) return;
     // The focus may be in the popup that has just closed, or nowhere after a press in Safari.
-    if (!hasFocus(owner)) owner.focus();
-    const timer = setTimeout(() => {
-      if (hasFocus(owner)) item.focus();
-      this.#waiting = null;
-    }, FOCUS_DELAY_MS);
+    const hop = !hasFocus(owner);
+    if (hop) owner.focus();
+    const timer = setTimeout(
+      () => {
+        if (hasFocus(owner)) item.focus();
+        this.#waiting = null;
+      },
+      hop ? HOP_FOCUS_DELAY_MS : FOCUS_DELAY_MS
+    );
     this.#waiting = { item, owner, timer };
   }
 
