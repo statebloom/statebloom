@@ -717,7 +717,11 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--spacing"
+            }
+          ],
           "cssStates": []
         }
       ],
