@@ -734,6 +734,68 @@ export const SCENARIOS = {
       ],
     }),
   ],
+  // TEMPORARY (#466, #467, #470): counts and one changed condition per step.
+  'label-speech': [
+    ...['nothing', 'text', 'attribute', 'expanded', 'disabled'].map((name) =>
+      overlay(
+        `466 plain, after the focus: ${name}`,
+        [focus(`button|Open ${name}`), press('Enter')],
+        { comparison: true, fresh: true, page: '/fixture.html?case=label-speech' }
+      )
+    ),
+    overlay('466 gallery', [focus('button|Move task'), press('Enter')], {
+      comparison: true,
+      fresh: true,
+      page: '/index.html?theme=light&section=nested-layers',
+    }),
+    ...[
+      'empty',
+      'scripted',
+      'authored',
+      'hinted',
+      'mail',
+      'preselected',
+      'reselected',
+      'secret',
+      'new-secret',
+      'old-secret',
+    ].map((name) =>
+      operation(
+        `467 plain ${name}`,
+        [focus(`button|Before ${name}`), press(process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')],
+        {
+          comparison: true,
+          page: '/fixture.html?case=label-speech',
+        }
+      )
+    ),
+    ...[
+      ['Full name', 'Email'],
+      ['Website', 'Display name'],
+      ['Country', 'Password'],
+    ].map(([before, name]) =>
+      operation(
+        `467 gallery ${name}`,
+        [focus(`input|${before}`), press(process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')],
+        {
+          comparison: true,
+          page: '/index.html?theme=light&section=input',
+        }
+      )
+    ),
+    ...[1, 2].flatMap((n) => [
+      operation(`470 gallery ${n}`, [focus('input|City')], {
+        comparison: true,
+        fresh: true,
+        page: '/index.html?theme=light&section=combobox',
+      }),
+      operation(`470 plain ${n}`, [focus('input|Reference city')], {
+        comparison: true,
+        fresh: true,
+        page: '/fixture.html?case=reference-interruptions',
+      }),
+    ]),
+  ],
   menu: [
     operation('the button says it opens a menu', [focus('button|Document actions')], {
       hear: ['Document actions', say.button, say.menu],

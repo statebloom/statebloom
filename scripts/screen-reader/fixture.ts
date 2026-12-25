@@ -501,6 +501,83 @@ CASES['reference-interruptions'] = () => {
   return html`${host}`;
 };
 
+/** TEMPORARY (#466, #467): one changed condition per control. */
+CASES['label-speech'] = () => {
+  class ProbeTrigger extends HTMLElement {
+    readonly internals: ElementInternals = this.attachInternals();
+    connectedCallback(): void {
+      this.internals.role = 'combobox';
+      this.internals.ariaExpanded = 'false';
+      this.internals.ariaDisabled = 'false';
+      this.setAttribute('role', 'combobox');
+      this.setAttribute('aria-expanded', 'false');
+      this.setAttribute('aria-disabled', 'false');
+    }
+  }
+  if (!customElements.get('probe-trigger')) customElements.define('probe-trigger', ProbeTrigger);
+  const after: Record<string, (trigger: ProbeTrigger) => void> = {
+    nothing: () => {},
+    text: (trigger) => {
+      (trigger.firstChild as Text).data = 'Probe inbox';
+    },
+    attribute: (trigger) => trigger.setAttribute('aria-expanded', 'false'),
+    expanded: (trigger) => {
+      trigger.internals.ariaExpanded = 'false';
+    },
+    disabled: (trigger) => {
+      trigger.internals.ariaDisabled = 'false';
+    },
+  };
+  const host = document.createElement('div');
+  for (const [name, write] of Object.entries(after)) {
+    const part = document.createElement('div');
+    part.innerHTML = `<button type="button">Open ${name}</button>
+      <dialog aria-labelledby="probe-title-${name}">
+        <h2 id="probe-title-${name}">Probe title</h2>
+        <button type="button">Close</button>
+        <span id="probe-folder-${name}">Probe folder</span>
+        <probe-trigger tabindex="0" aria-haspopup="listbox" aria-labelledby="probe-folder-${name}">${name === 'text' ? 'Choose' : 'Probe inbox'}</probe-trigger>
+      </dialog>`;
+    part.querySelector('button')!.addEventListener('click', () => {
+      const trigger = part.querySelector<ProbeTrigger>('probe-trigger')!;
+      part.querySelector('dialog')!.showModal();
+      trigger.focus();
+      write(trigger);
+    });
+    host.append(part);
+  }
+  const field = (name: string, attributes: string, set?: (input: HTMLInputElement) => void) => {
+    const part = document.createElement('div');
+    part.innerHTML = `<button type="button">Before ${name}</button>
+      <label for="probe-${name}">Probe ${name}</label> <input id="probe-${name}" ${attributes} />
+      <p id="probe-${name}-hint">Probe hint.</p>`;
+    set?.(part.querySelector('input')!);
+    host.append(part);
+  };
+  const byScript = (input: HTMLInputElement): void => {
+    input.value = 'Maya';
+  };
+  field('empty', '');
+  field('scripted', '', byScript);
+  field('authored', 'value="Maya"');
+  field('hinted', 'aria-describedby="probe-hinted-hint"', byScript);
+  field('mail', 'type="email" autocomplete="email"', (input) => {
+    input.value = 'maya@example';
+  });
+  field('preselected', '', (input) => {
+    byScript(input);
+    setTimeout(() => input.setSelectionRange(0, 4), 300);
+  });
+  field('reselected', '', (input) => {
+    byScript(input);
+    input.addEventListener('focus', () => input.setSelectionRange(0, 4));
+  });
+  field('secret', 'type="password"');
+  field('new-secret', 'type="password" autocomplete="new-password"');
+  field('old-secret', 'type="password" autocomplete="current-password"');
+  return html`${host}`;
+};
+
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
 const build = CASES[name];
