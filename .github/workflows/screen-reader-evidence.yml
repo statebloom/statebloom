@@ -41,7 +41,7 @@ jobs:
       - id: shards
         run: |
           count=$(tr ',' '\n' <<< "$SECTIONS" | grep -c . || true)
-          of=$(( count == 0 || count > 4 ? 4 : count ))
+          of=1
           echo "shards=$(seq "$of" | jq -Rnc --arg of "$of" '[inputs + "/" + $of]')" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,7 +65,7 @@ jobs:
     name: ${{ matrix.reader }} with ${{ matrix.browser }} (${{ matrix.shard }})
     needs: gallery
     runs-on: ${{ matrix.reader == 'NVDA' && 'windows-latest' || 'macos-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 150
     strategy:
       fail-fast: false
       matrix:
