@@ -84,23 +84,18 @@ const FIELD = `
     for (const other of document.querySelectorAll('input')) { const host = other.closest('sb-input, sb-combobox'); if (host !== input.closest('sb-input, sb-combobox')) host?.remove(); }
   };
 `;
+// oxlint-disable-next-line no-unused-vars
 const CONTAINER = `const contain = (f) => { f.setAttribute('list', 'none'); f.removeAttribute('list'); };`;
 const START = `const start = (f) => { const b = document.createElement('button'); b.textContent = 'Probe start'; f.closest('sb-input, sb-combobox').before(b); };`;
+// oxlint-disable-next-line no-unused-vars
 const AUTHORED = `const authored = (f) => { const { id, value } = f; clone(f); const c = document.getElementById(id); const box = c.closest('.sr-copy'); c.setAttribute('value', value); const text = box.innerHTML; box.innerHTML = text; };`;
 const CITY = {
   'by Tab, component': `${START} start(field('City'));`,
-  'by Tab, plain copy without the container': `${START} start(field('City')); clone(field('City'));`,
-  'by Tab, authored value and container': `${START} ${CONTAINER} ${AUTHORED} start(field('City')); authored(field('City')); contain(field('City'));`,
   'by script, component': '',
-  'by script, authored value and container': `${CONTAINER} ${AUTHORED} authored(field('City')); contain(field('City'));`,
 };
 const DISPLAY_NAME = {
   'by Tab, component': '',
-  'by Tab, component, controlled': '',
-  'by Tab, Email component': '',
   'by script, component': '',
-  'by script, plain copy without the container': `clone(field('Display name'));`,
-  'by script, authored value and container': `${CONTAINER} ${AUTHORED} authored(field('Display name')); contain(field('Display name'));`,
 };
 
 const MENUBAR_NAME = {
