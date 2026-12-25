@@ -639,3 +639,43 @@ describe('native form reset', () => {
     expect(new FormData(form).get('name')).toBe('two');
   });
 });
+
+// The workaround for #467 sets `list="none"` on the inner field and removes it again. A `list` the
+// app put there is the app's: it must survive every render that would otherwise run the workaround.
+describe('InputElement — the list attribute the workaround touches', () => {
+  // The workaround's own set/remove is invisible once it finishes, so the test records the `list`
+  // mutations of the field.
+  it('applies the workaround to a filled field without a list: set to none, then removed', () => {
+    const el = mount();
+    const input = inputOf(el);
+    const observer = new MutationObserver(() => {});
+    observer.observe(input, { attributeFilter: ['list'], attributes: true });
+    el.configuration = { controlled: true, label: 'Full name', value: 'Maya' };
+    const records = observer.takeRecords();
+    observer.disconnect();
+    expect(records.length).toBe(2);
+    expect(input.hasAttribute('list')).toBe(false);
+  });
+
+  it('keeps a list the app set on the field before a render that would apply the workaround', () => {
+    const el = mount({ value: 'Maya' });
+    const input = inputOf(el);
+    input.setAttribute('list', 'app-options');
+    const observer = new MutationObserver(() => {});
+    observer.observe(input, { attributeFilter: ['list'], attributes: true });
+    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'Maya' };
+    expect(observer.takeRecords()).toHaveLength(0);
+    observer.disconnect();
+    expect(input.getAttribute('list')).toBe('app-options');
+  });
+
+  it('keeps a list the app set after the first focus and blur, through a later re-render', () => {
+    const el = mount({ value: 'Maya' });
+    const input = inputOf(el);
+    input.focus();
+    input.setAttribute('list', 'app-options');
+    input.blur();
+    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'Maya' };
+    expect(input.getAttribute('list')).toBe('app-options');
+  });
+});

@@ -444,11 +444,15 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
    * selects the text again without saying that this came with the focus: VoiceOver says "Maya selected"
    * over the label (#467). A `list` that names nothing builds the wrapper, which stays. Not while the
    * field has the focus, where it would select again too.
+   *
+   * A `list` the app set on the inner field is the app's: the workaround neither overwrites nor
+   * removes it, and tries again on a later render. Only the `none` it sets itself is removed.
    */
   protected override requestRender(): void {
     super.requestRender();
     const input = this.querySelector('input');
     if (!input?.value || input.type === this.#partsBuiltFor || input.matches(':focus')) return;
+    if (input.hasAttribute('list')) return;
     this.#partsBuiltFor = input.type;
     input.setAttribute('list', 'none');
     input.removeAttribute('list');
