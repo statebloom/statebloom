@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPropagationMeter } from './signal-propagation-meter.js';
 import {
   batch,
@@ -21,13 +21,6 @@ afterEach(() => {
   resetPropagationStats();
 });
 
-function spin(ms: number): void {
-  const until = performance.now() + ms;
-  while (performance.now() < until) {
-    // busy-wait: a computed that takes measurable time
-  }
-}
-
 function stats(): PropagationStats {
   const current = getPropagationStats();
   if (current === undefined) throw new Error('propagation stats are measured in development');
@@ -37,11 +30,11 @@ function stats(): PropagationStats {
 describe('propagation stats over a synthetic heavy graph', () => {
   // 1 source, 200 `a` computeds reading it, 200 `b` computeds each reading one `a`, and one effect
   // reading every `b`: a write recomputes all 400 once, in one flush that runs the one effect.
-  function buildHeavyGraph(spinMs = 0) {
+  function buildHeavyGraph(work: () => void = () => {}) {
     const source = signal(0, { name: 'source' });
     const mids = Array.from({ length: 200 }, (_, i) =>
       computed(() => {
-        spin(spinMs);
+        work();
         return source() + i;
       })
     );
@@ -72,19 +65,24 @@ describe('propagation stats over a synthetic heavy graph', () => {
   });
 
   it('reports time inside the runtime that covers the work, counted once', async () => {
-    const spinMs = 0.2;
-    const graph = buildHeavyGraph(spinMs);
-    await nextTurn();
-    resetPropagationStats();
+    // The runtime's meter reads `performance.now()`; only the work of the computeds moves it here.
+    let now = 0;
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    try {
+      const graph = buildHeavyGraph(() => (now += 2));
+      await nextTurn();
+      resetPropagationStats();
 
-    graph.source.set(1);
-    await nextTurn();
+      graph.source.set(1);
+      await nextTurn();
+    } finally {
+      clock.mockRestore();
+    }
 
     const last = stats().last;
-    // 200 `a` computeds each spin >= 0.2ms inside the flush, and the `b` computeds nest around
-    // them: the outermost span is counted once, so the total cannot reach twice the spin time.
-    expect(last?.ms).toBeGreaterThanOrEqual(200 * spinMs);
-    expect(last?.ms).toBeLessThan(200 * spinMs * 2 + 500);
+    // 200 `a` computeds take 2ms each inside the flush, and the `b` computeds nest around them: only
+    // the outermost span counts.
+    expect(last?.ms).toBe(200 * 2);
     expect(stats().worst).toEqual(last);
     expect(stats().total.computeds).toBe(400);
   });
