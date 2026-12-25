@@ -1,7 +1,7 @@
 // conformance-pages.mjs: the text of the conformance pages, from the records in
 // packages/ui/conformance/ (scripts/conformance/evidence.mjs reads them):
-//   - /conformance/, the index: what the records cover, how each result came about, one row per
-//     component;
+//   - /conformance/, the index: what the records cover, the table of accessibility features
+//     (scripts/conformance/features.mjs), how each result came about, one row per component;
 //   - /conformance/<id>/, one page per gallery section: every check with its method, tool versions,
 //     date and result, the known gaps with their issues, and what was not tested.
 // scripts/gen-conformance-pages.mjs writes them. Pure: evidence and sections in, Markdown out. Every
@@ -252,8 +252,8 @@ function tally(entries) {
   return counts.join(', ') + (entries.some((entry) => entry.stale) ? ' (older code)' : '');
 }
 
-/** The index page: one row per section. */
-export function conformanceIndex(sections, evidence) {
+/** The index page: the `features` section (features.mjs) and one row per section. */
+export function conformanceIndex(sections, evidence, features) {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   const tools = [
     ...new Set(evidence.flatMap(({ entries }) => entries.map(({ tool }) => `${tool.name} ${tool.version}`))),
@@ -273,6 +273,7 @@ export function conformanceIndex(sections, evidence) {
       '',
       'It covers the components as the [gallery](/components/) shows them. It says nothing about an application built with them: page structure, wording, your own components and how you combine ours are yours to check. [Testing accessibility](/accessibility-testing/) says how. It is not a claim of WCAG conformance.',
       '',
+      ...(features === undefined ? [] : ['## Features', '', features, '']),
       '## How a result came about',
       '',
       ...METHODS.map(({ title, who }) => `- **${title}:** ${who}`),

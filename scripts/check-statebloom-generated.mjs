@@ -19,11 +19,13 @@
 // sample, SB201 exchange and size budget into `README.md`, after checking that the pages which render
 // the definition still import it (scripts/gen-statebloom-intro.mjs). Then it stamps the "How do I…?"
 // rows (site/scripts/lib/how-do-i.mjs) as the table of both skill copies, after checking that the page
-// renders them (scripts/gen-statebloom-how-do-i.mjs). The check fails when a committed file changed or a
+// renders them (scripts/gen-statebloom-how-do-i.mjs). Last, it stamps the table of accessibility
+// features into `README.md` (scripts/gen-accessibility-table.mjs). The check fails when a committed file changed or a
 // generated file was not produced.
 // Exit: 0 clean; 1 drift or a generator failure, each named with the command that fixes it.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ACCESSIBILITY_ARTIFACTS, generateAccessibilityTable } from './gen-accessibility-table.mjs';
 import { ELEMENT_MANIFEST_ARTIFACTS, generateElementManifests } from './gen-element-manifests.mjs';
 import { generateHowDoI, HOW_DO_I_ARTIFACTS } from './gen-statebloom-how-do-i.mjs';
 import { generateIntro, INTRO_ARTIFACTS } from './gen-statebloom-intro.mjs';
@@ -50,6 +52,7 @@ const generate = async () => {
   generateDocs({ root });
   generateIntro({ root });
   generateHowDoI({ root });
+  generateAccessibilityTable({ root });
 };
 
 try {
@@ -67,6 +70,7 @@ try {
           ...ELEMENT_MANIFEST_ARTIFACTS,
           ...INTRO_ARTIFACTS,
           ...HOW_DO_I_ARTIFACTS,
+          ...ACCESSIBILITY_ARTIFACTS,
         ]),
       ],
     });
