@@ -31,10 +31,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: headings hold the section buttons; a revealed panel can be read and a collapsed one is not. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -49,10 +49,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: headings hold the section buttons; a revealed panel can be read and a collapsed one is not. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: headings hold the section buttons; a revealed panel can be read and a collapsed one is not.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -85,10 +85,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches every section button with its state; Enter opens a collapsed section; Space closes it again. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter, Space.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -103,10 +103,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches every section button with its state; Enter opens a collapsed section; Space closes it again. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter, Space.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches every section button with its state; Enter opens a collapsed section; Space closes it again; Arrow Down moves to the next section; End moves to the last section. Keys: Tab, Enter, Space, ArrowDown, End.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -139,10 +139,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -157,10 +157,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -193,10 +193,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -211,10 +211,10 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
       "sourceHash": "sha256-076d007b3465fb60710323e1156eaf674298656dd1924bdcf31cd532de3fcae7"
     },
     {
