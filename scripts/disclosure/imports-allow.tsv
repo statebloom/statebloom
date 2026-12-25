@@ -14,5 +14,7 @@
 #   2. A row whose file no longer has a reported import of that specifier is stale and fails the
 #      check: delete it.
 #   3. A malformed or repeated row is a hard error, never a skipped line.
+scripts/screen-reader/readers.mjs	CoreGraphics	Swift source the harness runs on macOS to read the VoiceOver caption panel; a system framework, not an npm import.
+scripts/screen-reader/readers.mjs	Vision	Swift source the harness runs on macOS to read the VoiceOver caption panel; a system framework, not an npm import.
 packages/testing/src/verify/harness.ts	vite	Source that statebloom-verify writes into the consumer's app, which loads the app's own Vite; not an import of @statebloom/testing.
 packages/testing/src/verify/harness.ts	vitest	Source that statebloom-verify writes into the consumer's app, which runs under the app's own Vitest; not an import of @statebloom/testing.
