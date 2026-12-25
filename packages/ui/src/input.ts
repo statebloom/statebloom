@@ -688,6 +688,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           placeholder=${ifDefined(config.placeholder)}
           ?required=${config.required === true}
           type=${config.type ?? 'text'}
+          value=${this.#holdsSecret() ? nothing : this.draft.value}
           .value=${this.draft.value}
           @input=${this.#handleInput}
         />

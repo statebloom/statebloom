@@ -444,6 +444,7 @@ export class ComboboxElement extends HTMLElementBase {
         placeholder=${ifDefined(config.placeholder)}
         role="combobox"
         type="text"
+        value=${this.#query}
         .value=${this.#query}
         @blur=${this.#onBlur}
         @input=${this.#onInput}
