@@ -107,6 +107,12 @@ A change counts as documentation only when every file it touches is under `site/
 (`scripts/lib/change-scope.mjs`). CI skips the gallery jobs for such a pull request, and `just
 check`, which the pre-push hook runs, tests only `create-statebloom`.
 
+A pull request starts the macOS jobs only when it changes component, gallery or browser-test code,
+or the CI setup; a push to `main` always runs them. `scripts/lib/change-scope.mjs` lists what they
+never load, such as the screen reader harness, the conformance records, the text of the docs pages
+and the packages the components do not depend on. A path it does not list starts them. The rest of
+`site/` starts only the job that checks the docs search.
+
 A change to a published package also carries a changeset: run `pnpm changeset`, pick the packages
 and bump level, write the changelog entry, and commit the file it creates with the change.
 [.changeset/README.md](.changeset/README.md) says how to choose the bump level and write the entry;
