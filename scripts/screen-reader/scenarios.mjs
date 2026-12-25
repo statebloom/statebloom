@@ -74,6 +74,7 @@ const FIELD = `
   const clone = (input) => {
     const host = input.closest('sb-input, sb-combobox');
     const copy = document.createElement('div');
+    copy.className = 'sr-copy';
     copy.innerHTML = host.innerHTML;
     const { value } = input;
     host.replaceWith(copy);
@@ -83,23 +84,25 @@ const FIELD = `
     for (const other of document.querySelectorAll('input')) { const host = other.closest('sb-input, sb-combobox'); if (host !== input.closest('sb-input, sb-combobox')) host?.remove(); }
   };
 `;
-const WAIT = 'await new Promise((done) => setTimeout(done, 3000));';
+const CONTAINER = `const contain = (f) => { f.setAttribute('list', 'none'); f.removeAttribute('list'); };`;
+const START = `const start = (f) => { const b = document.createElement('button'); b.textContent = 'Probe start'; f.closest('sb-input, sb-combobox').before(b); };`;
+const AUTHORED = `const authored = (f) => { const { id, value } = f; clone(f); const c = document.getElementById(id); const box = c.closest('.sr-copy'); c.setAttribute('value', value); const text = box.innerHTML; box.innerHTML = text; };`;
 const CITY = {
-  'as it is': '',
-  'plain copy': `clone(field('City'));`,
-  'as it is, 3 s after the load': WAIT,
-  'plain copy, 3 s after the load': `clone(field('City')); ${WAIT}`,
-  'label Probe place': `rename(field('City'), 'Probe place');`,
-  'no other field, label Probe place': `const f = field('City'); only(f); rename(f, 'Probe place');`,
-  'no other field, 3 s after the load': `only(field('City')); ${WAIT}`,
-  'a plain button in its place': `const b = document.createElement('button'); b.textContent = 'Probe start'; field('City').closest('sb-combobox').before(b);`,
+  container: `${CONTAINER} contain(field('City'));`,
+  'container at focus': `${CONTAINER} const f = field('City'); f.addEventListener('focus', () => contain(f), { once: true });`,
+  'authored value': `${AUTHORED} authored(field('City'));`,
+  'authored value, label Probe place': `${AUTHORED} rename(field('City'), 'Probe place'); authored(field('Probe place'));`,
+  'by Tab': `${START} start(field('City'));`,
+  'by Tab, container at focus': `${START} ${CONTAINER} const f = field('City'); start(f); f.addEventListener('focus', () => contain(f), { once: true });`,
+  'by Tab, label Probe place': `${START} const f = field('City'); start(f); rename(f, 'Probe place');`,
 };
 const DISPLAY_NAME = {
-  'autocomplete nickname': `field('Display name').autocomplete = 'nickname';`,
-  'autocomplete name': `field('Display name').autocomplete = 'name';`,
+  container: `${CONTAINER} contain(field('Display name'));`,
+  'container at focus': `${CONTAINER} const f = field('Display name'); f.addEventListener('focus', () => contain(f), { once: true });`,
+  'as it is': '',
 };
 const PASSWORD = {
-  'no autocomplete': `field('Password').removeAttribute('autocomplete');`,
+  'container at focus of both': `${CONTAINER} for (const f of [field('Country'), field('Password')]) f.addEventListener('focus', () => contain(f), { once: true });`,
 };
 
 const MENUBAR_NAME = {
@@ -777,13 +780,9 @@ export const SCENARIOS = {
         `470 City: ${name}`,
         [
           ['run', `${FIELD}${code}`],
-          focus(
-            name.includes('button')
-              ? 'button|Probe start'
-              : name.includes('place')
-                ? 'input|Probe place'
-                : 'input|City'
-          ),
+          ...(name.startsWith('by Tab')
+            ? [focus('button|Probe start'), press('Alt+Tab')]
+            : [focus(name.includes('place') ? 'input|Probe place' : 'input|City')]),
         ],
         {
           ...PROBE,
