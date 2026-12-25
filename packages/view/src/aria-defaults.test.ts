@@ -71,6 +71,24 @@ describe('AriaDefaults', () => {
     expect(el.defaults.internals?.ariaExpanded).toBe('false');
   });
 
+  // WebKit reports a repeated write as a change, and VoiceOver says the state over the name (#466).
+  it('writes to ElementInternals only when the default changes', () => {
+    const el = mount();
+    const writes: (string | null)[] = [];
+    const native = Object.getOwnPropertyDescriptor(ElementInternals.prototype, 'ariaExpanded')!;
+    Object.defineProperty(el.defaults.internals!, 'ariaExpanded', {
+      get: () => native.get!.call(el.defaults.internals),
+      set: (value: string | null) => {
+        writes.push(value);
+        native.set!.call(el.defaults.internals, value);
+      },
+    });
+    for (const value of ['false', 'false', 'true', 'true', null, null]) {
+      el.defaults.set('aria-expanded', value);
+    }
+    expect(writes).toEqual(['false', 'true', null]);
+  });
+
   it('never overwrites an attribute the author authored BEFORE the first sync', () => {
     const el = mount();
     el.setAttribute('role', 'menu');

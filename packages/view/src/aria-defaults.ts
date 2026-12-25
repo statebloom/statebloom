@@ -44,6 +44,16 @@ export type AriaDefaultAttribute =
   | 'aria-selected'
   | 'role';
 
+/** The `ElementInternals` property that holds each default. */
+const REFLECTED_BY = {
+  'aria-checked': 'ariaChecked',
+  'aria-disabled': 'ariaDisabled',
+  'aria-expanded': 'ariaExpanded',
+  'aria-orientation': 'ariaOrientation',
+  'aria-selected': 'ariaSelected',
+  role: 'role',
+} as const satisfies Record<AriaDefaultAttribute, keyof ARIAMixin>;
+
 /**
  * Writes a primitive's default role/ARIA state to both `ElementInternals` and the matching DOM
  * attribute, and never overwrites a value the author supplied. One instance per host element.
@@ -103,30 +113,13 @@ export class AriaDefaults {
     return current !== null && current !== this.#written.get(attribute);
   }
 
-  // A switch rather than an attribute->property lookup table: every branch is a distinct writable
-  // `ARIAMixin` property, and this keeps the assignment individually type-checked with no cast.
+  // Only a changed value is written. WebKit reports every write to `ElementInternals` to assistive
+  // technology as a change, even of the same value (it checks that for attributes only), and VoiceOver
+  // then says the state over what it is reading (#466).
   #reflect(attribute: AriaDefaultAttribute, value: string | null): void {
     const internals = this.internals;
     if (internals === null) return;
-    switch (attribute) {
-      case 'aria-checked':
-        internals.ariaChecked = value;
-        return;
-      case 'aria-disabled':
-        internals.ariaDisabled = value;
-        return;
-      case 'aria-expanded':
-        internals.ariaExpanded = value;
-        return;
-      case 'aria-orientation':
-        internals.ariaOrientation = value;
-        return;
-      case 'aria-selected':
-        internals.ariaSelected = value;
-        return;
-      case 'role':
-        internals.role = value;
-        return;
-    }
+    const property = REFLECTED_BY[attribute];
+    if (internals[property] !== value) internals[property] = value;
   }
 }
