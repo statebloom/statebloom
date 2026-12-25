@@ -2319,6 +2319,9 @@
       --tw-border-style: solid;
       border-style: solid;
     }
+    .forced-colors\:\[border-color\:ButtonText\] {
+      border-color: ButtonText;
+    }
     .forced-colors\:bg-\[CanvasText\] {
       background-color: CanvasText;
     }
@@ -2327,6 +2330,24 @@
     }
     .forced-colors\:bg-\[Highlight\] {
       background-color: Highlight;
+    }
+    .forced-colors\:px-\[calc\(var\(--spacing\)\*3-1px\)\] {
+      padding-inline: calc(var(--spacing) * 3 - 1px);
+    }
+    .forced-colors\:px-\[calc\(var\(--spacing\)\*4-1px\)\] {
+      padding-inline: calc(var(--spacing) * 4 - 1px);
+    }
+    .forced-colors\:px-\[calc\(var\(--spacing\)\*6-1px\)\] {
+      padding-inline: calc(var(--spacing) * 6 - 1px);
+    }
+    .forced-colors\:py-\[calc\(var\(--spacing\)\*1\.5-1px\)\] {
+      padding-block: calc(var(--spacing) * 1.5 - 1px);
+    }
+    .forced-colors\:py-\[calc\(var\(--spacing\)\*2-1px\)\] {
+      padding-block: calc(var(--spacing) * 2 - 1px);
+    }
+    .forced-colors\:py-\[calc\(var\(--spacing\)\*2\.5-1px\)\] {
+      padding-block: calc(var(--spacing) * 2.5 - 1px);
     }
     .forced-colors\:font-bold {
       --tw-font-weight: var(--font-weight-bold);
@@ -2379,6 +2400,9 @@
     .forced-colors\:focus\:\[outline-color\:Highlight\]:focus {
       outline-color: Highlight;
     }
+    .forced-colors\:disabled\:\[border-color\:GrayText\]:disabled {
+      border-color: GrayText;
+    }
     .forced-colors\:aria-disabled\:\[color\:GrayText\][aria-disabled='true'] {
       color: GrayText;
     }
@@ -2401,6 +2425,19 @@
     .forced-colors\:aria-expanded\:outline-solid[aria-expanded='true'] {
       --tw-outline-style: solid;
       outline-style: solid;
+    }
+    .forced-colors\:aria-\[current\=page\]\:border-2[aria-current='page'] {
+      border-style: var(--tw-border-style);
+      border-width: 2px;
+    }
+    .forced-colors\:aria-\[current\=page\]\:\[border-color\:Highlight\][aria-current='page'] {
+      border-color: Highlight;
+    }
+    .forced-colors\:aria-\[current\=page\]\:px-\[calc\(var\(--spacing\)\*3-2px\)\][aria-current='page'] {
+      padding-inline: calc(var(--spacing) * 3 - 2px);
+    }
+    .forced-colors\:aria-\[current\=page\]\:py-\[calc\(var\(--spacing\)\*1\.5-2px\)\][aria-current='page'] {
+      padding-block: calc(var(--spacing) * 1.5 - 2px);
     }
     .forced-colors\:data-\[context-menu-open\]\:border-2[data-context-menu-open] {
       border-style: var(--tw-border-style);

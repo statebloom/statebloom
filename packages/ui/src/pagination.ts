@@ -212,6 +212,10 @@ const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text
 // click is not bound.
 const endButtonDisabledClass =
   'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:border-transparent';
+// Forced colors give the filled current page the border every other page has, so it takes a
+// thicker one in `Highlight`. The second pixel comes out of the padding too.
+const currentPageClass =
+  'forced-colors:aria-[current=page]:border-2 forced-colors:aria-[current=page]:[border-color:Highlight] forced-colors:aria-[current=page]:px-[calc(var(--spacing)*3-2px)] forced-colors:aria-[current=page]:py-[calc(var(--spacing)*1.5-2px)]';
 const rangeItemClass = 'hidden @sb-sm:list-item';
 const compactItemClass = '@sb-sm:hidden';
 
@@ -280,6 +284,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
                   aria-current=${ifDefined(item === clampedPage ? 'page' : undefined)}
                   aria-label=${pageLabel(item)}
                   class=${buttonClass({
+                    class: currentPageClass,
                     size: 'sm',
                     variant: item === clampedPage ? 'primary' : 'outline',
                   })}

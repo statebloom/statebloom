@@ -162,11 +162,22 @@ const buttonSizes: Record<ButtonSize, string> = {
 
 // `outline` and `subtle` draw a 1px border, so their block padding gives that pixel back and every
 // variant of one size has one height. A transparent border on `primary`/`ghost` instead would turn
-// visible under forced colors.
+// visible under forced colors, which `ghost`, text in every mode, must not.
 const borderedButtonSizes: Record<ButtonSize, string> = {
   sm: 'px-3 py-[calc(var(--spacing)*1.5-1px)] text-sm',
   md: 'px-4 py-[calc(var(--spacing)*2-1px)] text-sm',
   lg: 'px-6 py-[calc(var(--spacing)*2.5-1px)] text-base',
+};
+
+// `primary` is only its fill, which forced colors replace with the button face colour, so it gets a
+// border there and nowhere else. Both paddings give the pixel back, so the button keeps its size. A
+// disabled button's border takes the colour of its text.
+const filledForcedColors =
+  'forced-colors:border forced-colors:[border-color:ButtonText] forced-colors:disabled:[border-color:GrayText]';
+const filledButtonSizes: Record<ButtonSize, string> = {
+  sm: `${buttonSizes.sm} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*3-1px)] forced-colors:py-[calc(var(--spacing)*1.5-1px)]`,
+  md: `${buttonSizes.md} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*4-1px)] forced-colors:py-[calc(var(--spacing)*2-1px)]`,
+  lg: `${buttonSizes.lg} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*6-1px)] forced-colors:py-[calc(var(--spacing)*2.5-1px)]`,
 };
 
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
@@ -265,7 +276,11 @@ export function buttonClass(options: ButtonOptions = {}): string {
   // `@statebloom/ui/merge` is loaded (the override contract, §2/§9).
   return cn(
     buttonBase,
-    (variant === 'outline' || variant === 'subtle' ? borderedButtonSizes : buttonSizes)[size],
+    (variant === 'primary'
+      ? filledButtonSizes
+      : variant === 'ghost'
+        ? buttonSizes
+        : borderedButtonSizes)[size],
     buttonTones[tone][variant],
     // Loading blocks interaction without the native `disabled` attribute (see file header), so the
     // pointer/cursor treatment `disabled:pointer-events-none` would otherwise give it is applied
