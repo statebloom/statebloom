@@ -456,6 +456,7 @@ CASES['reference-interruptions'] = () => {
     <label>Reference email <input aria-invalid="true" aria-describedby="ref-email-error" /></label>
     <p role="alert" id="ref-email-error">Reference email error, a sentence.</p>
     <label>Reference topic <select><option>Choose a topic</option></select></label>
+    <label>Reference password <input type="password" /></label>
     <h2 aria-live="polite" id="ref-month">December 2026</h2>
     <div role="grid" aria-label="Reference days" id="ref-days">
       <div role="row"><button type="button" role="gridcell">Reference December day</button></div>

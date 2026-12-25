@@ -707,6 +707,16 @@ export const SCENARIOS = {
     reading('a disabled field is read as unavailable', [read(70)], {
       lines: [['Workspace', say.edit, say.disabled]],
     }),
+    operation(
+      'for comparison, Tab to a plain field whose value a script set',
+      [focus('button|Reference command dialog'), press('Tab')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
+    operation(
+      'for comparison, Tab to a plain password field',
+      [focus('select|Reference topic'), press('Tab')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   item: [
     reading('title, description and actions are read in order', [read()], {
