@@ -126,7 +126,7 @@
       "notes": "focus reads the label, role and value: expected \"City\", (?:combo ?box|pop ?up button), heard \"[cut off after 4 ms] Berlin City list box pop up collapsed combo box Combobox region / Berlin\".",
       "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece",
-      "issue": 467
+      "issue": 470
     },
     {
       "check": "sr-overlay",
