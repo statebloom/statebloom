@@ -448,7 +448,7 @@ CASES['reference-interruptions'] = () => {
         <div role="row"><span role="gridcell" aria-selected="false">Reference second command</span></div>
       </div>
     </dialog>
-    <label>Reference city <input role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="ref-cities" value="Berlin" id="ref-city" /></label>
+    <label>Reference city <input role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="ref-cities" id="ref-city" /></label>
     <div role="listbox" aria-label="Reference cities" id="ref-cities" hidden>
       <div role="option" aria-selected="true" id="ref-berlin">Berlin</div>
     </div>
@@ -468,6 +468,8 @@ CASES['reference-interruptions'] = () => {
       event.preventDefault();
       run();
     });
+  // By script, as a component does: Safari then puts the caret at the end of the value.
+  (get('ref-city') as HTMLInputElement).value = 'Berlin';
   onKey('ref-owner', 'ArrowRight', () => {
     get('ref-submenu').hidden = false;
     get('ref-owner').ariaExpanded = 'true';

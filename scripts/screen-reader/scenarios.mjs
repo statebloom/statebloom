@@ -317,6 +317,11 @@ export const SCENARIOS = {
       comparison: true,
       page: '/fixture.html?case=reference-states',
     }),
+    operation(
+      'for comparison, a plain combobox whose value a script set',
+      [focus('input|Reference city')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
     overlay(
       'for comparison, a plain combobox with a count',
       [focus('input|Reference city'), press('ArrowDown')],
