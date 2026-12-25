@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -124,8 +124,8 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -178,8 +178,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -232,8 +232,8 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "1.1.1",
