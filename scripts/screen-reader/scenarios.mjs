@@ -66,38 +66,6 @@ const CELL_SELECTED = unsaidBy(
   [say.selected, say.selectedOption],
   'VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either.'
 );
-// TEMPORARY (#467, #470).
-const PROBE = { comparison: true, fresh: true, only: 'voiceover' };
-const FIELD = `
-  const field = (label) => window.__sr.find('input|' + label);
-  const rename = (input, text) => { input.labels[0].textContent = text; };
-  const clone = (input) => {
-    const host = input.closest('sb-input, sb-combobox');
-    const copy = document.createElement('div');
-    copy.className = 'sr-copy';
-    copy.innerHTML = host.innerHTML;
-    const { value } = input;
-    host.replaceWith(copy);
-    copy.querySelector('input').value = value;
-  };
-  const only = (input) => {
-    for (const other of document.querySelectorAll('input')) { const host = other.closest('sb-input, sb-combobox'); if (host !== input.closest('sb-input, sb-combobox')) host?.remove(); }
-  };
-`;
-// oxlint-disable-next-line no-unused-vars
-const CONTAINER = `const contain = (f) => { f.setAttribute('list', 'none'); f.removeAttribute('list'); };`;
-const START = `const start = (f) => { const b = document.createElement('button'); b.textContent = 'Probe start'; f.closest('sb-input, sb-combobox').before(b); };`;
-// oxlint-disable-next-line no-unused-vars
-const AUTHORED = `const authored = (f) => { const { id, value } = f; clone(f); const c = document.getElementById(id); const box = c.closest('.sr-copy'); c.setAttribute('value', value); const text = box.innerHTML; box.innerHTML = text; };`;
-const CITY = {
-  'by Tab, component': `${START} start(field('City'));`,
-  'by script, component': '',
-};
-const DISPLAY_NAME = {
-  'by Tab, component': '',
-  'by script, component': '',
-};
-
 const MENUBAR_NAME = {
   ...unsaidBy(
     'nvda',
@@ -765,45 +733,6 @@ export const SCENARIOS = {
         ['Open', say.button],
       ],
     }),
-  ],
-  // TEMPORARY (#467, #470): the gallery's own fields with one condition changed per step.
-  'label-speech': [
-    ...Object.entries(CITY).map(([name, code]) =>
-      operation(
-        `470 City: ${name}`,
-        [
-          ['run', `${FIELD}${code}`],
-          ...(name.startsWith('by Tab')
-            ? [focus('button|Probe start'), press('Alt+Tab')]
-            : [focus(name.includes('place') ? 'input|Probe place' : 'input|City')]),
-        ],
-        {
-          ...PROBE,
-          page: '/index.html?theme=light&section=combobox',
-        }
-      )
-    ),
-    ...Object.entries(DISPLAY_NAME).map(([name, code]) =>
-      operation(
-        `467 Display name: ${name}`,
-        [
-          ['run', `${FIELD}${code}`],
-          ...(name.startsWith('by script')
-            ? [focus('input|Display name')]
-            : [
-                focus(
-                  name.includes('controlled')
-                    ? 'button|Show'
-                    : name.includes('Email')
-                      ? 'input|Full name'
-                      : 'input|Website'
-                ),
-                press('Alt+Tab'),
-              ]),
-        ],
-        { ...PROBE, page: '/index.html?theme=light&section=input' }
-      )
-    ),
   ],
   menu: [
     operation('the button says it opens a menu', [focus('button|Document actions')], {

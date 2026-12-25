@@ -444,7 +444,6 @@ export class ComboboxElement extends HTMLElementBase {
         placeholder=${ifDefined(config.placeholder)}
         role="combobox"
         type="text"
-        value=${this.#query}
         .value=${this.#query}
         @blur=${this.#onBlur}
         @input=${this.#onInput}
@@ -521,24 +520,6 @@ export class ComboboxElement extends HTMLElementBase {
 
   #renderView(): void {
     render(this.#template(), this);
-    if (!this.#inputPartsBuilt) this.#buildInputParts();
-  }
-
-  #inputPartsBuilt = false;
-
-  /**
-   * Has WebKit build the wrapper around the text of a filled field before its first focus. Safari
-   * otherwise builds it when it adds its AutoFill button to the focused field, and then selects the
-   * text again without saying that this came with the focus: VoiceOver says "Berlin selected" over the
-   * label (#470). A `list` that names nothing builds the wrapper, which stays. Not while the field has
-   * the focus, where it would select again too.
-   */
-  #buildInputParts(): void {
-    const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
-    if (!input?.value || input.matches(':focus')) return;
-    this.#inputPartsBuilt = true;
-    input.setAttribute('list', 'none');
-    input.removeAttribute('list');
   }
 }
 

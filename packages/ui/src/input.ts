@@ -443,7 +443,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
    * focus. Safari otherwise builds it when it adds its AutoFill button to the focused field, and then
    * selects the text again without saying that this came with the focus: VoiceOver says "Maya selected"
    * over the label (#467). A `list` that names nothing builds the wrapper, which stays. Not while the
-   * field has the focus, where it would select again too. `sb-combobox` does the same.
+   * field has the focus, where it would select again too.
    */
   protected override requestRender(): void {
     super.requestRender();
@@ -688,7 +688,6 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           placeholder=${ifDefined(config.placeholder)}
           ?required=${config.required === true}
           type=${config.type ?? 'text'}
-          value=${this.#holdsSecret() ? nothing : this.draft.value}
           .value=${this.draft.value}
           @input=${this.#handleInput}
         />

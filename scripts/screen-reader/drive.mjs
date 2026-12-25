@@ -64,12 +64,6 @@ async function act(action, { page, reader }) {
       await page.evaluate(`window.__sr.find(${JSON.stringify(args[0])}).click()`);
       return observe(args[1]);
     }
-    // TEMPORARY (#467, #470): changes the page before the step.
-    case 'run': {
-      await page.evaluate(args[0]);
-      await sleep(600);
-      return observe();
-    }
     case 'wait': {
       await sleep(args[0]);
       return observe();
