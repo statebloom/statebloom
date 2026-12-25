@@ -83,6 +83,14 @@ export function releaseFindings(evidence) {
         `not tested, without the owner's approval: ${open.map(entryQuestion).join(', ')}`
       );
     }
+    // Every method counts, `check-gallery` too: another method's pass does not undo a failure.
+    const failed = entries.filter(
+      ({ approval, result }) => result === 'fail' && approval === undefined
+    );
+    if (failed.length > 0) {
+      const named = failed.map((entry) => `${entryQuestion(entry)} (#${entry.issue})`);
+      reasons.push(`failed, without the owner's approval: ${named.join(', ')}`);
+    }
     return reasons.length === 0 ? [] : [`conformance of ${id}: ${reasons.join('; ')}`];
   });
 }

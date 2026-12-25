@@ -109,6 +109,32 @@ reasons for each.
 | `create-statebloom`       | Project scaffolder (`npm create statebloom`)                            |
 | `statebloom-lint-preset`  | oxlint config and ast-grep rules for StateBloom authoring patterns      |
 
+## Accessibility features
+
+<!-- generated:accessibility-features -->
+
+This table describes what is tested in the components. An app built with them must still be tested itself. No person who uses a screen reader has reviewed them yet.
+
+| Feature                         | Status                                                                                                                                        | Checked by                              |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| VoiceOver with Safari           | tested with open bugs [#470](https://github.com/statebloom/statebloom/issues/470) [#478](https://github.com/statebloom/statebloom/issues/478) | Script driving VoiceOver                |
+| NVDA with Firefox and Chrome    | tested                                                                                                                                        | Script driving NVDA                     |
+| Keyboard                        | tested                                                                                                                                        | Automated, 3 browser engines; AI review |
+| Sufficient contrast             | tested                                                                                                                                        | Automated, every theme; AI review       |
+| Dark interface                  | tested                                                                                                                                        | Automated                               |
+| Larger text                     | partly tested: zoom and spacing; no text-only 200%                                                                                            | Automated                               |
+| Narrow screens                  | tested                                                                                                                                        | Automated                               |
+| Target size                     | tested                                                                                                                                        | Automated                               |
+| Meaning without color alone     | tested                                                                                                                                        | AI review only                          |
+| Reduced motion                  | partly tested                                                                                                                                 | Automated, some components              |
+| Windows high contrast           | partly tested                                                                                                                                 | Automated: focus and states             |
+| Voice Control                   | not tested                                                                                                                                    | -                                       |
+| Captions and audio descriptions | not applicable                                                                                                                                | No media shipped                        |
+
+A screen reader or review result can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](https://docs.statebloom.dev/conformance/).
+
+<!-- /generated:accessibility-features -->
+
 ## The host app
 
 Some READMEs, guides and code comments mention the host app. It is the application StateBloom was
@@ -160,7 +186,7 @@ that package's tests, against the dependencies' current `dist/`.
 Generated files (`API.md` in five packages, the API pages, `help-exports.json`, the counts stamped
 into `site/public/llms.txt` and the view README, and the definition of StateBloom stamped into this
 README, `site/public/llms.txt` and the view README, with this README's code sample and
-size budget): `pnpm gen:docs` regenerates them and `pnpm check:generated` fails when a committed one is
+size budget, and its table of accessibility features): `pnpm gen:docs` regenerates them and `pnpm check:generated` fails when a committed one is
 stale; CI runs the check on every push and pull request. The definition's one source is
 `site/scripts/lib/intro.mjs`; the docs pages render it from there.
 

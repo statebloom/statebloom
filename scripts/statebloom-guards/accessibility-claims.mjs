@@ -19,6 +19,7 @@ import { loadComponentSections } from '../../site/scripts/lib/component-pages.mj
 import { conformanceIndex, conformancePage } from '../../site/scripts/lib/conformance-pages.mjs';
 import { claimsIn } from '../conformance/claims.mjs';
 import { readEvidence } from '../conformance/evidence.mjs';
+import { featureSection, readFeatureSources } from '../conformance/features.mjs';
 import { contrastCorpusOf, corpusOf, proseOf } from '../lib/statebloom-prose.mjs';
 import { listFiles, parseOptions, rootFrom, runGuard, UsageError } from './lib.mjs';
 
@@ -50,7 +51,12 @@ function conformancePagesText(root, evidence) {
       items.find(({ id }) => id === section.id)
     )
   );
-  return proseOf('conformance.md', [conformanceIndex(sections, items), ...pages].join('\n\n'));
+  const features = featureSection(items, readFeatureSources(root), {
+    columns: 'full',
+    results: '#components',
+  });
+  const index = conformanceIndex(sections, items, features);
+  return proseOf('conformance.md', [index, ...pages].join('\n\n'));
 }
 
 /** The published prose of one file, a blank line between its blocks. */

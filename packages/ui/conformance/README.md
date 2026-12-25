@@ -18,8 +18,9 @@ not part of the npm package.
   and wrote the verdict. `human`: a person did it.
 - `result` is `pass`, `fail`, `not-applicable` or `not-tested`. A pass was observed. A `fail` names
   its open issue.
-- `approval` is `{ link, reason }`: the owner's decision to release although this `not-tested` entry
-  leaves its question open. Only the owner adds one. A new result for the entry replaces it.
+- `approval` is `{ link, reason }`: the owner's decision to release although this entry is a `fail`,
+  or is `not-tested` and leaves its question open. A `fail` keeps its `issue`. Only the owner adds
+  one. A new result for the entry replaces it, approval included.
 - `sourceHash` is taken over the files `scripts/conformance/source-files.mjs` names for the section,
   after `scripts/conformance/normalise-source.mjs` has removed comments and layout. When the code
   changes, the entry is stale: it describes the older code.
@@ -42,9 +43,23 @@ change. What it does:
 
 - `check:conformance` lists it, in CI too.
 - The docs site shows its result as "older code".
-- `pnpm release` refuses a real publish while a review or screen reader entry is stale or missing, or
-  says `not-tested` without an `approval`. An entry that says `not-tested` no longer counts once
-  another method has answered the same question. A `--dry-run` lists them. The `check-gallery` entry does not block, because CI runs that check again.
+- `pnpm release` refuses a real publish, as the next section says. A stale `check-gallery` entry does
+  not block, because CI runs that check again.
+
+## What blocks a release
+
+`pnpm release` refuses a real publish while
+
+- a section has no complete record;
+- a review or screen reader entry is stale;
+- a review or screen reader entry says `not-tested` without an `approval`. Such an entry no longer
+  counts once another method has answered the same question;
+- any entry says `fail` without an `approval`, whatever its method, `check-gallery` included. A pass
+  by another method does not lift it.
+
+A `--dry-run` lists them, and so does
+`node scripts/statebloom-guards/conformance-records.mjs --release true`. A pull request is blocked by
+none of the last three.
 
 `check:conformance` fails when a section has no record, a record leaves a question open, or a `fail`
 names no issue.
@@ -93,6 +108,14 @@ with the reason in `scripts/conformance/reviewed-wording.json`. The list holds w
 edited one is reviewed again.
 
 The docs site publishes the records at `/conformance/`.
+
+## The table of accessibility features
+
+`scripts/conformance/features.mjs` lists the features, each with the checks it rests on, and computes
+the status of each from the records. `pnpm gen:docs` writes the table into the root README, and the
+docs site shows a longer form of it at `/conformance/`. The table shows the last recorded result, so
+a component change alone leaves it as it is. A result that becomes failing, missing or `not-tested`
+changes it, and `check:generated` fails until the table is generated again.
 
 ## When a phrase counts as heard
 

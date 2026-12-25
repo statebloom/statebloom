@@ -6,6 +6,8 @@ list is that part, in the order to do it. It includes the open items of #418.
 
 A step fails when you could not do the task, heard something wrong or misleading, missed something you
 needed, or heard the same thing twice. File a bug for it, then record the failure with its number.
+A recorded failure blocks a release until a later result replaces it or the owner approves it
+([what blocks a release](README.md#what-blocks-a-release)).
 
 ## 1. Set up
 

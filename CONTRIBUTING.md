@@ -328,10 +328,11 @@ adopted that way, `bench:gate` exits 2 and says so, and the release goes on with
 
 `pnpm release` refuses to publish while a conformance record
 ([packages/ui/conformance](packages/ui/conformance/README.md)) has a review or screen reader entry that
-is missing, was made on older code, or says `not-tested` without the owner's approval. Before you
-dispatch the workflow:
+is missing or was made on older code, or while an entry of any kind says `fail`, or a review or screen
+reader entry says `not-tested`, without the owner's approval. Before you dispatch the workflow:
 
-1. List what is stale or not tested: `pnpm run check:conformance`.
+1. List what blocks the release:
+   `node scripts/statebloom-guards/conformance-records.mjs --release true`.
 2. On a pushed branch with the sources of the release, repeat the screen reader runs for those
    sections: `pnpm run conformance:evidence --section menu,select`. It drives NVDA and VoiceOver on
    hosted runners and updates the records. For each new `fail`, file a bug and add its number.
@@ -340,7 +341,8 @@ dispatch the workflow:
    [HUMAN-CHECKLIST.md](packages/ui/conformance/HUMAN-CHECKLIST.md) and records the result in one
    command, for example
    `pnpm run conformance:record --section menu --check sr-operation --result pass --tool "VoiceOver 26.2" --browser "Safari 26.2" --os "macOS 26.2" --notes "Each item is read once."`.
-5. Where an entry still says `not-tested`, a person answers it in the same way, or the owner accepts it:
+5. Where an entry still says `not-tested`, a person answers it in the same way, and where it says
+   `fail`, fix the bug and repeat the check. Otherwise the owner accepts the entry:
    add `"approval": { "link": "<the decision>", "reason": "<why>" }` to the entry.
 6. Commit the records and merge them to `main`. Commits that change only the records leave them
    current.
