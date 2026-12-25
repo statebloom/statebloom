@@ -88,21 +88,19 @@ const CONTAINER = `const contain = (f) => { f.setAttribute('list', 'none'); f.re
 const START = `const start = (f) => { const b = document.createElement('button'); b.textContent = 'Probe start'; f.closest('sb-input, sb-combobox').before(b); };`;
 const AUTHORED = `const authored = (f) => { const { id, value } = f; clone(f); const c = document.getElementById(id); const box = c.closest('.sr-copy'); c.setAttribute('value', value); const text = box.innerHTML; box.innerHTML = text; };`;
 const CITY = {
-  container: `${CONTAINER} contain(field('City'));`,
-  'container at focus': `${CONTAINER} const f = field('City'); f.addEventListener('focus', () => contain(f), { once: true });`,
-  'authored value': `${AUTHORED} authored(field('City'));`,
-  'authored value, label Probe place': `${AUTHORED} rename(field('City'), 'Probe place'); authored(field('Probe place'));`,
-  'by Tab': `${START} start(field('City'));`,
-  'by Tab, container at focus': `${START} ${CONTAINER} const f = field('City'); start(f); f.addEventListener('focus', () => contain(f), { once: true });`,
-  'by Tab, label Probe place': `${START} const f = field('City'); start(f); rename(f, 'Probe place');`,
+  'by Tab, component': `${START} start(field('City'));`,
+  'by Tab, plain copy without the container': `${START} start(field('City')); clone(field('City'));`,
+  'by Tab, authored value and container': `${START} ${CONTAINER} ${AUTHORED} start(field('City')); authored(field('City')); contain(field('City'));`,
+  'by script, component': '',
+  'by script, authored value and container': `${CONTAINER} ${AUTHORED} authored(field('City')); contain(field('City'));`,
 };
 const DISPLAY_NAME = {
-  container: `${CONTAINER} contain(field('Display name'));`,
-  'container at focus': `${CONTAINER} const f = field('Display name'); f.addEventListener('focus', () => contain(f), { once: true });`,
-  'as it is': '',
-};
-const PASSWORD = {
-  'container at focus of both': `${CONTAINER} for (const f of [field('Country'), field('Password')]) f.addEventListener('focus', () => contain(f), { once: true });`,
+  'by Tab, component': '',
+  'by Tab, component, controlled': '',
+  'by Tab, Email component': '',
+  'by script, component': '',
+  'by script, plain copy without the container': `clone(field('Display name'));`,
+  'by script, authored value and container': `${CONTAINER} ${AUTHORED} authored(field('Display name')); contain(field('Display name'));`,
 };
 
 const MENUBAR_NAME = {
@@ -795,16 +793,19 @@ export const SCENARIOS = {
         `467 Display name: ${name}`,
         [
           ['run', `${FIELD}${code}`],
-          focus(name.includes('button') ? 'button|Probe start' : 'input|Website'),
-          press('Alt+Tab'),
+          ...(name.startsWith('by script')
+            ? [focus('input|Display name')]
+            : [
+                focus(
+                  name.includes('controlled')
+                    ? 'button|Show'
+                    : name.includes('Email')
+                      ? 'input|Full name'
+                      : 'input|Website'
+                ),
+                press('Alt+Tab'),
+              ]),
         ],
-        { ...PROBE, page: '/index.html?theme=light&section=input' }
-      )
-    ),
-    ...Object.entries(PASSWORD).map(([name, code]) =>
-      operation(
-        `467 Password: ${name}`,
-        [['run', `${FIELD}${code}`], focus('input|Country'), press('Alt+Tab')],
         { ...PROBE, page: '/index.html?theme=light&section=input' }
       )
     ),
