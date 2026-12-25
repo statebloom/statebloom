@@ -41,8 +41,10 @@ export interface SpinnerOptions {
   readonly testId?: string;
 }
 
+// Forced colors paint the transparent top side like the other three, which closes the ring and hides
+// its turning, so there it takes the background colour.
 const spinnerBase =
-  'inline-block animate-spin rounded-full border-2 border-accent-strong border-t-transparent';
+  'inline-block animate-spin rounded-full border-2 border-accent-strong border-t-transparent forced-colors:border-t-[Canvas]';
 
 const spinnerSizes: Record<SpinnerSize, string> = {
   sm: 'h-4 w-4',

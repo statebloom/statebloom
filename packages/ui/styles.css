@@ -2322,6 +2322,9 @@
     .forced-colors\:\[border-color\:ButtonText\] {
       border-color: ButtonText;
     }
+    .forced-colors\:border-t-\[Canvas\] {
+      border-top-color: Canvas;
+    }
     .forced-colors\:bg-\[CanvasText\] {
       background-color: CanvasText;
     }

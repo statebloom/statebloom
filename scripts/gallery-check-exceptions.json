@@ -28,27 +28,6 @@
   },
   {
     "check": "forced-colors-state",
-    "section": "spinner",
-    "target": "div[role=status]",
-    "issue": 485,
-    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
-  },
-  {
-    "check": "forced-colors-state",
-    "section": "button",
-    "target": "span \"\"",
-    "issue": 485,
-    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
-  },
-  {
-    "check": "forced-colors-state",
-    "section": "error-state",
-    "target": "span \"\"",
-    "issue": 485,
-    "reason": "The gap of the ring is a transparent border, which forced colors draw in the text colour: a closed ring shows no turning."
-  },
-  {
-    "check": "forced-colors-state",
     "section": "input-otp",
     "target": "input#sb-input-otp",
     "issue": 486,

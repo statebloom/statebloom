@@ -139,9 +139,10 @@ const buttonBase = `relative inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-ce
 // on a `primary` button's accent-colored fill) and not a new inline SVG element (banned by the
 // `design-token-inline-svg` guardrail outside icon.ts). `border-current` inherits the button's own
 // text color, so it stays legible across every variant/tone pairing. No `motion-reduce:animate-none`,
-// as with `./spinner`: a frozen loading ring reads as "hung", not "reduced motion".
+// as with `./spinner`: a frozen loading ring reads as "hung", not "reduced motion". Forced colors
+// paint the transparent top side like the others, so there it takes the background colour.
 const loadingSpinnerClass =
-  'inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent';
+  'inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent forced-colors:border-t-[Canvas]';
 
 // A size recipe here is padding + type scale, never a height, so the rendered height is `py-*` (plus
 // the border, on `outline`/`subtle`) + whatever line box the content establishes:
