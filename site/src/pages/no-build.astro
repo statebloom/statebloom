@@ -6,8 +6,6 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // how it is checked (scripts/create-statebloom-nobuild-check.mjs, `pnpm
 // check:create-statebloom-nobuild`). The template README's "No-build CDN snippet" section is the
 // longer account.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import noBuildSource from '../../../packages/create-statebloom/template/no-build.html?raw';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 ---

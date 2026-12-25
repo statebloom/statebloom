@@ -5,20 +5,15 @@
 // `//` comment, but it cannot resolve a generic signature, an overload set, or a re-exported type's
 // real shape, or follow an `export * from` wildcard through to the original declaration's own doc
 // comment. Resolving any of that requires a type checker, so this module drives one directly:
-// `ts.createProgram` over each package's own `tsconfig.json` (parsed via
-// `ts.parseJsonConfigFileContent`, so compiler options are read from the real config, never
-// hand-duplicated here), then `checker.getExportsOfModule` + `checker.getAliasedSymbol` to flatten
+// `api.createProgram` over each package's own `tsconfig.json` (parsed via `api.parseConfigFile`, so
+// compiler options are read from the real config, never hand-duplicated here), then
+// `checker.getExportsOfModule` + `checker.getAliasedSymbol` to flatten
 // every re-export chain (named, aliased, or `export *`) down to the real declaration: the same
 // resolution the compiler performs, not a second guess at it.
 //
-// Dependency note: `site/package.json` pins `"typescript": "^6.0.2"`, not this monorepo's
-// `^7.0.2`. TypeScript 7 (`packages/*/package.json`) is the native Go-ported compiler; its npm
-// package exports only `./unstable/sync|async|fs|proto|ast/*` (a JSON-RPC-backed API), not the
-// classic `ts.createProgram`/`TypeChecker` JS API this module needs. lit-analyzer has the same
-// constraint (see `pnpm-workspace.yaml`'s `packageExtensions` comment): pin the classic-API 6.x
-// compiler for tooling that needs it, independent of the workspace's own 7.x pin. `site/` is a
-// standalone npm project outside the pnpm workspace (its own lockfile), so this pin cannot affect
-// (or be affected by) the workspace's TS version at all.
+// The compiler is TypeScript 7's: `typescript/sync` runs it as one child process for this module's
+// lifetime and ends it when this process exits. `site/` is a standalone npm project outside the pnpm
+// workspace, so its `typescript` is locked in `site/package-lock.json`; keep it on the workspace's line.
 //
 // What this module does not do: it does not run `getSemanticDiagnostics` or treat type errors as
 // fatal. A cross-package type that fails to fully resolve (e.g. a workspace dependency whose
@@ -27,22 +22,22 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API, formatDiagnostics, SymbolFlags, TypeFormatFlags } from 'typescript/sync';
 
-const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed, removeComments: true });
+const api = new API();
 
-/** Parse `packageDir/tsconfig.json` (following its real `extends` chain via `ts.sys`) and create a
- * `ts.Program` over every file it includes: the package's actual, configured compiler options, never
- * a hand-duplicated guess at them. */
+/** Parse `packageDir/tsconfig.json` (following its real `extends` chain) and create a program over
+ * every file it includes: the package's actual, configured compiler options, never a hand-duplicated
+ * guess at them. */
 export function loadPackageProgram(packageDir) {
   const configPath = path.join(packageDir, 'tsconfig.json');
-  const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
-  if (configFile.error) {
-    throw new Error(`ts-extract: failed to read ${configPath}: ${configFile.error.messageText}`);
+  const parsed = api.parseConfigFile(configPath);
+  if (parsed.errors.length > 0) {
+    throw new Error(`ts-extract: failed to read ${configPath}: ${formatDiagnostics(parsed.errors, api)}`);
   }
-  const parsed = ts.parseJsonConfigFileContent(configFile.config, ts.sys, packageDir);
-  const program = ts.createProgram({ options: parsed.options, rootNames: parsed.fileNames });
-  const checker = program.getTypeChecker();
+  const program = api.createProgram(parsed.fileNames, parsed.options);
+  const { checker } = program.getProject();
   return { checker, program };
 }
 
@@ -79,23 +74,30 @@ export function descriptionFromRawJsDoc(raw, where = 'a doc comment') {
   return kept.join('\n').trim();
 }
 
+/** The declaration nodes of a symbol. */
+function declarationsOf(symbol) {
+  return symbol.declarations.map((handle) => handle.resolve());
+}
+
 /** The doc text of a declaration symbol, read from the raw JSDoc comments on its declarations (see
  * `descriptionFromRawJsDoc`); falls back to the checker's `getDocumentationComment` when none of its
  * declarations carries a `/** *\/` comment node. */
 function documentationFor(checker, symbol) {
   const parts = [];
-  for (const decl of symbol.declarations ?? []) {
+  for (const decl of declarationsOf(symbol)) {
     const nodes = ts.getJSDocCommentsAndTags(decl).filter((n) => ts.isJSDoc(n));
     const node = nodes[nodes.length - 1];
     if (!node) continue;
     const sf = decl.getSourceFile();
-    const { line } = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-    const where = `the doc comment of \`${symbol.getName()}\` (${repoRelativeForError(sf.fileName)}:${line + 1})`;
-    const text = descriptionFromRawJsDoc(node.getText(sf), where);
+    // The first comment node of a file starts at 0, before any `//` header above it.
+    const start = ts.getLeadingCommentRanges(sf.text, node.pos)?.find((r) => r.end === node.end)?.pos ?? node.pos;
+    const { line } = sf.getLineAndCharacterOfPosition(start);
+    const where = `the doc comment of \`${symbol.name}\` (${repoRelativeForError(sf.fileName)}:${line + 1})`;
+    const text = descriptionFromRawJsDoc(sf.text.slice(start, node.end), where);
     if (text) parts.push(text);
   }
   if (parts.length > 0) return parts.join('\n\n');
-  return ts.displayPartsToString(symbol.getDocumentationComment(checker)).trim();
+  return symbol.getDocumentationComment(checker).trim();
 }
 
 function repoRelativeForError(absPath) {
@@ -108,7 +110,7 @@ function repoRelativeForError(absPath) {
 function resolveRealSymbol(checker, symbol) {
   let real = symbol;
   let guard = 0;
-  while ((real.flags & ts.SymbolFlags.Alias) !== 0 && guard < 20) {
+  while ((real.flags & SymbolFlags.Alias) !== 0 && guard < 20) {
     const next = checker.getAliasedSymbol(real);
     if (!next || next === real) break;
     real = next;
@@ -154,7 +156,7 @@ function precedingLineComment(lines, lineIndex) {
  * matching what these barrels contain): anything it cannot place a comment for is absent from the
  * map, not guessed at. */
 function barrelFallbackComments(sourceFile) {
-  const text = sourceFile.getFullText();
+  const text = sourceFile.text;
   const lines = text.split('\n');
   const map = new Map();
   for (const stmt of sourceFile.statements) {
@@ -194,7 +196,7 @@ function resolveDistToSrc(absPath) {
 }
 
 /** Best-effort doc-comment fallback for a symbol whose declaration only exists via a dist→src
- * remap (so it is not part of the `ts.Program`, and thus has no checker-resolved JSDoc): a plain text
+ * remap (so it is not part of the program, and thus has no checker-resolved JSDoc): a plain text
  * scan of the real `.ts` source for `export (interface|type|class|function|const) <name>` and the
  * `precedingLineComment` directly above it, the same mechanic `barrelFallbackComments` uses, against
  * a declaration file instead of a barrel. */
@@ -213,7 +215,7 @@ function srcFileFallbackComment(srcPath, name) {
  * rationale, WAI-ARIA keyboard-model write-ups) that no per-symbol JSDoc carries, since it documents
  * the file's reasoning, not one export. */
 function moduleHeaderText(sourceFile) {
-  const fullText = sourceFile.getFullText();
+  const fullText = sourceFile.text;
   const firstStatement = sourceFile.statements[0];
   // `firstStatement.getFullStart()` is always 0 for the file's first statement (there is no
   // preceding node for its leading trivia to start after), so it cannot mark where the header ends.
@@ -285,8 +287,7 @@ function moduleHeaderFor(sourceFile, repoRoot) {
 }
 
 function isPublicMember(member) {
-  const modifiers = ts.canHaveModifiers(member) ? ts.getModifiers(member) : undefined;
-  if (modifiers?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)) {
+  if (member.modifiers?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword)) {
     return false;
   }
   const name = member.name;
@@ -322,7 +323,7 @@ function returnTypeText(decl, sourceFile, checker) {
   if (decl.type) return decl.type.getText(sourceFile);
   try {
     const sig = checker.getSignatureFromDeclaration(decl);
-    if (sig) return checker.typeToString(checker.getReturnTypeOfSignature(sig), decl, ts.TypeFormatFlags.NoTruncation);
+    if (sig) return checker.typeToString(checker.getReturnTypeOfSignature(sig), decl, TypeFormatFlags.NoTruncation);
   } catch {
     // fall through
   }
@@ -355,13 +356,13 @@ function classSignatureLines(name, decl, checker) {
       memberLines.push(`  constructor(${params})`);
     } else if (ts.isMethodDeclaration(member) && member.name) {
       const params = member.parameters.map((p) => paramText(p, sourceFile, checker)).join(', ');
-      const staticKw = ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ? 'static ' : '';
+      const staticKw = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ? 'static ' : '';
       memberLines.push(
         `  ${staticKw}${member.name.getText(sourceFile)}${typeParamsText(member.typeParameters, sourceFile)}(${params}): ${returnTypeText(member, sourceFile, checker)}`
       );
     } else if ((ts.isPropertyDeclaration(member) || ts.isGetAccessorDeclaration(member)) && member.name) {
-      const staticKw = ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ? 'static ' : '';
-      const readonlyKw = ts.getModifiers(member)?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword) ? 'readonly ' : '';
+      const staticKw = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) ? 'static ' : '';
+      const readonlyKw = member.modifiers?.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword) ? 'readonly ' : '';
       let typeStr = 'unknown';
       if (ts.isPropertyDeclaration(member) && member.type) {
         typeStr = member.type.getText(sourceFile);
@@ -382,8 +383,8 @@ function classSignatureLines(name, decl, checker) {
   return [head + ' {', ...memberLines, '}'];
 }
 
-function interfaceOrTypeLines(decl, sourceFile) {
-  return printer.printNode(ts.EmitHint.Unspecified, decl, sourceFile).split('\n');
+function interfaceOrTypeLines(decl) {
+  return api.printer.printNode(decl).split('\n');
 }
 
 const LITERAL_INITIALIZER_KINDS = new Set([
@@ -394,6 +395,20 @@ const LITERAL_INITIALIZER_KINDS = new Set([
   ts.SyntaxKind.NoSubstitutionTemplateLiteral,
 ]);
 
+// The longest inferred type printed for a constant; a longer one (a map of class strings) is cut.
+const MAX_CONST_TYPE_LENGTH = 320;
+
+function constTypeText(checker, type) {
+  const text = checker.typeToString(
+    type,
+    undefined,
+    TypeFormatFlags.NoTruncation |
+      TypeFormatFlags.AllowUniqueESSymbolType |
+      TypeFormatFlags.UseAliasDefinedOutsideCurrentScope
+  );
+  return text.length < MAX_CONST_TYPE_LENGTH ? text : `${text.slice(0, MAX_CONST_TYPE_LENGTH - 3)}...`;
+}
+
 function constSignatureLines(name, decl, checker) {
   const sourceFile = decl.getSourceFile();
   let typeStr;
@@ -402,7 +417,7 @@ function constSignatureLines(name, decl, checker) {
   } else {
     try {
       const sym = checker.getSymbolAtLocation(decl.name);
-      typeStr = sym ? checker.typeToString(checker.getTypeOfSymbolAtLocation(sym, decl)) : 'unknown';
+      typeStr = sym ? constTypeText(checker, checker.getTypeOfSymbolAtLocation(sym, decl)) : 'unknown';
     } catch {
       typeStr = 'unknown';
     }
@@ -423,6 +438,48 @@ function classifyDecl(decl) {
   return 'unresolved';
 }
 
+/** Add the export names of `sourceFile` to `names` in reading order: its function declarations, its
+ * other exports in source order, then those of each `export * from` target. */
+function collectExportNames(checker, sourceFile, names, seen = new Set()) {
+  if (seen.has(sourceFile.fileName)) return;
+  seen.add(sourceFile.fileName);
+  const { statements } = sourceFile;
+  const functionsFirst = [
+    ...statements.filter((stmt) => ts.isFunctionDeclaration(stmt)),
+    ...statements.filter((stmt) => !ts.isFunctionDeclaration(stmt)),
+  ];
+  for (const stmt of functionsFirst) {
+    if (ts.isExportDeclaration(stmt)) {
+      if (!stmt.exportClause) continue;
+      if (ts.isNamespaceExport(stmt.exportClause)) names.add(stmt.exportClause.name.text);
+      else for (const spec of stmt.exportClause.elements) names.add(spec.name.text);
+    } else if (stmt.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(stmt)) {
+        for (const decl of stmt.declarationList.declarations) names.add(decl.name.text);
+      } else if (stmt.name) names.add(stmt.name.text);
+    }
+  }
+  for (const stmt of statements) {
+    if (!ts.isExportDeclaration(stmt) || stmt.exportClause) continue;
+    const target = checker.getSymbolAtLocation(stmt.moduleSpecifier)?.valueDeclaration?.resolve();
+    if (target) collectExportNames(checker, target, names, seen);
+  }
+}
+
+/** The checker's exports of a module, in the order `collectExportNames` reads them: the checker's own
+ * order is unspecified. */
+function exportsInReadingOrder(checker, sourceFile, moduleSymbol) {
+  const names = new Set();
+  collectExportNames(checker, sourceFile, names);
+  const rank = new Map([...names].map((name, index) => [name, index]));
+  const symbols = [...checker.getExportsOfModule(moduleSymbol)];
+  const unranked = symbols.find((symbol) => !rank.has(symbol.name));
+  if (unranked) {
+    throw new Error(`ts-extract: cannot place the export \`${unranked.name}\` of ${sourceFile.fileName} in order`);
+  }
+  return symbols.sort((a, b) => rank.get(a.name) - rank.get(b.name));
+}
+
 /**
  * Extract every export of the module at `entryAbsPath` (already part of `program`) into a rich
  * descriptor: real kind, a rendered signature (generics/params/defaults/return type, or, for
@@ -440,12 +497,12 @@ export function extractExports(program, checker, entryAbsPath, repoRoot) {
   if (!moduleSymbol) return [];
   const fallbackComments = barrelFallbackComments(sourceFile);
 
-  const exportSymbols = checker.getExportsOfModule(moduleSymbol);
+  const exportSymbols = exportsInReadingOrder(checker, sourceFile, moduleSymbol);
   const results = [];
   for (const exportSymbol of exportSymbols) {
-    const name = exportSymbol.getName();
+    const name = exportSymbol.name;
     const real = resolveRealSymbol(checker, exportSymbol);
-    const decls = real.declarations ?? [];
+    const decls = declarationsOf(real);
     const primaryDecl = decls[0];
 
     let declDoc = documentationFor(checker, real);
@@ -483,7 +540,7 @@ export function extractExports(program, checker, entryAbsPath, repoRoot) {
     } else if (kind === 'class') {
       signatureLines = classSignatureLines(name, primaryDecl, checker);
     } else if (kind === 'interface' || kind === 'type') {
-      signatureLines = relevantDecls.flatMap((d) => interfaceOrTypeLines(d, d.getSourceFile()));
+      signatureLines = relevantDecls.flatMap((d) => interfaceOrTypeLines(d));
     } else if (kind === 'const') {
       signatureLines = constSignatureLines(name, primaryDecl, checker);
     } else {
@@ -522,8 +579,6 @@ export function extractExports(program, checker, entryAbsPath, repoRoot) {
       sourceLine: externalPackage || distSrcPath ? null : line + 1,
     });
   }
-  // Source-declaration order is not meaningful across re-export chains, so keep the barrel's own
-  // export order, which is `checker.getExportsOfModule`'s natural return order.
   return results;
 }
 

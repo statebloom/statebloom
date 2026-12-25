@@ -5,8 +5,6 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // docgen-example region of examples/devtools-demo/src/docs/signals.ts (site/scripts/lib/
 // doc-examples.mjs), read at build time; signals.test.ts beside it checks what this page says each
 // one does. The behaviour is pinned in packages/view/src/signals.test.ts and from-object.test.ts.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import samplesSource from '../../../examples/devtools-demo/src/docs/signals.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';

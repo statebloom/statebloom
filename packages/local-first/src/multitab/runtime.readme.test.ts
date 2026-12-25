@@ -1,6 +1,14 @@
 // The worker wiring the README shows compiles as an application would compile it: strict, against the
 // platform's own `Worker`, `BroadcastChannel` and `navigator.locks` types.
-import ts from '@typescript/typescript6';
+import { ScriptTarget } from 'typescript/ast';
+import { createFileSystemLayer } from 'typescript/fs';
+import {
+  API,
+  flattenDiagnosticMessage,
+  ModuleKind,
+  ModuleResolutionKind,
+  type RawCompilerOptions,
+} from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 
@@ -20,11 +28,11 @@ function typeCheck(examples: Record<string, string>): string[] {
   const files = new Map(
     Object.entries({ ...APPLICATION, ...examples }).map(([name, text]) => [`${SRC}${name}`, text])
   );
-  const options: ts.CompilerOptions = {
+  const compilerOptions: RawCompilerOptions = {
     exactOptionalPropertyTypes: true,
     lib: ['lib.esnext.d.ts', 'lib.dom.d.ts', 'lib.dom.iterable.d.ts'],
-    module: ts.ModuleKind.ESNext,
-    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    module: ModuleKind.ESNext,
+    moduleResolution: ModuleResolutionKind.Bundler,
     noEmit: true,
     paths: {
       '@statebloom/local-first': [`${SRC}index.ts`],
@@ -32,27 +40,25 @@ function typeCheck(examples: Record<string, string>): string[] {
     },
     skipLibCheck: true,
     strict: true,
-    target: ts.ScriptTarget.ES2022,
+    target: ScriptTarget.ES2022,
     types: [],
   };
-  const host = ts.createCompilerHost(options);
-  const { fileExists, getSourceFile, readFile } = host;
-  host.fileExists = (path) => files.has(path) || fileExists(path);
-  host.readFile = (path) => files.get(path) ?? readFile(path);
-  host.getSourceFile = (path, languageVersion, ...rest) => {
-    const text = files.get(path);
-    if (text === undefined) return getSourceFile(path, languageVersion, ...rest);
-    return ts.createSourceFile(path, text, languageVersion);
-  };
-  const program = ts.createProgram([...files.keys()], options, host);
-  return [...files.keys()].flatMap((path) => {
-    const source = program.getSourceFile(path);
-    if (source === undefined) return [`${path} was not compiled`];
-    return [
-      ...program.getSyntacticDiagnostics(source),
-      ...program.getSemanticDiagnostics(source),
-    ].map((d) => `${path}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`);
-  });
+  const api = new API();
+  try {
+    const [program] = api.createSnapshot({
+      createPrograms: [{ compilerOptions, rootFiles: [...files.keys()] }],
+      fileSystem: createFileSystemLayer([...files]),
+    }).operation.createdPrograms;
+    return [...files.keys()].flatMap((path) => {
+      if (program.getSourceFile(path) === undefined) return [`${path} was not compiled`];
+      return [
+        ...program.getSyntacticDiagnostics(path),
+        ...program.getSemanticDiagnostics(path),
+      ].map((d) => `${path}: ${flattenDiagnosticMessage(d, '\n')}`);
+    });
+  } finally {
+    api.close();
+  }
 }
 
 describe('the README worker wiring', () => {

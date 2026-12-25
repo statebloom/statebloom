@@ -10,8 +10,6 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // size budget are read at build time from the files below, through site/scripts/lib/intro.mjs, and
 // scripts/gen-statebloom-intro.mjs stamps the same text into the README (`pnpm check:generated`
 // fails when it drifts). The host list comes from examples/framework-interop-conformance.
-// @ts-expect-error — Vite's `?raw` suffix import has no ambient type declaration in this standalone
-// project (see astro/client env types); the string it returns is exactly the file's text content.
 import counterSource from '../../../examples/devtools-demo/src/hello-counter.ts?raw';
 import sizeBudget from '../../../packages/view/size-budget.json';
 import { counterSample, DEFINITION, HOME_TITLE, viewEntryBudget } from '../../scripts/lib/intro.mjs';

@@ -224,15 +224,7 @@ async function reachWithKeys(trigger, page) {
 /** How a trigger is operated, by its `data-gallery-open` value. */
 const OPEN_ACTIONS = new Map([
   ['', (trigger) => trigger.click({ timeout: 5000 })],
-  [
-    'focus',
-    async (trigger, page) => {
-      // A pointer left where the last click was hovers whatever focusing scrolls under it, and a
-      // hover that arrives after Escape opens the tooltip again.
-      await page.mouse.move(0, 0);
-      await trigger.focus({ timeout: 5000 });
-    },
-  ],
+  ['focus', (trigger) => trigger.focus({ timeout: 5000 })],
   ['contextmenu', (trigger) => trigger.click({ button: 'right', timeout: 5000 })],
   ['ArrowDown', openWithArrowDown],
 ]);
@@ -1186,6 +1178,9 @@ async function openOverlay(page, trigger, actions) {
     const known = [...actions.keys()].map((key) => `"${key}"`).join(', ');
     throw new Error(`data-gallery-open="${mode}" is not one of ${known}`);
   }
+  // A pointer left where the last click was hovers whatever scrolls under it. A tooltip that opens so
+  // counts as already open below, or opens again after Escape.
+  if (mode === 'focus') await page.mouse.move(0, 0);
   // Scrolled to first, so that opening it does not scroll the page under the popup it places.
   await trigger.scrollIntoViewIfNeeded({ timeout: 5000 });
   await page.evaluate(inPage.rememberOverlays, OVERLAY_SELECTOR);

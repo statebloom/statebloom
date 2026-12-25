@@ -19,7 +19,10 @@
 // hand-written page whose built HTML has a `<pre>` without it, so a page that prints code another
 // way cannot ship.
 
-export const CODE_THEMES = { light: 'github-light-default', dark: 'github-dark-default' };
+export const CODE_THEMES = /** @type {const} */ ({
+  light: 'github-light-default',
+  dark: 'github-dark-default',
+});
 
 /** Shiki option: write both themes as custom properties, with no default colour. */
 export const CODE_DEFAULT_COLOR = false;

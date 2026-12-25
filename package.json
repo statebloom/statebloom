@@ -30,6 +30,7 @@
     "check:baseline-expiries": "node scripts/statebloom-guards/baseline-expiries.mjs",
     "check:audit": "node scripts/statebloom-guards/dependency-audit.mjs --project workspace",
     "check:audit:site": "node scripts/statebloom-guards/dependency-audit.mjs --project site",
+    "check:types:site": "npm --prefix site run check:types",
     "check:design-tokens": "node scripts/statebloom-guards/design-tokens.mjs",
     "check:doc-examples": "node scripts/check-doc-examples.mjs",
     "check:component-elements": "node scripts/statebloom-guards/component-elements.mjs",
@@ -76,7 +77,6 @@
     "@nkzw/oxlint-config": "^1.2.1",
     "@playwright/test": "^1.64.1",
     "@types/node": "^26.6.5",
-    "@typescript/typescript6": "^6.0.2",
     "@vitest/coverage-v8": "^5.0.5",
     "esbuild": "^0.28.1",
     "fast-check": "^4.10.2",
@@ -87,7 +87,7 @@
     "publint": "^0.3.25",
     "tailwindcss": "4.3.3",
     "ts-lit-plugin": "2.0.2",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.3.7",
     "vitest": "^5.0.5"
   }
