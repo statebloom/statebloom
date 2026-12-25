@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-operation",
@@ -123,10 +123,10 @@
       },
       "date": "2026-12-25",
       "result": "fail",
-      "notes": "Tab reads each field with label, type, hint and state: on \"Display name\" expected \"Display name\", (?:edit|text entry area|text field|email field|search text field), \"Up to 12 characters\", heard \"Maya selected\". Tab reads each field with label, type, hint and state: on \"Password\" expected \"Password\", (?:edit|text entry area|text field|email field|search text field), (?:password|protected|secure), heard (silence). Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2",
-      "issue": 467
+      "notes": "Tab reads each field with label, type, hint and state: on \"Password\" expected \"Password\", (?:edit|text entry area|text field|email field|search text field), (?:password|protected|secure), heard (silence). Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f",
+      "issue": 478
     },
     {
       "check": "sr-overlay",
@@ -140,11 +140,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-overlay",
@@ -158,11 +158,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-overlay",
@@ -179,8 +179,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-announcements",
@@ -194,11 +194,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-announcements",
@@ -212,11 +212,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "sr-announcements",
@@ -233,8 +233,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.1.1",
@@ -248,10 +248,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.3.1",
@@ -265,10 +265,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Every field is tied to its label, and hint or error through aria-describedby.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.3.2",
@@ -282,10 +282,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.3.3",
@@ -299,10 +299,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Hints are about the value to enter.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.3.5",
@@ -316,10 +316,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Full name, email, phone, website and new password carry autocomplete name, email, tel, url and new-password.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.4.1",
@@ -333,10 +333,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "An error is a sentence under the field; required has an asterisk. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.4.5",
@@ -350,10 +350,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.4.11",
@@ -367,10 +367,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The edges of the fields measure at least 3.2:1 in every theme measured.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "1.4.13",
@@ -384,10 +384,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.1.1",
@@ -401,10 +401,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Tab reached every enabled field and the reveal button, which Enter pressed. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.1.4",
@@ -418,10 +418,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.2.1",
@@ -435,10 +435,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.2.2",
@@ -452,10 +452,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.3.1",
@@ -469,10 +469,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.4.3",
@@ -486,10 +486,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Full name\", \"Email\", \"Project name\", \"Email address\", \"Search projects\" and others).",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.4.4",
@@ -503,10 +503,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.4.6",
@@ -520,10 +520,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Full name\", \"Email\", \"Project name\", \"Email address\", \"Search projects\" and others.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.4.7",
@@ -537,10 +537,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.4.11",
@@ -554,10 +554,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.5.1",
@@ -571,10 +571,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.5.2",
@@ -588,10 +588,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.5.3",
@@ -605,10 +605,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Each field is named by its visible label; the hidden label has no visible text to match.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "2.5.7",
@@ -622,10 +622,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.2.1",
@@ -639,10 +639,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.2.2",
@@ -656,10 +656,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.2.4",
@@ -673,10 +673,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.3.1",
@@ -690,10 +690,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The invalid email field has aria-invalid and its error as description: \"Enter an email address with a domain, such as name@example.com.\"",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.3.2",
@@ -707,10 +707,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Every field has a label; hints and an asterisk give limits and required fields.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.3.3",
@@ -724,10 +724,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The error says what form the address must have and gives an example.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "3.3.8",
@@ -741,10 +741,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The password field accepted a pasted value, carries autocomplete new-password and can be shown as text.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "4.1.2",
@@ -758,10 +758,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. Every field is tied to its label, and hint or error through aria-describedby.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     },
     {
       "check": "4.1.3",
@@ -775,10 +775,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The error of a field is an alert.",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "sourceHash": "sha256-9d1963647bed9357d045d14d6aa94c3a06329899fa64a6d5e7257c58dbcc3c6f"
     }
   ]
 }
