@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -88,7 +88,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -106,7 +106,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape, Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced with its title and description; the field inside reads its label and value; Escape returns to the button; the alert dialog reads its title and message; Tab stays in the alert dialog; Escape returns to the delete button. Keys: Enter, Escape, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -196,7 +196,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -214,7 +214,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-41611d4ba899e30c97aaa68155d845966b5ed4138748bbfc5f02efaa05d2377b"
     },
     {

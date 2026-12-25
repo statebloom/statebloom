@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each trigger with its description. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: Tab reads each trigger with its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each trigger with its description. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: Tab reads each trigger with its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each trigger with its description. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus shows the tooltip; Escape hides it and focus stays. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: focus shows the tooltip; Escape hides it and focus stays. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus shows the tooltip; Escape hides it and focus stays. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: focus shows the tooltip; Escape hides it and focus stays. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: focus shows the tooltip; Escape hides it and focus stays. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -196,7 +196,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -214,7 +214,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b59e6e3f5640d9d95a697841699ebc6bb8e8b9e5b185dae98473fbc733f4362b"
     },
     {

@@ -5,16 +5,19 @@
 // as a component that says nothing.
 import { macOSActivate, nvda, voiceOver, windowsActivate } from '@guidepup/guidepup';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect } from 'node:tls';
+import { timeNvda, timeVoiceOver } from './speech.mjs';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Everything the reader said, with the time it was said. */
+/** Every phrase the reader gave out, and when. That is not when it was spoken: speech.mjs finds that. */
 class SpeechLog {
   phrases = [];
+  /** Whether the reader is speaking, where that can be known. */
+  isSpeaking = () => false;
 
   add(text) {
     const phrase = text.replaceAll(/\s+/g, ' ').trim();
@@ -23,7 +26,9 @@ class SpeechLog {
 
   /**
    * The phrases after index `from`, once nothing new was said for `quiet` ms. `atLeast` keeps listening
-   * that long whatever is said, for a message that waits for the current phrase to end.
+   * that long whatever is said, for a message that waits for the current phrase to end. When there is
+   * more than one phrase, the reader may finish: cut short by the next action, its log could not tell
+   * which of them it was speaking.
    */
   async settled(from, { atLeast = 0, first, max, quiet }) {
     const start = Date.now();
@@ -33,9 +38,10 @@ class SpeechLog {
       const last = this.phrases.length > from ? this.phrases.at(-1).at : null;
       if (now - start >= max) break;
       if (now - start < atLeast) continue;
+      if (this.phrases.length > from + 1 && this.isSpeaking()) continue;
       if (last === null ? now - start >= first : now - last >= quiet) break;
     }
-    return this.phrases.slice(from).map(({ text }) => text);
+    return this.phrases.slice(from);
   }
 }
 
@@ -100,6 +106,34 @@ end repeat`;
     stopped = true;
     child.kill();
   };
+}
+
+/**
+ * Follows what VoiceOver gives its speech synthesizer to say, from the system log: when each utterance
+ * began and when it ended. The next one in the queue begins about 10 ms after the one before it.
+ */
+function followSynthesizer() {
+  const from =
+    'process == "VoiceOver" AND subsystem == "com.apple.Accessibility" AND category IN {"CoreSynthesizer", "TTSSpeechQueue"}';
+  const child = spawn(
+    '/usr/bin/log',
+    ['stream', '--style', 'ndjson', '--level', 'debug', '--predicate', from],
+    { stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  const lines = [];
+  let rest = '';
+  let idleSince = 0;
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (chunk) => {
+    const parts = (rest + chunk).split('\n');
+    rest = parts.pop();
+    lines.push(...parts);
+    for (const line of parts) {
+      if (line.includes('Run Item =>')) idleSince = Infinity;
+      else if (line.includes('Completed utterance')) idleSince = Date.now();
+    }
+  });
+  return { isSpeaking: () => Date.now() - idleSince < 200, lines, stop: () => child.kill() };
 }
 
 /**
@@ -211,6 +245,9 @@ export async function startReader(browser, server, firstUrl) {
         // and its speech viewer is a window of its own that can take the focus from the browser.
         {
           settings: {
+            // Only NVDA's log tells which phrases it drops (speech.mjs).
+            debugLog: { speechManager: 'True' },
+            general: { loggingLevel: 'DEBUG' },
             speechViewer: { showSpeechViewerAtStartup: 'False' },
             virtualBuffers: { autoSayAllOnPageLoad: 'False' },
           },
@@ -224,6 +261,13 @@ export async function startReader(browser, server, firstUrl) {
   const stopListening = id === 'nvda' ? listenToNvda(log) : listenToVoiceOver(log);
   const activate = () =>
     id === 'nvda' ? windowsActivate(app.path, app.title) : macOSActivate('Safari');
+  const synthesizer = id === 'voiceover' ? followSynthesizer() : null;
+  if (synthesizer) log.isSpeaking = synthesizer.isSpeaking;
+  /** The raw log the times come from. */
+  const speechLog = () =>
+    id === 'nvda'
+      ? readFileSync(join(tmpdir(), 'nvda.log'), 'utf8')
+      : `${synthesizer.lines.join('\n')}\n`;
   const quietly = { capture: false };
 
   return {
@@ -254,8 +298,16 @@ export async function startReader(browser, server, firstUrl) {
     log,
     next: () => reader.next(quietly),
     press: (key) => reader.press(key, quietly),
+    /** Adds to every phrase so far when it began and when it was dropped. The logs that tell lag a bit. */
+    async readTimes() {
+      await sleep(1500);
+      if (id === 'nvda') timeNvda(log.phrases, speechLog());
+      else timeVoiceOver(log.phrases, synthesizer.lines);
+    },
+    speechLog,
     async stop() {
       stopListening();
+      synthesizer?.stop();
       await reader.stop();
     },
     timing: TIMING[id],

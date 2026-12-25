@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: each refused change is read with its actions.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: each refused change is read with its actions. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: each refused change is read with its actions.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: each refused change is read with its actions. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: each refused change is read with its actions.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each button with the change it belongs to; discarding moves focus to a neighbour; discarding in the element keeps focus on the page. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each button with the change it belongs to; discarding moves focus to a neighbour; discarding in the element keeps focus on the page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each button with the change it belongs to; discarding moves focus to a neighbour; discarding in the element keeps focus on the page. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each button with the change it belongs to; discarding moves focus to a neighbour; discarding in the element keeps focus on the page. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each button with the change it belongs to; discarding moves focus to a neighbour; discarding in the element keeps focus on the page. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a new refused change is announced. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a new refused change is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a new refused change is announced. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a new refused change is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a new refused change is announced. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-96f15a505f4f22f0d7cba01b690deffb4902170f901cad1e0bbfaa6438721fd0"
     },
     {

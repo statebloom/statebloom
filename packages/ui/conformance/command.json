@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: focus reads the field as a combobox; Arrow Down reads the next command; Enter runs the active command; a field without results is not announced as expanded. Keys: ArrowDown, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -140,10 +140,11 @@
         "version": "2026.3.2"
       },
       "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
-      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
+      "result": "fail",
+      "notes": "the palette dialog is announced and takes focus: expected \"Command palette\", dialog, heard \"[cut off after 3 ms] Command palette dialog / [cut off after 156 ms] Command palette dialog / [cut off after 0 ms] Commands combo box expanded editable opens…\". NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa",
+      "issue": 468
     },
     {
       "check": "sr-overlay",
@@ -159,8 +160,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -175,10 +176,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the palette dialog is announced and takes focus; Escape returns to the button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -195,8 +196,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -213,8 +214,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: filtering announces the number of results; no result is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"proj\", typing \"zzz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {
@@ -229,10 +230,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: filtering announces the number of results; no result is announced. Keys: typing \"proj\", typing \"zzz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4ea5fcb73be59410e852482e2a968bb18cbbf04a28829c9e5cbfb358f111cdfa"
     },
     {

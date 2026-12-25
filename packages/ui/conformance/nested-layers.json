@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -88,7 +88,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -106,7 +106,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -175,11 +175,12 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "date": "2026-12-25",
+      "result": "fail",
+      "notes": "the dialog is announced: expected \"Move task\", dialog, heard \"[cut off after 209 ms] Move task web dialog with 2 items Inbox Folder list box pop up collapsed combo box / collapsed Inbox\". Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7",
+      "issue": 466
     },
     {
       "check": "sr-announcements",
@@ -196,7 +197,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -214,7 +215,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {
@@ -229,10 +230,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51621784524",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
     },
     {

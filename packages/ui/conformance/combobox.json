@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the label, role and value.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the label, role and value. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the label, role and value.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the label, role and value. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -121,11 +121,12 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: focus reads the label, role and value.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "date": "2026-12-25",
+      "result": "fail",
+      "notes": "focus reads the label, role and value: expected \"City\", (?:combo ?box|pop ?up button), heard \"[cut off after 4 ms] Berlin City list box pop up collapsed combo box Combobox region / Berlin\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece",
+      "issue": 470
     },
     {
       "check": "sr-overlay",
@@ -141,8 +142,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -159,8 +160,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -175,10 +176,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Keys: ArrowDown, Escape, Command+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Heard only on the second attempt: Arrow Down opens the list on an option. Cut off on another attempt: Arrow Down opens the list on an option, attempt 1 of 2 (expected \"Berlin\", heard \"[cut off after 320 ms] Berlin selected (1 of 1) / 1 result\"). Keys: ArrowDown, Escape, Command+a, typing \"b\", ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -195,8 +196,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -213,8 +214,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {
@@ -229,10 +230,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. Keys: Command+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
     },
     {

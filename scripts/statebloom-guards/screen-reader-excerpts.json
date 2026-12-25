@@ -1,0 +1,571 @@
+{
+  "run": "https://github.com/statebloom/statebloom/actions/runs/51654930438",
+  "before": {
+    "phrases": [
+      {
+        "at": 1798142588682,
+        "text": "Form button main"
+      },
+      {
+        "at": 1798142589800,
+        "text": "Rename project web dialog with 2 items Quarterly report Insertion on word: Quarterly , between characters: and Project name edit text"
+      },
+      {
+        "at": 1798142589801,
+        "text": "report"
+      },
+      {
+        "at": 1798142591487,
+        "text": "You are currently on a text field, inside of a web dialog. To enter text in this field, type. To exit this group, press Control-Option-Shift-Up Arrow."
+      }
+    ],
+    "started": 1798142589616,
+    "until": 1798142592387,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:03:08.686513+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:08.693387+0000",
+        "eventMessage": "Completed utterance with id BkHW8F"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:08.694048+0000",
+        "eventMessage": "Run Item => Utterance [ id: fXOkhj, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.806761+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.813061+0000",
+        "eventMessage": "Completed utterance with id fXOkhj"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.813843+0000",
+        "eventMessage": "Run Item => Utterance [ id: GTrhcB, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.816288+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.817060+0000",
+        "eventMessage": "Completed utterance with id GTrhcB"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:09.825354+0000",
+        "eventMessage": "Run Item => Utterance [ id: wNub3D, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:10.474109+0000",
+        "eventMessage": "Completed utterance with id wNub3D"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:11.492337+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:11.493374+0000",
+        "eventMessage": "Run Item => Utterance [ id: wdTaED, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:13.474081+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:13.490270+0000",
+        "eventMessage": "Completed utterance with id wdTaED"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:13.494434+0000",
+        "eventMessage": "Run Item => Utterance [ id: Wte6OT, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "beforeMissed": {
+    "phrases": [
+      {
+        "at": 1798142576897,
+        "text": "Form button main"
+      },
+      {
+        "at": 1798142578576,
+        "text": "report"
+      },
+      {
+        "at": 1798142580224,
+        "text": "You are currently on a text field, inside of a web dialog. To enter text in this field, type. To exit this group, press Control-Option-Shift-Up Arrow."
+      }
+    ],
+    "started": 1798142577829,
+    "until": 1798142581124,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:02:56.900975+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:56.906929+0000",
+        "eventMessage": "Completed utterance with id yga5kQ"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:56.907555+0000",
+        "eventMessage": "Run Item => Utterance [ id: m8JdZa, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.431485+0000",
+        "eventMessage": "Completed utterance with id m8JdZa"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.563443+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.566184+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.568358+0000",
+        "eventMessage": "Run Item => Utterance [ id: NrrlJd, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.581008+0000",
+        "eventMessage": "Completed utterance with id NrrlJd"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:58.581488+0000",
+        "eventMessage": "Run Item => Utterance [ id: 6HL3ej, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:02:59.210109+0000",
+        "eventMessage": "Completed utterance with id 6HL3ej"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:00.229427+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:00.230263+0000",
+        "eventMessage": "Run Item => Utterance [ id: AkPHnD, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:01.650693+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:01.660722+0000",
+        "eventMessage": "Completed utterance with id AkPHnD"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:01.664211+0000",
+        "eventMessage": "Run Item => Utterance [ id: X9a3yB, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:02.702053+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:02.709639+0000",
+        "eventMessage": "Completed utterance with id X9a3yB"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:02.710384+0000",
+        "eventMessage": "Run Item => Utterance [ id: MnVl3a, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "after": {
+    "phrases": [
+      {
+        "at": 1798142606143,
+        "text": "Form button main"
+      },
+      {
+        "at": 1798142607296,
+        "text": "Rename project web dialog with 2 items Quarterly report Insertion on word: Quarterly , between characters: and Project name edit text"
+      }
+    ],
+    "started": 1798142607069,
+    "until": 1798142608196,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:03:26.143947+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:26.154777+0000",
+        "eventMessage": "Completed utterance with id IDW0kE"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:26.155827+0000",
+        "eventMessage": "Run Item => Utterance [ id: HlEOmH, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:27.310780+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:27.317023+0000",
+        "eventMessage": "Completed utterance with id HlEOmH"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:27.317824+0000",
+        "eventMessage": "Run Item => Utterance [ id: wviuKZ, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:30.855305+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:30.861017+0000",
+        "eventMessage": "Completed utterance with id wviuKZ"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:30.862586+0000",
+        "eventMessage": "Run Item => Utterance [ id: qlY5qJ, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:31.775474+0000",
+        "eventMessage": "Completed utterance with id qlY5qJ"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:31.932433+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:31.933859+0000",
+        "eventMessage": "Run Item => Utterance [ id: yidGPq, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "queued": {
+    "phrases": [
+      {
+        "at": 1798142591286,
+        "text": "Go queue-4 button"
+      },
+      {
+        "at": 1798142592455,
+        "text": "Alpha bravo charlie delta 2"
+      },
+      {
+        "at": 1798142592605,
+        "text": "Zulu 2"
+      },
+      {
+        "at": 1798142596700,
+        "text": "You are currently on a button. To click this button, press Control-Option-Space."
+      }
+    ],
+    "started": 1798142592229,
+    "until": 1798142597600,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:03:11.286866+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:11.295680+0000",
+        "eventMessage": "Completed utterance with id o7iuui"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:11.296836+0000",
+        "eventMessage": "Run Item => Utterance [ id: vWYRCW, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:12.681510+0000",
+        "eventMessage": "Completed utterance with id vWYRCW"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:12.691417+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:12.692272+0000",
+        "eventMessage": "Run Item => Utterance [ id: 2oLaUA, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:14.761688+0000",
+        "eventMessage": "Completed utterance with id 2oLaUA"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:14.769998+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:14.770681+0000",
+        "eventMessage": "Run Item => Utterance [ id: rmdFbX, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:15.689660+0000",
+        "eventMessage": "Completed utterance with id rmdFbX"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:16.703912+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:16.705221+0000",
+        "eventMessage": "Run Item => Utterance [ id: dOCGEE, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:18.433642+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:18.443205+0000",
+        "eventMessage": "Completed utterance with id dOCGEE"
+      },
+      {
+        "timestamp": "2026-12-24 20:03:18.445672+0000",
+        "eventMessage": "Run Item => Utterance [ id: SuUvPD, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "dropped": {
+    "phrases": [
+      {
+        "at": 1798142720098,
+        "text": "Go alert-0 button"
+      },
+      {
+        "at": 1798142721264,
+        "text": "Alpha bravo charlie delta echo foxtrot golf hotel 20"
+      },
+      {
+        "at": 1798142721273,
+        "text": "Zulu alert 20"
+      },
+      {
+        "at": 1798142723814,
+        "text": "You are currently on a button. To click this button, press Control-Option-Space."
+      }
+    ],
+    "started": 1798142721019,
+    "until": 1798142724714,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:05:20.104967+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:20.119395+0000",
+        "eventMessage": "Completed utterance with id s8EsOi"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:20.121495+0000",
+        "eventMessage": "Run Item => Utterance [ id: XzFiEB, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:21.641672+0000",
+        "eventMessage": "Completed utterance with id XzFiEB"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:21.651373+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:21.651907+0000",
+        "eventMessage": "Run Item => Utterance [ id: RWAfDP, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:22.804351+0000",
+        "eventMessage": "Completed utterance with id RWAfDP"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:23.819565+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:23.820606+0000",
+        "eventMessage": "Run Item => Utterance [ id: qRk7XG, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:27.237926+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:27.242596+0000",
+        "eventMessage": "Completed utterance with id qRk7XG"
+      },
+      {
+        "timestamp": "2026-12-24 20:05:27.244856+0000",
+        "eventMessage": "Run Item => Utterance [ id: Gfhqz5, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "repeated": {
+    "phrases": [
+      {
+        "at": 1798142091603,
+        "text": "France selected (2 of 5)"
+      }
+    ],
+    "started": 1798142091361,
+    "until": 1798142092503,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 19:54:51.610765+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 19:54:51.619258+0000",
+        "eventMessage": "Completed utterance with id 0HbYLF"
+      },
+      {
+        "timestamp": "2026-12-24 19:54:51.620196+0000",
+        "eventMessage": "Run Item => Utterance [ id: k0IZsb, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 19:54:51.682875+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 19:54:51.693291+0000",
+        "eventMessage": "Completed utterance with id k0IZsb"
+      },
+      {
+        "timestamp": "2026-12-24 19:54:51.694851+0000",
+        "eventMessage": "Run Item => Utterance [ id: Xt24eJ, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  },
+  "nvdaCancelled": {
+    "phrases": [
+      {
+        "at": 1798141472563,
+        "text": "Form button"
+      },
+      {
+        "at": 1798141473648,
+        "text": "Rename project dialog Project name ￼"
+      },
+      {
+        "at": 1798141473656,
+        "text": "Rename project dialog Project name ￼"
+      },
+      {
+        "at": 1798141473674,
+        "text": "Project name edit has auto complete Quarterly report"
+      }
+    ],
+    "started": 1798141473155,
+    "until": 1798141474224,
+    "log": [
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:32.563) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Form  ', 'button  ']",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:32.563) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Form  ', 'button  ', IndexCommand(37)], [EndUtteranceCommand()]]",
+      "DEBUG - speech.manager.SpeechManager.cancel (19:44:33.160) - MainThread:\r",
+      "SpeechManager- Cancel",
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:33.648) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Rename project  ', 'dialog  ', 'Project name ￼  ', CancellableSpeech (still valid)]",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:33.648) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Rename project  ', 'dialog  ', 'Project name ￼  ', CancellableSpeech (still valid), IndexCommand(38)], [EndUtteranceCommand()]]",
+      "DEBUG - speech.manager.SpeechManager.cancel (19:44:33.653) - MainThread:\r",
+      "SpeechManager- Cancel",
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:33.655) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Rename project  ', 'dialog  ', 'Project name ￼  ', CancellableSpeech (still valid)]",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:33.655) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Rename project  ', 'dialog  ', 'Project name ￼  ', CancellableSpeech (still valid), IndexCommand(39)], [EndUtteranceCommand()]]",
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:33.673) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Project name  ', 'edit  ', 'has auto complete  ', CancellableSpeech (still valid), 'Quarterly report  ']",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:33.674) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Project name  ', 'edit  ', 'has auto complete  ', CancellableSpeech (still valid), 'Quarterly report  ', IndexCommand(40)], [EndUtteranceCommand()]]"
+    ]
+  },
+  "nvdaExpired": {
+    "phrases": [
+      {
+        "at": 1798141453028,
+        "text": "Review schedule 2 Task column 1"
+      },
+      {
+        "at": 1798141453659,
+        "text": "Daniel Reyes Owner column 2"
+      }
+    ],
+    "started": 1798141453605,
+    "until": 1798141454209,
+    "log": [
+      "DEBUG - speech.manager.SpeechManager.cancel (19:44:12.977) - MainThread:\r",
+      "SpeechManager- Cancel",
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:13.027) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Review schedule 2  ', 'Task  ', 'column 1  ', CancellableSpeech (still valid)]",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:13.027) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Review schedule 2  ', 'Task  ', 'column 1  ', CancellableSpeech (still valid), IndexCommand(38)], [EndUtteranceCommand()]]",
+      "DEBUG - speech.manager.SpeechManager.cancel (19:44:13.607) - MainThread:\r",
+      "SpeechManager- Cancel",
+      "DEBUG - speech.manager.SpeechManager.speak (19:44:13.659) - MainThread:\r",
+      "SpeechManager- speak (priority <SpeechPriority.NORMAL: 0>): [LangChangeCommand ('en_US'), 'Daniel Reyes  ', 'Owner  ', 'column 2  ', CancellableSpeech (still valid)]",
+      "DEBUG - speech.manager.SpeechManager._queueSpeechSequence (19:44:13.659) - MainThread:\r",
+      "SpeechManager- Out Seq: [[LangChangeCommand ('en_US'), 'Daniel Reyes  ', 'Owner  ', 'column 2  ', CancellableSpeech (still valid), IndexCommand(39)], [EndUtteranceCommand()]]",
+      "DEBUG - speech.manager.SpeechManager._doRemoveCancelledSpeechCommands (19:44:14.380) - MainThread:\r",
+      "SpeechManager- Last index: 39",
+      "DEBUG - speech.manager.SpeechManager._doRemoveCancelledSpeechCommands (19:44:14.380) - MainThread:\r",
+      "SpeechManager- Cancel and push speech"
+    ]
+  },
+  "stoppedByHarness": {
+    "phrases": [
+      {
+        "at": 1798143530305,
+        "text": "Review schedule 2 Daniel Reyes In review list box Tasks table 3 columns, 501 rows"
+      },
+      {
+        "at": 1798143530334,
+        "text": "Review schedule 2 Daniel Reyes In review 2 rows selected"
+      },
+      {
+        "at": 1798143530384,
+        "text": "Review schedule 2 Daniel Reyes In review list box"
+      },
+      {
+        "at": 1798143530457,
+        "text": "Row 2 of 500"
+      }
+    ],
+    "started": 1798143530054,
+    "until": 1798143531357,
+    "lines": [
+      {
+        "timestamp": "2026-12-24 20:18:50.275154+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.279541+0000",
+        "eventMessage": "Completed utterance with id ymT0Ls"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.281714+0000",
+        "eventMessage": "Run Item => Utterance [ id: 44kWRJ, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.329116+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.352264+0000",
+        "eventMessage": "Completed utterance with id 44kWRJ"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.356043+0000",
+        "eventMessage": "Run Item => Utterance [ id: gtA2hb, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.373223+0000",
+        "eventMessage": "Stop speaking"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.373408+0000",
+        "eventMessage": "Completed utterance with id gtA2hb"
+      },
+      {
+        "timestamp": "2026-12-24 20:18:50.374397+0000",
+        "eventMessage": "Run Item => Utterance [ id: Mt1E1J, voice: <nil>, priority: 0, behavior: stop, isoBehavior: replace]"
+      }
+    ]
+  }
+}

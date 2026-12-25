@@ -317,6 +317,16 @@ export const SCENARIOS = {
       comparison: true,
       page: '/fixture.html?case=reference-states',
     }),
+    operation(
+      'for comparison, a plain combobox whose value a script set',
+      [focus('input|Reference city')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
+    overlay(
+      'for comparison, a plain combobox with a count',
+      [focus('input|Reference city'), press('ArrowDown')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   command: [
     operation('focus reads the field as a combobox', [focus('input[role=combobox]|Commands')], {
@@ -353,6 +363,11 @@ export const SCENARIOS = {
       dom: activeIs('Open command palette'),
       hear: ['Open command palette', say.button],
     }),
+    overlay(
+      'for comparison, a plain dialog on a combobox with a selected row',
+      [focus('button|Reference command dialog'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   'context-menu': [
     operation(
@@ -495,6 +510,11 @@ export const SCENARIOS = {
       ],
       { comparison: true, page: '/fixture.html?case=reference-states' }
     ),
+    overlay(
+      'for comparison, a plain day with a live caption',
+      [focus('button|Reference December day'), press('PageDown')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   'declarative-form': [
     operation('Tab reads each field by its label', [tour()], {
@@ -517,6 +537,11 @@ export const SCENARIOS = {
     operation('each other invalid field reads its own error', [focus('textarea|Message')], {
       hear: ['Message', say.invalid, 'Write at least 10 characters'],
     }),
+    operation(
+      'for comparison, Tab from a plain field with an alert',
+      [focus('input|Reference email'), press('Tab')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   dialog: [
     overlay(
@@ -682,6 +707,16 @@ export const SCENARIOS = {
     reading('a disabled field is read as unavailable', [read(70)], {
       lines: [['Workspace', say.edit, say.disabled]],
     }),
+    operation(
+      'for comparison, Tab to a plain field whose value a script set',
+      [focus('button|Reference command dialog'), press('Tab')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
+    operation(
+      'for comparison, Tab to a plain password field',
+      [focus('select|Reference topic'), press('Tab')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   item: [
     reading('title, description and actions are read in order', [read()], {
@@ -738,6 +773,11 @@ export const SCENARIOS = {
         dom: stateIs('aria-checked', 'true'),
         hear: [say.checked],
       }
+    ),
+    overlay(
+      'for comparison, a plain submenu',
+      [focus('button|Reference owner'), press('ArrowRight')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
     ),
   ],
   menubar: [
@@ -807,6 +847,11 @@ export const SCENARIOS = {
       dom: activeIs('Document'),
       hear: ['Document', say.button],
     }),
+    overlay(
+      'for comparison, a plain dialog on a control whose value changes',
+      [focus('button|Reference value dialog'), press('Enter')],
+      { comparison: true, page: '/fixture.html?case=reference-interruptions' }
+    ),
   ],
   pagination: [
     operation('Tab reads the pages, and which one is current', [tour(14)], {

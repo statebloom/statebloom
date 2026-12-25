@@ -184,7 +184,12 @@ try {
     .filter(({ section }) => wanted.length === 0 || wanted.includes(section));
   const index = createSourceIndex(ROOT);
   for (const transcript of transcripts) {
-    const { commit, date, environment, section } = transcript;
+    const { commit, date, environment, repeat, section } = transcript;
+    if (repeat !== undefined) {
+      throw new Error(
+        `${section}: run ${id} repeated it ${repeat} times, so one lucky try would pass`
+      );
+    }
     assertSameSources(commit, section, index.filesOf(section));
     const earlier = new Map(
       (readRecord(ROOT, section)?.entries ?? []).map((entry) => [entryKey(entry), entry.issue])

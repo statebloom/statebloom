@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -86,45 +86,45 @@
         "version": "2026.3.2"
       },
       "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "os": "Windows Server (build 10.0.26100)",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "date": "2026-12-24",
+      "result": "pass",
+      "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
+    },
+    {
+      "check": "sr-operation",
+      "method": "automated",
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "os": "macOS 26.7.3",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
-    },
-    {
-      "check": "sr-operation",
-      "method": "automated",
-      "browser": {
-        "name": "Firefox",
-        "version": "162.0"
-      },
-      "os": "Windows Server (build 10.0.26100)",
-      "tool": {
-        "name": "NVDA",
-        "version": "2026.3.2"
-      },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
-    },
-    {
-      "check": "sr-operation",
-      "method": "automated",
-      "browser": {
-        "name": "Safari",
-        "version": "27.2"
-      },
-      "os": "macOS 26.7.3",
-      "tool": {
-        "name": "VoiceOver",
-        "version": "26.7.3"
-      },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. Heard only on the second attempt: Tab reads each field by its label. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: submitting an empty form moves to or announces the errors. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: submitting an empty form moves to or announces the errors. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {

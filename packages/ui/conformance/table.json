@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Arrow Right reads a cell with its column header; Arrow Up from the first row reads a header with its state and cue; Enter sorts and says the new state; a cell cut off by its column is read in full; a cell with a button is read by its text; Enter goes to the button in the cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, ArrowRight, Escape, ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Arrow Right reads a cell with its column header; Arrow Up from the first row reads a header with its state and cue; Enter sorts and says the new state; a cell cut off by its column is read in full; a cell with a button is read by its text; Enter goes to the button in the cell; Escape returns to the cell; the element reads its name and rows. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, ArrowRight, Escape, ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Arrow Right reads a cell with its column header; Arrow Up from the first row reads a header with its state and cue; Enter sorts and says the new state; a cell cut off by its column is read in full; a cell with a button is read by its text; Enter goes to the button in the cell; Escape returns to the cell; the element reads its name and rows. Keys: ArrowDown, ArrowRight, Escape, ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Arrow Right reads a cell with its column header; Arrow Up from the first row reads a header with its state and cue; Enter sorts and says the new state; a cell cut off by its column is read in full; a cell with a button is read by its text; Enter goes to the button in the cell; Escape returns to the cell; the element reads its name and rows. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, ArrowRight, Escape, ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Arrow Right reads a cell with its column header; Arrow Up from the first row reads a header with its state and cue; Enter sorts and says the new state; a cell cut off by its column is read in full; a cell with a button is read by its text; Enter goes to the button in the cell; Escape returns to the cell; the element reads its name and rows. VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid. VoiceOver does not say that the sorting changed, and does not for a plain ARIA header either. Keys: ArrowDown, ArrowRight, Escape, ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -196,7 +196,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -214,7 +214,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
     },
     {
