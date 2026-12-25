@@ -165,8 +165,8 @@ async function load(page: Page): Promise<void> {
 }
 
 // Firefox makes no click of a tap whose touchend comes more than `apz.max_tap_time` (300ms) after its
-// touchstart. Playwright sends the two back to back, but on a loaded machine the first touchstart of
-// a new browser can take longer than that to handle, so the limit is put out of reach.
+// touchstart. Playwright sends the two back to back, but the page handles the touchstart in between,
+// so a stall there loses the click. The limit is put out of reach.
 const launchOptions = { firefoxUserPrefs: { 'apz.max_tap_time': 600_000 } };
 
 describe.each(engines)('a finger tap in %s', (_name, type) => {
@@ -193,6 +193,8 @@ describe.each(engines)('a finger tap in %s', (_name, type) => {
     await page?.close().catch(() => undefined);
   });
 
+  // `tap()` resolves after the page has handled the click, so its effect is read once. `expect.poll`
+  // would add its own deadline of 1s, which a slow browser can miss on the first read.
   it.each([
     ['accordion', 'sb-accordion-trigger', 'aria-expanded'],
     ['checkbox group', '#checkboxes [role="checkbox"] >> nth=1', 'aria-checked'],
@@ -201,7 +203,7 @@ describe.each(engines)('a finger tap in %s', (_name, type) => {
     ['tabs', '[role="tab"] >> nth=1', 'aria-selected'],
   ])('works the %s', async (_component, selector, state) => {
     await page.locator(selector).tap();
-    await expect.poll(() => attr(page, selector, state)).toBe('true');
+    expect(await attr(page, selector, state)).toBe('true');
   });
 
   it('presses a button and runs a command row', async () => {
@@ -220,7 +222,7 @@ describe.each(engines)('a finger tap in %s', (_name, type) => {
 
   it('resizes with a step button', async () => {
     await page.locator('[data-resizable-step="increase"]').tap();
-    await expect.poll(() => attr(page, '[data-resizable-handle]', 'aria-valuenow')).toBe('35');
+    expect(await attr(page, '[data-resizable-handle]', 'aria-valuenow')).toBe('35');
   });
 
   it('chooses a select option', async () => {
@@ -230,7 +232,7 @@ describe.each(engines)('a finger tap in %s', (_name, type) => {
       page.evaluate(
         () => (document.querySelector('sb-select') as unknown as { value: string }).value
       );
-    await expect.poll(value).toBe('de');
+    expect(await value()).toBe('de');
   });
 
   it.each([

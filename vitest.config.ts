@@ -26,6 +26,8 @@ export default defineConfig({
   test: {
     testTimeout: scaledTimeout(5000),
     hookTimeout: scaledTimeout(10_000),
+    // `expect.poll` and `expect.element` without a timeout of their own.
+    expect: { poll: { timeout: scaledTimeout(1000) } },
     // Test files read the scale back with `inject('timeoutScale')` for their own deadlines.
     provide: { timeoutScale: TIMEOUT_SCALE },
     coverage: {
