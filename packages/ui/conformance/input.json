@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -121,11 +121,12 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Tab reads each field with label, type, hint and state; the reveal button is announced and pressed. Heard only on the second attempt: Tab reads each field with label, type, hint and state. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
+      "date": "2026-12-25",
+      "result": "fail",
+      "notes": "Tab reads each field with label, type, hint and state: on \"Display name\" expected \"Display name\", (?:edit|text entry area|text field|email field|search text field), \"Up to 12 characters\", heard \"Maya selected\". Tab reads each field with label, type, hint and state: on \"Password\" expected \"Password\", (?:edit|text entry area|text field|email field|search text field), (?:password|protected|secure), heard (silence). Keys: Tab, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2",
+      "issue": 467
     },
     {
       "check": "sr-overlay",
@@ -142,7 +143,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -160,7 +161,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -175,10 +176,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -196,7 +197,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -214,7 +215,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {
@@ -229,10 +230,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-b54b4e7da2f4bd153f718c697506b0af49ccee0c17121b1864800c1f244663b2"
     },
     {

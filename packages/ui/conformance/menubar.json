@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the menubar and its item; Arrow Right moves to the next item. NVDA does not say the name or role of the menubar, and does not for a plain ARIA menubar either. Keys: ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the menubar and its item; Arrow Right moves to the next item. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. NVDA does not say the name or role of the menubar, and does not for a plain ARIA menubar either. Keys: ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: focus reads the menubar and its item; Arrow Right moves to the next item. NVDA does not say the name or role of the menubar, and does not for a plain ARIA menubar either. Keys: ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: focus reads the menubar and its item; Arrow Right moves to the next item. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. NVDA does not say the name or role of the menubar, and does not for a plain ARIA menubar either. Keys: ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: focus reads the menubar and its item; Arrow Right moves to the next item. VoiceOver does not say the name or role of the menubar, and does not for a plain ARIA menubar either. Keys: ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens its menu; Arrow Left opens the previous menu; Arrow Right on a submenu item opens it; Escape closes one layer at a time. Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Arrow Down opens its menu; Arrow Left opens the previous menu; Arrow Right on a submenu item opens it; Escape closes one layer at a time. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens its menu; Arrow Left opens the previous menu; Arrow Right on a submenu item opens it; Escape closes one layer at a time. Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Arrow Down opens its menu; Arrow Left opens the previous menu; Arrow Right on a submenu item opens it; Escape closes one layer at a time. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -176,10 +176,11 @@
         "version": "26.7.3"
       },
       "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens its menu; Arrow Left opens the previous menu; Arrow Right on a submenu item opens it; Escape closes one layer at a time. Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
+      "result": "fail",
+      "notes": "Arrow Down opens its menu: expected \"Undo\", heard \"[cut off after 112 ms] Undo menu item (1 of 6) menu Edit level 2 / Edit expanded submenu (2 of 4)\". Arrow Left opens the previous menu: expected \"New document\", heard \"[cut off after 77 ms] New document menu item (1 of 4) / [cut off after 18 ms] Edit collapsed submenu (3 of 4) / [cut off after 18 ms] File expanded submenu (…\". Arrow Right on a submenu item opens it: expected \"Budget csv\", heard \"[cut off after 81 ms] Budget.csv menu item (1 of 3) / Open recent expanded submenu (2 of 5)\". Keys: ArrowDown, ArrowLeft, ArrowRight, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af",
+      "issue": 465
     },
     {
       "check": "sr-announcements",
@@ -196,7 +197,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -214,7 +215,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {
@@ -232,7 +233,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-29eab4de06e9461373d231b6b30bf30a60855cb36cb0a9e96dc9061887b843af"
     },
     {

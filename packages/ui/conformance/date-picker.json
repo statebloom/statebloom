@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"2031-02-30\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"2031-02-30\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the trigger reads its label; an invalid typed date is announced with its error. Keys: typing \"2031-02-30\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog on a day; Arrow Right reads the next day in full; Page Down moves one month; Enter chooses the day and returns to the trigger with the value; opening again starts on the selected day; Escape closes and returns to the trigger; the days between the ends of a range read as selected; a day outside the allowed dates reads as unavailable. VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either. VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either. Keys: Enter, ArrowRight, PageDown, Escape, ArrowDown.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: choosing a range announces it. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: choosing a range announces it. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowRight.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: choosing a range announces it. Keys: Enter, ArrowRight.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-979d3ead5b779dea5b0cdb7687821599f8b1ebd1e8e88c059e840947baeedc4f"
     },
     {

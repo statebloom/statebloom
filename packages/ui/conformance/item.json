@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: title, description and actions are read in order.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: title, description and actions are read in order. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: title, description and actions are read in order.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: title, description and actions are read in order. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: title, description and actions are read in order.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reaches the actions. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: Tab reaches the actions. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reaches the actions. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: Tab reaches the actions. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the actions. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -196,7 +196,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -214,7 +214,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-0b6e9e4ca94b4e8b92ed62e5f30cb0af8cc07df8497fd9a0c62282cef6295b3f"
     },
     {

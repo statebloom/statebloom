@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: each line is an image named by its description.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: each line is an image named by its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: each line is an image named by its description.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "notes": "Heard as expected: each line is an image named by its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: each line is an image named by its description.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -88,7 +88,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -106,7 +106,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -196,7 +196,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -214,7 +214,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51492708048",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
     },
     {

@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, typing \"4821\", Backspace.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, typing \"4821\", Backspace.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each code field by its label; digits typed are kept in the one field; Backspace deletes the last digit; the field then reads as invalid with its error. Keys: Tab, typing \"4821\", Backspace.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -178,7 +178,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a wrong code is announced as an error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"111111\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a wrong code is announced as an error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: typing \"111111\", Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {
@@ -232,7 +232,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a wrong code is announced as an error. Keys: typing \"111111\", Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-6c89ffd51f1cc08925c551397512f9c36f77992325f12900c4efb648030bb83c"
     },
     {

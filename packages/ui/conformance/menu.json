@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the button says it opens a menu.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: the button says it opens a menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: the button says it opens a menu.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: the button says it opens a menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the button says it opens a menu.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on the first item, in its group; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left closes it; End reads the disabled item as unavailable; Escape returns to the button; a radio item reads its state; another radio item, once chosen, reads as checked. Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens the menu on the first item, in its group; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left closes it; End reads the disabled item as unavailable; Escape returns to the button; a radio item reads its state; another radio item, once chosen, reads as checked. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on the first item, in its group; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left closes it; End reads the disabled item as unavailable; Escape returns to the button; a radio item reads its state; another radio item, once chosen, reads as checked. Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens the menu on the first item, in its group; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left closes it; End reads the disabled item as unavailable; Escape returns to the button; a radio item reads its state; another radio item, once chosen, reads as checked. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -175,11 +175,12 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on the first item, in its group; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left closes it; End reads the disabled item as unavailable; Escape returns to the button; a radio item reads its state; another radio item, once chosen, reads as checked. Heard only on the second attempt: Enter opens the menu on the first item, in its group. Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
+      "date": "2026-12-25",
+      "result": "fail",
+      "notes": "Arrow Right opens the submenu: expected \"PDF\", heard \"[cut off after 86 ms] PDF menu item (1 of 2) / Export expanded submenu\". Keys: Enter, ArrowDown, e, ArrowRight, ArrowLeft, End, Escape, Space, ArrowUp.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9",
+      "issue": 465
     },
     {
       "check": "sr-announcements",
@@ -196,7 +197,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -214,7 +215,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {
@@ -229,10 +230,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-25192c943c639f81c1d2726d40c07b5561f36fc24b62b35016a3b6386b0ccda9"
     },
     {

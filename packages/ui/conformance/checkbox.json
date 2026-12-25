@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled checkbox is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a disabled checkbox is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a disabled checkbox is read as unavailable.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. Keys: Tab, Space.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Space.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. Keys: Tab, Space.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Space.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each checkbox with its state; Space checks the box; Space clears it again; Space on a mixed box checks it; the box then reads as required and invalid, with its error. Keys: Tab, Space.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: continuing without the required box says the error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: continuing without the required box says the error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: continuing without the required box says the error. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-5497508889a16b535b69a4bc1f37acf97b5ad3aae21e5e4214641f4f72035afd"
     },
     {

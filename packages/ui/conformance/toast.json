@@ -34,7 +34,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -52,7 +52,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -67,10 +67,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: F6 moves to the toast button; F6 again returns to the page; F6 reaches the toast from the dialog. Keys: F6.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: F6 moves to the toast button; F6 again returns to the page; F6 reaches the toast from the dialog. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: F6.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: F6 moves to the toast button; F6 again returns to the page; F6 reaches the toast from the dialog. Keys: F6.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: F6 moves to the toast button; F6 again returns to the page; F6 reaches the toast from the dialog. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: F6.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -121,10 +121,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: F6 moves to the toast button; F6 again returns to the page; F6 reaches the toast from the dialog. Keys: F6.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -142,7 +142,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -160,7 +160,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -175,10 +175,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -195,8 +195,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a success toast is heard once; an error toast is heard once; an action toast says its action; a persistent error is heard once; a toast with its timer off is heard once; a toast raised in an open dialog is heard once. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a success toast is heard once; an error toast is heard once; an action toast says its action; a persistent error is heard once; a toast with its timer off is heard once; a toast raised in an open dialog is heard once. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -213,8 +213,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a success toast is heard once; an error toast is heard once; an action toast says its action; a persistent error is heard once; a toast with its timer off is heard once; a toast raised in an open dialog is heard once. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a success toast is heard once; an error toast is heard once; an action toast says its action; a persistent error is heard once; a toast with its timer off is heard once; a toast raised in an open dialog is heard once. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {
@@ -229,10 +229,10 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a success toast is heard once; an error toast is heard once; an action toast says its action; a persistent error is heard once; a toast with its timer off is heard once; a toast raised in an open dialog is heard once. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-279690126c356276b2bb6a472ed59722a0244e4723281818a7fe02c6144388c0"
     },
     {

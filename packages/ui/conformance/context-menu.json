@@ -33,8 +33,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a table row that has a menu is still a row of its table. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -51,8 +51,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a table row that has a menu is still a row of its table. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -70,7 +70,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -87,8 +87,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -105,8 +105,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -124,7 +124,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -141,8 +141,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -159,8 +159,8 @@
       },
       "date": "2026-12-24",
       "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -176,10 +176,11 @@
         "version": "26.7.3"
       },
       "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
-      "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
+      "result": "fail",
+      "notes": "Arrow Right opens the submenu: expected \"Copy link\", heard \"[cut off after 30 ms] Copy link menu item (1 of 2) / Share expanded submenu (4 of 7)\". Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
+      "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39",
+      "issue": 465
     },
     {
       "check": "sr-announcements",
@@ -196,7 +197,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -214,7 +215,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
@@ -232,7 +233,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51515462403",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
       "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
