@@ -227,6 +227,13 @@ function restoresCaret(target: HTMLElement): boolean {
     : selectionStart === value.length;
 }
 
+/** Whether `target` controls a list that shows a selected row, as the field of `sb-command` does and a
+ * closed select does not. */
+function controlsSelectedRow(target: HTMLElement): boolean {
+  const list = document.getElementById(target.getAttribute('aria-controls') ?? '');
+  return list?.querySelector('[aria-selected="true"]')?.checkVisibility() ?? false;
+}
+
 // The last-resort focus restore target (see `OverlayConfiguration.fallbackFocus`): the page's main
 // landmark. A `<main>` is not focusable by default.
 function focusMainLandmark(): void {
@@ -558,7 +565,7 @@ export class OverlayElement extends HTMLElementBase {
     ];
     for (const target of targets) {
       if (!target) continue;
-      if (modal && restoresCaret(target) && isTabbable(target)) {
+      if (modal && (restoresCaret(target) || controlsSelectedRow(target)) && isTabbable(target)) {
         this.focusOnceLaidOut(dialog, target);
         break;
       }
@@ -572,25 +579,33 @@ export class OverlayElement extends HTMLElementBase {
   }
 
   /**
-   * Initial focus on a field that restores its caret, two frames after the dialog opened (#461).
-   * VoiceOver with Safari reads the dialog only when both hold:
+   * Initial focus two frames after the dialog opened, on a field for which a screen reader leaves the
+   * dialog out otherwise. The dialog opens at once, with nothing focused. Focus that went somewhere in
+   * the meantime stays there.
+   *
+   * A field that controls a list with a selected row (#468): Chrome reports the row as newly selected
+   * when the dialog shows it, and NVDA then drops what it is saying if the focused field controls that
+   * list. By the later focus change that report is over.
+   *
+   * A field that restores its caret (#461): VoiceOver with Safari reads the dialog only when both hold:
    *   - The browser's own dialog focusing steps place the focus. After `focus()` WebKit reports the
    *     restored caret as a move of the user, and VoiceOver says the word there over the dialog.
    *   - The dialog is in the accessibility tree by then. A single focus change that comes along with
    *     the dialog itself is often lost, and VoiceOver stays on the control that opened it.
-   * So the dialog opens at once, with nothing focused, and is opened again in place for the focus.
-   * Focus that went somewhere in the meantime stays there.
+   * So the dialog is opened again in place for the focus.
    */
   private focusOnceLaidOut(dialog: HTMLDialogElement, target: HTMLElement): void {
     (document.activeElement as HTMLElement | null)?.blur();
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         if (topmostOpenModal() !== dialog || document.activeElement !== document.body) return;
-        const { autofocus } = target;
-        target.autofocus = true;
-        this.closeOwnDialog();
-        dialog.showModal();
-        target.autofocus = autofocus;
+        if (restoresCaret(target)) {
+          const { autofocus } = target;
+          target.autofocus = true;
+          this.closeOwnDialog();
+          dialog.showModal();
+          target.autofocus = autofocus;
+        }
         focusTook(target);
       });
     });
