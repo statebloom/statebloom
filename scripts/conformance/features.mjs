@@ -379,6 +379,6 @@ export function featureSection(evidence, sources, { columns, results }) {
       ...featureRows(evidence, sources).map((row) => shown.map(([, key]) => row[key])),
     ]),
     '',
-    `A screen reader or review result can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one is missing, or still open without the owner's approval. A recorded failure with a filed bug does not block a release. [Results for each component](${results}).`,
+    `A screen reader or review result can be older than the code on \`main\`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](${results}).`,
   ].join('\n');
 }

@@ -280,7 +280,7 @@ export function conformanceIndex(sections, evidence, features) {
       '',
       `Tools: ${tools.map(inline).join('; ')}. Each component's page has the browser, operating system and date of every result.`,
       '',
-      'A result marked "older code" was recorded before the last change to the component. No release is published while a screen reader or review result is.',
+      'A result marked "older code" was recorded before the last change to the component. No release is published while a screen reader or review result is, or while a check has failed and the owner has not approved the failure.',
       '',
       '## Components',
       '',

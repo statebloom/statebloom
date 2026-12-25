@@ -90,7 +90,8 @@ describe('conformance-records', () => {
       { check: 'sr-reading', method: 'agent-review' },
       'its method is automated or human',
     ],
-    ['an approval of a tested entry', { approval: APPROVAL }, 'has an approval but its result'],
+    ['an approval of a passing entry', { approval: APPROVAL }, 'has an approval but its result'],
+    ['an approved failure without its issue', { approval: APPROVAL, result: 'fail' }, 'issue'],
     [
       'an approval without a reason',
       { approval: { link: APPROVAL.link }, result: 'not-tested' },
@@ -122,6 +123,21 @@ describe('conformance-records', () => {
     );
     expect(guard(root)).toMatchObject({
       out: expect.stringContaining('entry for VoiceOver with Safari'),
+      status: 1,
+    });
+  });
+
+  it('fails a recorded failure only for a release', () => {
+    const root = repository();
+    record(
+      root,
+      validEntries(root).map((entry) =>
+        entry.check === '1.4.1' ? { ...entry, issue: 7, result: 'fail' } : entry
+      )
+    );
+    expect(guard(root)).toMatchObject({ status: 0 });
+    expect(guard(root, '--release', 'true')).toMatchObject({
+      out: expect.stringContaining('1.4.1 (#7)'),
       status: 1,
     });
   });
@@ -225,6 +241,26 @@ describe('the conformance gate of a release', () => {
       )
     );
     expect(found).toEqual([expect.stringMatching(/: sr-reading by VoiceOver with Safari$/)]);
+  });
+
+  const failed = (wanted: string, change: Entry = {}) =>
+    findings((_root, entries) =>
+      entries.map((entry) =>
+        entry.check === wanted ? { ...entry, issue: 7, result: 'fail', ...change } : entry
+      )
+    );
+
+  it('refuses a failed entry of any method, and names it', () => {
+    expect(failed('1.4.1')).toEqual([
+      "conformance of badge: failed, without the owner's approval: 1.4.1 (#7)",
+    ]);
+    expect(failed(GALLERY_CHECK, { sourceHash: `sha256-${'0'.repeat(64)}` })).toEqual([
+      "conformance of badge: failed, without the owner's approval: check-gallery (#7)",
+    ]);
+  });
+
+  it('accepts a failure the owner approved', () => {
+    expect(failed('1.4.1', { approval: APPROVAL })).toEqual([]);
   });
 
   it('does not wait for check:gallery, which runs again on every pull request', () => {

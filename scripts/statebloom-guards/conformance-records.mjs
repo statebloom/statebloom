@@ -9,7 +9,8 @@
 // about older code. Stale entries are listed and do not fail, because no pull request can be asked for
 // a screen reader pass, and neither do the review and screen reader entries that say `not-tested`.
 // `pnpm release` refuses to publish while there are any, except a `not-tested` one with the owner's
-// `approval` (`releaseFindings` in scripts/conformance/evidence.mjs); `--release true` asks the same here.
+// `approval`, and while any entry says `fail` without one (`releaseFindings` in
+// scripts/conformance/evidence.mjs); `--release true` asks the same here.
 //
 // Remedy: `pnpm run conformance:evidence --section <ids>` repeats the screen reader runs;
 // packages/ui/conformance/README.md says how to repeat the review.

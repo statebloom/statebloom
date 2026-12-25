@@ -14,8 +14,8 @@
 //   notes       what was observed, or why the check does not apply or was not made
 //   issue       the open issue of a 'fail' (required there, and allowed nowhere else)
 //   run         the CI run of an 'automated' entry (required there)
-//   approval    { link, reason }: the owner's decision to release although this 'not-tested' entry
-//               leaves its question open (allowed nowhere else)
+//   approval    { link, reason }: the owner's decision to release although this entry is a 'fail'
+//               or leaves its question open as 'not-tested' (allowed nowhere else)
 //   sourceHash  the state of the section's sources it was made against (source-files.mjs)
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -122,7 +122,7 @@ export function entryProblems(entry) {
   if (entry.run !== undefined && !(typeof entry.run === 'string' && RUN.test(entry.run))) {
     problems.push('has a run that is not the URL of a CI run');
   }
-  if (entry.approval !== undefined && entry.result !== 'not-tested') {
+  if (entry.approval !== undefined && !['fail', 'not-tested'].includes(entry.result)) {
     problems.push(`has an approval but its result is ${JSON.stringify(entry.result)}`);
   } else if (entry.approval !== undefined && !isApproval(entry.approval)) {
     problems.push("needs an approval { link, reason }, the link to the owner's decision");
