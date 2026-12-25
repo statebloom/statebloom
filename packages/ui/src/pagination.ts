@@ -213,9 +213,9 @@ const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text
 const endButtonDisabledClass =
   'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:border-transparent';
 // Forced colors give the filled current page the border every other page has, so it takes a
-// thicker one in `Highlight`. The second pixel comes out of the padding too.
+// thicker one in `Highlight`, on the same `::before` that draws it.
 const currentPageClass =
-  'forced-colors:aria-[current=page]:border-2 forced-colors:aria-[current=page]:[border-color:Highlight] forced-colors:aria-[current=page]:px-[calc(var(--spacing)*3-2px)] forced-colors:aria-[current=page]:py-[calc(var(--spacing)*1.5-2px)]';
+  'forced-colors:aria-[current=page]:before:border-2 forced-colors:aria-[current=page]:before:[border-color:Highlight]';
 const rangeItemClass = 'hidden @sb-sm:list-item';
 const compactItemClass = '@sb-sm:hidden';
 

@@ -171,15 +171,11 @@ const borderedButtonSizes: Record<ButtonSize, string> = {
 };
 
 // `primary` is only its fill, which forced colors replace with the button face colour, so it gets a
-// border there and nowhere else. Both paddings give the pixel back, so the button keeps its size. A
-// disabled button's border takes the colour of its text.
+// border there and nowhere else. The border is drawn by a `::before` laid over the button (`::after`
+// is the pressed frame), so it takes no space and leaves the caller's padding and border classes in
+// charge of the box. A disabled button's border takes the colour of its text.
 const filledForcedColors =
-  'forced-colors:border forced-colors:[border-color:ButtonText] forced-colors:disabled:[border-color:GrayText]';
-const filledButtonSizes: Record<ButtonSize, string> = {
-  sm: `${buttonSizes.sm} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*3-1px)] forced-colors:py-[calc(var(--spacing)*1.5-1px)]`,
-  md: `${buttonSizes.md} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*4-1px)] forced-colors:py-[calc(var(--spacing)*2-1px)]`,
-  lg: `${buttonSizes.lg} ${filledForcedColors} forced-colors:px-[calc(var(--spacing)*6-1px)] forced-colors:py-[calc(var(--spacing)*2.5-1px)]`,
-};
+  'forced-colors:before:pointer-events-none forced-colors:before:absolute forced-colors:before:inset-0 forced-colors:before:rounded-[inherit] forced-colors:before:border forced-colors:before:[border-color:ButtonText] forced-colors:disabled:before:[border-color:GrayText]';
 
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
 // (`--color-{tone}-strong`/`--color-{tone}-strong-hover`/`--color-{tone}-contrast`), sourced from the
@@ -277,12 +273,9 @@ export function buttonClass(options: ButtonOptions = {}): string {
   // `@statebloom/ui/merge` is loaded (the override contract, §2/§9).
   return cn(
     buttonBase,
-    (variant === 'primary'
-      ? filledButtonSizes
-      : variant === 'ghost'
-        ? buttonSizes
-        : borderedButtonSizes)[size],
+    (variant === 'outline' || variant === 'subtle' ? borderedButtonSizes : buttonSizes)[size],
     buttonTones[tone][variant],
+    variant === 'primary' && filledForcedColors,
     // Loading blocks interaction without the native `disabled` attribute (see file header), so the
     // pointer/cursor treatment `disabled:pointer-events-none` would otherwise give it is applied
     // explicitly here.

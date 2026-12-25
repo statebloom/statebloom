@@ -19,6 +19,7 @@ export const NON_TEXT_CONTRAST = 3;
  *     icon or a unit beside it has its border there), against what is around that box;
  *   - `line`: the border of its `::before`, against the element's own background;
  *   - `edge`: its border against what is around it;
+ *   - `overlay`: the border of a `::before` laid over the whole element, against what is around it;
  *   - `arrow`: the border of its `::after`, against the element's own background;
  *   - `graphic`: the fill or stroke of a shape in the SVG, against what is around it.
  * `hover` measures the element a second time with the pointer on it, where its colours differ.
@@ -69,7 +70,7 @@ const FORCED_MARKS = [
       .map((role) => `[role="${role}"]`)
       .join(', ')}):not(input, [role="tab"])${ENABLED}, sb-input-otp [aria-hidden="true"] > *`,
     // Not its outline: that is the focus indicator.
-    parts: ['fill', 'edge'],
+    parts: ['fill', 'edge', 'overlay'],
     drawn: true,
   },
   {
@@ -212,6 +213,14 @@ const inPage = {
           behind(el.parentElement)
         ),
       line: (el) => strongest(sidesOf(getComputedStyle(el, '::before')), behind(el)),
+      overlay: (el) => {
+        const style = getComputedStyle(el, '::before');
+        const covers =
+          style.content !== 'none' &&
+          style.position === 'absolute' &&
+          [style.top, style.right, style.bottom, style.left].every((inset) => inset === '0px');
+        return covers ? strongest(sidesOf(style), behind(el.parentElement)) : 1;
+      },
       outline: (el) => {
         const { outlineColor, outlineStyle, outlineWidth } = getComputedStyle(el);
         return strongest([[outlineColor, outlineWidth, outlineStyle]], behind(el.parentElement));

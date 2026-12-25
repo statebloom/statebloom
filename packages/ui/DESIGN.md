@@ -603,7 +603,7 @@ in one place. The `button()` template cannot be used because the current page ne
 `aria-current="page"`, which its options do not expose. That attribute is the state's native ARIA
 home, so no `data-*` duplicates it (the same reasoning as `button.ts`'s `disabled`).
 Under forced colors the current page's filled (`primary`) button has a border like the `outline`
-pages beside it, so it takes a 2px `Highlight` one, with the padding reduced to match.
+pages beside it, so it takes a 2px `Highlight` one. Both are drawn over the button and take no space.
 
 Previous and Next at the first or last page carry `aria-disabled="true"` and no click binding rather
 than the native `disabled`. A native `disabled` button loses focus, so a keyboard user who pages to the
