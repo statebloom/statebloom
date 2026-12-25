@@ -560,13 +560,18 @@ StateBloom has two component shapes, and each carries its forced-colors rules di
   (`TabsConfiguration.tabClass` is fully consumer-supplied), so its forced-colors treatment is in the
   classes the adopter supplies.
 
-### `forced-color-adjust` (AC5) — used nowhere, on purpose
+### `forced-color-adjust` (AC5): two exceptions
 
 `forced-color-adjust: none` opts an element out of the user's chosen palette. That is occasionally correct
-(e.g. a color swatch whose entire purpose is the color) and almost always wrong. None of the covered components
-has a case where the author's color is the subject matter rather than decoration, so **there is no use site**:
-every rule adds a non-color channel instead of opting out of forced-colors. A change that reaches for
-`forced-color-adjust` needs its own inline comment justifying the specific exception.
+(e.g. a color swatch whose entire purpose is the color) and almost always wrong, so a rule normally adds a
+non-color channel instead. Two components use `forced-color-adjust-none`, and neither shows an author color:
+
+- `input-otp.ts`, on the real input. Its text is transparent on purpose, and Chromium would repaint it over
+  the boxes that show the characters. Its focus outline names a system color.
+- `progress.ts`, on the indeterminate bar under reduced motion. Forced colors drop every gradient, which
+  would leave the track empty and read as 0%, so the stripes opt out and are drawn in `Highlight`.
+
+Another use needs its own inline comment justifying the specific exception.
 
 ### What's covered, and what isn't
 
