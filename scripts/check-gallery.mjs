@@ -437,9 +437,16 @@ const inPage = {
   leaveNested: () => {
     window.__galleryOverlay = window.__galleryParent;
   },
-  /** Whether no modal dialog is open, or focus has been placed. */
-  modalHasFocus: () =>
-    document.querySelector('dialog:modal') === null || document.activeElement !== document.body,
+  /** Whether a modal dialog, if one is open, and an opened menu have been given the focus. */
+  focusPlaced: () => {
+    const overlay = window.__galleryOverlay;
+    if (overlay?.getAttribute('role') === 'menu' && !overlay.contains(document.activeElement)) {
+      return false;
+    }
+    return (
+      document.querySelector('dialog:modal') === null || document.activeElement !== document.body
+    );
+  },
   /** Hidden `data-gallery-open` triggers of `sections` that no opened overlay showed. */
   unseenTriggers: (sections) =>
     sections.flatMap((id) =>
@@ -1161,11 +1168,12 @@ async function galleryTriggers(page, sections) {
 }
 
 /**
- * Waits for the focus of a modal dialog that opens on a filled field, which comes two frames later
- * (#461). Focus that never comes is for the caller to report.
+ * Waits for focus that comes a moment later: in a modal dialog that opens on a filled field or a
+ * command palette (#461, #468), and in a submenu (#465). Focus that never comes is for the caller to
+ * report.
  */
 const focusPlaced = (page) =>
-  page.waitForFunction(inPage.modalHasFocus, null, { timeout: 1000 }).catch(() => {});
+  page.waitForFunction(inPage.focusPlaced, null, { timeout: 1000 }).catch(() => {});
 
 /**
  * Operates `trigger` with the action `actions` holds for its `data-gallery-open` value and waits

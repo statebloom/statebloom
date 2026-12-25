@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-reading",
@@ -70,8 +70,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-operation",
@@ -124,8 +124,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the dialog is announced; the list inside the dialog reads its options; Escape closes only the list; the menu inside the dialog reads its items; Escape closes only the menu, then the dialog; a dialog opened from a menu item is announced; closing it returns to the menu button. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-overlay",
@@ -177,9 +177,9 @@
       },
       "date": "2026-12-25",
       "result": "fail",
-      "notes": "the dialog is announced: expected \"Move task\", dialog, heard \"[cut off after 209 ms] Move task web dialog with 2 items Inbox Folder list box pop up collapsed combo box / collapsed Inbox\". Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7",
+      "notes": "the dialog is announced: expected \"Move task\", dialog, heard \"[cut off after 225 ms] Move task web dialog with 2 items Inbox Folder list box pop up collapsed combo box / collapsed Inbox\". Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4",
       "issue": 466
     },
     {
@@ -194,11 +194,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-announcements",
@@ -212,11 +212,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "sr-announcements",
@@ -233,8 +233,8 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.1.1",
@@ -251,7 +251,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.3.1",
@@ -268,7 +268,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "A select and a menu inside a named dialog, each with its own role and name.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.3.2",
@@ -285,7 +285,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.3.3",
@@ -302,7 +302,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.3.5",
@@ -319,7 +319,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.4.1",
@@ -336,7 +336,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "The chosen option has a check mark and heavier text. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.4.5",
@@ -353,7 +353,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.4.11",
@@ -370,7 +370,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "The row the keyboard is on has a tint and an outline of at least 4.25:1 against the surface next to it, measured in all eight themes. The edge of the select measures at least 3.32:1.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "1.4.13",
@@ -387,7 +387,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.1.1",
@@ -404,7 +404,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "The select, the menu and both dialogs were opened with Enter, and Escape closed one layer at a time. Driven in Chromium, and check:gallery runs its keyboard walk in three engines. A pointer that rests on the open list does not undo an arrow key (pointer-highlight.interaction.test.ts, three engines).",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.1.4",
@@ -421,7 +421,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.2.1",
@@ -438,7 +438,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.2.2",
@@ -455,7 +455,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.3.1",
@@ -472,7 +472,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.4.3",
@@ -489,7 +489,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Move task…\", \"Document\"). Opening moves the focus inside and closing returns it to the control.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.4.4",
@@ -506,7 +506,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.4.6",
@@ -523,7 +523,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Move task…\", \"Document\".",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.4.7",
@@ -540,7 +540,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The highlighted row has an outline: see 1.4.11.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.4.11",
@@ -557,7 +557,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.5.1",
@@ -574,7 +574,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.5.2",
@@ -591,7 +591,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state. In an open list a press highlights the row, and choosing it takes the release.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.5.3",
@@ -608,7 +608,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "2.5.7",
@@ -625,7 +625,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.2.1",
@@ -642,7 +642,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.2.2",
@@ -659,7 +659,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.2.4",
@@ -676,7 +676,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Both dialogs close with a button named \"Close dialog\".",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.3.1",
@@ -693,7 +693,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.3.2",
@@ -710,7 +710,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Every field has a label.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.3.3",
@@ -727,7 +727,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "3.3.8",
@@ -744,7 +744,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "4.1.2",
@@ -761,7 +761,7 @@
       "date": "2026-12-24",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A select and a menu inside a named dialog, each with its own role and name.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     },
     {
       "check": "4.1.3",
@@ -778,7 +778,7 @@
       "date": "2026-12-24",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-40da8f027672c3bdd73bc7e3754b57ea32bb355e781f099398d4d0b7132b77c7"
+      "sourceHash": "sha256-098472f19b39a6fd8caaf1ef25644a7d967322e38fb7ba41454b3c06ef18c6a4"
     }
   ]
 }

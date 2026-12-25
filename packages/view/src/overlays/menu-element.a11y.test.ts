@@ -1,6 +1,6 @@
 // a11y coverage for MenuElement, with plain DOM assertions: menu-button ARIA, the roving-tabindex
 // keyboard model (open/highlight/activate/dismiss), outside-click and activate close.
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MenuElement } from './menu-element.js';
 
 beforeAll(() => {
@@ -314,7 +314,7 @@ describe('MenuElement submenus', () => {
     expect($('Social').parentElement!.getAttribute('role')).toBe('none');
   });
 
-  it('arrows stay within a level, open a submenu and step back out one level at a time', () => {
+  it('arrows stay within a level, open a submenu and step back out one level at a time', async () => {
     const { $, openShare, trigger } = mountTree();
     trigger.click();
     for (const label of ['Share', 'Export', 'Delete', 'Delete']) {
@@ -324,10 +324,10 @@ describe('MenuElement submenus', () => {
     key('Escape');
 
     openShare();
-    expect(document.activeElement).toBe($('Email'));
+    await expect.poll(() => document.activeElement).toBe($('Email'));
     key('ArrowDown');
     key('ArrowRight');
-    expect(document.activeElement).toBe($('Mastodon'));
+    await expect.poll(() => document.activeElement).toBe($('Mastodon'));
     key('ArrowLeft');
     expect(document.activeElement).toBe($('Social'));
     expect($('Social').getAttribute('aria-expanded')).toBe('false');
@@ -348,14 +348,14 @@ describe('MenuElement submenus', () => {
     expect(document.activeElement).toBe($('Rename'));
   });
 
-  it.each(['Enter', ' ', 'click'])('%j on an owner opens its submenu', (how) => {
+  it.each(['Enter', ' ', 'click'])('%j on an owner opens its submenu', async (how) => {
     const { $, sub, trigger } = mountTree();
     trigger.click();
     key('ArrowDown');
     if (how === 'click') $('Share').click();
     else key(how);
     expect(sub('Share').hidden).toBe(false);
-    expect(document.activeElement).toBe($('Email'));
+    await expect.poll(() => document.activeElement).toBe($('Email'));
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -420,7 +420,7 @@ describe('MenuElement submenus', () => {
     expect(sub('Share').hidden).toBe(true);
   });
 
-  it('wires a submenu rendered after connect when the menu opens', () => {
+  it('wires a submenu rendered after connect when the menu opens', async () => {
     const { $, root, trigger } = mountTree();
     root.insertAdjacentHTML(
       'afterbegin',
@@ -430,10 +430,60 @@ describe('MenuElement submenus', () => {
     expect($('Move').getAttribute('aria-haspopup')).toBe('menu');
     expect(($('Move').nextElementSibling as HTMLElement).hidden).toBe(true);
     key('ArrowRight');
-    expect(document.activeElement).toBe($('Archive'));
+    await expect.poll(() => document.activeElement).toBe($('Archive'));
   });
 
-  it('swaps only the inline arrows under rtl, read on each key', () => {
+  // VoiceOver with Safari says the owner again when its popup appears, over an item that has the focus by
+  // then (#465).
+  describe('the focus of an opened submenu', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    it('stays on the owner for 200 ms, with the item highlighted at once', () => {
+      const { $, openShare } = mountTree();
+      openShare();
+      expect(document.activeElement).toBe($('Share'));
+      expect($('Email').hasAttribute('data-highlighted')).toBe(true);
+      expect($('Email').getAttribute('tabindex')).toBe('0');
+      vi.advanceTimersByTime(199);
+      expect(document.activeElement).toBe($('Share'));
+      vi.advanceTimersByTime(1);
+      expect(document.activeElement).toBe($('Email'));
+    });
+
+    it('does not lose a key pressed before it arrives', () => {
+      const { $, openShare } = mountTree();
+      const chosen = vi.fn();
+      $('Mastodon').addEventListener('click', chosen);
+      openShare();
+      key('ArrowDown');
+      expect(document.activeElement).toBe($('Social'));
+      key('ArrowRight');
+      key('Enter');
+      expect(chosen).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not arrive after the submenu closed, the pointer moved or the page took it', () => {
+      const { $, openShare, trigger } = mountTree();
+      openShare();
+      key('Escape');
+      vi.runAllTimers();
+      expect(document.activeElement).toBe($('Share'));
+
+      key('ArrowRight');
+      $('Rename').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 1 }));
+      vi.runAllTimers();
+      expect(document.activeElement).toBe($('Rename'));
+
+      key('ArrowDown');
+      key('ArrowRight');
+      trigger.focus();
+      vi.runAllTimers();
+      expect(document.activeElement).toBe(trigger);
+    });
+  });
+
+  it('swaps only the inline arrows under rtl, read on each key', async () => {
     const { $, sub, trigger } = mountTree();
     trigger.click();
     key('ArrowDown');
@@ -441,7 +491,7 @@ describe('MenuElement submenus', () => {
     key('ArrowRight');
     expect(sub('Share').hidden).toBe(true);
     key('ArrowLeft');
-    expect(document.activeElement).toBe($('Email'));
+    await expect.poll(() => document.activeElement).toBe($('Email'));
     key('ArrowDown');
     expect(document.activeElement).toBe($('Social'));
     key('ArrowRight');

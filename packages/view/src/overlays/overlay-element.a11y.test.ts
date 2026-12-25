@@ -311,6 +311,30 @@ describe('OverlayElement a11y', () => {
     });
   });
 
+  // Chrome reports the row as selected when the dialog shows it, and NVDA drops the dialog's name for a
+  // selection in what the focused field controls (#468).
+  it('a field that controls a selected row takes the focus after the open dialog was laid out', async () => {
+    const content = document.createElement('div');
+    content.innerHTML = `<input role="combobox" aria-label="Commands" aria-controls="rows" />
+      <div role="grid" id="rows"><div role="row"><span role="gridcell" aria-selected="false">New</span></div></div>`;
+    const field = content.querySelector('input')!;
+    const { element } = mount({ content });
+    expect(document.activeElement).toBe(field);
+    element.dispose();
+
+    const list = content.querySelector<HTMLElement>('[role="grid"]')!;
+    list.querySelector('[role="gridcell"]')!.setAttribute('aria-selected', 'true');
+    list.hidden = true;
+    const { element: closedList } = mount({ content });
+    expect(document.activeElement).toBe(field);
+    closedList.dispose();
+
+    list.hidden = false;
+    mount({ content });
+    expect(document.activeElement).toBe(document.body);
+    await expect.poll(() => document.activeElement).toBe(field);
+  });
+
   it('restores focus to the previously-focused element after close', () => {
     const trigger = document.createElement('button');
     document.body.append(trigger);

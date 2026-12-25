@@ -1609,8 +1609,10 @@ When one of these opens, focus goes to the first of these that can take it:
 4. The close button.
 
 A text field that already holds a value gets the focus two frames after the dialog opened, so that
-VoiceOver reads the dialog first; every other target gets it at once. In Safari the caret is then at the
-start of the value. To choose the caret or a selection, set it before you open the dialog.
+VoiceOver reads the dialog first; other targets get it at once. In Safari the caret is then at the
+start of the value. To choose the caret or a selection, set it before you open the dialog. The field of
+a command palette (`sb-command`), or any field whose `aria-controls` names a list that shows a selected row,
+also gets the focus two frames later, so that NVDA reads the dialog first.
 
 When it closes, or `destroy()` removes it, focus returns to the element that had it before the
 dialog opened. If that element has left the document (a "Delete" confirmation opened from the row it

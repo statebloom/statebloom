@@ -534,6 +534,10 @@ the side the submenu opens on swap. Moving the pointer moves the highlight and n
 pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.
 
+An item of a submenu, or of a menu in the menubar, is highlighted as soon as it opens and gets the focus
+200 ms later (400 ms when another menu of the menubar was open), so that VoiceOver reads it in full. A key pressed before that acts on the highlighted item.
+A test that reads `document.activeElement` has to wait for it.
+
 Do not put an `<sb-menu>` inside a popup of another menu, including a submenu popup: that is not
 supported. Use a submenu. Development builds warn about it (SB404).
 
