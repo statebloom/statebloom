@@ -66,6 +66,53 @@ const CELL_SELECTED = unsaidBy(
   [say.selected, say.selectedOption],
   'VoiceOver does not say that a day is selected, and does not for a plain ARIA grid cell either.'
 );
+// TEMPORARY (#467, #470).
+const PROBE = { comparison: true, fresh: true, only: 'voiceover' };
+const FIELD = `
+  const field = (label) => window.__sr.find('input|' + label);
+  const rename = (input, text) => { input.labels[0].textContent = text; };
+  const clone = (input) => {
+    const host = input.closest('sb-input, sb-combobox');
+    const copy = document.createElement('div');
+    copy.innerHTML = host.innerHTML;
+    const { value } = input;
+    host.replaceWith(copy);
+    copy.querySelector('input').value = value;
+  };
+  const only = (input) => {
+    for (const other of document.querySelectorAll('input')) { const host = other.closest('sb-input, sb-combobox'); if (host !== input.closest('sb-input, sb-combobox')) host?.remove(); }
+  };
+`;
+const CITY = {
+  'as it is': '',
+  'plain copy': `clone(field('City'));`,
+  'no autocomplete': `field('City').removeAttribute('autocomplete');`,
+  'no aria-autocomplete': `field('City').removeAttribute('aria-autocomplete');`,
+  'no placeholder': `field('City').removeAttribute('placeholder');`,
+  'other label': `rename(field('City'), 'Probe City place');`,
+  'no other field': `only(field('City'));`,
+  'no region': `for (const el of document.querySelectorAll('main section')) { el.removeAttribute('aria-labelledby'); el.removeAttribute('aria-label'); }`,
+};
+const DISPLAY_NAME = {
+  'as it is': '',
+  'plain copy': `clone(field('Display name'));`,
+  'other label': `rename(field('Display name'), 'Probe label');`,
+  'other name': `field('Display name').name = 'probe';`,
+  'other label and name': `const f = field('Display name'); f.name = 'probe'; rename(f, 'Probe label');`,
+  'autocomplete off': `field('Display name').autocomplete = 'off';`,
+  'no maxlength': `field('Display name').removeAttribute('maxlength');`,
+  'no hint': `field('Display name').removeAttribute('aria-describedby');`,
+  'from a button': `const b = document.createElement('button'); b.textContent = 'Probe start'; field('Display name').closest('sb-input').before(b);`,
+  'plain field before it': `const w = field('Website'); w.removeAttribute('autocomplete'); w.type = 'text'; w.name = 'probe';`,
+};
+const PASSWORD = {
+  'as it is': '',
+  'plain copy': `clone(field('Password'));`,
+  'no autocomplete': `field('Password').removeAttribute('autocomplete');`,
+  'current-password': `field('Password').autocomplete = 'current-password';`,
+  'plain field before it': `const w = field('Country'); w.removeAttribute('autocomplete'); w.name = 'probe';`,
+};
+
 const MENUBAR_NAME = {
   ...unsaidBy(
     'nvda',
@@ -734,67 +781,32 @@ export const SCENARIOS = {
       ],
     }),
   ],
-  // TEMPORARY (#466, #467, #470): counts and one changed condition per step.
+  // TEMPORARY (#467, #470): the gallery's own fields with one condition changed per step.
   'label-speech': [
-    ...['nothing', 'text', 'attribute', 'expanded', 'disabled'].map((name) =>
-      overlay(
-        `466 plain, after the focus: ${name}`,
-        [focus(`button|Open ${name}`), press('Enter')],
-        { comparison: true, fresh: true, page: '/fixture.html?case=label-speech' }
-      )
-    ),
-    overlay('466 gallery', [focus('button|Move task'), press('Enter')], {
-      comparison: true,
-      fresh: true,
-      page: '/index.html?theme=light&section=nested-layers',
-    }),
-    ...[
-      'empty',
-      'scripted',
-      'authored',
-      'hinted',
-      'mail',
-      'preselected',
-      'reselected',
-      'secret',
-      'new-secret',
-      'old-secret',
-    ].map((name) =>
-      operation(
-        `467 plain ${name}`,
-        [focus(`button|Before ${name}`), press(process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')],
-        {
-          comparison: true,
-          page: '/fixture.html?case=label-speech',
-        }
-      )
-    ),
-    ...[
-      ['Full name', 'Email'],
-      ['Website', 'Display name'],
-      ['Country', 'Password'],
-    ].map(([before, name]) =>
-      operation(
-        `467 gallery ${name}`,
-        [focus(`input|${before}`), press(process.platform === 'darwin' ? 'Alt+Tab' : 'Tab')],
-        {
-          comparison: true,
-          page: '/index.html?theme=light&section=input',
-        }
-      )
-    ),
-    ...[1, 2].flatMap((n) => [
-      operation(`470 gallery ${n}`, [focus('input|City')], {
-        comparison: true,
-        fresh: true,
+    ...Object.entries(CITY).map(([name, code]) =>
+      operation(`470 City: ${name}`, [['run', `${FIELD}${code}`], focus('input|City')], {
+        ...PROBE,
         page: '/index.html?theme=light&section=combobox',
-      }),
-      operation(`470 plain ${n}`, [focus('input|Reference city')], {
-        comparison: true,
-        fresh: true,
-        page: '/fixture.html?case=reference-interruptions',
-      }),
-    ]),
+      })
+    ),
+    ...Object.entries(DISPLAY_NAME).map(([name, code]) =>
+      operation(
+        `467 Display name: ${name}`,
+        [
+          ['run', `${FIELD}${code}`],
+          focus(name.includes('button') ? 'button|Probe start' : 'input|Website'),
+          press('Alt+Tab'),
+        ],
+        { ...PROBE, page: '/index.html?theme=light&section=input' }
+      )
+    ),
+    ...Object.entries(PASSWORD).map(([name, code]) =>
+      operation(
+        `467 Password: ${name}`,
+        [['run', `${FIELD}${code}`], focus('input|Country'), press('Alt+Tab')],
+        { ...PROBE, page: '/index.html?theme=light&section=input' }
+      )
+    ),
   ],
   menu: [
     operation('the button says it opens a menu', [focus('button|Document actions')], {
