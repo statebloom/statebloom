@@ -32,11 +32,16 @@ What counts as a change is any difference in the normalised text of the section'
 - the gallery section itself and the gallery helpers it imports;
 - the modules of `@statebloom/ui` and `@statebloom/view` that define what it imports and what its docs
   page documents, followed through their own imports. This includes class strings, so a restyled
-  component is a changed one.
+  component is a changed one;
+- of the runtime those modules stand on (`defineView`, `render`, the signals), the modules whose code
+  handles roles, ARIA states or focus, when the section's imports reach them. `aria-defaults.ts` counts
+  for the select and not for the badge.
 
 Comments, formatting and test files do not count. Neither do the stylesheets and tokens, whose effects
-`check:gallery` measures again on every pull request, nor the runtime every section stands on
-(`defineView`, `html`, `render` and the signals), which has its own tests in three engines.
+`check:gallery` measures again on every pull request, nor the rest of the runtime, which has its own
+tests in three engines. Every section stands on the signals and `render`, and their source does not say
+whether a component can notice a change: counting them would make every record stale each time. When such
+a change alters what the page renders, or when, repeat the affected sections by hand.
 
 A stale entry does not fail a pull request, since nobody can be asked for a screen reader pass on every
 change. What it does:
