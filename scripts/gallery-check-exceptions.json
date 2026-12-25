@@ -27,13 +27,6 @@
     "reason": "The line keeps the colour of the light theme on a dark system palette: 2.78:1 against black. Chromium only, since Firefox emulates no dark palette."
   },
   {
-    "check": "forced-colors-state",
-    "section": "input-otp",
-    "target": "input#sb-input-otp",
-    "issue": 486,
-    "reason": "A disabled code differs from an enabled one only by a muted text colour, which forced colors replace."
-  },
-  {
     "check": "reduced-motion",
     "section": "switch",
     "target": "[role=switch]",

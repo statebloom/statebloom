@@ -149,7 +149,9 @@ function isActiveBox(index: number, { end, start }: OtpSelection, length: number
 // platform's "this is the active thing" system color rather than disappearing with the rest of the
 // author palette. "Invalid" matches `input.ts`/`textarea.ts`:
 // `border-2 border-destructive forced-colors:border-dashed`; border-style is never color-adjusted,
-// so it survives forced colors even though `border-destructive` itself does not.
+// so it survives forced colors even though `border-destructive` itself does not. "Disabled" is only a
+// muted text colour in normal colours, so forced colors add `GrayText` and a dotted border; an invalid
+// disabled box stays dashed.
 function otpBoxClass(options: {
   active: boolean;
   disabled: boolean;
@@ -160,14 +162,15 @@ function otpBoxClass(options: {
   return cn(
     'flex min-h-12 min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
     disabled
-      ? 'border-border-control bg-surface text-text-muted'
+      ? 'border-border-control bg-surface text-text-muted forced-colors:[border-color:GrayText] forced-colors:[color:GrayText]'
       : filled
         ? 'border-border-strong bg-surface-muted text-app-fg'
         : 'border-border-control bg-surface text-app-fg',
     active &&
       !disabled &&
       'group-focus-within:outline group-focus-within:outline-focus group-focus-within:outline-offset-1 group-focus-within:outline-focus-ring forced-colors:group-focus-within:[outline-color:Highlight]',
-    invalid && 'border-2 border-destructive forced-colors:border-dashed'
+    invalid && 'border-2 border-destructive forced-colors:border-dashed',
+    disabled && !invalid && 'forced-colors:border-dotted'
   );
 }
 

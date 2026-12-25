@@ -2322,6 +2322,9 @@
     .forced-colors\:\[border-color\:ButtonText\] {
       border-color: ButtonText;
     }
+    .forced-colors\:\[border-color\:GrayText\] {
+      border-color: GrayText;
+    }
     .forced-colors\:border-t-\[Canvas\] {
       border-top-color: Canvas;
     }
@@ -2355,6 +2358,9 @@
     .forced-colors\:font-bold {
       --tw-font-weight: var(--font-weight-bold);
       font-weight: var(--font-weight-bold);
+    }
+    .forced-colors\:\[color\:GrayText\] {
+      color: GrayText;
     }
     .forced-colors\:text-\[GrayText\] {
       color: GrayText;
