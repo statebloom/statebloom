@@ -109,7 +109,9 @@ words that must not be said fail the step however short they were. A transcript 
 
 **VoiceOver.** "Last phrase", which the harness reads, changes when VoiceOver queues a phrase. The system
 log says when the speech synthesizer began each utterance, ended it or was stopped, but hides the text.
-`scripts/screen-reader/speech.mjs` matches the two by order and length. Measured with pairs of messages
+`scripts/screen-reader/speech.mjs` matches the two by order and length. When an action gives several
+phrases, the harness lets VoiceOver finish, because an utterance the harness itself stops could be either.
+Measured with 72 pairs of messages
 and focus moves 0 to 1000 ms apart, in
 [run 51654930438](https://github.com/statebloom/statebloom/actions/runs/51654930438) (macOS 26.7.3):
 
