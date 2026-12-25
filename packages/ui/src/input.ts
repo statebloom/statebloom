@@ -435,6 +435,25 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     super.connectedCallback();
   }
 
+  /** The `type` whose inner parts {@link requestRender} had WebKit build; another type starts over. */
+  #partsBuiltFor: string | undefined = undefined;
+
+  /**
+   * After the render, has WebKit build the wrapper around the text of a filled field before its first
+   * focus. Safari otherwise builds it when it adds its AutoFill button to the focused field, and then
+   * selects the text again without saying that this came with the focus: VoiceOver says "Maya selected"
+   * over the label (#467). A `list` that names nothing builds the wrapper, which stays. Not while the
+   * field has the focus, where it would select again too.
+   */
+  protected override requestRender(): void {
+    super.requestRender();
+    const input = this.querySelector('input');
+    if (!input?.value || input.type === this.#partsBuiltFor || input.matches(':focus')) return;
+    this.#partsBuiltFor = input.type;
+    input.setAttribute('list', 'none');
+    input.removeAttribute('list');
+  }
+
   /**
    * Make the inherited `HTMLElement.focus()` actually do something.
    *

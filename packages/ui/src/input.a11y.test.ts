@@ -1,6 +1,7 @@
 import './test-setup.js';
 import { html } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { server } from 'vitest/browser';
 import { InputElement, type InputConfiguration } from './input.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
@@ -350,6 +351,41 @@ describe('InputElement a11y', () => {
 // `type` and the addon's label on the same element while the typed value stays put. The
 // state-shaped counterpart (checkbox/switch, which do rebuild on a pushed `checked`) lives in
 // checkbox.a11y.test.ts / switch.a11y.test.ts.
+// VoiceOver with Safari says "Maya selected" over the label when WebKit builds the wrapper around the
+// text of a field that has the focus (#467). Hiding the wrapper shows whether it is there already.
+describe.skipIf(server.browser !== 'webkit')('InputElement — the wrapper WebKit builds', () => {
+  const height = (input: HTMLInputElement): number => {
+    const style = document.createElement('style');
+    style.textContent = `input { height: auto !important; }
+      input::-webkit-textfield-decoration-container { display: none !important; }`;
+    document.body.append(style);
+    const { height: hidden } = input.getBoundingClientRect();
+    style.remove();
+    return hidden;
+  };
+
+  it('is there before the first focus of a filled field, and the caret stays at the end', () => {
+    const empty = inputOf(mount());
+    const filled = inputOf(mount({ value: 'Maya' }));
+    expect(height(filled)).toBeLessThan(height(empty));
+    expect(filled.hasAttribute('list')).toBe(false);
+    filled.focus();
+    expect([filled.selectionStart, filled.selectionEnd]).toEqual([4, 4]);
+  });
+
+  it('is built for a value and a type that come later, and not under the caret', () => {
+    const el = mount();
+    const input = inputOf(el);
+    const empty = height(input);
+    input.focus();
+    el.configuration = { controlled: true, label: 'Full name', value: 'Maya' };
+    expect(height(input)).toBe(empty);
+    input.blur();
+    el.configuration = { controlled: true, label: 'Full name', type: 'email', value: 'm@example' };
+    expect(height(input)).toBeLessThan(empty);
+  });
+});
+
 describe('InputElement — caller-pushed config preserves the typed draft', () => {
   it('reassigning .configuration with only `type` flipped keeps the live-typed value', () => {
     const el = mount({ type: 'password', value: '' });
