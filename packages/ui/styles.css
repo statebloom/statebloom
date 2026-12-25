@@ -2337,6 +2337,9 @@
     .forced-colors\:bg-\[Highlight\] {
       background-color: Highlight;
     }
+    .forced-colors\:\[stroke\:CanvasText\] {
+      stroke: CanvasText;
+    }
     .forced-colors\:px-\[calc\(var\(--spacing\)\*3-1px\)\] {
       padding-inline: calc(var(--spacing) * 3 - 1px);
     }

@@ -20,13 +20,6 @@
     "reason": "Breadcrumb links are text-sized (20px line height) and separated by the separator glyphs; the spacing exception is verified per link."
   },
   {
-    "check": "forced-colors-shape",
-    "section": "sparkline",
-    "target": "img \"",
-    "issue": 487,
-    "reason": "The line keeps the colour of the light theme on a dark system palette: 2.78:1 against black. Chromium only, since Firefox emulates no dark palette."
-  },
-  {
     "check": "reduced-motion",
     "section": "switch",
     "target": "[role=switch]",
