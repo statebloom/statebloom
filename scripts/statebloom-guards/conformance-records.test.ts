@@ -8,7 +8,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { GALLERY_CHECK } from '../conformance/criteria.mjs';
 import { readEvidence, releaseFindings } from '../conformance/evidence.mjs';
 import { normaliseSource } from '../conformance/normalise-source.mjs';
-import { sourceHash } from '../conformance/source-files.mjs';
+import { createSourceIndex, sourceHash } from '../conformance/source-files.mjs';
 import {
   type Entry,
   record,
@@ -280,6 +280,79 @@ describe('sourceHash', () => {
     write(root, 'packages/ui/src/other.ts', 'export const other = 2;\n');
     write(root, 'packages/view/src/signals.ts', 'export const signal = 2;\n');
     expect(sourceHash(root, 'badge')).toBe(before);
+  });
+
+  // The runtime of #480: `defineView` stands on the signals and on `aria-defaults.ts`. A picker
+  // imports `aria-defaults.ts` itself, a panel reaches it through `defineView`, and a badge not at all.
+  const withRuntime = () => {
+    const root = repository();
+    const view = 'packages/view/src';
+    write(
+      root,
+      `${view}/view.ts`,
+      "export { signal } from './signals.js';\nexport { defineView } from './define-view.js';\n"
+    );
+    write(
+      root,
+      `${view}/define-view.ts`,
+      "import { AriaDefaults } from './aria-defaults.js';\nimport { signal } from './signals.js';\nexport const defineView = () => [AriaDefaults, signal];\n"
+    );
+    write(
+      root,
+      `${view}/signals.ts`,
+      "import { HELP } from './help.js';\nexport const signal = HELP;\n"
+    );
+    write(root, `${view}/help.ts`, "export const HELP = 'Set aria-label or a role.';\n");
+    write(root, `${view}/aria-defaults.ts`, ariaDefaults('internals.role = value;'));
+    write(
+      root,
+      `${view}/picker.ts`,
+      "import { AriaDefaults } from './aria-defaults.js';\nimport { signal } from './signals.js';\nexport const picker = [AriaDefaults, signal];\n"
+    );
+    const section = (id: string, code: string) =>
+      write(root, `examples/gallery/src/sections/${id}.ts`, code);
+    section(
+      'badge',
+      "import { badge } from '@statebloom/ui/badge';\nimport { signal } from '@statebloom/view/view';\nexport const section = [badge, signal];\n"
+    );
+    section(
+      'picker',
+      "import { picker } from '@statebloom/view/picker';\nexport const section = picker;\n"
+    );
+    section(
+      'panel',
+      "import { defineView } from '@statebloom/view/view';\nexport const section = defineView();\n"
+    );
+    return root;
+  };
+  const ariaDefaults = (body: string) =>
+    `export class AriaDefaults {\n  set(internals, value) {\n    ${body}\n  }\n}\n`;
+
+  /** The sections whose evidence is stale once `file` of the runtime holds `text`. */
+  const staleAfter = (file: string, text: string) => {
+    const root = withRuntime();
+    const ids = ['badge', 'panel', 'picker'];
+    const before = ids.map((id) => sourceHash(root, id));
+    write(root, `packages/view/src/${file}`, text);
+    return ids.filter((id, index) => sourceHash(root, id) !== before[index]);
+  };
+
+  it('covers the runtime that sets roles and states, for the sections that use it', () => {
+    const changed = ariaDefaults('if (internals.role !== value) internals.role = value;');
+    expect(staleAfter('aria-defaults.ts', changed)).toEqual(['panel', 'picker']);
+  });
+
+  it('leaves out the runtime that sets none, and one that only names them in a message', () => {
+    expect(staleAfter('signals.ts', 'export const signal = 2;\n')).toEqual([]);
+    expect(staleAfter('help.ts', "export const HELP = 'Set aria-labelledby.';\n")).toEqual([]);
+  });
+
+  it('counts aria-defaults.ts for the select of this repository and not for its badge', () => {
+    const index = createSourceIndex(join(dirname(GUARD), '../..'));
+    const file = 'packages/view/src/aria-defaults.ts';
+    expect(index.filesOf('select')).toContain(file);
+    expect(index.filesOf('badge')).not.toContain(file);
+    expect(index.filesOf('select')).not.toContain('packages/view/src/signals.ts');
   });
 });
 

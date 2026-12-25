@@ -10,10 +10,13 @@
 // the toaster that `@statebloom/view/overlays` also exports. A barrel itself is not a file of the
 // section. Type-only imports and test files are left out.
 //
-// The runtime is left out too: `defineView`, `html`, `render`, the signals and whatever they import.
-// Every section stands on it, so one runtime change would make every record stale at once and the
-// signal would mean nothing. Its own tests and `check:gallery` cover it. So are the stylesheets, whose
-// effects (contrast, focus rings, reflow) `check:gallery` measures again on every pull request.
+// Of the runtime (`defineView`, `render`, the signals and whatever they import) only the modules whose
+// code handles roles, ARIA states or focus count (`SEMANTIC`), and only for the sections whose imports
+// reach them: `aria-defaults.ts` is a file of the select's section and not of the badge's. The rest is
+// left out. Every section stands on the signals and `render`, so a change there would make every record
+// stale at once, and nothing in the source says whether a component can notice it. Their own tests and
+// `check:gallery` cover them. The stylesheets are left out too: `check:gallery` measures their effects
+// (contrast, focus rings, reflow) again on every pull request.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -22,6 +25,24 @@ import { normaliseSource } from './normalise-source.mjs';
 
 const RUNTIME_ENTRY = 'packages/view/src/view.ts';
 const RUNTIME_NAMES = ['computed', 'defineElement', 'defineView', 'effect', 'render', 'signal'];
+
+/**
+ * Code that sets or reads what assistive technology is told: a role, an ARIA attribute or its
+ * reflected property, the focus, or the `ElementInternals` that hold an element's own semantics. It
+ * matches an attribute as code writes it (`'role'`, `role="menu"`), so the text of a diagnostic that
+ * names one does not count.
+ */
+const SEMANTIC = new RegExp(
+  [
+    /(['"`])(?:role|aria-[a-z]+|tabindex|inert|focus(?:in|out)?|blur)\1/,
+    /\b(?:role|tabindex|aria-[a-z]+)=/,
+    /\brole:/,
+    /\.(?:role|inert|focus|blur)\b/,
+    /\b(?:aria[A-Z]|(?:tabIndex|activeElement|attachInternals|ElementInternals)\b)/,
+  ]
+    .map(({ source }) => source)
+    .join('|')
+);
 
 const IMPORTS = /(?:^|;|\})\s*(import|export)\s+(type\s+)?(?:([^'";]*?)\s+from\s+)?'([^']+)'/gms;
 
@@ -84,7 +105,7 @@ export function createSourceIndex(root) {
         // `import './x.js'` and `import * as x` take the module whole; `export *` passes names on.
         (keyword === 'export' ? reexports : imports).push({ names, target });
       }
-      modules.set(file, { imports, reexports, text });
+      modules.set(file, { imports, reexports, semantic: SEMANTIC.test(code), text });
     }
     return modules.get(file);
   };
@@ -111,12 +132,12 @@ export function createSourceIndex(root) {
     return reexports.length === 0 ? [file] : [];
   };
 
-  const follow = (start, stop = new Set()) => {
+  const follow = (start) => {
     const seen = new Set();
     const queue = [...start];
     while (queue.length > 0) {
       const file = queue.pop();
-      if (seen.has(file) || stop.has(file)) continue;
+      if (seen.has(file)) continue;
       seen.add(file);
       for (const { names, target } of [...load(file).imports, ...load(file).reexports]) {
         if (names === null) queue.push(target);
@@ -138,7 +159,9 @@ export function createSourceIndex(root) {
           return entry === null ? [] : names.flatMap((name) => definers(entry, name));
         }
       );
-      return [...follow([section, ...documented], runtime)].toSorted();
+      return [...follow([section, ...documented])]
+        .filter((file) => !runtime.has(file) || load(file).semantic)
+        .toSorted();
     },
   };
 }
