@@ -559,11 +559,12 @@ export class ComboboxElement extends HTMLElementBase {
    * `sb-input` does (#467). For a field that Safari can fill by itself, such as a city, it otherwise
    * builds it for its AutoFill button once the field has the focus, and selects the text again:
    * VoiceOver says "Berlin selected" over the label. A `list` that names nothing builds the wrapper,
-   * which stays. Not while the field has the focus, where it would select again too.
+   * which stays. Not while the field has the focus, where it would select again too, and not over a
+   * `list` the app set on the field.
    */
   #buildWrapper(): void {
     const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
-    if (!input?.value || input.matches(':focus')) return;
+    if (!input?.value || input.matches(':focus') || input.hasAttribute('list')) return;
     this.#wrapperBuilt = true;
     input.setAttribute('list', 'none');
     input.removeAttribute('list');
