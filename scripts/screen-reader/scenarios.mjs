@@ -779,6 +779,79 @@ export const SCENARIOS = {
       [focus('button|Reference owner'), press('ArrowRight')],
       { comparison: true, page: '/fixture.html?case=reference-interruptions' }
     ),
+    // Temporary (#465, #468).
+    ...[
+      'shipped',
+      'never',
+      'after:0',
+      'after:r2',
+      'after:50',
+      'after:100',
+      'after:250',
+      'both:100',
+      'both:250',
+      'focus:r2',
+      'focus:50',
+      'focus:100',
+      'focus:200',
+    ].flatMap((v) => {
+      const page = `/fixture.html?case=menu-timing&v=${v}`;
+      const options = { comparison: true, fresh: true, only: 'voiceover', page };
+      return [
+        overlay(
+          `menu ${v}`,
+          [
+            focus('button|Document actions'),
+            press('Enter'),
+            press('ArrowDown'),
+            press('ArrowRight'),
+            press('ArrowLeft'),
+          ],
+          options
+        ),
+        overlay(
+          `menubar ${v}`,
+          [
+            focus('[data-menubar-item]|Edit'),
+            press('ArrowDown'),
+            press('ArrowLeft'),
+            press('ArrowDown'),
+            press('ArrowRight'),
+          ],
+          options
+        ),
+      ];
+    }),
+    ...[
+      'shipped',
+      'selected-on-nav',
+      'selected-late:250',
+      'selected-late:500',
+      'controls-on-nav',
+      'controls-late:r2',
+      'controls-late:100',
+      'controls-late:250',
+      'controls-late:500',
+      'focus:r2',
+      'focus:100',
+      'focus:200',
+    ].map((v) =>
+      overlay(
+        `palette ${v}`,
+        [
+          focus('button|Open command palette'),
+          press('Enter', { wait: 2500 }),
+          press('ArrowDown'),
+          press('ArrowUp'),
+        ],
+        {
+          comparison: true,
+          fresh: true,
+          only: 'nvda',
+          page: `/fixture.html?case=palette-timing&v=${v}`,
+        }
+      )
+    ),
   ],
   menubar: [
     operation('focus reads the menubar and its item', [focus('[data-menubar-item]|File')], {

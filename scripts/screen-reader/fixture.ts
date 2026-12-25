@@ -4,11 +4,26 @@ import '@statebloom/ui/styles.css';
 import { button } from '@statebloom/ui/button';
 import { dialog } from '@statebloom/ui/dialog';
 import { emptyState } from '@statebloom/ui/emptyState';
-import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
+import {
+  contextMenuTriggerClass,
+  menubarClass,
+  menubarTriggerClass,
+  menuContentClass,
+  menuItemClass,
+  menuTriggerClass,
+} from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
 import { defineToggleGroup } from '@statebloom/view';
-import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
+import {
+  defineCommand,
+  defineContextMenu,
+  defineMenu,
+  defineMenubar,
+  defineToaster,
+  toast,
+  type CommandConfiguration,
+} from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
 import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
 
@@ -499,6 +514,150 @@ CASES['reference-interruptions'] = () => {
     get('ref-days').querySelectorAll('button')[1]!.focus();
   });
   return html`${host}`;
+};
+
+// Temporary (#465, #468): the package's own menus and palette, with the time of one change moved from
+// outside. `v` is `<what>:<ms>`; `r2` waits two frames.
+const [what, wait = '0'] = (new URLSearchParams(location.search).get('v') ?? 'shipped').split(':');
+const later = (run: () => void): (() => void) => {
+  if (wait === 'r2') {
+    let id = requestAnimationFrame(() => {
+      id = requestAnimationFrame(run);
+    });
+    return () => cancelAnimationFrame(id);
+  }
+  if (wait === '0') {
+    let live = true;
+    queueMicrotask(() => live && run());
+    return () => {
+      live = false;
+    };
+  }
+  const id = setTimeout(run, Number(wait));
+  return () => clearTimeout(id);
+};
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const { setAttribute } = Element.prototype;
+// eslint-disable-next-line @typescript-eslint/unbound-method
+const { focus: focusNow } = HTMLElement.prototype;
+
+CASES['menu-timing'] = () => {
+  const pending = new WeakMap<Element, () => void>();
+  const set = (item: Element, value: string): void => {
+    pending.get(item)?.();
+    pending.delete(item);
+    setAttribute.call(item, 'aria-expanded', value);
+  };
+  Element.prototype.setAttribute = function (key, value) {
+    if (key !== 'aria-expanded' || !this.matches('[data-menu-item], [data-menubar-item]')) {
+      setAttribute.call(this, key, value);
+      return;
+    }
+    if (value === this.getAttribute(key)) {
+      set(this, value);
+    } else if ((what === 'after' && value === 'true') || what === 'both') {
+      pending.get(this)?.();
+      pending.set(
+        this,
+        later(() => set(this, value))
+      );
+    } else if (what !== 'never' || value === 'false') {
+      set(this, value);
+    }
+  };
+  if (what === 'focus') {
+    HTMLElement.prototype.focus = function (options) {
+      const opened = this.closest('[data-menu-content]')?.previousElementSibling;
+      const opens = opened?.matches('[data-menu-item], [data-menubar-item]') ?? false;
+      if (opens && !this.closest('[data-menu-content]')!.contains(document.activeElement)) {
+        later(() => focusNow.call(this, options));
+      } else {
+        focusNow.call(this, options);
+      }
+    };
+  }
+  defineMenu();
+  defineMenubar();
+  const item = (label: string): TemplateResult =>
+    html`<button type="button" data-menu-item class=${menuItemClass()}>${label}</button>`;
+  return html`<sb-menu>
+      <button type="button" data-menu-trigger class=${menuTriggerClass()}>Document actions</button>
+      <div data-menu-content class=${menuContentClass()}>
+        ${item('Rename')} ${item('Export')}
+        <div data-menu-content class=${menuContentClass()}>
+          ${item('PDF')} ${item('Plain text')}
+        </div>
+        ${item('Archive')}
+      </div>
+    </sb-menu>
+    <sb-menubar aria-label="Document" class=${menubarClass()}>
+      <button type="button" data-menubar-item class=${menubarTriggerClass()}>File</button>
+      <div data-menu-content class=${menuContentClass()}>
+        ${item('New document')} ${item('Open recent')}
+        <div data-menu-content class=${menuContentClass()}>
+          ${item('Budget.csv')} ${item('Notes.txt')}
+        </div>
+      </div>
+      <button type="button" data-menubar-item class=${menubarTriggerClass()}>Edit</button>
+      <div data-menu-content class=${menuContentClass()}>${item('Undo')} ${item('Redo')}</div>
+    </sb-menubar>`;
+};
+
+CASES['palette-timing'] = () => {
+  defineCommand();
+  const field = (): Element | null => document.querySelector('dialog input[role=combobox]');
+  if (what === 'selected-late' || what === 'selected-on-nav') {
+    Element.prototype.setAttribute = function (key, value) {
+      const early =
+        key === 'aria-selected' &&
+        String(value) === 'true' &&
+        !field()?.hasAttribute('aria-activedescendant');
+      setAttribute.call(this, key, early ? 'false' : value);
+      if (early && what === 'selected-late') {
+        const wait2 = (): unknown =>
+          field() ? later(() => setAttribute.call(this, key, value)) : requestAnimationFrame(wait2);
+        requestAnimationFrame(wait2);
+      }
+    };
+  }
+  document.addEventListener('focusin', ({ target }) => {
+    if (target !== field() || !what.startsWith('controls')) return;
+    const input = target as Element;
+    const id = input.getAttribute('aria-controls');
+    if (id === null) return;
+    input.removeAttribute('aria-controls');
+    if (what === 'controls-late') later(() => setAttribute.call(input, 'aria-controls', id));
+  });
+  if (what === 'focus') {
+    let started = false;
+    HTMLElement.prototype.focus = function (options) {
+      if (!this.closest('dialog')) {
+        focusNow.call(this, options);
+        return;
+      }
+      if (started) return;
+      started = true;
+      (document.activeElement as HTMLElement | null)?.blur();
+      later(() => focusNow.call(field() as HTMLElement, options));
+    };
+  }
+  const configuration: CommandConfiguration = {
+    items: [
+      { group: 'Projects', id: 'new', label: 'New project', run: () => {}, shortcut: 'Ctrl+N' },
+      { group: 'Projects', id: 'open', label: 'Open recent', run: () => {} },
+      { group: 'Team', id: 'invite', label: 'Invite a teammate', run: () => {} },
+    ],
+    label: 'Commands',
+    placeholder: 'Type a command',
+  };
+  const open = (): void => {
+    const handle = dialog({
+      body: html`<sb-command .configuration=${configuration}></sb-command>`,
+      onClose: () => handle.destroy(),
+      title: 'Command palette',
+    });
+  };
+  return html`${button({ on: { click: open } }, 'Open command palette…')}`;
 };
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
