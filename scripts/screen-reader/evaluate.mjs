@@ -196,7 +196,10 @@ export function evaluateSection(transcript) {
     const problems = expected.flatMap((step) => {
       const attempts = steps.filter(({ title }) => title === step.title);
       const judged = attempts.map((observed) => judge(step, observed, reader));
-      const passed = judged.findIndex((found) => found.length === 0);
+      // A page that hung on any attempt is no pass, whatever another attempt heard: the component
+      // itself may be what froze it.
+      const hung = attempts.find((observed) => observed.hung);
+      const passed = hung ? -1 : judged.findIndex((found) => found.length === 0);
       if (passed > 0) second.push(step.title);
       for (const [index, found] of judged.entries()) {
         if (passed >= 0 && found.some((problem) => problem.cut)) {
@@ -207,7 +210,14 @@ export function evaluateSection(transcript) {
       const found =
         passed >= 0
           ? []
-          : (judged.at(-1) ?? [{ kind: 'undriven', text: 'this step is not in the transcript' }]);
+          : [
+              ...(judged.at(-1) ?? [
+                { kind: 'undriven', text: 'this step is not in the transcript' },
+              ]),
+            ];
+      if (hung && !found.some(({ kind }) => kind === 'undriven')) {
+        found.push({ kind: 'undriven', text: hung.error });
+      }
       return found.map((problem) => ({ ...problem, step: step.title }));
     });
     const driven = steps.filter(({ title }) => expected.some((step) => step.title === title));

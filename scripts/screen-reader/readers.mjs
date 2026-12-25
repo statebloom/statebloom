@@ -4,7 +4,7 @@
 // when two arrive together (NVDA) or in quick succession (VoiceOver), and a lost phrase would read
 // as a component that says nothing.
 import { macOSActivate, nvda, voiceOver, windowsActivate } from '@guidepup/guidepup';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -201,10 +201,18 @@ const BROWSERS = {
     return { path, title: 'Firefox' };
   },
   safari(url) {
-    execFileSync('/usr/bin/open', ['-a', 'Safari', url]);
+    // `-F`: no windows of an earlier run, which after a restart would be the page that hung.
+    execFileSync('/usr/bin/open', ['-F', '-a', 'Safari', url]);
     return { path: '/Applications/Safari.app', title: 'Safari' };
   },
 };
+
+/** Kills every process of `browser`: a page that hangs may keep it from quitting when asked. */
+function kill(browser) {
+  // Not `execFileSync`: both commands fail when no such process is left.
+  if (browser === 'safari') spawnSync('/usr/bin/pkill', ['-9', '-x', 'Safari']);
+  else spawnSync('taskkill', ['/F', '/T', '/IM', `${browser}.exe`]);
+}
 
 function browserVersion(browser, path, userAgent) {
   if (browser === 'safari') {
@@ -298,6 +306,15 @@ export async function startReader(browser, server, firstUrl) {
     log,
     next: () => reader.next(quietly),
     press: (key) => reader.press(key, quietly),
+    /** Replaces a browser that stopped answering with a new one; the screen reader keeps running. */
+    async restart() {
+      kill(browser);
+      await server.open(() => {
+        app = BROWSERS[browser](firstUrl);
+      });
+      parkPointer(id);
+      await activate();
+    },
     /** Adds to every phrase so far when it began and when it was dropped. The logs that tell lag a bit. */
     async readTimes() {
       await sleep(1500);

@@ -15,6 +15,9 @@ const TYPES = {
 };
 const POLL_MS = 15_000;
 
+/** An error that says the page stopped answering, so the browser cannot be relied on any more. */
+const hung = (message) => Object.assign(new Error(message), { hung: true });
+
 async function readJson(request) {
   const chunks = [];
   for await (const chunk of request) chunks.push(chunk);
@@ -22,7 +25,10 @@ async function readJson(request) {
 }
 
 /** Serves `root` and returns `{ url, open, evaluate, close }` for the page that is loaded. */
-export async function startPageServer(root) {
+export async function startPageServer(
+  root,
+  { evaluateTimeout = 15_000, loadTimeout = 60_000 } = {}
+) {
   let page = null;
   let nextId = 0;
   const queue = [];
@@ -103,12 +109,12 @@ export async function startPageServer(root) {
     server.listen(0, '127.0.0.1', resolve);
   });
 
-  const evaluate = (code, timeout = 15_000) =>
+  const evaluate = (code, timeout = evaluateTimeout) =>
     new Promise((resolve, reject) => {
       const id = (nextId += 1);
       const timer = setTimeout(() => {
         pending.delete(id);
-        reject(new Error(`the page did not answer within ${timeout} ms`));
+        reject(hung(`the page did not answer within ${timeout} ms`));
       }, timeout);
       const settle = (done) => (result) => {
         clearTimeout(timer);
@@ -128,17 +134,21 @@ export async function startPageServer(root) {
     },
     evaluate,
     /** Waits for the page `load` leads to: the first page, or the one a navigation opens. */
-    async open(load, timeout = 60_000) {
+    async open(load, timeout = loadTimeout) {
       let timer;
       const loaded = new Promise((resolve, reject) => {
         onHello = resolve;
-        timer = setTimeout(() => reject(new Error('the browser did not load the page')), timeout);
+        timer = setTimeout(() => reject(hung('the browser did not load the page')), timeout);
       });
       queue.length = 0;
-      await load();
-      const hello = await loaded;
-      clearTimeout(timer);
-      return hello;
+      try {
+        // Both are awaited at once: when `load` fails, `loaded` still rejects later, and a rejection
+        // nobody handles ends the process.
+        const [hello] = await Promise.all([loaded, load()]);
+        return hello;
+      } finally {
+        clearTimeout(timer);
+      }
     },
     url: `http://127.0.0.1:${server.address().port}`,
   };
