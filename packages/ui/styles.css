@@ -2222,6 +2222,9 @@
         transparent 4px 8px
       );
     }
+    .motion-reduce\:transition-none {
+      transition-property: none;
+    }
     .motion-reduce\:after\:transition-none::after {
       content: var(--tw-content);
       transition-property: none;

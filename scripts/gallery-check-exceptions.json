@@ -18,12 +18,5 @@
     "section": "breadcrumb",
     "wcag": "spacing",
     "reason": "Breadcrumb links are text-sized (20px line height) and separated by the separator glyphs; the spacing exception is verified per link."
-  },
-  {
-    "check": "reduced-motion",
-    "section": "switch",
-    "target": "[role=switch]",
-    "issue": 488,
-    "reason": "The thumb slides for 120ms under reduced motion: its transition has no motion-reduce variant."
   }
 ]
