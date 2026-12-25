@@ -201,17 +201,44 @@ const BROWSERS = {
     return { path, title: 'Firefox' };
   },
   safari(url) {
-    // `-F`: no windows of an earlier run, which after a restart would be the page that hung.
+    // `-F`: no saved windows of an earlier run.
     execFileSync('/usr/bin/open', ['-F', '-a', 'Safari', url]);
     return { path: '/Applications/Safari.app', title: 'Safari' };
   },
 };
 
-/** Kills every process of `browser`: a page that hangs may keep it from quitting when asked. */
-function kill(browser) {
-  // Not `execFileSync`: both commands fail when no such process is left.
-  if (browser === 'safari') spawnSync('/usr/bin/pkill', ['-9', '-x', 'Safari']);
-  else spawnSync('taskkill', ['/F', '/T', '/IM', `${browser}.exe`]);
+/**
+ * Whether Safari is gone within `ms`. Asked of LaunchServices, which lists it for some ms after its
+ * process has ended; `open` answers error -600 until it has dropped it.
+ */
+async function safariGone(ms) {
+  const deadline = Date.now() + ms;
+  const find = ['find', 'bundleid=com.apple.Safari'];
+  while (execFileSync('/usr/bin/lsappinfo', find, { encoding: 'utf8' }).trim() !== '') {
+    if (Date.now() > deadline) return false;
+    await sleep(20);
+  }
+  return true;
+}
+
+/** Ends `browser`, a page of which stopped answering. */
+async function quit(browser) {
+  // Not `execFileSync`: these commands fail when no such process is left.
+  if (browser !== 'safari') {
+    spawnSync('taskkill', ['/F', '/T', '/IM', `${browser}.exe`]);
+    return;
+  }
+  // Asked to quit first: Safari reopens the windows of a process that was killed, so the page that
+  // hung would come back and say hello after the new one, and take its place.
+  const ask = [
+    'with timeout of 5 seconds',
+    'tell application "Safari" to quit',
+    'end timeout',
+  ].flatMap((line) => ['-e', line]);
+  spawnSync('/usr/bin/osascript', ask);
+  if (await safariGone(10_000)) return;
+  spawnSync('/usr/bin/pkill', ['-9', '-x', 'Safari']);
+  if (!(await safariGone(10_000))) throw new Error('Safari is still running after it was killed');
 }
 
 function browserVersion(browser, path, userAgent) {
@@ -308,7 +335,7 @@ export async function startReader(browser, server, firstUrl) {
     press: (key) => reader.press(key, quietly),
     /** Replaces a browser that stopped answering with a new one; the screen reader keeps running. */
     async restart() {
-      kill(browser);
+      await quit(browser);
       await server.open(() => {
         app = BROWSERS[browser](firstUrl);
       });
