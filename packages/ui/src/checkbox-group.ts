@@ -18,13 +18,15 @@
 //     untouched.
 //   - Form reset: a native reset restores the `checked` the caller last configured for each item. A
 //     box cannot do that alone, since the group hands it every choice as a configuration.
+//   - Form restore (Back, session restore): the group takes the choice of every restored item box. It
+//     does not become the default of a reset. Neither calls `onChange`.
 //   - Tag ownership: `tag` names the tag `CheckboxElement` is registered under. A host that bound it
 //     to its own tag must pass that tag (one constructor, one tag per registry). Registration goes
 //     through the guarded, idempotent `defineElement`.
 //   - It returns an imperative handle, not a template: the item tag is a runtime value, which a
 //     lit-html template cannot render, so items are built with `document.createElement(tag)`.
 import { defineElement, tag as resolveTag } from '@statebloom/view/view';
-import { checkboxResetHooks } from './checkbox-reset.js';
+import { checkboxGroupHooks, type CheckboxGroupHooks } from './checkbox-group-hooks.js';
 import { cn } from './cn.js';
 import {
   defineCheckbox,
@@ -168,19 +170,9 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     legend.textContent = options.label;
   }
 
-  // Pushing a new `checked`/`indeterminate` onto an already-configured checkbox is a plain
-  // `.configuration =` update: `CheckboxElement.configurationIdentity()` makes its state part of its
-  // configuration identity, so `FormAssociatedElement`'s setter rebuilds the draft rather than keeping
-  // the stale one. Cross-element updates (one checkbox's click updating another's rendered state, this
-  // group's whole purpose) therefore happen in place, so no node churns and focus survives with no
-  // special handling. `checkbox-group.a11y.test.ts` asserts node identity and focus directly.
-  function renderCheckbox(
-    existing: CheckboxElement | null,
-    config: CheckboxConfiguration
-  ): CheckboxElement {
-    const el = existing ?? (document.createElement(tag) as CheckboxElement);
-    el.configuration = config;
-    if (!existing) fieldset.append(el);
+  function newCheckbox(hooks: CheckboxGroupHooks): CheckboxElement {
+    const el = document.createElement(tag) as CheckboxElement;
+    checkboxGroupHooks.set(el, hooks);
     return el;
   }
 
@@ -194,6 +186,12 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     render();
   }
 
+  // Pushing a new `checked`/`indeterminate` onto an already-configured checkbox is a plain
+  // `.configuration =` update: `CheckboxElement.configurationIdentity()` makes its state part of its
+  // configuration identity, so `FormAssociatedElement`'s setter rebuilds the draft rather than keeping
+  // the stale one. Cross-element updates (one checkbox's click updating another's rendered state, this
+  // group's whole purpose) therefore happen in place, so no node churns and focus survives with no
+  // special handling. `checkbox-group.a11y.test.ts` asserts node identity and focus directly.
   function itemConfiguration(item: CheckboxGroupItem): CheckboxConfiguration {
     return {
       checked: item.checked,
@@ -210,6 +208,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
   }
 
   function render(): void {
+    const added: CheckboxElement[] = [];
     const summary = checkboxGroupSummaryState(current);
     const summaryConfig: CheckboxConfiguration = {
       checked: summary === 'checked',
@@ -223,22 +222,40 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
       ...(options.testId === undefined ? {} : { testId: `${options.testId}.select-all` }),
       ...(options.layout === undefined ? {} : { layout: options.layout }),
     };
-    summarySlot = renderCheckbox(summarySlot, summaryConfig);
-    // The summary is in every group, so its reset stands for the group's. No `onChange`: like a
-    // native reset, it is not a user's change.
-    checkboxResetHooks.set(summarySlot, () => {
-      current = current.map((i) => ({ ...i, checked: defaults.get(i.value)! }));
-      render();
-    });
+    if (summarySlot === null) {
+      // The summary is in every group, so its reset stands for the group's. No `onChange`: like a
+      // native reset, it is not a user's change.
+      summarySlot = newCheckbox({
+        reset: () => {
+          current = current.map((i) => ({ ...i, checked: defaults.get(i.value)! }));
+          render();
+        },
+      });
+      added.push(summarySlot);
+    }
+    summarySlot.configuration = summaryConfig;
 
     for (const item of current) {
-      const slot = itemSlots.get(item.value) ?? null;
+      const { value } = item;
+      let slot = itemSlots.get(value);
       // An item object unchanged since its last render needs no re-configure: `commit`/`update` keep
       // untouched items by identity, so one click renders only that item + the summary.
-      if (slot !== null && renderedItems.get(item.value) === item) continue;
-      renderedItems.set(item.value, item);
-      itemSlots.set(item.value, renderCheckbox(slot, itemConfiguration(item)));
+      if (slot !== undefined && renderedItems.get(value) === item) continue;
+      if (slot === undefined) {
+        slot = newCheckbox({
+          restored: (checked) => {
+            current = current.map((i) => (i.value === value ? { ...i, checked } : i));
+            render();
+          },
+        });
+        itemSlots.set(value, slot);
+        added.push(slot);
+      }
+      renderedItems.set(value, item);
+      slot.configuration = itemConfiguration(item);
     }
+    // Last: the browser may restore a box, and so render again, as soon as it is in the document.
+    fieldset.append(...added);
   }
 
   /**

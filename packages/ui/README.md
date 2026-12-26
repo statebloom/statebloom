@@ -1280,6 +1280,10 @@ with a native reset, neither `onChange` nor `items-change` runs: a host that kee
 the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
 `configuration`, with the choices the user made become what the next reset restores.
 
+When the browser restores the form (Back, a reopened tab), the group takes the restored choices too:
+the summary shows them and the next `onChange` reports them. The restore itself calls neither
+`onChange` nor `items-change`, and a later `form.reset()` still returns to what you configured.
+
 ## `checkbox`: Enter submits the form
 
 Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
