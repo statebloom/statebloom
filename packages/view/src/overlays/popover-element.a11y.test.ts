@@ -71,6 +71,20 @@ describe('PopoverElement a11y', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
+  it('says collapsed by the time Escape hands focus back to the trigger (#506)', async () => {
+    const { content, trigger } = mount();
+    const inside = document.createElement('button');
+    content.append(inside);
+    await press(trigger);
+    inside.focus();
+    const heard: (string | null)[] = [];
+    trigger.addEventListener('focus', () => heard.push(trigger.getAttribute('aria-expanded')));
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { cancelable: true, key: 'Escape' }));
+
+    expect(heard).toEqual(['false']);
+  });
+
   // Escape is scoped to the topmost layer and to focus that belongs to this popover.
   describe('Escape scoping', () => {
     const escape = (): KeyboardEvent => {

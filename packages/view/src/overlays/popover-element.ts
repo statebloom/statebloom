@@ -243,6 +243,9 @@ export class PopoverElement extends HTMLElementBase {
       if (!next && content.matches(':popover-open')) togglePlatformPopover(content, false);
       return;
     }
+    // `hidePopover` returns focus to the trigger at once, and a screen reader reads the button then,
+    // so it says collapsed before the platform call (#506).
+    if (!next) trigger.setAttribute('aria-expanded', 'false');
     togglePlatformPopover(content, next);
     this.applyOpenState(next);
   }
