@@ -95,7 +95,8 @@ export interface LocalStoreOptions<V extends object> {
    *  live `log` lets go of settled intents regardless. Past the limit the oldest step goes once its
    *  write has settled, its effect folded into the history's base. While the oldest is still queued
    *  or pending, a later step that no longer shows (superseded, rejected) goes instead; with none,
-   *  the history stays over the limit until one settles. Default: every step is kept. */
+   *  as for an edit queued behind a create, the history stays over the limit until one settles.
+   *  Default: every step is kept. */
   readonly historyLimit?: number;
   /** The reactive-cell factory the store keeps its log in. Pass `@statebloom/view`'s `signal` so a
    *  `computed`, `effect` or `defineView` template that reads `project()` re-runs on the next write.
@@ -130,7 +131,9 @@ export interface LocalStore<V extends object> {
    *  `logAt(stepCount())`. */
   readonly log: IntentLog<V>;
   /** The step history truncated to its first `step` intents (pure; `logAtStep`), each intent with its
-   *  latest status, over the history's base. `step` is clamped to range. */
+   *  latest status, over the history's base. An acknowledged step whose ack did not advance the
+   *  revision of that base carries the next `serverRevision` instead, so `project` over this log
+   *  shows its change, as the live projection does. `step` is clamped to range. */
   logAt(step: number): IntentLog<V>;
   /** Reconcile `entityId` through the current log (base overlaid by its active intent). Reads the
    *  backing signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next `update`. */
@@ -173,6 +176,29 @@ export const plainSignalFactory: SignalFactory = <T>(initial: T): WritableSignal
   return read;
 };
 
+/** One step of the time-travel history: an appended intent with its latest status. */
+interface Step<V> {
+  intent: Intent<Partial<V>>;
+  replaced: boolean;
+}
+
+/** Whether a step still contributes to the history's newest projection. */
+function shows<V>({ intent: { status }, replaced }: Step<V>): boolean {
+  return status === 'queued' || status === 'pending' || (status === 'confirmed' && !replaced);
+}
+
+/** The row an acknowledged change leaves over `held`, at the higher of the two revisions. */
+function acknowledgedRow<V extends object>(
+  held: BaseRow<V> | undefined,
+  change: Partial<V>,
+  serverRevision: number
+): BaseRow<V> {
+  return {
+    value: { ...held?.value, ...change } as V,
+    revision: Math.max(held?.revision ?? serverRevision, serverRevision),
+  };
+}
+
 /**
  * Create an in-memory intent-log store. Packages the pure machine (`createLog`/`createIntent`/
  * `submit`/`project`) and time-travel (`stepCount`/`logAtStep`) behind a thin stateful shell, with
@@ -205,11 +231,12 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // The step history time travel reads, kept apart from the live log so that log can let go
   // of settled intents: one cell per appended intent, in append order, holding its latest status, over
   // the base as it stood before the oldest kept step. Each transition is recorded before it is
-  // compacted, so a write keeps its last status here after it leaves the live log.
+  // compacted, so a write keeps its last status here after it leaves the live log. `replaced` marks a
+  // confirmed step whose change a server row adopted since took the place of: it no longer shows.
   const historyLimit = options.historyLimit ?? Number.POSITIVE_INFINITY;
   let historyBase = initial.base;
-  const steps: Array<{ intent: Intent<Partial<V>> }> = [];
-  const stepOf = new Map<IntentId, { intent: Intent<Partial<V>> }>();
+  const steps: Step<V>[] = [];
+  const stepOf = new Map<IntentId, Step<V>>();
 
   // Bumped by every commit. A listener that writes re-enters `commit`, which notifies every listener
   // with the newer log; the outer loop then stops so no listener's last call carries a superseded log.
@@ -244,10 +271,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     for (const it of log.intents) {
       if (it.status !== 'confirmed' || it.serverRevision === undefined) continue;
       const held = rows.get(it.entityId) ?? log.base.get(it.entityId);
-      rows.set(it.entityId, {
-        value: { ...held?.value, ...it.change } as V,
-        revision: Math.max(held?.revision ?? it.serverRevision, it.serverRevision),
-      });
+      rows.set(it.entityId, acknowledgedRow(held, it.change, it.serverRevision));
     }
     const folded = syncBaseBatch(
       log,
@@ -259,32 +283,22 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       : { ...folded, intents: folded.intents.filter((it) => !collected.has(it.id)) };
   }
 
-  // `intent` alone over the history's base: `project` folds it in as it reconciles any step, and
-  // reports `optimistic` only while it still overlays there.
-  function alone(intent: Intent<Partial<V>>): ProjectedEntity<V> | undefined {
-    return project(
-      { base: historyBase, intents: [intent], conflicts: [], rejects: [] },
-      intent.entityId
-    );
-  }
-
   // Bring the history back within `historyLimit`, one step at a time (rule: `historyLimit`'s doc).
   function trimHistory(): void {
     while (steps.length > historyLimit) {
-      const oldest = steps[0]?.intent;
+      const oldest = steps[0];
       if (oldest === undefined) return;
+      const { change, entityId, serverRevision, status } = oldest.intent;
       let index = 0;
-      if (oldest.status === 'queued' || oldest.status === 'pending') {
-        index = steps.findIndex((step) => alone(step.intent)?.optimistic !== true);
+      if (status === 'queued' || status === 'pending') {
+        index = steps.findIndex((step) => !shows(step));
         if (index === -1) return;
-      } else {
-        const folded = alone(oldest);
-        if (folded?.optimistic === true) {
-          historyBase = new Map(historyBase).set(
-            oldest.entityId,
-            Object.freeze({ value: folded.value, revision: folded.revision })
-          );
-        }
+      } else if (shows(oldest) && serverRevision !== undefined) {
+        // Folded as `compact` folds it into the live base.
+        historyBase = new Map(historyBase).set(
+          entityId,
+          Object.freeze(acknowledgedRow(historyBase.get(entityId), change, serverRevision))
+        );
       }
       const [dropped] = steps.splice(index, 1);
       if (dropped !== undefined) stepOf.delete(dropped.intent.id);
@@ -299,7 +313,7 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       if (step !== undefined) {
         step.intent = intent;
       } else if (intent.id === appended) {
-        const added = { intent };
+        const added = { intent, replaced: false };
         steps.push(added);
         stepOf.set(intent.id, added);
       }
@@ -307,11 +321,23 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     trimHistory();
   }
 
+  // A step's intent as `project` must read it over the history's base. `project` lets a confirmed
+  // write go once base has its revision, which holds for a base a server feeds. This tier's acks may
+  // repeat or go below the held revision, and the step's change is still not in that base.
+  function overHistoryBase({ intent, replaced }: Step<V>): Intent<Partial<V>> {
+    const { entityId, serverRevision, status } = intent;
+    const held = historyBase.get(entityId)?.revision;
+    if (status !== 'confirmed' || replaced || held === undefined) return intent;
+    return serverRevision === undefined || serverRevision > held
+      ? intent
+      : { ...intent, serverRevision: held + 1 };
+  }
+
   // The history as one log, with the live log's conflicts and rejects. Reads `state`, so a reactive
   // caller tracks it: every step lands with a commit.
   function history(): IntentLog<V> {
     const { conflicts, rejects } = state();
-    return { base: historyBase, intents: steps.map((step) => step.intent), conflicts, rejects };
+    return { base: historyBase, intents: steps.map(overHistoryBase), conflicts, rejects };
   }
 
   // Clear a surfaced conflict, first adopting its server row into base when `adopt`. The conflict's
@@ -324,6 +350,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     // A custom submit port can report a conflict without a server row: there is none to adopt.
     const row: unknown = conflict.serverValue;
     adopt &&= typeof row === 'object' && row !== null && !Array.isArray(row);
+    // Nor is a row older than the live base's: the history must not take what the live base refuses.
+    adopt &&= conflict.serverRevision >= (latest.base.get(conflict.entityId)?.revision ?? 0);
     const adopted = adopt
       ? syncBase(latest, conflict.entityId, conflict.serverValue, conflict.serverRevision)
       : latest;
@@ -334,6 +362,10 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         conflict.serverValue,
         conflict.serverRevision
       ).base;
+      for (const step of steps) {
+        const { entityId, status } = step.intent;
+        if (entityId === conflict.entityId && status === 'confirmed') step.replaced = true;
+      }
     }
     const next = clearConflictTx(adopted, intentId);
     const step = stepOf.get(intentId);

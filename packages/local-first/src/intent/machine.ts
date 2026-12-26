@@ -542,6 +542,8 @@ export type SyncBaseEntry<V> = SyncBaseRow<V> | SyncBaseDelete;
  * since the row that would let them go will not arrive, and a confirmed create would otherwise
  * keep overlaying a row the server does not have. Its `queued` and `pending` intents stay: they
  * are writes the server has not answered yet, and its answer decides them.
+ *
+ * Throws on a row whose revision is below {@link FIRST_STORED_REVISION}, before any entry applies.
  */
 export function syncBaseBatch<V extends object>(
   log: IntentLog<V>,
@@ -562,6 +564,10 @@ export function syncBaseInto<V extends object>(
   base: Map<EntityId, BaseRow<V>>,
   entries: ReadonlyArray<SyncBaseEntry<V>>
 ): IntentLog<V> {
+  // Before the first write: `base` can be the caller's live map, which a throw must leave whole.
+  for (const entry of entries) {
+    if (!('deleted' in entry)) assertStoredRevision(entry.entityId, entry.revision);
+  }
   const synced = new Set<EntityId>();
   const gone = new Set<EntityId>();
   for (const entry of entries) {
@@ -573,7 +579,6 @@ export function syncBaseInto<V extends object>(
       continue;
     }
     const { value, revision } = entry;
-    assertStoredRevision(entityId, revision);
     gone.delete(entityId);
     synced.add(entityId);
     const held = base.get(entityId);

@@ -132,9 +132,9 @@ export interface StoreOptions {
    */
   dataDir: string;
   /**
-   * Frame scheduler for delivering deltas and for posting a source's latest `setWindow`; default
-   * `requestAnimationFrame`, or a microtask where it does not exist (a worker, Node). Injectable for
-   * tests.
+   * Frame scheduler for delivering a subscription's deltas and for posting a source's latest
+   * `setWindow`; default `requestAnimationFrame`, or a microtask where it does not exist (a worker,
+   * Node). A one-shot `query()` does not wait for it. Injectable for tests.
    */
   schedule?: (flush: () => void) => void;
   /**
@@ -348,6 +348,9 @@ interface Channel {
   /** The pending patch `enqueue` is folding into: its own mutable change list, plus the
    *  index of each position's change in it. Null unless the last pending delta is such a patch. */
   fold: { changes: Array<RowPatch<unknown>>; index: Map<number, number> } | null;
+  /** Deliver each delta as it arrives: a one-shot read, which a hidden tab's missing frames must not
+   *  hold up. */
+  readonly immediate: boolean;
   /** Receives each flush's deltas in one call; `subscribe` unrolls them per delta. */
   onFrame: (deltas: ReadonlyArray<ProjectionDelta<unknown>>) => void;
   /** Context of the worker span that produced the latest traced delta of the pending frame. */
@@ -607,7 +610,8 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     if (!channel.scheduled) {
       channel.scheduled = true;
       if (tracing !== null) channel.enqueuedAt = spanClock(tracing);
-      schedule(() => flush(id));
+      if (channel.immediate) flush(id);
+      else schedule(() => flush(id));
     }
   }
 
@@ -819,6 +823,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           id: string,
           params: Params,
           onFrame: (deltas: ReadonlyArray<ProjectionDelta<Row>>) => void,
+          // Set for a one-shot read: the context its subscribe carries.
           carrier?: TraceCarrier
         ): Unsubscribe => {
           channels.set(id, {
@@ -827,6 +832,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
             pending: [],
             scheduled: false,
             fold: null,
+            immediate: carrier !== undefined,
             enqueuedAt: undefined,
             parent: undefined,
           });
@@ -873,14 +879,16 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
                 const id = `sub-${nextId++}`;
                 pendingQueries.set(id, rej);
                 try {
-                  const off = open(
+                  open(
                     id,
                     params,
                     (deltas) => {
                       const reset = deltas.find((delta) => delta.type === 'reset');
                       if (reset === undefined) return;
                       pendingQueries.delete(id);
-                      off();
+                      // Closed by id: a worker may answer inside the post, before `open` returns.
+                      channels.delete(id);
+                      worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
                       res(reset.result);
                     },
                     carrier
