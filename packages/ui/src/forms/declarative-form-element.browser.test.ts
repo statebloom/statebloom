@@ -320,4 +320,40 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
       value: 'a',
     });
   });
+
+  it('a chosen option that is gone leaves nothing shown or committed until it is back', async () => {
+    type Options = readonly { label: string; value: string }[];
+    const a = { label: 'Alpha', value: 'a' };
+    const b = { label: 'Bravo', value: 'b' };
+    const select = 'select[name="size"]';
+    const configure = (name: 'mountChoice' | 'pushOptions', options: Options): Promise<void> =>
+      page.evaluate(
+        ([call, next]) =>
+          (globalThis as unknown as Record<string, (value: Options) => void>)[call]!(next),
+        [name, options] as const
+      );
+    const state = async () => {
+      const shown = await page.$eval(select, (node) => {
+        const control = node as HTMLSelectElement;
+        return {
+          entry: new FormData(control.form!).get('size'),
+          index: control.selectedIndex,
+          value: control.value,
+        };
+      });
+      await page.click('[data-testid="choose"]');
+      const committed = await page.evaluate(
+        () => (globalThis as unknown as { committed: unknown }).committed
+      );
+      return { ...shown, committed };
+    };
+    await configure('mountChoice', [a, b]);
+    await page.selectOption(select, 'b');
+
+    await configure('pushOptions', [a]);
+    expect(await state()).toEqual({ committed: { size: '' }, entry: null, index: -1, value: '' });
+
+    await configure('pushOptions', [a, b]);
+    expect(await state()).toEqual({ committed: { size: 'b' }, entry: 'b', index: 1, value: 'b' });
+  });
 });

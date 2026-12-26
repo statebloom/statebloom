@@ -1406,7 +1406,11 @@ describe('DeclarativeFormElement — a select follows the draft when its options
   const selectOf = (element: HTMLElement): HTMLSelectElement => element.querySelector('select')!;
 
   /** A form with one select, and `push`, which configures it again as a catalog refresh does. */
-  function mountSelect(options: readonly Option[], onCommit = vi.fn<() => Promise<void> | void>()) {
+  function mountSelect(
+    options: readonly Option[],
+    onCommit = vi.fn<() => Promise<void> | void>(),
+    initial: Partial<DeclarativeFormConfiguration> = {}
+  ) {
     const onCancel = vi.fn();
     const configure = (
       next: readonly Option[],
@@ -1421,7 +1425,9 @@ describe('DeclarativeFormElement — a select follows the draft when its options
       submitLabel: 'Save',
       ...overrides,
     });
-    const element = mountForm(configure(options) as DeclarativeFormConfiguration<NameDraft>);
+    const element = mountForm(
+      configure(options, initial) as DeclarativeFormConfiguration<NameDraft>
+    );
     const push = (...args: Parameters<typeof configure>): void => {
       element.configuration = configure(...args);
     };
@@ -1515,5 +1521,98 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     expect(onCommit).toHaveBeenCalledWith({ size: 'b' });
     commit.resolve();
     await flush();
+  });
+
+  const NOTHING = { entry: null, text: undefined, value: '' };
+
+  it.each(['', 'gone'])(
+    'shows and commits nothing for the initial value %j that no option holds',
+    async (size) => {
+      const { element, onCommit } = mountSelect([a, b], undefined, { initialValues: { size } });
+
+      expect(shown(element)).toEqual(NOTHING);
+      expect(element.isDirty).toBe(false);
+      submit(element.querySelector('form')!);
+      await flush();
+      expect(onCommit).toHaveBeenCalledWith({ size: '' });
+    }
+  );
+
+  it('shows and commits nothing while the chosen option is gone, and the choice when it is back', async () => {
+    const { element, onCommit, push } = mountSelect([a, b]);
+    const select = selectOf(element);
+    await choose(element, 'b');
+    select.focus();
+
+    push([a, c]);
+    expect(shown(element)).toEqual(NOTHING);
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).toHaveBeenLastCalledWith({ size: '' });
+
+    push([a, b, c]);
+    expect(selectOf(element)).toBe(select);
+    expect(document.activeElement).toBe(select);
+    expect(element.isDirty).toBe(true);
+    expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).toHaveBeenLastCalledWith({ size: 'b' });
+  });
+
+  it('keeps the missing choice in the restorable state, not in the value an outer form submits', async () => {
+    const setFormValue = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const { element, push } = mountSelect([a, b]);
+    await choose(element, 'b');
+
+    push([a, c]);
+
+    const [value, state] = setFormValue.mock.lastCall!;
+    expect(JSON.parse(value as string)).toEqual({ size: '' });
+    expect(JSON.parse(state as string)).toEqual({ size: 'b' });
+    setFormValue.mockRestore();
+  });
+
+  it('blocks the commit of a required select while no option holds its value', async () => {
+    const { element, onCommit, push } = mountSelect([a, b]);
+    const field = (options: readonly Option[]) => ({
+      fields: [{ kind: 'select', label: 'Size', name: 'size', options, required: true }] as const,
+    });
+    push([a, b], field([a, b]));
+    await choose(element, 'b');
+    push([a, c], field([a, c]));
+
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).not.toHaveBeenCalled();
+    expect(selectOf(element).getAttribute('aria-invalid')).toBe('true');
+    expect(selectOf(element).validity.valid).toBe(false);
+
+    await choose(element, 'c');
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).toHaveBeenCalledWith({ size: 'c' });
+  });
+
+  it('leaves a required select whose empty value is an option to parse', async () => {
+    const none = { label: 'None', value: '' };
+    const { element, onCommit, push } = mountSelect([a, b]);
+    push([none, a], {
+      fields: [{ kind: 'select', label: 'Size', name: 'size', options: [none, a], required: true }],
+      initialValues: { size: '' },
+    });
+
+    expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).toHaveBeenCalledWith({ size: '' });
+  });
+
+  it('shows an empty option that arrives after nothing was selected', () => {
+    const { element, push } = mountSelect([a, b], undefined, { initialValues: { size: '' } });
+    expect(selectOf(element).selectedIndex).toBe(-1);
+
+    push([a, { label: 'None', value: '' }], { initialValues: { size: '' } });
+    expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
   });
 });
