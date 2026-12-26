@@ -86,7 +86,8 @@ interface FieldBase {
   /**
    * Marks the field as required: a visible ` *` after the label, hidden from assistive tech, which
    * hears "required" from the control (from the group's name for `checkboxes`). It states the rule and
-   * does not enforce it: `parse` still decides whether an empty value is accepted.
+   * does not enforce it: `parse` still decides whether an empty value is accepted. The exception is
+   * a `select` whose value none of its options holds: it shows no choice, so it is refused.
    */
   required?: boolean;
   testId?: string;
@@ -134,6 +135,12 @@ export type DeclarativeField =
     })
   | (AutofillFieldBase & {
       kind: 'select';
+      /**
+       * The choices. While none of them holds the field's draft value (the initial value is not
+       * listed, or a refresh removed the chosen option), the control shows no choice and `parse`
+       * receives `''` for the field. The draft keeps the value, which shows again once an option
+       * holds it.
+       */
       options: readonly { disabled?: boolean; label: string; value: string }[];
     })
   | (AutofillFieldBase & {
@@ -212,6 +219,14 @@ function assertFieldNames(fields: readonly DeclarativeField[]): void {
     }
     seen.add(name);
   }
+}
+
+/** Whether one of a select's options holds the value `draft` has for it. */
+function holdsOption(
+  field: Extract<DeclarativeField, { kind: 'select' }>,
+  draft: DeclarativeDraft
+): boolean {
+  return field.options.some((option) => option.value === draft[field.name]);
 }
 
 function inputValue(event: Event): string {
@@ -421,6 +436,8 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     const next = configuration.initialValues;
     this.#initialValues = structuredClone(next);
     if (previous === undefined) {
+      // The first render came before the configuration was recorded as readable.
+      this.#syncSelects();
       return;
     }
     const names = new Set([...Object.keys(previous), ...Object.keys(next)]);
@@ -486,19 +503,44 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       .map((field) => field.name);
   }
 
-  /** The configuration's `parse`, plus an issue for each number field holding text that is not a
-   * number: `parse` sees `''` there, and could accept it as an empty optional field. */
+  /** The configuration's `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
+   * issue for each number field holding text that is not a number (`parse` sees `''` there, and could
+   * accept it as an empty optional field) and for each required select showing no choice. */
   protected parseDraft(draft: DeclarativeDraft): FormSchemaResult<unknown> {
-    const parsed = this.currentConfiguration.parse(draft);
-    const partial = this.#partialNumbers();
-    if (partial.length === 0) {
+    const parsed = this.currentConfiguration.parse(this.#shownDraft(draft));
+    const issues = this.#partialNumbers().map(({ name }) => ({
+      message: 'Enter a number.',
+      path: [name],
+    }));
+    for (const field of this.currentConfiguration.fields) {
+      if (field.kind === 'select' && field.required === true && !holdsOption(field, draft)) {
+        issues.push({ message: 'Choose an option.', path: [field.name] });
+      }
+    }
+    if (issues.length === 0) {
       return parsed;
     }
-    const issues = partial.map(({ name }) => ({ message: 'Enter a number.', path: [name] }));
     return {
       error: { issues: parsed.success ? issues : [...parsed.error.issues, ...issues] },
       success: false,
     };
+  }
+
+  /** `draft` with `''` for each select whose value none of its options holds, which is what its
+   * control shows and submits. `draft` itself when there is none. */
+  #shownDraft(draft: DeclarativeDraft): DeclarativeDraft {
+    let shown = draft;
+    for (const field of this.currentConfiguration.fields) {
+      if (field.kind === 'select' && draft[field.name] && !holdsOption(field, draft)) {
+        if (shown === draft) shown = { ...draft };
+        shown[field.name] = '';
+      }
+    }
+    return shown;
+  }
+
+  protected override serializeFormValue(draft: DeclarativeDraft): string | null {
+    return super.serializeFormValue(this.#shownDraft(draft));
   }
 
   /** The names of the fields whose value is a secret. */
@@ -509,18 +551,18 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   }
 
   /** The draft without its secret fields: they are submitted, but never handed to the browser as
-   * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). Without a
-   * secret field this is the submission value already serialised; with one, the remaining fields
-   * are serialised once more. */
+   * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
+   * a select's value that no option holds, which the submission value leaves out. With neither, this
+   * is the submission value already serialised; otherwise the draft is serialised once more. */
   protected override restorableState(
     draft: DeclarativeDraft,
     formValue: string | null
   ): string | null {
     const secrets = this.#secretFields();
     if (secrets.length === 0) {
-      return formValue;
+      return this.#shownDraft(draft) === draft ? formValue : super.serializeFormValue(draft);
     }
-    return this.serializeFormValue(
+    return super.serializeFormValue(
       Object.fromEntries(Object.entries(draft).filter(([name]) => !secrets.includes(name)))
     );
   }
@@ -601,8 +643,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * Select each `select`'s draft value once its options are reconciled. The template's `.value` is
    * committed before the options and only when the draft changes, while the option nodes are reused
    * by position and one the user has picked ignores a later `selected` attribute: a refreshed list
-   * would leave the selection on whatever now sits in that position. A draft value that no option
-   * holds is left to the template bindings.
+   * would leave the selection on whatever now sits in that position. When no option holds the draft
+   * value nothing is selected: the browser would show its first enabled option, which is not what
+   * the form submits.
    */
   #syncSelects(): void {
     // Nothing is rendered, and no configuration readable, before the first configuration.
@@ -613,15 +656,16 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       if (field.kind !== 'select') {
         continue;
       }
-      const value = this.draft[field.name];
       const select = this.querySelector<HTMLSelectElement>(
         `select[id="${this.fieldControlId(field.name)}"]`
       );
-      if (
-        select !== null &&
-        select.value !== value &&
-        field.options.some((option) => option.value === value)
-      ) {
+      if (select === null) {
+        continue;
+      }
+      const value = this.draft[field.name];
+      if (!holdsOption(field, this.draft)) {
+        select.selectedIndex = -1;
+      } else if (select.selectedIndex === -1 || select.value !== value) {
         select.value = value as string;
       }
     }

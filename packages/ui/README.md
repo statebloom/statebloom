@@ -1301,7 +1301,16 @@ hard-code these ids; query a control by `name` or `data-testid`.
 `required: true` on a field of any `kind` adds the ` *` marker to its label and exposes the required
 state to assistive tech: from the control, or for `checkboxes` from the group's name, which ends with
 `requiredLabel` (default `'required'`; pass a translated word). It states the rule and does not enforce
-it, so `parse` still has to reject the empty value.
+it, so `parse` still has to reject the empty value. A required `select` that shows no choice because
+none of its options holds its value is refused whatever `parse` says.
+
+## `DeclarativeFormElement`: a select value without an option
+
+A `select` shows no choice while none of its `options` holds the field's value: the initial value is
+not listed, or a refresh removed the option the user had picked. `parse`, and so `onCommit`, then
+receives `''` for the field, as the native control submits nothing. The draft keeps the value, so the
+choice shows again when a later refresh brings the option back. To offer an explicit empty choice,
+list an option with the value `''`.
 
 ## `DeclarativeFormElement`: hints
 
