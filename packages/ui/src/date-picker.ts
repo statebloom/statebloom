@@ -1121,6 +1121,7 @@ export class DatePickerElement extends HTMLElementBase {
     this.#value = date;
     this.#entryDraft = null;
     this.#entryError = null;
+    this.#syncFormState();
     config.onChange?.(toISO(date));
   }
 
@@ -1194,8 +1195,9 @@ export class DatePickerElement extends HTMLElementBase {
       this.#entryError = null;
       const hadValue = this.#value !== null;
       this.#value = null;
+      this.#syncFormState();
       if (hadValue) config.onChange?.('');
-      this.#renderView();
+      this.#renderAfterEntry(config);
       return true;
     }
 
@@ -1211,8 +1213,16 @@ export class DatePickerElement extends HTMLElementBase {
       return false;
     }
     this.#commitSingle(config, parsed);
-    this.#renderView();
+    this.#renderAfterEntry(config);
     return true;
+  }
+
+  /** Render after a typed commit. lit rewrites a field only when its bound value differs from the
+   * last render, so a configuration pushed by `onChange` with the previous value would leave the
+   * typed text on screen: write the text back explicitly. */
+  #renderAfterEntry(committed: DatePickerConfiguration): void {
+    this.#renderView();
+    if (this.#config !== committed) this.#restoreEntryText();
   }
 
   /** The inline message to show below the entry field, or `null` when there is nothing to say. */
@@ -1315,12 +1325,15 @@ export class DatePickerElement extends HTMLElementBase {
     this.#rangeStartDraft = null;
     this.#rangeEndDraft = null;
     this.#rangeEntryError = null;
+    this.#syncFormState();
     config.onChange?.({ end: toISO(end), start: toISO(start) });
     // The dialog closes on every route but typed entry, and its own live region leaves with it, so
     // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
     // screen reader says about that drops an announcement made in the same moment (#456).
-    const message = this.#rangeMessage({ end, start });
+    // What is spoken is the range now held: `onChange` may have pushed another one, or none.
     clearTimeout(this.#rangeAnnouncement);
+    if (!this.#rangeValue) return;
+    const message = this.#rangeMessage(this.#rangeValue);
     if (this.#open) {
       this.#rangeAnnouncement = setTimeout(() => announce(message), RANGE_ANNOUNCE_DELAY_MS);
     } else {
@@ -1450,8 +1463,9 @@ export class DatePickerElement extends HTMLElementBase {
       this.#rangeEntryError = null;
       this.#rangeValue = null;
       this.#rangeAnchor = null;
+      this.#syncFormState();
       if (hadValue) config.onChange?.(null);
-      this.#renderView();
+      this.#renderAfterEntry(config);
       return true;
     }
 
@@ -1481,7 +1495,7 @@ export class DatePickerElement extends HTMLElementBase {
       return false;
     }
     this.#commitRange(config, start.date, end.date);
-    this.#renderView();
+    this.#renderAfterEntry(config);
     return true;
   }
 
@@ -1522,6 +1536,7 @@ export class DatePickerElement extends HTMLElementBase {
       this.#rangeStartDraft = null;
       this.#rangeEndDraft = null;
       this.#rangeEntryError = null;
+      this.#syncFormState();
       config.onChange?.(null);
     } else {
       this.#value = null;
@@ -1529,6 +1544,7 @@ export class DatePickerElement extends HTMLElementBase {
       // rather than stale text the user never committed.
       this.#entryDraft = null;
       this.#entryError = null;
+      this.#syncFormState();
       config.onChange?.('');
     }
     this.#closeDialog(true);

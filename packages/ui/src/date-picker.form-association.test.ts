@@ -418,3 +418,240 @@ describe('sb-date-picker disabled configuration', () => {
     ]);
   });
 });
+
+/** Click the control matching `selector`, failing when it is not rendered. */
+function press(el: DatePickerElement, selector: string): void {
+  const target = el.querySelector<HTMLElement>(selector);
+  if (!target) throw new Error(`${selector} not rendered`);
+  target.click();
+}
+
+function enter(el: DatePickerElement, selector: string, text: string): void {
+  const input = el.querySelector<HTMLInputElement>(selector);
+  if (!input) throw new Error(`${selector} not rendered`);
+  typeInto(input, text);
+  keydown(input, 'Enter');
+}
+
+describe('DatePicker form state inside onChange', () => {
+  /** What the form would post and validate at the moment `onChange` runs. */
+  interface Seen {
+    readonly arg: unknown;
+    readonly state: unknown;
+    readonly valid: boolean;
+    readonly value: unknown;
+  }
+
+  function capture(el: () => DatePickerElement, seen: Seen[]): (arg: unknown) => void {
+    return (arg) => {
+      const now = state(el());
+      seen.push({
+        arg,
+        state: now.state,
+        valid: now.valid,
+        value: typeof now.value === 'string' ? now.value : entries(el()),
+      });
+    };
+  }
+
+  function mountSingle(seen: Seen[]): DatePickerElement {
+    const el: DatePickerElement = mountDate({
+      label: 'Due',
+      locale: 'en-US',
+      name: 'due',
+      onChange: capture(() => el, seen),
+      textEntry: true,
+      value: '2026-06-10',
+    });
+    return el;
+  }
+
+  function mountRange(seen: Seen[]): DatePickerElement {
+    const el: DatePickerElement = mountDate({
+      label: 'Window',
+      locale: 'en-US',
+      mode: 'range',
+      name: 'window',
+      onChange: capture(() => el, seen),
+      presets: [{ label: 'First week', range: { end: '2026-06-07', start: '2026-06-01' } }],
+      textEntry: true,
+      value: { end: '2026-06-20', start: '2026-06-10' },
+    });
+    return el;
+  }
+
+  const single = (value: string): Seen => ({ arg: value, state: value, valid: true, value });
+  const range = (start: string, end: string): Seen => ({
+    arg: start === '' ? null : { end, start },
+    state: JSON.stringify(start === '' ? [] : [start, end]),
+    valid: true,
+    value: [
+      ['window-start', start],
+      ['window-end', end],
+    ],
+  });
+
+  const singleActions: ReadonlyArray<[string, string, (el: DatePickerElement) => void]> = [
+    ['typed date', '2026-06-20', (el) => enter(el, '[data-dp-input]', '2026-06-20')],
+    ['typed empty field', '', (el) => enter(el, '[data-dp-input]', '')],
+    [
+      'calendar day',
+      '2026-06-15',
+      (el) => {
+        press(el, '[data-dp-trigger]');
+        press(el, '[data-date="2026-06-15"]');
+      },
+    ],
+    [
+      'Clear button',
+      '',
+      (el) => {
+        press(el, '[data-dp-trigger]');
+        press(el, '[data-dp-clear]');
+      },
+    ],
+  ];
+
+  it.each(singleActions)('single: %s', (_route, value, act) => {
+    const seen: Seen[] = [];
+    const el = mountSingle(seen);
+    // A refused entry first, so the commit also has a validity verdict to retract.
+    enter(el, '[data-dp-input]', '2026-02-31');
+    act(el);
+    expect(seen).toEqual([single(value)]);
+  });
+
+  const rangeActions: ReadonlyArray<[string, string, string, (el: DatePickerElement) => void]> = [
+    [
+      'typed pair',
+      '2026-07-01',
+      '2026-07-05',
+      (el) => {
+        const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+        if (!start) throw new Error('input not rendered');
+        typeInto(start, '2026-07-01');
+        enter(el, '[data-dp-input-end]', '2026-07-05');
+      },
+    ],
+    [
+      'typed empty fields',
+      '',
+      '',
+      (el) => {
+        const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+        if (!start) throw new Error('input not rendered');
+        typeInto(start, '');
+        enter(el, '[data-dp-input-end]', '');
+      },
+    ],
+    [
+      'two day picks',
+      '2026-06-15',
+      '2026-06-18',
+      (el) => {
+        press(el, '[data-dp-trigger]');
+        press(el, '[data-date="2026-06-15"]');
+        press(el, '[data-date="2026-06-18"]');
+      },
+    ],
+    [
+      'preset',
+      '2026-06-01',
+      '2026-06-07',
+      (el) => {
+        press(el, '[data-dp-trigger]');
+        press(el, '[data-dp-preset]');
+      },
+    ],
+    [
+      'Clear button',
+      '',
+      '',
+      (el) => {
+        press(el, '[data-dp-trigger]');
+        press(el, '[data-dp-clear]');
+      },
+    ],
+  ];
+
+  it.each(rangeActions)('range: %s', (_route, start, end, act) => {
+    const seen: Seen[] = [];
+    const el = mountRange(seen);
+    enter(el, '[data-dp-input-start]', '2026-02-31');
+    act(el);
+    expect(seen).toEqual([range(start, end)]);
+  });
+
+  it('an incomplete range, invalid text or a disabled picker commits nothing', () => {
+    const seen: Seen[] = [];
+    const el = mountRange(seen);
+    enter(el, '[data-dp-input-start]', '');
+    enter(el, '[data-dp-input-start]', 'soon');
+    expect(entries(el)).toEqual([
+      ['window-start', '2026-06-10'],
+      ['window-end', '2026-06-20'],
+    ]);
+    press(el, '[data-dp-trigger]');
+    const preset = el.querySelector<HTMLElement>('[data-dp-preset]');
+    el.formDisabledCallback(true);
+    preset?.click();
+    el.formDisabledCallback(false);
+    expect(entries(el)).toEqual([
+      ['window-start', '2026-06-10'],
+      ['window-end', '2026-06-20'],
+    ]);
+    expect(seen).toEqual([]);
+  });
+
+  it.each(['2026-06-20', ''])(
+    'a configuration pushed back by onChange(%j) wins in the form value and the typed field',
+    (typed) => {
+      const config: SingleDatePickerConfiguration = {
+        label: 'Due',
+        locale: 'en-US',
+        name: 'due',
+        onChange: () => {
+          el.configuration = { ...config };
+        },
+        textEntry: true,
+        value: '2026-06-10',
+      };
+      const el: DatePickerElement = mountDate(config);
+      enter(el, '[data-dp-input]', typed);
+      expect(state(el).value).toBe('2026-06-10');
+      expect(el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('2026-06-10');
+    }
+  );
+
+  it('a range pushed back by onChange wins, and it is the one announced', () => {
+    const spoken: string[] = [];
+    const config: RangeDatePickerConfiguration = {
+      label: 'Window',
+      locale: 'en-US',
+      mode: 'range',
+      name: 'window',
+      onChange: () => {
+        el.configuration = { ...config };
+      },
+      rangeSelectedMessage: (start, end) => {
+        const message = `${start} / ${end}`;
+        spoken.push(message);
+        return message;
+      },
+      textEntry: true,
+      value: { end: '2026-06-20', start: '2026-06-10' },
+    };
+    const el: DatePickerElement = mountDate(config);
+    spoken.length = 0;
+    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
+    if (!start) throw new Error('input not rendered');
+    typeInto(start, '2026-07-01');
+    enter(el, '[data-dp-input-end]', '2026-07-05');
+    expect(entries(el)).toEqual([
+      ['window-start', '2026-06-10'],
+      ['window-end', '2026-06-20'],
+    ]);
+    expect(start.value).toBe('2026-06-10');
+    expect(spoken).toEqual(['Wednesday, June 10, 2026 / Saturday, June 20, 2026']);
+  });
+});

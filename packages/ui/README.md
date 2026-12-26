@@ -1072,6 +1072,9 @@ submit a value only while an enabled item carries it, as native options and radi
   entry also marks the element invalid through `setValidity` (a custom error carrying the same inline
   message, anchored on the field), so native constraint validation blocks the submit until the field is
   corrected.
+- **Current inside `onChange`.** When `date-picker` calls `onChange`, the form already holds the
+  reported value, restore state and validity, so saving or submitting the form from the callback
+  sends what it reports. A `configuration` set from the callback wins over the edit that raised it.
 - **Reset.** `form.reset()` restores the value the control was **first configured with**: the
   committed value, any typed draft and its error, a pending range anchor and an open calendar. When
   that differs from the current value `onChange` is called with the restored value, so a controlled
