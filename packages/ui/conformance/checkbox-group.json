@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "A fieldset named by its legend holds the summary box and the choices.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "A fieldset named by its legend holds the summary box and the choices, and each box is named by its own label.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Checked is a check mark and mixed is a bar. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The edge of an empty box measures at least 3.2:1 and the fill of a checked one at least 4.57:1 in every theme measured.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Lowest ratios in the eight themes: the edge of an empty box 3.04:1 (3.32:1 in a card), the fill of a checked or mixed one 4.57:1 (3.92:1 in a card), and the mark on that fill 4.57:1.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab reached every enabled box, and Space changed a choice and the summary box. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Tab reached every enabled box. Space changed a choice, and on the summary box it checked and then cleared every enabled choice. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"Select all\", \"Email\", \"Text message\", \"Push notification\", \"Set from code\" and others). When the focused item is removed, focus moves to a neighbouring box or to the summary box: read in the source, and proven by checkbox-group.element.test.ts.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Tab order follows the reading order (\"Select all\", \"Email\", \"Text message\", \"Push notification\", \"Set from code\" and others). When the focused item was removed from the element, focus moved to the next box, to the one before it when none followed, and to the summary box when no item was left.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Select all\", \"Email\", \"Text message\", \"Push notification\", \"Set from code\" and others.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "All 11 Tab stops drew a focus ring in each of the eight themes, at least 3.92:1 against what is behind the control, and a solid 2 px outline with colours forced. Measured in Chromium; check:gallery looks for a visible indicator in three engines.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Pressing the pointer on each control in the window and leaving it before the release changed nothing. The source acts on click.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Changing a box changes only that box, the summary box or the choices it stands for, and the text that shows the value.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no state with an input error.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every field has a label.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. A fieldset named by its legend holds the summary box and the choices.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "Read in the accessibility tree and as keys changed it. A group named by its legend holds the summary box and the choices. Each is a checkbox with its name and state, and the summary box went between mixed, checked and unchecked with the choices.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-ebcb2defa4d70fd611d095ec3634bfa17271f8fcb22de6b45479a3d64e304c60"
+      "notes": "The component shows no message about the result of an action. The line of text under a group belongs to the gallery and repeats what the boxes expose.",
+      "sourceHash": "sha256-3d0baf9163d8d45e02dbfa54a07982e461c68412b59fef178e4e16bff9f46c3d"
     }
   ]
 }

@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "The demo has no non-text content; the dashed edge is decoration.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The title is a heading of the level the caller picks.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "The title is a heading of the level the caller picks: levels 4 and 5 in the demo.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "The order of the text in the document matches its order on screen: title, description, action.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No information is given by colour.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The action is identified by its text; the dashed edge is decoration.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "The action is identified by its text, at least 4.58:1 in all eight themes; the dashed edge is decoration. The focus ring measures at least 4.25:1.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The actions are native buttons that Tab reached. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "The actions are native buttons that Tab reached. Driven in Chromium.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Add a member\", \"Clear filters\", \"Reset the search\").",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Labels say what the control or graphic is for: \"Add a member\", \"Clear filters\", \"Reset the search\".",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "Labels say what the control or graphic is for: \"Add a member\", \"Clear filters\", \"Reset the search\". Each title says what is missing.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "Every Tab stop showed a focus ring, and an outline with colours forced.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "Pressing the pointer on each control and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "Every control is named by its visible text.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "No two controls in the demo have the same function, and each name comes from the caller.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. The title is a heading of the level the caller picks.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "Read in the accessibility tree. The title is a heading of the level the caller picks and the action is a native button named by its text.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "With announce: true the title and description are written to the polite live region; the default is silent because it is part of the page.",
-      "sourceHash": "sha256-5648088ea5ddd7c476737ded7880f0eab8c983c8b60b356f30d78f391f3c7174"
+      "notes": "With announce: true the title and description are written to the polite live region when they appear or change (source: announcesContent()); the default is silent because it is part of the page.",
+      "sourceHash": "sha256-274cdf4e2ea0452a7a2faf39597ce8dd08ffb8f3b99302a0dee62f5c96264c59"
     }
   ]
 }
