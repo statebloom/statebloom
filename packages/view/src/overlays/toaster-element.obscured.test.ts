@@ -1,0 +1,200 @@
+// The toast stack never hides the control that has keyboard focus (WCAG 2.4.11), at 320 by 256 CSS px:
+// 1280 by 1024 at 400% zoom. With the stylesheet @statebloom/ui ships, real Tab presses, and
+// `elementFromPoint` for what is painted on top.
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { page, server, userEvent } from 'vitest/browser';
+import { teardownAnnouncer } from '../announcer.js';
+import { defineOverlay, type OverlayElement } from './overlay-element.js';
+import { toast } from './toast.js';
+import { defineToaster } from './toaster-element.js';
+
+const sheet = document.createElement('link');
+const size = { height: innerHeight, width: innerWidth };
+
+beforeAll(async () => {
+  sheet.rel = 'stylesheet';
+  sheet.href = new URL('../../../ui/styles.css', import.meta.url).href;
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  sheet.addEventListener('load', () => resolve());
+  sheet.addEventListener('error', reject);
+  document.head.append(sheet);
+  await promise;
+  defineToaster();
+  defineOverlay();
+});
+afterAll(async () => {
+  sheet.remove();
+  await page.viewport(size.width, size.height);
+});
+
+beforeEach(async () => {
+  await page.viewport(320, 256);
+});
+afterEach(() => {
+  // First: a toaster whose hosting dialog is removed goes back to the page.
+  document.querySelector('sb-toaster')?.remove();
+  document.body.replaceChildren();
+  document.body.removeAttribute('style');
+  teardownAnnouncer();
+  scrollTo(0, 0);
+});
+
+/** A page of `count` full-width buttons, 24px high and 8px apart, and the toaster. */
+function mount(count: number): HTMLButtonElement[] {
+  document.body.style.margin = '0';
+  const buttons = Array.from({ length: count }, (_, index) => {
+    const button = document.createElement('button');
+    button.textContent = `Button ${index}`;
+    button.style.cssText =
+      'display:block;box-sizing:border-box;width:200px;height:24px;margin:0 60px 8px';
+    return button;
+  });
+  document.body.append(...buttons, document.createElement('sb-toaster'));
+  return buttons;
+}
+
+const stack = (): HTMLElement => document.querySelector<HTMLElement>('sb-toaster [role="region"]')!;
+const stackIsAtBottom = (): boolean => {
+  const { bottom, top } = stack().getBoundingClientRect();
+  return top > innerHeight - bottom;
+};
+
+/** The share of the sampled points of `control` where it is what is painted on top. A point outside
+ * the viewport counts as not visible, so a control scrolled away cannot pass. */
+function visibleShare(control: Element): number {
+  const { height, left, top, width } = control.getBoundingClientRect();
+  const steps = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
+  const points = steps.flatMap((x) => steps.map((y) => [left + x * width, top + y * height]));
+  const visible = points.filter(([x, y]) => {
+    const hit = document.elementFromPoint(x!, y!);
+    return hit !== null && control.contains(hit);
+  });
+  return visible.length / points.length;
+}
+
+/** Three frames: an `IntersectionObserver` reports after the frame in which its target moved. */
+async function settled(): Promise<void> {
+  for (let frame = 0; frame < 3; frame += 1) {
+    const { promise, resolve } = Promise.withResolvers<unknown>();
+    requestAnimationFrame(resolve);
+    await promise;
+  }
+}
+
+/** macOS WebKit's plain Tab skips buttons unless full keyboard access is on. */
+async function tab({ shift = false } = {}): Promise<void> {
+  if (server.browser === 'webkit' && server.platform === 'darwin') {
+    await userEvent.keyboard(shift ? '{Shift>}{Alt>}{Tab}{/Alt}{/Shift}' : '{Alt>}{Tab}{/Alt}');
+  } else await userEvent.tab({ shift });
+  await settled();
+}
+
+/** Puts keyboard focus on the first button. Where a first Tab goes in a page rebuilt between tests
+ * depends on the engine, so the Tab starts from the second button. */
+async function enter([first, second]: readonly HTMLButtonElement[]): Promise<void> {
+  second!.focus();
+  await tab({ shift: true });
+  expect(document.activeElement).toBe(first);
+}
+
+const LONG = 'Could not save the changes. Check the connection and try again.';
+
+describe('a toast at 320 by 256 CSS px', () => {
+  it.each([
+    ['one toast', [LONG]],
+    ['two toasts', [LONG, 'Changes saved to this device, and shared.']],
+    ['a toast taller than the viewport', [LONG.repeat(6)]],
+  ])('%s never hides the focused button, with Tab or Shift+Tab', async (_name, messages) => {
+    const buttons = mount(20);
+    await enter(buttons);
+    toast.error(messages[0]!);
+    if (messages[1]) toast.success(messages[1], { duration: 600_000 });
+    await settled();
+    expect(stack().childElementCount).toBe(messages.length);
+    // The toast appears over the button that already has focus.
+    expect(visibleShare(buttons[0]!)).toBeGreaterThanOrEqual(0.4);
+
+    for (const button of buttons.slice(1)) {
+      await tab();
+      expect(document.activeElement).toBe(button);
+      expect(visibleShare(button), button.textContent!).toBeGreaterThanOrEqual(0.4);
+    }
+    for (const button of buttons.slice(0, -1).reverse()) {
+      await tab({ shift: true });
+      expect(document.activeElement).toBe(button);
+      expect(visibleShare(button), button.textContent!).toBeGreaterThanOrEqual(0.4);
+    }
+  });
+
+  it('moves off a focused button that is scrolled under it', async () => {
+    const buttons = mount(20);
+    await enter(buttons);
+    for (let press = 0; press < 6; press += 1) await tab();
+    const button = buttons[6]!;
+    toast.error(LONG);
+    await settled();
+    expect(stackIsAtBottom()).toBe(false);
+    const { top } = button.getBoundingClientRect();
+    scrollBy(0, top - 40);
+    await settled();
+    expect(visibleShare(button)).toBe(1);
+  });
+
+  it('moves off a focused control in a modal dialog, where the stack is in the top layer', async () => {
+    mount(1);
+    const overlay = document.createElement('sb-overlay') as OverlayElement;
+    document.body.append(overlay);
+    const content = document.createElement('div');
+    const fields = Array.from({ length: 12 }, (_, index) => {
+      const field = document.createElement('input');
+      field.setAttribute('aria-label', `Field ${index}`);
+      field.style.cssText = 'display:block;box-sizing:border-box;height:24px;margin:0 0 4px';
+      return field;
+    });
+    content.append(...fields);
+    overlay.configuration = { content, onClose: () => overlay.remove(), title: 'Edit' };
+    await expect.poll(() => overlay.querySelector('dialog')?.open).toBe(true);
+    toast.error(LONG.repeat(6)); // over the whole dialog, unless it is capped
+    fields[0]!.focus();
+    await settled();
+    expect(stack().matches('dialog [popover]')).toBe(true);
+    expect(visibleShare(fields[0]!)).toBeGreaterThanOrEqual(0.4);
+    for (const field of fields.slice(1)) {
+      await tab();
+      expect(document.activeElement).toBe(field);
+      expect(visibleShare(field), field.ariaLabel!).toBeGreaterThanOrEqual(0.4);
+    }
+    for (const field of fields.slice(0, -1).reverse()) {
+      await tab({ shift: true });
+      expect(document.activeElement).toBe(field);
+      expect(visibleShare(field), field.ariaLabel!).toBeGreaterThanOrEqual(0.4);
+    }
+  });
+});
+
+describe('where the stack is', () => {
+  it('stays at the top while it hides no focused control, and starts there again', async () => {
+    const buttons = mount(3);
+    buttons[0]!.style.marginTop = '24px';
+    toast.error('First');
+    await settled();
+    expect(stackIsAtBottom()).toBe(false);
+
+    await enter(buttons);
+    expect(stackIsAtBottom()).toBe(true);
+
+    stack().querySelector('button')!.click();
+    buttons[0]!.blur();
+    toast.error('Second');
+    await settled();
+    expect(stackIsAtBottom()).toBe(false);
+  });
+
+  it('stays at the top for a button pressed with a pointer', async () => {
+    const [, button] = mount(3);
+    button!.addEventListener('click', () => toast.error('Failed'));
+    await userEvent.click(button!);
+    await settled();
+    expect(stackIsAtBottom()).toBe(false);
+  });
+});

@@ -1321,20 +1321,12 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   toast, then back to that element (the `main` landmark when it is gone). While a modal dialog is
   open the stack sits inside it, and focus stays in the dialog. Nothing on screen shows the F6 key, so
   list it where your application explains its keyboard shortcuts.
-- **Focus not obscured (WCAG 2.4.11).** The stack is fixed to the top of the window and can cover the
-  control that has focus. Reserve its height on the page's scroll container while a toast is up, so
-  a control that Tab brings into view stops below it. The package does not do this for you, because
-  the scroll container is your layout's choice:
-
-  ```css
-  :root:has([role='region'] > [data-toast-type]) {
-    scroll-padding-top: 7rem; /* one toast of up to three lines */
-  }
-  ```
-
-  With a sticky header, use `max(<header height>, 7rem)`. The padding acts only when the page scrolls
-  a control into view: check in your application that a small control at the top of the page is not
-  covered completely.
+- **Focus not obscured (WCAG 2.4.11).** The stack is fixed to the top of the window. When it would
+  hide more than half of the control that shows keyboard focus (`:focus-visible`), it moves to the
+  bottom of the window, and stays there until the last toast is gone or it would hide the focused
+  control there. In a window so short that it would hide the control at both edges, the stack is also
+  limited to half the window's height and scrolls. Your page needs no scroll padding for toasts. A bar
+  of your own fixed to the bottom of the window can be under the stack while it is there.
 
 ## If `sb-*` collides with something else on the page
 

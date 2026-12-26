@@ -114,11 +114,10 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
-    The toast stack is fixed to the top of the window and can overlap a focused control. At level
-    AA a partial overlap conforms; only a control that is covered completely fails. Reserve the
-    height of a toast as <code>scroll-padding-top</code> while one is showing; the "Toasts" section
-    of the <code>@statebloom/view</code> README has the rule. No check in the
-    repository measures this, so measure it in your application: with a toast showing, at the
+    The toast stack is fixed to the top of the window. When it would hide more than half of the
+    control that shows keyboard focus, it moves to the bottom of the window, so it needs no scroll
+    padding. At level AA a partial overlap conforms; only a control that is covered completely fails.
+    For content of your own that is fixed over the page, measure it in your application: at the
     narrowest and shortest viewports you support, sample
     <code>document.elementFromPoint()</code> over a grid of points on the focused control, not only
     its centre, since the order in which elements are painted decides what is on top and comparing
