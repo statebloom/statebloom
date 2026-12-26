@@ -10,7 +10,12 @@ import {
   deleteQuarantinedIntents,
   readQuarantinedIntents,
 } from './intent/quarantine.js';
-import { createPgliteIntentPersistence, loadIntents } from './intent/store.js';
+import {
+  createPgliteIntentPersistence,
+  loadConflicts,
+  loadIntents,
+  loadRejects,
+} from './intent/store.js';
 import {
   buildTableBlocks,
   claimStoreOwner,
@@ -22,6 +27,7 @@ import {
   partitionSchemaDdl,
   readSchemaVersion,
   splitSchemaBlocks,
+  upgradeSchema,
 } from './schema-loader.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
@@ -49,8 +55,104 @@ CREATE TABLE notes (
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const INTENT_ID = 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91';
 
+describe('upgradeSchema, the upgrade of a caller that boots without `schema`', () => {
+  const OTHER_WS = asWorkspaceId('8e2f4d3b-6c7f-4a91-8b2c-3d4e5f6a7b8c');
+  const id = (n: number) => asIntentId(`c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c0${n}`);
+  const NOTE = asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c');
+
+  /** A v1 store with a row of every kind an upgrade keeps, and one it drops. */
+  async function seed(): Promise<PgliteEngine> {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await loadSchema(engine, { sql: SCHEMA_SQL, version: 1 });
+    const write = (n: number, status: Intent<unknown>['status'], serverRevision?: number) => ({
+      id: id(n),
+      entityId: NOTE,
+      change: { title: `write ${n}` },
+      expectedRevision: 3,
+      auditLabel: 'note.title.update',
+      status,
+      ts: n,
+      ...(serverRevision === undefined ? {} : { serverRevision }),
+    });
+    const persistence = createPgliteIntentPersistence(engine, WS);
+    await persistence.insert(write(1, 'confirmed', 4));
+    await persistence.insert(write(2, 'pending'));
+    await persistence.insert(write(3, 'queued'));
+    await persistence.insert(write(4, 'pending'));
+    await persistence.update(id(4), 'rejected', undefined, {
+      revision: 7,
+      value: { title: 'server title' },
+    });
+    await persistence.insert(write(5, 'rejected'));
+    await persistence.insert(write(6, 'superseded'));
+    await createPgliteIntentPersistence(engine, OTHER_WS).insert(write(7, 'queued'));
+    return engine;
+  }
+  const rows = async (engine: PgliteEngine) =>
+    (await engine.query<Record<string, unknown>>('SELECT * FROM intents ORDER BY ts')).rows;
+
+  it.each([
+    { name: 'a version bump', schema: { sql: SCHEMA_SQL, version: 2 } },
+    {
+      name: 'a changed DDL under the same version',
+      schema: { sql: SCHEMA_SQL.replace('title text,', 'title text,\n  body text,'), version: 1 },
+    },
+  ])('keeps every row of the log as it was across $name', async ({ schema }) => {
+    const engine = await seed();
+    const kept = (await rows(engine)).filter((row) => row['status'] !== 'superseded');
+
+    const check = await upgradeSchema(engine, schema);
+
+    expect(check).toMatchObject({ discarded: true, priorVersion: 1, intentCount: 6 });
+    expect(await rows(engine)).toEqual(kept);
+    expect(await readSchemaVersion(engine)).toBe(schema.version);
+    // The conflict still has both versions to choose from, and is not listed as a plain refusal.
+    expect(await loadConflicts(engine, WS)).toMatchObject([
+      {
+        intentId: id(4),
+        change: { title: 'write 4' },
+        serverRevision: 7,
+        serverValue: { title: 'server title' },
+      },
+    ]);
+    expect((await loadRejects(engine, WS)).map((it) => it.intentId)).toEqual([id(5)]);
+    expect((await loadIntents(engine, OTHER_WS)).map((it) => it.id)).toEqual([id(7)]);
+    // Up to date now: a second call changes nothing.
+    expect(await upgradeSchema(engine, schema)).toMatchObject({ discarded: false });
+    expect(await rows(engine)).toEqual(kept);
+    await engine.close();
+  });
+
+  it('that cannot write a row back leaves the previous schema and the whole log', async () => {
+    const engine = await seed();
+    const before = await rows(engine);
+    const tightened = SCHEMA_SQL.replace(
+      'audit_label text NOT NULL,',
+      "audit_label text NOT NULL CHECK (audit_label <> 'note.title.update'),"
+    );
+    await expect(upgradeSchema(engine, { sql: tightened, version: 2 })).rejects.toThrow();
+    expect(await rows(engine)).toEqual(before);
+    expect(await readSchemaVersion(engine)).toBe(1);
+    await engine.close();
+  });
+
+  it('loads a fresh store, and refuses one a newer version wrote', async () => {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    expect(await upgradeSchema(engine, { sql: SCHEMA_SQL, version: 2 })).toMatchObject({
+      discarded: false,
+      priorVersion: null,
+    });
+    expect(await readSchemaVersion(engine)).toBe(2);
+    expect(await rows(engine)).toEqual([]);
+    await expect(upgradeSchema(engine, { sql: SCHEMA_SQL, version: 1 })).rejects.toBeInstanceOf(
+      SchemaDowngradeError
+    );
+    await engine.close();
+  });
+});
+
 describe('discardStaleSchema keeps the unsent intent log', () => {
-  it('returns the queued intents and their count; they replay after loadSchema', async () => {
+  it('returns the queued intents and their count', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, { sql: SCHEMA_SQL, version: 1 });
     await createPgliteIntentPersistence(engine, WS).insert({
@@ -66,11 +168,6 @@ describe('discardStaleSchema keeps the unsent intent log', () => {
     const check = await discardStaleSchema(engine, { sql: SCHEMA_SQL, version: 2 });
     expect(check).toMatchObject({ discarded: true, priorVersion: 1, intentCount: 1 });
     expect(check.preservedIntents.map((it) => it.id)).toEqual([INTENT_ID]);
-
-    await loadSchema(engine, { sql: SCHEMA_SQL, version: 2 });
-    const persistence = createPgliteIntentPersistence(engine, WS);
-    for (const intent of check.preservedIntents) await persistence.insert(intent);
-    expect((await loadIntents(engine, WS)).map((it) => it.id)).toEqual([INTENT_ID]);
     await engine.close();
   });
 

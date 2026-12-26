@@ -2,7 +2,7 @@
 // database (one whose schema no longer matches the DDL) is detected and discarded on boot. The DDL
 // is a parameter: this loader carries no app-specific schema; the consumer supplies it.
 import type { Intent } from '@statebloom/boundaries';
-import type { PgliteEngine } from './engine.js';
+import type { PgliteEngine, PgliteTransaction } from './engine.js';
 import { copyStaleRowsToQuarantine, DROP_QUARANTINE_TABLE } from './intent/quarantine.js';
 import { intentFromRow, mapRows } from './intent/store.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
@@ -266,9 +266,10 @@ export interface StaleSchemaCheck {
   intentCount: number;
   /**
    * The stale log's rows that still parse as intents, in log order, without the `superseded` and
-   * `abandoned` ones, which are dropped with the table. Re-insert them after
-   * `loadSchema` (e.g. via `createPgliteIntentPersistence(...).insert`) to replay them, or use
-   * them to warn the user.
+   * `abandoned` ones, which are dropped with the table: enough to tell the user about them. An
+   * intent alone is less than its row, which also holds its workspace and the server's version of a
+   * conflict, so the log is not restored from these: `upgradeSchema` and `bootCoordinator`'s
+   * `schema` write the rows back whole.
    */
   preservedIntents: ReadonlyArray<Intent<Partial<Record<string, unknown>>>>;
   /** The schema version stamped in the local DB before the check, or null if it was never stamped. */
@@ -435,14 +436,14 @@ async function discardStale(
  * does not exist`. The version stamp is the "discard on shape change" signal, and this function is
  * what acts on it.
  *
- * The intent log is the only copy of user writes not yet on the server, so its rows are read
- * before the drop and returned on the result (`preservedIntents`, `intentCount`) for the caller to
- * re-insert after `loadSchema`. A row that does not parse as an intent is copied whole to the intent
- * quarantine before the drop (`quarantined`; `readQuarantinedIntents`). On an engine each statement
- * commits on its own, so the log lives only in memory until the re-insert, and a death between the
- * copy and the drop leaves a quarantined row in `intents` too, to be copied again by the next
- * discard; pass a `PgliteTransaction` and do the reload and re-insert in the same transaction to
- * close both windows. `bootSchema` (behind `bootCoordinator`'s `schema` option) does.
+ * The intent log is the only copy of user writes not yet on the server, and this drops it. To
+ * upgrade a store, call `upgradeSchema`, or boot with `bootCoordinator`'s `schema`: both write every
+ * row back as it was, in the transaction that drops it. This function is for a caller that means to
+ * lose the log: it returns the intents (`preservedIntents`, `intentCount`) so the caller can report
+ * them, without the server's version of a conflict, and on an engine each statement commits on its
+ * own, so an interruption loses them too. A row that does not parse as an intent is copied whole to
+ * the intent quarantine before the drop (`quarantined`; `readQuarantinedIntents`); a death between
+ * the copy and the drop leaves it in `intents` too, to be copied again by the next discard.
  *
  * A fresh DB (no prior stamp) and a DB already at the current version and DDL are left untouched:
  * there is nothing stale to drop, so cached rows survive (the warm-boot path). */
@@ -481,6 +482,39 @@ async function restoreIntentRow(
 }
 
 /**
+ * `discardStaleSchema`, then create the boot-critical tables, write the preserved intent log back
+ * row by row and stamp the version last, all in `tx`.
+ */
+async function rebuildSchema(
+  tx: PgliteTransaction,
+  schema: ClientSchema
+): Promise<{ check: StaleSchemaCheck; deferred: ReadonlyArray<string> }> {
+  const { check, rows } = await discardStale(tx, schema);
+  const deferred = await createBootTables(tx, schema);
+  for (const row of rows) await restoreIntentRow(tx, row);
+  await stampSchema(tx, schema);
+  return { check, deferred };
+}
+
+/**
+ * Bring a store to `schema` for a caller that boots without `bootCoordinator`'s `schema` option, in
+ * place of `loadSchema`: a stale store is discarded and recreated as `discardStaleSchema` and
+ * `loadSchema` do, and every row of its intent log is written back as it was (workspace, status,
+ * revisions, and the server's version of a conflict still to be resolved). A fresh store is created
+ * and a current one left alone. It is one transaction but for the deferred indexes: an interruption,
+ * or a row the new DDL refuses, leaves the previous schema with its log. A store a newer version
+ * wrote throws `SchemaDowngradeError`. Returns what was found; the log needs no restoring.
+ */
+export async function upgradeSchema(
+  engine: PgliteEngine,
+  schema: ClientSchema
+): Promise<StaleSchemaCheck> {
+  const { check, deferred } = await engine.transaction((tx) => rebuildSchema(tx, schema));
+  await loadDeferredIndexes(engine, deferred);
+  return check;
+}
+
+/**
  * Boot the client schema in one transaction: `claimStoreOwner` (another user's stamp throws
  * `StoreOwnerError` before anything is dropped; with `takeOver`, that user's store is dropped and
  * `userId` adopts it), `discardStaleSchema` (a store of a newer schema version throws
@@ -500,13 +534,7 @@ export async function bootSchema(
 ): Promise<StaleSchemaCheck> {
   const { check, deferred } = await engine.transaction(async (tx) => {
     await claimStoreOwner(tx, userId, takeOver ? schema : undefined);
-    const discard = await discardStale(tx, schema);
-    const deferredIndexes = await createBootTables(tx, schema);
-    for (const row of discard.rows) {
-      await restoreIntentRow(tx, row);
-    }
-    await stampSchema(tx, schema);
-    return { check: discard.check, deferred: deferredIndexes };
+    return rebuildSchema(tx, schema);
   });
   await loadDeferredIndexes(engine, deferred);
   return check;

@@ -185,6 +185,7 @@ export {
   readSchemaVersion,
   splitSchemaBlocks,
   stampSchema,
+  upgradeSchema,
   wipeSchema,
   type ClientSchema,
   type SchemaDiscardReason,
