@@ -250,7 +250,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.3.1",
@@ -267,7 +267,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Every field has its own label; errors are tied to their field with aria-describedby.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.3.2",
@@ -284,7 +284,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.3.3",
@@ -301,7 +301,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.3.5",
@@ -318,7 +318,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Full name and email carry autocomplete name and email; the other fields are not about the user.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.4.1",
@@ -335,7 +335,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "An error is a sentence under its field. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.4.5",
@@ -352,7 +352,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.4.11",
@@ -369,7 +369,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The edges of the fields measure at least 3.04:1 in all eight themes, and at least 4.65:1 while they show an error.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "1.4.13",
@@ -386,7 +386,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.1.1",
@@ -403,7 +403,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab reached every field, and Enter submitted, on the button and in a single-line field. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.1.4",
@@ -420,7 +420,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.2.1",
@@ -437,7 +437,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.2.2",
@@ -454,7 +454,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.3.1",
@@ -471,7 +471,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.4.3",
@@ -488,7 +488,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Full name\", \"Email\", \"Topic\", \"Message\", \"Send message\").",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.4.4",
@@ -505,7 +505,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.4.6",
@@ -522,7 +522,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Full name\", \"Email\", \"Topic\", \"Message\", \"Send message\".",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.4.7",
@@ -539,7 +539,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The focus ring measures at least 4.57:1 in all eight themes.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.4.11",
@@ -555,8 +555,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "notes": "No focused control was covered by other content at 1280 px or at 320 by 256 px. In the small window the message field reached past the lower edge, with more than half of it in view.",
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.5.1",
@@ -573,7 +573,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.5.2",
@@ -590,7 +590,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release neither submitted the form nor changed a value.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.5.3",
@@ -607,7 +607,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "2.5.7",
@@ -624,7 +624,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing the component adds is operated by dragging. The handle that resizes the message field is the browser's own.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.2.1",
@@ -641,7 +641,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address. Leaving the email field empty shows its error and leaves the focus where the user moved it.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.2.2",
@@ -658,7 +658,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Changing a field does not submit the form; Enter or the button does.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.2.4",
@@ -675,7 +675,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.3.1",
@@ -692,7 +692,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "After an empty submit all four fields had aria-invalid and their own message as description, and the first had the focus. Correcting a field removed its message.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.3.2",
@@ -709,7 +709,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Every field has a visible label, and the email field shows an example address. The demo does not mark its fields as required or give the minimum length of the message before a submit; the error messages then say so.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.3.3",
@@ -726,7 +726,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Each message says what to enter, with an example for the email address; the messages are the application's.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "3.3.8",
@@ -743,7 +743,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "4.1.2",
@@ -760,7 +760,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. Every field has its own label; errors are tied to their field with aria-describedby.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     },
     {
       "check": "4.1.3",
@@ -776,8 +776,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "Submitting an empty form showed one alert, \"Review the highlighted fields.\", and moved the focus to the first invalid field. Leaving the email field empty showed its message as an alert.",
-      "sourceHash": "sha256-fd7b4d3c7711a0c1e51435a99e97a49d3a43d2b84291aab558aa9c47cc9f085d"
+      "notes": "Submitting an empty form showed one alert, \"Review the highlighted fields.\", and moved the focus to the first invalid field. Leaving the email field empty showed its message as an alert. The \"Submitted\" line below the form belongs to the gallery, not to the component.",
+      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
     }
   ]
 }

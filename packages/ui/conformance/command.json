@@ -250,7 +250,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The close sign of the palette dialog is named \"Close dialog\". The other marks are drawn in CSS and repeat an exposed state.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.3.1",
@@ -267,7 +267,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The field is a combobox that controls a grid; each command is a row with one gridcell. The palette is a dialog named by its heading.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.3.2",
@@ -284,7 +284,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.3.3",
@@ -301,7 +301,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.3.5",
@@ -318,7 +318,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.4.1",
@@ -334,8 +334,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "The active row has aria-selected and an outline, also under forced colors. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "notes": "The active row has aria-selected and an outline, also under forced colors. A disabled command has fainter text and another cursor, is exposed as disabled, and is struck through with colours forced. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.4.5",
@@ -352,7 +352,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.4.11",
@@ -368,8 +368,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "The row the keyboard is on has a tint and an outline of at least 3.91:1 against the surface next to it, measured in all eight themes. The edge of the field measures at least 3.04:1.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "notes": "The row the keyboard is on has a tint and an outline of at least 3.91:1 against the surface next to it, measured in all eight themes. The edge of the field measures at least 3.04:1. The close sign of the palette dialog measures at least 5.14:1 against the surface in all eight themes, at least 6.04:1 under the pointer, and has an edge of its own with colours forced.",
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "1.4.13",
@@ -386,7 +386,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.1.1",
@@ -403,7 +403,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Arrow keys moved through the commands, typing filtered them and Enter ran one, but not the disabled one; the palette opened with Enter, kept Tab inside and closed with Escape. Driven in Chromium, and check:gallery runs its keyboard walk in three engines. A pointer that rests on the open list does not undo an arrow key (pointer-highlight.interaction.test.ts, three engines).",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.1.4",
@@ -420,7 +420,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.2.1",
@@ -437,7 +437,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.2.2",
@@ -454,7 +454,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.3.1",
@@ -471,7 +471,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.4.3",
@@ -488,7 +488,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Open command palette…\", \"Commands\", \"Saved commands\"). Opening moves the focus inside and closing returns it to the control.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.4.4",
@@ -505,7 +505,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.4.6",
@@ -522,7 +522,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Open command palette…\", \"Commands\", \"Saved commands\". The dialog has the heading \"Command palette\".",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.4.7",
@@ -539,7 +539,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The focus ring measures at least 4.25:1 in all eight themes. That includes the stops inside the palette dialog. The highlighted row has an outline: see 1.4.11.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.4.11",
@@ -556,7 +556,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px, inside the palette dialog either.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.5.1",
@@ -573,7 +573,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.5.2",
@@ -590,7 +590,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Pressing the pointer on each control and leaving it before the release changed no state. In the list a press highlights the row, and running it takes the release. A press on the backdrop closed the dialog only on release.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.5.3",
@@ -607,7 +607,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The button is named by its visible text. The fields have no visible label: their placeholder is an example of what to type. The close sign has no text to repeat.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "2.5.7",
@@ -624,7 +624,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.2.1",
@@ -641,7 +641,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.2.2",
@@ -658,7 +658,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing filters the commands; running one takes Enter or a click.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.2.4",
@@ -675,7 +675,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.3.1",
@@ -692,7 +692,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.3.2",
@@ -709,7 +709,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Each field has a name and a placeholder with an example; it has no visible label, and its place above the list tells what it searches.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.3.3",
@@ -726,7 +726,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "3.3.8",
@@ -743,7 +743,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "4.1.2",
@@ -760,7 +760,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. The field is a combobox that controls a grid; each command is a row with one gridcell. The field names an active cell only after the user typed or moved, and drops it when it loses the focus.",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     },
     {
       "check": "4.1.3",
@@ -777,7 +777,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The number of results is in a status next to the field, written once typing pauses (\"1 result\", \"0 results\").",
-      "sourceHash": "sha256-b1dbf6a68d347135ddc5c534d72c3e3c86764a746ef972867afdd98e49b3a909"
+      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
     }
   ]
 }

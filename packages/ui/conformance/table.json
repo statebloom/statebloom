@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The instruction names the headers and the keys.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The cursor row has a 2px outline and sorting has its own arrow. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "The cursor row has a 2px outline, the active cell or header a dashed one, a selected row a 4px bar at its start, and a sorted header an arrow. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The outline of the cursor row measures at least 4.25:1 in six themes measured.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "Measured in all eight themes: the outline of the cursor row at least 3.92:1 against the row and 4.25:1 against the surface around it, that of the active cell at least 4.25:1 and of the active header at least 3.91:1, the bar of a selected row at least 4.59:1, the sort arrow at least 4.73:1.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Arrows moved over rows, cells and headers, and Enter sorted; the element moved the same way. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "Arrows, Page Down, Home and End moved over rows, cells and headers, Enter and Space sorted on a header, Space, Shift+Arrow Down and Ctrl+A selected, and Enter opened the row; the element moved and sorted the same way. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Tasks\", \"Tasks, element\"). When new columns or another row height build the grid of the element anew, focus in a cell returns to the same control or to the grid: read in the source, and proven by virtual-list-element.test.ts.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Tasks\", \"Tasks, element\".",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "No focused control was covered by other content at 1280 px, and the row, cell or header the keys went to was never behind the sticky header or cut off by the edge of the grid.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "A press selects the row at once; the selection can be undone with Escape or another row, and nothing else happens before the release.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "A mouse press on a row, with or without Ctrl, changed nothing until its release, and nothing at all when it was released outside the grid or on another row; a click selected and opened the row. A touch or pen tap also acts on release, and a pan cancels it (source: createPointerInput()). A header sorts on click, so leaving it before the release did nothing.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The component asks for no input.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "The demo asks for no input: none of its columns can be edited, and F2 on a cell did nothing.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-cf5d83112a72450d6a8eca0949e96a30cad86afdabf7be3617201c340fdf063b"
+      "notes": "The component shows no message about the result of an action. What it writes to its polite live region (\"Row 2 of 500\") is the position of the row the keys went to.",
+      "sourceHash": "sha256-71b39d9edd51e049e5dfb3221b767cd27582f7a04cb459dbd9fa3f0410fa4f12"
     }
   ]
 }

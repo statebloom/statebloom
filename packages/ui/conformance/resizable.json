@@ -250,7 +250,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The separator has a name, and so have the minus and plus signs on the step buttons, for example \"Narrow the folders\".",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.1",
@@ -267,7 +267,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "A named group holds two named panes and a separator with its value.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.2",
@@ -284,7 +284,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.3",
@@ -301,7 +301,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.5",
@@ -318,7 +318,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.1",
@@ -335,7 +335,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The position of the separator carries the value, and its line is wider while it is dragged. A step button at its limit has fainter text and another cursor, and the separator then stands at its last position. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.5",
@@ -352,7 +352,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.11",
@@ -369,7 +369,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The line that marks the separator measures at least 3.01:1 against its gutter in all eight themes, and at least 3.92:1 under the pointer. The edge of the step buttons measures at least 3.01:1.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.13",
@@ -386,7 +386,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.1.1",
@@ -402,8 +402,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "The arrow keys, Home and End changed the size, and Enter collapsed the pane and restored it. A pane whose content does not fit is a Tab stop, seen at 320 px, so the keys can scroll it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "notes": "The arrow keys, Home and End changed the size, and Enter collapsed the pane and restored it. A pane whose content does not fit is a Tab stop, and the arrow keys scrolled it: seen at 320 px, and at 1280 px in the stacked panes at their smallest size. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.1.4",
@@ -420,7 +420,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.2.1",
@@ -437,7 +437,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.2.2",
@@ -454,7 +454,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.3.1",
@@ -471,7 +471,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.3",
@@ -488,7 +488,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others).",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.4",
@@ -505,7 +505,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.6",
@@ -522,7 +522,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.7",
@@ -539,7 +539,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.11",
@@ -556,7 +556,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.1",
@@ -573,7 +573,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "A drag needs one pointer and no path; the step buttons and the keyboard do the same.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.2",
@@ -590,7 +590,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Pressing the separator changed nothing. The size follows the pointer and can be moved back before the release: a drag from 30 to 20 and back ended at 30.35. Leaving a step button before the release changed nothing.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.3",
@@ -607,7 +607,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "The step buttons show only a sign, which their name explains.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.7",
@@ -623,8 +623,8 @@
       "os": "macOS 27.3.1",
       "date": "2026-12-25",
       "result": "pass",
-      "notes": "\"Widen the folders\" changed the size from 60 to 65 with one click, and the other step buttons moved theirs by 5 too.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "notes": "\"Widen the folders\" changed the size from 30 to 35 with one click, and the other step buttons moved theirs by 5 too.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.1",
@@ -641,7 +641,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.2",
@@ -658,7 +658,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Changing the size changes only the panes and the text that shows it.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.4",
@@ -675,7 +675,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.1",
@@ -692,7 +692,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.2",
@@ -709,7 +709,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.3",
@@ -726,7 +726,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.8",
@@ -743,7 +743,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "4.1.2",
@@ -760,7 +760,7 @@
       "date": "2026-12-25",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A named group holds two named panes and a separator with its value; a step button at its limit has aria-disabled.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "4.1.3",
@@ -777,7 +777,7 @@
       "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-c2fef54192cd801eb8f12cb105c99ade9af398cc43e15ab27aa2c9c24e7f4545"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     }
   ]
 }
