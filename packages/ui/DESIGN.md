@@ -674,9 +674,15 @@ padding and `w-full` are the element's own, `focus-visible:` applies directly, a
 leaves its ARIA wiring and custom states untouched. The state lives in `ElementInternals.states`,
 where a consumer cannot forge it.
 
-Under forced colors the checked background and accent border are overridden, so `border-2` (a width
-change) plus the `Highlight` keyword mark the checked card, as the gallery's plain radio-group cards
-and the checkbox card do. Disabled cards use muted text rather than opacity, which would be a contrast
+The checked card's edge is 2px where the others have 1px: the accent border plus `inset-ring`. In
+`dark-high-contrast` the accent and plain borders differ by less than 3:1, and `font-medium` may not
+show in a fallback font, so the thickness is what tells the card apart without colour (SC 1.4.1). A
+ring rather than a wider border keeps the content in place when the choice moves, and it composes
+with the focus ring, which is another `box-shadow` layer.
+
+Under forced colors the checked background and accent border are overridden and box shadows are
+dropped, so `border-2` plus the `Highlight` keyword mark the checked card, as the gallery's plain
+radio-group cards and the checkbox card do. Disabled cards use muted text rather than opacity, which would be a contrast
 problem; `RadioElement` renders its own text, so there is no sibling to fade.
 
 The Root is a grid of `repeat(auto-fit, minmax(max(12rem, half), 1fr))`: at most two columns, one
