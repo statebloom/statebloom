@@ -140,6 +140,6 @@ describe('FormAssociatedElement — commit failures', () => {
     await element.submitNow();
 
     expect(summaryText(element)).toBe('Changes were not saved. Review the form and try again.');
-    expect(element.hasAttribute('data-loading')).toBe(false);
+    expect(element.matches(':state(loading)')).toBe(false);
   });
 });

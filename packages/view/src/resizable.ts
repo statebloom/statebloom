@@ -43,6 +43,7 @@
 // Under RTL the pointer math measures from the host's right edge; direction is read per interaction
 // (`resolveTextDirection(this)`), never cached. Rationale: packages/view/DESIGN.md, `resizable.ts`.
 import { AriaDefaults } from './aria-defaults.js';
+import { CustomStates } from './custom-states.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
@@ -125,6 +126,14 @@ export class ResizableElement extends HTMLElementBase {
   // rather than inheriting the `ariaDefaults` accessor. `AriaDefaults` attaches its
   // `ElementInternals` lazily, so constructing it here costs nothing until the first `set()`.
   readonly #ariaDefaults = new AriaDefaults(this);
+  // `:state(collapsed)` and `:state(horizontal)`; shares `#ariaDefaults`'s `ElementInternals`.
+  private readonly customStates = new CustomStates(() => this.#ariaDefaults.internals);
+
+  /** Whether this element has set the custom state `name` (`collapsed` or `horizontal`), styled as
+   * `:state(name)`. There is no public writer. */
+  public hasCustomState(name: string): boolean {
+    return this.customStates.has(name);
+  }
 
   public static get observedAttributes(): readonly string[] {
     return [
@@ -414,7 +423,7 @@ export class ResizableElement extends HTMLElementBase {
   #forgetCollapse(): void {
     if (this.#collapsedFrom === null) return;
     this.#collapsedFrom = null;
-    this.removeAttribute('data-collapsed');
+    this.customStates.set('collapsed', false);
   }
 
   /** APG: `Enter` collapses the primary pane, and restores the previous position when collapsed. */
@@ -430,14 +439,14 @@ export class ResizableElement extends HTMLElementBase {
     const previous = this.#value;
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
-    this.setAttribute('data-collapsed', '');
+    this.customStates.set('collapsed', true);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
 
   #sync(): void {
     const vertical = this.orientation === 'vertical';
-    this.setAttribute('data-orientation', this.orientation);
+    this.customStates.set('horizontal', !vertical);
     setDefaultDisplay(this, 'flex');
     this.style.flexDirection = vertical ? 'row' : 'column';
     this.style.alignItems = 'stretch';

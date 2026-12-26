@@ -658,7 +658,7 @@ export class ToasterElement extends HTMLElementBase {
         } px-4 py-3 text-sm shadow-toast"
         data-testid="toast"
         data-toast-id=${toast.id}
-        data-toast-persistent=${toast.persistent ? 'true' : nothing}
+        ?data-toast-persistent=${toast.persistent}
         data-toast-type=${toast.type}
         role="status"
         aria-live="off"

@@ -33,7 +33,9 @@
 //     its own `configuration` gets one typed `Config`. A base class in another file is followed when
 //     that file registers an element too (`GridElement`, which `sb-table` shares).
 //   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
-//   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`.
+//   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`. For a class
+//     that extends a base in another package (`ui` extending `view`'s `FormAssociatedElement`), the
+//     base's states are read from that package's sources.
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
 //     module-wide, because a module's styles are shared by its classes; a property read only inside
 //     a utility class name (`bg-accent`) is not seen.
@@ -493,19 +495,20 @@ function sizesOf(interfaces, aliases, typeName) {
  * elements in registration order.
  *
  * @param {{ path: string, text: string }[]} sources
+ * @param {{ path: string, text: string }[]} [baseSources] sources of a package whose element base
+ *   classes `sources` extend
  */
-export function scanElements(sources) {
+export function scanElements(sources, baseSources = []) {
   const api = new API();
   try {
-    return scanParsed(
-      sources.map(({ path, text }) => ({ path, sf: api.createSourceFile(path, text).sourceFile }))
-    );
+    const parse = ({ path, text }) => ({ path, sf: api.createSourceFile(path, text).sourceFile });
+    return scanParsed(sources.map(parse), baseSources.map(parse));
   } finally {
     api.close();
   }
 }
 
-function scanParsed(parsed) {
+function scanParsed(parsed, parsedBases) {
   const interfaces = new Map();
   const aliases = new Map();
   for (const { sf } of parsed) {
@@ -523,6 +526,8 @@ function scanParsed(parsed) {
     .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(sf) }))
     .filter(({ registrations }) => registrations.length > 0);
   const shared = registering.flatMap(({ sf }) => classesOf(sf));
+  // Classes of another package, by name: only their custom states are read.
+  const external = new Map(parsedBases.flatMap(({ sf }) => classesOf(sf)));
 
   const modules = [];
   const seenTags = new Map();
@@ -539,6 +544,7 @@ function scanParsed(parsed) {
       const cls = classes.get(className);
       const chain = classChain(classes, cls);
       const members = membersOf(chain);
+      const outer = external.get(superclassOf(chain.at(-1))?.name);
       const base = chain
         .map((link) => superclassOf(link))
         .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
@@ -568,7 +574,7 @@ function scanParsed(parsed) {
         attributes: observedAttributesOf(sf, chain),
         members,
         events: eventsOf(chain),
-        cssStates: statesOf(chain),
+        cssStates: statesOf(outer === undefined ? chain : [...chain, outer]),
         cssProperties: literals.cssProperties,
         // A tag such as `sb-data-list` is no attribute name.
         dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
@@ -697,7 +703,8 @@ export function renderElementManifests({ root }) {
   const out = new Map();
   const tables = new Map();
   for (const pkg of ELEMENT_PACKAGES) {
-    const modules = scanElements(readPackageSources(root, pkg));
+    const bases = pkg === 'view' ? [] : readPackageSources(root, 'view');
+    const modules = scanElements(readPackageSources(root, pkg), bases);
     tables.set(pkg, modules);
     out.set(`packages/${pkg}/custom-elements.json`, json(buildManifest(modules)));
     const webTypesPath = `packages/${pkg}/web-types.json`;

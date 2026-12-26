@@ -2068,9 +2068,6 @@
   .data-\[invalid\]\:border-destructive[data-invalid] {
     border-color: var(--danger-strong);
   }
-  .data-\[orientation\=horizontal\]\:h-64[data-orientation='horizontal'] {
-    height: calc(var(--spacing) * 64);
-  }
   .data-\[outside\]\:text-text-soft[data-outside] {
     color: var(--text-soft);
   }
@@ -2595,6 +2592,9 @@
       border-color: Highlight;
     }
   }
+  .state-horizontal\:h-64:state(horizontal) {
+    height: calc(var(--spacing) * 64);
+  }
   .state-checked\:border-\[color\:var\(--accent-strong\)\]:state(checked) {
     border-color: var(--accent-strong);
   }
@@ -2670,18 +2670,16 @@
       text-decoration-line: line-through;
     }
   }
-  [data-orientation='horizontal']
-    > .\[\[data-orientation\=horizontal\]\>\&\]\:grid-cols-\[minmax\(0\,1fr\)_auto_auto\] {
+  :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:grid-cols-\[minmax\(0\,1fr\)_auto_auto\] {
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  [data-orientation='horizontal'] > .\[\[data-orientation\=horizontal\]\>\&\]\:grid-rows-none {
+  :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:grid-rows-none {
     grid-template-rows: none;
   }
-  [data-orientation='horizontal'] > .\[\[data-orientation\=horizontal\]\>\&\]\:items-center {
+  :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:items-center {
     align-items: center;
   }
-  [data-orientation='horizontal']
-    > .\[\[data-orientation\=horizontal\]\>\&\]\:justify-items-stretch {
+  :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:justify-items-stretch {
     justify-items: stretch;
   }
   [dir='rtl']

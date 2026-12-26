@@ -158,11 +158,13 @@ describe('resizable separator semantics (APG Window Splitter)', () => {
     expect(primary.style.flexBasis).toBe('55%');
   });
 
-  it('exposes data-orientation on the host for styling (ADR-0008)', () => {
-    expect(mount().el.getAttribute('data-orientation')).toBe('vertical');
-    expect(mount({ orientation: 'horizontal' }).el.getAttribute('data-orientation')).toBe(
-      'horizontal'
-    );
+  it('exposes a horizontal orientation as :state(horizontal) (ADR-0008)', () => {
+    const { el } = mount();
+    expect(el.matches(':state(horizontal)')).toBe(false);
+    el.orientation = 'horizontal';
+    expect(el.matches(':state(horizontal)')).toBe(true);
+    el.orientation = 'vertical';
+    expect(el.matches(':state(horizontal)')).toBe(false);
   });
 });
 
@@ -228,10 +230,10 @@ describe('resizable keyboard model (APG Window Splitter)', () => {
     const { el, handle } = mount({ min: '15', value: '48' });
     key(handle, 'Enter');
     expect(el.value).toBe(15);
-    expect(el.hasAttribute('data-collapsed')).toBe(true);
+    expect(el.matches(':state(collapsed)')).toBe(true);
     key(handle, 'Enter');
     expect(el.value).toBe(48);
-    expect(el.hasAttribute('data-collapsed')).toBe(false);
+    expect(el.matches(':state(collapsed)')).toBe(false);
   });
 
   it('forgets the collapse memory once the separator is moved by any other means', () => {
@@ -240,7 +242,7 @@ describe('resizable keyboard model (APG Window Splitter)', () => {
     expect(el.value).toBe(15);
     key(handle, 'ArrowRight');
     expect(el.value).toBe(20);
-    expect(el.hasAttribute('data-collapsed')).toBe(false);
+    expect(el.matches(':state(collapsed)')).toBe(false);
     key(handle, 'Enter');
     expect(el.value).toBe(15); // collapses again rather than restoring the stale 48
   });

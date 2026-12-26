@@ -176,7 +176,7 @@ export interface DeclarativeFormConfiguration<CommitValue = unknown> {
   parse: (draft: DeclarativeDraft) => FormSchemaResult<CommitValue>;
   submitLabel: string;
   /** Optional label shown on the submit button while a commit is in flight; falls back to
-   * `submitLabel` when not provided. The `data-loading` bare-presence attribute on the host is
+   * `submitLabel` when not provided. The `:state(loading)` custom state on the host is
    * available for spinner styling regardless of whether this is set. */
   submittingLabel?: string;
   testIds?: {

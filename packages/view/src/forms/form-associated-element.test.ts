@@ -3,7 +3,7 @@ import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
 import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
 
-// isDirty / data-dirty state exposure. A minimal concrete subclass, not one of the production forms,
+// isDirty / :state(dirty) state exposure. A minimal concrete subclass, not one of the production forms,
 // so this suite stays independent of their fixtures.
 interface DirtyProbeConfiguration {
   initialName: string;
@@ -61,16 +61,16 @@ function renderDirtyProbe(): DirtyProbeFormElement {
   return element;
 }
 
-describe('FormAssociatedElement — isDirty / data-dirty', () => {
+describe('FormAssociatedElement — isDirty / :state(dirty)', () => {
   afterEach(() => {
     document.body.replaceChildren();
   });
 
-  it('is clean immediately after configuration is set: isDirty false, no data-dirty', () => {
+  it('is clean immediately after configuration is set: isDirty false, no :state(dirty)', () => {
     const element = renderDirtyProbe();
 
     expect(element.isDirty).toBe(false);
-    expect(element.hasAttribute('data-dirty')).toBe(false);
+    expect(element.matches(':state(dirty)')).toBe(false);
   });
 
   it('becomes dirty after updateDraft changes the draft away from the initial value', () => {
@@ -79,11 +79,10 @@ describe('FormAssociatedElement — isDirty / data-dirty', () => {
     element.testUpdateDraft({ name: 'Grace' });
 
     expect(element.isDirty).toBe(true);
-    expect(element.hasAttribute('data-dirty')).toBe(true);
-    expect(element.getAttribute('data-dirty')).toBe('');
+    expect(element.matches(':state(dirty)')).toBe(true);
   });
 
-  it('resetDraft() restores the initial draft, clearing isDirty and data-dirty', () => {
+  it('resetDraft() restores the initial draft, clearing isDirty and :state(dirty)', () => {
     const element = renderDirtyProbe();
     element.testUpdateDraft({ name: 'Grace' });
     expect(element.isDirty).toBe(true);
@@ -91,7 +90,7 @@ describe('FormAssociatedElement — isDirty / data-dirty', () => {
     element.resetDraft();
 
     expect(element.isDirty).toBe(false);
-    expect(element.hasAttribute('data-dirty')).toBe(false);
+    expect(element.matches(':state(dirty)')).toBe(false);
   });
 
   it('setDraft back to the exact initial value clears isDirty (real comparison, not a has-mutated flag)', () => {
@@ -102,7 +101,7 @@ describe('FormAssociatedElement — isDirty / data-dirty', () => {
     element.testSetDraft({ name: 'Ada' });
 
     expect(element.isDirty).toBe(false);
-    expect(element.hasAttribute('data-dirty')).toBe(false);
+    expect(element.matches(':state(dirty)')).toBe(false);
   });
 
   it('compares once per draft change, not at every render', () => {
@@ -190,7 +189,7 @@ describe('FormAssociatedElement — isDirty for structured-clone drafts', () => 
     element.testUpdateDraft({ tags: new Set(['a', 'b']) });
 
     expect(element.isDirty).toBe(true);
-    expect(element.hasAttribute('data-dirty')).toBe(true);
+    expect(element.matches(':state(dirty)')).toBe(true);
     element.testUpdateDraft({ tags: new Set(['a']) });
     expect(element.isDirty).toBe(false);
   });

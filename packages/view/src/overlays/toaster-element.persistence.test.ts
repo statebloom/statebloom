@@ -144,7 +144,7 @@ describe('ToasterElement — persistence / severity policy', () => {
 
     // The ordinary toast just auto-dismissed; the queued persistent one is now the front.
     expect(alertOf(el)!.textContent).toContain('I stay forever');
-    expect(alertOf(el)!.getAttribute('data-toast-persistent')).toBe('true');
+    expect(alertOf(el)!.getAttribute('data-toast-persistent')).toBe('');
     vi.advanceTimersByTime(120_000);
     expect(alertOf(el)!.textContent).toContain('I stay forever');
   });

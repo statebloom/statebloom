@@ -307,8 +307,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     for (const { cell, filterable, key, searchable } of filterableCells) {
       const active =
         (filterable && (currentFilters[key]?.length ?? 0) > 0) || (searchable && searching);
-      if (active) cell.dataset.filtered = 'true';
-      else delete cell.dataset.filtered;
+      cell.toggleAttribute('data-filtered', active);
     }
   };
 
