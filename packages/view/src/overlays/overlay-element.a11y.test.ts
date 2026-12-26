@@ -246,6 +246,16 @@ describe('OverlayElement a11y', () => {
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
     };
+    /** Resolves once the browser has delivered `count` `close` events to `dialog`. */
+    const closeEvents = (dialog: HTMLDialogElement, count: number): Promise<void> => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      let delivered = 0;
+      dialog.addEventListener('close', () => {
+        delivered += 1;
+        if (delivered === count) resolve();
+      });
+      return promise;
+    };
     const filledField = (): { content: HTMLElement; field: HTMLInputElement } => {
       const content = document.createElement('div');
       const field = document.createElement('input');
@@ -261,13 +271,31 @@ describe('OverlayElement a11y', () => {
         field.addEventListener(type, () => events.push(type));
       }
       const { element, onClose } = mount({ content });
-      expect(dialogOf(element).open).toBe(true);
+      const dialog = dialogOf(element);
+      expect(dialog.open).toBe(true);
       expect(document.activeElement).toBe(document.body);
-      await expect.poll(() => document.activeElement).toBe(field);
+      // The dialog closes and opens in place for the focus. The browser reports that closing in a later
+      // task, which `nativeClose` below would take for its own.
+      await closeEvents(dialog, 1);
+      expect(document.activeElement).toBe(field);
       expect(events).toEqual(['focus']);
       expect(field.autofocus).toBe(false);
       expect(onClose).not.toHaveBeenCalled();
-      await nativeClose(dialogOf(element));
+      await nativeClose(dialog);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it('reports a close that comes before the browser reported the one made for the focus', async () => {
+      const { content, field } = filledField();
+      const { promise: focused, resolve: onFocus } = Promise.withResolvers<Event>();
+      field.addEventListener('focus', onFocus, { once: true });
+      const { element, onClose } = mount({ content });
+      const dialog = dialogOf(element);
+      const reported = closeEvents(dialog, 2);
+      await focused;
+      dialog.close();
+      expect(onClose).not.toHaveBeenCalled();
+      await reported;
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 

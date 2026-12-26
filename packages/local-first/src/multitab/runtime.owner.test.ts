@@ -372,6 +372,26 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     engine = undefined;
   });
 
+  /** A channel over `inner` that keeps a `wiped` back until {@link deliver}: a browser may grant a
+   *  lock before it delivers a message posted before that lock was released. */
+  function holdingWiped(inner: ChannelLike) {
+    const held: { data: unknown }[] = [];
+    const channel: ChannelLike = {
+      close: () => inner.close(),
+      onmessage: null,
+      postMessage: (msg) => inner.postMessage(msg),
+    };
+    inner.onmessage = (e) => {
+      if ((e.data as ChannelMessage).type === 'wiped') held.push(e);
+      else channel.onmessage?.(e);
+    };
+    return {
+      channel,
+      deliver: () => held.forEach((e) => channel.onmessage?.(e)),
+      held,
+    };
+  }
+
   /** Opens tabs on one bus, one lock manager and one engine. */
   async function tabs(dataDir = 'memory://notes') {
     engine = await openEngine({ dataDir: 'memory://' });
@@ -380,6 +400,7 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     const locks = makeFakeLockManager();
     const sent: string[] = [];
     return {
+      bus,
       engine: shared,
       sent,
       /** Opens a tab whose store core boots `schema`: the bundle that tab runs. */
@@ -590,6 +611,37 @@ describe('createMultiTabRuntime with tabs of different users', () => {
     expect(b.isLeader()).toBe(true);
     expect(await loadIntents(t.engine, WS)).toEqual([]);
     await b.runtime.dispose();
+  });
+
+  it('a tab that hears of a wipe late does not lead the wiped store', async () => {
+    const t = await tabs();
+    const a = t.open('tab-a');
+    a.runtime.handleTabRequest(bootAs('user-a'));
+    await waitFor(() => a.events.some((e) => e.kind === 'ready'));
+    const late = [holdingWiped(t.bus.open()), holdingWiped(t.bus.open())] as const;
+    const asking = t.open('tab-a2', late[0].channel);
+    const other = t.open('tab-a3', late[1].channel);
+    for (const tab of [asking, other]) {
+      tab.runtime.handleTabRequest(bootAs('user-a'));
+      await waitFor(() => tab.events.some((e) => e.kind === 'ready'));
+    }
+
+    asking.runtime.handleTabRequest({ kind: 'wipe' });
+    await waitFor(() => late.every(({ held }) => held.length === 1));
+    await waitFor(() => false, 5); // time for a released lock to be granted
+    for (const { deliver } of late) deliver();
+    await waitFor(() => a.events.some((e) => e.kind === 'closed'));
+
+    expect(a.handled).toEqual(['boot', 'wipe']);
+    for (const tab of [asking, other]) {
+      expect(tab.isLeader()).toBe(false);
+      expect(tab.handled).toEqual([]); // neither opened the emptied store again
+      expect(tab.events.at(-1)).toEqual({ kind: 'closed' });
+    }
+    expect(asking.events.filter((e) => e.kind === 'error')).toEqual([]);
+    expect(other.events.filter((e) => e.kind === 'error')).toEqual([
+      expect.objectContaining({ context: { failure: 'store-wiped' } }),
+    ]);
   });
 
   it('B takes over the store of A with tabs of A attached: they close, B boots it empty, nothing of A is sent', async () => {
