@@ -1,6 +1,6 @@
 // The generic command primitive: a filtered, keyboard-navigated command list (a query input plus a
 // results grid), shadcn's `Command`. An application composes it into its own palette element. Rationale (why a
-// grid, why a local live region, why no `data-*` seam) is in packages/view/DESIGN.md.
+// grid, why a local live region) is in packages/view/DESIGN.md.
 //
 // This module owns the behavior: query state, the active-row index, Arrow/Enter handling,
 // `aria-activedescendant` bookkeeping, scrolling the active row into view, the markup, and the
@@ -34,8 +34,9 @@
 //   - The `role="status"` live region stays inside the element, not in the shared announcer. Its text
 //     follows the match count {@link RESULTS_ANNOUNCE_DELAY_MS} after the last change: written at once,
 //     "0 results" lands under the first letter and the echo of the next ones cuts it off (#459).
-//   - Row state is expressed as classes, not `data-*` attributes; consumers rely on that output.
-//     `data-index` is the row's position for the delegated handlers, not a styling hook.
+//   - Row state is on the row's button as bare `data-highlighted` and `data-disabled` attributes
+//     (ADR-0008), next to the shipped classes. `data-index` is the row's position for the delegated
+//     handlers, not a styling hook.
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { setDefaultDisplay } from '../default-display.js';
@@ -431,6 +432,8 @@ class CommandView {
           aria-disabled=${disabled}
           aria-selected=${isActive}
           class="flex w-full items-center justify-between gap-3 border-none px-4 py-2.5 text-left text-sm transition-colors ${stateClass} ${textClass}"
+          ?data-disabled=${disabled}
+          ?data-highlighted=${isActive}
           data-index=${index}
           id=${this.#cellId(index)}
           role="gridcell"
