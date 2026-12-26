@@ -52,7 +52,14 @@ export interface ConflictServerRow {
 
 /** Write side of the intent log, used by the coordinator to write through every transition. */
 export interface IntentPersistence<V extends object> {
-  insert(intent: Intent<Partial<V>>): Promise<void>;
+  /**
+   * Store a new intent. `superseded` names the stored, never-sent writes it replaces (see
+   * `supersededBy` in machine.ts): their status becomes `superseded` in the same atomic write, so
+   * an interruption or a failure leaves either the replaced writes or the new intent to send, and
+   * never neither. A rejection means nothing was changed: the caller writes nothing to undo it. An
+   * id with no stored row is skipped.
+   */
+  insert(intent: Intent<Partial<V>>, superseded?: ReadonlyArray<IntentId>): Promise<void>;
   remove(ids: ReadonlyArray<IntentId>): Promise<void>;
   /**
    * Access-revocation invalidation: delete every durable intent row belonging to `workspaceId`, by
@@ -87,7 +94,8 @@ export interface IntentPersistence<V extends object> {
 /**
  * Build the PGlite-backed {@link IntentPersistence} that writes through every intent transition to
  * the client-only `intents` table (see file header): parameterized `insert`/`update`/`remove`, with
- * `update`'s `conflict` argument persisting (or, when omitted, clearing) the row's `conflict_snapshot`
+ * `insert`'s `superseded` argument marking the rows it replaces in the same statement, `update`'s
+ * `conflict` argument persisting (or, when omitted, clearing) the row's `conflict_snapshot`
  * and its `rebased` argument writing those rows' `expected_revision` in the same statement.
  */
 export function createPgliteIntentPersistence<V extends object>(
@@ -95,26 +103,33 @@ export function createPgliteIntentPersistence<V extends object>(
   workspaceId: WorkspaceId
 ): IntentPersistence<V> {
   return {
-    async insert(intent) {
+    async insert(intent, superseded = []) {
       // A freshly appended intent is never conflicted, so conflict_snapshot starts null.
       // `workspace_id` comes from the persistence's own construction, never from the intent: the
       // store owns exactly one workspace for its whole lifetime, so stamping here means no intent
       // builder can leave the column out.
-      await engine.query(
-        `INSERT INTO intents
+      const insert = `INSERT INTO intents
            (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9)`,
-        [
-          intent.id,
-          intent.entityId,
-          workspaceId,
-          JSON.stringify(intent.change),
-          intent.expectedRevision,
-          intent.auditLabel,
-          intent.status,
-          intent.serverRevision ?? null,
-          intent.ts,
-        ]
+         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9)`;
+      const params = [
+        intent.id,
+        intent.entityId,
+        workspaceId,
+        JSON.stringify(intent.change),
+        intent.expectedRevision,
+        intent.auditLabel,
+        intent.status,
+        intent.serverRevision ?? null,
+        intent.ts,
+      ];
+      if (superseded.length === 0) {
+        await engine.query(insert, params);
+        return;
+      }
+      // One statement, so the replaced writes stay stored until the replacement is.
+      await engine.query(
+        `WITH replaced AS (UPDATE intents SET status = 'superseded' WHERE id = ANY($10)) ${insert}`,
+        [...params, superseded]
       );
     },
     async update(id, status, serverRevision, conflict, rebased) {

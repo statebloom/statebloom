@@ -138,7 +138,9 @@ export interface WritePathCoordinator<V extends object> {
   /**
    * Command to intent: validate the audit label, append (queued), and persist. The append is
    * immediate; overlapping emits persist one at a time, in call order, each writing exactly the
-   * intent it appended. If persisting fails, the returned promise rejects and the append is undone:
+   * intent it appended. The writes it supersedes are given up in the same atomic write that stores
+   * it (`IntentPersistence.insert`), so whenever the store stops, one or the other is there at the
+   * next boot. If persisting fails, the returned promise rejects and the append is undone:
    * the intent leaves the log (never sent) and the writes it superseded are queued again. `flush`
    * does not send an intent until its emit has persisted it. An intent whose id is already in the
    * log is ignored.
@@ -454,11 +456,11 @@ export function createWritePathCoordinator<V extends object>(
   // (a revoked workspace can be re-granted, and `evictWorkspace` is idempotent), so a latch would
   // poison every later flush.
   let evictionGeneration = 0;
-  // The durable half of every `emit` (its superseded updates, then its insert) runs behind the
-  // previous emit's, in emit order. Without it two overlapping emits would interleave their writes:
-  // an emit that supersedes an intent whose insert is still parked would UPDATE a row that does not
-  // exist yet (a no-op), the insert would then land as `queued`, and a reload would resurrect a
-  // write the log had superseded; rows would also land in a different order than the log. The
+  // The durable half of every `emit` (one insert, which also marks the rows it supersedes) runs
+  // behind the previous emit's, in emit order. Without it an emit that supersedes an intent whose
+  // insert is still parked would mark a row that does not exist yet (a no-op), the insert would then
+  // land as `queued`, and a reload would resurrect a write the log had superseded; rows would also
+  // land in a different order than the log. The
   // in-memory transition stays synchronous and is never queued. The tail never rejects, so one
   // emit's persistence failure rejects only its own caller and the next emit still runs.
   let persistTail: Promise<void> = Promise.resolve();
@@ -729,8 +731,7 @@ export function createWritePathCoordinator<V extends object>(
       transitioned();
       heldWrites.delete(it.id);
       try {
-        // On the emit chain: a failed emit that just requeued this intent in memory may
-        // still have its durable `queued` write parked, which would otherwise land after this one.
+        // On the emit chain, like every status write, so rows change in the order the log did.
         await onPersistChain(() => persistence.update(it.id, 'pending'));
       } catch (error) {
         // The durable row still says `queued`, so put the in-memory intent back: left `pending`, no
@@ -952,13 +953,10 @@ export function createWritePathCoordinator<V extends object>(
       if (log.intents.some((it) => it.id === spec.id)) return;
       // Before the log changes, so a refused change leaves nothing behind.
       const change = jsonChange(spec.entityId, spec.change);
-      // Persist any intents this one supersedes (prior not-yet-submitted writes to the entity)
-      // before appending, so the durable log matches the in-memory transition. `supersededBy` is
-      // the same predicate `createIntent` applies below, so the two cannot drift.
-      const supersededIds = new Set(
-        supersededBy(log, spec.entityId, spec.expectedRevision, change)
-      );
-      const superseded = log.intents.filter((it) => supersededIds.has(it.id));
+      // The prior not-yet-submitted writes to the entity that this one supersedes, persisted with
+      // its insert so the durable log matches the in-memory transition. `supersededBy` is the same
+      // predicate `createIntent` applies below, so the two cannot drift.
+      const superseded = supersededBy(log, spec.entityId, spec.expectedRevision, change);
       log = createIntent(log, { ...spec, change });
       transitioned();
       // Captured here, in the same synchronous turn as `createIntent`: an `emit` that appends while
@@ -973,9 +971,9 @@ export function createWritePathCoordinator<V extends object>(
       // A superseded intent never reaches `flush`'s settle path, so its trace goes here. It has no
       // retry bookkeeping to drop: only a write the port was handed counts failed attempts, and
       // such a write stays marked sent while queued, so `supersededBy` never selects it.
-      for (const it of superseded) {
-        intentTraces.delete(it.id);
-        supersededByUnpersisted.set(it.id, created.id);
+      for (const id of superseded) {
+        intentTraces.delete(id);
+        supersededByUnpersisted.set(id, created.id);
       }
       unpersisted.add(created.id);
       // The span opens when the write's turn on the persist chain comes, so its `queuedMs` is the
@@ -983,30 +981,20 @@ export function createWritePathCoordinator<V extends object>(
       const persisted = onPersistChain(() =>
         inSpan('persist', 'intent', queued, async () => {
           try {
-            for (const it of superseded) await persistence.update(it.id, 'superseded');
-            await persistence.insert(created);
+            await persistence.insert(created, superseded);
           } catch (error) {
             // The caller is told this save failed, so it must not still be sent: drop the
-            // intent and put back the writes it superseded, in memory now and durably below, before
-            // the next emit's durable half runs behind this one.
-            const before = log;
-            log = rollbackEmit(log, created.id, supersededIds);
+            // intent and put back the writes it superseded. In memory only: the failed insert
+            // changed no row, so theirs still say `queued`.
+            log = rollbackEmit(log, created.id, new Set(superseded));
             transitioned();
             intentTraces.delete(created.id);
-            const restored = superseded.filter(
-              (it) => before.intents.find((prior) => prior.id === it.id)?.status === 'superseded'
-            );
-            for (const it of restored) {
-              // Best effort: the persistence error being reported is the one that matters,
-              // and a row whose `superseded` update never landed is still `queued` anyway.
-              await persistence.update(it.id, 'queued').catch(() => {});
-            }
             throw error;
           } finally {
             unpersisted.delete(created.id);
-            for (const it of superseded) {
-              if (supersededByUnpersisted.get(it.id) === created.id) {
-                supersededByUnpersisted.delete(it.id);
+            for (const id of superseded) {
+              if (supersededByUnpersisted.get(id) === created.id) {
+                supersededByUnpersisted.delete(id);
               }
             }
           }

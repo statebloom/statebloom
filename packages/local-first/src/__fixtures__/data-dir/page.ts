@@ -76,13 +76,19 @@ async function directoryHasMarker(directory: FileSystemDirectoryHandle): Promise
   return false;
 }
 
+async function directoryAt(path: string): Promise<FileSystemDirectoryHandle> {
+  let directory = await navigator.storage.getDirectory();
+  for (const name of path.split('/')) directory = await directory.getDirectoryHandle(name);
+  return directory;
+}
+
 const harness = {
   removeDataDir,
   /** The `context.failure` of every `onWorkerError` this page's store reported. */
   failures: () => failures,
   async open(options: OpenOptions): Promise<void> {
-    const query = options.single ? `?single${options.online ? '&online' : ''}` : '';
-    const worker = new Worker(`/worker.js${query}`, { type: 'module' });
+    const name = options.single ? `single${options.online ? ' online' : ''}` : '';
+    const worker = new Worker('/worker.js', { name, type: 'module' });
     storeWorker = worker;
     store = await createStore({
       dataDir: options.dataDir,
@@ -138,6 +144,19 @@ const harness = {
   },
   /** The ids of the writes an `online` store's server received. */
   sent: () => sent,
+  /** The names in the directory `path` of the origin private file system. */
+  async entries(path: string): Promise<string[]> {
+    const names: string[] = [];
+    for await (const name of (await directoryAt(path)).keys()) names.push(name);
+    return names.sort();
+  },
+  /** Writes a file that belongs to no store into the directory `path`. */
+  async putFile(path: string, name: string): Promise<void> {
+    const file = await (await directoryAt(path)).getFileHandle(name, { create: true });
+    const writable = await file.createWritable();
+    await writable.write('not a store');
+    await writable.close();
+  },
   /** Opens a connection to `database`, outside any store, until {@link release}. */
   async holdDatabase(database: string): Promise<void> {
     heldDatabase = await done(indexedDB.open(database));

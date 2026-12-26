@@ -595,6 +595,56 @@ describe('ack rebase of queued siblings', () => {
     expect(findIntent(log, I2)).toMatchObject({ status: 'queued', expectedRevision: 2 });
   });
 
+  it('leaves a queued sibling that predates the revision the acked write was based on', () => {
+    // A foreign write produced revision 2 before i1 was made; i2's draft was opened at 1.
+    let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 2 } });
+    const write = (id: IntentId, change: Partial<Task>, expectedRevision: number, ts: number) => ({
+      id,
+      entityId: A,
+      change,
+      expectedRevision,
+      auditLabel: 'task.status.update',
+      ts,
+    });
+    log = submit(createIntent(log, write(I1, { status: 'blocked' }, 2, 1)), I1);
+    log = createIntent(log, write(I2, { status: 'in_progress' }, 1, 2));
+    const before = log;
+
+    log = applyServerResult(log, I1, { type: 'ack', serverRevision: 3, rebaseSiblings: true });
+
+    expect(findIntent(log, I2)).toMatchObject({ status: 'queued', expectedRevision: 1 });
+    expect(rebasedIds(before, log)).toEqual([]);
+  });
+
+  it("rebases an edit of a projected create onto whatever revision the create's ack reports", () => {
+    let log = createLog<Task>();
+    const write = (id: IntentId, status: string, expectedRevision: number, ts: number) => ({
+      id,
+      entityId: A,
+      change: { status },
+      expectedRevision,
+      auditLabel: 'task.status.update',
+      ts,
+    });
+    log = createIntent(log, write(I1, 'todo', 0, 1));
+    // The projection of a create that has not synced reports revision 1, whatever the server uses.
+    log = createIntent(log, write(I2, 'blocked', project(log, A)?.revision ?? 0, 2));
+    log = applyServerResult(submit(log, I1), I1, {
+      type: 'ack',
+      serverRevision: 7,
+      rebaseSiblings: true,
+    });
+    expect(findIntent(log, I2)?.expectedRevision).toBe(7);
+    // The same for an edit made after the ack, through a second acked edit.
+    log = applyServerResult(submit(log, I2), I2, {
+      type: 'ack',
+      serverRevision: 9,
+      rebaseSiblings: true,
+    });
+    log = createIntent(log, write(asIntentId('i3'), 'done', project(log, A)?.revision ?? 0, 3));
+    expect(findIntent(log, asIntentId('i3'))?.expectedRevision).toBe(9);
+  });
+
   it('rebasedIds names the siblings a proven ack rebased, which the coordinator persists with it', () => {
     const before = inFlightWithQueuedSibling();
     const ack = (rebaseSiblings: boolean) =>
@@ -645,6 +695,20 @@ describe('edit after the entity own acked write', () => {
     log = createIntent(log, edit(asIntentId('i3'), A, 1, 3));
 
     expect(findIntent(log, asIntentId('i3'))?.expectedRevision).toBe(3);
+  });
+
+  it('leaves an edit older than the first of its own confirmed writes', () => {
+    // Revision 2 was a foreign write. The own writes are 2 -> 3 -> 4, and nothing proves 1 -> 2.
+    let log = createLog<Task>({ A: { value: { status: 'foreign' }, revision: 2 } });
+    log = submit(createIntent(log, edit(I1, A, 2, 1)), I1);
+    log = applyServerResult(log, I1, { type: 'ack', serverRevision: 3, rebaseSiblings: true });
+    log = submit(createIntent(log, edit(I2, A, 2, 2)), I2);
+    log = applyServerResult(log, I2, { type: 'ack', serverRevision: 4, rebaseSiblings: true });
+
+    const stale = createIntent(log, edit(asIntentId('i3'), A, 1, 3));
+    expect(findIntent(stale, asIntentId('i3'))?.expectedRevision).toBe(1);
+    const current = createIntent(log, edit(asIntentId('i3'), A, 2, 3));
+    expect(findIntent(current, asIntentId('i3'))?.expectedRevision).toBe(4);
   });
 
   it('never lowers a revision the caller already holds above the confirmed write', () => {
