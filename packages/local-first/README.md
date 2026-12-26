@@ -934,6 +934,9 @@ path behaves as described in "Sync and conflict policy":
   write is in the log and will be sent. It rejects with `EmitError` when the write was not stored
   (`failure` `'not-stored'`), when the store closed first (`'closed'`) or when the worker stopped
   answering (`'unresponsive'`). Emitting again is the application's choice (`client.emit.test.ts`).
+  A change the browser cannot copy to the worker, one holding a function for example, is
+  `'not-stored'` too, with the browser's error as `cause`: emit a plain object under the same id
+  (`client.post-failure.test.ts`).
 
 ## What this package does _not_ do
 

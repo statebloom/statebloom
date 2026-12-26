@@ -63,8 +63,10 @@ const EMIT_FAILURE_MESSAGES: Record<EmitFailure, string> = {
 /**
  * The rejection of {@link WritePath.emit}, with fixed text. `failure` says what is known of the
  * write:
- * - `'not-stored'`: the store core did not store it (a persistence failure): it is not in the
- *   intent log and is never sent, and emitting it again is the application's choice.
+ * - `'not-stored'`: the store core did not store it (a persistence failure), or the write could not
+ *   be posted to the worker at all, when `cause` is what `postMessage` threw (a `DataCloneError` for
+ *   a change that holds a function, say): it is not in the intent log and is never sent, and
+ *   emitting it again is the application's choice.
  * - `'closed'`: the store closed before the core confirmed it (`destroy`, `wipe`, another tab's
  *   wipe, a refused user).
  * - `'unresponsive'`: the worker stopped answering (the liveness watchdog fired). The write may
@@ -76,9 +78,10 @@ export class EmitError extends Error {
 
   constructor(
     intentId: string, // parse-once-exempt: postMessage wire boundary
-    failure: EmitFailure
+    failure: EmitFailure,
+    options?: ErrorOptions
   ) {
-    super(EMIT_FAILURE_MESSAGES[failure]);
+    super(EMIT_FAILURE_MESSAGES[failure], options);
     this.name = 'EmitError';
     this.failure = failure;
     this.intentId = intentId;
@@ -835,8 +838,13 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
               params,
               ...trace,
             });
-          if (carrier !== undefined || tracing === null) post(carrier ?? {});
-          else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => post(traceField(ctx)));
+          try {
+            if (carrier !== undefined || tracing === null) post(carrier ?? {});
+            else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => post(traceField(ctx)));
+          } catch (error) {
+            channels.delete(id); // it never reached the worker, so no delta will come
+            throw error;
+          }
           return () => {
             channels.delete(id);
             worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
@@ -864,18 +872,23 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
                 // `closed` straight away still rejects this read.
                 const id = `sub-${nextId++}`;
                 pendingQueries.set(id, rej);
-                const off = open(
-                  id,
-                  params,
-                  (deltas) => {
-                    const reset = deltas.find((delta) => delta.type === 'reset');
-                    if (reset === undefined) return;
-                    pendingQueries.delete(id);
-                    off();
-                    res(reset.result);
-                  },
-                  carrier
-                );
+                try {
+                  const off = open(
+                    id,
+                    params,
+                    (deltas) => {
+                      const reset = deltas.find((delta) => delta.type === 'reset');
+                      if (reset === undefined) return;
+                      pendingQueries.delete(id);
+                      off();
+                      res(reset.result);
+                    },
+                    carrier
+                  );
+                } catch (error) {
+                  pendingQueries.delete(id);
+                  throw error; // rejects this read
+                }
               });
             if (tracing === null) return read({});
             return traced('store', 'query', {}, tracing.sink, (ctx) => read(traceField(ctx)), {
@@ -935,7 +948,14 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         if (waiting) return waiting.promise;
         const { promise, reject, resolve } = Promise.withResolvers<void>();
         pendingEmits.set(spec.id, { promise, reject, resolve });
-        send('intent', { kind: 'emit', spec });
+        try {
+          send('intent', { kind: 'emit', spec });
+        } catch (error) {
+          // It never reached the worker, so no answer will come, and the next emit of the id must be
+          // posted rather than joined to this one.
+          pendingEmits.delete(spec.id);
+          reject(new EmitError(spec.id, 'not-stored', { cause: error }));
+        }
         return promise;
       },
       flush() {
@@ -944,11 +964,19 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
       inspect() {
         if (destroyed) return Promise.reject(new Error('[store] inspect called after destroy'));
         return new Promise<InspectionSnapshot>((res, rej) => {
-          inspectResolvers.push({
-            resolve: (snapshot) => res(withClientTraces(snapshot)),
+          const waiter = {
+            resolve: (snapshot: InspectionSnapshot) => res(withClientTraces(snapshot)),
             reject: rej,
-          });
-          worker.postMessage({ kind: 'inspect' });
+          };
+          inspectResolvers.push(waiter);
+          try {
+            worker.postMessage({ kind: 'inspect' });
+          } catch (error) {
+            // Left in the queue, it would take the snapshot meant for the next call.
+            const at = inspectResolvers.indexOf(waiter);
+            if (at >= 0) inspectResolvers.splice(at, 1);
+            throw error; // rejects this call
+          }
         });
       },
       onRole(listener) {
@@ -983,7 +1011,13 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         syncStateListeners.add(untyped);
         if (syncStateSubId === null) {
           syncStateSubId = `sub-${nextId++}`;
-          send('store', { kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
+          try {
+            send('store', { kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
+          } catch (error) {
+            // It never reached the worker: the next listener must post a subscription of its own.
+            stopSyncState();
+            throw error;
+          }
         } else if (latestSyncState !== undefined) {
           untyped(latestSyncState);
         }
@@ -1003,7 +1037,12 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
           reject,
           resolve: (state) => resolve(state as SyncState<V>),
         });
-        send('store', { kind: 'subscribeSyncState', subscriptionId });
+        try {
+          send('store', { kind: 'subscribeSyncState', subscriptionId });
+        } catch (error) {
+          pendingSyncStateReads.delete(subscriptionId);
+          reject(error);
+        }
         return promise;
       },
       setAuth(auth) {
