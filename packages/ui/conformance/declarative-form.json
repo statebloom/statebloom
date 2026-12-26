@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-26",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-b995f4e33b068ccdd207317d9fb042340a0fd0b0ccea0e13c3179525d7986a15"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Tab reads each field by its label; an invalid field reads its label, state and error; each other invalid field reads its own error. Keys: Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: submitting an empty form moves to or announces the errors. Keys: Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-1d1f32cd74f019edf979fcaec55af5f5e5dc41bd46b156986c1eb0da36fe9bbe"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51742360816",
+      "sourceHash": "sha256-7a817cb72d9f0f146876fcce7b54e083934f5ee95673c8da69b3dbba559bd588"
     },
     {
       "check": "1.1.1",

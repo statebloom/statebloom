@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-26",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-c32700b6e06c805fa87320aac8d1804fbc6f27f82238e47ea7686dcacbe7cf39"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a table row that has a menu is still a row of its table. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a table row that has a menu is still a row of its table. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a table row that has a menu is still a row of its table.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: a plain area is announced as a menu button; an area with controls is a group, and its button names the menu; a card with a link keeps its role and the link can be reached. Keys: Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: Enter opens the menu on its first item; Arrow Down reads the next item; a letter moves to the item that starts with it; Arrow Right opens the submenu; Arrow Left returns to its item; End reads the disabled item as unavailable; Escape returns to the area; Shift+F10 opens the menu. Keys: Enter, ArrowDown, s, ArrowRight, ArrowLeft, End, Escape, Shift+F10.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-5f3f952c641b3bc3c427e25de368c1cdc28099f7e18b349785398e8944d665d8"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715523651",
+      "sourceHash": "sha256-1e42e7f597dcc02ca3a55ca4c41cd5d473785cc16842a4e9aa133600f40b6dce"
     },
     {
       "check": "1.1.1",

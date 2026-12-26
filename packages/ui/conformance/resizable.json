@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-26",
+      "date": "2026-12-24",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. VoiceOver moves its own cursor on End, so the new value is not heard, as with a plain range input; the value did change. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-26",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
-      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
+      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
     },
     {
       "check": "1.1.1",
