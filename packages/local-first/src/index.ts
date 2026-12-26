@@ -13,7 +13,7 @@
 // It excludes every concrete projection definition (task-window, blocked, comments, attention,
 // my-work, plan-timeline, risk-signals, project-dashboard, team-loads, triage, conflicts, canonical,
 // commitment), the risk-signal infrastructure, and the task/comment mutation adapters: those are
-// the host app's app surface and live in the host app. The two other entry points of the generic core are
+// application surface and live in the application. The two other entry points of the generic core are
 // whole packages:
 //   - `@statebloom/view`: signals + the owned renderer (fully generic);
 //   - `@statebloom/boundaries`: the boundary contracts, types only (re-exported below for

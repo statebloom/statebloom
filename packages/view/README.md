@@ -639,7 +639,7 @@ element.addEventListener('pointerenter', () => lazyWidget.preload(), { once: tru
 
 ## Context: "Where's context?"
 
-The first question a React developer asks. `createApp()` composition-root injection reaches app
+The first question a React developer asks. Passing dependencies in from the composition root reaches app
 authors but not a mid-tree component, so without a context primitive, deep-tree concerns (theme,
 density, i18n namespace, form scope) have to be prop-threaded. The answer is an implementation of the
 [Web Components CG Context Protocol](https://github.com/webcomponents-cg/community-protocols/blob/main/proposals/context.md)
@@ -671,7 +671,7 @@ Key points:
   The waiting consumers of one document share a single `context-provider` listener, added with the
   first and removed with the last, so a part that never gets a provider (a standalone `sb-toggle`)
   costs a set entry and no listener.
-- **No state shared between trees**: the provider lives on the DOM tree, so two `createApp()` roots on one
+- **No state shared between trees**: the provider lives on the DOM tree, so two application roots on one
   page resolve their own providers independently even when they share a context key.
 - **Signals compose**: provide a `Signal<T>` and every subscribed consumer is re-notified on change,
   with no subscription protocol of its own; `consume()` surfaces that as a signal a template reads
@@ -1347,7 +1347,7 @@ collision**, and the fix is one call, made **before** anything in this package r
 ```ts
 import { configureTagPrefix } from '@statebloom/view';
 
-configureTagPrefix('my-prefix'); // before any defineX()/createApp() call
+configureTagPrefix('my-prefix'); // before any defineX() call
 ```
 
 With a prefix configured, every `defineX()` of this package and `@statebloom/ui` called with no
@@ -1376,7 +1376,7 @@ by `configureTagPrefix()` is safe; importing the package registers nothing.
   so a collision never crashes a production render. The second registration's constructor never
   backs that tag either way; the warning is easy to miss in a log.
 
-`configureTagPrefix` is process-/module-wide (there is no per-`createApp()`-instance prefix; see
+`configureTagPrefix` is process-/module-wide (there is no per-application-instance prefix; see
 [DESIGN.md](./DESIGN.md), `define-element.ts`, for the multi-version reasoning), so call it once, early,
 at your app's own bootstrap. Do not call it per component. Full mechanism and the collision-safety contract:
 [Custom-element registration safety](https://docs.statebloom.dev/diagnostics/#custom-element-registration-safety)

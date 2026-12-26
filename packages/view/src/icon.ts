@@ -3,7 +3,7 @@
 // {@link registerIcons} at boot.
 //
 // Rules:
-//   - The registry is module-level, not per `createApp()` instance: an icon catalog is page-wide
+//   - The registry is module-level, not per application instance: an icon catalog is page-wide
 //     boot-time configuration, like `configureTagPrefix` (see `define-element.ts`'s
 //     "Multi-instance / multi-version").
 // - Unregistered name: fail loud in dev/test, fail soft in production. Dev/test

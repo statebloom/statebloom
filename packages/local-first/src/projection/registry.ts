@@ -25,7 +25,7 @@ export interface ProjectionDefinition<Params, Row> {
   rowEq(a: Row, b: Row): boolean;
   /**
    * The store tables `query` reads. A store core may then re-run a subscription after a
-   * sync only when the sync changed one of them (the host app's does). Absent means undeclared: a core
+   * sync only when the sync changed one of them. Absent means undeclared: a core
    * that filters re-runs the subscription after every sync, so it is never left stale.
    */
   readonly tables?: ReadonlyArray<string>;

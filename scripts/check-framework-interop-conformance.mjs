@@ -8,13 +8,11 @@
 //
 // Usage: node scripts/check-framework-interop-conformance.mjs [--browser chromium,firefox,webkit]
 //
-// Why a second leg: two of the eighteen cases have no assertions under happy-dom, and neither gap
-// can be closed there:
-//   - `scenario-3-pre-definition-property-replay`. happy-dom implements no custom-element upgrade
-//     (measured: `customElements.define` leaves an already-created element as a plain
-//     `HTMLElement`, and `customElements.upgrade()` is a no-op). ADR-0017 lists real upgrade timing
-//     among the things happy-dom cannot prove; `check-native-upgrade-conformance.mjs` is the
-//     equivalent real-browser leg for the upgrade path itself.
+// Why a second leg: two of the eighteen cases have no assertions under happy-dom:
+//   - `scenario-3-pre-definition-property-replay`. happy-dom 21 upgrades elements, but departs from
+//     the specification (it calls `connectedCallback` twice when it upgrades on connect), and
+//     ADR-0017 does not accept it as proof of upgrade timing and order.
+//     `check-native-upgrade-conformance.mjs` is the real-browser leg for the upgrade path itself.
 //   - `a11y-real-enter-key-activates-the-control`. A synthetic `KeyboardEvent` does not drive a
 //     native button's default activation identically across engines, so the keypress has to come
 //     from outside the page. This script implements that handshake: the page pauses, this script

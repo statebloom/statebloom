@@ -1,5 +1,5 @@
 // The one-call enable API. A consumer turns the whole devtools surface on with a single documented
-// call — the host app from its `import.meta.env.DEV` block in `main.ts`, a scaffolded adopter from
+// call — an application from its `import.meta.env.DEV` block in `main.ts`, a scaffolded adopter from
 // their own dev gate. In a production build (`NODE_ENV === 'production'`) the call warns once and
 // installs nothing unless `allowInProduction` is set. Importing this module registers nothing: each
 // owned element is registered by the call itself, under `@statebloom/view`'s `tag()` resolver

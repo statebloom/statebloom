@@ -125,12 +125,10 @@
         const projectedBtn = afterUpgrade.querySelector('#action-btn');
         const projectedHint = afterUpgrade.querySelector('#hint');
         const projectedInner = afterUpgrade.querySelector('#inner-badge');
-        // `innerConnectedCount === 2`, not 1, is the correct real-browser count (happy-dom cannot
-        // produce it; see ADR-0017's coverage-mapping section). Capture moves the still-connected
-        // `sb-inner-badge` into a `DocumentFragment`, which is not part of any document, so the
-        // platform disconnects it (no `connectedCallback` for that edge; only connected removal
-        // fires `disconnectedCallback`) and then reconnects it when the template commits the
-        // fragment's content back into `this`. Identity, listeners, and ARIA all survive that round
+        // `innerConnectedCount === 2`, not 1, is the correct real-browser count (see ADR-0017's
+        // coverage-mapping section). Capture removes the still-connected `sb-inner-badge` from the
+        // document and keeps the node in an array, so the platform disconnects it and then
+        // reconnects it when the template commits the captured nodes back into `this`. Identity, listeners, and ARIA all survive that round
         // trip (asserted below); the nested element's own lifecycle callbacks fire an extra time,
         // as they would for any DOM move of a connected custom element. Content projection is
         // documented as identity-preserving, not lifecycle-transparent for a nested element, so

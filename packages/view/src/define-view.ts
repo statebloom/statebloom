@@ -1,16 +1,16 @@
 // The low-ceremony authoring factory: `defineView({ state, template })` generates the element and
-// its wiring behind one call, implementing §5.2's verdict (read signals directly in a template with
-// surgical, Solid-style updates). For a component whose state is entirely internal, it replaces the
+// its wiring behind one call. Signals are read directly in the template, with surgical, Solid-style
+// updates. For a component whose state is entirely internal, it replaces the
 // custom-element class + `mount*` controller + `el.configuration` setter split.
 //
 // Design decisions:
 //   - No separate "api" argument to the template. It receives what `state()` returns (plus the
 //     read-tracked prop accessors), and a `Signal<T>` carries `.set`, so handlers colocate as
 //     `@click=${() => count.set(count() + 1)}`.
-//   - Light DOM, no shadow root (§5.1 headless verdict): `render()` targets the element itself.
+//   - Light DOM, no shadow root (the core is headless, so page CSS has to reach it): `render()` targets the element itself.
 //   - Registration is explicit and caller-driven, never a module side effect. Passing `tag`
 //     registers inside the `defineView(...)` call through the guarded `defineElement` (ADR-0006
-//     G4); omit `tag` to get the class back and register it yourself.
+//     §2, §3); omit `tag` to get the class back and register it yourself.
 //
 // Three optional capabilities, each additive:
 //   1. External inputs. `props` (a record of defaults) makes each input an observed kebab-cased
@@ -227,9 +227,9 @@ export function defineView<
     // `undefined` in a production build, which compiles this step out.
     const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);
     if (hotClass !== undefined) return hotClass as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
-    // Delegates to the shared registration authority (ADR-0006 §2, G4): idempotent re-registration of
-    // this exact `DefinedView` class no-ops, and a different constructor already holding `options.tag`
-    // warns and no-ops instead of throwing `NotSupportedError`.
+    // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already
+    // holding `options.tag` throws a descriptive error in dev/test, and warns and keeps the first
+    // registration in production.
     defineElement(options.tag, DefinedView);
   }
   return DefinedView as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;

@@ -6,8 +6,8 @@
 //
 // The overlays render into the light DOM (no shadow root), so a single global `<style>` styles
 // them. Theme custom properties (`--surface-elevated`, …) are referenced with literal fallbacks so
-// the overlays are legible in a bare adopter that ships none of the host app's `@theme` tokens; when
-// those tokens are present (the host app) they win. `--z-index-dev` has a very high literal
+// the overlays are legible in a bare adopter that ships none of the `@theme` tokens; when
+// those tokens are present they win. `--z-index-dev` has a very high literal
 // fallback so a standalone adopter's overlays still float above app UI.
 
 /**

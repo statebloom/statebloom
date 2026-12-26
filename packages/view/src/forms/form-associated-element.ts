@@ -412,7 +412,7 @@ export const formClasses = {
   // static in the class string, painted only while the browser's own `:user-invalid` matches
   // (post-interaction + currently invalid per native Constraint Validation, which
   // `applyValidityFromIssues`'s `setCustomValidity` mirroring keeps in sync with
-  // `validationIssuesByField`; see that method). Tailwind 4.2.1 ships `user-invalid:` built in, so
+  // `validationIssuesByField`; see that method). Tailwind 4 ships `user-invalid:` built in, so
   // no `@custom-variant` is needed (unlike `:state()`).
   userInvalid: 'user-invalid:border-[color:var(--danger-strong)]',
   // The inline per-field message. Same `--danger-soft-text` (ramp step 11) reasoning as `.error`

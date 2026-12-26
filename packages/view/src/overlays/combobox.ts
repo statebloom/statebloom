@@ -571,7 +571,7 @@ export class ComboboxElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the combobox (the `sb-*` prefix, ADR-0006 G4). A host registers
+/** StateBloom's default tag for the combobox (the `sb-*` prefix, ADR-0006 §2). A host registers
  * under another tag by passing it to {@link defineCombobox}. */
 export const COMBOBOX_DEFAULT_TAG = 'sb-combobox';
 

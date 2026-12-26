@@ -514,7 +514,7 @@ export class CommandElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the command primitive (the `sb-*` prefix, ADR-0006 G4). */
+/** StateBloom's default tag for the command primitive (the `sb-*` prefix, ADR-0006 §2). */
 export const COMMAND_DEFAULT_TAG = 'sb-command';
 
 /**

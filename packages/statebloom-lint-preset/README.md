@@ -1,18 +1,15 @@
 # statebloom-lint-preset
 
-The oxlint config + ast-grep rule pack for StateBloom's view-layer authoring patterns — the generic
-guardrails from the host app's app-specific `scripts/check-*.sh` gate, so the framework itself "teaches
-you the pattern" instead of every app that adopts StateBloom having to reinvent the same
-checks locally.
+The oxlint config + ast-grep rule pack for StateBloom's view-layer authoring patterns, so the
+framework itself "teaches you the pattern" instead of every app that adopts StateBloom having to
+reinvent the same checks locally.
 
 ## Why oxlint + ast-grep
 
-The host app's own gate runs `oxlint` (see the repo root's `oxlint.config.ts`) plus a handful of
-hand-rolled `ast-grep`/regex checks under `scripts/`. Packaging these rules the same way
-means the host app consumes this preset directly — no ESLint flat-config translation layer, no
-second rule engine to keep in sync. `ast-grep` (0.44.0+) is a single static binary with no Node
-runtime dependency, which matters for a preset that other, non-Node StateBloom consumers might one day
-want to run standalone.
+This repository lints with `oxlint` (see the root `oxlint.config.ts`), so the preset plugs in there
+directly: no ESLint flat-config translation layer and no second lint engine to keep in sync.
+`ast-grep` (0.44.0+) is a single static binary with no Node runtime dependency, which matters for a
+preset that other, non-Node StateBloom consumers might one day want to run standalone.
 
 Most of this package is pure YAML (ast-grep rules) plus a `.jq` script, with no build step. The one
 exception is `oxlint/preset.ts` (oxlint config, `typescript/no-explicit-any`): oxlint's own TS/JS
@@ -49,12 +46,9 @@ violation directly: an exported `mount*` function whose entire body never
 references the `MountHost` identifier. A function that only creates a custom element with
 `document.createElement(...)`, configures it and appends it (`append`/`appendChild`, with no
 `effect(...)` of its own) is exempt: the element's class owns its `MountHost`. The rule's code is
-SB106. A consuming app may layer its own additional "this primitive
-already composes MountHost" allowlist on top (the host app's own
-`mountRoutedListController`/`mountRoutedGridController`, which internally own a `MountHost` without
-referencing the identifier by name at every call site) — that's app-specific domain knowledge this
-generic rule can't have, so it isn't baked in here. See the `mount-host-compose` check in the
-main repo for a worked example of layering that local allowance on top of this rule's result.
+SB106. The rule has no allowlist: a helper of your own that owns a
+`MountHost` does not satisfy it, because the `mount*` function calling it never names `MountHost`.
+For such a function, put `// ast-grep-ignore: mount-host-compose` on the line above it.
 
 **Tested via `ast-grep test`** (`rule-tests/mount-host-compose-test.yml` +
 `rule-tests/__snapshots__/`): a direct-`MountHost` composition and a non-`mount*` export are the
@@ -224,12 +218,11 @@ built-in rule at `warn` severity.
 Severity is `warn` and never `error`: this generic default only enables the rule with the mildest
 useful severity; a consumer that wants a hard-blocking gate overrides it in their own `extends`
 chain (see [oxlint's `extends` docs](https://oxc.rs/docs/guide/usage/linter/config.html) — later
-entries in an `extends` array win). The host app itself keeps it at `warn` because the repo carries
-existing `any` usages, mostly in test files.
+entries in an `extends` array win).
 
 ## Using this preset from another oxlint config
 
-Within this monorepo (a relative-path import — the host app's own root `oxlint.config.ts` uses this
+Within this monorepo (a relative-path import; the root `oxlint.config.ts` uses this
 form):
 
 ```ts

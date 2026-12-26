@@ -1,5 +1,5 @@
-// Custom-element registration guard and tag prefix, per ADR-0006 §2 ("G4 default is configurable
-// prefix + registration guard"). `customElements.define` writes to the one global registry and
+// Custom-element registration guard and tag prefix, per ADR-0006 §2 ("The default is a configurable
+// prefix and a registration guard"). `customElements.define` writes to the one global registry and
 // throws `NotSupportedError` on a second `define` of a held tag. `defineElement` is the single
 // registration path in this repo (used by `defineView` and the form elements): one idempotent,
 // collision-aware function, plus the prefix resolver `tag()` that keeps the tag namespace a single
@@ -9,14 +9,14 @@
 // output), never a bare local name. `tag()` is a pure naming helper and never calls
 // `customElements.define`.
 //
-// Multi-instance / multi-version behavior (ADR-0006 §2 addendum):
+// Multi-instance / multi-version behavior (ADR-0006 §2):
 //   1. Collisions fail loud in dev/test and soft in production. A tag already held by a different
 //      constructor throws by default in dev/test; in production the default warns and keeps the
 //      first registration. The second constructor never backs the tag in either case. Pass an
 //      `onCollision` to pin either behavior (see {@link DefineElementOptions});
 //      `define-element.test.ts` exercises both defaults. The same constructor again is a no-op.
 //   2. One prefix per page. `configureTagPrefix` sets one process-wide prefix at bootstrap; there
-//      is no per-`createApp()` prefix. Instances from one bundle share this module and register the
+//      is no prefix per application instance. Instances from one bundle share this module and register the
 //      same tags. Two separately bundled versions each own a prefix and must be configured to differ
 //      out of band: the default `sb` is the same for everyone. One version loaded as two module
 //      copies takes the collision path; dedupe the dependency.
@@ -27,7 +27,7 @@ import { REGISTRATION_COLLISION } from './diagnostic-registry.js';
 import { isProductionEnvironment } from './environment.js';
 
 /** Optional collision hook for {@link defineElement}. Defaults to fail-loud-dev/fail-soft-prod (see
- * {@link defaultOnCollision} and the ADR-0006 addendum on the collision default). Override it when
+ * {@link defaultOnCollision} and ADR-0006 §2 on the collision default). Override it when
  * a host wants structured logging instead of a console message/thrown error (e.g. routing through
  * its own telemetry), or to pin either behavior regardless of environment (always throw, or always
  * warn-and-keep-first). Never called for a not-yet-registered tag, or for a re-registration of the
@@ -50,7 +50,7 @@ export interface DefineElementOptions {
 
 // The default collision handler follows the repo-wide per-row-validation
 // fail-loud-dev/fail-soft-prod posture (the same split as `icon.ts`): dev/test
-// throws immediately (an unexpected collision there is always a real bug; the ADR-0006 addendum
+// throws immediately (an unexpected collision there is always a real bug; ADR-0006 §2
 // records why HMR needs no exception), and production warns and keeps the first registration (a
 // collision never crashes a production render). It also handles the mirror of the same-name
 // collision: the same constructor already registered under a different tag (`existingTagForCtor`).
@@ -145,13 +145,11 @@ export function defineElement(
   (opts?.onCollision ?? defaultOnCollision)(name, existing);
 }
 
-/** The tag prefix used by {@link tag} until {@link configureTagPrefix} is called. ADR-0006 §2 sets
- * a default prefix distinct from `tg`; the ADR's decision text names an earlier brand, but the
- * runtime default is `sb`. */
+/** The tag prefix used by {@link tag} until {@link configureTagPrefix} is called (ADR-0006 §2). */
 export const DEFAULT_TAG_PREFIX = 'sb';
 
-// Module-level source of truth for the current prefix (ADR-0006 §2: "a single source of truth" so two
-// versions can coexist under distinct prefixes). `configureTagPrefix` is the only way to change it.
+// Module-level source of truth for the current prefix (ADR-0006 §2), so two versions can coexist
+// under distinct prefixes. `configureTagPrefix` is the only way to change it.
 let currentTagPrefix: string = DEFAULT_TAG_PREFIX;
 
 /**
@@ -160,7 +158,7 @@ let currentTagPrefix: string = DEFAULT_TAG_PREFIX;
  * the application; calling it again (e.g. in tests) changes the prefix for subsequent {@link
  * tag} calls.
  *
- * Scope: this is process-/module-wide; there is no per-`createApp()` prefix. All `createApp()` instances
+ * Scope: this is process-/module-wide; there is no prefix per application instance. All instances
  * sharing one loaded copy of this module share one prefix (and are the same component version, so
  * they want the same tags). Two different versions on one page are isolated only if each bundle's
  * own copy of this function picks a different prefix at its own bootstrap, an out-of-band

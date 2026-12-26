@@ -52,7 +52,7 @@ afterEach(() => {
  * Asserting on raw `textContent` makes a test hostage to how oxfmt reflows the lit template that
  * produced the markup; see the same helper in `InspectorElement.a11y.test.ts`. Kept local rather
  * than shared/exported for the same reason: this is test-internal, and a `@statebloom/testing`
- * export would be a StateBloom public-surface change (ADR-0012 / the host project's rules) for no gain over a
+ * export would be a StateBloom public-surface change for no gain over a
  * one-line local helper.
  */
 function textOf(el: Element, selector: string): string | undefined {

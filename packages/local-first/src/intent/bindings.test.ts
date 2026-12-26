@@ -1,7 +1,6 @@
 // Tests for the kernel-level write-path bindings in @statebloom/local-first: the list-form
 // createSyncBackSinks that folds N per-entity overlays over a single base SyncSink without
-// hand-nesting, plus the pure `toServerResult` table and `bootCoordinator`. The single-entity
-// createSyncBackSink is covered by the host app.
+// hand-nesting, plus the pure `toServerResult` table and `bootCoordinator`.
 
 import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
@@ -44,8 +43,7 @@ const TASK = '33333333-3333-1333-8333-333333333333';
 const COMMENT = '44444444-4444-1444-8444-444444444444';
 const OTHER = '55555555-5555-1555-8555-555555555555';
 
-// Mirrors the host app's fakeCoordinator() helper; kept local since
-// test helpers do not cross package boundaries. The coordinator is called once per batch
+// A fake coordinator. The coordinator is called once per batch
 // (applySyncBatch); the fake flattens each batch's rows into `calls` and its deletes into
 // `deleted` so the assertions below can read them per entry.
 function fakeCoordinator(): {
@@ -71,8 +69,7 @@ function fakeCoordinator(): {
 }
 
 // `toServerResult` is the HTTP-status to ServerResult decision table shared by the create (POST)
-// and update (PATCH) branches of createHttpIntentSubmitPort.submit; the suite in
-// the host app exercises every arm through the real port. These
+// and update (PATCH) branches of createHttpIntentSubmitPort.submit. These
 // call the pure table directly with fabricated responses.
 describe('toServerResult', () => {
   function fakeAdapter(over: Partial<EntityMutationAdapter> = {}): EntityMutationAdapter {
@@ -433,7 +430,7 @@ describe('createSyncBackSinks', () => {
   });
 });
 
-// The host (the host app's store worker) runs the load-shed re-flush through its own request
+// The host (a consumer's store worker) runs the load-shed re-flush through its own request
 // queue, so it needs the coordinator `bootCoordinator` builds to use its scheduler.
 describe('bootCoordinator', () => {
   it('hands scheduleRetry to the coordinator it boots', async () => {
@@ -558,8 +555,8 @@ describe('bootCoordinator', () => {
 // The durable log is rehydrated in `ts` order, not heap order. Every status UPDATE moves a row in
 // the heap, so in heap order a create that was requeued after an offline flush would rehydrate
 // after the edit emitted behind it, and the edit would be sent first and rejected. The DDL is the
-// `intents` table of the generated client schema, kept local: the kernel is app-agnostic and must
-// not import the host app.
+// `intents` table of the client schema, kept local: the kernel is app-agnostic and must
+// not import application code.
 const INTENTS_DDL = `CREATE TABLE intents (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   entity_id uuid NOT NULL,

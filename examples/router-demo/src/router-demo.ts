@@ -1,7 +1,7 @@
 // A minimal, domain-free demonstration of `@statebloom/router`. It news up a navigator and a
 // two-route table, matches a URL against it, drives back/forward navigation, and publishes the
 // active match into the shared `currentMatch` signal: the loop a real host runs, with none of a real
-// host's stores or framework. Everything here is generic router API; nothing imports a host app type.
+// host's stores or framework. Everything here is generic router API; nothing imports an application type.
 // The docs site's Routing guide prints the code between the docgen-example markers.
 import { z } from 'zod';
 import {

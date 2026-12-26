@@ -29,8 +29,8 @@
 // never registered warns.
 //
 // Multi-root dedup. The "already warned" and "already observing" state is module-level, not
-// per-`createApp()`, matching `configureTagPrefix`, which is itself process-/module-wide. Two
-// `createApp()` roots on one page both call the installer; the second install over an
+// per application root, matching `configureTagPrefix`, which is itself process-/module-wide. Two
+// application roots on one page both call the installer; the second install over an
 // already-observed root is an idempotent no-op (one `MutationObserver` on `document` covers the
 // whole page, both roots included), and the module-level `warnedTags` Set guarantees exactly one
 // warn per distinct unregistered tag globally.
@@ -135,7 +135,7 @@ export function installUnregisteredElementCheck(
   }
 
   const root: Document | Element = options?.root ?? document;
-  // Idempotent per root: a second install over an already-observed root (e.g. a second `createApp()`
+  // Idempotent per root: a second install over an already-observed root (e.g. a second application root
   // on the same page) does nothing, because one observer already covers it.
   if (observedRoots.has(root)) {
     return () => {};

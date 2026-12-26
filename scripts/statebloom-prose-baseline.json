@@ -10,36 +10,6 @@
       "per1000": 0,
       "patterns": 0
     },
-    "adrs/0006-reactive-controller-protocol-scoped-registry.md": {
-      "emDashes": 43,
-      "per1000": 15.4,
-      "patterns": 1
-    },
-    "adrs/0008-headless-state-exposure-styling-contract.md": {
-      "emDashes": 58,
-      "per1000": 16.34,
-      "patterns": 1
-    },
-    "adrs/0010-compound-parts.md": {
-      "emDashes": 27,
-      "per1000": 15.96,
-      "patterns": 0
-    },
-    "adrs/0011-baseline-support-floor.md": {
-      "emDashes": 40,
-      "per1000": 14.63,
-      "patterns": 2
-    },
-    "adrs/0017-progressive-custom-element-ownership.md": {
-      "emDashes": 59,
-      "per1000": 15.29,
-      "patterns": 0
-    },
-    "adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md": {
-      "emDashes": 0,
-      "per1000": 0,
-      "patterns": 0
-    },
     "guides/design_system_authoring.md": {
       "emDashes": 0,
       "per1000": 0,

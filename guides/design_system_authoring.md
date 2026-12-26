@@ -27,13 +27,13 @@ the simpler, more compatible option.
 
 - **Simplicity**: the smallest API and mental model that does the job. Template functions over classes; one
   call-form; three orthogonal prop axes instead of a config object; `defineView` as the low-ceremony default
-  (**3 concepts instead of 7**, per the POC); no bespoke abstraction a newcomer must learn first; a minimal dependency
+  (**3 concepts instead of 7**); no bespoke abstraction a newcomer must learn first; a minimal dependency
   footprint. Every concept added to the core must earn its keep.
 - **Compatibility**: maximal fit with the web platform and the market's _existing_ mental models. Plain DOM +
   `data-*` state and standard ARIA; form-association via ElementInternals; **light DOM** (no Shadow walls) so any
   consumer's CSS or utility framework reaches in; Tailwind v4 conventions; **industry-norm tones**;
   `@floating-ui/dom` → CSS Anchor Positioning; output usable from React / Vue / vanilla alike. Compatibility also
-  means **carrying no opinion the consumer didn't ask for**, which is the whole reason the host app's tone philosophy
+  means **carrying no opinion the consumer didn't ask for**, which is why any product-specific tone philosophy
   stays in the styled layer (§6) and out of the core.
 
 These two tenets _are_ the rationale for the two-layer split below, the industry-norm tone vocabulary, the
@@ -69,15 +69,15 @@ corrected in review.
 
 | Axis                      | Layer        | Convention                                                                         | Shared vocabulary                                                                                                                                     |
 | ------------------------- | ------------ | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `input` · `spinner` · `skeleton` · `emptyState` · `errorState` · `tooltip` · `menu` · `combobox`                        |
+| **Primitive factory**     | generic      | lowerCamel noun; options-first, content-last: `fn(opts, ...children)`              | `button` · `card` · `badge` · `spinner` · `skeleton` · `emptyState` · `errorState` (`input`, `tooltip`, `menu` and `combobox` are elements)           |
 | **`variant`**             | generic      | visual weight; same words everywhere                                               | `primary` · `outline` · `ghost` · `subtle`                                                                                                            |
 | **`size`**                | generic      | one scale everywhere                                                               | `sm` · `md` · `lg`                                                                                                                                    |
 | **`tone`**                | generic      | semantic intent: **industry norm** (matches Radix/shadcn/Material)                 | `neutral` · `info` · `success` · `warning` · `destructive`                                                                                            |
-| **App accents**           | the host app | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                                |
+| **App accents**           | app-specific | non-verdict emphasis, app-only, added via theme: **never** in the generic core     | `attention` · `change`                                                                                                                                |
 | **Tokens**                | generic      | Tailwind v4 `@theme` custom properties (token name **is** the utility name), OKLCH | `--text-*` / `--space-*` scales; `--color-{tone}-*` (`success`/`warning`/`destructive`/`info`/`neutral`); `--color-accent-*` for the brand affordance |
-| **State**                 | generic      | `data-*` attributes (ADR-0008), styled via arbitrary variants                      | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                       |
-| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController` · `ClickOutsideController`                                                                            |
-| **File / test / gallery** | generic      | one shape per primitive                                                            | `src/ui/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                                        |
+| **State**                 | generic      | `data-*`, or `:state()` on a custom element's own state (ADR-0008)                 | `data-state` · `data-selected` · `data-cursor` · `data-disabled` · `data-loading` · `data-tone`                                                       |
+| **Reactive behavior**     | generic      | `XxxController` (ADR-0006), one import site per external dep                       | `AnchorController` · `RovingTabindexController`                                                                                                       |
+| **File / test / gallery** | generic      | one shape per primitive                                                            | `packages/ui/src/<name>.ts` + `<name>.a11y.test.ts` + one gallery entry                                                                               |
 
 **Why `variant`/`size`/`tone` are three orthogonal axes (there is no single `kind` prop):** they answer three different
 questions: _how heavy does this look_ (`variant`), _how big_ (`size`), _what does it semantically say_
@@ -98,7 +98,7 @@ same padding and type size per step with a taller starting height.
 
 ## 2. The CSS substrate (what everything sits on)
 
-The host app uses **Tailwind v4**, logical properties, and a light-DOM (no Shadow DOM, no `::part`) model: the same
+The system uses **Tailwind v4**, logical properties, and a light-DOM (no Shadow DOM, no `::part`) model: the same
 open, consumer-styles-everything substrate as shadcn/Radix. The system commits to these modern-CSS foundations so
 the generic layer is portable and the styled layer is overridable without specificity wars:
 
@@ -133,7 +133,7 @@ times the surface area.
 
 ---
 
-## 3. One call-form (stateless primitives: decision D2)
+## 3. One call-form (stateless primitives)
 
 Stateless visual primitives are **lit-html template functions**, options-first, content-last. Identical shape
 for every one, emitting `@theme`-bridged utilities:
@@ -190,8 +190,8 @@ append:
   primitives use, so there a `class: 'px-10'` adds nothing. And the default it replaces is not keyed to a
   state: `tailwind-merge` replaces `bg-surface` with a consumer `bg-accent-soft`, but a
   `data-[state=checked]:bg-…` default (specificity 0-2-0) still beats a plain consumer class (0-1-0)
-  while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). The host
-  app, the reference consumer, additionally declares `@layer tokens, base, primitives, app, overrides`
+  while the state holds, so override it with the same variant (`data-[state=checked]:bg-…`). An
+  application may also declare its own order, such as `@layer tokens, base, primitives, app, overrides`
   (`overrides` last, §2 tenet 3); a scaffolded project declares no layers of its own.
 - The island stylesheet's override path is plain CSS. Its utilities sit in `@layer
   statebloom.components`, so any unlayered adopter rule on a hook the primitive renders (its element
@@ -303,7 +303,7 @@ Both primitives are exported from the `@statebloom/view/forms` barrel.
 ### Input hint & browser-assistance metadata
 
 `Input` (`@statebloom/ui/input`) is the one primitive that owns its own label/hint/error markup directly
-(§3's D2 exception: a real custom element), so it has its own small
+(§3's exception: a real custom element), so it has its own small
 version of `field()`'s hint+error composition rather than being wrapped by `field()` itself:
 
 - **`hint`**: persistent help text, always visible regardless of `invalid`. Renders as its own `<p>`
@@ -331,15 +331,17 @@ version of `field()`'s hint+error composition rather than being wrapped by `fiel
 
 ## 4. One state idiom
 
-A headless primitive **never ships a hardcoded selected/open/disabled look.** It exposes state as `data-*`
-attributes; the consumer styles them with arbitrary variants over `@theme` utilities. One idiom, everywhere:
+A headless primitive **never ships a hardcoded selected/open/disabled look.** It exposes state on the node that
+has it: a `data-*` attribute on a plain node, or a custom state (`:state()`) when a custom element exposes its
+own state ([ADR-0008](../adrs/0008-headless-state-exposure-styling-contract.md) §6). The consumer styles
+either with variants over `@theme` utilities. The `data-*` idiom:
 
 ```ts
 // a grid row: role/aria state and data-* state emitted together
 html`<div
   role="option"
-  data-selected=${selected}
-  data-cursor=${isCursor}
+  ?data-selected=${selected}
+  ?data-cursor=${isCursor}
   class="p-2 data-[selected]:bg-accent-soft data-[cursor]:ring-1 data-[cursor]:ring-accent-strong"
 >
   ${label}
@@ -349,7 +351,7 @@ html`<div
 The state a screen reader consumes (`role`, `aria-selected`) and the state CSS consumes (`data-*`) are emitted
 **together** by the primitive, so they can't drift: neither says "selected" without the other.
 
-### Reference recipe: `tabClass` (TAB1)
+### Reference recipe: `tabClass`
 
 `sb-tabs` (`ui/tabs.ts`) is the same shape: a headless `role="tablist"`/`role="tab"` strip that ships
 **no default look at all**: every consumer supplies its own tab styling, keyed off the `data-selected`/
@@ -371,7 +373,7 @@ html`<div role="tablist" class=${trackClass}>
       html`<button
         role="tab"
         aria-selected=${tab.id === activeId}
-        data-selected=${tab.id === activeId}
+        ?data-selected=${tab.id === activeId}
         class=${tabClass(tab.id === activeId)}
       >
         ${tab.label}
@@ -420,7 +422,7 @@ double-speaking a paired durable surface.
 
 ## 5. One reactive-authoring path (ADR-0006)
 
-Two ends of **one** spectrum (per the `defineView` POC verdict):
+Two ends of **one** spectrum:
 
 **Low-ceremony default: `defineView`** for a self-contained stateful unit. One file, one call, no lifecycle
 wiring:
@@ -431,7 +433,14 @@ export const defineMemberPicker = (tag = 'app-member-picker') =>
     tag,
     state: () => ({ query: signal(''), open: signal(false) }),
     template: ({ query, open }) => html`
-      ${input({ value: query(), onInput: (v) => query.set(v), placeholder: 'Filter members…' })}
+      <sb-input
+        .configuration=${{
+          label: 'Filter members',
+          hideLabel: true,
+          placeholder: 'Filter members…',
+          onInput: (v: string) => query.set(v),
+        }}
+      ></sb-input>
       ${open() ? renderResults(query()) : nothing}
     `,
   });
@@ -455,14 +464,14 @@ honest-cost table, every sample extracted from a typechecked, unit-tested exampl
 
 ---
 
-## 5b. Floating primitives: one positioning engine (D6)
+## 5b. Floating primitives: one positioning engine
 
 Every primitive that floats over the page (popover, tooltip, menu, combobox) anchors its floating
 element through **one owned controller**, `AnchorController` (`packages/view/src/anchor-controller.ts`),
 which is the **single import site** for `@floating-ui/dom` in the whole codebase. No primitive imports
 floating-ui directly: the type surface (`Placement`) is re-exported from `@statebloom/view` too. When CSS
 Anchor Positioning ships across the browser matrix, the swap happens inside that one file and no
-primitive changes (decision D6). The alternatives are worse: an owned mini-engine is months of edge cases
+primitive changes. The alternatives are worse: an owned mini-engine is months of edge cases
 for no differentiation, and anchor-positioning-first means broken popovers for Firefox users of a
 correctness-pitched library.
 
@@ -475,9 +484,8 @@ to stay visible), a height limit (an element taller than the space beside its an
 
 The shipped primitives (all headless-first, styled by the consumer off the §4 `data-*` seams). The
 Tag column is each primitive's StateBloom **default** (`*_DEFAULT_TAG`, ADR-0006 §2). An application
-registers each under that same `sb-*` tag (ADR-0012: `sb-*` for library elements, `app-*` only for
-the application's own), e.g. `defineTooltip('sb-tooltip')`; the public component gallery presents the
-same defaults:
+registers each under that same `sb-*` tag, e.g. `defineTooltip('sb-tooltip')`, and keeps its own prefix
+(such as `app-*`) for its own elements; the public component gallery presents the same defaults:
 
 | Primitive | Tag           | Pattern (WAI-ARIA APG)        | State seams                                                 |
 | --------- | ------------- | ----------------------------- | ----------------------------------------------------------- |
@@ -621,13 +629,14 @@ reduced-motion guard), which is a larger decision than a per-component swap.
 
 A **compound** primitive is one the consumer builds from several coordinated sub-elements (a trigger,
 a content popover, a set of items) that must share state and coordinate keyboard/focus/positioning
-across their boundaries (Select, Dialog-with-parts, Tabs-with-parts, Accordion). These do **not** use
+across their boundaries (Select, RadioGroup, ToggleGroup, Accordion). Dialog and Tabs are not compound-parts
+primitives. These do **not** use
 the one-`configuration`-setter shape of §5b's `combobox`; they use **native compound parts** (the full
 decision, rationale, and rejected alternatives (slots-only and `asChild`) are in
 [ADR-0010](../adrs/0010-compound-parts.md)). The reference implementation is the headless **Select**
 (`packages/view/src/overlays/select.ts`); the other compounds copy its shape.
 
-**The authored shape** (prefix-neutral `statebloom-*` in StateBloom docs; `sb-*` in-app):
+**The authored shape** (tags are prefix-neutral; `sb` is the default prefix):
 
 ```html
 <sb-select value="b">
@@ -656,16 +665,18 @@ handle is the only seam.
 
 **Who owns keyboard/focus.** The **Root** owns both. It runs the WAI-ARIA APG interaction model
 (events bubble up from the focused part) and picks ONE active-item model, **documented per primitive**:
-roving tabindex (`RovingTabindexController`, focus moves to the active item) OR `aria-activedescendant`
-(focus stays put). Select follows `combobox`'s precedent: `aria-activedescendant`, focus stays on the
+`aria-activedescendant` (focus stays put), roving tabindex (focus moves to the active item: RadioGroup,
+ToggleGroup) or every trigger in the tab order with arrow keys moving focus (Accordion). Select follows `combobox`'s precedent: `aria-activedescendant`, focus stays on the
 trigger. Positioning is the Root's `AnchorController` (§5b), started/stopped as the popover opens.
 
-**The `data-*` state contract (§4 / ADR-0008).** Each part exposes its state as `data-*` for the
-consumer to style: bare-presence booleans (`data-selected`, `data-highlighted`, `data-disabled` on an
-item) and the valued `data-state="open|closed"` (on trigger/content). `aria-*` is emitted alongside for
-assistive tech; `data-*` is the styling seam. No primitive-owned look.
+**The state contract (§4 / ADR-0008).** A part exposes its own state as custom states for the consumer to
+style: `:state(selected)` and `:state(disabled)` on a select item, `:state(open)` and `:state(disabled)` on a
+select or accordion trigger, `:state(checked)` on a radio, `:state(on)` on a toggle. There is no
+`:state(closed)`: absence of `open` means closed. State projected onto a part from elsewhere stays a `data-*`
+attribute, such as `data-highlighted` on a select item. `aria-*` is emitted alongside for assistive tech.
+No primitive-owned look.
 
-**The disabled contract.** `data-disabled` is a _styling hook only_; assistive technology and
+**The disabled contract.** `:state(disabled)` is a _styling hook only_; assistive technology and
 axe-core both read `aria-disabled`, so every role-based compound part MUST emit **both**. The part sets
 `aria-disabled` to the explicit string `"true"`/`"false"` (never removing the attribute) from its
 **effective** disabled state; its own `disabled` attribute OR any enclosing item's OR the Root's, so a
@@ -714,7 +725,7 @@ a **family** of tags, so its registrar takes a prefix: `defineSelect(prefix?)` d
 `<prefix>-select`/`-trigger`/`-content`/`-item` together: the compound analog of `defineCombobox`.
 
 **No StateBloom primitive registers a tag at module load.** Every one exports a `*_DEFAULT_TAG` naming
-its `statebloom-*` default plus a caller-invoked `defineX(tag)` (or `defineX(prefix)` for a compound
+its `sb-*` default plus a caller-invoked `defineX(tag)` (or `defineX(prefix)` for a compound
 family), and the **consumer** chooses the tag. Neither package therefore needs per-file `sideEffects`
 entries to protect registrations from tree-shaking.
 
@@ -904,9 +915,9 @@ gallery toast once, scans it with axe and measures its targets.
 **What to test, and the vacuity trap.** An application that adopts this rule needs three tests; the
 third closes a real hole:
 
-1. the two occlusion sweeps prove the **outcome**; no `FOCUS_TARGETS` entry is entirely covered,
+1. two occlusion sweeps (one per occluder) prove the **outcome**; no focus target is entirely covered,
    with the small controls above enrolled;
-2. `the toast stack's footprint stays inside the reserved scroll padding` pins the **relationship** the
+2. a footprint test pins the **relationship** the
    outcome rests on; the stack's actual rendered bottom edge against the token, that the reserve
    _appears_ only with a toast up (a "simplification" to an unconditional rule fails here), and that it
    _disappears_ on dismissal;
@@ -1127,8 +1138,8 @@ and is silent on truncation.
 1. **Prefer deleting the clamp.** If the clamped text is a fixed literal, an i18n string, or a
    closed enum, it cannot truncate at any spacing and the clamp buys nothing; conformance by
    elimination is stronger than an exemption, because it needs no mechanism to stay true. For
-   example, a clamp on `experiments.hypothesisRecorded`, a fixed placeholder label (**not** the
-   hypothesis text it stands in for), buys nothing.
+   example, a clamp on a fixed placeholder label such as "Hypothesis recorded" (**not** the hypothesis
+   text it stands in for) buys nothing.
 2. **Otherwise, prefer letting the text wrap.** For a name in a dashboard widget or a narrow flex
    column, dropping `truncate` for `break-words` costs a second line in the rare long case and
    removes the obligation entirely.
@@ -1147,7 +1158,7 @@ obligation as unchecked prose. Instead the exemption is
 
 ```html
 <p class="text-sm text-text-muted line-clamp-1" data-text-clamp="edit-dialog">
-  ${discipline.description}
+  ${item.description}
 </p>
 ```
 
@@ -1161,8 +1172,8 @@ mouse-only, the marker is not available to you**: make the control real first, o
 `title="…"` is **not** an acceptable mechanism: it is unreachable by keyboard, absent on touch, and
 already discouraged by WCAG. Do not reach for it to buy a marker.
 
-**The virtualized grid is the one case where the marker goes on a CONTAINER, and is derived rather
-than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
+**The virtualized grid is the one case where the marker goes on a CONTAINER, and should be derived
+rather than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
 the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--vlist-cols` tracks, and
 column alignment requires both, each row is its own grid, so only a content-independent track aligns
 columns across rows, and only `overflow: hidden` keeps a row inside the fixed `rowHeight` box the
@@ -1172,15 +1183,12 @@ alternatives listed below either break column alignment or leave the vertical ha
 consequences for authors:
 
 - **Mark the container.** The clipped nodes are the pooled `.cell`s the primitive owns
-  and recycles, so there is no authored element to mark. Both enforcement paths below read the
-  marker with `closest()`, so a container marker covers every cell under it.
-- **The reveal is row activation, and the marker is derived from it.**
-  `mountProjectionGrid` writes `data-text-clamp="linked-view"` **if and only if** an `onActivate` is
-  wired, and removes it on dispose. Do not hand-place the attribute on a grid. Derived, the claim
-  cannot drift away from the mechanism, and a grid with no activation path stays visibly unmarked,
-  which is a real, reportable failure rather than a quietly blessed one. The three `attention` grids
-  (`mountProjectDashboard`, `mountProjectCheckpoints`, `mountPortfolioView`) have no activation path
-  and are deliberately left unmarked.
+  and recycles, so there is no authored element to mark. A check that reads the marker with
+  `closest()` then covers every cell under it.
+- **The reveal is row activation, so derive the marker from it.** The code that mounts the grid writes
+  `data-text-clamp="linked-view"` **if and only if** row activation is wired, and removes it on dispose.
+  Derived, the claim cannot drift away from the mechanism, and a grid with no activation path stays
+  visibly unmarked, which is a real, reportable failure rather than a quietly blessed one.
 
 Options that do not work, and why. Under the four canonical overrides, a status cell reading
 `blocked` reports `clientWidth: 41` against `scrollWidth: 73`:
@@ -1202,7 +1210,7 @@ for column alignment and stay exactly as they are.
 **Enforcement in this repository is partial.** `pnpm check:gallery`'s text-spacing pass compares each
 gallery text run with and without the SC 1.4.12 overrides, so a clamp that was already in place
 before the overrides is not reported and one that the overrides cause is. Nothing here reads the
-`[data-text-clamp]` marker, and there is no check of a host app's templates for a `line-clamp-*` or
+`[data-text-clamp]` marker, and there is no check of an application's templates for a `line-clamp-*` or
 `truncate` utility without one.
 
 ---
@@ -1218,8 +1226,8 @@ and if so, does it need an action.
 
 - **`errorState()`**: a **durable, inline** representation of a failure that blocks or degrades the
   content it replaces: a view body that failed to load (`layout: 'page'`) or a strip above other,
-  still-usable content (`layout: 'banner'`, e.g. `LoginElement`'s failed-auth banner above its still-
-  interactive form). It is durable in the sense that it stays on screen for as long as the underlying
+  still-usable content (`layout: 'banner'`, e.g. a failed sign-in banner above a still-interactive
+  form). It is durable in the sense that it stays on screen for as long as the underlying
   condition is true; there is no auto-dismiss, and it is the right home for a **recovery action**:
   the failure and the fix live in the same place, so "retry" or "go back" reads as an obvious next
   step rather than a disconnected control somewhere else on the page.
@@ -1284,15 +1292,14 @@ intended configuration model.
 
 ### Why this is a positioning decision, not just a CSS one
 
-StateBloom is published as a general-purpose OSS runtime for desktop-class local-first web apps. The host app
-itself ships only left-to-right locales, so nothing in the product forces the question. But "no stated
+StateBloom is published as a general-purpose OSS runtime for desktop-class local-first web apps. "No stated
 position" is the worst of the three available answers: an adopter cannot tell whether RTL works, is
 intended to work, or is unsupported, and the count of physical directional utilities grows silently.
 Choosing **supported** is a small, bounded cost and gives a durable invariant that new primitives are
 written against.
 
-Adjacent to Tier A **SC 1.3.2 Meaningful Sequence** for content whose order carries meaning, and to
-mature design-system convention generally; treated as **S2** for a published library.
+This is adjacent to **SC 1.3.2 Meaningful Sequence** for content whose order carries meaning, and to
+mature design-system convention generally.
 
 ### The rules
 
@@ -1405,7 +1412,7 @@ a `scale-*`, `transform` or `animate-*` utility there would overwrite a mirror o
 the `<g>`, the mirror sits in the glyph's own coordinate space and composes under whatever the caller
 does to the box. The consequence: a caller's own rotation stays physical, so a directional chevron
 rotated ±90° points the wrong way vertically under RTL. A disclosure chevron swaps
-`ChevronRight`/`ChevronDown` by name (as `AuditLogViewElement` does) instead of rotating.
+`ChevronRight`/`ChevronDown` by name instead of rotating.
 
 **Limits.** The mirror has rule 7's limits: a page that sets RTL only through `dir="auto"` or the CSS
 `direction` property does not mirror these icons, and the posture above tells consumers to set `dir`. A
@@ -1425,8 +1432,7 @@ host whose catalog registers a glyph as a bare fragment gets it unmirrored, and 
   horizontal-separator counterpart asserting the block axis produces the identical result under both
   directions). For directional icons, `view/src/icon.test.ts` pins the markup contract (a
   bare-fragment entry with no mirror group, a directional one carrying the hook and the RTL
-  mirror group) and the host app pins which catalog entries are
-  marked.
+  mirror group).
 - **Rendered**: `pnpm check:gallery`'s `rtl` check loads the gallery at `?theme=light&dir=rtl` in
   Chromium, Firefox and WebKit and measures geometry with `getBoundingClientRect` ("does this
   mirror?" has an exact answer that a pixel baseline would only approximate). At 320 CSS px
@@ -1464,7 +1470,7 @@ A schema-driven form is a _composer of primitives_, the same category as `dialog
   `@statebloom/ui/forms`, and its `kind: 'input'` / `kind: 'textarea'` branches render `InputElement` /
   `TextareaElement` under Rules 2–4.
 - **Do NOT resolve this with an injected renderer.** Every `configure*`/`set*` seam in
-  `@statebloom/view` injects host-app **policy** (`configureDefaultFormMessages`,
+  `@statebloom/view` injects application **policy** (`configureDefaultFormMessages`,
   `configureDefaultOverlayMessages`, `configureTagPrefix`) or **observability**
   (`setMountHostProfilerHook`, `setDefineViewInstrumentationHook`, `setDefineViewHotReloadHook`,
   `setBudgetMode`). None injects a component. A `configureDeclarativeInputRenderer` would be a new
@@ -1475,7 +1481,7 @@ A schema-driven form is a _composer of primitives_, the same category as `dialog
   Custom Elements spec forbids one constructor under two tag names and `defineElement` fails loud on
   it, so a host that has already bound `InputElement`/`TextareaElement` to non-default tags would throw
   at boot. `defineDeclarativeForm(tag, options)` therefore takes `inputTag`/`textareaTag`, exactly as
-  `dialog()` takes `options.tag` (the host app binds the `sb-input`/`sb-textarea` defaults). The composer
+  `dialog()` takes `options.tag`. The composer
   creates the nested elements with `document.createElement` and hands lit the node, since a dynamic tag
   NAME is not expressible in a lit template without `lit-html/directives/static.js`.
 
@@ -1511,9 +1517,8 @@ a write channel for value. Two obligations follow:
   `resetDraft()` iterates it.
 - **Do not "fix" this by overriding `configurationIdentity` on the primitive.** That would restore
   configuration-as-write-channel at the cost of discarding typed input on every unrelated re-render;
-  the exact regression the default exists to prevent, and one the live
-  `DeclarativeFormConfiguration` call sites would hit immediately (they push refreshed catalogs onto
-  open, half-filled forms on every store tick).
+  the exact regression the default exists to prevent, and one a caller would hit immediately if it
+  pushes a refreshed `DeclarativeFormConfiguration` onto an open, half-filled form on every store tick.
   - **`controlled: true` is not a loophole.** `InputElement` overrides `configurationIdentity()`, but
     only to honour an explicit `controlled: true` on the configuration; every configuration that omits
     the flag still returns the base's `undefined` sentinel, so the default above holds. `controlled` is
@@ -1580,7 +1585,7 @@ correct migration changes neither.
 ### Status
 
 The contract is settled and `DeclarativeFormElement` implements it. Hand-rolled `<textarea>` call sites
-in the app that do not use the textarea primitive follow the same rules when they move onto it.
+that do not use the textarea primitive follow the same rules when they move onto it.
 
 ---
 
@@ -1700,16 +1705,11 @@ that is what a check has to assert, over the whole rendered geometry rather than
 - **The floor stays too.** `min-h-[24px]` is inert under the exemption and is deliberately kept:
   the exemption is the _mechanism_, the floor is the _guarantee_, and they fail independently.
   Removing the re-pin as tidy-up must not be able to silently reintroduce a 19.19px pointer target.
-- **What is _not_ enforcement.** The `switch thumb containment — density × direction` block has four
-  cases, but it does **not** guard the exemption: with the re-pin deleted, all four still pass,
-  because the spacing-denominated travel (`translate-x-5`) is independent of it. Its compact cases
-  record something else worth having; that lifting the exemption would yield an ill-proportioned
-  switch and not a broken one, i.e. that this decision stays reversible.
 
-**Reversing this.** The exemption is one class and one `DENSITY_EXEMPT_ENTRIES` row; nothing else in
-the primitive depends on it. If a future density model gives the switch real headroom (a second
-compact tier that stays ≥24px, say), delete both and re-mint the `switch — compact` baseline. That is
-a design change that requires re-applying this section's criterion.
+**Reversing this.** The exemption is one class (`DENSITY_EXEMPT_CLASS`); nothing else in the primitive
+depends on it. If a future density model gives the switch real headroom (a second compact tier that
+stays ≥24px, say), delete it. That is a design change that requires re-applying this section's
+criterion.
 
 ---
 
@@ -1737,7 +1737,7 @@ print should contain. The dialog's own content (a confirmation, a form) represen
 interaction. A flow that must print its dialog content renders it in the page itself.
 
 **Screen behaviour is untouched.** Each rule is a Tailwind `print:` variant inside a class string that
-already existed, so no public class, attribute or export is added (ADR-0012). `print:hidden` sets
+already existed, so no public class, attribute or export is added. `print:hidden` sets
 `display: none` only under the print media query. The `<dialog>` surfaces use `print:open:hidden`
 instead: their `open:flex` (§5f) is a `:is([open], …)` selector with higher specificity than a bare
 `.print\:hidden`, which would lose. No check in this repository renders the gallery under print
@@ -1752,8 +1752,8 @@ print:max-w-none print:border-0 print:p-0 print:backdrop:bg-transparent`), and i
 this is as close to in-flow as a modal gets). The app shell carries a
 `print:[body:has(<the-dialog's-selector>[open])_&]:hidden` variant, so the page behind is not printed
 while the dialog is open. Mount the dialog on `<body>`, a sibling of the shell, so nothing prints twice.
-Library overlays above stay hidden; this exception is app-level and adds no StateBloom surface
-(ADR-0012). Screen behaviour is untouched (print: variants only). This repository has no such dialog
+Library overlays above stay hidden; this exception is app-level and adds no StateBloom surface.
+Screen behaviour is untouched (print: variants only). This repository has no such dialog
 and no test of the pattern.
 
 ---
@@ -1771,15 +1771,15 @@ layer only. For example, an application that treats color as attention rather th
 - **Keeps `destructive` reserved for genuinely destructive _actions_** (delete, revoke). It identifies
   what an action does without grading a status. That is the industry meaning.
 - **`emptyState`/`errorState` copy states a fact and an action, never assigns fault**:
-  `errorState({ title: 'Couldn't load members', action: retry })` gives the context and next step
+  `errorState({ title: "Couldn't load members", action: { label: 'Retry', onActivate: retry } })` gives the context and next step
   missing from "Failed to load."
 - **Enforces its policy in its own code**: a copy scan and a review checklist gate copy and tone usage
   in the application; the generic core carries none of this.
 
-> **Refines D4:** the generic token layer keeps standard status roles
-> (`--color-success/-warning/-destructive/-info/-neutral`); `attention`/`change` are **an application's
-> styled-layer additions**. They leave `danger-*`/`warning-*` names available for their standard roles. The exact token set is in
-> [`design_system_tokens.md`](./design_system_tokens.md).
+The generic token layer keeps standard status roles
+(`--color-success/-warning/-destructive/-info/-neutral`); `attention`/`change` are **an application's
+styled-layer additions**. They leave `danger-*`/`warning-*` names available for their standard roles. The exact token set is in
+[`design_system_tokens.md`](./design_system_tokens.md).
 
 ---
 
@@ -1822,26 +1822,47 @@ generic primitives support every tone, but this example surface stays on restrai
 async states, one grammar:
 
 ```ts
-card({ tone: 'neutral' }, html`
-  <header class="flex items-center justify-between">
-    <h3 class="text-lg">Members</h3>
-    ${badge({ tone: 'info' }, `${pendingCount} pending`)}   <!-- neutral/info, not a verdict -->
-  </header>
+card(
+  { tone: 'neutral' },
+  html`
+    <header class="flex items-center justify-between">
+      <h3 class="text-lg">Members</h3>
+      ${badge({ tone: 'info' }, `${pendingCount} pending`)}
+      <!-- neutral/info, not a verdict -->
+    </header>
 
-  ${combobox({ value: query(), onInput: (v) => query.set(v), placeholder: 'Add a member…', anchor: 'below' })}
+    <sb-combobox
+      .configuration=${{ label: 'Add a member', options: candidates(), placeholder: 'Add a member…', onChange: addMember }}
+    ></sb-combobox>
 
-  ${
-    loading()      ? spinner({ size: 'sm' })
-    : error()      ? errorState({ title: 'Couldn't load members', action: retry })
-    : members().length === 0
-                   ? emptyState({ title: 'No members yet', action: invite })
-    : html`<ul class="@container">${members().map((m) => html`
-        <li data-selected=${m.id === selectedId()} class="px-2 py-1 data-[selected]:bg-accent-soft">
-          ${m.name}
-          ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', on: { click: () => remove(m) } }, 'Remove')}
-        </li>`)}</ul>`
-  }
-`)
+    ${
+      loading()
+        ? spinner({ size: 'sm' })
+        : error()
+          ? errorState({
+              title: "Couldn't load members",
+              action: { label: 'Retry', onActivate: retry },
+            })
+          : members().length === 0
+            ? emptyState({
+                title: 'No members yet',
+                action: button({ on: { click: invite } }, 'Invite'),
+              })
+            : html`<ul class="@container">
+                ${members().map(
+                  (m) =>
+                    html` <li
+                      ?data-selected=${m.id === selectedId()}
+                      class="px-2 py-1 data-[selected]:bg-accent-soft"
+                    >
+                      ${m.name}
+                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', on: { click: () => remove(m) } }, 'Remove')}
+                    </li>`
+                )}
+              </ul>`
+    }
+  `
+);
 ```
 
 Seven distinct primitives, the three async states, the `data-*` selection idiom, `@theme` utilities
@@ -1854,16 +1875,16 @@ _action_: reading like one author wrote all of it. A screenshot of it belongs in
 
 Keep a new primitive small:
 
-1. **One file:** `src/ui/<name>.ts`.
+1. **One file:** `packages/ui/src/<name>.ts`.
 2. **One factory** on the shared vocabulary: `export const <name> = (opts, ...children) => html\`…\``. Options-first,
    content-last. `variant`/`size`/`tone` from §1; industry-norm tones, never a new synonym, never an app-only
    tone in the generic layer.
-3. **State as `data-*`** (§4) if any, never a hardcoded look, never a bespoke class.
+3. **State as `data-*`, or `:state()` for a custom element's own state** (§4) if any, never a hardcoded look, never a bespoke class.
 4. **`@theme` utilities** (§2): use the bridged utility (`bg-accent-contrast`) in place of the arbitrary
    `bg-[color:var(--accent-contrast)]`. The published layer still has some arbitrary `[color:var(--…)]`
    uses and no check fails on them yet; do not add more. Responsive via `@container`.
 5. **One test** `<name>.a11y.test.ts` (ARIA state _and_ real focus) + **one gallery entry** + passes axe.
-6. **Born under the `data-*` contract** (ADR-0008); element form (if needed) registers via ADR-0006's guarded path.
+6. **Born under the state contract** (ADR-0008); element form (if needed) registers via ADR-0006's guarded path.
 
 If a primitive can't be expressed on the §1 spine without inventing vocabulary, extend the spine _here first_ (deliberately, in one place) never fork the grammar locally.
 
@@ -1902,7 +1923,7 @@ picker component, moved through `defineView` → `defineView` + a controller →
   [§5c](#5c-motion-one-animation-engine). The _capability_ is reachable; the `<motion.div layout>`
   authoring surface is not.
 - **Escape hatch** (hack a component) is preserved: every primitive takes a `class` passthrough
-  merged last via **`tailwind-merge`** (via `src/lib/cn.ts`), so a conflicting consumer utility deterministically
+  merged last via **`tailwind-merge`** (via `cn` from `@statebloom/ui`), so a conflicting consumer utility deterministically
   wins, and the `@layer` order guarantees consumer overrides win without `!important`; forking a primitive = copy
   its small template function. This is **the override contract**: see
   [§3](#the-override-contract-the-escape-hatch).
@@ -1938,13 +1959,12 @@ not close to equally solved:
 - **CSS-only libraries** (no required JS runtime; daisyUI is the reference example): **solved**,
   covered below.
 - **JS-framework component libraries** (Radix, shadcn, Headless UI, Shoelace, Spectrum, and
-  friends): **not covered here.** StateBloom's cross-framework interop story
-  (ADR-0010) is a **one-way street**: substantial tested infrastructure
-  exists for embedding a StateBloom element inside a React/Vue/Svelte app, and none for the
-  reverse: pulling a foreign framework's component into a StateBloom view. ADR-0010 also
-  explicitly rejects the `asChild`/prop-merging pattern those libraries lean on for composition.
-  If a real need shows up, file it and adjudicate it against ADR-0012: don't
-  assume this section's guidance extends to that lane.
+  friends): **not covered here.** StateBloom's cross-framework interop is a **one-way street**:
+  tested infrastructure exists for embedding a StateBloom element inside a React/Vue/Svelte app
+  (`examples/framework-interop-conformance`), and none for the reverse: pulling a foreign
+  framework's component into a StateBloom view. ADR-0010 also explicitly rejects the
+  `asChild`/prop-merging pattern those libraries lean on for composition. If a real need shows up,
+  file it: don't assume this section's guidance extends to that lane.
 
 ### The fit checklist
 
@@ -1995,7 +2015,7 @@ matter for using it safely alongside this app's own token/theme system:
   needs a component StateBloom's catalog doesn't have yet. Use daisyUI's classes directly on plain
   markup in that view. This is **not** guidance for `packages/ui`'s own primitives; a pre-styled,
   class-based component philosophy is the opposite of StateBloom's headless-with-token-bridged-
-  defaults design (ADR-0010), and adopting one there is declined.
+  defaults design, and adopting one there is declined.
 - **Verify `@layer` placement in the compiled CSS.** A stylesheet whose own `@layer components`
   block is declared _after_ a top-of-file `@layer tokens, base, primitives, app, overrides;` list
   cascades that block _after_ `overrides`, by CSS's first-appearance-wins layer-ordering rule. Its name does not determine its
@@ -2021,8 +2041,8 @@ conforms**, or records an explicit, justified deviation:
 
 - **Tokens**: the `@theme` bridge (token = utility), **OKLCH** tokens, the industry-norm
   `--color-{tone}-*` roles of §1, and the `--text-*`/`--space-*` scales; `attention`/`change` stay
-  app-layer additions (refines D4).
-- **Primitives**: the D2 call-form of §3; `tone` is the **industry-norm** set, and an application's tone
+  app-layer additions.
+- **Primitives**: the call-form of §3; `tone` is the **industry-norm** set, and an application's tone
   policy is applied in its own layer (§6), keeping the generic primitives independent of that policy.
 - **Guardrail**: the design-token check should also fail arbitrary `bg-[color:var(--…)]` where a bridged
   utility exists, and enforce the `@layer` order.

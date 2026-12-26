@@ -4,8 +4,8 @@
 //
 // 1. All three packages import and run from a workspace with no app coupling: the only
 //      cross-package imports below are @statebloom/view / @statebloom/boundaries /
-// @statebloom/local-first (+ the shared @statebloom/core id brands), never a host app
-// package (the host app, apps/*).
+// @statebloom/local-first (+ the shared @statebloom/core id brands), never an application
+// package.
 //   2. Both the bare package root and the tree-shakeable subpath entries resolve
 //      (`@statebloom/view/signals`, `@statebloom/view/latency-budget`).
 //   3. The latency-budget instrumentation works end to end wrapping a real @statebloom/local-first
@@ -37,7 +37,7 @@ export function runReactivitySmoke(): readonly number[] {
 }
 
 /** (2) @statebloom/boundaries's `ProjectionSource` contract, implemented against an in-memory array. Proves
- * the boundary types compose with a real (if trivial) engine outside the host app. */
+ * the boundary types compose with a real (if trivial) engine outside any application. */
 export function makeInMemorySource<Row>(rows: readonly Row[]): ProjectionSource<void, Row> {
   const result: ProjectionResult<Row> = { count: rows.length, rows, start: 0 };
   return {

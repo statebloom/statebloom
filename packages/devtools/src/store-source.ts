@@ -1,6 +1,6 @@
 // The store-coupling inversion seam. The inspector overlay needs the live `StoreHandle` (to poll
 // `inspect()`), but a shippable package must not import an app's store
-// registry (in the host app, `src/lib/store/storeRegistry`). So the dependency is inverted: the consumer
+// registry. So the dependency is inverted: the consumer
 // hands the devtools a small read seam over *their* store.
 //
 // This file holds no module state. A package has no "exactly one active store per page" invariant:
@@ -10,8 +10,8 @@
 // public `storeSource` property), before appending it to the DOM, so each installation's element
 // instance owns its own value with nothing shared to clobber.
 //
-// The host app passes an adapter over its `activeStore()` signal + `subscribeActiveStore`; a
-// scaffolded adopter passes an adapter over whatever holds their store. A store-less tool (the render
+// The consumer passes an adapter over whatever holds their store (for example an active-store signal
+// and its subscribe function). A store-less tool (the render
 // HUD) never touches this seam and stays enableable with no store at all.
 import type { StoreHandle } from '@statebloom/local-first';
 

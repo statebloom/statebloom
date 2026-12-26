@@ -367,7 +367,7 @@ export {
 // own-property `context`/`callback`/`subscribe` shape), so a StateBloom provider serves a Lit
 // consumer and vice versa. A `ContextProvider`/`ContextConsumer` reactive-controller pair (plus the
 // `consume()` signal helper) over composed DOM events, with no module-level state, so two
-// `createApp()` roots on one page resolve independently, and a `Signal<T>` provided over context
+// application roots on one page resolve independently, and a `Signal<T>` provided over context
 // propagates reactively to consumers.
 export {
   ContextConsumer,

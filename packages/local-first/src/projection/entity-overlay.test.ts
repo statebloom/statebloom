@@ -2,8 +2,8 @@
 // `project` does, so a `{body}` still in flight (or confirmed but not yet synced) keeps showing
 // while a later `{color}` is queued. Each confirmed intent lets go on its own once the base row's
 // revision reaches its `server_revision`. The two engines are held to the same answer by
-// `findEquivalenceMismatches`. The `intents` DDL is the generated client schema's, kept local: the
-// kernel is app-agnostic and must not import the host app.
+// `findEquivalenceMismatches`. The `intents` DDL is the client schema's, kept local: the
+// kernel is app-agnostic and must not import application code.
 
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';

@@ -5,10 +5,8 @@
 The generic, app-agnostic domain-primitives foundation of StateBloom: the `Result` type, a closed
 domain-error taxonomy, the branding primitive and the few branded identifiers StateBloom itself uses,
 `Result`-returning parse helpers (including a Zod-backed `Parser` implementation), and `AsyncState`.
-It holds only foundational, app-agnostic utilities. The host app's own domain code lives in the host app's own
-core package: the Lexical rich-text helpers, the entity brands (`TaskId`, `UserId`,
-`CrewId`, …), the coordination-signal policy (`evaluate*`, `COORDINATION_POLICY`) and the
-workspace-time helpers.
+It holds only foundational, app-agnostic utilities. An application's own domain code (entity brands,
+business policy, domain helpers) belongs in the application.
 
 ## One entry point
 
@@ -49,7 +47,7 @@ the closure builds on.
 
 - **No concrete Zod schemas.** `parse.ts` supplies parsing _machinery_ (`Parser`, `safeParse`,
   `ZodParser`/`zodParser`, `envParser`, `parseRows`, `unwrapOrThrow`) — the schemas themselves are
-  consumer-supplied (the host app's own live in the host app).
+  consumer-supplied.
 - **No I/O, network, or persistence.** Every export is pure, synchronous domain logic — `async.ts`'s
   `AsyncState` models the _state_ of an async operation (`idle`/`loading`/`success`/`failure`), it
   does not perform one.

@@ -623,7 +623,7 @@ describe('community-protocol wire-format interop', () => {
   });
 });
 
-describe('multi-instance independence (two createApp() roots on one page)', () => {
+describe('multi-instance independence (two application roots on one page)', () => {
   it('two independent trees resolve their own providers with no cross-talk', () => {
     const ctx: Context<string> = createContext<string>(Symbol('theme'));
 

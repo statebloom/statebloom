@@ -3,7 +3,7 @@
 // only executor. The DummyDriver means the builder never opens a connection — it compiles
 // only. The DB shape is a caller-supplied type parameter (`createQueryBuilder<DB>()`): the
 // app-agnostic kernel carries no concrete table map, so the consumer names its own tables and
-// row shapes (the host app's `ClientDB` lives in the host app).
+// row shapes.
 import {
   DummyDriver,
   Kysely,

@@ -4,7 +4,7 @@
 // exposes the low-level engine and worker building blocks (the PGlite engine handle, the
 // windowed-delta differ, workspace eviction, the worker wire-protocol types, …) that a consumer
 // wiring its own store worker needs. It is not app code (it imports no app projections or
-// adapters), but it is a deeper, less-stable seam than the public API. The host app's `store.worker.ts`
+// adapters), but it is a deeper, less-stable seam than the public API. A consumer's store worker
 // and the reference consumer build on it; ordinary feature and UI code should use
 // `@statebloom/local-first` instead.
 export * from './index.js';

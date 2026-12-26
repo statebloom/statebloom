@@ -19,9 +19,9 @@ import {
 /**
  * Kernel-owned Zod contract for a durable `intents` row. The intent log is a kernel concept, so its
  * row contract lives here rather than being imported from the app schema package; the kernel's
- * write-path parse step does not depend on the host app's generated client contract. The
- * shape/constraints mirror that generated contract (same required fields, same `status` enum, same
- * nullability), so both validate a row the same way, including the ZodError thrown for a malformed
+ * write-path parse step does not depend on an application's generated client contract. An
+ * application contract for this table should use the same required fields, `status` enum and
+ * nullability, so both validate a row the same way, including the ZodError thrown for a malformed
  * row. `change`/`conflict_snapshot` are `unknown`: their inner shape is our own opaque jsonb overlay
  * and is not re-validated here.
  */

@@ -3,8 +3,8 @@
 // ADR-0008 exposes each unit of UI state on the state-bearing node so a consumer can style it. A
 // `data-*` attribute can be written by anyone, so it cannot carry state the element owns.
 // `internals.states` (a `CSSStateSet`) is writable only from inside the element, and
-// `sb-option:state(selected)` is the styling hook. ADR-0008's amendment on the unforgeable state
-// channel lists which nodes use this and which keep `data-*`.
+// `sb-select-item:state(selected)` is the styling hook. ADR-0008 §6 and §7 list which nodes use this
+// and which keep `data-*`.
 //
 // Rules:
 //   - Presence only. A valued pair collapses to its "true" side (`open`, never `closed`; `on`, never
@@ -14,8 +14,8 @@
 //     the same call, so they cannot drift. `has()` reads the record, which behaves the same where
 //     jsdom lacks `states` and happy-dom lacks `attachInternals()`.
 //   - The record is not a DOM attribute: no selector reaches it, so it is not a second styling
-// channel. Whether `:state()` matches needs a real browser engine; no automated check in this
-// repository asserts it.
+//     channel. Whether `:state()` matches needs a real browser engine; `custom-states.test.ts`
+//     asserts it in Vitest Browser Mode.
 //
 // Design decisions and rejected alternatives: packages/view/DESIGN.md, `custom-states.ts`.
 
@@ -40,9 +40,8 @@ export class CustomStates {
   public set(name: string, present: boolean): void {
     if (present) this.#present.add(name);
     else this.#present.delete(name);
-    // `states` is absent in jsdom 29 and the whole handle is null in happy-dom. Guard both, or
-    // every
-    // unit suite that mounts one of these elements throws on its first sync.
+    // `states` is absent in jsdom 29 and the whole handle is null in happy-dom. Guard both, or a
+    // suite running under either that mounts one of these elements throws on its first sync.
     const states = this.#internals()?.states;
     if (states === undefined) return;
     if (present) states.add(name);

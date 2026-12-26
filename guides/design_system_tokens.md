@@ -266,14 +266,13 @@ The policy is two-tier:
    semantic token utility (`bg-success-soft`, `text-destructive-soft-text`) or, transitionally, the arbitrary
    `bg-[color:var(--token)]` form. This keeps color themeable and on-taxonomy.
 2. **Tailwind's default spacing/type utilities stay legal.** `p-2`, `gap-4`, `text-sm`, `font-medium` remain fine
-   everywhere (they resolve through the host app's own `@theme` scale). No magic-number spacing/font-size may be
+   everywhere (they resolve through the `@theme` scale). No magic-number spacing/font-size may be
    introduced in touched files — reference the scale.
 
 **The guard:** `pnpm run check:design-tokens`. It covers `packages/ui/src` and `packages/view/src`, the
 published `@statebloom/ui` and `@statebloom/view` layer, which is held to the same standard as the app that
 consumes it (no other package is in scope). The published layer is scanned whole on every run
-(`node scripts/statebloom-guards/design-tokens.mjs`) and carries no grandfathered violation. Where a host
-app's source is checked too, only its changed and untracked files are scanned. Its checks:
+(`node scripts/statebloom-guards/design-tokens.mjs`) and carries no grandfathered violation. Its checks:
 
 - **Palette color** — raw Tailwind palette-color utilities, per rule 1 above, including `black` and
   `white` (`bg-black/40`; the modal scrim is `bg-overlay`).
@@ -281,10 +280,10 @@ app's source is checked too, only its changed and untracked files are scanned. I
   (`focus-visible:ring-2`); focus indicators use `ring-focus` / `outline-focus`
   (`--focus-ring-width`). Test files are exempt.
 - **Class constants** — `BTN_*`/`CARD_*`/`BADGE_*` class constants (ad-hoc substitutes for the shared
-  primitives). In a host app's changed files, a file that already carried one keeps it.
-- **Inline `<svg>`** — inline `<svg>` markup, with the same allowance for a host app's files; icons come from the
+  primitives).
+- **Inline `<svg>`** — inline `<svg>` markup; icons come from the
   shared registry via `icon('Name', opts)`. Exempt by role: the
-  registries themselves (the host app's `ui/icon.ts`, `packages/view/src/icon.ts`), the data-driven
+  registry itself (`packages/view/src/icon.ts`), the data-driven
   polyline primitive `packages/ui/src/sparkline.ts`, and `*.test.ts` files (a11y/render tests assert against
   rendered `<svg>` output).
 - **z-index** — raw `z-*` / `z-[...]` utilities outside the six named layer tiers below.
@@ -294,7 +293,7 @@ app's source is checked too, only its changed and untracked files are scanned. I
   happens when no `--z-index-<name>` or `--shadow-<name>` key exists. `packages/ui/styles.node.test.ts`
   checks the same classes against the compiled `styles.css`.
 - **Logical properties** — physical `ml-*`/`mr-*`/`pl-*`/`pr-*` utilities in the primitive layer
-  (the host app's `ui` layer and `packages/ui/src`); use `ms-*`/`me-*`/`ps-*`/`pe-*`.
+  (`packages/ui/src`); use `ms-*`/`me-*`/`ps-*`/`pe-*`.
   `packages/view/src` is excluded: it is headless behaviour and holds no styled primitives.
 
 Every check matches against comment-blanked source (the comment/string-aware scanner in

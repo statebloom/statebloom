@@ -872,7 +872,7 @@ export class OverlayElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the modal overlay (the `sb-*` prefix, ADR-0006 G4). A host registers
+/** StateBloom's default tag for the modal overlay (the `sb-*` prefix, ADR-0006 §2). A host registers
  * under another tag by passing it to {@link defineOverlay}. */
 export const OVERLAY_DEFAULT_TAG = 'sb-overlay';
 

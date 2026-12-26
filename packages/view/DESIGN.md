@@ -28,7 +28,7 @@ container; the heading, button and region structure is the semantics. APG asks f
 sit inside a heading so the document outline stays sane. Parts here render nothing beyond attribute
 and state changes, like every other compound part in the package, so the consumer wraps
 `<sb-accordion-trigger>` in its own `<h3>` (or whatever level fits the page), as the gallery example
-does. This is the simpler of ADR-0010's two documented options for the heading requirement.
+does.
 
 All triggers stay in the normal tab order. A toolbar constrains Tab to one stop, while an accordion's
 triggers are each reachable with Tab, like a page of ordinary buttons. Arrows move focus only, which
@@ -74,7 +74,7 @@ controlled `value`/`values` and the `change` event behave as for a click. Writin
 (`this.hidden = !expanded`) sets an empty-string attribute, so it would stop find-in-page from
 reaching collapsed panels.
 
-Chrome and Edge 102+, Firefox 139+ and Safari 26.2+ have `until-found`. An older engine treats the
+Chrome and Edge 102+, Firefox 148+ and Safari 26.2+ have `until-found`. An older engine treats the
 value as a plain `hidden`, whose user-agent `display: none` loses to an inline `display: block`: the
 collapsed content would stay painted, exposed to assistive technology and in the Tab order. The panel
 therefore checks for `onbeforematch`, which shipped with the value in every engine, and without it
@@ -84,8 +84,8 @@ collapsed panel in such an engine.
 
 Baseline lists `hidden-until-found` as `limited`, because Safari's find-in-page reveals a match without
 scrolling to it ([WebKit bug 304174](https://bugs.webkit.org/show_bug.cgi?id=304174)). The panel uses
-it under a named exception to ADR-0011 §6 (the 2026-12-22 amendment in
-`adrs/0011-baseline-support-floor.md`), which explains why the fallback has no expiry row and when to
+it under a named exception in ADR-0011 §6
+(`adrs/0011-baseline-support-floor.md`), which explains why the fallback has no expiry row and when to
 check the status again.
 
 In Safari 26.2 and later releases without the fix for
@@ -213,13 +213,13 @@ A `CSSStateSet` is a `Set<string>`: a state is present or it is not. There is no
 `data-state="open"|"closed"` equivalent, so a valued pair collapses to its "true" side, the way
 ADR-0008 §2's bare-presence booleans behave.
 
-The `#present` record exists because the pinned jsdom has no `ElementInternals.states`
-(`'states' in internals` is false, so `.add()` would throw) and happy-dom has no `attachInternals()`
-at all, so the shared handle is `null` there (see `AriaDefaults.internals`). Every unit suite in the
-repo runs in one of those two. The record keeps the writer's behavior identical across all three
-environments and gives those suites something truthful to assert: `has()` reports what the element
-itself has set, and nothing else can write it. The record cannot prove `:state()` matches; that needs
-a real engine, which is why the end-to-end suite asserts it.
+The `#present` record exists because some DOM simulations lack the platform API: jsdom 29 has no
+`ElementInternals.states` (`'states' in internals` is false, so `.add()` would throw) and happy-dom
+has no `attachInternals()` at all, so the shared handle is `null` there (see
+`AriaDefaults.internals`). The record keeps `has()` the same in those environments as in a browser,
+for tests that run under either, and nothing outside the element can write it. The record cannot
+prove `:state()` matches; that needs a real engine. The view suites run in Vitest Browser Mode, and
+`custom-states.test.ts` checks `matches(':state(open)')` there.
 
 `CustomStates` takes an accessor rather than a handle because `attachInternals()` may be called at
 most once per element: the host's single handle is owned by `AriaDefaults.internals`.
@@ -234,18 +234,18 @@ The dev/test default throws because an unexpected collision there is always a re
 dev server reloads the full page on any edit to a registering module rather than hot-swapping the
 class, so no everyday HMR case trips the throw, and the opt-in state-preserving HMR path for
 `defineView` routes a hot swap around this function entirely. The default therefore stays a
-true-collision detector with HMR enabled (see ADR-0006's HMR addendum). The production default warns
+true-collision detector with HMR enabled (see ADR-0006 §2). The production default warns
 and keeps the first registration so a collision never crashes a production render; the cost is that
 there is no exception to catch, only a `console.warn` that is easy to miss. The consumer-facing
 statement of this behavior is in the README's "If `sb-*` collides with something else on the page".
 
-There is exactly one process-wide prefix, and `createApp()` does not take one:
+There is exactly one process-wide prefix, with no prefix per application instance:
 
-- Multiple instances of one version are correct without a per-instance prefix. Two `createApp()`
-  calls from the same bundle share this module and call `defineElement` with the same constructor,
+- Multiple instances of one version are correct without a per-instance prefix. Two application
+  roots from the same bundle share this module and call `defineElement` with the same constructor,
   which is an idempotent no-op. They want the same tags because they are the same components;
   distinct prefixes would register identical code under N tag names for no benefit.
-- Multiple versions on one page are the real gap, and a prefix option on `CreateAppOptions` would not
+- Multiple versions on one page are the real gap, and a per-instance prefix option would not
   close it. Two versions are almost always bundled separately, so each ships its own copy of this
   module with its own `currentTagPrefix`, and version B can already get a distinct prefix by calling
   `configureTagPrefix` at its own bootstrap. The collision goes away only when the two prefixes
@@ -295,7 +295,7 @@ Light DOM means host CSS applies and there is no encapsulation boundary to confi
 
 Registration happens inside the `defineView(...)` call the consumer writes, which is reachable code a
 bundler cannot tree-shake. A module-level side-effect registration risks the "silently never
-registered" failure that ADR-0006's migration note calls out as worse for open-source consumers. The
+registered" failure that ADR-0006 §3 calls out as worse for open-source consumers. The
 guard in `defineElement` makes a double define of the same class a no-op rather than a
 `NotSupportedError`.
 
@@ -356,7 +356,7 @@ without top-level `await` (esbuild with `target: 'es2020'`, for one) refuses to 
 ## icon.ts
 
 The registry is module-level because there is one visual design system per page: every `icon()` call
-site wants the same catalog, whichever `createApp()` instance mounted the element that renders it. A
+site wants the same catalog, whichever part of the application mounted the element that renders it. A
 per-instance factory would only make every instance re-register an identical map. Two catalogs on one
 page is the multi-version case described under `define-element.ts`: each version ships its own
 bundle and its own copy of the registry, so no extra API is needed. Registering a catalog at module

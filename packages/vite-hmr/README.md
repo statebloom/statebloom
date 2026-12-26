@@ -5,9 +5,11 @@
 The Vite plugin behind state-preserving, custom-element-aware HMR for `defineView` components,
 shipped as a versioned, installable package.
 Editing a `defineView` component's template, event handlers, controllers, or state-derivation logic
-updates it **in place** in the dev server — no full page reload, no lost app state — while a change
-to its declared `props`/`properties` keys falls back to a full reload (a live element's property
-accessors and observed attributes are fixed at construction and cannot change).
+updates it **in place** in the dev server — no full page reload, no lost app state. A change to its
+declared `props` or `properties` names, a prop's default, attribute or reflect flag, its declared
+`events` or their dispatch options, or its `cssStates` names falls back to a full reload, because
+these are fixed when the element is defined. An error thrown while swapping also reloads, and so
+does an edit to a module that [exports module-scope state](#components-that-export-module-scope-state).
 
 `create-statebloom`'s scaffold wires this in by default; this README's "Installing in an existing Vite
 app" section below is for adding it to a Vite project that wasn't scaffolded with `create-statebloom`.

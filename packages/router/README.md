@@ -1,8 +1,8 @@
 # @statebloom/router
 
 A small, framework-neutral Navigation-API SPA router. It knows only URLs, route tables, and a
-signal primitive, with no coupling to any consumer's domain: no host app, no i18n, no store
-names, no host app type crosses this boundary.
+signal primitive, with no coupling to any consumer's domain: no i18n, no store names and no
+application type crosses this boundary.
 
 It is deliberately un-opinionated about composition: it gives you the matcher, the navigator
 implementations, and the active-match signal, and leaves _how you wire them_ (singleton navigator,
@@ -68,7 +68,7 @@ is why `zod` is an optional peer dependency (`^4.6.6`; `paramsSchema` is optiona
 never uses it need not install zod at all) and zod is never bundled: the host authors the schemas
 with its own zod, and a second copy here would be dead weight and risk dual-instance brand
 mismatches. The
-fail-loud-in-dev / fail-soft-in-prod policy (the host project's rules) is the host's to apply around this
+fail-loud-in-dev / fail-soft-in-prod policy is the host's to apply around this
 seam; the engine's own contract is simply "a rejected schema means this branch does not match".
 
 ## Route params are untrusted text

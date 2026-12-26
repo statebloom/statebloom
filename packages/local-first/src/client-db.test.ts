@@ -3,7 +3,7 @@ import { createQueryBuilder } from './client-db.js';
 
 // A tiny, kernel-local DB shape for this test only. `createQueryBuilder<DB>()` is generic over the
 // caller's table map and the kernel owns no concrete `ClientDB`, so this test supplies just the one
-// table it queries, showing the builder type-checks without the host app.
+// table it queries, showing the builder type-checks without any application schema.
 interface TestDB {
   tasks: {
     id: string;

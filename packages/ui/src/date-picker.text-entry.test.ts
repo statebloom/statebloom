@@ -282,7 +282,7 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
 });
 
 // ── The single authored validity seam ─────────────────────────────────────────────────────────────
-// ADR-0008 §"Validity": `aria-invalid` is the accessibility-tree channel (asserted throughout the
+// ADR-0008 §5: `aria-invalid` is the accessibility-tree channel (asserted throughout the
 // suites above) and `data-invalid` is the styling seam. The entry field's invalid affordance keys
 // off `data-invalid` only, because `internals.ariaInvalid` reflection sets the a11y-tree semantic
 // without writing a DOM attribute, so no `aria-[…]:` styling variant would match it.

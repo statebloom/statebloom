@@ -1088,7 +1088,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   }
 }
 
-/** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 G4). Pass an
+/** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 §2). Pass an
  * explicit tag to {@link defineDeclarativeForm} to register under another. */
 export const DECLARATIVE_FORM_DEFAULT_TAG = 'sb-declarative-form';
 
