@@ -1275,6 +1275,11 @@ Pass `name` and every item checkbox submits under it: inside a `<form>`, each ch
 contributes `name=item.value`, like a native set of same-named checkboxes. The "select all" summary
 never submits. Without `name` the group contributes nothing to a form.
 
+`form.reset()` restores the `checked` you last configured for each item, and the summary with it. As
+with a native reset, neither `onChange` nor `items-change` runs: a host that keeps its own copy of
+the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
+`configuration`, with the choices the user made become what the next reset restores.
+
 ## `checkbox`: Enter submits the form
 
 Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
