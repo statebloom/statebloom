@@ -77,14 +77,6 @@ export const STATES = [
     change: { attribute: 'aria-checked', to: 'false' },
   },
   {
-    state: 'the active state',
-    on: 'sb-command [role="gridcell"][aria-selected="true"]',
-    change: {
-      like: '[role="gridcell"][aria-selected="false"][aria-disabled="false"]',
-      within: 'sb-command',
-    },
-  },
-  {
     state: 'the current page',
     on: 'button[data-current]',
     change: { like: '[data-pagination-range] button:not([data-current])', within: 'ul' },
