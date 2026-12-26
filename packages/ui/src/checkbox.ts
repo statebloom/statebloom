@@ -41,6 +41,7 @@ import {
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
+import { checkboxResetHooks } from './checkbox-reset.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel, requiredMarker } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
@@ -161,6 +162,11 @@ export class CheckboxElement extends FormAssociatedElement<
     // The error message wraps onto its own line under the control.
     this.style.flexWrap = 'wrap';
     super.connectedCallback();
+  }
+
+  public override formResetCallback(): void {
+    super.formResetCallback();
+    checkboxResetHooks.get(this)?.();
   }
 
   // `required` is not a native attribute on the `<button role="checkbox">`, so the host reports a

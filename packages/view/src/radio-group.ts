@@ -125,6 +125,7 @@ export class RadioGroupElement extends CompoundHostElement {
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers a programmatic `.value` set before connection) and refreshed whenever the
   // attribute changes. Later programmatic `.value` writes do not redefine it (native `defaultValue`).
+  // `undefined`: not captured yet. `null`: captured, nothing selected.
   #defaultValue: string | null | undefined = undefined;
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
@@ -183,7 +184,7 @@ export class RadioGroupElement extends CompoundHostElement {
         this.#selectedSig.set(attrValue);
       }
     }
-    this.#defaultValue ??= this.#selectedSig.peek();
+    if (this.#defaultValue === undefined) this.#defaultValue = this.#selectedSig.peek();
     this.#syncDisabled();
     this.ariaDefaults.set('role', 'radiogroup');
     // Provide the context before children connect (they dispatch `context-request` from their own
