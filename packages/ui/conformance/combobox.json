@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: a disabled field is read as unavailable. The VoiceOver cursor reads only the value of a disabled combobox, and does the same with a plain disabled input that has the role.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: focus reads the label, role and value. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: focus reads the label, role and value. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-operation",
@@ -121,12 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
-      "result": "fail",
-      "notes": "focus reads the label, role and value: expected \"City\", (?:combo ?box|pop ?up button), heard \"[cut off after 4 ms] Berlin City list box pop up collapsed combo box Combobox region / Berlin\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece",
-      "issue": 470
+      "date": "2026-12-26",
+      "result": "pass",
+      "notes": "Heard as expected: focus reads the label, role and value.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-overlay",
@@ -140,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-overlay",
@@ -158,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, Escape, Control+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-overlay",
@@ -176,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
-      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Heard only on the second attempt: Arrow Down opens the list on an option. Cut off on another attempt: Arrow Down opens the list on an option, attempt 1 of 2 (expected \"Berlin\", heard \"[cut off after 320 ms] Berlin selected (1 of 1) / 1 result\"). Keys: ArrowDown, Escape, Command+a, typing \"b\", ArrowUp, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Heard as expected: Arrow Down opens the list on an option; Escape closes the list and focus stays in the field; Arrow Down moves to the next option; Enter chooses the active option. Heard only on the second attempt: Arrow Down opens the list on an option. Cut off on another attempt: Arrow Down opens the list on an option, attempt 1 of 2 (expected \"Berlin\", heard \"[cut off after 302 ms] Berlin selected (1 of 1) / 1 result\"). Keys: ArrowDown, Escape, Command+a, typing \"b\", ArrowUp, Enter.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-announcements",
@@ -194,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-announcements",
@@ -212,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Control+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "sr-announcements",
@@ -230,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: typing a filter announces the number of matches; no match is announced. Keys: Command+a, typing \"b\", typing \"e\", typing \"zz\".",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.1.1",
@@ -248,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.3.1",
@@ -265,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The field is a combobox named by its label, and the open list is a listbox with the same name.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.3.2",
@@ -282,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.3.3",
@@ -299,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The instruction names the keys and \"the field\", not a place or a shape.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.3.5",
@@ -316,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No field in the demo collects information about the user.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.4.1",
@@ -333,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The chosen option has a check mark and heavier text. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "The chosen option has a check mark (at least 4.59:1) and heavier text. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.4.5",
@@ -350,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.4.11",
@@ -367,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The row the keyboard is on has a tint and an outline of at least 4.25:1 against the surface next to it, measured in all eight themes. The edge of the field measures at least 3.04:1.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "1.4.13",
@@ -384,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.1.1",
@@ -401,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Arrow Down, typing, Enter and Escape opened, filtered, chose and closed. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Arrow Down and Arrow Up opened the list and moved through it, typing filtered it, Enter chose and Escape closed it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.1.4",
@@ -418,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.2.1",
@@ -435,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.2.2",
@@ -452,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.3.1",
@@ -469,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.4.3",
@@ -486,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"City\", \"Archived city\"). The list never takes the focus from the field.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Tab order follows the reading order (\"City\", \"Archived city\"); the disabled field is skipped. The list never takes the focus from the field.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.4.4",
@@ -503,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.4.6",
@@ -520,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"City\", \"Archived city\".",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.4.7",
@@ -537,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The highlighted row has an outline: see 1.4.11.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The focus ring measures at least 4.57:1 in all eight themes. The highlighted row has an outline: see 1.4.11.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.4.11",
@@ -554,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "No focused control was covered by other content at 1280 px or at 320 by 256 px, where the open list left its field in full view too.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.5.1",
@@ -571,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.5.2",
@@ -588,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Pressing the pointer on each field and leaving it before the release changed no state. A press on an option chose nothing until the release.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.5.3",
@@ -605,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "2.5.7",
@@ -622,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.2.1",
@@ -639,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Focusing each control in turn opened no list and no page and changed no address. The first focus of a filled field writes the same value again, which changes nothing the user sees.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.2.2",
@@ -656,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Changing the value changes only that value and the text that shows it.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Typing opens the list and chooses nothing. Choosing an option changes only that value and the text that shows it.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.2.4",
@@ -673,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.3.1",
@@ -690,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The demo has no state with an input error.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "The component detects no input errors: text that matches no option is replaced by the chosen one when the focus leaves the field.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.3.2",
@@ -707,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every field has a label.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.3.3",
@@ -724,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "3.3.8",
@@ -741,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "4.1.2",
@@ -758,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. The field is a combobox named by its label, and the open list is a listbox with the same name.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "Read in the accessibility tree and as keys changed it. The field is a combobox named by its label, and the open list is a listbox with the same name. The field reports expanded or collapsed and names the active option while the list is open.",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     },
     {
       "check": "4.1.3",
@@ -775,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The number of matches and the no-match text are written to a status next to the field.",
-      "sourceHash": "sha256-cda249f2f97ead4a5440fae7094dc82283b56dae24549fd1a13491bf7974cece"
+      "notes": "The number of matches and the no-match text are written to a status next to the field once typing pauses (\"4 results\", \"No city matches\").",
+      "sourceHash": "sha256-16855bcbcf3319b083da50b290bb445b4b089c94025f828e5030f73a42e7ad1d"
     }
   ]
 }

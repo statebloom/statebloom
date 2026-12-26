@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: each line is an image named by its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: each line is an image named by its description. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: each line is an image named by its description.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo has no control to operate.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.1.1",
@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Alternatives read: \"Queued changes sent per minute rose from 12 to 48 over ten minutes.\", \"Open bugs fell from 9 to 1 over ten days.\", \"Daily balance swung between minus 6 and plus 8 over ten days.\", \"Response time held at 5 milliseconds for six samples.\" and others.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "notes": "Every line, and the bar shown without enough data, is an image with a text alternative that says what the data does: \"Queued changes sent per minute rose from 12 to 48 over ten minutes.\", \"Open bugs fell from 9 to 1 over ten days.\", \"Daily balance swung between minus 6 and plus 8 over ten days.\", \"Response time held at 5 milliseconds for six samples.\" and others. Without a label the drawing is hidden from assistive technology.",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Each line is one image named by its description.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "notes": "Each line is one image named by its description, under the heading that titles it.",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The shape carries the data; the colour is decoration and the description is text. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "notes": "The shape carries the data; the colour is decoration and the description is text.",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The images hold no text.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The lines measure at least 4.5:1 against the page in six themes measured (lowest 4.57:1, latte).",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "notes": "The lines measure at least 4.53:1 against the page in all eight themes (lowest in frappe). With colours forced the line takes the text colour, 21:1 in a light and in a dark palette. The faint bar shown without enough data carries nothing the text beside it does not say.",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Queued changes sent per minute rose from 12 to 48 over ten minutes.\", \"Open bugs fell from 9 to 1 over ten days.\", \"Daily balance swung between minus 6 and plus 8 over ten days.\" and others.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component can be operated.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No control with a visible label.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the component takes focus.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No repeated function to identify.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. Each line is one image named by its description.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "notes": "Read in the accessibility tree: each line is one image named by its description. It has no state and nothing to operate.",
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-4873c167a2088de71523fc7e0f47a688d3992e61852b38408e5f83d032d35952"
+      "sourceHash": "sha256-3829ed4793a7b7342035542aa7a3bd07a8f50fdcfb553a6c7033b3cf8af95d63"
     }
   ]
 }

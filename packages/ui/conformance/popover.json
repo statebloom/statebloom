@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the button says it is collapsed.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,12 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
-      "result": "pass",
-      "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "date": "2026-12-26",
+      "result": "fail",
+      "notes": "Escape returns to the button: expected collapsed, heard \"button expanded opens dialog Share / Share button expanded opens dialog\". NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Enter, Escape.",
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3",
+      "issue": 506
     },
     {
       "check": "sr-overlay",
@@ -175,11 +176,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Enter opens a named dialog and moves to its first control; Escape returns to the button; a popover with only text says that it opened. Keys: Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +194,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +212,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51903817002",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +230,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.1.1",
@@ -247,10 +248,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "The demo has no non-text content.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.3.1",
@@ -264,10 +265,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The panel is a dialog named by its title.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "The panel is a dialog named by its title, and follows its button in the document.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.3.2",
@@ -281,10 +282,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column. What an overlay holds follows its own order.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.3.3",
@@ -298,10 +299,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.3.5",
@@ -315,10 +316,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.4.1",
@@ -332,10 +333,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No information is given by colour.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.4.5",
@@ -349,10 +350,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.4.11",
@@ -366,10 +367,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Triggers and actions are identified by their text.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "1.4.13",
@@ -383,10 +384,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.1.1",
@@ -400,10 +401,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Enter opened each popover and Escape returned to its button. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "Enter and Space opened a popover, its buttons ran with Enter, Escape returned to its button, and tabbing out closed it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.1.4",
@@ -417,10 +418,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.2.1",
@@ -434,10 +435,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.2.2",
@@ -451,10 +452,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.3.1",
@@ -468,10 +469,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.4.3",
@@ -485,10 +486,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"Share\", \"Due date\", \"Assignee\", \"Status\"). Opening moves the focus inside and closing returns it to the control.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "Tab order follows the reading order (\"Share\", \"Due date\", \"Assignee\", \"Status\"). Opening \"Share\" moves the focus to its first control; a popover with only text leaves it on the button. Escape and \"Done\" return it to the button, and Tab past the last control goes on to the next button.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.4.4",
@@ -502,10 +503,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.4.6",
@@ -519,10 +520,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Labels say what the control or graphic is for: \"Share\", \"Due date\", \"Assignee\", \"Status\".",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "Labels say what the control or graphic is for: \"Share\", \"Due date\", \"Assignee\", \"Status\", \"Copy link\", \"Done\".",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.4.7",
@@ -536,10 +537,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced. The focus ring measures at least 4.25:1 in all eight themes, on the page and in the open popover.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.4.11",
@@ -553,10 +554,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "No focused control was covered by other content at 1280 by 900 px or at 320 by 256 px, with a popover open too.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.5.1",
@@ -570,10 +571,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.5.2",
@@ -587,10 +588,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "Pressing the pointer on each control and leaving it before the release changed no state, inside the popover too.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.5.3",
@@ -604,10 +605,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "2.5.7",
@@ -621,10 +622,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.2.1",
@@ -638,10 +639,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.2.2",
@@ -655,10 +656,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.2.4",
@@ -672,10 +673,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.3.1",
@@ -689,10 +690,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.3.2",
@@ -706,10 +707,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.3.3",
@@ -723,10 +724,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "3.3.8",
@@ -740,10 +741,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "4.1.2",
@@ -757,10 +758,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. The panel is a dialog named by its title.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "notes": "Read in the accessibility tree and as keys changed it. The panel is a dialog named by its title, and its button says whether it is open.",
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     },
     {
       "check": "4.1.3",
@@ -774,10 +775,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-68b39d3784b4113dad85b290a0e4ee94d3ef8f7f7b71c84190db1608e5d199e3"
+      "sourceHash": "sha256-0ffaf271c8e1cda4a3265e97c67caa459f979f1d6a42cd6d1e2ab0c83cd035b3"
     }
   ]
 }

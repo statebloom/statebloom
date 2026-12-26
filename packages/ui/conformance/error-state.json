@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the message and its actions are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the message and its actions are read. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the message and its actions are read.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the recovery actions; Retry keeps focus while it is pending; Retry of the element keeps focus while it is pending. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the recovery actions; Retry keeps focus while it is pending; Retry of the element keeps focus while it is pending. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: Tab reaches the recovery actions; Retry keeps focus while it is pending; Retry of the element keeps focus while it is pending. Keys: Tab, Enter.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.1.1",
@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The demo has no non-text content besides the ring of a pending action, which is drawn in CSS, hidden from assistive technology and repeats aria-busy.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The message and its actions sit in an alert.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The order of the text in the document matches its order on screen: message, first action, second action.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The error is a sentence. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The error is a sentence. With colours forced the page layout is underlined and the banner has a dashed edge.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The actions are identified by their text.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The actions are identified by their text, at least 4.58:1 in all eight themes. The ring of a pending action has the colour of that text. The focus ring measures at least 4.57:1.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab reached every action, and Retry kept the focus while pending. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Tab reached every action, Enter activated Retry, and Retry kept the focus while pending and after. Driven in Chromium.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The spinner on a pending retry turns while the action runs, which is essential.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The ring on a pending retry turns while the action runs, which is essential: a still one would look as if the action had stopped.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The motion is one cycle in one or two seconds and does not flash.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The ring turns once a second and does not flash.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Tab order follows the reading order (\"Retry\", \"Go back\", \"Try again\").",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Tab order follows the reading order (\"Retry\", \"Go back\", \"Try again\"). A pending action keeps its place in it.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Retry\", \"Go back\", \"Try again\".",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Every Tab stop showed a focus ring, and an outline with colours forced.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Pressing the pointer on each control and leaving it before the release changed no state.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Pressing the pointer on each control and leaving it before the release changed nothing.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Every control is named by its visible text, also while pending.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "\"Retry\" loads a list again and \"Go back\" leaves, under the same name each time. \"Try again\" repeats a save. The names come from the caller.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. The message and its actions sit in an alert.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "Read in the accessibility tree and as keys changed it. The message and its actions sit in an alert, and a pending action is a button with aria-busy and aria-disabled that keeps its name.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The message is in an alert; retrying changes no text in it.",
-      "sourceHash": "sha256-a5a23ab330c079c29dcf3da91d81dd2bf98e0f5c9598b8d57dba0b12bbbe732e"
+      "notes": "The message is in an alert. Pressing Retry left the text of the alert the same, while pending and after.",
+      "sourceHash": "sha256-9cf67373078feaf9b6bea61e6018b0859ab3308044da0ebc49cf22fe29561118"
     }
   ]
 }

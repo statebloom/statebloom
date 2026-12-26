@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: focus reads the grid name and the first row; Arrow Down reads the next row; Page Down still reads the right row; Arrow Right reads a cell with its column header; Enter edits an editable cell; Escape returns to the cell; the element reads its name and rows. VoiceOver says the number of the column and not its header, as it does for a plain ARIA grid. Keys: ArrowDown, PageDown, Home, ArrowRight, Enter, Escape.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51687932193",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.1.1",
@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The demo has no non-text content besides marks drawn in CSS that repeat an exposed state.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The instruction names the row and the keys.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The cursor row has a 2px outline. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "The cursor row has a 2px outline, the active cell a dashed one, and a selected row a 4px bar at its start. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "It draws the cursor row as the table does, whose outline measures at least 4.25:1 in six themes measured.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "Measured in all eight themes: the outline of the cursor row at least 3.92:1 against the row and 4.25:1 against the surface around it, that of the active cell at least 4.25:1, the bar of a selected row at least 4.59:1.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Arrows moved over rows and cells, Enter opened the editor and Escape left it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "Arrows, Page Down, Page Up, Home and End moved over rows and cells, Space and Shift+Arrow Down selected, Enter opened the row or the editor, Enter in the editor saved the choice and Escape left it. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Tasks\", \"Tasks, element\", \"Select two from code\"). When new columns or another row height build the grid of the element anew, focus in a cell returns to the same control or to the grid: read in the source, and proven by virtual-list-element.test.ts.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Tasks\", \"Tasks, element\", \"Select two from code\".",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "No focused control was covered by other content at 1280 px, and the row or cell the keys went to was never behind the sticky header.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "No gesture with several pointers or a path.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "A press selects the row at once; the selection can be undone with Escape or another row, and nothing else happens before the release.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "A mouse press on a row, with or without Ctrl, changed nothing until its release, and nothing at all when it was released outside the grid or on another row; a click selected and opened the row. A touch or pen tap also acts on release, and a pan cancels it (source: createPointerInput()). Leaving the button before the release changed nothing either.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Every control is named by its visible text or label.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing is operated by dragging.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Choosing a value in the cell editor changes only that cell.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "Choosing a value in the cell editor and saving it changed only that cell and the text that reports the edit; the focus returned to the grid.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "The component asks for no input.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "date": "2026-12-25",
+      "result": "pass",
+      "notes": "The one field, the editor of a cell, is named by the header of its column (\"Status\").",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Read in the accessibility tree and as keys changed it. A named grid with columnheaders, rows and gridcells; positions are given with aria-rowindex and aria-colindex. The row that has focus is named by its content.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
-      "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-e1c3a9ac665db57de0ca23a527947e834887e59e44283c1a4afb2914926ba42d"
+      "notes": "The component shows no message about the result of an action. What it writes to its polite live region (\"Row 2 of 2000\") is the position of the row the keys went to.",
+      "sourceHash": "sha256-b49bc9de420bdb4495afdd5940f5ce1dce39b517604ac22dacc15459aecdcc91"
     }
   ]
 }

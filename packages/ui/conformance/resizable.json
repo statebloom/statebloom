@@ -13,11 +13,11 @@
         "version": "Playwright 1.65.2"
       },
       "os": "Ubuntu (GitHub-hosted)",
-      "date": "2026-12-24",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "The gallery jobs of this run passed in all three engines: axe in every theme (1.4.3 among its rules), reflow at 320 px (1.4.10), text spacing (1.4.12), no keyboard trap (2.1.2), focus return, target size (2.5.8, with the exceptions listed in scripts/gallery-check-exceptions.json), forced colors and right to left.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51550146504",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51896593535",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-reading",
@@ -31,11 +31,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-reading",
@@ -49,11 +49,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-reading",
@@ -67,11 +67,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "Nothing in the demo is read with the reading cursor alone.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-operation",
@@ -85,11 +85,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-operation",
@@ -103,11 +103,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. NVDA tells when it queued a phrase and when it dropped it, not when it spoke it. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-operation",
@@ -121,11 +121,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "pass",
       "notes": "Heard as expected: the separator reads its name and value; Arrow Right says the new value; Home and End say the limits; Tab reaches the step buttons by name. VoiceOver moves its own cursor on End, so the new value is not heard, as with a plain range input; the value did change. Keys: ArrowRight, Home, End, Tab.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-overlay",
@@ -139,11 +139,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-overlay",
@@ -157,11 +157,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-overlay",
@@ -175,11 +175,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The demo opens no overlay.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-announcements",
@@ -193,11 +193,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-announcements",
@@ -211,11 +211,11 @@
         "name": "NVDA",
         "version": "2026.3.2"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "sr-announcements",
@@ -229,11 +229,11 @@
         "name": "VoiceOver",
         "version": "26.7.3"
       },
-      "date": "2026-12-25",
+      "date": "2026-12-26",
       "result": "not-applicable",
       "notes": "The component announces nothing away from the focus.",
-      "run": "https://github.com/statebloom/statebloom/actions/runs/51715891693",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "run": "https://github.com/statebloom/statebloom/actions/runs/51897113968",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.1.1",
@@ -247,10 +247,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The minus and plus signs on the step buttons are named, for example \"Narrow the folders\".",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "The separator has a name, and so have the minus and plus signs on the step buttons, for example \"Narrow the folders\".",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.1",
@@ -264,10 +264,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "A named group holds two named panes and a separator with its value.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.2",
@@ -281,10 +281,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The order of the text in the document matches its order on screen: no text is laid out above the text before it in the same column.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.3",
@@ -298,10 +298,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component gives no instructions.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.3.5",
@@ -315,10 +315,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no field for information about the user.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.1",
@@ -332,10 +332,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "No information is given by colour.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "date": "2026-12-25",
+      "result": "pass",
+      "notes": "The position of the separator carries the value, and its line is wider while it is dragged. A step button at its limit has fainter text and another cursor, and the separator then stands at its last position. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.5",
@@ -349,10 +349,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no images of text.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.11",
@@ -366,10 +366,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The line that marks the separator measures at least 3.01:1 against its gutter in all eight themes, and at least 3.92:1 under the pointer.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "The line that marks the separator measures at least 3.01:1 against its gutter in all eight themes, and at least 3.92:1 under the pointer. The edge of the step buttons measures at least 3.01:1.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "1.4.13",
@@ -383,10 +383,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing appears on hover or focus alone.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.1.1",
@@ -400,10 +400,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Arrow Right, Home and End changed the size. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "The arrow keys, Home and End changed the size, and Enter collapsed the pane and restored it. A pane whose content does not fit is a Tab stop, and the arrow keys scrolled it: seen at 320 px, and at 1280 px in the stacked panes at their smallest size. Driven in Chromium, and check:gallery runs its keyboard walk in three engines.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.1.4",
@@ -417,10 +417,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.2.1",
@@ -434,10 +434,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component sets no time limit.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.2.2",
@@ -451,10 +451,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing in the demo moves, blinks or updates by itself.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.3.1",
@@ -468,10 +468,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "Nothing flashes: the demo has no running animation.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.3",
@@ -485,10 +485,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Tab order follows the reading order (\"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others).",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.4",
@@ -502,10 +502,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component has no links.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.6",
@@ -519,10 +519,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Labels say what the control or graphic is for: \"Folders and messages\", \"Narrow the folders\", \"Widen the folders\", \"Editor and preview\", \"Shorten the editor\" and others.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.7",
@@ -536,10 +536,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "check:gallery finds a visible focus indicator on every Tab stop in three engines, also with colours forced.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.4.11",
@@ -553,10 +553,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "No focused control was covered by other content at 1280 px.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.1",
@@ -570,10 +570,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "A drag needs one pointer and no path; the step buttons and the keyboard do the same.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.2",
@@ -587,10 +587,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "The size follows the pointer and can be moved back before the release (source: pointermove from the press on).",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "Pressing the separator changed nothing. The size follows the pointer and can be moved back before the release: a drag from 30 to 20 and back ended at 30.35. Leaving a step button before the release changed nothing.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.3",
@@ -604,10 +604,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "The step buttons show only a sign, which their name explains.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "2.5.7",
@@ -621,10 +621,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "\"Widen the folders\" changed the size from 30 to 35 with one click.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "\"Widen the folders\" changed the size from 30 to 35 with one click, and the other step buttons moved theirs by 5 too.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.1",
@@ -638,10 +638,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Focusing each control in turn opened no page and changed no address.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.2",
@@ -655,10 +655,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
-      "result": "not-applicable",
-      "notes": "No setting whose change could change the context.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "date": "2026-12-25",
+      "result": "pass",
+      "notes": "Changing the size changes only the panes and the text that shows it.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.2.4",
@@ -672,10 +672,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
       "notes": "Controls with the same function carry the same name throughout the demo.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.1",
@@ -689,10 +689,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.2",
@@ -706,10 +706,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component asks for no input.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.3",
@@ -723,10 +723,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component detects no input errors.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "3.3.8",
@@ -740,10 +740,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component is not part of an authentication step.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "4.1.2",
@@ -757,10 +757,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "pass",
-      "notes": "Read in the accessibility tree and as keys changed it. A named group holds two named panes and a separator with its value.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "notes": "Read in the accessibility tree and as keys changed it. A named group holds two named panes and a separator with its value; a step button at its limit has aria-disabled.",
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     },
     {
       "check": "4.1.3",
@@ -774,10 +774,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-23",
+      "date": "2026-12-25",
       "result": "not-applicable",
       "notes": "The component shows no message about the result of an action.",
-      "sourceHash": "sha256-935aa7e027514028ca69b5704093cdfdcbf5b9c6b58947fcc0049688354b7c12"
+      "sourceHash": "sha256-cba48295228f0f8357267273bebf10787e5cdfcb19c9ea254e09a290171f1786"
     }
   ]
 }
