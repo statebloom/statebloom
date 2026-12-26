@@ -557,12 +557,25 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   overlay, in the log and after a reload"). When one coordinator serves several overlaid tables,
   pass each sink's `createAuditLabel` so a snapshot collects only its own table's creates; without
   it such a sink collects nothing at `snapshot-end` and warns.
+- When several overlaid tables share one intent log, set `sharedLog: true` on each table's
+  `EntityOverlayDescriptor`. A create has no base row yet, so without it `optimisticEntity` shows
+  every create in the log as a row of every table. With it a table shows only the creates labelled
+  with its `createAuditLabel`, so give every create of the entity that label
+  (`projection/entity-overlay.shared-log.test.ts`).
+- When such a coordinator is also created with `base` rows, pass each sink the ids of its own table's
+  rows as `seededIds`. A `reset` then drops the seeded rows the new snapshot omits. Without it the
+  coordinator cannot tell whose rows they are: a `reset` is refused, before anything is written,
+  while a seeded row is neither declared nor delivered by a sink
+  (`intent/bindings.sync-base.test.ts`, suite "a reset on a coordinator seeded with the rows of
+  several tables"). A coordinator that serves one table needs neither option.
 - `createSyncBackSink` writes a batch through its base sink first and hands it to the coordinator
   once that has resolved. The exception is the `confirmed` creates of the entities the batch leaves
   deleted or that a snapshot it completes did not deliver: they are removed from the log and from
   `intents` before the base sink runs, so a crash after the base sink has written the batch cannot
   leave such a create showing after the next boot (`intent/bindings.test.ts`, "leaves no confirmed
-  create for the next boot when the process dies after the base table wrote a delete"). A base
+  create for the next boot when the process dies after the base table wrote a delete"). When that
+  removal fails, `applyChanges` rejects before the base sink runs and the creates stay in the log, so
+  delivering the batch again removes them (`intent/bindings.sync-base.test.ts`). A base
   sink that throws leaves the coordinator otherwise untouched; with `createBaseTableSink` the table
   is then unchanged too ("a batch the table refuses reaches neither base"). Over
   `createBaseTableSink` the coordinator step can then fail only in removing the intents it

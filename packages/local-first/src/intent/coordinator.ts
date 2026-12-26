@@ -347,12 +347,13 @@ export function isSemanticAuditLabel(label: string): boolean {
 
 /**
  * Each coordinator's private paths for `createSyncBackSink`, reached through `removeSyncedRows`,
- * `confirmedCreateEntities` and `collectConfirmedCreates` below.
+ * `confirmedCreateEntities`, `collectConfirmedCreates` and `seededRowEntities` below.
  */
 interface SyncBackHooks {
   collectCreates(entityIds: ReadonlySet<EntityId>): Promise<void>;
   confirmedCreates(auditLabel: string | undefined): ReadonlySet<EntityId>;
   removeBaseRows(entityIds: ReadonlySet<EntityId> | undefined): void;
+  seededRows(): ReadonlyArray<EntityId>;
 }
 const syncBackHooks = new WeakMap<object, SyncBackHooks>();
 
@@ -364,6 +365,9 @@ export function createWritePathCoordinator<V extends object>(
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
   let log = options.initial ?? createLog<V>();
+  // The entities the log was created with base rows for. No sink delivered them, so their table is
+  // unknown until one declares or delivers them.
+  const seededIds: ReadonlyArray<EntityId> = [...log.base.keys()];
   // In memory only, so the `intents` row keeps its six statuses: the failed-attempt count, the
   // calm-notice record, the intents waiting out a `retry` verdict's delay (their timer flushes them),
   // and the intents surfaced as unanswered at the cap. Each of these intents has been sent, so its
@@ -608,30 +612,39 @@ export function createWritePathCoordinator<V extends object>(
     return entities;
   }
 
-  // Collects the `confirmed` creates of `entityIds`, in memory and from `intents`.
+  // Collects the `confirmed` creates of `entityIds`, from `intents` and then in memory.
   // `createSyncBackSink` runs it before its base sink writes a batch that leaves those entities
   // deleted or completes a snapshot without them, so a crash after that write cannot leave the
-  // create showing a row the server does not have.
+  // create showing a row the server does not have. If the delete fails the log still holds them, so
+  // the batch delivered again collects them. The log may change during the delete, so they are
+  // dropped from the log as it is then.
   async function collectCreates(entityIds: ReadonlySet<EntityId>): Promise<void> {
-    const ids = log.intents
-      .filter(
-        (it) =>
-          it.status === 'confirmed' &&
-          it.expectedRevision === BASELESS_REVISION &&
-          entityIds.has(it.entityId)
-      )
-      .map((it) => it.id);
-    if (ids.length === 0) return;
-    const idSet = new Set(ids);
-    forgetIntents(ids);
-    log = {
-      base: log.base,
-      intents: log.intents.filter((it) => !idSet.has(it.id)),
-      conflicts: log.conflicts,
-      rejects: log.rejects,
-    };
-    transitioned();
-    await persistence.remove(ids);
+    await onPersistChain(async () => {
+      const ids = log.intents
+        .filter(
+          (it) =>
+            it.status === 'confirmed' &&
+            it.expectedRevision === BASELESS_REVISION &&
+            entityIds.has(it.entityId)
+        )
+        .map((it) => it.id);
+      if (ids.length === 0) return;
+      await persistence.remove(ids);
+      const idSet = new Set(ids);
+      forgetIntents(ids);
+      log = {
+        base: log.base,
+        intents: log.intents.filter((it) => !idSet.has(it.id)),
+        conflicts: log.conflicts,
+        rejects: log.rejects,
+      };
+      transitioned();
+    });
+  }
+
+  // The seeded entities that still have a base row.
+  function seededRows(): ReadonlyArray<EntityId> {
+    return seededIds.filter((id) => log.base.has(id));
   }
 
   // Stores the server's answer to the in-flight intent `id`, then applies it to the log, so memory
@@ -1130,7 +1143,12 @@ export function createWritePathCoordinator<V extends object>(
 
     gc,
   };
-  syncBackHooks.set(coordinator, { collectCreates, confirmedCreates, removeBaseRows });
+  syncBackHooks.set(coordinator, {
+    collectCreates,
+    confirmedCreates,
+    removeBaseRows,
+    seededRows,
+  });
   sampleQueued();
   return coordinator;
 }
@@ -1160,16 +1178,26 @@ export function confirmedCreateEntities(
 }
 
 /**
- * Collect the `confirmed` creates of `entityIds`, in memory and from `intents`; their other
- * intents are left to `applySyncBatch`. Kernel-internal, for `createSyncBackSink` before it writes
- * a batch that leaves those entities deleted or completes a snapshot without them. A no-op for an
- * object `createWritePathCoordinator` did not build.
+ * Collect the `confirmed` creates of `entityIds`, from `intents` and then in memory; their other
+ * intents are left to `applySyncBatch`. Rejects with the log as it was when the delete fails.
+ * Kernel-internal, for `createSyncBackSink` before it writes a batch that leaves those entities
+ * deleted or completes a snapshot without them. A no-op for an object `createWritePathCoordinator`
+ * did not build.
  */
 export async function collectConfirmedCreates(
   coordinator: object,
   entityIds: ReadonlySet<EntityId>
 ): Promise<void> {
   await syncBackHooks.get(coordinator)?.collectCreates(entityIds);
+}
+
+/**
+ * The entities the coordinator was created with base rows for that still have one. Kernel-internal,
+ * for `createSyncBackSink` at a `reset`. Empty for an object `createWritePathCoordinator` did not
+ * build.
+ */
+export function seededRowEntities(coordinator: object): ReadonlyArray<EntityId> {
+  return syncBackHooks.get(coordinator)?.seededRows() ?? [];
 }
 
 // Whether two sync states list the same writes. A listed write's fields never change while it stays
