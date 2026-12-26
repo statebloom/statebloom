@@ -90,8 +90,8 @@ describe('Table — query model defaults (additive: absent options change nothin
       globalFilter: 'design',
       sort: null,
     });
-    expect(headerCell(STATUS).dataset.filtered).toBe('true');
-    expect(headerCell(TITLE).dataset.filtered).toBe('true'); // searchable + a live search
+    expect(headerCell(STATUS).dataset.filtered).toBe('');
+    expect(headerCell(TITLE).dataset.filtered).toBe(''); // searchable + a live search
   });
 });
 
@@ -99,7 +99,7 @@ describe('Table — data-filtered reflection', () => {
   it('sets data-filtered on a filterable header and clears it when the value set is emptied', () => {
     const table = mount();
     table.setFilters({ status: ['todo'] });
-    expect(headerCell(STATUS).dataset.filtered).toBe('true');
+    expect(headerCell(STATUS).dataset.filtered).toBe('');
     // An empty array is "unfiltered".
     table.setFilters({ status: [] });
     expect(headerCell(STATUS).dataset.filtered).toBeUndefined();
@@ -108,7 +108,7 @@ describe('Table — data-filtered reflection', () => {
   it('sets data-filtered on a SEARCHABLE header from the global filter, and clears it', () => {
     const table = mount();
     table.setGlobalFilter('design');
-    expect(headerCell(TITLE).dataset.filtered).toBe('true');
+    expect(headerCell(TITLE).dataset.filtered).toBe('');
     expect(headerCell(STATUS).dataset.filtered).toBeUndefined(); // not searchable
     table.setGlobalFilter('');
     expect(headerCell(TITLE).dataset.filtered).toBeUndefined();
@@ -148,7 +148,7 @@ describe('Table — a filterable/searchable column is handled in the SAME header
     table.setGlobalFilter('design');
     // A header loop that skipped non-sortable columns would never collect this cell; this assertion
     // pins that one pass reaches sortable and searchable/filterable headers alike.
-    expect(headerCell(TITLE).dataset.filtered).toBe('true');
+    expect(headerCell(TITLE).dataset.filtered).toBe('');
   });
 
   it('gives a filterable/searchable-but-not-sortable header NO sort affordance and NO aria-sort', () => {
@@ -174,7 +174,7 @@ describe('Table — a filterable/searchable column is handled in the SAME header
       ],
     });
     table.setFilters({ status: ['todo'] });
-    expect(headerCell(2).dataset.filtered).toBe('true');
+    expect(headerCell(2).dataset.filtered).toBe('');
     expect(headerCell(2).hasAttribute('aria-sort')).toBe(false);
     expect(headerCell(2).hasAttribute('data-sortable')).toBe(false);
   });
@@ -183,11 +183,11 @@ describe('Table — a filterable/searchable column is handled in the SAME header
     const table = mount();
     table.setFilters({ status: ['todo'] });
     table.setSort({ columnKey: 'status', direction: 'descending' });
-    expect(headerCell(STATUS).dataset.filtered).toBe('true');
+    expect(headerCell(STATUS).dataset.filtered).toBe('');
     expect(headerCell(STATUS).dataset.sort).toBe('descending');
     table.setSort(null);
     expect(headerCell(STATUS).dataset.sort).toBeUndefined();
-    expect(headerCell(STATUS).dataset.filtered).toBe('true'); // clearing the sort keeps the filter
+    expect(headerCell(STATUS).dataset.filtered).toBe(''); // clearing the sort keeps the filter
   });
 });
 

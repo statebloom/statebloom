@@ -7,6 +7,8 @@
   turning plain children into custom elements was declined (§7).
 - Amended: 2026-12-25: rewritten as one standalone record, with facts about code and tests
   corrected. No decision changed.
+- Amended: 2026-12-25: form hosts and `sb-resizable` moved their state to custom states (§6), and
+  `data-filtered` and `data-toast-persistent` became bare presence attributes (§2).
 - Scope: how a StateBloom primitive exposes UI state (selected, open, disabled, invalid and so on)
   so that a consumer can style it.
 - Related: ADR-0006 (Reactive Controller protocol, the behavior half of the same primitives),
@@ -184,10 +186,12 @@ without validity, such as `sb-slider`, gains none from this rule.
 When the node that has the state is a custom element, its state goes on `ElementInternals.states`
 and is styled `:state(name)`. No `data-*` copy of that state is kept.
 
-These elements, all in `packages/view/src`, expose custom states:
+These elements and bases, all in `packages/view/src`, expose custom states:
 
 | Element                                         | Default tag                               | Custom states                     |
 | ----------------------------------------------- | ----------------------------------------- | --------------------------------- |
+| `FormAssociatedElement`, for each subclass      | `sb-input` and the other form elements    | `loading`, `readonly`, `dirty`    |
+| `ResizableElement`                              | `sb-resizable`                            | `collapsed`, `horizontal`         |
 | `RadioElement`                                  | `sb-radio`                                | `checked`, `disabled`             |
 | `ToggleElement`, standalone or in a group       | `sb-toggle`                               | `on`, `disabled`                  |
 | `AccordionItemElement`, `AccordionPanelElement` | `sb-accordion-item`, `sb-accordion-panel` | `open`                            |
@@ -306,17 +310,11 @@ real-browser test.
 These parts of the shipped code do not follow the rules above. They are recorded so that nobody
 takes them as precedent. Changing a public hook is a breaking change and needs its own decision.
 
-- **Hosts that expose their own state as attributes.** Form elements based on
-  `FormAssociatedElement` set `data-loading`, `data-readonly` and `data-dirty` on the host.
-  `sb-resizable` sets `data-collapsed` and `data-orientation`. §6 would make the state among these
-  custom states. They were not part of the 2026-08-04 migration.
 - **ARIA attributes used as hooks.** The class functions for menus and popovers style
   `aria-expanded`. Those for menus, buttons, pagination and resizable step buttons style
   `aria-disabled`, as do the default combobox option classes. In a menu, `aria-disabled` is what the
   consumer writes and what the element reads to refuse activation, so the look and the behavior share
   one attribute. The guard in §5 covers `aria-invalid` only.
-- **Booleans written as `"true"`.** `data-filtered` on table headers and `data-toast-persistent` on
-  toasts have the value `"true"`. Both are absent when false, so a presence selector works.
 - **No state hook.** `sb-command` expresses the state of its rows as classes.
   `RovingTabindexController` writes roles, `tabindex` and an ARIA selection attribute, and no
   `data-*`. This ADR originally expected the controller to adopt the contract. Today the component

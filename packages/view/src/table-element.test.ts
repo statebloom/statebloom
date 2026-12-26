@@ -148,7 +148,7 @@ describe('<sb-table>', () => {
     const cork = element.querySelector('[data-rowindex="2"]')!.textContent;
     search('cork');
     expect(names(element)).toEqual(['Cork']);
-    expect(header(element, 'Name').dataset.filtered).toBe('true');
+    expect(header(element, 'Name').dataset.filtered).toBe('');
     search('');
     expect(names(element)).toEqual(['Bergen', 'Aarhus', 'Cork']);
     expect(element.querySelector('[data-rowindex="2"]')!.textContent).toBe(cork);

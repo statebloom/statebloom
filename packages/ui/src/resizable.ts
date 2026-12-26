@@ -7,9 +7,9 @@
 // reasoning: packages/ui/DESIGN.md, "resizable.ts".
 //
 // Rules:
-//   - Hooks: the element sets no custom state, so these strings select the attributes it writes
-//     itself: `data-orientation` on the host, `aria-orientation` and `data-dragging` on the handle.
-//     Orientation is the separator's (`vertical`, the default, means side-by-side panes).
+//   - Hooks: `:state(horizontal)` on the host, and the `aria-orientation` and `data-dragging`
+//     attributes the element writes on the handle. Orientation is the separator's (`vertical`, the
+//     default, means side-by-side panes).
 //   - Layout: the element writes `display: flex`, the flex direction, the pane sizes and the
 //     handle's `flex-grow: 0` inline, so nothing here sets them. The gutter is a grid, because a flex
 //     gutter could not stretch a handle whose `flex-grow` is fixed at 0.
@@ -88,7 +88,7 @@ export interface ResizableStepClassOptions {
  */
 export function resizableClass(options: ResizableClassOptions = {}): string {
   return cn(
-    'w-full min-w-0 min-h-40 rounded-surface border border-border bg-surface text-app-fg data-[orientation=horizontal]:h-64',
+    'w-full min-w-0 min-h-40 rounded-surface border border-border bg-surface text-app-fg state-horizontal:h-64',
     options.class
   );
 }
@@ -108,11 +108,11 @@ export function resizablePaneClass(options: ResizablePaneClassOptions = {}): str
 /**
  * Classes for the optional `[data-resizable-gutter]` wrapper around the handle and the step
  * buttons: a muted strip across the split, the handle filling its length and the buttons after it.
- * It reads the orientation from its parent host's `data-orientation`.
+ * It reads the orientation from its parent host's `:state(horizontal)`.
  */
 export function resizableGutterClass(options: ResizableGutterClassOptions = {}): string {
   return cn(
-    'grid shrink-0 grid-rows-[minmax(0,1fr)_auto_auto] justify-items-center gap-1 bg-surface-muted p-1 [[data-orientation=horizontal]>&]:grid-cols-[minmax(0,1fr)_auto_auto] [[data-orientation=horizontal]>&]:grid-rows-none [[data-orientation=horizontal]>&]:items-center [[data-orientation=horizontal]>&]:justify-items-stretch',
+    'grid shrink-0 grid-rows-[minmax(0,1fr)_auto_auto] justify-items-center gap-1 bg-surface-muted p-1 [:state(horizontal)>&]:grid-cols-[minmax(0,1fr)_auto_auto] [:state(horizontal)>&]:grid-rows-none [:state(horizontal)>&]:items-center [:state(horizontal)>&]:justify-items-stretch',
     options.class
   );
 }

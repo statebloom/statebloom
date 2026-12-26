@@ -77,6 +77,16 @@
 /* `ToggleElement` (toggle-group.ts), both its standalone and grouped sync paths. Absence = off. */
 @custom-variant state-on (&:state(on));
 
+/* `ResizableElement` (resizable.ts). Absence of `horizontal` = the default vertical separator
+   (side-by-side panes). */
+@custom-variant state-horizontal (&:state(horizontal));
+@custom-variant state-collapsed (&:state(collapsed));
+
+/* `FormAssociatedElement` (forms/form-associated-element.ts), the base of the form elements. */
+@custom-variant state-loading (&:state(loading));
+@custom-variant state-readonly (&:state(readonly));
+@custom-variant state-dirty (&:state(dirty));
+
 /* `RadioElement` (radio-group.ts). */
 @custom-variant state-checked (&:state(checked));
 

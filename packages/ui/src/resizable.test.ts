@@ -65,9 +65,9 @@ describe('resizableStepClass', () => {
 });
 
 describe('resizable container classes', () => {
-  it('only stacked panes get a fixed block size, keyed off the data-orientation the element writes', () => {
+  it('only stacked panes get a fixed block size, keyed off the state the element writes', () => {
     const cls = resizableClass();
-    expect(cls).toContain('data-[orientation=horizontal]:h-64');
+    expect(cls).toContain('state-horizontal:h-64');
     expect(cls).not.toMatch(/(^|\s)h-\d/);
   });
 
@@ -80,7 +80,7 @@ describe('resizable container classes', () => {
   it('the gutter switches its grid axis from the parent host orientation', () => {
     const cls = resizableGutterClass();
     expect(cls).toContain('grid-rows-[minmax(0,1fr)_auto_auto]');
-    expect(cls).toContain('[[data-orientation=horizontal]>&]:grid-cols-[minmax(0,1fr)_auto_auto]');
+    expect(cls).toContain('[:state(horizontal)>&]:grid-cols-[minmax(0,1fr)_auto_auto]');
   });
 
   it('a pane can shrink below its content and scrolls instead of overflowing the host', () => {

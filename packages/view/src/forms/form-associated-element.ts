@@ -20,6 +20,7 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 // The package's own batching `render()` wrapper (auto-batched template-bound `@event=` handlers),
 // not lit-html's raw export; the same `render` exported via `@statebloom/view`.
+import { CustomStates } from '../custom-states.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 
@@ -348,8 +349,7 @@ function hasNativeValidity(element: HTMLElement): element is HTMLElement & Nativ
   return typeof (element as Partial<NativeValidityTarget>).setCustomValidity === 'function';
 }
 
-function attachFormInternals(host: HTMLElement): FormInternalsPort {
-  const internals = host.attachInternals();
+function formInternalsPort(host: HTMLElement, internals: ElementInternals): FormInternalsPort {
   if (
     typeof internals.setFormValue === 'function' &&
     typeof internals.setValidity === 'function' &&
@@ -434,8 +434,8 @@ export const formClasses = {
  * its `Configuration` (`createDraft`), mutates it via `updateDraft`/`setDraft`, and on submit runs
  * `parseDraft` (a Zod-shaped validation) before calling the abstract `commitValue`. Per-field issues
  * are surfaced individually (`fieldError`/`fieldErrorEntries`), the form-level summary via
- * `validationSummary()`, and `readOnly`/`submitting`/`isDirty` state via ADR-0008 `data-*` attributes
- * (`data-loading`/`data-readonly`/`data-dirty`) rather than hardcoded styling.
+ * `validationSummary()`, and `submitting`/`readOnly`/`isDirty` as the ADR-0008 custom states
+ * `:state(loading)`, `:state(readonly)` and `:state(dirty)` rather than hardcoded styling.
  */
 export abstract class FormAssociatedElement<
   Configuration,
@@ -446,7 +446,10 @@ export abstract class FormAssociatedElement<
 
   protected disabled = false;
   protected submitting = false;
-  private readonly internals = attachFormInternals(this);
+  // `attachInternals()` may be called once, so the form port and the state writer share the handle.
+  private readonly elementInternals = this.attachInternals();
+  private readonly internals = formInternalsPort(this, this.elementInternals);
+  private readonly customStates = new CustomStates(() => this.elementInternals);
   private configurationValue: Configuration | null = null;
   private draftValue: Draft | null = null;
   // `isDirty`, computed at its first read after the draft or the baseline was last written.
@@ -503,8 +506,14 @@ export abstract class FormAssociatedElement<
     }
   }
 
-  /** Author-set (not native) read-only state — the form is visible but not editable. Mirrors ADR-0008
-   * `data-*` exposure (§4 of design_system_authoring.md): styling lives in the consumer, never here. */
+  /** Whether this element has set the custom state `name` (`loading`, `readonly` or `dirty`), styled
+   * as `:state(name)`. There is no public writer. */
+  public hasCustomState(name: string): boolean {
+    return this.customStates.has(name);
+  }
+
+  /** Author-set (not native) read-only state — the form is visible but not editable. Exposed as
+   * `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here. */
   public get readOnly(): boolean {
     return this.readOnlyValue;
   }
@@ -1330,7 +1339,7 @@ export abstract class FormAssociatedElement<
   }
 
   /**
-   * Re-render the template, after mirroring the ADR-0008 state attributes onto the host. Every
+   * Re-render the template, after writing the ADR-0008 custom states. Every
    * change the base makes renders through here; a subclass calls it when its template depends on
    * something the base does not track (an observed host attribute, say). A no-op until the first
    * `configuration` has built the draft, so it is safe to call from `attributeChangedCallback`
@@ -1340,11 +1349,10 @@ export abstract class FormAssociatedElement<
     if (!this.configurationValue || !this.draftValue) {
       return;
     }
-    // ADR-0008 state exposure: bare-presence attributes, styled by the consumer, never a hardcoded
-    // look baked in here.
-    this.toggleAttribute('data-loading', this.submitting);
-    this.toggleAttribute('data-readonly', this.readOnlyValue);
-    this.toggleAttribute('data-dirty', this.isDirty);
+    // ADR-0008 §6 state exposure: styled by the consumer, never a hardcoded look baked in here.
+    this.customStates.set('loading', this.submitting);
+    this.customStates.set('readonly', this.readOnlyValue);
+    this.customStates.set('dirty', this.isDirty);
     render(this.template(), this);
     // After the render: a violation's anchor is a rendered element.
     this.reflectConstraintValidity();

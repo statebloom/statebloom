@@ -693,8 +693,8 @@ plain `accent`, so `border-accent` would compile to nothing.
 `resizable.ts` in `@statebloom/view` writes only structural inline style (flex layout, pane sizes,
 the handle's 24 CSS-px floor, cursor, `touch-action`) and leaves colour and the forced-colors channel
 to the caller, so this module supplies the look as class strings, in the shape of `radio-card.ts`.
-The element sets no custom state. The hooks are the attributes it writes itself: `data-orientation`
-on the host, `aria-orientation` and `data-dragging` on the handle. A consumer could forge them, but
+The hooks are `:state(horizontal)` on the host, and the `aria-orientation` and `data-dragging`
+attributes the element writes on the handle. A consumer could forge the handle's attributes, but
 doing so changes only the look; the element reads its orientation from the `orientation` attribute
 and its drag state from its own fields.
 
@@ -703,7 +703,7 @@ style would override it. That includes the handle's `flex-grow: 0`, which is why
 rather than a flex box: in a flex gutter the handle could not grow along the split. The grid puts
 the handle in a `minmax(0, 1fr)` track and the step buttons in `auto` tracks after it, in a column
 for side-by-side panes and a row for stacked panes. The gutter reads the orientation as
-`[data-orientation=horizontal] > &`, a child combinator from its own host, so a nested splitter of the
+`:state(horizontal) > &`, a child combinator from its own host, so a nested splitter of the
 other orientation inside a pane does not change it.
 
 The divider is a line drawn by the handle's `::before`, centred with zero size and auto margins and

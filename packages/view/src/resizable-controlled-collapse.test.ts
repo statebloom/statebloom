@@ -33,7 +33,7 @@ describe('sb-resizable collapse memory in controlled use', () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(el.value).toBe(10);
-    expect(el.hasAttribute('data-collapsed')).toBe(true);
+    expect(el.matches(':state(collapsed)')).toBe(true);
 
     enter();
     await Promise.resolve();
