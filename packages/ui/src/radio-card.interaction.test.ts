@@ -1,13 +1,22 @@
 // Documented interactions of the radio card, driven with real input in each engine.
 import './test-setup.js';
-import '../styles.css';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineRadioGroup } from '@statebloom/view';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
 import { between, tab } from './tab.test.support.js';
 
-beforeAll(() => defineRadioGroup());
+beforeAll(async () => {
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = new URL('../styles.css', import.meta.url).href;
+  const { promise: loaded, resolve, reject } = Promise.withResolvers<Event>();
+  sheet.addEventListener('load', resolve);
+  sheet.addEventListener('error', reject);
+  document.head.append(sheet);
+  await loaded;
+  defineRadioGroup();
+});
 afterEach(() => document.body.replaceChildren());
 
 function mount(dir = 'ltr') {
