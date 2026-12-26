@@ -320,6 +320,33 @@ export class ComboboxElement extends HTMLElementBase {
     this.#renderView();
   }
 
+  /** Whether the filled field has had the focus, or a press on it is about to give it. */
+  #visited = false;
+
+  /**
+   * On the first focus of a filled field, writes its value again (#470). When a script or the label
+   * gives the focus, WebKit puts the caret back without saying that this came with the focus, and
+   * VoiceOver says "Berlin" over the label. After the rewrite it reads the whole field. This event
+   * comes before WebKit restores the selection, so there the field reports none yet; an engine that
+   * has already placed the caret after the text is left alone. An `autofocus` field has no such
+   * problem: its caret is placed by the browser's own focusing steps. A focus while the field was empty
+   * does not count: once it is filled, the label is cut off as on a first focus.
+   */
+  readonly #onFocus = (event: FocusEvent): void => {
+    const input = event.currentTarget as HTMLInputElement;
+    const { autofocus, selectionEnd, value } = input;
+    if (this.#visited || value === '') return;
+    this.#visited = true;
+    if (autofocus || selectionEnd !== 0) return;
+    input.value = '';
+    input.value = value;
+  };
+
+  /** A press places the caret itself. */
+  readonly #onMousedown = (): void => {
+    this.#visited = true;
+  };
+
   readonly #onBlur = (event: FocusEvent): void => {
     // A blur that hands focus to a node still inside this element (e.g. interacting with the listbox)
     // is not a real focus-out: leave the open list and in-progress query alone.
@@ -446,8 +473,10 @@ export class ComboboxElement extends HTMLElementBase {
         type="text"
         .value=${this.#query}
         @blur=${this.#onBlur}
+        @focus=${this.#onFocus}
         @input=${this.#onInput}
         @keydown=${this.#onKeydown}
+        @mousedown=${this.#onMousedown}
       />
       <div aria-live="polite" class=${visuallyHiddenClass()} data-combobox-status role="status">
         ${this.#status}
@@ -520,6 +549,25 @@ export class ComboboxElement extends HTMLElementBase {
 
   #renderView(): void {
     render(this.#template(), this);
+    if (!this.#wrapperBuilt) this.#buildWrapper();
+  }
+
+  #wrapperBuilt = false;
+
+  /**
+   * Has WebKit build the wrapper around the text of a filled field before its first focus, as
+   * `sb-input` does (#467). For a field that Safari can fill by itself, such as a city, it otherwise
+   * builds it for its AutoFill button once the field has the focus, and selects the text again:
+   * VoiceOver says "Berlin selected" over the label. A `list` that names nothing builds the wrapper,
+   * which stays. Not while the field has the focus, where it would select again too, and not over a
+   * `list` the app set on the field.
+   */
+  #buildWrapper(): void {
+    const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
+    if (!input?.value || input.matches(':focus') || input.hasAttribute('list')) return;
+    this.#wrapperBuilt = true;
+    input.setAttribute('list', 'none');
+    input.removeAttribute('list');
   }
 }
 
