@@ -592,8 +592,39 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    */
   protected override requestRender(): void {
     super.requestRender();
+    this.#syncSelects();
     this.#syncNestedBusy();
     this.#syncHints();
+  }
+
+  /**
+   * Select each `select`'s draft value once its options are reconciled. The template's `.value` is
+   * committed before the options and only when the draft changes, while the option nodes are reused
+   * by position and one the user has picked ignores a later `selected` attribute: a refreshed list
+   * would leave the selection on whatever now sits in that position. A draft value that no option
+   * holds is left to the template bindings.
+   */
+  #syncSelects(): void {
+    // Nothing is rendered, and no configuration readable, before the first configuration.
+    if (this.#initialValues === undefined) {
+      return;
+    }
+    for (const field of this.currentConfiguration.fields) {
+      if (field.kind !== 'select') {
+        continue;
+      }
+      const value = this.draft[field.name];
+      const select = this.querySelector<HTMLSelectElement>(
+        `select[id="${this.fieldControlId(field.name)}"]`
+      );
+      if (
+        select !== null &&
+        select.value !== value &&
+        field.options.some((option) => option.value === value)
+      ) {
+        select.value = value as string;
+      }
+    }
   }
 
   /** Whether any configuration has had a hint, so a control may carry a hint token to remove. */

@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
-// What a `<form>` submits for `<sb-date-picker>` and `<sb-slider>`, read from `new FormData(form)` in
-// real browser engines. Both hosts submit through `ElementInternals`; jsdom's `attachInternals()` has
+// What a `<form>` submits for `<sb-date-picker>`, `<sb-slider>`, `<sb-checkbox>` and `<sb-switch>`,
+// read from `new FormData(form)` in real browser engines. Each host submits through `ElementInternals`; jsdom's `attachInternals()` has
 // no `setFormValue`, so only a real engine shows which entries the platform builds from the host's
 // `name` attribute and the `FormData` a range hands it. The element sources are bundled by Vite and
 // served from a loopback origin.
@@ -29,6 +29,8 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const datePickerPath = resolve(here, 'date-picker.ts');
 const sliderPath = resolve(here, 'slider.ts');
+const checkboxPath = resolve(here, 'checkbox.ts');
+const switchPath = resolve(here, 'switch.ts');
 // The temporary entry file cannot resolve a bare specifier, so the runtime the elements import is
 // named by path; it resolves to the same module the element sources load, so one icon registry.
 const viewPath = createRequire(import.meta.url).resolve('@statebloom/view');
@@ -74,6 +76,23 @@ const namingCases: readonly NamingCase[] = [
   },
 ];
 
+const toggleCases = [
+  { initial: false, role: 'checkbox', tag: 'sb-checkbox' },
+  { initial: true, role: 'checkbox', tag: 'sb-checkbox' },
+  { initial: false, role: 'switch', tag: 'sb-switch' },
+  { initial: true, role: 'switch', tag: 'sb-switch' },
+] as const;
+
+/** What a toggle shows, reports and contributes to its form. */
+interface ToggleReading {
+  readonly changes: number;
+  readonly checked: string | null;
+  readonly dirty: boolean;
+  readonly dirtyState: boolean;
+  readonly entries: Pairs;
+  readonly valid: boolean;
+}
+
 const kinds = ['date', 'date-range', 'slider', 'slider-range'] as const;
 type Kind = (typeof kinds)[number];
 
@@ -85,6 +104,8 @@ const entry = `
 import { html, registerIcons } from ${JSON.stringify(viewPath)};
 import { defineDatePicker } from ${JSON.stringify(datePickerPath)};
 import { defineSlider } from ${JSON.stringify(sliderPath)};
+import { defineCheckbox } from ${JSON.stringify(checkboxPath)};
+import { defineSwitch } from ${JSON.stringify(switchPath)};
 // The date picker renders these icons; a host registers its own catalog at boot.
 registerIcons({
   ArrowLeft: { directional: true, fragment: html\`<path d="M15 18l-6-6 6-6" />\` },
@@ -93,6 +114,33 @@ registerIcons({
 });
 defineDatePicker();
 defineSlider();
+defineCheckbox();
+defineSwitch();
+const toggles = new Map();
+const addToggle = (id, config) => {
+  const el = document.getElementById(id);
+  const state = { changes: 0 };
+  const base = { label: id, name: 'choice', required: true, onChange: () => { state.changes += 1; }, ...config };
+  state.push = (patch) => { el.configuration = { ...base, ...patch }; };
+  state.push({});
+  toggles.set(id, state);
+};
+for (const c of ${JSON.stringify(toggleCases)}) addToggle('toggle-' + c.tag + '-' + c.initial, { checked: c.initial });
+addToggle('toggle-mixed', { checked: false, indeterminate: true });
+window.push = (id, patch) => toggles.get(id).push(patch);
+window.reset = (id) => document.getElementById('form-' + id).reset();
+window.read = (id) => {
+  const el = document.getElementById(id);
+  const form = document.getElementById('form-' + id);
+  return {
+    changes: toggles.get(id).changes,
+    checked: el.querySelector('button').getAttribute('aria-checked'),
+    dirty: el.isDirty,
+    dirtyState: el.hasCustomState('dirty'),
+    entries: window.entries('form-' + id),
+    valid: form.checkValidity(),
+  };
+};
 const cases = ${JSON.stringify(namingCases)};
 const configFor = (kind, c, name) => {
   const named = name === undefined ? {} : { name };
@@ -141,6 +189,13 @@ ${kinds
     })
   )
   .join('\n')}
+${toggleCases
+  .map(
+    (c) =>
+      `<form id="form-toggle-${c.tag}-${c.initial}"><${c.tag} id="toggle-${c.tag}-${c.initial}"></${c.tag}></form>`
+  )
+  .join('\n')}
+<form id="form-toggle-mixed"><sb-checkbox id="toggle-mixed"></sb-checkbox></form>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -221,7 +276,7 @@ const expected = (kind: Kind, c: NamingCase): Pairs => {
   }
 };
 
-describe.each(engines)('sb-date-picker and sb-slider FormData in %s', (_name, type) => {
+describe.each(engines)('form element FormData in %s', (_name, type) => {
   let browser: Browser | undefined;
   let context: BrowserContext | undefined;
   let page: Page;
@@ -254,5 +309,72 @@ describe.each(engines)('sb-date-picker and sb-slider FormData in %s', (_name, ty
         expect(await entries(`form-${kind}-${c.id}`)).toEqual(expected(kind, c));
       }
     );
+  });
+
+  const push = (id: string, patch: object): Promise<unknown> =>
+    page.evaluate(`window.push(${JSON.stringify(id)}, ${JSON.stringify(patch)})`);
+  const read = async (id: string): Promise<ToggleReading> =>
+    (await page.evaluate(`window.read(${JSON.stringify(id)})`)) as ToggleReading;
+
+  /** The reading of a required toggle that shows `checked` and submits `token` when on. */
+  const reading = (
+    checked: boolean,
+    {
+      changes = 1,
+      dirty = true,
+      disabled = false,
+      token = 'on',
+    }: { changes?: number; dirty?: boolean; disabled?: boolean; token?: string } = {}
+  ): ToggleReading => ({
+    changes,
+    checked: String(checked),
+    dirty,
+    dirtyState: dirty,
+    entries: checked && !disabled ? [['choice', token]] : [],
+    valid: checked || disabled,
+  });
+
+  it.each(toggleCases)(
+    '$tag keeps the choice made from checked=$initial across disabled and value pushes',
+    async ({ initial, role, tag }) => {
+      const id = `toggle-${tag}-${initial}`;
+      const chosen = !initial;
+      const control = page.locator(`#${id} [role=${role}]`);
+      expect(await read(id)).toEqual(reading(initial, { changes: 0, dirty: false }));
+
+      await control.click();
+      expect(await read(id)).toEqual(reading(chosen));
+
+      await push(id, { disabled: true });
+      expect(await read(id)).toEqual(reading(chosen, { disabled: true }));
+      await push(id, {});
+      expect(await read(id)).toEqual(reading(chosen));
+
+      await control.focus();
+      await push(id, { value: 'yes' });
+      expect(await read(id)).toEqual(reading(chosen, { token: 'yes' }));
+      expect(await control.evaluate((el) => el === el.ownerDocument.activeElement)).toBe(true);
+
+      await page.evaluate(`window.reset(${JSON.stringify(id)})`);
+      expect(await read(id)).toEqual(reading(initial, { dirty: false, token: 'yes' }));
+
+      // A host-driven `checked` change replaces both the state and the reset default.
+      await push(id, { checked: chosen });
+      expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
+      await page.evaluate(`window.reset(${JSON.stringify(id)})`);
+      expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
+    }
+  );
+
+  it('sb-checkbox keeps the choice that resolved `indeterminate` across a disabled push', async () => {
+    await page.click('#toggle-mixed [role=checkbox]');
+    await push('toggle-mixed', { disabled: true });
+    await push('toggle-mixed', {});
+    expect(await read('toggle-mixed')).toEqual(reading(true));
+    await page.evaluate(`window.reset('toggle-mixed')`);
+    expect(await read('toggle-mixed')).toEqual({
+      ...reading(false, { dirty: false }),
+      checked: 'mixed',
+    });
   });
 });

@@ -217,16 +217,13 @@ export class SwitchElement extends FormAssociatedElement<
   }
 
   /**
-   * A switch is a state-shaped primitive, like `checkbox.ts`: its configuration identity is its
-   * state, so a caller-pushed `checked` rebuilds the draft instead of being dropped by the base's
-   * always-equal default identity (which exists to protect a text input's typed draft; see
-   * `checkbox.ts`'s override for the full reasoning, and `input.ts` for the case the default is
-   * right for). `disabled` and `value` are included because `serializeFormValue` reads them and the
-   * same-identity path does not re-run `syncFormValue()`; `name` is excluded because `template()`
-   * re-applies it on every render. Returns a primitive to avoid object-identity comparisons with `Object.is`.
+   * A switch is a state-shaped primitive, like `checkbox.ts`: its configuration identity is
+   * `checked`, the field `createDraft` reads, so a caller-pushed change rebuilds the draft and its
+   * reset baseline. Everything else keeps the draft, so the user's choice survives; the
+   * same-identity path still re-derives the submitted value, validity and rendering.
    */
   protected override configurationIdentity(configuration: SwitchConfiguration): unknown {
-    return `${configuration.checked}|${configuration.disabled === true}|${configuration.value ?? 'on'}`;
+    return configuration.checked;
   }
 
   protected fieldLabel(): string {
