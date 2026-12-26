@@ -1,6 +1,14 @@
-// Select value/option-set integrity and per-highlight write counts.
+// Select value/option-set integrity, form contribution timing and lifecycle, and per-highlight write
+// counts.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { defineSelect, SelectElement } from './select.js';
+import { userEvent } from 'vitest/browser';
+import {
+  defineSelect,
+  SelectContentElement,
+  SelectElement,
+  SelectItemElement,
+  SelectTriggerElement,
+} from './select.js';
 
 beforeAll(() => defineSelect('zz'));
 afterEach(() => {
@@ -112,5 +120,233 @@ describe('Select per-highlight work', () => {
     const textWrites = vi.spyOn(Node.prototype, 'textContent', 'set');
     trigger.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
     expect(textWrites).not.toHaveBeenCalled();
+  });
+});
+
+/** `select` in a `<form>` in the document; every `change` and the `submit` a change handler requests
+ * record what `FormData` holds at that instant. */
+function inForm(select: SelectElement) {
+  const form = document.createElement('form');
+  const changed: string[][] = [];
+  const submitted: string[][] = [];
+  const read = (): string[] => new FormData(form).getAll('state').map(String);
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    submitted.push(read());
+  });
+  form.addEventListener('change', () => {
+    changed.push(read());
+    form.requestSubmit();
+  });
+  form.append(select);
+  document.body.append(form);
+  return { changed, form, read, submitted };
+}
+
+type Activate = (trigger: HTMLElement, content: HTMLElement, value: string) => Promise<void>;
+
+const activations: readonly (readonly [string, Activate])[] = [
+  [
+    'pointer',
+    async (trigger, content, value) => {
+      if (content.hidden) await userEvent.click(trigger);
+      await userEvent.click(content.querySelector(`[value="${value}"]`)!);
+    },
+  ],
+  [
+    'keyboard',
+    async (trigger, content, value) => {
+      trigger.focus();
+      if (content.hidden) await userEvent.keyboard('{ArrowDown}');
+      const index = [...content.children].findIndex((i) => i.getAttribute('value') === value);
+      await userEvent.keyboard(`{Home}${'{ArrowDown}'.repeat(index)}{Enter}`);
+    },
+  ],
+];
+
+describe.each(activations)('Select form value inside change (%s)', (_name, activate) => {
+  it('single: change and a submit made there carry the new choice', async () => {
+    const { el, trigger, content } = mount('a');
+    const { changed, submitted } = inForm(el);
+    await activate(trigger, content, 'b');
+    expect(changed).toEqual([['b']]);
+    expect(submitted).toEqual([['b']]);
+    expect(content.hidden).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+    await activate(trigger, content, 'b');
+    expect(changed).toEqual([['b']]);
+  });
+
+  it('multiple: adding, removing and removing the last value are submitted at once', async () => {
+    const { el, trigger, content } = mount(null);
+    el.multiple = true;
+    el.values = ['a'];
+    const stored = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const { changed, submitted, form } = inForm(el);
+    const restorable: unknown[] = [];
+    form.addEventListener('change', () => restorable.push(stored.mock.lastCall?.[1]));
+    await activate(trigger, content, 'b');
+    await activate(trigger, content, 'a');
+    await activate(trigger, content, 'b');
+    expect(changed).toEqual([['a', 'b'], ['b'], []]);
+    expect(submitted).toEqual(changed);
+    expect(restorable).toEqual(['["a","b"]', '["b"]', '[]']);
+    expect(content.hidden).toBe(false);
+  });
+
+  it.each([false, true])(
+    'a selection a change handler writes is kept (multiple: %s)',
+    async (multiple) => {
+      const { el, trigger, content } = mount(null);
+      el.multiple = multiple;
+      const { changed, read, form } = inForm(el);
+      form.addEventListener('change', () => {
+        el.values = ['c'];
+      });
+      await activate(trigger, content, 'b');
+      expect(changed).toEqual([['b']]);
+      expect(el.values).toEqual(['c']);
+      expect(read()).toEqual(['c']);
+    }
+  );
+});
+
+let lateCount = 0;
+
+/** Parts authored under a tag prefix nothing has defined yet, and `define()` to register them. */
+function undefinedSelect() {
+  const prefix = `zz-late${(lateCount += 1)}`;
+  const el = document.createElement(`${prefix}-select`) as SelectElement;
+  el.setAttribute('name', 'state');
+  const trigger = document.createElement(`${prefix}-select-trigger`);
+  const content = document.createElement(`${prefix}-select-content`);
+  for (const value of ['a', 'b', 'c']) {
+    const item = document.createElement(`${prefix}-select-item`);
+    item.setAttribute('value', value);
+    item.textContent = value;
+    content.append(item);
+  }
+  el.append(trigger, content);
+  const define = async (): Promise<void> => {
+    customElements.define(`${prefix}-select`, class extends SelectElement {});
+    customElements.define(`${prefix}-select-trigger`, class extends SelectTriggerElement {});
+    customElements.define(`${prefix}-select-content`, class extends SelectContentElement {});
+    customElements.define(`${prefix}-select-item`, class extends SelectItemElement {});
+    await tick();
+  };
+  return { content, define, el, trigger };
+}
+
+function move(el: SelectElement): () => string[] {
+  const form = document.createElement('form');
+  document.body.append(form);
+  form.append(el);
+  return () => new FormData(form).getAll('state').map(String);
+}
+
+describe('Select keeps property writes across connection and definition', () => {
+  it('multiple/values written to a detached select survive connection and moves', async () => {
+    const el = document.createElement('zz-select') as SelectElement;
+    el.setAttribute('name', 'state');
+    el.multiple = true;
+    el.values = ['a', 'b'];
+    const content = document.createElement('zz-select-content');
+    el.append(content);
+    const changes = vi.fn();
+    el.addEventListener('change', changes);
+    const { read, form } = inForm(el);
+    // Items register after the root connected.
+    for (const value of ['a', 'b']) {
+      const item = document.createElement('zz-select-item');
+      item.setAttribute('value', value);
+      content.append(item);
+    }
+    expect(read()).toEqual(['a', 'b']);
+    expect(content.getAttribute('aria-multiselectable')).toBe('true');
+    const moved = move(el);
+    expect(el.multiple).toBe(true);
+    expect(moved()).toEqual(['a', 'b']);
+    form.reset();
+    expect(changes).not.toHaveBeenCalled();
+  });
+
+  it('multiple/values written before definition reach the accessors', async () => {
+    const { el, content, trigger, define } = undefinedSelect();
+    el.multiple = true;
+    el.values = ['a', 'b'];
+    const changes = vi.fn();
+    el.addEventListener('change', changes);
+    const { form, read } = inForm(el);
+    content.children[1]!.setAttribute('disabled', '');
+    await define();
+    // A disabled value stays selected and is not submitted.
+    expect(el.values).toEqual(['a', 'b']);
+    expect(read()).toEqual(['a']);
+    expect(content.getAttribute('aria-multiselectable')).toBe('true');
+    content.children[1]!.removeAttribute('disabled');
+    expect(read()).toEqual(['a', 'b']);
+    const moved = move(el);
+    expect(moved()).toEqual(['a', 'b']);
+    expect(changes).not.toHaveBeenCalled();
+
+    trigger.click();
+    (content.children[2] as HTMLElement).click();
+    expect(moved()).toEqual(['a', 'b', 'c']);
+    // Native reset restores the selection held at first connection.
+    (el.closest('form') as HTMLFormElement).reset();
+    expect(moved()).toEqual(['a', 'b']);
+    el.formStateRestoreCallback('["c"]', 'restore');
+    expect(moved()).toEqual(['c']);
+    expect(form.isConnected).toBe(true);
+    // The upgraded properties are accessors: later writes reach the form.
+    el.values = ['b'];
+    expect(moved()).toEqual(['b']);
+  });
+
+  it.each(['value', 'values'] as const)(
+    'a single `%s` written before definition is submitted and is the reset default',
+    async (property) => {
+      const { el, define } = undefinedSelect();
+      if (property === 'value') el.value = 'b';
+      else el.values = ['b'];
+      const { form, read } = inForm(el);
+      await define();
+      expect(read()).toEqual(['b']);
+      el.value = 'c';
+      expect(read()).toEqual(['c']);
+      form.reset();
+      expect(read()).toEqual(['b']);
+    }
+  );
+
+  it('a property written before definition overrides the attribute, which stays the default', async () => {
+    const { el, content, define } = undefinedSelect();
+    el.setAttribute('multiple', '');
+    el.setAttribute('value', 'a');
+    el.multiple = false;
+    el.value = 'b';
+    const { form, read } = inForm(el);
+    await define();
+    expect(el.multiple).toBe(false);
+    expect(read()).toEqual(['b']);
+    expect(content.hasAttribute('aria-multiselectable')).toBe(false);
+    form.reset();
+    expect(read()).toEqual(['a']);
+  });
+
+  it('later `multiple` attribute toggles override the property and update the listbox', () => {
+    const { el, content } = mount(null);
+    const { read } = inForm(el);
+    el.multiple = true;
+    el.values = ['a', 'b'];
+    expect(content.getAttribute('aria-multiselectable')).toBe('true');
+    el.setAttribute('multiple', '');
+    el.removeAttribute('multiple');
+    expect(el.multiple).toBe(false);
+    expect(read()).toEqual(['a']);
+    expect(content.hasAttribute('aria-multiselectable')).toBe(false);
+    el.setAttribute('multiple', '');
+    expect(read()).toEqual(['a', 'b']);
+    expect(content.getAttribute('aria-multiselectable')).toBe('true');
   });
 });

@@ -102,7 +102,8 @@ export interface SelectContext {
   readonly itemsVersion: ReadonlySignal<number>;
   /** The resolved label for a selected value, from the registered item set (untracked point read). */
   labelOf(value: string): string | undefined;
-  /** True in multiple-selection mode (`aria-multiselectable`, no auto-close on select). */
+  /** True in multiple-selection mode (`aria-multiselectable`, no auto-close on select). Reading it in
+   * an effect tracks it. */
   readonly multiple: boolean;
   /** Whether the listbox popover is open. */
   readonly open: ReadonlySignal<boolean>;
@@ -190,7 +191,7 @@ export class SelectElement extends CompoundHostElement {
   // changes. Later programmatic writes do not redefine it (native `defaultValue` semantics).
   #defaultValues: readonly string[] | undefined = undefined;
 
-  #multiple = false;
+  readonly #multipleSig: Signal<boolean> = signal(false);
   readonly #items = new Set<SelectItemHandle>();
   // The registered items by value, in registration order; more than one only when the author repeats a
   // value.
@@ -216,8 +217,11 @@ export class SelectElement extends CompoundHostElement {
   #createContext(): SelectContext {
     const triggerId = this.#triggerIdSig;
     const contentId = this.#contentIdSig;
+    const multiple = this.#multipleSig;
     return {
-      multiple: false, // updated to the resolved value in connectedCallback
+      get multiple() {
+        return multiple();
+      },
       open: readonly(this.#openSig),
       selectedSet: this.#selectedSet,
       selectedValues: readonly(this.#selectedSig),
@@ -270,14 +274,11 @@ export class SelectElement extends CompoundHostElement {
   }
 
   public get multiple(): boolean {
-    return this.#multiple;
+    return this.#multipleSig.peek();
   }
 
   public set multiple(next: boolean) {
-    this.#multiple = next;
-    (this.#context as { multiple: boolean }).multiple = next;
-    // The mode decides the submitted shape (one value, or one entry per value).
-    this.#syncFormValue();
+    this.#setMultiple(next);
   }
 
   /** The value the element contributes to a form: the single value (or `null`), or a `FormData` of
@@ -289,20 +290,11 @@ export class SelectElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.#multiple = this.hasAttribute('multiple');
-    (this.#context as { multiple: boolean }).multiple = this.#multiple;
+    // A property written before the element was defined wins over the attribute the upgrade has
+    // already applied.
+    this.upgradeProperties('multiple', 'value', 'values');
     this.#syncDisabled();
-    const attrValue = this.getAttribute('value');
-    // Seed from the attribute on first connect only: a later reconnect (a move) must not resurrect an
-    // attribute value the selection was explicitly cleared from.
-    if (
-      this.#defaultValues === undefined &&
-      attrValue !== null &&
-      attrValue !== '' &&
-      this.#selectedSig.peek().length === 0
-    ) {
-      this.#selectedSig.set([attrValue]);
-    }
+    // Without a `value` attribute, the selection held at first connect is the reset default.
     this.#defaultValues ??= [...this.#selectedSig.peek()];
     // Provide the context before children connect (they dispatch `context-request` from their own
     // `connectedCallback`, which runs after this one in tree order; see context.ts's light-DOM note).
@@ -340,7 +332,8 @@ export class SelectElement extends CompoundHostElement {
       this.#defaultValues = [...this.#selectedSig.peek()];
       this.#syncFormValue();
     } else if (name === 'multiple') {
-      this.multiple = value !== null;
+      // Not the accessor: during an upgrade an own `multiple` property still shadows it.
+      this.#setMultiple(value !== null);
     } else if (name === 'disabled') {
       this.#syncDisabled();
     } else if (name === 'name') {
@@ -373,7 +366,7 @@ export class SelectElement extends CompoundHostElement {
   ): void {
     if (typeof state !== 'string') return;
     let next: unknown = state === '' ? [] : [state];
-    if (this.#multiple) {
+    if (this.#multipleSig.peek()) {
       try {
         next = JSON.parse(state);
       } catch {
@@ -382,6 +375,12 @@ export class SelectElement extends CompoundHostElement {
     }
     if (!Array.isArray(next) || !next.every((value) => typeof value === 'string')) return;
     this.#selectedSig.set(next);
+    this.#syncFormValue();
+  }
+
+  #setMultiple(next: boolean): void {
+    this.#multipleSig.set(next);
+    // The mode decides the submitted shape (one value, or one entry per value).
     this.#syncFormValue();
   }
 
@@ -526,7 +525,8 @@ export class SelectElement extends CompoundHostElement {
     const item = this.#itemOf(value);
     if (item === undefined || item.disabled()) return;
     const current = this.#selectedSig.peek();
-    if (this.#multiple) {
+    // The form value is synchronized before `change`, so a handler reads and submits the new choice.
+    if (this.#multipleSig.peek()) {
       const nextValues = current.includes(value)
         ? current.filter((v) => v !== value)
         : [...current, value];
@@ -534,6 +534,7 @@ export class SelectElement extends CompoundHostElement {
         this.#selectedSig.set(nextValues);
         this.#highlightedSig.set(value);
       });
+      this.#syncFormValue();
       this.#emitChange(value);
       // Multiple keeps the listbox open (APG multi-select); anchor stays live.
     } else {
@@ -542,12 +543,11 @@ export class SelectElement extends CompoundHostElement {
       const unchanged = current.length === 1 && current[0] === value;
       if (!unchanged) {
         this.#selectedSig.set([value]);
+        this.#syncFormValue();
         this.#emitChange(value);
       }
       this.#setOpen(false);
-      if (unchanged) return;
     }
-    this.#syncFormValue();
   }
 
   #emitChange(value: string | null): void {
@@ -594,7 +594,7 @@ export class SelectElement extends CompoundHostElement {
       this.#typeahead = '';
     }, 500);
     // On a closed single select a match is selected, so a disabled item cannot be one.
-    const selects = !this.#multiple && !this.#openSig.peek();
+    const selects = !this.#multipleSig.peek() && !this.#openSig.peek();
     const match = this.#orderedItems().find(
       (item) =>
         !(selects && item.disabled()) && item.label().toLowerCase().startsWith(this.#typeahead)
@@ -603,7 +603,7 @@ export class SelectElement extends CompoundHostElement {
     if (this.#openSig.peek()) {
       this.#highlightedSig.set(match.value());
       this.#scrollHighlightedIntoView();
-    } else if (this.#multiple) {
+    } else if (this.#multipleSig.peek()) {
       this.#setOpen(true);
       this.#highlightedSig.set(match.value());
     } else {
@@ -615,7 +615,7 @@ export class SelectElement extends CompoundHostElement {
    * (APG select-only combobox: Tab and Alt+ArrowUp), a multiple select only closes. */
   #commitAndClose(): void {
     const highlighted = this.#highlightedSig.peek();
-    if (!this.#multiple && highlighted !== null) this.#select(highlighted);
+    if (!this.#multipleSig.peek() && highlighted !== null) this.#select(highlighted);
     // `#select` refuses a disabled item without closing; already closed, this does nothing.
     this.#setOpen(false);
   }
@@ -715,7 +715,7 @@ export class SelectElement extends CompoundHostElement {
    * like the platform, submits nothing under an absent or empty one. */
   #computeFormValue(): FormData | string | null {
     const selected = this.#selectedSig.peek();
-    if (this.#multiple) {
+    if (this.#multipleSig.peek()) {
       const name = this.getAttribute('name');
       if (name === null || name === '') return null;
       const submitted = selected.filter((value) => this.#isSubmittable(value));
@@ -739,7 +739,7 @@ export class SelectElement extends CompoundHostElement {
       const selected = this.#selectedSig.peek();
       internals.setFormValue(
         this.#computeFormValue(),
-        this.#multiple ? JSON.stringify(selected) : (selected[0] ?? '')
+        this.#multipleSig.peek() ? JSON.stringify(selected) : (selected[0] ?? '')
       );
     }
   }
@@ -919,7 +919,6 @@ export class SelectContentElement extends SelectPartElement {
       this,
       untrack(() => context.contentId)
     );
-    if (context.multiple) this.setAttribute('aria-multiselectable', 'true');
     this.style.position = 'fixed';
     this.style.margin = '0';
     this.addEventListener('mousedown', this.#onMousedown);
@@ -935,6 +934,8 @@ export class SelectContentElement extends SelectPartElement {
     this.hidden = !open;
     // `:state(open)` instead of `data-state`. `hidden` stays the functional channel.
     this.customStates.set('open', open);
+    if (context.multiple) this.setAttribute('aria-multiselectable', 'true');
+    else this.removeAttribute('aria-multiselectable');
   }
 
   // Keep focus on the trigger: a mousedown on the (non-focusable) listbox would otherwise blur the
