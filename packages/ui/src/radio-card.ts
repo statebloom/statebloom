@@ -9,7 +9,9 @@
 //     is no nesting, and `focus-visible:` applies to it directly.
 //   - Selectors are `state-checked:`/`state-disabled:` (`:state(…)` from `ElementInternals.states`),
 //     declared in packages/ui/variants.css; without that import these strings compile to nothing.
-//   - Forced colors: `border-2` plus `[border-color:Highlight]` marks the checked card.
+//   - The checked card's edge is twice as thick: the 1px border plus a 1px inset ring, so it does
+//     not differ by colour alone (SC 1.4.1) and the content does not move.
+//   - Forced colors, which drop the ring: `border-2` plus `[border-color:Highlight]` marks the checked card.
 //   - Disabled: `state-disabled:text-text-muted`, never opacity.
 //   - No `h-*`. The Root grid has at most two columns and one below about `26rem`, without a
 //     container query (a container query never matches its own container).
@@ -65,7 +67,7 @@ export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string
  */
 export function radioCardClass(options: RadioCardOptions = {}): string {
   return cn(
-    'inline-flex w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg transition-colors duration-fast ease-standard focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]',
+    'inline-flex w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg transition-colors duration-fast ease-standard focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]',
     options.class
   );
 }
