@@ -34,7 +34,10 @@
 // A wipe also removes the data directory (`removeDataDir`), once the core has closed its engine and
 // while this tab still holds the election lock, so no other tab can have opened the directory
 // again. The core's `closed` is held back until then, and a removal that fails is reported as a
-// failed wipe.
+// failed wipe. The leader then posts `wiped` and gives up the election lock only once every other tab
+// has closed, which it sees by the tab's liveness lock coming free. A browser may grant a lock before
+// it delivers a message posted earlier, and a tab that led without having heard of the wipe would
+// open the store again and replay to it. It waits at most TABS_CLOSE_TIMEOUT_MS, for a tab that hangs.
 //
 // Which requests it takes: a request names the leader it was sent to, and one sent to an earlier
 // leader is dropped, because its follower sends it again on this leader's announcement. A closing
@@ -60,10 +63,13 @@ import {
   wipeFailedEvent,
 } from '../store-owner.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
-import { prefixSub, splitSub } from './protocol.js';
+import { clientLockName, prefixSub, splitSub } from './protocol.js';
 
 /** How often the leader probes advertised client locks; also the drop bound for a dead tab. */
 export const LIVENESS_PROBE_MS = 30_000;
+
+/** How long a leader that wiped the store goes on holding the election lock for tabs still open. */
+export const TABS_CLOSE_TIMEOUT_MS = 5000;
 
 // A follower's boot is answered without booting anything: the leader's engine is already warm.
 const FOLLOWER_TIMING: BootTiming = { phases: {}, totalMs: 0 };
@@ -304,7 +310,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     if (ownBoot === 'ready') {
       if (boot.userId === ownUser)
         sendToClient(from, { kind: 'ready', timing: FOLLOWER_TIMING, warm: true });
-      else if (boot.takeOver) wipe(from, { kind: 'wipe' });
+      else if (boot.takeOver) wipe(from, { kind: 'wipe' }, true);
       else refuse(from);
     } else if (bootFailure !== undefined) {
       sendToClient(from, bootFailure);
@@ -331,11 +337,30 @@ export function createLeader(deps: LeaderDeps): Leader {
     for (const [id, boot] of waiting) judge(id, boot);
   }
 
+  /** Resolves once no tab but `staying` holds a liveness lock of this store, or after
+   *  {@link TABS_CLOSE_TIMEOUT_MS}. */
+  async function otherTabsClosed(staying: string | undefined): Promise<void> {
+    if (!locks || dataDir === undefined) return;
+    const prefix = clientLockName(dataDir, '');
+    const stayingLock = staying === undefined ? undefined : clientLockName(dataDir, staying);
+    const { held = [] } = await locks.query();
+    const freed = held.flatMap(({ name }) =>
+      name?.startsWith(prefix) && name !== stayingLock
+        ? [locks.request(name, { mode: 'exclusive' }, () => Promise.resolve())]
+        : []
+    );
+    if (freed.length === 0) return;
+    const { promise: gaveUp, resolve } = Promise.withResolvers<void>();
+    const timer = setTimeout(resolve, TABS_CLOSE_TIMEOUT_MS);
+    await Promise.race([Promise.all(freed), gaveUp]);
+    clearTimeout(timer);
+  }
+
   // A wipe is never skipped, whoever is attached: it runs after every request queued before it,
   // then the data directory is removed, every other tab is told the store is gone and the leader
   // stops serving. A wipe the core rejected may have left the engine open, so the core then disposes
   // of it; the directory is removed all the same, since the tab asked for the data to go.
-  function wipe(from: string, req: StoreRequest): void {
+  function wipe(from: string, req: StoreRequest, takeover = false): void {
     if (closing) return; // a takeover boot judged while closing: the next leader runs its wipe
     closing = true;
     q = q.then(async () => {
@@ -357,6 +382,8 @@ export function createLeader(deps: LeaderDeps): Leader {
         removesDataDir: true,
         ...(wipeFailure === undefined ? {} : { failure: wipeFailure }),
       });
+      // The tab that took the store over stays open, to boot it next.
+      await otherTabsClosed(takeover && wipeFailure === undefined ? from : undefined);
       if (from !== ownId) {
         if (ownWipeWaiting && wipeFailure !== undefined) emitToTab(wipeFailedEvent(wipeFailure));
         emitToTab(WIPED_ERROR_EVENT);
