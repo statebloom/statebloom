@@ -72,6 +72,7 @@ const TYPES: ReadonlyArray<[string, InputConfiguration]> = [
     {
       label: 'Display name',
       name: 'display-name',
+      autocomplete: 'nickname',
       maxLength: 12,
       hint: 'Up to 12 characters.',
       value: 'Maya',
@@ -125,6 +126,7 @@ function controlledField(): HTMLElement {
       html`<sb-input
         .configuration=${
           {
+            autocomplete: 'nickname',
             controlled: true,
             label: 'Display name',
             onInput: (next: string) => value.set(next),
@@ -149,9 +151,35 @@ function controlledField(): HTMLElement {
 }
 
 const SIZES: ReadonlyArray<[string, InputConfiguration]> = [
-  ['Small', { label: 'City', name: 'city', placeholder: 'London', size: 'sm' }],
-  ['Medium (default)', { label: 'Region', name: 'region', placeholder: 'Greater London' }],
-  ['Large', { label: 'Country', name: 'country', placeholder: 'United Kingdom', size: 'lg' }],
+  [
+    'Small',
+    {
+      label: 'City',
+      name: 'city',
+      autocomplete: 'address-level2',
+      placeholder: 'London',
+      size: 'sm',
+    },
+  ],
+  [
+    'Medium (default)',
+    {
+      label: 'Region',
+      name: 'region',
+      autocomplete: 'address-level1',
+      placeholder: 'Greater London',
+    },
+  ],
+  [
+    'Large',
+    {
+      label: 'Country',
+      name: 'country',
+      autocomplete: 'country-name',
+      placeholder: 'United Kingdom',
+      size: 'lg',
+    },
+  ],
 ];
 
 export const section: GallerySection = {

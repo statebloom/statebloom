@@ -7,6 +7,12 @@
   turning plain children into custom elements was declined (§7).
 - Amended: 2026-12-25: rewritten as one standalone record, with facts about code and tests
   corrected. No decision changed.
+- Amended: 2026-12-25: `sb-command` rows and `RovingTabindexController` items expose `data-*` hooks
+  (§7).
+- Amended: 2026-12-25: form hosts and `sb-resizable` moved their state to custom states (§6), and
+  `data-filtered` and `data-toast-persistent` became bare presence attributes (§2).
+- Amended: 2026-12-25: ARIA attributes may be styled only where the application writes them as the
+  input (§9). The class functions that styled others moved to `data-*` hooks.
 - Scope: how a StateBloom primitive exposes UI state (selected, open, disabled, invalid and so on)
   so that a consumer can style it.
 - Related: ADR-0006 (Reactive Controller protocol, the behavior half of the same primitives),
@@ -17,8 +23,8 @@
 > **One-line rule.** Expose each unit of UI state on the DOM node that has it. If that node is a
 > custom element exposing its own state, use a custom state, styled `:state(name)`. Otherwise use a
 > `data-*` attribute, styled `[data-selected]` or `data-[selected]:…`. Validity is always
-> `data-invalid`. ARIA attributes are emitted alongside for assistive technology and do not define
-> the styling contract.
+> `data-invalid`. ARIA attributes are emitted alongside for assistive technology and are not styled,
+> except the few the application itself writes as the input (§9).
 
 ## Context
 
@@ -168,11 +174,9 @@ elements, which cannot hold a custom state, so `data-invalid` works on both the 
 and `:state(invalid)` would not. Changing the hook needs a new decision.
 
 **Enforcement.** A broken rule here is invisible in ordinary use, so a guard checks it.
-`pnpm run check:aria-invalid-styling` runs in CI and in `pnpm check`. It scans the `.ts`, `.tsx` and
-`.css` files of `packages/ui` and `packages/view/src`, and fails on an `aria-[invalid…` variant or an
-`[aria-invalid…` selector. It ignores the `aria-invalid` attribute itself, comments and test files,
-and it fails when it finds no files to scan. `pnpm run test:guards` plants violations and expects the
-failure. The date-picker suites also assert that `data-invalid` is present when invalid and absent
+`pnpm run check:aria-styling` (§9) fails on an `aria-[invalid…` variant or an `[aria-invalid…`
+selector wherever it stands, and no exception can permit one. It ignores the `aria-invalid` attribute
+itself. The date-picker suites also assert that `data-invalid` is present when invalid and absent
 when valid, and that the class strings use `data-[invalid]:` and never `aria-[invalid`.
 
 This section changes only which hook a style uses. A form's `fieldErrorId` stays independent of
@@ -184,10 +188,12 @@ without validity, such as `sb-slider`, gains none from this rule.
 When the node that has the state is a custom element, its state goes on `ElementInternals.states`
 and is styled `:state(name)`. No `data-*` copy of that state is kept.
 
-These elements, all in `packages/view/src`, expose custom states:
+These elements and bases, all in `packages/view/src`, expose custom states:
 
 | Element                                         | Default tag                               | Custom states                     |
 | ----------------------------------------------- | ----------------------------------------- | --------------------------------- |
+| `FormAssociatedElement`, for each subclass      | `sb-input` and the other form elements    | `loading`, `readonly`, `dirty`    |
+| `ResizableElement`                              | `sb-resizable`                            | `collapsed`, `horizontal`         |
 | `RadioElement`                                  | `sb-radio`                                | `checked`, `disabled`             |
 | `ToggleElement`, standalone or in a group       | `sb-toggle`                               | `on`, `disabled`                  |
 | `AccordionItemElement`, `AccordionPanelElement` | `sb-accordion-item`, `sb-accordion-panel` | `open`                            |
@@ -231,6 +237,10 @@ StateBloom's state sits on such nodes. For them the `data-*` contract of §2 is 
 - **Consumer-authored nodes.** The menu, menubar, context-menu, popover and tooltip elements write
   to nodes the consumer wrote, such as `[data-menu-content]`.
 - **Generated nodes.** The virtual list creates its rows with `document.createElement('div')`.
+  `sb-command` renders a `<button>` for each result, which carries `data-highlighted` and
+  `data-disabled`.
+- **Items of a controller.** `RovingTabindexController` puts `data-highlighted` on the active one
+  of the items its host hands it, whatever their role.
 - **`data-highlighted`, even on `sb-select-item`.** It is the root's roving highlight projected onto
   an option. Menu items and combobox options use the same selector and cannot hold a custom state,
   so moving it for select alone would split one styling vocabulary in two.
@@ -301,26 +311,50 @@ Chromium, Firefox and WebKit by default (`vitest.browser-mode.ts`). The coverage
 To test a new `:state()` hook, use `matches()` in a `*.test.ts` file of either package, or in another
 real-browser test.
 
-## Current departures
+### 9. ARIA is styled only where the application writes it
 
-These parts of the shipped code do not follow the rules above. They are recorded so that nobody
-takes them as precedent. Changing a public hook is a breaking change and needs its own decision.
+Decided 2026-12-25. This section covers `packages/ui` and `packages/view`.
 
-- **Hosts that expose their own state as attributes.** Form elements based on
-  `FormAssociatedElement` set `data-loading`, `data-readonly` and `data-dirty` on the host.
-  `sb-resizable` sets `data-collapsed` and `data-orientation`. §6 would make the state among these
-  custom states. They were not part of the 2026-08-04 migration.
-- **ARIA attributes used as hooks.** The class functions for menus and popovers style
-  `aria-expanded`. Those for menus, buttons, pagination and resizable step buttons style
-  `aria-disabled`, as do the default combobox option classes. In a menu, `aria-disabled` is what the
-  consumer writes and what the element reads to refuse activation, so the look and the behavior share
-  one attribute. The guard in §5 covers `aria-invalid` only.
-- **Booleans written as `"true"`.** `data-filtered` on table headers and `data-toast-persistent` on
-  toasts have the value `"true"`. Both are absent when false, so a presence selector works.
-- **No state hook.** `sb-command` expresses the state of its rows as classes.
-  `RovingTabindexController` writes roles, `tabindex` and an ARIA selection attribute, and no
-  `data-*`. This ADR originally expected the controller to adopt the contract. Today the component
-  that attaches it must expose the state.
+State that the library writes gets a `data-*` hook (or a custom state, §6) next to its ARIA
+attribute, and the library's own classes style the hook. An ARIA attribute may be styled only where
+the application writes it as the input, so that the look and the behavior share one attribute and a
+second one could disagree with it. These are all the cases:
+
+| Attribute                       | On                     | Styled in                   |
+| ------------------------------- | ---------------------- | --------------------------- |
+| `aria-disabled`                 | menu and menubar items | `packages/ui/src/menu.ts`   |
+| `aria-pressed`, `aria-disabled` | buttons                | `packages/ui/src/button.ts` |
+
+The application writes `aria-disabled` on its own menu item, and the element reads it to refuse
+activation. It writes `aria-pressed` on a button through the `attrs` option, and both attributes on a
+button of its own that it styles with `buttonClass()`.
+
+`button()` also writes `aria-disabled` itself while `loading`, and shares the class with the buttons
+an application writes.
+
+The hooks that stand beside an ARIA attribute the library writes on a plain node:
+
+| Node                                                          | Hook                                            | ARIA beside it         |
+| ------------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
+| Menu trigger, popover trigger, menubar item, submenu owner    | `data-state="open"` or `"closed"`               | `aria-expanded`        |
+| Menu item that owns a submenu                                 | `data-submenu`                                  | `aria-haspopup="menu"` |
+| Resizable handle                                              | `data-orientation="vertical"` or `"horizontal"` | `aria-orientation`     |
+| Resizable step button at its bound                            | `data-disabled`                                 | `aria-disabled`        |
+| Pagination: Previous on the first page, Next on the last page | `data-disabled`                                 | `aria-disabled`        |
+| Pagination: the current page                                  | `data-current`                                  | `aria-current="page"`  |
+| Combobox option that is disabled                              | `data-disabled`                                 | `aria-disabled`        |
+
+`data-disabled` on a step button says that the button is at its bound. An `aria-disabled` the
+application wrote on its own step button is left alone and has no look.
+
+**Enforcement.** `pnpm run check:aria-styling` runs in CI and in `pnpm check`. It scans the `.ts`,
+`.tsx` and `.css` files of `packages/ui` and `packages/view/src`, the generated `styles.css` included.
+It fails on a Tailwind variant such as `aria-expanded:`, `aria-[haspopup=menu]:` or
+`group-aria-expanded:`, on an arbitrary variant such as `[&[aria-expanded=true]]:`, and on an
+`[aria-…]` selector in CSS. It ignores comments, test files and selectors passed to a DOM query, and
+it fails when it finds no files to scan. Its list of exceptions names the file and the attribute, and
+holds the two rows of the first table. `pnpm run test:guards` plants violations and expects the
+failure. A new exception needs a row here.
 
 ## Consequences
 
@@ -362,7 +396,8 @@ headless primitive does not ship a look.
   are independent, so they are two booleans. `data-state` is for exclusive values.
 - **ARIA attributes as the styling contract.** ARIA is an accessibility contract. Styling off it ties
   the look to assistive-technology semantics, and it fails for state with no ARIA equivalent, such as
-  a cursor that is distinct from the selection. §5 shows a case where it breaks outright.
+  a cursor that is distinct from the selection. §5 shows a case where it breaks outright, and §9 the
+  few attributes that are styled because the application writes them.
 - **`:state(invalid)` for validity.** See §5.
 - **Keeping `data-*` as a mirror or fallback of `:state()`.** It brings back the forgery that §6
   removes.

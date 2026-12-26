@@ -6,7 +6,17 @@ import { defineRadioGroup } from '@statebloom/view';
 import { radioCardClass, radioGroupCardClass } from './radio-card.js';
 import { between, tab } from './tab.test.support.js';
 
-beforeAll(() => defineRadioGroup());
+beforeAll(async () => {
+  const sheet = document.createElement('link');
+  sheet.rel = 'stylesheet';
+  sheet.href = new URL('../styles.css', import.meta.url).href;
+  const { promise: loaded, resolve, reject } = Promise.withResolvers<Event>();
+  sheet.addEventListener('load', resolve);
+  sheet.addEventListener('error', reject);
+  document.head.append(sheet);
+  await loaded;
+  defineRadioGroup();
+});
 afterEach(() => document.body.replaceChildren());
 
 function mount(dir = 'ltr') {
@@ -19,7 +29,28 @@ function mount(dir = 'ltr') {
 
 const checked = (element: HTMLElement): string | null => element.getAttribute('aria-checked');
 
+/** How thick the card's edge is drawn: its border plus the widest inset shadow. */
+function edge(card: HTMLElement): number {
+  const { borderTopWidth, boxShadow } = getComputedStyle(card);
+  // Commas inside a colour function do not separate layers.
+  const insets = boxShadow
+    .split(/,(?![^(]*\))/)
+    .filter((layer) => layer.includes('inset'))
+    .map((layer) => Number.parseFloat(layer.match(/-?[\d.]+px/g)?.[3] ?? '0'));
+  return Number.parseFloat(borderTopWidth) + Math.max(0, ...insets);
+}
+
 describe('radio card with real input', () => {
+  it('draws a thicker edge on the chosen card, also while focused, without resizing it', async () => {
+    const { server, ask } = mount();
+    const { height, width } = ask.getBoundingClientRect();
+    await userEvent.click(server);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(edge(ask)).toBe(2);
+    expect(edge(server)).toBe(1);
+    expect(ask.getBoundingClientRect()).toMatchObject({ height, width });
+  });
+
   it('a click selects a card and a disabled card ignores it', async () => {
     const { ask, local } = mount();
     await userEvent.click(ask);

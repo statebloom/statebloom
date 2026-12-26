@@ -9,14 +9,14 @@
 //
 // Rules:
 //   - Hooks are the attributes the elements write on consumer-authored nodes (ADR-0008: these are
-//     not custom elements, so there is no `:state()`): `aria-expanded` on a trigger, a menubar item
-//     and a submenu-owning item; `data-context-menu-open` on a context-menu target, whose role may
-//     not allow `aria-expanded`; `data-highlighted` on the roving item; `aria-haspopup="menu"` on a
-//     submenu-owning item. Disabled is `aria-disabled="true"`, which the consumer writes and the
-//     elements read to refuse activation; it is the only disabled hook, so the look and the behaviour
-//     key off the same attribute.
+//     not custom elements, so there is no `:state()`): `data-state="open"|"closed"` on a dropdown
+//     trigger, a menubar item and a submenu-owning item; `data-submenu` on a submenu-owning item;
+//     `data-context-menu-open` on a context-menu target; `data-highlighted` on the roving item.
+//     Disabled is `aria-disabled="true"`, which the consumer writes and the elements read to refuse
+//     activation; it is the only disabled hook, so the look and the behaviour key off the same
+//     attribute, and the only ARIA attribute styled here (`pnpm run check:aria-styling`).
 //   - Never `data-highlighted` on a menubar item: the menubar keeps it on one top-level item at all
-//     times (its roving tab stop), open or not. The menubar item's open look is `aria-expanded`.
+//     times (its roving tab stop), open or not. The menubar item's open look is `data-state`.
 //   - Highlight: `data-highlighted` moves real focus with it, so the item carries no focus ring; the
 //     highlight is the focus indicator. The accent tint is close to the popup's surface in every
 //     theme, so a one-pixel inset outline in the focus ring's colour gives it the 3:1 of WCAG 1.4.11.
@@ -126,8 +126,8 @@ export interface MenuLabelClassOptions {
 
 /**
  * Classes for a `<sb-menu>`'s `[data-menu-trigger]` button: `button.ts`'s small outline button,
- * plus a chevron that points down and turns up while the menu is open (`aria-expanded`, written by
- * the element). Remove the chevron with `class: 'after:hidden'` for an icon-only trigger.
+ * plus a chevron that points down and turns up while the menu is open (`data-state="open"`, written
+ * by the element). Remove the chevron with `class: 'after:hidden'` for an icon-only trigger.
  *
  * ```ts
  * html`<sb-menu>
@@ -143,7 +143,7 @@ export interface MenuLabelClassOptions {
 export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    "font-[family-name:inherit] aria-expanded:bg-surface-muted after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none aria-expanded:after:translate-y-0.5 aria-expanded:after:rotate-[225deg]",
+    "font-[family-name:inherit] data-[state=open]:bg-surface-muted after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none data-[state=open]:after:translate-y-0.5 data-[state=open]:after:rotate-[225deg]",
     options.class
   );
 }
@@ -176,7 +176,7 @@ export function menubarClass(options: MenubarClassOptions = {}): string {
 /**
  * Classes for one top-level `[data-menubar-item]`: a quiet item that takes the muted surface on
  * hover, while it is pressed (`active:`, the only feedback a touch screen gets) and while its menu
- * is open (`aria-expanded`). Its popup is the element right after it:
+ * is open (`data-state="open"`). Its popup is the element right after it:
  *
  * ```ts
  * html`<sb-menubar aria-label="Document" class=${menubarClass()}>
@@ -189,7 +189,7 @@ export function menubarClass(options: MenubarClassOptions = {}): string {
  */
 export function menubarTriggerClass(options: MenubarTriggerClassOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-3 py-1.5 font-[family-name:inherit] text-sm font-medium text-app-fg transition-colors duration-fast ease-standard select-none hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring aria-expanded:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent forced-colors:aria-expanded:outline-solid forced-colors:aria-expanded:outline-2 forced-colors:aria-expanded:-outline-offset-2 forced-colors:aria-expanded:[outline-color:Highlight] forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through`,
+    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-3 py-1.5 font-[family-name:inherit] text-sm font-medium text-app-fg transition-colors duration-fast ease-standard select-none hover:bg-surface-muted active:bg-surface-muted focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[state=open]:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight] forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through`,
     options.class
   );
 }
@@ -211,7 +211,7 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
  * Row classes for one menu item. The highlighted row (`data-highlighted`, the keyboard and pointer
  * highlight, which also holds focus) takes the accent tint and a thin outline; a disabled row
  * (`aria-disabled="true"`) is muted and has a neutral tint inside that outline. An item that owns a
- * submenu (`aria-haspopup="menu"`), in any of the three elements, shows a chevron at its inline end
+ * submenu (`data-submenu`), in any of the three elements, shows a chevron at its inline end
  * and stays highlighted while the submenu has focus. The submenu is the element right after it:
  *
  * ```ts
@@ -225,7 +225,7 @@ export function menuContentClass(options: MenuContentClassOptions = {}): string 
  */
 export function menuItemClass(options: MenuItemClassOptions = {}): string {
   return cn(
-    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center gap-2 rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-2 py-1.5 text-start font-[family-name:inherit] text-sm font-normal text-app-fg outline-none transition-colors duration-fast ease-standard select-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through aria-[haspopup=menu]:after:ms-auto aria-[haspopup=menu]:after:block aria-[haspopup=menu]:after:size-2 aria-[haspopup=menu]:after:shrink-0 aria-[haspopup=menu]:after:-rotate-45 aria-[haspopup=menu]:after:border-r-2 aria-[haspopup=menu]:after:border-b-2 aria-[haspopup=menu]:after:border-current aria-[haspopup=menu]:after:content-[''] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:aria-[haspopup=menu]:after:rotate-[135deg]`,
+    `flex w-full min-w-0 ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-default items-center gap-2 rounded-[calc(var(--sb-radius-md)-4px)] border-0 bg-transparent px-2 py-1.5 text-start font-[family-name:inherit] text-sm font-normal text-app-fg outline-none transition-colors duration-fast ease-standard select-none data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:[color:GrayText] forced-colors:aria-disabled:line-through data-[submenu]:after:ms-auto data-[submenu]:after:block data-[submenu]:after:size-2 data-[submenu]:after:shrink-0 data-[submenu]:after:-rotate-45 data-[submenu]:after:border-r-2 data-[submenu]:after:border-b-2 data-[submenu]:after:border-current data-[submenu]:after:content-[''] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]`,
     options.class
   );
 }

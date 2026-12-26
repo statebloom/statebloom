@@ -487,12 +487,12 @@ Tag column is each primitive's StateBloom **default** (`*_DEFAULT_TAG`, ADR-0006
 registers each under that same `sb-*` tag, e.g. `defineTooltip('sb-tooltip')`, and keeps its own prefix
 (such as `app-*`) for its own elements; the public component gallery presents the same defaults:
 
-| Primitive | Tag           | Pattern (WAI-ARIA APG)        | State seams                                                 |
-| --------- | ------------- | ----------------------------- | ----------------------------------------------------------- |
-| Popover   | `sb-popover`  | non-modal disclosure          | `data-state="open\|closed"` on content                      |
-| Tooltip   | `sb-tooltip`  | Tooltip (hover **and** focus) | `data-state`; `[data-placement]` for arrow styling          |
-| Menu      | `sb-menu`     | Menu Button (roving menuitem) | `data-state`; `data-highlighted` on the active item         |
-| Combobox  | `sb-combobox` | Combobox, list autocomplete   | `data-state`; `data-highlighted`/`data-selected` on options |
+| Primitive | Tag           | Pattern (WAI-ARIA APG)        | State seams                                                  |
+| --------- | ------------- | ----------------------------- | ------------------------------------------------------------ |
+| Popover   | `sb-popover`  | non-modal disclosure          | `data-state="open\|closed"` on trigger and content           |
+| Tooltip   | `sb-tooltip`  | Tooltip (hover **and** focus) | `data-state`; `[data-placement]` for arrow styling           |
+| Menu      | `sb-menu`     | Menu Button (roving menuitem) | `data-state`; `data-highlighted` and `data-submenu` on items |
+| Combobox  | `sb-combobox` | Combobox, list autocomplete   | `data-state`; `data-highlighted`/`data-selected` on options  |
 
 The tooltip is deliberately keyboard-reachable (shows on focus, not just hover) so shortcut hints work
 without a mouse. The combobox keeps focus in the input and tracks the active option with
@@ -789,11 +789,10 @@ failure shapes; an application built on StateBloom typically has both: the toast
 (`sticky top-0 z-sticky … md:hidden`). The Minimum level only requires that a focused control not be
 **entirely** hidden: partial overlap is conforming.
 
-Both occluders are compensated the same way: `scroll-padding-top` on the document scroller, so a
-control brought into view by `Tab`/`scrollIntoView()` stops short of the chrome instead of sliding
-under it. They differ in **when the reserve exists**, and that difference is the design decision:
-the sticky header is always present below `md`, so its reserve is permanent; the toast stack is
-transient, so its reserve exists only while a toast is mounted.
+The two are handled in different places. The application compensates the header with
+`scroll-padding-top` on the document scroller, so a control brought into view by
+`Tab`/`scrollIntoView()` stops short of the chrome instead of sliding under it. The toaster takes care
+of itself: it moves off the focused control, and the application reserves nothing for it.
 
 **Sticky chrome: one token drives both sides, so they cannot drift apart.** A `position: sticky`
 element (like the mobile header) stays within normal document flow; a control brought into view by
@@ -834,107 +833,32 @@ inline inset resolves `width: 100%` against the viewport, so below `max-w-sm` th
 opposite edge; and setting both inline insets (`inset-x-4`) over-constrains the box, so the browser
 ignores the inline-end inset and the stack moves to the top inline start on wide viewports.
 
-**A "no control is ever fully covered" claim does not hold for long.** It is a claim about the _set
-of control shapes measured_, and that set grows every time a primitive is added. Small controls
-(≤28px tall; an `input-group` action addon, a breadcrumb link, a `checkbox-card` checkbox, a
-`resizable` handle) fit entirely inside the toast band at 320×400 when scrolled flush to the top,
-because at that width the toast message wraps to two lines and the stack reaches y=82. A taller
-control, such as a 32px `segmented-control` segment, stays partially visible, which conforms. Only a
-mechanism keeps this true as primitives are added.
+**The mechanism: the stack moves, the page does not.** `ToasterElement` measures the control that
+matches `:focus-visible` while a toast is up. When the stack would hide more than half of it, the
+stack moves to the bottom of the viewport, and stays there until the last toast is gone or it would
+hide the focused control there. When it would hide more than half of the control at both edges (two
+toasts, or one long message, at 320 by 256 CSS px, which is 1280 by 1024 at 400% zoom), it is also
+capped at half the viewport and scrolls. The two half-height bands do not overlap, so at one of them
+at least half of the control shows, whatever its shape and however long the message.
 
-**The mechanism, and why it is gated rather than permanent.** The header's treatment cannot simply
-be copied as an unconditional `scroll-padding-top` sized to the toast. The header is always there below
-`md`, so reserving its height costs nothing that is not already spent; the toast exists for the few
-seconds a notice is up, while its **container** is mounted globally and renders unconditionally
-(an application appends `<sb-toaster>` to `<body>` once at boot; only the bubbles inside it are
-conditional). A permanent reserve would trade a transient hazard for a permanent 112px dead band at
-the top of every scroll-into-view, on every view, paid on every keyboard user's Tab-into-view.
+**Why not scroll padding on the page.** A reserve such as `scroll-padding-top: 7rem` has to be guessed
+from the length of the message, acts only on a control that can scroll away (never on one at the very
+top of the page), and has to sit on the scroll container, which is the embedding application's layout
+decision: a library setting scroll padding on its consumer's root element would be overreach.
 
-`:has()` makes the reserve exist exactly when its cause does (Baseline widely available since
-2023-12-19):
+**Two or more toasts: capped in number.** `ToasterElement` renders at most one toast at a time
+(`this.toasts[0]`), and additional toasts wait in FIFO order, each activating its timer/announcement
+only once it becomes the front toast, never while still queued. One exception: a front toast that
+stays until dismissed (persistent, an `error`, or one with an action, unless it has an explicit
+`duration`) never expires, so the first queued transient toast shows alongside it (at most one such
+toast + one transient) rather than starving behind it. With `duration="off"` on the toaster a plain
+success toast does not expire either, and still shows beside such a toast.
 
-```css
-/* the application's stylesheet, @layer base :root */
---toast-stack-footprint-height: 7rem; /* 112px */
-
-/* the application's stylesheet, @layer base */
-:root:has([role='region'] > [data-toast-type]) {
-  scroll-padding-top: max(
-    var(--app-shell-mobile-header-height),
-    var(--toast-stack-footprint-height)
-  );
-}
-```
-
-Four properties of this rule are deliberate:
-
-- **Live re-evaluation.** `:has()` is a real selector, re-matched as the subtree changes:
-  `getComputedStyle(:root).scrollPaddingTop` at 320×400 reads `56px` with no toast, `112px` on the very
-  next read after the click that pushes one (no waiting, no extra frame), and `56px` again after
-  dismissal.
-- **The rule uses `max()` and never the toast token alone.** `:root:has([attr] > [attr])` is specificity (0,3,0) against
-  the header rule's `:root` (0,1,0), so it wins in any order, inside a media query or not. Without the
-  `max()` a header taller than the toast footprint would be silently _under_-reserved for
-  exactly as long as a toast is showing. One expression covers both occluders and cannot drift; the
-  same property that makes the header's single shared token work.
-- **Not width-scoped, unlike the header rule.** `md:hidden` means the header genuinely does not exist
-  above 768px, so reserving for it there would be phantom chrome. The toast stack is `fixed` at the top
-  inline end at _every_ width, so scoping this to narrow viewports would encode an "only phones are at
-  risk" claim that is false.
-- **The selector is structural.** `data-toast-type` is set unconditionally by
-  `toaster-element.ts`'s `toastTemplate()` and appears nowhere else in the codebase; `[role='region'] >`
-  anchors it to that element's own stack container. Deliberately **not** `[data-testid='toast']`;
-  hanging production layout off a test affordance would make the fix evaporate the day those
-  attributes are stripped from a production build.
-
-**The reserve's value, and the precise limits of the claim.** A single toast's box is fixed layout plus
-one variable: `top-4` (16px) + `border` (2px) + `py-3` (24px) + N × `text-sm` line-height (20px). So
-one line = 62px, two = 82px (the 320×400 case, where the message wraps), three = 102px, four
-= 122px. 7rem/112px covers two- and three-line messages, with the same headroom-not-guarantee posture
-`--app-shell-mobile-header-height` carries. One shape still exceeds it and is **out of scope and
-uncovered**: a single message wrapping to four or more lines (~50+ characters at 320px). Content long
-enough to do that is a content-authoring problem scroll padding can't structurally fix, so it stays a
-documented boundary rather than a chased number.
-
-**Two or more toasts: capped.** A three-toast stack at 320×400 reaches
-y=230, 57% of the viewport. Scroll padding is not an answer to that shape: reserving 230px on a 400px
-viewport pushes scroll targets off the _bottom_ edge, which makes the occlusion sweeps pass vacuously
-rather than pass (see the "vacuity trap" below). Industry practice caps rather than grows the reserve:
-neither macOS's notification banners nor toast libraries like Sonner let a transient stack grow
-unbounded on screen. `ToasterElement` (`packages/view/src/overlays/toaster-element.ts`) caps the stack:
-at most one toast renders at a time (`this.toasts[0]`), and additional toasts wait in FIFO order, each
-activating its timer/announcement only once it becomes the front toast, never while still queued. One
-exception: a front toast that stays until dismissed (persistent, an `error`, or one with an action, unless it has
-an explicit `duration`) never expires, so the first queued transient toast shows alongside it (at most one such
-toast + one transient) rather than starving behind it. With `duration="off"` on the toaster a plain success
-toast does not expire either, and still shows beside such a toast. This bounds the occludable
-footprint by construction rather than by a larger guessed number. No browser check in this
-repository fires toasts repeatedly and measures the rendered stack; `pnpm check:gallery` opens each
-gallery toast once, scans it with axe and measures its targets.
-
-**What to test, and the vacuity trap.** An application that adopts this rule needs three tests; the
-third closes a real hole:
-
-1. two occlusion sweeps (one per occluder) prove the **outcome**; no focus target is entirely covered,
-   with the small controls above enrolled;
-2. a footprint test pins the **relationship** the
-   outcome rests on; the stack's actual rendered bottom edge against the token, that the reserve
-   _appears_ only with a toast up (a "simplification" to an unconditional rule fails here), and that it
-   _disappears_ on dismissal;
-3. the sweeps also fail on any target that produced **zero** sampled points. This is not
-   defensive padding. The sweeps skip sampled points outside the viewport, and `fullyOccluded` requires
-   `totalPoints > 0`, so inflating the reserve pushes targets off the bottom edge and reports "not
-   occluded": i.e. **`scroll-padding-top` could make the SC 2.4.11 tests green by hiding the
-   controls entirely.** With the token set to 40rem, every target reports `0/0 sampled points` and
-   both sweeps pass. The zero-sample guard plus a cap of half the viewport height in test 2 close that
-   off.
-
-**Scope: this rule lives in the app's stylesheet and never in `@statebloom/view` beside the toaster**, even
-though the toaster is what occludes. `scroll-padding-top` targets `:root`, and which element is the
-scroll container is the embedding app's layout decision. A library reaching out to set scroll
-padding on its consumer's root element would be overreach. **A StateBloom consumer adopting
-`ToasterElement` therefore needs its own equivalent of this rule**: the primitive does not carry the
-fix with it.
+**What to test, and the vacuity trap.** `toaster-element.obscured.test.ts` tabs through a page of small
+buttons in both directions at 320 by 256 CSS px and samples each focused one. An application needs the
+same sweep for its own fixed or sticky chrome. A sweep must count a sampled point outside the viewport
+as not visible, or fail on a target with no visible point: if such points are skipped, a
+`scroll-padding-top` that pushes the controls off the bottom edge passes by hiding them entirely.
 
 **Detecting occlusion with `elementFromPoint`.** Two rectangles overlapping on
 paper (a rect-intersection test) prove nothing about what is actually painted on top: z-order, clipping, and paint order all

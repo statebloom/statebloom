@@ -11,8 +11,8 @@
 //     membersId }; }`: the same state shape, plus the controller construction line.
 //   - The template gains two attribute hooks, `data-list` on the `<ul>` and `data-option` on each
 //     `<li>`, for the controller's injected `container`/`items` accessors to find. The controller
-//     then applies `role="listbox"`/`role="option"` and manages `tabindex`/`aria-selected` itself;
-//     nothing in this file sets those attributes by hand.
+//     then applies `role="listbox"`/`role="option"` and manages `tabindex`, `aria-selected` and
+//     `data-highlighted` itself; nothing in this file sets those attributes by hand.
 //   - Filtering, the input binding, and the rendered markup are otherwise byte-identical to stage 1.
 import { defineView, html, RovingTabindexController, signal } from '@statebloom/view';
 import { filterMembers, MEMBERS } from './member-data';

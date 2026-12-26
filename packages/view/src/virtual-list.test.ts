@@ -237,13 +237,11 @@ describe('VirtualList — activation vs roving selection', () => {
     });
     list.apply(reset(0, mkRows(0, 10), 10));
 
-    // Tap the third row (y within row 2's band, offset by the header row); the realistic
-    // pointerdown target is the row host.
-    container
-      .querySelector(`[data-rowindex="2"]`)
-      ?.dispatchEvent(
-        new PointerEvent('pointerdown', { clientY: ROW_H + 2 * ROW_H + 1, bubbles: true })
-      );
+    // Click the third row; the realistic pointer target is the row host.
+    const row = container.querySelector(`[data-rowindex="2"]`);
+    for (const type of ['pointerdown', 'pointerup']) {
+      row?.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+    }
 
     expect(list.selectedRank).toBe(2);
     expect(selects.at(-1)).toEqual([2, { id: 't2', title: 'Task 2' }]);

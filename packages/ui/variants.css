@@ -77,6 +77,16 @@
 /* `ToggleElement` (toggle-group.ts), both its standalone and grouped sync paths. Absence = off. */
 @custom-variant state-on (&:state(on));
 
+/* `ResizableElement` (resizable.ts). Absence of `horizontal` = the default vertical separator
+   (side-by-side panes). */
+@custom-variant state-horizontal (&:state(horizontal));
+@custom-variant state-collapsed (&:state(collapsed));
+
+/* `FormAssociatedElement` (forms/form-associated-element.ts), the base of the form elements. */
+@custom-variant state-loading (&:state(loading));
+@custom-variant state-readonly (&:state(readonly));
+@custom-variant state-dirty (&:state(dirty));
+
 /* `RadioElement` (radio-group.ts). */
 @custom-variant state-checked (&:state(checked));
 
@@ -91,6 +101,6 @@
    `SelectTriggerElement`. Distinct from
    Tailwind's built-in `disabled:` (`&:disabled`), which matches only real form controls: these are
    custom elements with no `disabled` IDL attribute, so the native pseudo-class never applies to them.
-   The ARIA channel for the same state is `aria-disabled`, which is not styled against (ADR-0008;
-   `pnpm run check:aria-invalid-styling` enforces the sibling rule for validity). */
+   The ARIA channel for the same state is `aria-disabled`, which is not styled against (ADR-0008 §9,
+   enforced by `pnpm run check:aria-styling`). */
 @custom-variant state-disabled (&:state(disabled));

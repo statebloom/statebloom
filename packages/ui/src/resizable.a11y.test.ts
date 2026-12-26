@@ -1,7 +1,7 @@
 // Integration coverage: mounts the unmodified `ResizableElement` from `@statebloom/view` with the
 // `resizable.ts` class functions applied through `class`, and checks that the composition leaves the
 // separator's role, `aria-value*`, keyboard and step buttons untouched while the attributes the
-// classes select (`data-orientation`, `aria-orientation`, `data-dragging`) are the ones the element
+// classes select (`:state(horizontal)`, `data-orientation`, `data-dragging`) are the ones the element
 // writes. The module is styling only (see `resizable.ts`'s file header);
 // `packages/view/src/resizable.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -80,9 +80,7 @@ describe('resizable styling: the separator contract matches the plain primitive'
     ]) {
       expect(styled.handle.getAttribute(attr)).toBe(plain.handle.getAttribute(attr));
     }
-    expect(styled.el.getAttribute('data-orientation')).toBe(
-      plain.el.getAttribute('data-orientation')
-    );
+    expect(styled.el.matches(':state(horizontal)')).toBe(plain.el.matches(':state(horizontal)'));
     // Consumer-authored step buttons are wired; none is generated beside them.
     expect(styled.el.querySelectorAll('[data-resizable-generated]')).toHaveLength(0);
     expect(styled.handle.className).not.toBe('');
@@ -91,12 +89,14 @@ describe('resizable styling: the separator contract matches the plain primitive'
 
   it('writes the orientation hooks the classes select, for both orientations', () => {
     const vertical = mount();
-    expect(vertical.el.getAttribute('data-orientation')).toBe('vertical');
+    expect(vertical.el.matches(':state(horizontal)')).toBe(false);
     expect(vertical.handle.getAttribute('aria-orientation')).toBe('vertical');
+    expect(vertical.handle.getAttribute('data-orientation')).toBe('vertical');
     const horizontal = mount({ orientation: 'horizontal' });
-    expect(horizontal.el.getAttribute('data-orientation')).toBe('horizontal');
+    expect(horizontal.el.matches(':state(horizontal)')).toBe(true);
     expect(horizontal.handle.getAttribute('aria-orientation')).toBe('horizontal');
-    expect(horizontal.el.className).toContain('data-[orientation=horizontal]:h-64');
+    expect(horizontal.handle.getAttribute('data-orientation')).toBe('horizontal');
+    expect(horizontal.el.className).toContain('state-horizontal:h-64');
   });
 
   it('the 24px floor holds on the handle and the step buttons, inline and as a class', () => {

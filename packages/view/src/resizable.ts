@@ -33,6 +33,8 @@
 //     is reported in development (SB405).
 //   - A pane that scrolls is a Tab stop while it does (`scroll-stop.ts`): moving the separator can
 //     make any pane scroll, and WebKit gives a scroller no Tab stop of its own.
+//   - Styling hooks beside the ARIA (ADR-0008): `data-orientation` and `data-dragging` on the handle,
+//     `data-disabled` on a step button at its bound.
 //   - No classes: only structural inline style (pane sizing, flex, a ≥24×24 CSS-px handle target);
 //     colour, including forced-colors, belongs to the caller. Percent sizing, no media queries.
 //
@@ -43,6 +45,7 @@
 // Under RTL the pointer math measures from the host's right edge; direction is read per interaction
 // (`resolveTextDirection(this)`), never cached. Rationale: packages/view/DESIGN.md, `resizable.ts`.
 import { AriaDefaults } from './aria-defaults.js';
+import { CustomStates } from './custom-states.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
@@ -125,6 +128,14 @@ export class ResizableElement extends HTMLElementBase {
   // rather than inheriting the `ariaDefaults` accessor. `AriaDefaults` attaches its
   // `ElementInternals` lazily, so constructing it here costs nothing until the first `set()`.
   readonly #ariaDefaults = new AriaDefaults(this);
+  // `:state(collapsed)` and `:state(horizontal)`; shares `#ariaDefaults`'s `ElementInternals`.
+  private readonly customStates = new CustomStates(() => this.#ariaDefaults.internals);
+
+  /** Whether this element has set the custom state `name` (`collapsed` or `horizontal`), styled as
+   * `:state(name)`. There is no public writer. */
+  public hasCustomState(name: string): boolean {
+    return this.customStates.has(name);
+  }
 
   public static get observedAttributes(): readonly string[] {
     return [
@@ -414,7 +425,7 @@ export class ResizableElement extends HTMLElementBase {
   #forgetCollapse(): void {
     if (this.#collapsedFrom === null) return;
     this.#collapsedFrom = null;
-    this.removeAttribute('data-collapsed');
+    this.customStates.set('collapsed', false);
   }
 
   /** APG: `Enter` collapses the primary pane, and restores the previous position when collapsed. */
@@ -430,14 +441,14 @@ export class ResizableElement extends HTMLElementBase {
     const previous = this.#value;
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
-    this.setAttribute('data-collapsed', '');
+    this.customStates.set('collapsed', true);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
 
   #sync(): void {
     const vertical = this.orientation === 'vertical';
-    this.setAttribute('data-orientation', this.orientation);
+    this.customStates.set('horizontal', !vertical);
     setDefaultDisplay(this, 'flex');
     this.style.flexDirection = vertical ? 'row' : 'column';
     this.style.alignItems = 'stretch';
@@ -458,6 +469,7 @@ export class ResizableElement extends HTMLElementBase {
       handle.setAttribute('role', 'separator');
       handle.setAttribute('tabindex', '0');
       handle.setAttribute('aria-orientation', this.orientation);
+      handle.setAttribute('data-orientation', this.orientation);
       handle.setAttribute('aria-valuemin', String(this.min));
       handle.setAttribute('aria-valuemax', String(this.max));
       handle.setAttribute('aria-valuenow', String(this.#value));
@@ -478,12 +490,14 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   /** `aria-disabled`, not `disabled`, so a focused control keeps focus at its bound. An authored
-   * button's own `aria-disabled` is left alone. */
+   * button's own `aria-disabled` is left alone. `data-disabled`, the styling hook, always says whether
+   * the control is at its bound. */
   #syncBound(control: HTMLElement): void {
     const atBound =
       control.dataset.resizableStep === 'decrease'
         ? this.#value <= this.min
         : this.#value >= this.max;
+    control.toggleAttribute('data-disabled', atBound);
     const generated = control.dataset.resizableGenerated !== undefined;
     if (atBound) {
       if (!generated && control.hasAttribute('aria-disabled')) return;

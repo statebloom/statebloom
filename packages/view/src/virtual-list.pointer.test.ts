@@ -1,10 +1,11 @@
-// pointerdown filters by button and bounds the row rank against a real click target, so a
+// The press filters by button and bounds the row rank against a real click target, so a
 // right-click, a click in empty space below the last row, or a click on the container itself (the
 // same target a scrollbar hit lands on) neither collapses the current multi-selection nor activates
-// the last row. Touch and pen presses select and activate only on a pointerup that ends a tap, so a
-// pan that starts on a row never opens it.
+// the last row. A press selects and activates only on pointerup: a mouse released off the row, or a
+// touch or pen pan, never opens it.
 import { html } from 'lit-html';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
 
@@ -48,11 +49,18 @@ const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> 
   result: { rows, start, count },
 });
 
-/** The pooled row host element rendered for a given rank (the realistic pointerdown target). */
+/** The pooled row host element rendered for a given rank (the realistic pointer target). */
 const rowHost = (rank: number): Element => {
   const el = container.querySelector(`[data-rowindex="${rank}"]`);
   if (!el) throw new Error(`no row host rendered for rank ${rank}`);
   return el;
+};
+
+/** A whole primary-button press released where it started. */
+const pressAndRelease = (target: Element, init: PointerEventInit = {}): void => {
+  for (const type of ['pointerdown', 'pointerup']) {
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, ...init }));
+  }
 };
 
 afterEach(() => {
@@ -62,7 +70,7 @@ afterEach(() => {
   for (const el of document.querySelectorAll('[aria-live="polite"]')) el.remove();
 });
 
-describe('VirtualList — pointerdown ignores non-primary and off-row clicks', () => {
+describe('VirtualList — a press ignores non-primary and off-row clicks', () => {
   it('a right-click (button !== 0) does not move the cursor, collapse selection, or activate', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });
@@ -71,9 +79,7 @@ describe('VirtualList — pointerdown ignores non-primary and off-row clicks', (
     list.toggleSelection(2);
     expect(list.selectedRanks).toEqual([1, 2]);
 
-    rowHost(4).dispatchEvent(
-      new PointerEvent('pointerdown', { clientY: 4 * ROW_H + 1, bubbles: true, button: 2 })
-    );
+    pressAndRelease(rowHost(4), { clientY: 4 * ROW_H + 1, bubbles: true, button: 2 });
 
     expect(list.selectedRank).not.toBe(4);
     expect(list.selectedRanks).toEqual([1, 2]); // selection survives the right-click
@@ -88,7 +94,7 @@ describe('VirtualList — pointerdown ignores non-primary and off-row clicks', (
     list.toggleSelection(0);
 
     // Click well below the last row's band (row 2 ends at y=60).
-    container.dispatchEvent(new PointerEvent('pointerdown', { clientY: 150, bubbles: true }));
+    pressAndRelease(container, { clientY: 150, bubbles: true });
 
     expect(activates).toHaveLength(0);
     expect(list.selectedRanks).toEqual([0]); // selection untouched by the empty-space click
@@ -102,9 +108,7 @@ describe('VirtualList — pointerdown ignores non-primary and off-row clicks', (
 
     // Native, overlay-less scrollbars deliver pointerdown with target === the scrollable element
     // itself, at whatever y the thumb/track click lands on — even a y matching a valid row.
-    container.dispatchEvent(
-      new PointerEvent('pointerdown', { clientY: 2 * ROW_H + 1, bubbles: true })
-    );
+    pressAndRelease(container, { clientY: 2 * ROW_H + 1, bubbles: true });
 
     expect(activates).toHaveLength(0);
     expect(list.selectedRanks).toEqual([3]);
@@ -135,7 +139,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
     return e;
   };
 
-  it('a pointerdown on the open inline editor neither activates the row nor closes the editor', () => {
+  it('a press on the open inline editor neither activates the row nor closes the editor', () => {
     const activates: number[] = [];
     const list = mount({ columns: editableColumns, onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
@@ -143,7 +147,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
     const editor = container.querySelector('select.cell-editor');
     if (!editor) throw new Error('no inline editor rendered');
 
-    editor.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    pressAndRelease(editor, { bubbles: true, button: 0 });
 
     expect(activates).toEqual([]); //
     expect(list.editing).not.toBeNull(); //
@@ -174,13 +178,13 @@ describe('VirtualList — events from controls inside a row stay with the contro
     expect(list.selectedRank).toBe(1); // no roving
   });
 
-  it('a pointerdown on a cell <input> does not select or activate the row', () => {
+  it('a press on a cell <input> does not select or activate the row', () => {
     const activates: number[] = [];
     const list = mount({ columns: inputColumns, onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
     const input = container.querySelectorAll('input.rename')[2];
     if (!input) throw new Error('no cell input rendered');
-    input.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    pressAndRelease(input, { bubbles: true, button: 0 });
     expect(activates).toEqual([]);
     expect(list.selectedRank).toBe(0);
   });
@@ -190,7 +194,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
     const list = mount({ columns: editableColumns, onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 4), 4));
     const cell = rowHost(2).querySelector('[role="gridcell"]') ?? rowHost(2);
-    cell.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    pressAndRelease(cell, { bubbles: true, button: 0 });
     expect(list.selectedRank).toBe(2); //
     expect(activates).toEqual([2]); //
 
@@ -201,7 +205,7 @@ describe('VirtualList — events from controls inside a row stay with the contro
   });
 });
 
-describe('VirtualList — touch and pen activate on pointerup, never on a pan', () => {
+describe('VirtualList — a press activates on pointerup, never on a drag-off or pan', () => {
   /** Dispatches a primary touch (or pen) pointer event; `pointerId` 1 unless `init` overrides it. */
   const press = (type: string, target: EventTarget, init: PointerEventInit = {}): void => {
     target.dispatchEvent(
@@ -280,28 +284,101 @@ describe('VirtualList — touch and pen activate on pointerup, never on a pan', 
     expect(list.selectedRank).toBe(0);
   });
 
-  it('a mouse pointerdown still activates immediately', () => {
+  const mouse = { pointerType: 'mouse', buttons: 1 };
+  /** Coordinates just inside `el`, which is where a real mouse event on it would be. */
+  const over = (el: Element): PointerEventInit => {
+    const box = el.getBoundingClientRect();
+    return { clientX: box.x + 5, clientY: box.y + 5 };
+  };
+  const mouseAt = (type: string, el: Element, init: PointerEventInit = {}): void =>
+    press(type, el, { ...mouse, ...over(el), ...init });
+
+  it.each(['mouse', ''])(
+    'a press with pointerType "%s" activates once, on release over its row',
+    (pointerType) => {
+      const activates: number[] = [];
+      const list = mount({ onActivate: (rank) => activates.push(rank) });
+      list.apply(reset(0, mkRows(0, 6), 6));
+
+      mouseAt('pointerdown', rowHost(3), { pointerType });
+      expect(activates).toEqual([]);
+      expect(list.selectedRank).toBe(0);
+      // Farther than the touch slop, but still on the row.
+      mouseAt('pointerup', rowHost(3).children[1]!, { pointerType });
+      mouseAt('pointerup', rowHost(3), { pointerType });
+
+      expect(activates).toEqual([3]);
+      expect(list.selectedRank).toBe(3);
+    }
+  );
+
+  it('a mouse press released off its row does nothing', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
+    const header = container.querySelector('[role="row"]')!;
 
-    press('pointerdown', rowHost(3), { pointerType: 'mouse' });
+    for (const target of [rowHost(2), header]) {
+      mouseAt('pointerdown', rowHost(3));
+      mouseAt('pointerup', target);
+      mouseAt('pointerup', rowHost(3)); // the press is over: this up does nothing
+    }
+    // Gecko's release of a text-selection drag: targeted at the pressed row, released elsewhere.
+    mouseAt('pointerdown', rowHost(3));
+    mouseAt('pointerup', rowHost(3), over(rowHost(2)));
 
-    expect(activates).toEqual([3]);
-    expect(list.selectedRank).toBe(3);
-    press('pointerup', rowHost(3), { pointerType: 'mouse' });
-    expect(activates).toEqual([3]); // the up does not activate a second time
+    expect(activates).toEqual([]);
+    expect(list.selectedRank).toBe(0);
   });
 
-  it('a pointerdown with no pointerType (a default synthetic event) activates immediately', () => {
+  it('a mouse press whose release was never delivered is dropped', () => {
     const activates: number[] = [];
     const list = mount({ onActivate: (rank) => activates.push(rank) });
     list.apply(reset(0, mkRows(0, 6), 6));
 
-    rowHost(3).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    mouseAt('pointerdown', rowHost(3));
+    mouseAt('pointermove', rowHost(3), { buttons: 0 });
+    mouseAt('pointerup', rowHost(3));
+
+    expect(activates).toEqual([]);
+  });
+
+  it('a mouse press does not open a different row that moved under the pointer', () => {
+    const activates: number[] = [];
+    const list = mount({ rowId: (r) => r.id, onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+
+    mouseAt('pointerdown', rowHost(3));
+    list.apply(reset(0, mkRows(10, 6), 6));
+    mouseAt('pointerup', rowHost(3));
+
+    expect(activates).toEqual([]);
+  });
+
+  it('a mouse release is recognized inside a closed shadow root', () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    const outer = document.createElement('div');
+    document.body.append(outer);
+    outer.attachShadow({ mode: 'closed' }).append(container);
+    list.apply(reset(0, mkRows(0, 6), 6));
+
+    mouseAt('pointerdown', rowHost(3), { composed: true });
+    mouseAt('pointerup', rowHost(3), { composed: true });
+    outer.remove();
 
     expect(activates).toEqual([3]);
-    expect(list.selectedRank).toBe(3);
+  });
+
+  it('a real drag from one row to another opens neither', async () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+
+    await userEvent.dragAndDrop(rowHost(1), rowHost(3));
+    expect(activates).toEqual([]);
+    await userEvent.click(rowHost(3));
+    expect(activates).toEqual([3]);
   });
 
   it('a pen contact behaves like touch: activates on pointerup, not after pointercancel', () => {

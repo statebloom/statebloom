@@ -428,7 +428,7 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-accordion-panel`   | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
 | `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                 | none                                                                                                                                                    |
 | `sb-combobox`          | none                                                    | none                                                                                                        | `data-combobox-listbox` `data-combobox-input` `data-highlighted` `data-index` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | none                                                                                                                                                    |
-| `sb-command`           | none                                                    | none                                                                                                        | `data-index` `data-command-more`                                                                                                                                       | `--border` `--surface-muted` `--border-control` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
+| `sb-command`           | none                                                    | none                                                                                                        | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                    | `--border` `--surface-muted` `--border-control` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
 | `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                              | none                                                                                                                                                    |
 | `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                               | none                                                                                                                                                    |
 | `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                            | none                                                                                                                                                    |
@@ -436,7 +436,7 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-popover`           | none                                                    | none                                                                                                        | `data-popover-trigger` `data-popover-content` `data-state`                                                                                                             | none                                                                                                                                                    |
 | `sb-radio`             | `:state(checked)` `:state(disabled)`                    | none                                                                                                        | `data-radio`                                                                                                                                                           | none                                                                                                                                                    |
 | `sb-radio-group`       | none                                                    | `change`                                                                                                    | `data-radio`                                                                                                                                                           | none                                                                                                                                                    |
-| `sb-resizable`         | none                                                    | `change`                                                                                                    | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-collapsed` `data-orientation` `data-dragging`                                                | none                                                                                                                                                    |
+| `sb-resizable`         | `:state(collapsed)` `:state(horizontal)`                | `change`                                                                                                    | `data-resizable-pane` `data-resizable-handle` `data-resizable-step` `data-orientation` `data-disabled` `data-dragging`                                                 | none                                                                                                                                                    |
 | `sb-select`            | none                                                    | `change`                                                                                                    | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
 | `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
 | `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                      | none                                                                                                                                                    |
@@ -449,6 +449,11 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-virtual-list`      | none                                                    | `row-activate` `edit-commit` `cursor-change` `window-change` `selection-change` `row-preview`               | none                                                                                                                                                                   | none                                                                                                                                                    |
 
 <!-- /generated:view-element-hooks -->
+
+`sb-menu`, `sb-menubar` and `sb-context-menu` share the code that opens their popups, so the table
+leaves out what it writes: `data-state="open"` or `"closed"` on every popup, on the
+`[data-menu-trigger]`, on a menubar item that owns a menu and on an item that owns a submenu, which
+also has `data-submenu`. Style these and not the `aria-expanded` and `aria-haspopup` beside them.
 
 `sb-resizable` also marks the step buttons it generates with `data-resizable-generated`, so it labels
 those and leaves an authored button's own label alone. It is the element's to write: do not set it on
@@ -1008,11 +1013,12 @@ the window moves. `selectedRanks` then returns every rank of the result, built o
 
 ## Grid row activation by pointer type
 
-A mouse press, or a pointer event with no `pointerType`, selects a `createVirtualList` or
-`createTable` row and fires `onActivate` (and `onSelect`) on `pointerdown`. A touch or pen tap does
-so on `pointerup` instead, and only when the contact moved at most 10 CSS px, the list did not
-scroll and no `pointercancel` arrived, so scrolling the list by touch never opens the row the
-finger started on. A non-primary touch is not a tap and cancels a pending one.
+A press selects a `createVirtualList` or `createTable` row and fires `onActivate` (and `onSelect`)
+on `pointerup`, never on `pointerdown`. A mouse press, or a pointer event with no `pointerType`,
+must be released over the row it went down on (the same `rowId`, when you give one): releasing
+anywhere else does nothing. A touch or pen tap counts only when the contact moved at most 10 CSS px,
+the list did not scroll and no `pointercancel` arrived, so scrolling the list by touch never opens
+the row the finger started on. A non-primary touch is not a tap and cancels a pending one.
 
 A press or tap on a control in a cell runs only that control: it does not select or activate the row.
 A control here is a link, button, field, `<label>`, `<summary>`, media element with `controls`,
@@ -1185,6 +1191,10 @@ A disabled option can be highlighted by these keys, and by type-ahead while the 
 cannot be selected: Enter and Space leave the list open, and Tab and Alt + Arrow Up close it.
 Type-ahead on a closed single select, which selects, matches enabled options only.
 
+The command palette's highlighted result button carries `data-highlighted`, and a disabled one
+`data-disabled`. A `RovingTabindexController` marks its active item with `data-highlighted`, for
+every role. Style either with `[data-highlighted]`; the attributes are absent otherwise.
+
 Alt, Ctrl and Cmd chords not listed here (Alt or Cmd + Arrow Left goes back in the browser's history)
 are left to the browser and the system. The same holds for the arrow-key widgets: the accordion,
 radio group, toggle group, resizable, menus, menubar and `RovingTabindexController`.
@@ -1321,20 +1331,12 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   toast, then back to that element (the `main` landmark when it is gone). While a modal dialog is
   open the stack sits inside it, and focus stays in the dialog. Nothing on screen shows the F6 key, so
   list it where your application explains its keyboard shortcuts.
-- **Focus not obscured (WCAG 2.4.11).** The stack is fixed to the top of the window and can cover the
-  control that has focus. Reserve its height on the page's scroll container while a toast is up, so
-  a control that Tab brings into view stops below it. The package does not do this for you, because
-  the scroll container is your layout's choice:
-
-  ```css
-  :root:has([role='region'] > [data-toast-type]) {
-    scroll-padding-top: 7rem; /* one toast of up to three lines */
-  }
-  ```
-
-  With a sticky header, use `max(<header height>, 7rem)`. The padding acts only when the page scrolls
-  a control into view: check in your application that a small control at the top of the page is not
-  covered completely.
+- **Focus not obscured (WCAG 2.4.11).** The stack is fixed to the top of the window. When it would
+  hide more than half of the control that shows keyboard focus (`:focus-visible`), it moves to the
+  bottom of the window, and stays there until the last toast is gone or it would hide the focused
+  control there. In a window so short that it would hide the control at both edges, the stack is also
+  limited to half the window's height and scrolls. Your page needs no scroll padding for toasts. A bar
+  of your own fixed to the bottom of the window can be under the stack while it is there.
 
 ## If `sb-*` collides with something else on the page
 

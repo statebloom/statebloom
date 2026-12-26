@@ -32,6 +32,12 @@
 //     `<body>`. Hosted in a modal dialog, focus never leaves the dialog: an element outside it is not
 //     a target, and the dialog itself is the fallback.
 //
+// Focus not obscured (WCAG 2.4.11). When the stack hides more than half of the control that shows
+// keyboard focus, it moves to the bottom of the viewport (or back to the top). When it would hide more
+// than half of it at both edges, it is also capped at half the viewport and scrolls: the two bands then
+// do not overlap, so at one of them at least half of the control shows. It stays at the edge it moved
+// to until the last toast is gone. The page's scroll container is never touched.
+//
 // Modal dialogs. While a modal `<dialog>` opened by `OverlayElement` is open, everything outside it
 // is inert and (Chromium, VoiceOver) outside the accessibility tree, so the toaster moves into the
 // topmost open modal dialog (`open-modals.ts`) and back to its original position once none is open:
@@ -75,6 +81,10 @@ const AUTO_DISMISS_MS = 5000;
  * it is not cut off the instant the finger leaves the screen. */
 const TOUCH_GRACE_MS = 3000;
 
+/** The length that the ranges `a1`–`a2` and `b1`–`b2` share. */
+const overlap = (a1: number, a2: number, b1: number, b2: number): number =>
+  Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
+
 /** Whether a toast has no auto-dismiss timer whatever the toaster's `duration` is: a `persistent`
  * one, or, without an explicit `duration`, an `error` toast or one with an action (a user needs time
  * to read and reach those). */
@@ -117,10 +127,9 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  *
  * At most one toast is rendered: `this.toasts[0]` is the visible one, everything behind it is
  * a FIFO queue waiting its turn, except that a front that never expires lets one queued toast show
- * alongside it (see `visibleToasts`). This cap bounds how much of the page the stack covers. The package reserves no scroll padding for it: an application that does
- * sizes the reserve for one toast (112px in the example in `design_system_authoring.md` §5e). A
- * three-toast stack measures 230px, and no reserve that large fits without pushing scroll targets off
- * the viewport's bottom edge. A toast's timer/announcement starts only once it becomes visible
+ * alongside it (see `visibleToasts`). This cap bounds how much of the page the stack covers. The stack
+ * is at the top of the viewport and moves to the bottom when it would hide the control that has
+ * keyboard focus (see the file header). A toast's timer/announcement starts only once it becomes visible
  * (`activate`, via `syncVisible` from `add`, `dismiss` and reconnect), never while merely queued, so
  * a duration doesn't run out before a toast is ever shown.
  *
@@ -168,8 +177,16 @@ export class ToasterElement extends HTMLElementBase {
   private origin: HTMLElement | null = null;
   /** Set while this element moves focus itself, so `handleFocusIn` keeps {@link origin}. */
   private movingFocus = false;
-  /** Whether the document-level F6 listener is attached (it is while a toast is visible). */
-  private listeningForShortcut = false;
+  /** Whether the document-level F6 and focus listeners are attached (while a toast is visible). */
+  private listening = false;
+  /** Whether the stack is at the bottom of the viewport, off a focused control near the top. */
+  private atBottom = false;
+  /** Whether the stack is capped at half the viewport, because uncapped it hides the focused control
+   * at both edges. */
+  private capped = false;
+  /** Reports the focused control getting under the stack with no focus change (a scroll, a dialog
+   * sliding in). */
+  private focusObserver: IntersectionObserver | null = null;
 
   public connectedCallback(): void {
     if (this.relocating) return;
@@ -240,7 +257,7 @@ export class ToasterElement extends HTMLElementBase {
     this.touchGrace.clear();
     this.touched.clear();
     this.origin = null;
-    this.setShortcut(false);
+    this.setListening(false);
     // `host` is `null` on every path here, so this drops a top-layer promotion: a stack reconnected
     // with no modal open would otherwise stay hidden as an unopened popover.
     this.syncTopLayer();
@@ -292,7 +309,7 @@ export class ToasterElement extends HTMLElementBase {
    * Without the Popover API the stack stays a fixed element inside the dialog (ADR-0011 ledger row
    * `popover`, which deletes this check). */
   private syncTopLayer(): void {
-    const stack = this.querySelector<HTMLElement>('[role="region"]');
+    const stack = this.stack();
     if (stack === null || typeof stack.showPopover !== 'function') return;
     if (this.host !== null) {
       stack.setAttribute('popover', 'manual');
@@ -471,11 +488,104 @@ export class ToasterElement extends HTMLElementBase {
     this.restoreFocus();
   };
 
-  private setShortcut(on: boolean): void {
-    if (on === this.listeningForShortcut) return;
-    this.listeningForShortcut = on;
-    if (on) document.addEventListener('keydown', this.handleShortcut);
-    else document.removeEventListener('keydown', this.handleShortcut);
+  private setListening(on: boolean): void {
+    if (on === this.listening) return;
+    this.listening = on;
+    if (on) {
+      document.addEventListener('keydown', this.handleShortcut);
+      document.addEventListener('focusin', this.keepFocusVisible, true);
+      window.addEventListener('resize', this.keepFocusVisible);
+    } else {
+      document.removeEventListener('keydown', this.handleShortcut);
+      document.removeEventListener('focusin', this.keepFocusVisible, true);
+      window.removeEventListener('resize', this.keepFocusVisible);
+      this.focusObserver?.disconnect();
+      // The next toast starts at the top again.
+      this.atBottom = false;
+      this.capped = false;
+    }
+  }
+
+  /** Moves the stack off the control that shows keyboard focus, and watches for it to get under the
+   * stack again. */
+  private readonly keepFocusVisible = (): void => {
+    this.placeStack();
+    this.focusObserver?.disconnect();
+    const control = this.focusedControl();
+    if (control === null) return;
+    const { bottom, left, right, top } = this.stack()!.getBoundingClientRect();
+    // Styles of the page hold the stack in place: observing would report the same overlap for ever.
+    if (this.hiddenShare(control, top, bottom) > 0.5) return;
+    const { clientHeight, clientWidth } = document.documentElement;
+    this.focusObserver = new IntersectionObserver(
+      (entries) => {
+        if (entries.at(-1)!.intersectionRatio >= 0.5 && this.placeStack()) this.keepFocusVisible();
+      },
+      {
+        // The root is the viewport cut down to the stack's box.
+        root: document,
+        rootMargin: `${-top}px ${right - clientWidth}px ${bottom - clientHeight}px ${-left}px`,
+        threshold: 0.5,
+      }
+    );
+    this.focusObserver.observe(control);
+  };
+
+  /** Chooses the stack's edge and cap for the focused control; returns whether either changed. */
+  private placeStack(): boolean {
+    const control = this.focusedControl();
+    let { atBottom } = this;
+    let capped = false;
+    if (control !== null) {
+      const stack = this.stack()!;
+      const viewport = document.documentElement.clientHeight;
+      const box = stack.getBoundingClientRect();
+      const inset = atBottom ? viewport - box.bottom : box.top;
+      const hidden = (bottom: boolean, height: number): number => {
+        const top = bottom ? viewport - inset - height : inset;
+        return this.hiddenShare(control, top, top + height);
+      };
+      // The height without the cap, also while it is capped.
+      const height = stack.scrollHeight;
+      if (hidden(atBottom, height) > 0.5) {
+        atBottom = !atBottom;
+        if (hidden(atBottom, height) > 0.5) {
+          capped = true;
+          const half = viewport / 2 - inset;
+          atBottom = hidden(true, half) < hidden(false, half);
+        }
+      }
+    }
+    if (atBottom === this.atBottom && capped === this.capped) return false;
+    this.atBottom = atBottom;
+    this.capped = capped;
+    render(this.template(), this);
+    return true;
+  }
+
+  private stack(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[role="region"]');
+  }
+
+  /** The element outside the stack that shows keyboard focus; `null` for one without a box. */
+  private focusedControl(): Element | null {
+    const active = document.activeElement;
+    if (active === null || this.contains(active) || !active.matches(':focus-visible')) return null;
+    const { height, width } = active.getBoundingClientRect();
+    return height * width > 0 ? active : null;
+  }
+
+  /** How much of the part of `control` inside the viewport a stack from `top` to `bottom` hides (0 to
+   * 1); `NaN`, which is not more than any share, when no part of it is inside. */
+  private hiddenShare(control: Element, top: number, bottom: number): number {
+    const box = control.getBoundingClientRect();
+    const stack = this.stack()!.getBoundingClientRect();
+    const { clientHeight, clientWidth } = document.documentElement;
+    return (
+      (overlap(box.left, box.right, stack.left, stack.right) *
+        overlap(box.top, box.bottom, top, bottom)) /
+      (overlap(box.left, box.right, 0, clientWidth) * overlap(box.top, box.bottom, 0, clientHeight))
+    );
   }
 
   /** Starts (or restarts) a toast's auto-dismiss timer, for `duration` ms or else its configured
@@ -600,7 +710,8 @@ export class ToasterElement extends HTMLElementBase {
 
   private readonly requestRender = (): void => {
     render(this.template(), this);
-    this.setShortcut(this.isConnected && this.visibleToasts().length > 0);
+    this.setListening(this.isConnected && this.visibleToasts().length > 0);
+    if (this.listening) this.keepFocusVisible();
   };
 
   private template() {
@@ -622,12 +733,16 @@ export class ToasterElement extends HTMLElementBase {
     // anchored), LTR 320px → `left:16 right:304`, RTL 1280px → `left:16 right:400`, RTL 320px →
     // `left:16 right:304`; every box is fully inside the viewport. No check in this repository
     // asserts these boxes: `pnpm check:gallery` opens the gallery's toasts left to right at 1280px
-    // only, for axe and target size. See design_system_authoring.md's "Focus not obscured" section for the
-    // occlusion analysis behind choosing a layout change over a guard-only fix, and §5j for the RTL
-    // posture.
+    // only, for axe and target size. See design_system_authoring.md's "Focus not obscured" section for
+    // why the stack moves, and §5j for the RTL posture.
+    //
+    // The classes that move and cap the stack are `!important` to win over the inline
+    // `TOP_LAYER_RESET` of a hosted stack.
     return html`
       <div
-        class="pointer-events-none fixed end-4 top-4 z-toast flex print:hidden w-[calc(100%-2rem)] max-w-sm flex-col gap-2"
+        class="pointer-events-none fixed end-4 top-4 z-toast flex print:hidden w-[calc(100%-2rem)] max-w-sm flex-col gap-2 ${
+          this.atBottom ? 'top-auto! bottom-4!' : ''
+        } ${this.capped ? 'max-h-[calc(50%-1rem)] overflow-y-auto!' : ''}"
         role="region"
         aria-keyshortcuts="F6"
         aria-label=${resolveDefaultOverlayMessages().notifications}
@@ -658,7 +773,7 @@ export class ToasterElement extends HTMLElementBase {
         } px-4 py-3 text-sm shadow-toast"
         data-testid="toast"
         data-toast-id=${toast.id}
-        data-toast-persistent=${toast.persistent ? 'true' : nothing}
+        ?data-toast-persistent=${toast.persistent}
         data-toast-type=${toast.type}
         role="status"
         aria-live="off"

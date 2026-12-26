@@ -71,7 +71,7 @@ export * from './segmented-control.js';
 // any change to that primitive; see `accordion.ts`'s file header.
 export * from './accordion.js';
 // `resizableClass()` and its part functions: pure class-string functions for `@statebloom/view`'s
-// headless `resizable.js` split pane, keyed off the attributes it writes (`data-orientation`,
+// headless `resizable.js` split pane, keyed off what it writes (`:state(horizontal)`,
 // `aria-orientation`, `data-dragging`); see `resizable.ts`'s file header.
 export * from './resizable.js';
 // `selectClass()` and its part functions: pure class-string functions for `@statebloom/view`'s

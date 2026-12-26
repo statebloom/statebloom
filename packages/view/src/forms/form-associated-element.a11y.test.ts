@@ -1,5 +1,5 @@
 // a11y/behavior coverage for the FormAssociatedElement base, through a self-contained probe subclass:
-// every invalid field marked simultaneously, the alert, and the data-loading / data-readonly
+// every invalid field marked simultaneously, the alert, and the :state(loading) / :state(readonly)
 // bare-presence attributes. Uses plain DOM and native events because `@testing-library/dom` is not a
 // dependency of this package. Concrete domain subclasses (and their i18n-routed message text) belong
 // to the consuming application's tests.
@@ -261,8 +261,8 @@ describe('FormAssociatedElement — fieldErrorEntries() + formErrorSummary() wir
   });
 });
 
-describe('FormAssociatedElement — data-loading/data-readonly state', () => {
-  it('sets data-loading (bare presence) while the submit is in flight, and clears it after', async () => {
+describe('FormAssociatedElement — :state(loading)/:state(readonly)', () => {
+  it('sets :state(loading) while the submit is in flight, and clears it after', async () => {
     let resolveSave: () => void = () => {};
     const onSave = vi.fn(
       () =>
@@ -274,26 +274,25 @@ describe('FormAssociatedElement — data-loading/data-readonly state', () => {
 
     typeInto(element.querySelector('input[name="a"]')!, 'x');
     typeInto(element.querySelector('input[name="b"]')!, 'y');
-    expect(element.hasAttribute('data-loading')).toBe(false);
+    expect(element.matches(':state(loading)')).toBe(false);
     submit(element.querySelector('form')!);
 
     await flush();
-    expect(element.hasAttribute('data-loading')).toBe(true);
+    expect(element.matches(':state(loading)')).toBe(true);
 
     resolveSave();
     await flush();
-    expect(element.hasAttribute('data-loading')).toBe(false);
+    expect(element.matches(':state(loading)')).toBe(false);
   });
 
-  it('sets data-readonly (bare presence) when readOnly is set, and clears it when unset', () => {
+  it('sets :state(readonly) when readOnly is set, and clears it when unset', () => {
     const element = mountTwoField({ onSave: vi.fn() });
 
-    expect(element.hasAttribute('data-readonly')).toBe(false);
+    expect(element.matches(':state(readonly)')).toBe(false);
     element.readOnly = true;
-    expect(element.hasAttribute('data-readonly')).toBe(true);
-    expect(element.getAttribute('data-readonly')).toBe('');
+    expect(element.matches(':state(readonly)')).toBe(true);
     element.readOnly = false;
-    expect(element.hasAttribute('data-readonly')).toBe(false);
+    expect(element.matches(':state(readonly)')).toBe(false);
   });
 });
 

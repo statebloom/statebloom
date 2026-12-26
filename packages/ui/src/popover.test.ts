@@ -18,12 +18,11 @@ describe('popoverTriggerClass', () => {
     expect(cls).toContain('focus-visible:ring-focus');
   });
 
-  it('marks open with the aria-expanded the element writes, plus a Highlight outline under forced colors', () => {
+  it('marks open with the data-state the element writes, plus a Highlight outline under forced colors', () => {
     const cls = popoverTriggerClass();
-    expect(cls).toContain('aria-expanded:bg-surface-muted');
-    expect(cls).toContain('forced-colors:aria-expanded:outline-solid');
-    expect(cls).toContain('forced-colors:aria-expanded:[outline-color:Highlight]');
-    expect(cls).not.toContain('data-[state');
+    expect(cls).toContain('data-[state=open]:bg-surface-muted');
+    expect(cls).toContain('forced-colors:data-[state=open]:outline-solid');
+    expect(cls).toContain('forced-colors:data-[state=open]:[outline-color:Highlight]');
   });
 
   it('keeps font-medium beside the inherited font family', () => {

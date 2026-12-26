@@ -851,7 +851,7 @@ export class OverlayElement extends HTMLElementBase {
           </div>
           <button
             aria-label=${resolveDefaultOverlayMessages().closeDialog}
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[color:var(--text-muted)] hover:bg-[color:var(--surface-muted)] hover:text-[color:var(--app-fg)]"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent text-[color:var(--text-muted)] hover:bg-[color:var(--surface-muted)] hover:text-[color:var(--app-fg)]"
             data-overlay-close
             type="button"
             @click=${this.handleClose}

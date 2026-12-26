@@ -228,11 +228,13 @@ describe('PopoverElement a11y', () => {
 
     it('follows the popover toggle event, from any triggering mechanism', async () => {
       const { content, trigger } = mount();
+      expect(trigger.getAttribute('data-state')).toBe('closed');
       let done = toggled(content);
       content.showPopover();
       await done;
       expect(content.hidden).toBe(false);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(trigger.getAttribute('data-state')).toBe('open');
       expect(content.getAttribute('data-state')).toBe('open');
 
       done = toggled(content);
@@ -240,6 +242,7 @@ describe('PopoverElement a11y', () => {
       await done;
       expect(content.hidden).toBe(true);
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('data-state')).toBe('closed');
       expect(content.getAttribute('data-state')).toBe('closed');
     });
 

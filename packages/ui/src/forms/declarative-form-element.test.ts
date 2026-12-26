@@ -1,6 +1,6 @@
 // The submit button shows the optional `submittingLabel` while a commit is in flight and falls back
 // to `submitLabel` when it is not set. The tests follow `form-associated-element.a11y.test.ts`'s
-// `data-loading` in-flight-submit test (same mount/flush/manual-resolve idiom) and drive
+// `:state(loading)` in-flight-submit test (same mount/flush/manual-resolve idiom) and drive
 // `DeclarativeFormElement` directly, since the config alone is enough to exercise the button label.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -696,7 +696,7 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
     const { config, element } = mountTaskForm();
     element.configuration = { ...config, initialValues: recordB } as DeclarativeFormConfiguration;
     expect(element.isDirty).toBe(false);
-    expect(element.hasAttribute('data-dirty')).toBe(false);
+    expect(element.matches(':state(dirty)')).toBe(false);
 
     type(titleInput(element), 'Task A title');
     expect(element.isDirty).toBe(true);
