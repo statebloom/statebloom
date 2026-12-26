@@ -3,7 +3,7 @@
 // hand-nesting, plus the pure `toServerResult` table and `bootCoordinator`.
 
 import { describe, expect, it, vi } from 'vitest';
-import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
+import { asEntityId, asIntentId, asWorkspaceId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
@@ -726,6 +726,172 @@ describe('bootCoordinator reclaims the log', () => {
     ]);
     await engine.close();
   });
+});
+
+describe('replacing an unsent write', () => {
+  const FIRST = asIntentId('11111111-1111-4111-8111-111111111111');
+  const SECOND = asIntentId('22222222-1111-4111-8111-111111111111');
+  const REPLACEMENT = asIntentId('33333333-1111-4111-8111-111111111111');
+  const write = (id: IntentId, change: Partial<Task>, ts: number) => ({
+    id,
+    entityId: asEntityId(TASK),
+    change,
+    expectedRevision: 3,
+    auditLabel: 'task.title.update',
+    ts,
+  });
+  const boot = (engine: PgliteEngine, submit: IntentSubmitPort<Task>['submit']) =>
+    bootCoordinator<Task>({ userId: 'user-1', engine, submit: { submit }, workspaceId: WS });
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  async function stored(engine: PgliteEngine) {
+    const res = await engine.query<Record<string, unknown>>(
+      'SELECT id, change, expected_revision, status, ts::int AS ts FROM intents ORDER BY ts'
+    );
+    return res.rows;
+  }
+
+  it('that fails keeps the stored writes, though nothing can be written after the failure', async () => {
+    const engine = await intentsEngine();
+    let dead = false;
+    // A worker that dies as the replacement is refused: every later statement of it fails.
+    const dying: PgliteEngine = {
+      ...engine,
+      async query<Row>(sql: string, params?: ReadonlyArray<unknown>) {
+        if (dead) throw new Error('worker died');
+        try {
+          return await engine.query<Row>(sql, params);
+        } catch (error) {
+          dead = true;
+          throw error;
+        }
+      },
+    };
+    const session1 = await boot(dying, offline);
+    await session1.emit(write(FIRST, { title: 'saved' }, 1));
+    await session1.emit(write(SECOND, { status: 'saved' }, 2));
+    const before = await stored(engine);
+    await engine.exec(
+      `ALTER TABLE intents ADD CONSTRAINT refuse_replacement CHECK (id <> '${REPLACEMENT}');`
+    );
+
+    await expect(
+      session1.emit(write(REPLACEMENT, { status: 'new', title: 'new' }, 3))
+    ).rejects.toThrow('refuse_replacement');
+    expect(dead).toBe(true);
+    expect(await stored(engine)).toEqual(before);
+
+    const sent: Array<Partial<Task>> = [];
+    const session2 = await boot(engine, async (intent) => {
+      sent.push(intent.change);
+      return { type: 'ack', serverRevision: intent.expectedRevision + 1, rebaseSiblings: true };
+    });
+    await session2.flush();
+    expect(sent).toEqual([{ title: 'saved' }, { status: 'saved' }]);
+    await engine.close();
+  });
+
+  it('that succeeds leaves only the replacement to a fresh boot', async () => {
+    const engine = await intentsEngine();
+    const session1 = await boot(engine, offline);
+    await session1.emit(write(FIRST, { title: 'saved' }, 1));
+    await session1.emit(write(SECOND, { status: 'saved' }, 2));
+    await session1.emit(write(REPLACEMENT, { status: 'new', title: 'new' }, 3));
+    expect((await stored(engine)).map((row) => row['status'])).toEqual([
+      'superseded',
+      'superseded',
+      'queued',
+    ]);
+
+    const session2 = await boot(engine, offline);
+    expect(session2.snapshot().intents.map((it) => it.id)).toEqual([REPLACEMENT]);
+    await engine.close();
+  });
+});
+
+describe('a stale edit beside an own acked write', () => {
+  const OWN = asIntentId('11111111-2222-4111-8111-111111111111');
+  const STALE = asIntentId('22222222-2222-4111-8111-111111111111');
+
+  it.each([
+    { emitted: 'before the ack', reboot: false },
+    { emitted: 'before the ack', reboot: true },
+    { emitted: 'after the ack', reboot: false },
+    { emitted: 'after the ack', reboot: true },
+  ])(
+    'emitted $emitted (reboot before its flush: $reboot) conflicts with the foreign write it never saw',
+    async ({ emitted, reboot }) => {
+      const engine = await intentsEngine();
+      // Another writer changed the title at revision 2, after the user opened a draft at revision 1.
+      const server = { revision: 2, value: { status: 'open', title: 'foreign' } as Task };
+      const answer = Promise.withResolvers<void>();
+      const received = Promise.withResolvers<void>();
+      const submit: IntentSubmitPort<Task>['submit'] = async (intent) => {
+        if (intent.id === OWN) {
+          received.resolve();
+          await answer.promise;
+        }
+        if (intent.expectedRevision !== server.revision) {
+          return {
+            type: 'conflict',
+            currentRevision: server.revision,
+            currentValue: server.value,
+          };
+        }
+        server.revision += 1;
+        server.value = { ...server.value, ...intent.change };
+        return { type: 'ack', serverRevision: server.revision, rebaseSiblings: true };
+      };
+      const boot = () =>
+        bootCoordinator<Task>({
+          userId: 'user-1',
+          engine,
+          base: { [TASK]: { value: { status: 'open', title: 'foreign' }, revision: 2 } },
+          submit: { submit },
+          workspaceId: WS,
+        });
+      const edit = (id: IntentId, change: Partial<Task>, expectedRevision: number, ts: number) => ({
+        id,
+        entityId: asEntityId(TASK),
+        change,
+        expectedRevision,
+        auditLabel: 'task.title.update',
+        ts,
+      });
+      const stale = edit(STALE, { title: 'stale draft' }, 1, 2);
+
+      let coordinator = await boot();
+      await coordinator.emit(edit(OWN, { status: 'done' }, 2, 1));
+      const flushed = coordinator.flush();
+      await received.promise;
+      if (emitted === 'before the ack') await coordinator.emit(stale);
+      answer.resolve();
+      await flushed;
+      if (emitted === 'after the ack') await coordinator.emit(stale);
+      const row = await engine.query<{ expected_revision: number }>(
+        'SELECT expected_revision FROM intents WHERE id = $1',
+        [STALE]
+      );
+      expect(row.rows).toEqual([{ expected_revision: 1 }]);
+
+      if (reboot) coordinator = await boot();
+      await coordinator.flush();
+      await vi.waitFor(() => expect(coordinator.hasConflict()).toBe(true));
+
+      expect(server).toEqual({ revision: 3, value: { status: 'done', title: 'foreign' } });
+      expect(coordinator.listConflicts()).toMatchObject([
+        {
+          intentId: STALE,
+          expectedRevision: 1,
+          serverRevision: 3,
+          serverValue: { title: 'foreign' },
+          change: { title: 'stale draft' },
+        },
+      ]);
+      await engine.close();
+    }
+  );
 });
 
 describe('bootCoordinator after a crash mid-submit', () => {

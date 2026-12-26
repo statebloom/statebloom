@@ -38,8 +38,9 @@ function fakePersistence(): { ops: string[]; persistence: IntentPersistence<Task
   return {
     ops,
     persistence: {
-      async insert(i) {
-        ops.push(`insert:${i.id}:${i.status}`);
+      async insert(i, superseded = []) {
+        const replaces = superseded.length > 0 ? `:supersedes ${superseded.join(',')}` : '';
+        ops.push(`insert:${i.id}:${i.status}${replaces}`);
       },
       async update(id, status, serverRevision) {
         ops.push(`update:${id}:${status}:${serverRevision ?? '-'}`);
@@ -479,7 +480,7 @@ describe('write-path coordinator loop', () => {
     });
 
     expect(c.project(A)).toMatchObject({ value: { status: 'in_progress' } }); // last writer wins
-    expect(ops).toEqual(['insert:i1:queued', 'update:i1:superseded:-', 'insert:i2:queued']);
+    expect(ops).toEqual(['insert:i1:queued', 'insert:i2:queued:supersedes i1']);
   });
 });
 
@@ -2042,8 +2043,9 @@ describe('queued intents that write different fields', () => {
     const sent: Array<{ change: unknown; expectedRevision: number; label: string }> = [];
     let revision = 3;
     const persistence: IntentPersistence<BulkTask> = {
-      async insert(i) {
+      async insert(i, superseded = []) {
         ops.push(`insert:${i.id}:${i.status}`);
+        for (const id of superseded) ops.push(`update:${id}:superseded`);
       },
       async update(id, status) {
         ops.push(`update:${id}:${status}`);
@@ -2148,7 +2150,7 @@ describe('queued intents that write different fields', () => {
 
 // `emit` appends to the in-memory log synchronously but persists across awaits, so a second `emit`
 // can append in the gap. Each call must insert the intent it appended: re-reading
-// `log.intents.at(-1)` after the superseded updates would make the first call insert the second
+// `log.intents.at(-1)` once its turn to persist comes would make the first call insert the second
 // call's intent (a primary-key violation on the second insert) and lose its own.
 describe('overlapping emits', () => {
   const B = asEntityId('B');
@@ -2168,8 +2170,9 @@ describe('overlapping emits', () => {
 
   /**
    * The durable `intents` table as the coordinator's persistence sees it: a second insert of one id
-   * violates the primary key, and an UPDATE of a row that is not there yet is a silent no-op, as in
-   * Postgres. `gated` parks every update until `release()`, which is how a test opens the gap.
+   * violates the primary key, and superseding a row that is not there yet is a silent no-op, as in
+   * Postgres. `gated` parks every replacing insert until `release()`, which is how a test opens the
+   * gap.
    */
   function durableTable() {
     const rows = new Map<string, string>();
@@ -2177,15 +2180,16 @@ describe('overlapping emits', () => {
     const gate = deferred<void>();
     let gated = false;
     const persistence: IntentPersistence<Task> = {
-      async insert(intent) {
+      async insert(intent, superseded = []) {
+        if (gated && superseded.length > 0) await gate.promise;
         if (rows.has(intent.id)) {
           throw new Error(`duplicate key value violates "intents_pkey": ${intent.id}`);
         }
         ops.push(`insert:${intent.id}`);
         rows.set(intent.id, intent.status);
+        for (const id of superseded) if (rows.has(id)) rows.set(id, 'superseded');
       },
       async update(id, status) {
-        if (gated) await gate.promise;
         ops.push(`update:${id}:${status}`);
         if (rows.has(id)) rows.set(id, status);
       },
@@ -2220,7 +2224,7 @@ describe('overlapping emits', () => {
     await c.emit(emitFor('a1', A, 'blocked', 1));
 
     table.hold();
-    const a2 = c.emit(emitFor('a2', A, 'done', 2)); // supersedes a1: its update parks on the gate
+    const a2 = c.emit(emitFor('a2', A, 'done', 2)); // supersedes a1: its insert parks on the gate
     const b1 = c.emit(emitFor('b1', B, 'blocked', 3)); // appends while a2 is parked
     expect(c.snapshot().intents.map((it) => it.id)).toEqual(['a1', 'a2', 'b1']);
     table.release();
@@ -2288,7 +2292,7 @@ describe('overlapping emits', () => {
     expect([...table.rows.keys()]).toEqual(['b1']);
   });
 
-  it('a single emit still persists the superseded update before the insert', async () => {
+  it('hands the writes an emit replaces to the insert of the replacement, as one durable write', async () => {
     const table = durableTable();
     const c = createWritePathCoordinator<Task>({
       workspaceId: TEST_WS,
@@ -2300,7 +2304,7 @@ describe('overlapping emits', () => {
     await c.emit(emitFor('a1', A, 'blocked', 1));
     await c.emit(emitFor('a2', A, 'done', 2));
 
-    expect(table.ops).toEqual(['insert:a1', 'update:a1:superseded', 'insert:a2']);
+    expect(table.ops).toEqual(['insert:a1', 'insert:a2']);
     expect(table.rows).toEqual(inMemory(c));
   });
 });
@@ -2315,15 +2319,19 @@ describe('an emit whose persistence fails', () => {
     ts: Number(id.replaceAll(/\D/g, '')),
   });
 
-  /** Durable rows by id; `insert` throws for the ids in `failInsertOf` (an IndexedDB quota error). */
+  /**
+   * Durable rows by id; `insert` throws for the ids in `failInsertOf` (an IndexedDB quota error),
+   * changing nothing.
+   */
   function failingTable(...failInsertOf: string[]) {
     const rows = new Map<string, string>();
     const persistence: IntentPersistence<Task> = {
-      async insert(intent) {
+      async insert(intent, superseded = []) {
         if (failInsertOf.includes(intent.id)) {
           throw new Error('QuotaExceededError: IndexedDB write failed');
         }
         rows.set(intent.id, intent.status);
+        for (const id of superseded) if (rows.has(id)) rows.set(id, 'superseded');
       },
       async update(id, status) {
         if (rows.has(id)) rows.set(id, status);
@@ -2377,24 +2385,46 @@ describe('an emit whose persistence fails', () => {
     expect(ops).toEqual(['submit:i1']); //
   });
 
-  it('a flush claim of a write a failed emit is requeueing waits for that durable requeue', async () => {
-    // The order under test: emit i2 (superseding i1) fails its insert and rolls i1 back to queued in
-    // memory, but its durable `update(i1, queued)` is still parked; a flush already in its loop
-    // reaches i1. Unless its writes wait on the emit chain, it writes `pending`, submits, and writes
-    // `acked`, then the parked requeue lands and leaves the durable row `queued` for a write the
-    // server already acknowledged. The flush's settle write for z1 is on the chain too, so it does
-    // not even reach i1 until the requeue has landed.
+  it('a later replacement of a write whose own insert fails is kept, behind the write the failed one replaced', async () => {
+    const table = failingTable('i2');
+    const c = createWritePathCoordinator<Task>({
+      workspaceId: TEST_WS,
+      persistence: table.persistence,
+      submit: portReturning({ type: 'reject' }),
+      initial: base(),
+    });
+    await c.emit(spec('i1', A, { status: 'blocked' }, 1));
+    const failed = c.emit(spec('i2', A, { status: 'in_progress' }, 1));
+    const last = c.emit(spec('i3', A, { status: 'done' }, 1)); // replaces i2, not stored yet
+    await expect(failed).rejects.toThrow(/QuotaExceeded/);
+    await last;
+
+    expect(table.rows).toEqual(
+      new Map([
+        ['i1', 'queued'],
+        ['i3', 'queued'],
+      ])
+    );
+    expect(c.snapshot().intents.map((it) => `${it.id}:${it.status}`)).toEqual([
+      'i1:queued',
+      'i3:queued',
+    ]);
+    expect(c.project(A)).toMatchObject({ value: { status: 'done' } });
+  });
+
+  it('a flush under way while a replacement fails sends the restored write once, and the rows agree', async () => {
     const B = asEntityId('B');
     const rows = new Map<string, string>();
-    const requeueGate = deferred<void>();
-    let holdRequeue = false;
+    const insertGate = deferred<void>();
     const persistence: IntentPersistence<Task> = {
       async insert(intent) {
-        if (intent.id === 'i2') throw new Error('QuotaExceededError: IndexedDB write failed');
+        if (intent.id === 'i2') {
+          await insertGate.promise;
+          throw new Error('QuotaExceededError: IndexedDB write failed');
+        }
         rows.set(intent.id, intent.status);
       },
       async update(id, status) {
-        if (holdRequeue && id === 'i1' && status === 'queued') await requeueGate.promise;
         if (rows.has(id)) rows.set(id, status);
       },
       async remove() {},
@@ -2421,19 +2451,13 @@ describe('an emit whose persistence fails', () => {
     const flushing = c.flush(); // claims z1 and parks on its submit, with i1 still ahead
     await vi.waitFor(() => expect(ops).toEqual(['submit:z1']), { timeout: scaledTimeout(1000) });
 
-    holdRequeue = true;
     const failed = c.emit(spec('i2', A, { status: 'done' }, 1));
-    // Rolled back to queued in memory; its durable requeue (and so the emit itself) is parked.
-    await vi.waitFor(() => expect(statusOf(c, asIntentId('i1'))).toBe('queued'), {
-      timeout: scaledTimeout(1000),
-    });
-
     z1Verdict.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
-    // The flush waits on the chain behind the parked requeue: i1 is not claimed meanwhile.
+    // The flush's settle of z1 waits on the chain behind the parked insert: i1 is not sent meanwhile.
     await flushAsync();
-    expect(statusOf(c, asIntentId('i1'))).toBe('queued');
-    holdRequeue = false;
-    requeueGate.resolve();
+    expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
+    expect(ops).toEqual(['submit:z1']);
+    insertGate.resolve();
     await expect(failed).rejects.toThrow(/QuotaExceeded/);
     await flushing;
 

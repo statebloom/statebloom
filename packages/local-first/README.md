@@ -468,7 +468,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   writes every key the earlier one wrote and the earlier one was never sent. Otherwise both stay
   queued, in order, each with its own `expectedRevision` (`intent/machine.ts`, `supersededBy`;
   `intent/coordinator.test.ts`, "an offline edit survives the next edit of a different field;
-  same-field edits still supersede; durable rows match memory").
+  same-field edits still supersede; durable rows match memory"). The replacement is stored and the
+  replaced writes are given up in one statement: a crash or a failed save leaves the earlier writes
+  stored and queued, and a rejected `emit` never costs a write saved before it
+  (`intent/bindings.test.ts`, suite "replacing an unsent write").
 - The coordinator deletes the writes that will never be sent or shown again, from the log and from
   `intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`, and at boot, where `bootCoordinator` deletes those rows
