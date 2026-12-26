@@ -137,6 +137,12 @@ const CASES = [
   { type: webkit, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
 ];
 
+// How long one boot of these cases may take. They start while other packages' suites load the machine.
+// On a hosted runner, creating the `opfs-ahp://` store took 4 s alone and 41 s then, near
+// `createStore`'s own 60 s, against 13 s for `idb://`. It writes the new database with synchronous
+// calls, which took Chromium nine times as long here as in a context with a profile on disk.
+const BOOT_LIMIT = scaled(60_000);
+
 // The cases run at once: each launches its own browser and opens its own storage, and one after
 // another they took most of the package's test time in CI.
 describe.concurrent.each(CASES)(
@@ -147,12 +153,13 @@ describe.concurrent.each(CASES)(
     it(
       `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
       async () => {
+        const options = { bootTimeoutMs: BOOT_LIMIT, dataDir };
         const page = await suite.tab();
-        await page.evaluate(async (dir) => {
-          await harness.open({ dataDir: dir });
+        await page.evaluate(async (options) => {
+          await harness.open(options);
           await harness.write();
           await harness.destroy();
-        }, dataDir);
+        }, options);
         // The scan sees what a closed store leaves, where `removeDataDir` expects it.
         expect(await page.evaluate(() => harness.stored())).toEqual({
           databases,
@@ -160,20 +167,20 @@ describe.concurrent.each(CASES)(
           hasMarker: true,
         });
 
-        await page.evaluate(async (dir) => {
-          await harness.open({ dataDir: dir });
+        await page.evaluate(async (options) => {
+          await harness.open(options);
           await harness.wipe();
-        }, dataDir);
+        }, options);
         expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
 
-        await page.evaluate(async (dir) => {
-          await harness.open({ dataDir: dir, userId: 'user-b' });
+        await page.evaluate(async (options) => {
+          await harness.open({ ...options, userId: 'user-b' });
           await harness.destroy();
-        }, dataDir);
+        }, options);
         expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
       },
-      scaled(90_000)
-    ); // Firefox opens the 1000 files of an `opfs-ahp://` pool in seconds
+      3 * BOOT_LIMIT + scaled(30_000) // three boots, and what is done between them
+    );
   }
 );
 
