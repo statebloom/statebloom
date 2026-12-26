@@ -6,7 +6,7 @@
 // The re-rank does not use `document.startViewTransition`: for the whole transition the
 // `::view-transition` overlay is the hit target, and named rows are not hit-testable while they take
 // part in a transition, so a click on the list would be lost. These tests pin that no view
-// transition is ever started, and that a pointerdown on a row that is still moving activates that
+// transition is ever started, and that a press on a row that is still moving activates that
 // row.
 import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
@@ -199,9 +199,9 @@ describe('VirtualList — re-rank animation', () => {
     // the click must open `c`, the row the user is pointing at, not whichever row's slot that y is.
     const cHost = rowHost(0);
     expect(cHost.querySelector('.cell')?.textContent).toBe('C');
-    cHost.dispatchEvent(
-      new PointerEvent('pointerdown', { clientY: ROW_H + 2 * ROW_H + 1, bubbles: true })
-    );
+    for (const type of ['pointerdown', 'pointerup']) {
+      cHost.dispatchEvent(new PointerEvent(type, { bubbles: true }));
+    }
 
     expect(activated).toEqual(['c']);
     expect(list.selectedRank).toBe(0);

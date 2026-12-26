@@ -19,6 +19,7 @@
 //     `aria-selected` seam and `onSelectionChange` still work through the Table.
 // Every assertion is on DOM/ARIA structure, never pixels.
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { createTable, type TableColumn, type TableHandle } from './table.js';
 
@@ -459,5 +460,21 @@ describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinve
     expect(selections).toContainEqual([1]);
     const row = container.querySelector<HTMLElement>('[data-rowindex="1"]');
     expect(row?.getAttribute('aria-selected')).toBe('true');
+  });
+});
+
+describe('Table — a mouse press opens its row only on release over it', () => {
+  it('opens nothing when the mouse is released off the row', async () => {
+    const activates: number[] = [];
+    const table = mount({ onActivate: (rank) => activates.push(rank) });
+    table.apply(reset(0, mkRows(0, 3), 3));
+    const row = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
+
+    await userEvent.dragAndDrop(row(0), row(2));
+    await userEvent.dragAndDrop(row(1), headerRow());
+    expect(activates).toEqual([]);
+    expect(table.list.selectedRank).toBe(0);
+    await userEvent.click(row(2));
+    expect(activates).toEqual([2]);
   });
 });
