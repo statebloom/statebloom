@@ -350,6 +350,107 @@ describe('removeDataDir', () => {
     expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(false);
   });
 
+  /** Creates a store at `dataDir` holding one synced row and one unsent write, and closes it. */
+  const seed = (page: Page, dataDir: string) =>
+    page.evaluate(async (dir) => {
+      await harness.open({ dataDir: dir, single: true });
+      await harness.write();
+      await harness.destroy();
+    }, dataDir);
+  /** Boots `dataDir` online; resolves once its server has received `count` unsent writes in all. */
+  async function expectUnsentWriteKept(page: Page, dataDir: string, count: number): Promise<void> {
+    await page.evaluate(
+      (dir) => harness.open({ dataDir: dir, single: true, online: true }),
+      dataDir
+    );
+    await expect
+      .poll(() => page.evaluate(() => harness.sent().length), { timeout: scaled(10_000) })
+      .toBe(count);
+    await page.evaluate(() => harness.destroy());
+  }
+  const removal = (page: Page, dataDir: string) =>
+    page.evaluate(
+      (dir) =>
+        harness.removeDataDir(dir).then(
+          () => 'resolved',
+          (error: Error) => error.message
+        ),
+      dataDir
+    );
+
+  it.each(['memfs2opfs://notes/archive', 'opfs-ahp://notes/archive'])(
+    'keeps %s when memfs2opfs://notes, where no store was created, is removed',
+    async (nested) => {
+      const page = await suite.tab();
+      await seed(page, nested);
+      expect(await removal(page, 'memfs2opfs://notes')).toBe('resolved');
+      await expectUnsentWriteKept(page, nested, 1);
+    },
+    scaled(60_000)
+  );
+
+  it(
+    'wipes a memfs2opfs store and keeps the stores, files and siblings around it',
+    async () => {
+      const page = await suite.tab();
+      await seed(page, 'memfs2opfs://notes');
+      await seed(page, 'memfs2opfs://notes/archive');
+      await seed(page, 'opfs-ahp://notes/pool');
+      await seed(page, 'memfs2opfs://notes-b');
+      await page.evaluate(() => harness.putFile('notes', 'readme.txt'));
+
+      await page.evaluate(async () => {
+        await harness.open({ dataDir: 'memfs2opfs://notes', single: true });
+        await harness.wipe();
+      });
+
+      // Nothing of the wiped store is left, under any name.
+      expect(await page.evaluate(() => harness.entries('notes'))).toEqual([
+        'archive',
+        'pool',
+        'readme.txt',
+      ]);
+      await expectUnsentWriteKept(page, 'memfs2opfs://notes/archive', 1);
+      await expectUnsentWriteKept(page, 'opfs-ahp://notes/pool', 2);
+      await expectUnsentWriteKept(page, 'memfs2opfs://notes-b', 3);
+      // Removing it again finds no store there and still leaves the others.
+      expect(await removal(page, 'memfs2opfs://notes')).toBe('resolved');
+      expect(await page.evaluate(() => harness.entries('notes'))).toHaveLength(3);
+    },
+    scaled(90_000)
+  );
+
+  it(
+    'refuses, deleting nothing, when a store is nested inside the files of the one it removes',
+    async () => {
+      const page = await suite.tab();
+      await seed(page, 'memfs2opfs://notes');
+      await seed(page, 'memfs2opfs://notes/base/archive');
+      const before = await page.evaluate(() => harness.entries('notes'));
+
+      expect(await removal(page, 'memfs2opfs://notes')).toContain('another store');
+
+      expect(await page.evaluate(() => harness.entries('notes'))).toEqual(before);
+      await expectUnsentWriteKept(page, 'memfs2opfs://notes/base/archive', 1);
+    },
+    scaled(60_000)
+  );
+
+  it.each([
+    ['memfs2opfs://notes', 'memfs2opfs://notes/base'],
+    ['opfs-ahp://notes', 'opfs-ahp://notes/data'],
+    ['opfs-ahp://notes', 'memfs2opfs://notes/data'],
+  ])(
+    'refuses to remove %s when the only store there is %s, named like its files',
+    async (dataDir, nested) => {
+      const page = await suite.tab();
+      await seed(page, nested);
+      expect(await removal(page, dataDir)).toContain('another store');
+      await expectUnsentWriteKept(page, nested, 1);
+    },
+    scaled(60_000)
+  );
+
   it('finds the database of a path with empty segments, and ignores a directory never created', async () => {
     const page = await suite.tab();
     await page.evaluate(async () => {

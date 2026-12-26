@@ -386,6 +386,14 @@ checks that no IndexedDB value or private file of the origin holds it after `wip
 - **What it does not promise.** The removal takes the files out of reach of script. Whether and when
   the browser and the disk overwrite the freed bytes is up to them. Empty parent directories of a
   nested `opfs-ahp://` or `memfs2opfs://` path stay.
+- **Stores inside another's directory.** `opfs-ahp://` and `memfs2opfs://` share one directory tree.
+  Removing `memfs2opfs://notes` deletes the files Postgres keeps there and leaves everything else in
+  `notes`, such as the store `memfs2opfs://notes/archive`. When a store sits among those files, under
+  a name Postgres or PGlite uses itself (`notes/base`, or `notes/data` for `opfs-ahp://notes`), the
+  removal rejects and deletes nothing. It also rejects for a `memfs2opfs://` directory with such
+  names but no `PG_VERSION`, which an interrupted first boot can leave. Use sibling paths
+  (`notes-user-a`, `notes-user-b`) to avoid both; an existing nested store needs no move unless its
+  name collides (`data-dir.browser.test.ts`, suite "removeDataDir").
 
 ### Moving a stored database to PGlite 0.6
 

@@ -1,7 +1,9 @@
 // The store worker of `data-dir.browser.test.ts`, wired as an application's: a store core over a
 // real engine that knows nothing of removing its data directory, shared between tabs by
-// `createMultiTabRuntime`, or driven directly when the worker's URL has `?single`. With `&online`
-// the server answers each write, and its id is posted on the `sent` channel.
+// `createMultiTabRuntime`, or driven directly when the worker's name has `single`. With `online` in
+// it the server answers each write, and its id is posted on the `sent` channel. The options are in
+// the name because PGlite's OPFS chunks import this module by its plain URL: with a query on the
+// worker's, that import would run it a second time and replace `onmessage` with an unbooted core's.
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   bootCoordinator,
@@ -41,8 +43,8 @@ CREATE TABLE notes (
   version: 1,
 };
 
-const query = new URLSearchParams(self.location.search);
-const sent = query.has('online') ? new BroadcastChannel('sent') : undefined;
+const options = self.name.split(' ');
+const sent = options.includes('online') ? new BroadcastChannel('sent') : undefined;
 
 function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
   let engine: PgliteEngine | undefined;
@@ -84,8 +86,8 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
   return {
     async handle(req) {
       if (req.kind === 'boot') await boot(req);
-      else if (req.kind === 'emit') {
-        await coordinator?.emit({
+      else if (req.kind === 'emit' && coordinator) {
+        await coordinator.emit({
           ...req.spec,
           id: asIntentId(req.spec.id),
           entityId: asEntityId(req.spec.entityId),
@@ -109,7 +111,7 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
 
 const emitToTab = (event: StoreEvent): void => self.postMessage(event);
 
-if (query.has('single')) {
+if (options.includes('single')) {
   const core = createStoreCore(emitToTab);
   let queue = Promise.resolve();
   self.onmessage = (e: MessageEvent<StoreRequest>) => {
