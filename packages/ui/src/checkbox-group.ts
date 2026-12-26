@@ -16,12 +16,15 @@
 //     configuration, because jsdom does not cascade a fieldset's disabled state to custom elements.
 //   - Toggle-all sets every non-disabled item to the summary's new value and leaves disabled items
 //     untouched.
+//   - Form reset: a native reset restores the `checked` the caller last configured for each item. A
+//     box cannot do that alone, since the group hands it every choice as a configuration.
 //   - Tag ownership: `tag` names the tag `CheckboxElement` is registered under. A host that bound it
 //     to its own tag must pass that tag (one constructor, one tag per registry). Registration goes
 //     through the guarded, idempotent `defineElement`.
 //   - It returns an imperative handle, not a template: the item tag is a runtime value, which a
 //     lit-html template cannot render, so items are built with `document.createElement(tag)`.
 import { defineElement, tag as resolveTag } from '@statebloom/view/view';
+import { checkboxResetHooks } from './checkbox-reset.js';
 import { cn } from './cn.js';
 import {
   defineCheckbox,
@@ -129,6 +132,9 @@ export function checkboxGroupSummaryState(
   return 'indeterminate';
 }
 
+const checkedByValue = (items: readonly CheckboxGroupItem[]): Map<string, boolean> =>
+  new Map(items.map((item) => [item.value, item.checked]));
+
 const fieldsetClass = 'flex flex-col gap-2 rounded-control border border-border p-3';
 const legendClass = 'px-1 text-sm font-semibold text-app-fg';
 
@@ -146,6 +152,8 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
   defineCheckbox(tag);
 
   let current = options.items;
+  // The `checked` the caller last configured per item, by `value`: what a form reset restores.
+  let defaults = checkedByValue(current);
 
   const fieldset = document.createElement('fieldset');
   const legend = document.createElement('legend');
@@ -216,6 +224,12 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
       ...(options.layout === undefined ? {} : { layout: options.layout }),
     };
     summarySlot = renderCheckbox(summarySlot, summaryConfig);
+    // The summary is in every group, so its reset stands for the group's. No `onChange`: like a
+    // native reset, it is not a user's change.
+    checkboxResetHooks.set(summarySlot, () => {
+      current = current.map((i) => ({ ...i, checked: defaults.get(i.value)! }));
+      render();
+    });
 
     for (const item of current) {
       const slot = itemSlots.get(item.value) ?? null;
@@ -266,10 +280,11 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
 
   return {
     configure: (next: CheckboxGroupOptions): void => {
-      const configured = new Map(options.items.map((item) => [item.value, item.checked]));
-      const chosen = new Map(current.map((item) => [item.value, item.checked]));
+      const configured = defaults;
+      const chosen = checkedByValue(current);
       const before = current;
       options = next;
+      defaults = checkedByValue(next.items);
       // An item whose configured `checked` did not change keeps the user's choice, as `sb-checkbox`
       // keeps its draft.
       current = next.items.map((item) =>
@@ -293,6 +308,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
       // unknown at construction are ignored.
       const byValue = new Map(next.map((i) => [i.value, i]));
       current = current.map((i) => byValue.get(i.value) ?? i);
+      for (const { checked, value } of next) if (defaults.has(value)) defaults.set(value, checked);
       render();
     },
   };
