@@ -7,6 +7,8 @@
   turning plain children into custom elements was declined (§7).
 - Amended: 2026-12-25: rewritten as one standalone record, with facts about code and tests
   corrected. No decision changed.
+- Amended: 2026-12-25: `sb-command` rows and `RovingTabindexController` items expose `data-*` hooks
+  (§7).
 - Scope: how a StateBloom primitive exposes UI state (selected, open, disabled, invalid and so on)
   so that a consumer can style it.
 - Related: ADR-0006 (Reactive Controller protocol, the behavior half of the same primitives),
@@ -231,6 +233,10 @@ StateBloom's state sits on such nodes. For them the `data-*` contract of §2 is 
 - **Consumer-authored nodes.** The menu, menubar, context-menu, popover and tooltip elements write
   to nodes the consumer wrote, such as `[data-menu-content]`.
 - **Generated nodes.** The virtual list creates its rows with `document.createElement('div')`.
+  `sb-command` renders a `<button>` for each result, which carries `data-highlighted` and
+  `data-disabled`.
+- **Items of a controller.** `RovingTabindexController` puts `data-highlighted` on the active one
+  of the items its host hands it, whatever their role.
 - **`data-highlighted`, even on `sb-select-item`.** It is the root's roving highlight projected onto
   an option. Menu items and combobox options use the same selector and cannot hold a custom state,
   so moving it for select alone would split one styling vocabulary in two.
@@ -317,10 +323,6 @@ takes them as precedent. Changing a public hook is a breaking change and needs i
   one attribute. The guard in §5 covers `aria-invalid` only.
 - **Booleans written as `"true"`.** `data-filtered` on table headers and `data-toast-persistent` on
   toasts have the value `"true"`. Both are absent when false, so a presence selector works.
-- **No state hook.** `sb-command` expresses the state of its rows as classes.
-  `RovingTabindexController` writes roles, `tabindex` and an ARIA selection attribute, and no
-  `data-*`. This ADR originally expected the controller to adopt the contract. Today the component
-  that attaches it must expose the state.
 
 ## Consequences
 

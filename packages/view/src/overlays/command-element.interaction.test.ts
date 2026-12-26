@@ -28,7 +28,7 @@ function mount() {
     document
       .getElementById(input.getAttribute('aria-activedescendant') ?? '')
       ?.textContent?.trim() ?? '';
-  return { run, input, options, active };
+  return { run, element, input, options, active };
 }
 
 describe('command with real input', () => {
@@ -49,6 +49,23 @@ describe('command with real input', () => {
     await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}');
     await vi.waitFor(() => expect(active()).toBe('Settings'));
     expect(document.activeElement).toBe(input);
+  });
+
+  it('exposes the active and disabled rows as data-highlighted and data-disabled', async () => {
+    const { input, options, element } = mount();
+    element.configuration = {
+      ...element.configuration!,
+      items: [
+        { id: 'new', label: 'New project', run: () => {} },
+        { id: 'open', label: 'Open recent', disabled: true, run: () => {} },
+      ],
+    };
+    const marked = (name: string): boolean[] => options().map((row) => row.hasAttribute(name));
+    expect(marked('data-highlighted')).toEqual([true, false]);
+    expect(marked('data-disabled')).toEqual([false, true]);
+    await userEvent.click(input);
+    await userEvent.keyboard('{ArrowDown}');
+    await vi.waitFor(() => expect(marked('data-highlighted')).toEqual([false, true]));
   });
 
   it('a click on a row runs it', async () => {

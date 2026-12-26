@@ -938,7 +938,7 @@ Filtering is a caller-supplied hook. The default matcher uses case-insensitive s
 
 The live region stays local and bypasses the shared announcer. The shared `announce()` mounts its regions on `document.body`; this region lives inside the element, and a test finds it by querying `[role="status"]` inside the element. It is also the better fit: the text is a continuously updating status for the currently rendered list ("Results: 3"), owned by and co-located with the widget. The shared announcer instead de-duplicates transient cross-source announcements of discrete events.
 
-The rows expose no `data-*` state seam, a deliberate deviation from `design_system_authoring.md` §4, which asks a primitive to expose state as `data-*`. The rows carry their active and disabled looks as classes, not `data-highlighted` or `data-disabled`; adding the seam and moving the look to the consumer would change the rendered output existing consumers rely on.
+Each row's button carries `data-highlighted` and `data-disabled` (ADR-0008 §2), the names the combobox and menu rows use. There is no `data-selected`: the highlight is the only state besides availability, and `aria-selected` repeats it for assistive technology. The shipped classes stay, so a consumer that restyles keys off the attributes and nobody's existing rendering changes.
 
 ## overlays/context-menu-element.ts
 
