@@ -1649,14 +1649,8 @@ The toaster (`<sb-toaster>` and `toast`) renders and classes every part of a toa
 is no module for it. Its timing (the `duration` attribute), announcements and keyboard behavior (F6 moves
 focus to the newest toast and back) are described under "Toasts" in the `@statebloom/view` README.
 
-The toast stack is fixed to the top of the window and can cover the control that has focus (WCAG 2.4.11,
-Focus Not Obscured). Reserve its height on your scroll container while a toast is up:
-
-```css
-:root:has([role='region'] > [data-toast-type]) {
-  scroll-padding-top: 7rem; /* one toast of up to three lines; with a sticky header, max() of both */
-}
-```
+The toast stack is fixed to the top of the window and moves to the bottom when it would hide the control
+that has keyboard focus (WCAG 2.4.11, Focus Not Obscured), so your page needs no scroll padding for it.
 
 ## Typed tags
 

@@ -1,11 +1,7 @@
-// A toast stack that grows downward as more toasts arrive can occlude a focused control at short
-// viewports far past what `--toast-stack-footprint-height` reserves (a three-toast stack measures
-// 230px against a 112px reserve). The toaster caps the stack itself: at most one toast is rendered
-// at a time; additional toasts wait in FIFO order and appear only as earlier ones are dismissed, so
-// the occludable footprint is bounded to the single-toast case. A larger reserve is not the answer
-// (`design_system_authoring.md` §5e): it pushes scroll targets off the bottom edge and makes the
-// occlusion sweep pass vacuously. See `toaster-element.ts`'s `add`/`dismiss` for the mechanism this
-// file pins.
+// A toast stack that grows downward as more toasts arrive would cover ever more of a short viewport
+// (three toasts measure 230px). The toaster caps the stack itself: at most one toast is rendered at a
+// time; additional toasts wait in FIFO order and appear only as earlier ones are dismissed. See
+// `toaster-element.ts`'s `add`/`dismiss` for the mechanism this file pins.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToasterElement } from './toaster-element.js';
 import { toast } from './toast.js';
