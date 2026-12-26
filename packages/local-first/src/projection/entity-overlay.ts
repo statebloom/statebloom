@@ -36,6 +36,8 @@ export const OVERLAY_STATUSES = ['queued', 'pending', 'confirmed'] as const;
  * row need only be assignable to this (it may carry more columns).
  */
 export interface OverlayIntentsTable {
+  /** Read only for a descriptor with `sharedLog`. */
+  readonly audit_label?: string;
   readonly change: unknown;
   readonly entity_id: string;
   readonly expected_revision: number;
@@ -65,8 +67,8 @@ export interface EntityOverlayDescriptor<Passthrough extends string> {
   readonly baseTable: string;
   /**
    * Audit label of this entity's create intents. Metadata for the consumer (which entity an intent
-   * belongs to, which request it becomes); the overlay does not read it. A create is recognized by
-   * `expected_revision = 0`, the machine's `BASELESS_REVISION`.
+   * belongs to, which request it becomes); the overlay reads it only with `sharedLog`. A create is
+   * recognized by `expected_revision = 0`, the machine's `BASELESS_REVISION`.
    */
   readonly createAuditLabel: string;
   /**
@@ -109,6 +111,15 @@ export interface EntityOverlayDescriptor<Passthrough extends string> {
    * project_id — both uuid.)
    */
   readonly scopeColumns: ReadonlyArray<CastColumn>;
+  /**
+   * Set it when the `intents` log also holds the creates of another overlaid table. A create has no
+   * base row yet, in this table or any other, so nothing but its label says which table it is for.
+   * With `sharedLog`, only a create labelled `createAuditLabel` shows as a row of this table;
+   * without it every create in the log does. Every create of the entity must then carry that one
+   * label, as for `SyncBackSinkOptions.createAuditLabel`. Edits need no particular label: they join
+   * a row by its id.
+   */
+  readonly sharedLog?: true;
   /**
    * Always-selected text-projected columns: base read as `<base>.<col>::text`, synthesized as
    * `change->>col`. DATE and text-typed identity columns the projection compares lexicographically
@@ -227,14 +238,18 @@ export function optimisticEntity<
   // pre-sync edit's `change` lacks identity columns) whose `entity_id` has no base row yet; the
   // moment the authoritative row syncs this set drops the intent and branch A takes over. A create
   // is `expected_revision = 0`, the machine's `BASELESS_REVISION` and the revision the write path
-  // holds later writes behind. `audit_label` is caller-supplied text and only metadata, so keying
-  // on it would let the two engines disagree. "Most recent" is the last in replay order (ts, then
-  // id), the create the machine's `project` stands in for the base.
+  // holds later writes behind. `audit_label` is caller-supplied text, so it never decides what a
+  // create is, which would let the two engines disagree; in a log other tables share, it decides
+  // whose create it is, before any of its values is cast to this table's types. "Most recent" is the
+  // last in replay order (ts, then id), the create the machine's `project` stands in for the base.
   const created = kb
     .selectFrom('intents as o')
     .select(['o.entity_id', 'o.change', 'o.ts'])
     .where('o.status', 'in', [...OVERLAY_STATUSES])
     .where('o.expected_revision', '=', 0)
+    .$if(descriptor.sharedLog === true, (qb) =>
+      qb.where('o.audit_label', '=', descriptor.createAuditLabel)
+    )
     .where(
       sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(descriptor.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = o.entity_id)`
     )
