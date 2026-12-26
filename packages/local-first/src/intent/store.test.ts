@@ -1,7 +1,6 @@
 // Unit tests for the pure row mappers: `intentFromRow`/`conflictFromRow` contain the Zod parse +
-// brand + camelCase mapping `loadIntents`/`loadConflicts` drive against a real PGlite engine (see
-// the host app for the engine round-trip coverage). These call the
-// pure functions directly with plain row objects; no engine needed.
+// brand + camelCase mapping `loadIntents`/`loadConflicts` drive against a real PGlite engine.
+// These call the pure functions directly with plain row objects; no engine needed.
 
 import { describe, expect, it } from 'vitest';
 import { intentFromRow, conflictFromRow, loadIntents, rejectFromRow } from './store.js';

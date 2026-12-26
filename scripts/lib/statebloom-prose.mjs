@@ -11,8 +11,7 @@
 //   - a file absent from the baseline is held to `NEW_FILE_MAX_PER_1000` and zero pattern hits;
 //   - the baseline only ratchets down (`lowerBaseline`).
 //
-// Pure Node stdlib, no host app imports: the standalone StateBloom repository runs this file too, so
-// everything it needs is in `scripts/` next to it. Reads files only; no git, clock or network.
+// Pure Node stdlib, no application imports: everything it needs is in `scripts/` next to it. Reads files only; no git, clock or network.
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,7 +1,7 @@
 # router-demo
 
 A minimal, runnable demonstration of [`@statebloom/router`](../../packages/router). It shows the
-whole router loop with **no domain coupling** (no stores, no framework, no host app type):
+whole router loop with **no domain coupling** (no stores, no framework, no application type):
 
 - news up an in-memory `RouterNavigator` (`createMemoryNavigator`);
 - defines a two-route table typed with the demo's _own_ `DemoDepKey` union, showing the router

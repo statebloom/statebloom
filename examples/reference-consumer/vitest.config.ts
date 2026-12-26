@@ -3,7 +3,7 @@ import rootConfig, { scaledTimeout } from '../../vitest.config.ts';
 
 // The end-to-end suite boots an in-memory PGlite Postgres per test (engine open + schema load +
 // overlay queries), which routinely exceeds vitest's 5s default on constrained CI runners. Give
-// these tests the same CI headroom @statebloom/local-first/the host app use for the engine they exercise.
+// these tests the same CI headroom @statebloom/local-first uses for the engine they exercise.
 export default mergeConfig(
   rootConfig,
   defineConfig({

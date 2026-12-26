@@ -261,7 +261,7 @@ export class MenubarElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the menubar (the `sb-*` prefix, ADR-0006 G4). */
+/** StateBloom's default tag for the menubar (the `sb-*` prefix, ADR-0006 §2). */
 export const MENUBAR_DEFAULT_TAG = 'sb-menubar';
 
 /**

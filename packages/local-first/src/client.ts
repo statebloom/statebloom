@@ -270,16 +270,15 @@ export interface StoreAdmin {
   /**
    * Liveness signal: fires when the worker misses `missThreshold` consecutive `pong`s, i.e. a hung
    * or crashed worker. Generic (no telemetry/beacon vocabulary): the consuming app decides what a
-   * miss means (the host app reports a `worker_crash_watchdog` beacon and shows a toast at the
-   * store-lifecycle call site), as {@link onRole} exposes leadership without knowing what the app
-   * does with it.
+   * miss means (for example, report a telemetry beacon and show a toast), as {@link onRole}
+   * exposes leadership without knowing what the app does with it.
    */
   onWatchdogMiss(listener: () => void): Unsubscribe;
   /**
    * Post-boot worker-error signal: fires for every `{ kind: 'error' }` the worker emits, with its
    * message. Boot-time errors also reject the boot promise; post-boot errors reach an
    * already-settled promise (a no-op `reject`), so this seam is how a consumer observes them.
-   * Generic like {@link onRole}: the app decides the reaction (the host app beacons `worker_error`).
+   * Generic like {@link onRole}: the app decides the reaction.
    *
    * `context` is the emitting handler's optional self-attribution (e.g. `{ failure: 'eviction',
    * workspaceId }`), so a consumer can tell a security-relevant failure from ordinary worker noise
@@ -358,8 +357,8 @@ interface Channel {
 //. A `dispose` request is queued FIFO behind whatever request is already in flight, and a
 // large workspace's reprojection pass (triggered by a prior evict/sync/emit/flush) can run
 // long; terminating before the worker runs `engine.close()` leaks its PGlite engine handle. The
-// worker side (the host app's `store.worker.ts` `reprojectAll`) stops an in-flight pass as soon as a
-// `dispose` is requested, so the ack normally arrives almost immediately regardless of pass size.
+// consumer's worker is expected to stop an in-flight reprojection pass as soon as a `dispose` is
+// requested, so that the ack arrives almost immediately regardless of pass size.
 // The deadline is generous so a slow-but-genuine ack (a single slow query the bail cannot
 // interrupt, or a slow `engine.close()`) is still waited for.
 const DESTROY_ACK_TIMEOUT_MS = 8000;
@@ -453,7 +452,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   let nextId = 0;
 
   // Liveness watchdog. Generic app-agnostic seams: `onWatchdogMiss`/`onWorkerError` listeners; the
-  // app wires them to its own reaction (the host app: beacon + toast).
+  // app wires them to its own reaction.
   const watchdogMissListeners = new Set<() => void>();
   const workerErrorListeners = new Set<
     (message: string, context?: Record<string, unknown>) => void

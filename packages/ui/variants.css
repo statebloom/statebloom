@@ -7,11 +7,11 @@
  * DTCG representation and cannot live in that source, hence a second, separate stylesheet.
  *
  * Why this file exists. StateBloom's compound primitives expose their own UI state as custom states
- * on `ElementInternals.states` rather than as `data-*` attributes (ADR-0008's "Amendment: the
- * unforgeable state channel"), because an attribute is writable by anyone and a custom state is
- * not. The styling seam is therefore `:state(name)`, and Tailwind 4.2.1 ships no built-in `state-*`
- * variant, so every state name a primitive can set needs an `@custom-variant` declaration before a
- * utility like `state-open:ring-focus` will compile.
+ * on `ElementInternals.states` rather than as `data-*` attributes (ADR-0008 §6), because an
+ * attribute is writable by anyone and a custom state is not. The styling seam is therefore
+ * `:state(name)`, and Tailwind 4 ships no built-in `state-*` variant, so every state name a
+ * primitive can set needs an `@custom-variant` declaration before a utility like
+ * `state-open:ring-focus` will compile.
  *
  * Why here and not only in the app. `tokens.css` is what a standalone adopter imports; the equivalent
  * for these variants is this file. Declaring them only in a consuming app's stylesheet would leave
@@ -20,10 +20,10 @@
  * would silently compile to nothing. A consuming app imports this file to enable `:state()` styling
  * utilities without importing `tokens.css`.
  *
- * No `data-*` fallback. `:state()` is Baseline `newly` (2024-05-17; `widely` 2026-11-17), which
- * ADR-0011 §2 would normally require to ship behind a capability check with a fallback. It does not
- * here, as a recorded exception: see ADR-0011's "Amendment: the one case where the fallback IS the
- * defect". A `:is(:state(x), [data-x])` fallback would let a forged `data-x` attribute trigger the
+ * No `data-*` fallback. `:state()` was Baseline `newly` when adopted (2024-05-17; `widely` since
+ * 2026-11-17), and shipped without the fallback ADR-0011 §2 normally requires, under its recorded
+ * exception for a fallback that would reinstate the defect.
+ * A `:is(:state(x), [data-x])` fallback would let a forged `data-x` attribute trigger the
  * styling again, which is what the custom-state channel exists to prevent.
  *
  * The one-name rule. A `CSSStateSet` is presence-only; there is no `:state(x=y)`. So a two-valued

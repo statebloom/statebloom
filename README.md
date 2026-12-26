@@ -135,13 +135,6 @@ A screen reader or review result can be older than the code on `main`; a release
 
 <!-- /generated:accessibility-features -->
 
-## The host app
-
-Some READMEs, guides and code comments mention the host app. It is the application StateBloom was
-extracted from and that still consumes it. Its source is not part of this repository, so a mention
-names a consumer that exists but that you cannot open: read it as an example of one application using
-the package. Do not depend on it.
-
 ## Layout
 
 ```

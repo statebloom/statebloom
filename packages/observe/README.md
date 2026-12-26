@@ -120,8 +120,8 @@ missing map does not change the public API.
 `@statebloom/boundaries`, `@statebloom/view`, and `@statebloom/local-first`.
 `@statebloom/local-first` uses `redact` at runtime (`src/inspect.ts`) and re-exports this package's
 trace types publicly (see above), so `@statebloom/observe` must be an independently npm-resolvable
-package — inlining it into `@statebloom/local-first` would duplicate its code and orphan the host app's
-own dependency on it. It is deliberately small and dependency-light: no heavy
+package — inlining it into `@statebloom/local-first` would duplicate its code for anyone who also
+depends on it directly. It is deliberately small and dependency-light: no heavy
 transitive deps, so pulling it in costs an adopter almost nothing.
 
 ## The 2-dependency external contract
@@ -162,7 +162,7 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
 
 Pre-publish. Version `0.1.0` and `private: true`; it is not published to any npm registry under any
 name.
-Exercised by the `src/*.test.ts` files beside each module. The host app is the only consumer (via
-`@statebloom/local-first`'s `src/inspect.ts` and the host app), and the shape has not been
+Exercised by the `src/*.test.ts` files beside each module. It is consumed by
+`@statebloom/local-first`'s `src/inspect.ts`, and the shape has not been
 through a public breaking-change cycle. Treat every export as subject to change without a
 deprecation window until the package is actually published under `@statebloom/*`.

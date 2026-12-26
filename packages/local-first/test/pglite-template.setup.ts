@@ -18,8 +18,8 @@
 // reopens one), so those go to PGlite untouched.
 //
 // Test-only, and outside `src/` on purpose: nothing here is compiled into the published `dist/`
-// (`files` filters only `*.test.*`), and it adds no export (ADR-0012). It is the only copy:
-// The host app lists this file in its own `setupFiles`.
+// (`files` filters only `*.test.*`), and it adds no export. `vitest.config.ts` lists it in
+// `setupFiles`.
 import { vi } from 'vitest';
 import type * as PgliteModule from '@electric-sql/pglite';
 import type { PGlite as StockPGlite, PGliteOptions } from '@electric-sql/pglite';

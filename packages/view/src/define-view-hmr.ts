@@ -7,8 +7,8 @@
 // `define-view-element.ts`'s `viewHotReload`, which a production build compiles out whether or not
 // this file is bundled.
 //
-// See ADR-0006's state-preserving HMR addendum for the mechanism and the "compatible edit"
-// contract this implements.
+// See ADR-0006 §2, "Hot reload does not trip the collision error", for the mechanism and the
+// "compatible edit" contract this implements.
 import { camelToKebab, isViewPropDeclaration } from './define-view-attributes.js';
 import type { ViewPropEntry } from './define-view-types.js';
 import { setDefineViewHotReloadHook } from './define-view.js';
@@ -211,7 +211,7 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * drives on a re-execution, and the seam tests call directly to simulate an HMR update
  * deterministically.
  *
- * The compatibility contract (design doc §5): a change to the declared `props`/`properties` key
+ * The compatibility contract: a change to the declared `props`/`properties` key
  * sets is incompatible (property accessors + observed attributes are fixed at construction), so the
  * result is `reload`. Two more declaration channels gate the same way: an added/removed `events`
  * key, or an altered `bubbles`/`cancelable`/`composed` init on an unchanged event name (compared by

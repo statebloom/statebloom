@@ -195,7 +195,7 @@ export class MenuElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the menu (the `sb-*` prefix, ADR-0006 G4). A host registers under
+/** StateBloom's default tag for the menu (the `sb-*` prefix, ADR-0006 §2). A host registers under
  * another tag by passing it to {@link defineMenu}. */
 export const MENU_DEFAULT_TAG = 'sb-menu';
 

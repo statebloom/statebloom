@@ -909,5 +909,5 @@ path behaves as described in "Sync and conflict policy":
 
 No concrete projection, mutation adapter, or schema is baked in. `SYNC_TABLES`, the client DDL, and
 every concrete projection (task-window, comments, risk-signals, …) are supplied by the consumer —
-the host app's own bindings live in the host app. This package imports no app
+an application's own bindings live in the application. This package imports no app
 code; `packages/local-first/src/index.guard.test.ts` enforces that mechanically.

@@ -10,13 +10,13 @@
 // It wires the `bookmarks` entity through every generic seam:
 //   - EntityOverlayDescriptor  — describes the entity's overlay shape;
 //   - EntityMutationAdapter    — teaches the generic submit port this app's routes + response
-// envelope (intentionally different from the host app's, to show the
+// envelope (intentionally not a `{ data: { revision } }` shape, to show the
 //                                envelope readers are injected, not assumed);
 //   - the write-path coordinator + HTTP submit port — the create/edit/conflict machine, booted
 //     for the signed-in user, who owns the local store.
 //
 // The Kysely overlay query (bookmark-host.ts) uses `@statebloom/local-first/internal` for its query
-// builder, as the host app's own projection modules do; that is the sanctioned composition seam, not a
+// builder, as an application's projection modules would; that is the sanctioned composition seam, not a
 // reach into internals. The overlay logic (`optimisticEntity`) is public.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -82,7 +82,7 @@ export const bookmarkOverlay: EntityOverlayDescriptor<'sort_order'> = {
 /** Columns the overlay COALESCEs from an active intent's `change`. */
 export const BOOKMARK_OVERLAY_COLUMNS = ['title', 'url'] as const;
 
-// ── The app's server envelope (intentionally unlike the host app's `{ data: { revision } }`) ─────────
+// ── The app's server envelope (intentionally unlike `{ data: { revision } }`) ────────────────────────
 
 /** A 2xx bookmark-mutation response: `{ ok: true, bookmark: { rev } }`. */
 interface BookmarkOkBody {

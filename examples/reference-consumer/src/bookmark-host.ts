@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // The reference consumer's composition root. A real second app has exactly one layer that opens
-// the engine, loads its schema, and authors its Kysely projections; the host app's is `store.worker.ts`
-// plus its `projection/*.ts` modules. Those build on `@statebloom/local-first/internal` (the
+// the engine, loads its schema, and authors its Kysely projections, typically a store worker
+// plus its projection modules. Those build on `@statebloom/local-first/internal` (the
 // documented composition seam that exposes the PGlite engine handle + query builder); ordinary
 // feature code and the whole write path use the stable `@statebloom/local-first` barrel (see
 // bookmark-app.ts). @statebloom/local-first/internal.ts names this file as an intended consumer of

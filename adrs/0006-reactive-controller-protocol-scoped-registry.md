@@ -1,409 +1,347 @@
 # ADR-0006: Reactive Controller protocol + scoped custom-element registry (StateBloom view layer)
 
-- Status: Draft (design study — gates Phase 2 of the OSS front-end strategy)
+- Status: Accepted. The Reactive Controller protocol, the tag prefix, the registration guard and
+  explicit registration are implemented. **Scoped custom-element registries are not built**; they
+  remain a possible opt-in tier (§2).
 - Date: 2026-07-01
-- Addresses gaps **G3** (reuse primitive) and **G4** (registration collision) of the OSS front-end
-  strategy
-- Related: the app-coupling inventory (the sizing exercise this builds on), the generic-core ESM
-  packages (G5), the headless a11y primitive (G1/G2), and the side-effect-registration landmine
-  (§"Migration note")
-- Supersedes nothing; refines the §4 G3/G4 recommendations in
-  the project's OSS frontend strategy with a concrete interface + a corrected G4 default.
-
-> **Draft, not Accepted.** This is the design artifact for G3/G4. It commits the _shape_ of the
-> Phase 2 view-authoring seam so the proofs of concept build against a fixed target; the actual
-> refactor of `mount*` and the registry helper land as Phase 2 tasks, not here.
+- Scope: how `@statebloom/view` packages reusable stateful behavior, and how StateBloom elements get
+  their tag names on a page they share with other code.
+- Related: [ADR-0008](./0008-headless-state-exposure-styling-contract.md) (the styling side of the
+  same primitives), [ADR-0010](./0010-compound-parts.md) (compound elements, which host controllers),
+  [ADR-0011](./0011-baseline-support-floor.md) (the browser support floor),
+  [ADR-0017](./0017-progressive-custom-element-ownership.md) (who owns which DOM), and
+  [`packages/view/DESIGN.md`](../packages/view/DESIGN.md) (implementation reasoning)
+- Supersedes nothing.
+- Amended: 2026-12-25: status changed from Draft to Accepted. Three undated addenda (one prefix per
+  page, the collision default, state-preserving HMR) were folded into §2, the migration note became
+  §3, and the worked examples now use code from this repository.
 
 ## Context
 
-The OSS strategy (§4) names two view-layer gaps that block an embeddable library:
+StateBloom was extracted from an application. When this decision was made, its view layer had two
+gaps that stood in the way of an embeddable library.
 
-- **G3 — the reuse primitive is ad-hoc.** Reusable stateful behavior is delivered today as ~34
-  `mount*(container, …args) => Dispose` functions with no shared signature, no named lifecycle, and
-  no composition story. Each one imperatively creates its `app-*` element, wires subscriptions, and
-  returns a teardown closure. The inventory confirms the pattern is real and load-bearing:
-  `mountRoutedListController` already generalizes the sync-reader lifecycle across four list
-  views with **zero domain coupling**: the extracted `ElectricReaderController` takes its scope signal and
-  id extractor as constructor-injected parameters (`scope: Signal<S>` + `scopeId: (s: S) => string`)
-  rather than importing the host app's `workspaceState` singleton — and `mountProjectionGrid` does the same for the store→virtual-list binding — but neither is expressed as
-  a _named, documented, composable_ unit a contributor (or an external consumer) can discover and
-  reuse.
+**Reusable behavior had no common shape.** On 2026-07-01 the application had about 34
+`mount*(container, ...args) => Dispose` functions. Each created an element, wired its subscriptions
+and returned a teardown closure. They shared no signature, no named lifecycle and no way to compose
+two behaviors. The cost was concrete. Four list views had to rebuild their data readers when the
+workspace id arrived after mount. Code that missed that asynchronous rebuild passed its unit tests
+and failed end-to-end tests against a fresh stack. A fix written inside one `mount*` function does
+not reach the next one. The shared routine extracted for those views worked with no domain coupling
+once its scope signal was passed in, which showed that the behavior could be a reusable unit.
 
-- **G4 — global registration collides.** `customElements.define('sb-toaster', …)` writes to the one
-  global `CustomElementRegistry`. An embeddable library cannot own global tag names: a host app that
-  already defines `app-*`, or two StateBloom versions on one page, throw `NotSupportedError` on the second
-  `define`. Mandatory to solve before anything ships as a dependency.
+**Tag registration is global.** `customElements.define('sb-toaster', ...)` writes to the document's
+one global registry. If the page already defines that tag, or loads two StateBloom versions, the
+second `define` throws `NotSupportedError`. A library that other pages embed cannot assume it owns a
+tag name.
 
 Two facts constrain the solution:
 
-1. **We are not on LitElement.** The runtime is signals-first (`@statebloom/view`: `html`/`render`,
-   `signal`/`computed`/`effect`), and elements are plain `HTMLElement` subclasses. Any protocol we
-   adopt has to drive rendering through _our_ scheduling, not Lit's property-based `requestUpdate`.
-2. **The v0.1 core is headless / light-DOM** (§5.1 verdict). Scoped registries — the canonical G4
-   answer — are attached to a **shadow root**. Light-DOM + scoped registries is a contradiction, so
-   G4's "recommended" option (scoped registries) cannot be the _default_ for a headless v0.1. This
-   ADR corrects that.
+1. **StateBloom does not use LitElement.** `@statebloom/view` is signals-first
+   (`signal`/`computed`/`effect` with `html`/`render`), and its elements are plain `HTMLElement`
+   subclasses. A lifecycle protocol has to drive rendering through StateBloom's own scheduling, in
+   place of Lit's reactive properties.
+2. **The core is headless and renders into light DOM.** Consumers bring their own styling, so page
+   CSS has to reach the elements. The scoped-registry approach available on 2026-07-01 attached a
+   registry to a shadow root, which these elements do not have.
 
-The `mount*` façade itself is not the problem — it is a fine imperative entry point. The problem is
-that it is _all there is_: there is no lifecycle object underneath it that behavior can be attached to
-and composed.
+The `mount*` entry point was fine as an imperative façade. What was missing was an object with a
+lifecycle underneath it, to which behavior could be attached.
 
 ## Decision
 
-### 1. Adopt the Lit/SWC Reactive Controller protocol, structurally, over our own host
+### 1. Adopt the Reactive Controller protocol, structurally, over our own host
 
-StateBloom adopts the **Reactive Controller** interface pair, using Lit's exact member names so
-controllers are structurally interoperable with the Lit/SWC ecosystem (a Lit `ReactiveController`
-works with our host, and ours works inside a `LitElement`), **without taking a LitElement runtime
-dependency**:
+StateBloom uses Lit's Reactive Controller interface pair with Lit's member names, and takes no
+runtime dependency on LitElement. The interfaces are in `packages/view/src/reactive-controller.ts`:
 
 ```ts
-// @statebloom/view — the protocol (names match Lit's for structural interop)
 export interface ReactiveController {
-  hostConnected?(): void; // host entered the document — acquire subscriptions/readers here
-  hostDisconnected?(): void; // host left / torn down — release everything acquired above
-  hostUpdate?(): void; // before the host renders — derive/prepare state
-  hostUpdated?(): void; // after the host renders — measure DOM, focus, etc.
+  hostConnected?(): void; // the host connected: acquire subscriptions, readers, listeners
+  hostDisconnected?(): void; // the host was torn down: release everything acquired above
+  hostUpdate?(): void; // before the host renders: derive state the render reads
+  hostUpdated?(): void; // after the host renders: measure DOM, manage focus
 }
 
 export interface ReactiveControllerHost {
   addController(controller: ReactiveController): void;
   removeController(controller: ReactiveController): void;
-  /** Schedule a (coalesced) re-render of the host. The signals-driven analogue of Lit's requestUpdate. */
   requestUpdate(): void;
-  /** Resolves after the next render flushes — for tests and post-update work. */
   readonly updateComplete: Promise<boolean>;
 }
 ```
 
-The **host** owns the render loop and the lifecycle edges; a **controller** owns one slice of
-stateful behavior (a reader subscription, a focus trap, a roving-tabindex manager) and hooks into the
-host via the four callbacks. `host.addController(c)` wires `c` into the host's lifecycle;
-`c` calls `host.requestUpdate()` when its state changes. This is exactly the split G3 asks for:
-_behavior composition_ becomes "attach N controllers to a host" instead of "hand-write the wiring in
-each `mount*`."
+The **host** owns the render loop and the lifecycle edges. A **controller** owns one slice of
+behavior, such as a timer, a subscription or roving tabindex. Composing behavior means attaching
+several controllers to one host. A controller receives what it needs (signals, element accessors)
+through its constructor and does not import an application singleton, so it can be reused and tested
+alone.
 
-Underneath, the host is a thin base — a plain `HTMLElement` (or a headless `MountHost` for
-non-element mounts) that batches `requestUpdate()` into a single rAF flush via `@statebloom/view`'s
-scheduler and fans the lifecycle edges out to its controllers on `connectedCallback` /
-`disconnectedCallback`. No shadow DOM is required by the protocol itself.
+Three hosts implement the protocol, sharing one internal controller list
+(`packages/view/src/controller-registry.ts`):
 
-**The `mount*` signature stays** as the imperative façade — `mount*(container) => Dispose` becomes a
-five-line adapter that news up a host, `addController`s the relevant controllers, connects it, and
-returns `() => host.disconnect()`. This keeps every existing call site working and makes the
-migration incremental (controller-by-controller), not a big-bang rewrite.
+| Host                                         | Rendering                                          | `hostConnected` runs    |
+| -------------------------------------------- | -------------------------------------------------- | ----------------------- |
+| `MountHost`                                  | Calls the render callback given to its constructor | Before the first render |
+| The element `defineView` generates           | Renders its template into its own light DOM        | After the first render  |
+| `CompoundHostElement`, the base for ADR-0010 | None; `requestUpdate()` does nothing               | When the element asks   |
 
-### 2. G4 default is **configurable prefix + registration guard**; scoped registries are the opt-in shadow-DOM tier
+`defineView` connects controllers after its first render because they manage the children that render
+creates: `RovingTabindexController` reads its items in `hostConnected`. The parts of a compound
+element update through their own effects, so `hostUpdate` and `hostUpdated` never run on that host.
 
-> **Status: Accepted and implemented.** The registration-baseline decision below — `defineElement`
->
-> - the `tag()`/`configureTagPrefix()` prefix resolver — shipped in `packages/view/src/define-element.ts`
->   (tests: `packages/view/src/define-element.test.ts`). `defineView` (`packages/view/src/define-view.ts`)
->   and every caller uses `defineElement` (`defineFormElement` was removed in #204). This acceptance is
->   scoped to §2 (the registration baseline) only — §1 (the Reactive Controller
->   protocol) and the rest of this ADR remain as their own top-of-document status indicates.
+**Scheduling is synchronous by default.** `requestUpdate()` on a connected `MountHost` or `defineView`
+element renders before it returns, except that a `defineView` element inside a signal `batch()`
+renders when the batch ends. Both accept a scheduler (`MountHost`'s second constructor argument,
+`defineView`'s `schedule` option) that can defer the work to an animation frame or a microtask, and
+requests made before the scheduler runs are coalesced. In `defineView` the scheduler defers only the
+DOM commit and `hostUpdated`. The template still runs as soon as a signal it reads changes, because
+that is how it stays subscribed. By default, an update requested from inside a flush is drained in
+the same flush, up to 100 iterations, after which the host throws a flush-loop error.
 
-Because v0.1 is headless / light-DOM (constraint 2 above), the **baseline** registration strategy is
-the fallback the strategy doc listed as "(B)", promoted here to the default:
+**`updateComplete`** resolves `true` when the pending update commits. It resolves `false` when a render
+or an update hook throws, or when the host disconnects first. The error itself propagates to the code
+that triggered the update, or to the scheduler that ran it.
 
-- **A central `defineElement(localName, ctor, opts?)` helper** — generalizing the repo's existing
-  `defineFormElement`/`if (!customElements.get(name))` guard into one authority. It is **idempotent**
-  (re-defining the same `(name, ctor)` is a no-op) and **collision-aware** (a different ctor already
-  holding the tag warns and no-ops rather than throwing `NotSupportedError`).
-- **A configurable tag prefix.** Elements register under `<prefix>-<localName>`; the default prefix is
-  `sb`, overridable once at bootstrap by the host app. Templates reference tags
-  through a resolver (`tag('toaster')` → `'sb-toaster'`), never as bare string literals, so the
-  prefix is a single source of truth and two versions can coexist under distinct prefixes.
-- **Scoped custom-element registries** (open-wc `ScopedElementsMixin`, backed by the
-  `@webcomponents/scoped-custom-element-registry` polyfill until the native
-  `ShadowRoot`-scoped registry ships everywhere) are the **opt-in isolation tier** for the specific
-  primitives that §5.1 already earmarks for shadow DOM (things that _must_ encapsulate) and for the
-  strongest multi-version-coexistence guarantee. They are not the v0.1 default because they require a
-  shadow root the headless core deliberately does not create.
+**Connect and disconnect are balanced.** Controllers disconnect in reverse order of attachment. An
+error in one controller's connect or disconnect hook does not stop its siblings, and is rethrown
+after all of them have run. A controller added to a connected host is connected at once, and one
+removed from a connected host is disconnected at once.
 
-This is the one place this ADR **diverges from §4/§5's G4 recommendation** (which named scoped
-registries as "(A) recommended"): a headless light-DOM core cannot make scoped registries the default,
-so prefix+guard is the baseline and scoped registries move to the encapsulated-primitive tier.
+**The `mount*` façade stays** as an adapter for code that needs an imperative entry point:
+`mount*(container) => Dispose` creates an element that owns its host, or composes a `MountHost`
+directly, and returns the teardown. This let existing call sites survive while behavior moved to
+controllers one at a time. It is not a recommended way to write a new component; use `defineView` for
+components and a controller for shared behavior. The `mount-host-compose` lint rule in
+`packages/statebloom-lint-preset` reports an exported `mount*` function that wires its own lifecycle,
+in files that import `MountHost` or `ReactiveController`.
 
-#### Addendum: the prefix is single-page-single-prefix, and the collision is a silent trap
+### 2. The default is a configurable prefix and a registration guard
 
-Two points the baseline above leaves implicit are deliberate v0.1 scope decisions, recorded here so an embedder learns them up front rather than
-discovering them the hard way. The full engineering reasoning lives in `define-element.ts`'s module
-header; the decisions:
+Light DOM rules out a shadow-root registry as the default (constraint 2), so StateBloom registers in
+the global registry and manages the names. The code is `packages/view/src/define-element.ts`.
 
-1. **Single-page-single-prefix is an accepted v0.1 limitation — a per-instance prefix is deferred, not
-   built.** `configureTagPrefix` sets one process-/module-wide prefix; `createApp()` does **not** thread
-   a per-instance prefix through `CreateAppOptions`, and this is correct for v0.1:
-   - _Multi-instance, same version_ already works with no per-instance prefix. Two `createApp()` calls
-     from the same bundle share one module copy, so they register with the **same constructor
-     reference** — `defineElement`'s `existing === ctor` idempotent no-op path, no warning. They want
-     the same tags (same components); distinct per-instance prefixes would be actively wrong.
-   - _Multi-version coexistence_ is the real gap, and threading a prefix through `CreateAppOptions` does
-     **not** close it. Two versions are almost always bundled separately, so each ships its **own copy**
-     of `define-element.ts` with its own module-level `currentTagPrefix`; one bundle's
-     `configureTagPrefix` cannot see the other's. The ability to give a second version a distinct prefix
-     therefore already exists (call `configureTagPrefix` at that bundle's bootstrap) — a
-     `CreateAppOptions` field adds no isolation power over it. Collisions vanish only if the two prefixes
-     actually differ, which requires **out-of-band coordination between separately-authored bundles**
-     that no local API can manufacture. The actual trap is that the default prefix (`sb`) is
-     identical for everyone.
-   - Because `tag()`/`configureTagPrefix()` have **zero production callers** today (the app hardcodes
-     literal `app-*` names), making `tag()` resolve per-instance would mean threading a resolver through
-     every template call site in the whole component tree — a large, speculative change against no
-     consumer. This is the same scope discipline that deferred scoped registries above. Revisit when
-     `tag()` gains a real caller to design against.
-2. **The collision behavior is a silent correctness trap; embedders opt into fail-loud.**
-   `defineElement` warns once and **keeps the first registration** on a different-constructor collision
-   — it never throws. The second caller's component code never backs that tag, and there is no exception
-   to catch, only a `console.warn` easy to miss in production. An embedder who wants fail-loud passes an
-   `onCollision` that throws (supported escape hatch, covered by `define-element.test.ts`). See also the
-   G4 entry in the project's OSS frontend strategy.
+- **`configureTagPrefix(prefix)`** sets the prefix, which is `sb` by default. An application calls it
+  once at startup, before anything registers.
+- **`tag(localName)`** resolves a name under the current prefix: `tag('toaster')` returns `sb-toaster`.
+  It only builds the name. Library code resolves its tags through it, so the prefix has one source of
+  truth. Every `defineX()` function in `@statebloom/view` and `@statebloom/ui` uses the current prefix
+  when called without a tag, and `@statebloom/devtools` does the same in
+  `installStatebloomDevtools()`.
+- **`defineElement(name, ctor, options?)`** is the one registration path. It takes the full tag name.
+  Registering the same class under the same tag again does nothing. Without a custom-element registry
+  (server rendering, a Node test) it does nothing. `defineView({ tag })` registers through it.
 
-#### Addendum: the collision default is fail-loud in dev/test, fail-soft in production
+`defineElement` replaced a guard that covered form elements only (`defineFormElement`, removed in
+[#204](https://github.com/statebloom/statebloom/issues/204)).
 
-The collision default matches the repo-wide per-row-validation posture (the host project's rules, and
-`icon.ts`'s `isProductionEnvironment()` gate for unregistered icon names): **throw in dev/test,
-warn-and-keep-first-registration in production**. `onCollision` remains the explicit override for
-either extreme, in any environment.
+#### One prefix per page
 
-**Why a dev throw is safe.** The risk to rule out is HMR: if the Vite dev server hot-swapped a
-registered custom-element class in place, every edit of an element's file would re-evaluate its
-module, produce a **new** class reference for the same component, and hit `defineElement`'s collision
-path (`existing === ctor` is referential equality, and hot-swapped classes never satisfy it). Without
-custom-element-aware HMR that does not happen: no module in `packages/*` uses
-`import.meta.hot`/`import.meta.hot.accept`, and with no `accept()` in the propagation chain Vite
-falls back to a **full page reload** when an element's file is touched (the dev server logs
-`[vite] (client) page reload <file>`). A full reload creates
-a brand-new realm with an empty `customElements` registry, so there is no cross-reload collision to
-trip. The gate is a plain `NODE_ENV !== 'production'` check (mirroring `icon.ts`, which reads
-`process.env.NODE_ENV` through an untyped `globalThis` cast rather than `import.meta.env`, for the
-same cross-package and Vitest-testability reasons its own header documents), with no separate
-dev/test distinction and no strict opt-in.
+The prefix is module-wide. There is no prefix per application instance, for these reasons:
 
-**What a dev/test collision means.** Because that path never re-triggers `defineElement` with a stale
-class reference, every collision that reaches the default `onCollision` in dev/test is real: two
-different components picked the same tag, the same module was loaded twice as two separate copies (the
-multi-version case named in the previous addendum), or a test double-registers a tag. All three are
-bugs worth surfacing immediately. `define-view.test.ts` (a second `defineView` call always builds a
-**new** class, so a repeated call against the same tag is a genuine collision, not idempotency) and
-`define-element.test.ts` holds the full dev-throw / prod-warn / `onCollision`-override matrix as the
-source of truth for the default's shape. (`form-associated-element.test.ts` once asserted the throw
-through `defineFormElement`'s delegation; that test was removed with `defineFormElement` in #204.)
+- **Several instances of one version already work.** They share one copy of the module and register
+  the same classes under the same tags, which is the no-op case. They want the same tags, because they
+  are the same components.
+- **Two versions on one page are the real gap, and a per-instance option would not close it.** They are
+  almost always bundled separately, so each has its own copy of the module and its own prefix. Each
+  can already set a distinct prefix at startup. The collision goes away only if the two prefixes
+  differ, and no local API can coordinate that between separately built bundles. The trap is that
+  `sb` is the default for everyone.
+- **The cost is high.** Resolving `tag()` per instance would mean threading a resolver through every
+  template in the component tree, with no consumer to design it against.
 
-**How `onCollision` composes with the default.** `onCollision` has the type
-`(name: string, existingCtor: CustomElementConstructor) => void` and is called only on a genuine
-collision (never for a not-yet-registered tag or a same-constructor no-op). When a caller does **not**
-supply it, the fallback (`defaultOnCollision`) is environment-aware. An explicit `onCollision` —
-whether it throws, warns, logs through a host's own telemetry, or silently swallows the collision —
-overrides the default in **every** environment.
+The question reopens when a consumer needs tags that differ per instance.
 
-#### Addendum: the dev-only state-preserving HMR path does not trip the collision throw
+#### Collisions throw in development and test, and warn in production
 
-The fail-loud-dev collision default holds because the host app full-page-reloads on any edit to a
-registering module, so no everyday HMR case trips it. Scaffolded `create-statebloom` apps add
-state-preserving, custom-element-aware HMR as an **opt-in** path, reconciled with that default
-rather than weakening it. The host app wires no custom-element HMR, so it still full-reloads
-and its collision default remains a true-collision detector.
+A collision is either a tag already held by a different class, or a class already registered under a
+different tag (the Custom Elements specification forbids both). In either case the existing
+registration stays.
 
-The mechanism and the reconciliation:
+- **Outside production** `defineElement` throws an error that names the tag and the fix.
+- **In production** (`NODE_ENV === 'production'`) it logs a `console.warn` and continues, so a
+  collision does not take down a page. The second class never backs the tag, and the warning is easy
+  to miss.
+- **`onCollision`** in `options` replaces the default in every environment. An embedder can pass a
+  function that throws, logs to its own telemetry or ignores the collision. It receives the requested
+  tag, the class involved and, when the class already has another tag, that tag.
 
-- **An already-defined constructor cannot be replaced**, and `defineView` mints a new class per call —
-  so a naive HMR re-execution WOULD hit `defineElement`'s dev throw. A hot update is not routed a
-  hot update through `defineElement` at all. Instead, `defineView` holds a **mutable per-definition
-  options reference** behind the stable, once-registered class; an HMR re-definition of the same tag
-  swaps that reference and re-renders the definition's live instances **in place**, never
-  re-registering the tag. The collision throw is therefore untouched — a genuine
-  different-component tag collision (no HMR involved) still throws in dev exactly as before.
-- **The routing between "collision" and "hot-swap" is an explicit dev-only opt-in.** The swap only
-  happens when a runtime hook is installed (`installDefineViewHotReload`, wired by the create-statebloom
-  Vite plugin, dev-only). With the hook absent — production, and the host app — a repeat
-  `defineView(tag)` still reaches `defineElement` and still throws the default. So enabling HMR
-  reinterprets a **same-tag re-definition** as a hot-swap rather than a collision; that is a
-  deliberate, documented dev-only tradeoff, scoped to apps that turn HMR on.
-- **Production is unchanged.** `defineView` and the element reach every swap step through one
-  binding, `viewHotReload` in `define-view-element.ts`, which only a bare
-  `process.env.NODE_ENV !== 'production'` branch assigns: the gate the package's other dev-only code
-  uses. A production build folds that branch, so the swap steps, the `activeOptions` writer, the
-  live-instance sets and the hook slot are dropped, installed hook or not, and `defineView`'s
-  production registration behavior and bytes are unaffected by them.
-  `define-view-hmr.prod-bundle.node.test.ts` pins this for esbuild and Vite production builds. The
-  nullable hook alone cannot do it, because a bundler cannot prove that a `let` binding stays
-  `null`.
-- **Incompatible edits fall back to a full reload.** A change to a component's declared
-  `props`/`properties` keys (whose accessors/observed-attributes are construction-fixed) cannot be
-  swapped in place, so the path deliberately falls back to a **full page reload** — the exact behavior
-  the host app takes on every edit, and which the opt-in path takes only when an in-place swap is genuinely impossible.
+This is the same split StateBloom uses for other authoring errors, such as an unregistered icon name.
+A development collision is worth an immediate error because it is a real bug: two components chose one
+tag, one module was loaded as two copies, or a test registered a tag twice. `defineView` creates a new
+class on every call, so calling it twice with one tag is a collision too.
+`packages/view/src/define-element.test.ts` and `packages/view/src/define-element.node.test.ts` cover
+both defaults and the override.
 
-This addendum records the decision; it does not reopen §2's registration baseline or the collision
-default, both of which stand.
+#### Hot reload does not trip the collision error
 
-## Worked examples — mapping existing `mount*` onto the protocol
+Without a plugin, nothing accepts a hot update for a module that registers an element, so Vite reloads
+the page. The new page starts with an empty registry, and no collision occurs.
 
-### Example 1 — `mountRoutedListController` → `ElectricReaderController` (the reference case)
+State-preserving hot reload is an opt-in for `defineView`. `@statebloom/vite-hmr` provides it, and the
+`create-statebloom` template enables it. It has to avoid the collision path, because a registered
+class cannot be replaced and re-running the module creates a new one:
 
-`mountRoutedListController` is already 90% a controller: its `RoutedListHost` exposes
-`requestRender()` (≈ `requestUpdate()`) and `workspaceId()`, and its body _is_ the four lifecycle
-edges written by hand — build readers when the scope id resolves (`hostConnected` +
-scope-signal-driven rebuild), subscribe → render (`hostUpdate`), destroy readers + unsubscribe on
-teardown (`hostDisconnected`). Formalizing it:
+- **Mechanism.** The generated class stays registered and reads its options through a mutable
+  reference. When an edited module calls `defineView` with the same tag, the hook swaps that reference
+  and re-renders the live instances in place, keeping compatible state. `defineElement` is not called.
+- **Opt-in.** The swap happens only after `installDefineViewHotReload()` runs, which the plugin injects
+  in the dev server. Without it, a repeated `defineView` with one tag throws as described above. With
+  it, a repeated tag is read as an edit of the same component, including when two components have
+  picked the same tag by mistake. That is the tradeoff of turning it on.
+- **Fallback.** An edit that cannot be swapped reloads the page. That covers changes to the declared
+  `props` or `properties` names, a prop's default, attribute or reflect flag, the declared `events` or
+  their dispatch options, and the declared `cssStates` names. An error thrown while swapping also
+  reloads.
+- **Production.** The swap code is reachable only from a `process.env.NODE_ENV !== 'production'`
+  branch, so a production build drops it, whether or not the hook is installed. A nullable hook alone
+  would not achieve that, because a bundler cannot prove the variable stays `null`.
+  `packages/view/src/define-view-hmr.prod-bundle.node.test.ts` checks esbuild and Vite builds.
+
+#### Scoped registries are not built
+
+A scoped registry would let two libraries use one tag name with no coordination, which is stronger
+isolation than a prefix. It was accepted as an opt-in tier for primitives that need shadow DOM and for
+pages that must run several versions side by side. No package ships it, and no StateBloom element
+creates a shadow root today.
+
+The route named on 2026-07-01 was open-wc's `ScopedElementsMixin` over the
+`@webcomponents/scoped-custom-element-registry` polyfill. The platform has moved since. As checked on
+2026-12-25:
+
+- Native scoped registries are
+  [Baseline Newly available since 2026-10-27](https://web-platform-dx.github.io/web-features-explorer/features/scoped-custom-element-registries/).
+  Under ADR-0011, using them needs a capability check and a fallback.
+- The native API can also
+  [scope a registry to an individual element](https://developer.chrome.com/blog/scoped-registries), so
+  a shadow root is no longer the only place to attach one. Ordinary page markup still uses the
+  document's registry, and
+  [a node's registry cannot be changed once set](https://developer.mozilla.org/en-US/docs/Web/API/CustomElementRegistry/initialize).
+
+The default therefore stays the prefix and the guard. Anyone building the tier should start from the
+native API and decide again which elements it applies to.
+
+### 3. Registration is an explicit call
+
+A module that calls `customElements.define()` when it loads depends on being loaded. TypeScript erases
+an import used only for types, and a bundler can drop an import from a package marked free of side
+effects. The element then never registers and stays inert. In the originating application this passed
+unit tests, which import the module directly, and failed in the bundled application. A library is more
+exposed, because the consumer owns the bundler configuration.
+
+So importing a StateBloom package registers no elements. Registration happens in a function the
+application calls: `defineInput()`, `defineSelect()`, `defineView({ tag })`, or a function such as
+`dialog()` that registers the element it is about to create. A bundler keeps a call the application
+makes, and the guard in §2 makes repeating it safe. Spectrum Web Components addresses the same problem
+with a separate registering entry point per component.
+
+Each package declares its remaining side effects in `package.json`. `@statebloom/view` and
+`@statebloom/devtools` set `"sideEffects": false`. `@statebloom/ui` lists its CSS files and
+`dist/merge.js`, which registers a class merger. A package that adds a module which registers elements
+on import must list that module.
+
+## Worked examples
+
+### A controller on a `defineView` element
+
+From `examples/devtools-demo/src/docs/composition.ts`. The controller acquires its timer on connect and
+releases it on disconnect. The template reads the controller's signal, so no `requestUpdate()` call is
+needed.
 
 ```ts
-// The reader lifecycle, extracted verbatim from mountRoutedListController, as a reusable controller.
-// The scope signal and its id extractor are constructor-injected, not imported — the class
-// itself has no idea `workspaceState` exists. Every production call site (mountRoutedListController,
-// mountRoutedGridController, mountPortfolioView) passes the host app's `workspaceState` +
-// `(s) => s.workspace?.id ?? ''` at the call site; the controller only knows `Signal<S>` + `scopeId`.
-class ElectricReaderController<B, S> implements ReactiveController {
-  private bundle: B | null = null;
-  private unsubs: Dispose[] = [];
-  private readerScopeId = '';
+export class ClockController implements ReactiveController {
+  readonly now = signal(new Date());
+  private timer = 0;
 
-  constructor(
-    private host: ReactiveControllerHost,
-    private view: { build(scopeId: string): B; readers(b: B): ElectricReader<unknown>[] },
-    private scope: Signal<S>,
-    private scopeId: (scope: S) => string
-  ) {
+  constructor(host: ReactiveControllerHost) {
     host.addController(this);
   }
 
-  hostConnected() {
-    // subscribe to the injected scope signal; rebuild + requestUpdate on change (the f569b0c0 fix)
-    this.unsubs.push(subscribeSignal(this.scope, () => this.rebuild()));
-    this.rebuild();
+  hostConnected(): void {
+    this.timer = setInterval(() => this.now.set(new Date()), 1000);
   }
 
-  hostDisconnected() {
-    for (const off of this.unsubs) off();
-    if (this.bundle) for (const r of this.view.readers(this.bundle)) r.destroy();
-    this.bundle = null;
-  }
-
-  private rebuild() {
-    const id = this.scopeId(this.scope.peek());
-    if (id === this.readerScopeId) return;
-    this.readerScopeId = id;
-    /* teardown old readers, build new bundle, subscribe each to host.requestUpdate() */
-    this.host.requestUpdate();
-  }
-
-  get rows(): B | null {
-    return this.bundle;
+  hostDisconnected(): void {
+    clearInterval(this.timer);
   }
 }
+
+export const ClockView = defineView({
+  tag: 'docs-clock',
+  state: (_inputs, host) => ({ clock: new ClockController(host) }),
+  template: ({ clock }) => html`<time>${clock.now().toISOString()}</time>`,
+});
 ```
 
-The list view becomes: a host element whose `render()` reads `controller.rows`, plus
-`new ElectricReaderController(this, view, workspaceState, (s) => s.workspace?.id ?? '')` in its
-constructor. The scope-async-rebuild bug the current comment documents (passes unit, fails
-fresh-stack E2E) is solved **once, in the controller**, and every consumer inherits the fix —
-which is the whole G3 argument.
+### One controller on two hosts, and a `mount*` façade
 
-`ProjectContextReaderController` — the `projectContextState`-scoped sibling class used by the
-project-surface views (`mountProjectDashboard`, `mountProjectTasks`, `mountProjectPlan`) — had the
-same class of coupling: it imported `projectContextState` directly rather than taking it as an
-injected scope. It was deliberately kept as a separate class rather than folded into
-`ElectricReaderController` (see its file header), so it is not covered by the injected scope above. Applying the same
-injected-scope treatment to it is a natural follow-up.
-
-### Example 2 — `mountToaster` → `ToastController` (the trivial case)
-
-The simplest `mount*` shows the protocol scales down without ceremony:
+`examples/devtools-demo` builds one member picker twice. In `member-picker-stage2.ts` a `defineView`
+element is the host:
 
 ```ts
-class ToastController implements ReactiveController {
-  private off: Dispose | null = null;
-  private toasts: ToastMessage[] = [];
-  constructor(private host: ReactiveControllerHost) {
-    host.addController(this);
-  }
-  hostConnected() {
-    this.off = subscribeToasts((t) => {
-      this.toasts = t;
-      this.host.requestUpdate();
-    });
-  }
-  hostDisconnected() {
-    this.off?.();
-    this.off = null;
-  }
+new RovingTabindexController(host, {
+  container: () => host.querySelector('[data-list]'),
+  items: () => [...host.querySelectorAll<HTMLElement>('[data-option]')],
+});
+```
+
+In `member-picker-stage3.ts` a hand-written element owns a `MountHost` and attaches the same controller
+with the same accessors. The element calls `host.connect()` and `host.disconnect()` from its own
+lifecycle callbacks, and paints through its own effect. The façade is then short:
+
+```ts
+export function mountMemberPicker(container: HTMLElement, config: MemberPickerConfig): Dispose {
+  const el = document.createElement(MEMBER_PICKER_STAGE3_TAG) as MemberPickerElement;
+  el.configuration = config;
+  container.append(el);
+  return () => {
+    el.remove();
+  };
 }
 ```
 
-`mountToaster()` stays a one-liner façade: create a host, `new ToastController(host)`, append, return
-`() => host.remove()`. Subscribe-in-connected / unsubscribe-in-disconnected is the entire behavior —
-no hand-wired teardown closure to get wrong.
-
-## Migration note — the side-effect-registration landmine
-
-`customElements.define(…)` runs as a **module side-effect**. Bundlers (esbuild/Rollup/Vite)
-tree-shake modules whose exports are unused, and drop bare imports they judge side-effect-free. In
-practice an element imported `import type`-only, or whose bare
-side-effect import was pruned, **never registered** — the element silently failed to upgrade,
-_passed unit tests_ (jsdom registers on direct import), and _failed real bundled E2E_. The host app works
-around it with bare side-effect imports (`import '../elements/overlays/ToasterElement'`), the eager
-barrel (`features/main-eager.ts`), and the `defineFormElement` guard.
-
-For an OSS library this is **worse**, because the consumer owns the bundler config, not us. Two
-consequences for the Phase 2/G5 packaging:
-
-1. **Prefer explicit, reachable registration over module side-effects.** When registration happens in
-   an explicit `register()` call, or lazily inside a controller's `hostConnected`, it is _reachable
-   code_ a bundler cannot tree-shake — not a droppable side-effect. This is a concrete design argument
-   for the controller protocol over bare-`define()`-at-module-load, and it aligns with SWC's
-   per-component `…/sp-*.js` register entry points (G5).
-2. **Mark `sideEffects` honestly per package.** Each element package's registering entry point must be
-   listed in `package.json#sideEffects` so a consumer's bundler preserves it; the pure controller/host
-   modules stay `sideEffects: false` for tree-shaking. The `defineElement` guard (Decision §2) carries
-   forward unchanged — it is the idempotency that makes both eager barrels and lazy `register()` calls
-   safe to call more than once.
-
-Net migration path: `defineFormElement` → generalized `defineElement` (guard preserved); bare
-side-effect import + eager barrel → explicit `register()` entry points as packages split (G5); hosts
-resolve tags through the prefix resolver instead of hardcoded `app-*` literals.
+[The tutorial](../guides/one_spectrum_tutorial.md) walks through both versions.
 
 ## Consequences
 
 Positive:
 
-- G3 gets a named, documented, composable unit (`ReactiveController`) with two worked reference
-  implementations already present in-tree — `mountRoutedListController` and `mountToaster` are the
-  proof, not hypotheticals.
-- Structural Lit-name compatibility buys ecosystem interop (Lit controllers, `@lit-labs/ssr` later)
-  with **zero LitElement runtime dependency** — consistent with the "platform + tiny reactive core"
-  North Star.
-- The `mount*` façade and every call site survive; migration is controller-by-controller and
-  reversible.
-- G4 has a light-DOM-compatible default (prefix+guard) that ships in v0.1, with a real isolation tier
-  (scoped registries) reserved for the shadow-DOM primitives that actually need it.
-- The registration design neutralizes the side-effect-registration landmine for external consumers.
+- Reusable behavior has a name, a lifecycle and a composition rule. A lifecycle fix made in a
+  controller reaches every consumer.
+- The interfaces match Lit's, so controllers can move between the two libraries with no shared
+  dependency, within the limits below.
+- `mount*` call sites could migrate one controller at a time, and each step could be reverted.
+- The registration default works in light DOM, and two versions can share a page under distinct
+  prefixes.
+- Registration does not depend on how a consumer's bundler treats side effects.
 
 Tradeoffs:
 
-- Prefix+guard gives **weaker** isolation than scoped registries: two versions coexist only if they
-  choose distinct prefixes (cooperative), and a host that squats a prefixed tag still wins. True
-  hostile-coexistence needs the shadow-DOM scoped-registry tier — deferred with §5.1's shadow-DOM
-  primitives, not solved in v0.1.
-- Adopting Lit's interface names invites the assumption that we _are_ Lit; docs must state the
-  structural-only relationship explicitly.
-- The `updateComplete`/scheduler host base is new surface area to build and test before the first
-  controller can migrate.
+- **A prefix is weaker isolation than a scoped registry.** Two versions coexist only if they choose
+  different prefixes, and a page that already holds a prefixed tag keeps it.
+- **Matching Lit's names invites the assumption that StateBloom is Lit.** The match is structural, and
+  behavior differs. StateBloom hosts render synchronously by default. `updateComplete` resolves
+  `false` on an error, where Lit's rejects. `removeController` disconnects the controller, where Lit's
+  only forgets it. A `defineView` element runs `hostConnected` after its first render, where Lit runs
+  it before. A controller that relies on `requestUpdate()` to repaint does nothing useful on a
+  compound element. No test in this repository runs a Lit controller on a StateBloom host, or the
+  reverse.
+- **StateBloom maintains its own hosts and scheduling.** That is code LitElement would have supplied.
 
 ## Rejected alternatives
 
-- **G3(B): formalize `mount*`'s signature without a lifecycle protocol.** Rejected: standardizing the
-  argument shape does nothing for _behavior composition_ — the actual gap. You still hand-wire
-  subscription lifecycles in every function, which is the exact class of bug (`mountRoutedListController`'s
-  workspace-async rebuild) the protocol eliminates once.
-- **Adopt LitElement wholesale.** Rejected: pulls in a second reactivity system alongside our signals,
-  contradicts the tiny-reactive-core thesis, and forces shadow DOM / property-based updates we've
-  deliberately avoided. Structural interface compatibility gets the ecosystem benefit without the
+- **Standardize the `mount*` signature without a lifecycle protocol.** It would align the arguments and
+  leave composition unsolved. Each function would still wire its own subscriptions, which is where the
+  asynchronous rebuild bug came from.
+- **Adopt LitElement.** It would add a second reactivity system beside signals, along with
+  property-based updates and a shadow root by default. That conflicts with a small signals core that
+  renders into light DOM. Matching the interface gives controller interoperability without the
   dependency.
-- **G4(A) scoped registries as the v0.1 default.** Rejected for v0.1: scoped registries require a
-  shadow root, which the headless light-DOM verdict (§5.1) does not create. Kept as the opt-in tier for
-  encapsulated primitives.
-- **Keep global `app-*` registration, document the collision as a known limitation.** Rejected:
-  disqualifies the library from embedding — the entire point of G4.
-- **Registration via bare module side-effects (status quo).** Rejected for OSS packaging: the
-  side-effect-registration landmine is a consumer-bundler hazard we cannot control; explicit `register()` entry
-  points are the industry-proven (SWC) mitigation.
+- **Scoped registries as the default.** The approach available on 2026-07-01 needed a shadow root,
+  which the light-DOM core does not create. §2 records what has changed and why the default stands.
+- **Keep fixed global tags and document the collision as a limitation.** A page with a conflicting tag
+  could not embed the library, which was the problem to solve.
+- **Register as a side effect of importing a module.** It depends on bundler behavior the library does
+  not control (§3).
+- **A tag prefix per application instance.** It would not separate two bundled versions, and it would
+  touch every template (§2).

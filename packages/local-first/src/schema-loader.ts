@@ -1,7 +1,6 @@
 // Loads a caller-injected client DDL into the engine and stamps a schema version, so a stale local
 // database (one whose schema no longer matches the DDL) is detected and discarded on boot. The DDL
-// is a parameter: this loader carries no app-specific schema; the host app supplies its generated
-// `PGLITE_SCHEMA_SQL` via `app-bindings.ts`.
+// is a parameter: this loader carries no app-specific schema; the consumer supplies it.
 import type { Intent } from '@statebloom/boundaries';
 import type { PgliteEngine } from './engine.js';
 import { copyStaleRowsToQuarantine, DROP_QUARANTINE_TABLE } from './intent/quarantine.js';

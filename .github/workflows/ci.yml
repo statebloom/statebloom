@@ -290,8 +290,8 @@ jobs:
     #     changed; remedy: undo the extra work, or record it with `pnpm bench:baseline counts`.
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
-    # resolve a module specifier, add that package to WORKSPACE_IMPORTS in
-    # scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
+    # resolve a module specifier, copy that package and add it to the import map in
+    # stageServerRoot in scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
     # to add to WORKSPACE_IMPORTS in scripts/create-statebloom-nobuild-check.mjs; island follows the
     # package manifests, so declare the dependency in the package that imports it, and interop is
     # bundled, so its build names it.

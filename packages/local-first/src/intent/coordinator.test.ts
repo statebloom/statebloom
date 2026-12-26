@@ -783,7 +783,7 @@ describe('emit while an intent is pending', () => {
       const revision = field(field(body, 'data'), 'revision');
       return typeof revision === 'number' ? revision : undefined;
     };
-    // The shape of the host app's task adapter, kept local: test helpers do not cross packages.
+    // The shape of an application's task adapter.
     const mutation: EntityMutationAdapter = {
       createAuditLabel: 'task.create',
       createPath: () => '/tasks',

@@ -1,29 +1,29 @@
 # ADR-0040: StateBloom changelog, migration aids and breaking changes before 1.0
 
-- Status: **Proposed.** The owner accepts or amends it on review of the pull request that adds it.
+- Status: Accepted
 - Date: 2026-12-04
-- Issue: plan migration tooling before the first publish
-- Related: ADR-0012 (scope freeze), ADR-0039 (publication to npm under `@statebloom`), the StateBloom
-  compatibility and versioning policy (what counts as a breaking change per surface).
+- Scope: how published StateBloom packages record changes and make breaking changes before 1.0.
+- Related: [.changeset/README.md](../.changeset/README.md), the working instructions for writing an
+  entry, including what counts as a breaking change.
 
 ## Context
 
-Every `@statebloom/*` package is at `0.1.0` and none has been published. The first publish is the
-point after which a breaking change reaches people who installed an earlier version, and agents that
-write StateBloom code keep producing whichever API they learned. Three things have to be settled
-before it:
+At the date of this decision every package is at `0.1.0` and no release has been published. The first
+publish is the point after which a breaking change reaches people who installed an earlier version,
+and agents that write StateBloom code keep producing whichever API they learned. Three things have to
+be settled before it:
 
-1. **The changelog format.** The compatibility policy names Keep a Changelog headings (`Added`,
-   `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`), while the packages are versioned with
-   Changesets, whose generated changelog groups entries by bump level (`Major Changes`,
-   `Minor Changes`, `Patch Changes`). The two do not produce the same file.
+1. **The changelog format.** Keep a Changelog groups entries by kind of change (`Added`, `Changed`,
+   `Deprecated`, `Removed`, `Fixed`, `Security`). The packages are versioned with Changesets, whose
+   generated changelog groups entries by bump level (`Major Changes`, `Minor Changes`,
+   `Patch Changes`). The two do not produce the same file.
 2. **Migration aids.** The Declare UI language ships `declare-changes <file>`, which lists what
    changed since the release a file was written for. StateBloom has neither such a command nor
    codemods, and is about to break APIs: required `traceId`/`spanId` fields were added to
    `@statebloom/observe`'s `TraceEventBase`, a type its README calls stable.
-3. **Breaking changes before 1.0.** Semver lets a `0.x` minor break. The policy also asks for a
-   deprecation window when a real consumer exists, which after the first publish is anyone who
-   installed the package.
+3. **Breaking changes before 1.0.** Semver lets a `0.x` minor break. After the first publish anyone
+   who installed a package is a real consumer, so whether a break owes a deprecation window has to be
+   answered.
 
 The packages have no installed base, so the tooling decided here is sized for that: it has to work
 for the first release and leave the data a later tool needs, not anticipate an ecosystem.
@@ -42,7 +42,7 @@ The entry convention:
 2. A breaking change's entry starts with `**Breaking:**`, names every affected identifier in
    backticks, and ends with a `Migration:` sentence saying what to change at the call site.
 3. A deprecation's entry starts with `**Deprecated:**` and names the replacement.
-4. An entry cites the StateBloom repository issue or pull request when there is one.
+4. An entry cites the issue or pull request when there is one.
 5. `CHANGELOG.md` is in each package's `files`, so the history of the installed version is in
    `node_modules` and readable offline.
 6. The first section of every changelog is `0.1.0`, the first published version. Changes made before
@@ -63,8 +63,8 @@ Alternatives:
 - **Changesets with a custom changelog generator that emits Keep a Changelog headings.** Keeps both,
   at the cost of a generator module to maintain for a difference in headings.
 - **Changelog generated from commit messages** (release-please, semantic-release). Commit messages
-  are written for maintainers, one commit can touch several packages, and the exported repository
-  starts from a single commit. A changeset summary is written for adopters, per package.
+  are written for maintainers, and one commit can touch several packages. A changeset summary is
+  written for adopters, per package.
 - **GitHub releases only.** Not in the tarball, not readable offline, and not versioned with the code.
 
 ## Decision 2: no changes command or codemods before 1.0; entries name identifiers instead
@@ -131,15 +131,13 @@ Alternatives:
 
 ## Consequences
 
-- Each package published at the first release (`boundaries`, `core`, `devtools`, `local-first`,
-  `observe`, `router`, `testing`, `ui`, `view`, `vite-hmr`) carries a `CHANGELOG.md` whose first
-  section is `0.1.0` and lists it in `files`. `changeset version` inserts later sections above it.
-- The StateBloom repository carries `.changeset/config.json` and a `.changeset/README.md` that
-  states the entry convention, and `@changesets/cli` is a development dependency of its workspace.
-  The contributing guide asks for a changeset with every change to a published package.
+- The `@statebloom/*` packages (`boundaries`, `core`, `devtools`, `local-first`, `observe`, `router`,
+  `testing`, `ui`, `view`, `vite-hmr`) each carry a `CHANGELOG.md` whose first section is `0.1.0` and
+  list it in `files`. `changeset version` inserts later sections above it.
+- The repository carries `.changeset/config.json` and a `.changeset/README.md` that states the entry
+  convention, and `@changesets/cli` is a development dependency of the workspace. The contributing
+  guide asks for a changeset with every change to a published package.
 - The first publish is `changeset publish` of `0.1.0` with no pending changesets. Every later release
   goes through `changeset version`.
-- The compatibility policy's changelog format and `0.x` sections follow this ADR: Changesets headings
-  with the `**Breaking:**` and `**Deprecated:**` markers, and no deprecation window owed before 1.0
-  except where the second bullet of Decision 3 asks for one.
+- No deprecation window is owed before 1.0, except where the second bullet of Decision 3 asks for one.
 - Not built: the changes command and any codemod. Their triggers are in Decision 2.

@@ -10,7 +10,7 @@ This package is **adopter evidence only**. `react`, `react-dom`, `vue`, `svelte`
 `@sveltejs/vite-plugin-svelte`, `solid-js`, `lit`, `preact` and
 `@angular/{core,compiler,common,platform-browser}` are
 `devDependencies` of this private workspace and of nothing else: they reach no publishable
-StateBloom package, no host app, and no production bundle
+StateBloom package and no production bundle
 (`scripts/framework-dependency-containment.test.ts` fails otherwise).
 
 ## Verified versions
@@ -50,9 +50,10 @@ one contract rather than two that happen to agree.
 
 Two cases are real-browser only, for measured reasons:
 
-- `scenario-3-pre-definition-property-replay` — happy-dom implements no custom-element upgrade.
-  `customElements.define` leaves an already-created element a plain `HTMLElement`, and
-  `customElements.upgrade()` is a no-op there.
+- `scenario-3-pre-definition-property-replay`: it is about native upgrade, and ADR-0017 does not
+  accept happy-dom as proof of upgrade timing and order. happy-dom 21 does upgrade elements, but
+  departs from the specification, for example by calling `connectedCallback` twice when it upgrades
+  an element on connect.
 - `a11y-real-enter-key-activates-the-control` — a synthetic `KeyboardEvent` does not drive a native
   button's default activation identically across engines, so the press has to come from outside the
   page. The harness and the page hand off through `window.__conformance.keyboardRequests`.
@@ -81,7 +82,7 @@ generic component per framework that renders an entry in that framework's syntax
 the components, the parts of the compounds and the declared events. `pnpm check:component-elements`
 compares that list with the shipped elements, so a new element or event without a case fails there.
 
-These cases need a real browser: happy-dom has no popovers, dialogs or form internals.
+These cases need a real browser: happy-dom has no popovers or form internals.
 
 ### What a host has to know
 

@@ -242,7 +242,7 @@ export class MountHost implements ReactiveControllerHost {
    *
    * Use this when a test needs to observe a completed render after driving state a controller reacts
    * to without going through the default synchronous path, e.g. a host built with an injected
-   * async/rAF {@link UpdateScheduler} (ADR-0006 production config), where `requestUpdate()` schedules
+   * async/rAF {@link UpdateScheduler} (ADR-0006 §1), where `requestUpdate()` schedules
    * work that this host's `schedule` hasn't run yet. Calling this forces that pending work through
    * immediately, without needing to invoke the scheduler's captured callback (a test-harness detail)
    * or `await updateComplete` (which still needs the real scheduler to tick).

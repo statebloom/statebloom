@@ -16,15 +16,13 @@ import fixtureBarrelSource from './__fixtures__/kernel-boundary-leak/fixture-bar
 // API surface a consumer builds on. These tests enforce its two contracts:
 //   1. the generic kernel primitives are present and consumable;
 //   2. no app-specific (Task/Project/Plan/Comment/Risk/…) entity leaks through it.
-// A concrete projection or an app mutation adapter belongs on the host app (the default export), not
-// here.
+// A concrete projection or an app mutation adapter belongs in the application, not here.
 //
 // The checks enumerate the *resolved* export surface rather than scanning `index.ts` text:
 // `Object.keys(kernel)` for the runtime dimension (reflecting however many re-export hops a value
 // passed through), and an AST parse of the declared `export type` clauses for the type dimension
 // (type-only bindings are erased at runtime, so `n in kernel` is always false for them even though
-// the name still leaks into the generated public `.d.ts`). Import-level coupling to app packages
-// (the host app, …) is enforced package-wide by `statebloom-layering-check`.
+// the name still leaks into the generated public `.d.ts`).
 
 /**
  * Case-insensitively tokenizes a PascalCase/camelCase export name into its constituent words,

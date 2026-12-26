@@ -19,7 +19,7 @@ import { firstTabbable } from './tabbable.js';
 
 /**
  * Feature-detect the Invoker Commands API (`command`/`commandfor`) for the fallback tracked:
- * Baseline `newly` since 2025-12-12, ledger row in `scripts/baseline-fallback-expiries.tsv`, ADR-0011.
+ * Baseline `newly` since 2025-12-12, ledger row in `scripts/statebloom-guards/baseline-fallback-expiries.tsv`, ADR-0011.
  *
  * The check probes `command` support, but what it gates here is the plain declarative
  * `popovertarget` attribute, not `command`/`commandfor` themselves. A plain click-to-toggle popover
@@ -328,7 +328,7 @@ export class PopoverElement extends HTMLElementBase {
   };
 }
 
-/** StateBloom's default tag for the popover (the `sb-*` prefix, ADR-0006 G4). A host registers under
+/** StateBloom's default tag for the popover (the `sb-*` prefix, ADR-0006 §2). A host registers under
  * another tag by passing it to {@link definePopover}. */
 export const POPOVER_DEFAULT_TAG = 'sb-popover';
 

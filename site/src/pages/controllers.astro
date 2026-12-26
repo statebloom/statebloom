@@ -25,8 +25,18 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     itself to an element with <code>host.addController(this)</code>. The element calls its
     <code>hostConnected</code> each time it connects and <code>hostDisconnected</code> each time it
     disconnects, and <code>hostUpdate</code> and <code>hostUpdated</code> around each render. The
-    names are Lit's <code>ReactiveController</code> members, so a Lit controller runs on a
-    StateBloom element and a StateBloom controller on a Lit element, with no shared code.
+    names are Lit's <code>ReactiveController</code> members, so the two libraries' controllers have
+    the same shape, with no shared code.
+  </p>
+
+  <p>
+    The match is structural, and behavior differs. A StateBloom host renders synchronously by
+    default. <code>updateComplete</code> resolves <code>false</code> on an error, where Lit's
+    rejects. <code>removeController</code> disconnects the controller, where Lit's only forgets it.
+    A <code>defineView</code> element calls <code>hostConnected</code> after its first render, where
+    Lit calls it before. On a compound element, such as an accordion, <code>requestUpdate()</code>
+    does nothing. No test in the StateBloom repository runs a Lit controller on a StateBloom element,
+    or the reverse, so test a shared controller on both.
   </p>
 
   <h2 id="write">Write a controller</h2>

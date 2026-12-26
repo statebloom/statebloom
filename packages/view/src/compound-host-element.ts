@@ -1,5 +1,5 @@
 // The shared base for StateBloom compound primitives (ADR-0010). Every compound (Select in
-// overlays/select.ts, RadioGroup, ToggleGroup, Accordion, Table) inherits this one
+// overlays/select.ts, RadioGroup, ToggleGroup, Accordion) inherits this one
 // non-template-rendering `ReactiveControllerHost`.
 //
 // Why not `defineView`: `defineView` owns and re-renders the element's light DOM. A compound Root
@@ -65,9 +65,8 @@ export abstract class CompoundHostElement
   /**
    * This element's writer for its own UI state: `internals.states` + `:state()`, which a consumer
    * can style but cannot forge, used instead of ADR-0008 `data-*` attributes on every part that
-   * owns state. See `custom-states.ts` for the mechanism and ADR-0008's amendment on the
-   * unforgeable state channel for which nodes it applies to (only real custom elements; a plain
-   * templated child keeps `data-*`).
+   * owns state. See `custom-states.ts` for the mechanism and ADR-0008 §6 and §7 for which nodes it
+   * applies to (only real custom elements; a plain templated child keeps `data-*`).
    *
    * `protected`, so only the element writes its own state. Lazy for the same reason as
    * `ariaDefaults`: list-rendered parts that own no custom state allocate nothing. It shares

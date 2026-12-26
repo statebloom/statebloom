@@ -148,7 +148,7 @@ model (`guides/design_system_authoring.md`):
 - Factories emit **Tailwind-v4 utility class strings** bridged to `@theme` design tokens (e.g.
   `bg-success-strong`, `text-app-fg`, `data-[highlighted]:bg-accent-soft`, `border-border-control`).
 - Elements render into the **light DOM** (no shadow root) and expose state through **two channels,
-  chosen by what kind of node carries the state** (ADR-0008's custom-state amendment):
+  chosen by what kind of node carries the state** (ADR-0008 §6 and §7):
   - **A real custom element** exposes its own state as a **custom state** on
     `ElementInternals.states`, styled `:state(name)`. It cannot be forged from consumer code, because the
     handle is private to the element. This covers `<sb-radio>`, `<sb-toggle>`, the

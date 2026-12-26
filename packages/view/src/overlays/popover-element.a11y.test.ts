@@ -212,7 +212,7 @@ describe('PopoverElement a11y', () => {
   // Declarative `popovertarget` as a progressive enhancement over the imperative click-listener
   // path, gated on `'command' in HTMLButtonElement.prototype` (the fallback tracked by Baseline
   // `newly` since 2025-12-12 for the Invoker Commands API that check probes; see
-  // scripts/baseline-fallback-expiries.tsv and ADR-0011). Every engine here has both, so the tests
+  // scripts/statebloom-guards/baseline-fallback-expiries.tsv and ADR-0011). Every engine here has both, so the tests
   // above run the declarative path; these pin what is particular to it.
   describe('declarative popovertarget progressive enhancement', () => {
     it('wires popovertarget, and one click opens exactly once', async () => {

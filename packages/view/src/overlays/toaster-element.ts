@@ -703,7 +703,7 @@ export class ToasterElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the toaster (the `sb-*` prefix, ADR-0006 G4). A host registers under
+/** StateBloom's default tag for the toaster (the `sb-*` prefix, ADR-0006 §2). A host registers under
  * another tag by passing it to {@link defineToaster}. */
 export const TOASTER_DEFAULT_TAG = 'sb-toaster';
 

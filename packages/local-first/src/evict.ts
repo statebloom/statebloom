@@ -7,8 +7,7 @@ import { idKey, UUID_KEY } from './id-key.js';
 
 /**
  * The eviction allowlist: each workspace-scoped table mapped to the column holding its workspace
- * id. Injected by the consumer (as `SyncTableKeys` is in the host app) so this generic
- * kernel routine carries no app-specific table names. See the host app map in `app-bindings.ts`.
+ * id. Injected by the consumer so this generic kernel routine carries no app-specific table names.
  */
 export type EvictScopedTables = Record<string, string>;
 
@@ -90,7 +89,7 @@ export type ProjectScopedResolution =
       readonly pivot: ProjectPivot;
     };
 
-/** The project-scoped eviction allowlist. See the host app map in `eviction-classification.ts`. */
+/** The project-scoped eviction allowlist, supplied by the consumer. */
 export type EvictProjectScopedTables = Readonly<Record<string, ProjectScopedResolution>>;
 
 /**

@@ -54,10 +54,9 @@ export interface ConformanceEnvironment {
   /**
    * Whether this environment is a real browser engine. Two cases need one and say so, rather than
    * being approximated:
-   *   - Native upgrade (scenario 3). happy-dom does not implement it at all:
-   *     `customElements.define` leaves an already-parsed element as a plain `HTMLElement`, and
-   *     `customElements.upgrade()` is a no-op there (measured). ADR-0017 names this as one of the
-   *     things happy-dom cannot prove.
+   *   - Native upgrade (scenario 3). happy-dom 21 upgrades elements but departs from the
+   *     specification (it calls `connectedCallback` twice when it upgrades on connect), and
+   *     ADR-0017 does not accept it as proof of upgrade timing and order.
    *   - Real key input (the keyboard accessibility case), for the reason given on `pressEnter`
    *     above.
    */

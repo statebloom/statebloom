@@ -1,6 +1,6 @@
 # StateBloom runtime authoring contract
 
-**Scope:** `packages/view` (the future `@statebloom/view`): the reactivity core
+**Scope:** `packages/view` (`@statebloom/view`): the reactivity core
 (`signals.ts`) and the owned renderer/controller layer (`reactive-controller.ts`, `define-view.ts`,
 `render.ts`). This page collects two pieces of authoring know-how in one place: **when a write
 reaches the screen** (the two-clock scheduling model), and **how a component talks to the outside
@@ -166,7 +166,7 @@ the user pauses. It sits in the middle of the commonly cited 150-400ms search-as
 into a factory's or component's options object (`defineView`'s `state`/`template` closures, the
 primitive factories' `onClick`-style options such as `button({ onClick })`), are the convention for
 component APIs in `@statebloom/view` and the primitives built on it, **for same-runtime composition**.
-A host app view mounting a primitive from a lit-html template receives every callback-prop as a
+An application view mounting a primitive from a lit-html template receives every callback-prop as a
 property.
 
 **The subset of an API that crosses a host boundary also gets a second, declared channel:** a
@@ -220,9 +220,9 @@ Two cases that look close and do not qualify:
 - **A factory option is not a boundary.** `button({ onClick })` is a TypeScript function call in the
   same program that calls the factory. There is no attribute and no property for a host to intercept,
   because the host never sees the call. Only element inputs are at risk.
-- **An element composed only inside the host app is not a boundary.** The host app's own views
-  mount it from lit-html templates, where a callback-prop is delivered as a property. It fails
-  condition 1.
+- **An element composed only inside its own application is not a boundary.** The application's own
+  StateBloom views mount it from lit-html templates, where a callback-prop is delivered as a
+  property. It fails condition 1.
 
 "Likely to be adopted from another framework" is not part of the test. Condition 1 is a fact about
 the package's exports that can be read off the manifest; a criterion an author has to forecast is
@@ -366,28 +366,22 @@ and the package's export snapshot makes adding one a one-way door.
   `packages/view/src/define-view.ts` (the per-element render effect and its optional `schedule`).
 - The auto-batch mechanism referenced in the worked example: `packages/view/src/render.ts`.
 - The debounce primitive: `packages/view/src/debounce.ts`
-  (`createDebouncedCallback`/`DEFAULT_DEBOUNCE_MS`), used by
-  the host app's `onSearchChange`.
+  (`createDebouncedCallback`/`DEFAULT_DEBOUNCE_MS`).
 - [`packages/view/README.md`](../packages/view/README.md): package overview; links
   here for the full scheduling/events story.
 - [ADR-0006](../adrs/0006-reactive-controller-protocol-scoped-registry.md): the Reactive Controller
-  protocol this document's scheduling section builds on. Its addendum records the dev-only
+  protocol this document's scheduling section builds on. Its §2 records the dev-only
   state-preserving HMR path for `defineView`.
-- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-hmr` package: design in
-  `../superpowers/specs/2026-07-20-2921-state-preserving-hmr-design.md`
-  (the design's shape matches the package; only its packaging differs), the exact "what is / isn't
-  state-preserving" contract in a scaffolded app's `README.md` ("Hot reloading (dev)"), and the
-  implementation split across `packages/view/src/define-view-hmr.ts` (the swap/registry) and
-  `packages/vite-hmr/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
+- State-preserving `defineView` HMR, shipped as the `@statebloom/vite-hmr` package: the exact "what
+  is / isn't state-preserving" contract is in a scaffolded app's `README.md` ("Hot reloading (dev)"),
+  and the implementation is split across `packages/view/src/define-view-hmr.ts` (the swap/registry)
+  and `packages/vite-hmr/src/vite-statebloom-hmr.ts` (the Vite plugin, consumed by
   `create-statebloom`'s scaffold and installable directly in an existing app; see that package's
   README). Dev-only and tree-shaken from production.
-- ADR-0016: **`template()` has no error boundary, by
-  decision.** A throw on a signal-driven re-render propagates out of the write that triggered it and
-  leaves every sibling view that already re-rendered in the new state, so the page ends up
-  half-updated. The host app contains this at the route (a notice appended alongside the view, never
-  replacing it). The ADR explains why the runtime does not add a boundary in `commitRender()` (the
-  one place that could attribute the error exactly) ahead of the package's export snapshot, and
-  what a consumer of the published package does instead.
+- **`template()` has no error boundary.** A throw on a signal-driven re-render propagates out of the
+  write that triggered it and leaves every sibling view that already re-rendered in the new state, so
+  the page can end up half-updated. The runtime does not contain it; an application that needs to
+  should catch it around the write, for example at the route.
 - [`design_system_authoring.md`](./design_system_authoring.md) §9 ("Coming from React"): maps a
   React developer's `useEffect`/`onClick` intuitions onto this document's scheduling and events
   sections.

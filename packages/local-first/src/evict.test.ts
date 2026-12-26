@@ -5,10 +5,9 @@
 // A test that only checked "some rows went" would pass against a partial eviction, which is the
 // failure this primitive is shaped to prevent (see `projectEvictionOrder`).
 //
-// The DDL below is a minimal stand-in for five of the host app's client-store tables, carrying only the
+// The DDL below is a minimal stand-in for five example client-store tables, carrying only the
 // columns the resolution strategies name. The kernel is app-agnostic and must not import
-// the host app; the host app checks separately, against a
-// live `information_schema`, that these column names match the generated client schema.
+// application code.
 import { describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from './engine.js';

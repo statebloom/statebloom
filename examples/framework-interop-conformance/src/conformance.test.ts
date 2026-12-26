@@ -4,9 +4,9 @@
 // in exactly one place (`src/spec/conformance-spec.ts`) and cannot drift between the two legs.
 //
 // What this leg proves and what it does not: happy-dom models DOM shape, node identity, attributes,
-// properties and callback invocation faithfully enough for sixteen of the eighteen cases. The two it
-// cannot reach (scenario 3, because it implements no custom-element upgrade at all, and the
-// real-Enter accessibility case, because it has no OS-level key input) are marked
+// properties and callback invocation faithfully enough for sixteen of the eighteen cases. The other
+// two (scenario 3, because happy-dom's upgrade departs from the specification in timing and order,
+// and the real-Enter accessibility case, because it has no OS-level key input) are marked
 // `requires: 'real-browser'` and run only in the real-browser leg
 // (`pnpm check:framework-interop`) rather than approximated here.
 // ADR-0017's "what happy-dom cannot prove" section is the governing rule.

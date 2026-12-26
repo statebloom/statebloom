@@ -34,7 +34,7 @@ export interface PgliteEngine {
 }
 
 export interface OpenEngineOptions {
-  /** Data directory URL, typically `memory://` for the in-memory store (ADR-0023). */
+  /** Data directory URL, typically `memory://` for the in-memory store. */
   dataDir: string;
   /**
    * An initialised cluster to load instead of running initdb (PGlite's `loadDataDir`): a tarball
