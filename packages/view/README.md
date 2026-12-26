@@ -1008,11 +1008,12 @@ the window moves. `selectedRanks` then returns every rank of the result, built o
 
 ## Grid row activation by pointer type
 
-A mouse press, or a pointer event with no `pointerType`, selects a `createVirtualList` or
-`createTable` row and fires `onActivate` (and `onSelect`) on `pointerdown`. A touch or pen tap does
-so on `pointerup` instead, and only when the contact moved at most 10 CSS px, the list did not
-scroll and no `pointercancel` arrived, so scrolling the list by touch never opens the row the
-finger started on. A non-primary touch is not a tap and cancels a pending one.
+A press selects a `createVirtualList` or `createTable` row and fires `onActivate` (and `onSelect`)
+on `pointerup`, never on `pointerdown`. A mouse press, or a pointer event with no `pointerType`,
+must be released over the row it went down on (the same `rowId`, when you give one): releasing
+anywhere else does nothing. A touch or pen tap counts only when the contact moved at most 10 CSS px,
+the list did not scroll and no `pointercancel` arrived, so scrolling the list by touch never opens
+the row the finger started on. A non-primary touch is not a tap and cancels a pending one.
 
 A press or tap on a control in a cell runs only that control: it does not select or activate the row.
 A control here is a link, button, field, `<label>`, `<summary>`, media element with `controls`,

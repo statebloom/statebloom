@@ -133,9 +133,9 @@ export interface VirtualListOptions<Row> {
   label?: string;
   /**
    * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
-   * editor, has focus; or a pointer tap); the host opens its detail. A mouse press activates on
-   * `pointerdown`. A touch or pen tap activates on `pointerup`, and only when the contact moved at
-   * most 10 CSS px and the list did not scroll: a pan never activates.
+   * editor, has focus; or a pointer press); the host opens its detail. A press activates on
+   * `pointerup`. A mouse press must be released over the row it went down on. A touch or pen tap
+   * must move at most 10 CSS px with no scroll of the list: a pan never activates.
    */
   onActivate?: (rank: number, row: Row | null) => void;
   /**

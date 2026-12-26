@@ -309,7 +309,9 @@ describe('VirtualList keymap: a grid nothing selects in', () => {
     }
     const row = container.querySelector('[data-rowindex="3"]');
     for (const init of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }]) {
-      row?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ...init }));
+      for (const type of ['pointerdown', 'pointerup']) {
+        row?.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, ...init }));
+      }
     }
     expect(list.selectedRank).toBe(1);
     expect(list.selectedRanks).toEqual([]);

@@ -333,22 +333,26 @@ const TAP_SLOP_PX = 10;
 
 /** Pointer input for one list: the container's `pointerdown` handler and the gesture it may own. */
 export interface PointerInput {
-  /** Drops a pending touch or pen tap and its gesture listeners without activating anything. */
+  /** Drops a pending press and its gesture listeners without activating anything. */
   cancel(): void;
   readonly handlePointerDown: (e: PointerEvent) => void;
 }
 
-/** A touch or pen contact on a row, waiting for its `pointerup` to become a tap. */
-interface PendingTap {
-  /** The key of the editable column the contact started on, or null (another cell, or not a cell). */
+/** A pointer held down on a row, waiting for its `pointerup` to become a press. */
+interface PendingPress<Row> {
+  /** The key of the editable column a touch or pen contact started on, else null. */
   readonly columnKey: string | null;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly pointerId: number;
   /** The hit host's rank at `pointerdown`. */
   readonly rank: number;
+  /** The row's data at `pointerdown`, or null while it is still to be delivered. */
+  readonly row: Row | null;
   readonly scrollTop: number;
   readonly shiftKey: boolean;
+  /** A touch or pen contact, which may turn into a pan. */
+  readonly touch: boolean;
   readonly x: number;
   readonly y: number;
 }
@@ -357,7 +361,7 @@ type PressModifiers = Pick<PointerEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>;
 
 /** Selects (and, for a plain press, activates) `rank` as a pointer press with `mods` held. */
 function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): void {
-  // The window may have shrunk since the rank was read (a deferred tap reads it at down time).
+  // The window may have shrunk since the rank was read (a tap reads it at down time).
   if (rank < 0 || rank >= s.count) return;
   if (!s.selectable && (mods.ctrlKey || mods.metaKey || mods.shiftKey)) return;
   // Modifier-clicks build a multi-selection without opening the row.
@@ -393,7 +397,7 @@ function editableCellAt<Row>(
 
 /**
  * A double-click on an editable cell opens its editor (the mouse counterpart of F2): the click's
- * `pointerdown` already moved the cursor to the row, and this makes the cell the active one and edits
+ * `pointerup` already moved the cursor to the row, and this makes the cell the active one and edits
  * it. A click with a modifier, or on the open editor or another control in a cell, is not this gesture.
  */
 export function handleDoubleClick<Row>(s: VListState<Row>, e: MouseEvent): void {
@@ -407,14 +411,38 @@ export function handleDoubleClick<Row>(s: VListState<Row>, e: MouseEvent): void 
 }
 
 /**
- * Mouse presses (and synthetic events with no `pointerType`) select and activate on `pointerdown`.
- * Touch and pen presses only do so on the same pointer's `pointerup`: until then the browser may
- * still claim the contact as a pan, which ends in `pointercancel`, and a scroll is not a tap. The
- * `pointermove`/`pointerup`/`pointercancel` listeners exist only while such a contact is pending.
+ * The rank of the data row a `pointerup` was released over, or null when it was not on one. The point
+ * is hit-tested because Gecko targets the release of a text-selection drag at the pressed row; a
+ * synthetic event with no coordinates has only its target.
+ */
+function releasedRank<Row>(s: VListState<Row>, e: PointerEvent): number | null {
+  const root = s.container.getRootNode() as Document | ShadowRoot;
+  const hit =
+    e.clientX || e.clientY ? root.elementFromPoint(e.clientX, e.clientY) : e.composedPath()[0];
+  let node = (hit ?? null) as Node | null;
+  while (node && node.parentNode !== s.layer) node = node.parentNode;
+  const rank = (node as HTMLElement | null)?.dataset.rowindex;
+  return rank === undefined ? null : Number(rank);
+}
+
+/** Whether `rank` still holds what was pressed: by id with `rowId`, else by its place. */
+function isPressedRow<Row>(s: VListState<Row>, press: PendingPress<Row>, rank: number): boolean {
+  const { rowId } = s.options;
+  const row = rowAt(s, rank);
+  return rowId && press.row && row ? rowId(row) === rowId(press.row) : rank === press.rank;
+}
+
+/**
+ * A press selects and activates its row on the same pointer's `pointerup`, never on `pointerdown`,
+ * so it can still be abandoned (WCAG 2.5.2). A mouse press (or one with no `pointerType`) must be
+ * released over the row it went down on. A touch or pen contact must end as a tap: until its
+ * `pointerup` the browser may still claim it as a pan, which ends in `pointercancel`, and a scroll is
+ * not a tap. The `pointermove`/`pointerup`/`pointercancel` listeners exist only while a press is
+ * pending.
  */
 export function createPointerInput<Row>(s: VListState<Row>, container: HTMLElement): PointerInput {
   const doc = container.ownerDocument;
-  let pending: PendingTap | null = null;
+  let pending: PendingPress<Row> | null = null;
 
   const cancel = (): void => {
     if (pending === null) return;
@@ -426,23 +454,33 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
 
   const onMove = (e: PointerEvent): void => {
     if (pending === null || e.pointerId !== pending.pointerId) return;
+    if (!pending.touch) {
+      // A move with no button held: the release went elsewhere (a context menu, a dialog).
+      if (e.buttons === 0) cancel();
+      return;
+    }
     if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) > TAP_SLOP_PX) cancel();
   };
 
   const onUp = (e: PointerEvent): void => {
     if (pending === null || e.pointerId !== pending.pointerId) return;
-    const tap = pending;
+    const press = pending;
     cancel();
-    if (Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > TAP_SLOP_PX) return;
+    if (!press.touch) {
+      const rank = releasedRank(s, e);
+      if (rank !== null && isPressedRow(s, press, rank)) pressRow(s, rank, press);
+      return;
+    }
+    if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
     // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
-    if (container.scrollTop !== tap.scrollTop) return;
-    tapRow(tap);
+    if (container.scrollTop !== press.scrollTop) return;
+    tapRow(press);
   };
 
   // A tap on an editable cell makes it the active cell; a tap on the active cell of the cursor row
   // edits it (touch has no double-click or F2). The editing tap does not select or activate the row
   // again: it is already the cursor row.
-  const tapRow = (tap: PendingTap): void => {
+  const tapRow = (tap: PendingPress<Row>): void => {
     const plain = !tap.ctrlKey && !tap.metaKey && !tap.shiftKey;
     const key = plain ? tap.columnKey : null;
     if (
@@ -463,8 +501,8 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
   };
 
   const handlePointerDown = (e: PointerEvent): void => {
-    const deferred = e.pointerType !== 'mouse' && e.pointerType !== '';
-    if (deferred && !e.isPrimary) {
+    const touch = e.pointerType !== 'mouse' && e.pointerType !== '';
+    if (touch && !e.isPrimary) {
       // A second finger turns the contact into a pinch or multi-finger pan; neither is a tap.
       cancel();
       return;
@@ -482,19 +520,17 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     if (!host) return;
     // The rank is the hit host's, not one derived from the pointer's y: while a re-rank slide
     // runs, a host is drawn away from its layout slot, and the click belongs to the row under the
-    // pointer, not to whichever row's slot that y is. A deferred tap keeps this rank to its
-    // `pointerup` for the same reason.
+    // pointer, not to whichever row's slot that y is. A tap keeps this rank to its `pointerup` for
+    // the same reason.
     const rank = Number(host.dataset.rowindex);
     if (rank < 0 || rank >= s.count) return;
-    if (!deferred) {
-      pressRow(s, rank, e);
-      return;
-    }
     cancel();
     pending = {
-      columnKey: editableCellAt(s, e.target)?.key ?? null,
+      columnKey: touch ? (editableCellAt(s, e.target)?.key ?? null) : null,
       pointerId: e.pointerId,
       rank,
+      row: rowAt(s, rank),
+      touch,
       x: e.clientX,
       y: e.clientY,
       scrollTop: container.scrollTop,
@@ -503,7 +539,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
       shiftKey: e.shiftKey,
     };
     // Capture phase on the document: a touch `pointerup` targets the pressed host only while it
-    // stays connected, and a consumer's `stopPropagation` inside a cell must not strand the tap.
+    // stays connected, and a consumer's `stopPropagation` inside a cell must not strand the press.
     doc.addEventListener('pointermove', onMove, true);
     doc.addEventListener('pointerup', onUp, true);
     doc.addEventListener('pointercancel', onCancel, true);

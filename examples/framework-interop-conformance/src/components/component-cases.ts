@@ -126,7 +126,7 @@ const click =
   (selector?: string) =>
   (element: HTMLElement): void =>
     (selector === undefined ? element : find(element, selector)).click();
-/** A primary-button press on a grid row, which selects on `pointerdown`. */
+/** A primary-button press on a grid row, which selects on `pointerup`. */
 const pressRow =
   (rank: number) =>
   (element: HTMLElement): void => {
