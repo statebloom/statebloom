@@ -183,35 +183,18 @@ export class CheckboxElement extends FormAssociatedElement<
   }
 
   /**
-   * A checkbox is a state-shaped primitive, so its configuration identity is its state.
+   * A checkbox is a state-shaped primitive: its configuration identity is `checked` and
+   * `indeterminate`, the fields `createDraft` reads, so a caller-pushed change to either rebuilds the
+   * draft and its reset baseline. The base's default identity is "always the same entity", which would
+   * drop such a push, and `checkbox-group.ts` could not update one checkbox from another's click.
    *
-   * `FormAssociatedElement.set configuration()` keeps the existing draft (re-rendering only) when the
-   * old and new configurations have the same identity. That default exists to protect a text input's
-   * in-progress typing: the draft there is the user's content, and a caller re-rendering for an
-   * unrelated reason (see `input.ts` and the gallery's password-visibility toggle) must not clobber it.
-   * The base's default identity is `undefined` for everything, i.e. "always the same entity", which is
-   * the right answer for `input`/`textarea` and the wrong one here: a checkbox has no in-progress
-   * authoring state to protect (each activation commits immediately via `onChange`), and `checked`/
-   * `indeterminate` in the configuration are the state a caller legitimately pushes. Under the
-   * default, every `.configuration =` after the first would drop a pushed state change, and
-   * `checkbox-group.ts` could not update one checkbox from another's click in place.
+   * Everything else (`disabled`, `value`, `name`, `label`, ...) keeps the draft, so the user's choice
+   * survives; the same-identity path still re-derives the submitted value, validity and rendering.
    *
-   * The identity is therefore a composite of the fields whose change must rebuild the draft:
-   *   - `checked`/`indeterminate`: what `createDraft` reads.
-   *   - `disabled`/`value`: `serializeFormValue` reads them, and the base caches the serialized
-   *     result in `syncFormValue()`, which the same-identity path does not re-run. Omitting them would
-   *     leave a `disabled`- or `value`-only change submitting a stale value.
-   * `name` is not part of it: `template()` re-applies it to the host on every render, and the
-   * same-identity path still renders, so it is correct without forcing a draft rebuild.
-   *
-   * Returns a primitive because the base compares with `Object.is`; an object literal would
-   * be reference-unequal on every call and force the full path unconditionally, losing the cheap
-   * in-place update for cosmetic-only changes (label/layout/testId) that `checkbox-group.ts` relies on.
-   * The leading segments are booleans, so a `|` inside the caller-supplied `value` (the last segment)
-   * cannot make two distinct states collide on one key.
+   * Returns a primitive because the base compares with `Object.is`.
    */
   protected override configurationIdentity(configuration: CheckboxConfiguration): unknown {
-    return `${configuration.checked}|${configuration.indeterminate === true}|${configuration.disabled === true}|${configuration.value ?? 'on'}`;
+    return `${configuration.checked}|${configuration.indeterminate === true}`;
   }
 
   protected fieldLabel(): string {
