@@ -4,6 +4,8 @@
 - Date: 2026-08-21
 - Amended: 2026-12-25: rewritten as a standalone record and checked against the current code. The
   four profiles and the one-writer rule are unchanged.
+- Amended: 2026-12-26: [ADR-0041](0041-component-contract.md) §4 adds a fifth profile for published
+  elements: the author keeps the children, and the element adds only its own classes, ids and nodes.
 - Scope: which DOM regions StateBloom owns, and when, in each of the four ways to author a component.
   Three of the four are in use. The fourth, Shadow DOM, is possible but no shipped element uses it.
 - Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive

@@ -4,6 +4,8 @@
 - Date: 2026-07-14
 - Amended: 2026-12-25: rewritten as a standalone record; implementation details updated to match the
   shipped code (part state is exposed through `:state()`, and four compound families exist).
+- Amended: 2026-12-26: §5's `configuration` setter is replaced by
+  [ADR-0041](0041-component-contract.md).
 - Scope: how a StateBloom _compound_ primitive (several coordinated elements, such as a trigger, a
   popover and a set of items) is authored and wired.
 - Related: ADR-0006 (Reactive Controller protocol and `defineElement`/`tag()` registration), ADR-0008
@@ -124,8 +126,9 @@ The consumer calls the registrar; importing the module registers nothing.
 ### 5. Simpler primitives keep their simpler shapes
 
 This convention is for **compound** primitives only. A stateless primitive stays a template function
-(`button()`). A stateful but single primitive stays one element with a `configuration` setter
-(`ComboboxElement`, `SliderElement`). A data-driven primitive, where the caller supplies rows as data
+(`button()`). A stateful but single primitive stays one element
+(`ComboboxElement`, `SliderElement`), set up through its own attributes and properties as
+[ADR-0041](0041-component-contract.md) describes; the `configuration` setter it had is removed. A data-driven primitive, where the caller supplies rows as data
 and nobody would author them as elements, stays a config-object factory (`createTable`). Adding parts
 and context to any of these would be ceremony with no composition to justify it. The dividing line is
 whether the consumer must _compose several coordinated sub-elements_.
