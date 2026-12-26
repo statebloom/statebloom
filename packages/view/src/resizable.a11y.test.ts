@@ -404,6 +404,22 @@ describe('resizable step control order and bounds', () => {
     expect(disabled(decrease, increase)).toEqual([null, null]);
   });
 
+  it('data-disabled follows the bound on both kinds of button, whatever the author wrote', () => {
+    const el = mountAuthored('increase');
+    const increase = el.querySelector<HTMLElement>('[data-resizable-step="increase"]')!;
+    const decrease = el.querySelector<HTMLElement>('[data-resizable-step="decrease"]')!;
+    increase.setAttribute('aria-disabled', 'true');
+    const atBound = (): boolean[] =>
+      [decrease, increase].map((control) => control.hasAttribute('data-disabled'));
+    expect(atBound()).toEqual([false, false]);
+    el.value = 10;
+    expect(atBound()).toEqual([true, false]);
+    el.value = 90;
+    expect(atBound()).toEqual([false, true]);
+    el.value = 50;
+    expect(atBound()).toEqual([false, false]);
+  });
+
   it('never overrides an aria-disabled the author wrote on their own button', () => {
     const el = mountAuthored('decrease', 'increase');
     const [decrease, increase] = [...el.querySelectorAll<HTMLElement>('button')];

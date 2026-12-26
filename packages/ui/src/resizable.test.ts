@@ -12,10 +12,10 @@ import {
 } from './resizable.js';
 
 describe('resizableHandleClass', () => {
-  it('draws the divider for both orientations from the aria-orientation the element writes', () => {
+  it('draws the divider for both orientations from the data-orientation the element writes', () => {
     const cls = resizableHandleClass();
-    expect(cls).toContain('aria-[orientation=vertical]:before:border-s-2');
-    expect(cls).toContain('aria-[orientation=horizontal]:before:border-t-2');
+    expect(cls).toContain('data-[orientation=vertical]:before:border-s-2');
+    expect(cls).toContain('data-[orientation=horizontal]:before:border-t-2');
   });
 
   it('draws the divider with a border, which forced colors keep, not a background', () => {
@@ -24,8 +24,8 @@ describe('resizableHandleClass', () => {
 
   it('marks dragging with a wider line and Highlight under forced colors, not colour alone', () => {
     const cls = resizableHandleClass();
-    expect(cls).toContain('aria-[orientation=vertical]:data-[dragging]:before:border-s-4');
-    expect(cls).toContain('aria-[orientation=horizontal]:data-[dragging]:before:border-t-4');
+    expect(cls).toContain('data-[orientation=vertical]:data-[dragging]:before:border-s-4');
+    expect(cls).toContain('data-[orientation=horizontal]:data-[dragging]:before:border-t-4');
     expect(cls).toContain('forced-colors:data-[dragging]:before:[border-color:Highlight]');
   });
 
@@ -52,11 +52,11 @@ describe('resizableStepClass', () => {
     expect(cls).toContain('focus-visible:ring-focus');
   });
 
-  it('mutes an aria-disabled button, with GrayText under forced colors', () => {
+  it('mutes a data-disabled button, with GrayText under forced colors', () => {
     const cls = resizableStepClass();
-    expect(cls).toContain('aria-disabled:text-text-muted');
-    expect(cls).toContain('aria-disabled:hover:text-text-muted');
-    expect(cls).toContain('forced-colors:aria-disabled:[color:GrayText]');
+    expect(cls).toContain('data-[disabled]:text-text-muted');
+    expect(cls).toContain('data-[disabled]:hover:text-text-muted');
+    expect(cls).toContain('forced-colors:data-[disabled]:[color:GrayText]');
   });
 
   it('merges a caller class last', () => {

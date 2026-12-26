@@ -51,11 +51,11 @@ describe('menuItemClass', () => {
 
   it('a submenu-owning item draws an inline-end chevron that mirrors under rtl', () => {
     const cls = menuItemClass();
-    expect(cls).toContain('aria-[haspopup=menu]:after:-rotate-45');
+    expect(cls).toContain('data-[submenu]:after:-rotate-45');
     expect(cls).toContain(
-      '[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:aria-[haspopup=menu]:after:rotate-[135deg]'
+      '[[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:data-[submenu]:after:rotate-[135deg]'
     );
-    expect(cls).toContain('aria-[haspopup=menu]:after:border-current');
+    expect(cls).toContain('data-[submenu]:after:border-current');
   });
 
   it('replaces the user agent button face and keeps the 24px block floor', () => {
@@ -72,17 +72,17 @@ describe('triggers', () => {
     const cls = menuTriggerClass();
     expect(cls).toContain('border-border-strong');
     expect(cls).toContain('bg-transparent');
-    expect(cls).toContain('aria-expanded:bg-surface-muted');
+    expect(cls).toContain('data-[state=open]:bg-surface-muted');
     expect(cls).toContain('after:rotate-45');
-    expect(cls).toContain('aria-expanded:after:rotate-[225deg]');
+    expect(cls).toContain('data-[state=open]:after:rotate-[225deg]');
     expect(cls).toContain('motion-reduce:after:transition-none');
   });
 
   it('the menubar item never styles data-highlighted, which the menubar keeps on one item while closed', () => {
     const cls = menubarTriggerClass();
     expect(cls).not.toContain('data-[highlighted]');
-    expect(cls).toContain('aria-expanded:bg-surface-muted');
-    expect(cls).toContain('forced-colors:aria-expanded:[outline-color:Highlight]');
+    expect(cls).toContain('data-[state=open]:bg-surface-muted');
+    expect(cls).toContain('forced-colors:data-[state=open]:[outline-color:Highlight]');
     expect(cls).toContain('focus-visible:ring-focus');
   });
 

@@ -55,6 +55,7 @@ describe('pagination — aria-current on exactly the current page', () => {
     const current = el.querySelectorAll('[aria-current="page"]');
     expect(current).toHaveLength(1);
     expect(current[0]?.textContent?.trim()).toBe('5');
+    expect([...el.querySelectorAll('[data-current]')]).toEqual([...current]);
   });
 
   it('non-current page buttons carry no aria-current attribute at all', () => {
@@ -92,6 +93,15 @@ describe('pagination — prev/next disabled state at the ends', () => {
     const middle = mount(pagination({ page: 5, pageCount: 10 }));
     const nextOnMiddle = middle.querySelector<HTMLButtonElement>('[aria-label="Next page"]');
     expect(ariaDisabled(nextOnMiddle)).toBeNull();
+  });
+
+  it.each([
+    [1, 'Previous page'],
+    [3, 'Next page'],
+  ])('on page %i of 3 only "%s" carries data-disabled', (page, name) => {
+    const el = mount(pagination({ page, pageCount: 3 }));
+    const marked = [...el.querySelectorAll('[data-disabled]')];
+    expect(marked.map((button) => button.getAttribute('aria-label'))).toEqual([name]);
   });
 
   it('keeps the end controls focusable: aria-disabled, never the native disabled attribute', () => {

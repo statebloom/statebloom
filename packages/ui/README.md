@@ -157,10 +157,14 @@ model (`guides/design_system_authoring.md`):
   - **A plain templated child** (`<button>`, `<label>`, `<span>` inside a factory's lit template), a
     consumer-authored node, or a generated row host keeps a **`data-*` attribute**: `attachInternals()`
     throws on anything that is not a custom element, so `:state()` is unavailable there. This
-    covers `switch`, `tabs`, `checkbox`, `slider`, `date-picker` and `progress`.
+    covers `switch`, `tabs`, `checkbox`, `slider`, `date-picker`, `progress` and `pagination`, and the
+    parts you write for the menus, `popover`, `tooltip` and `resizable`.
 
   ARIA attributes are emitted alongside both. Screen readers read those, and a custom state is
-  invisible to assistive tech and to axe-core, which is why the ARIA channel is always emitted.
+  invisible to assistive tech and to axe-core, which is why the ARIA channel is always emitted. Do not
+  style an ARIA attribute the library writes: style the `data-*` attribute or state beside it. Style
+  only the ARIA you write yourself, `aria-disabled` on a menu item and `aria-pressed` or
+  `aria-disabled` on a button (ADR-0008 §9).
 
 - A consumer themes via those tokens **and** via the `class` passthrough, which **wins on
   conflict** (see "Class-merge" below). No new contract is invented here.
@@ -191,7 +195,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-input`            | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
 | `sb-input-otp`        | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-pagination`       | none                                                 | `data-pagination-range` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
+| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--surface-muted` `--accent-strong` `--neutral-strong` `--info-strong` `--success-strong` `--warning-strong` `--danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                           | none           |
 | `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
@@ -1332,8 +1336,8 @@ shows the error at once.
 While `onCommit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
 (text fields are `readonly`, a checkbox or select change is undone, Cancel and a second submit do
 nothing). They are not natively disabled, so the control that had focus keeps it; style the in-flight
-state with `[aria-disabled="true"]` or the host's `:state(loading)`. The configuration's `disabled`
-and a disabled `<fieldset>` still disable the controls natively.
+state with the host's `:state(loading)`. The configuration's `disabled` and a disabled `<fieldset>`
+still disable the controls natively.
 
 When a submit fails, focus moves to the first invalid field, or to the summary above the fields when
 no field is invalid (a failed save with no field issue from `onCommitError`).
@@ -1535,7 +1539,8 @@ register those and write their markup, then put one class function on each part.
   the step buttons, write them yourself as `<button type="button">` elements with
   `data-resizable-step="decrease"` or `"increase"`, an `aria-label` and `resizableStepClass()`,
   inside a `[data-resizable-gutter]` wrapper with `resizableGutterClass()`. The buttons the element
-  generates when you write none take no class. With
+  generates when you write none take no class. The element writes `data-orientation` on the handle and
+  `data-disabled` on a step button at `min` or `max`, which the classes style. With
   `orientation="horizontal"` the panes are stacked and size from the host's height, which
   `resizableClass()` sets to `h-64`; pass another height through `class`.
 
@@ -1566,7 +1571,10 @@ three.
   item, and a submenu in any of the three, is the element right after the item that opens it:
   `<button type="button" data-menu-item>Share</button><div data-menu-content>…</div>`
   (`data-context-menu-item` and `data-context-menu-content` in a context menu). An item that owns a
-  submenu gets its chevron from `aria-haspopup="menu"`, which the element writes.
+  submenu gets its chevron from `data-submenu`, which the element writes.
+- To style an open trigger, menubar item or submenu owner yourself, select `data-state="open"`; the
+  elements write `"open"` or `"closed"` on each. An open `[data-context-menu-trigger]` has
+  `data-context-menu-open` instead.
 - `<sb-menu>` names its popup after the trigger, and `<sb-menubar>` after the item that owns it. The
   trigger of `<sb-context-menu>` is an area whose text can be long, so its popup takes only the
   area's `aria-label` or `aria-labelledby`; without one, put an `aria-label` on
@@ -1637,7 +1645,8 @@ markup.
   outside both (Tab past the panel's last control), and on a second click of the trigger, and has no
   close method: a close button inside the panel
   clicks the trigger, then focuses it. `align="start"`, `"center"` (the default) or `"end"` lines
-  the panel up with the trigger.
+  the panel up with the trigger. The trigger has `data-state="open"` or `"closed"`, which
+  `popoverTriggerClass()` styles.
 - `tooltip`: put `tooltipContentClass()` on the `[data-tooltip-content]` bubble. The trigger keeps
   its own look (a `button()` or `buttonClass()` button) and, when it shows only an icon, its own
   `aria-label`: the element points the trigger's `aria-describedby` at the bubble, so the bubble

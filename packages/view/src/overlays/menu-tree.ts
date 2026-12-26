@@ -52,6 +52,12 @@ export interface MenuBar {
   readonly selector: string;
 }
 
+/** Tell assistive technology and stylesheets (ADR-0008) whether the menu `opener` opens is open. */
+export function setOpenerState(opener: HTMLElement, open: boolean): void {
+  opener.setAttribute('aria-expanded', String(open));
+  opener.setAttribute('data-state', open ? 'open' : 'closed');
+}
+
 /** Whether `element` has the focus, also inside a shadow root. */
 const hasFocus = (element: HTMLElement): boolean =>
   (element.getRootNode() as Document | ShadowRoot).activeElement === element;
@@ -162,7 +168,9 @@ export class MenuTree {
     const content = this.ownedContent(owner);
     if (!content) return;
     owner.setAttribute('aria-haspopup', 'menu');
-    owner.setAttribute('aria-expanded', 'false');
+    const { bar } = this.#options;
+    owner.toggleAttribute('data-submenu', !bar || !owner.matches(bar.selector));
+    setOpenerState(owner, false);
     const id = initPopoverContent(content, this.#options.idPrefix, { role: 'menu' });
     owner.setAttribute('aria-controls', id);
     nameFromTrigger(content, owner);
@@ -194,7 +202,7 @@ export class MenuTree {
     this.#typeAhead.reset();
     // Also wires an owner rendered since connect.
     this.wire(owner);
-    owner.setAttribute('aria-expanded', 'true');
+    setOpenerState(owner, true);
     setPopoverVisible(content, true);
     const anchor = new AnchorController(null, {
       floating: () => content,
@@ -244,7 +252,7 @@ export class MenuTree {
     for (let d = this.#open.length - 1; d >= depth; d -= 1) {
       const level = this.#open[d];
       if (!level) continue;
-      level.owner.setAttribute('aria-expanded', 'false');
+      setOpenerState(level.owner, false);
       setPopoverVisible(level.content, false);
       level.anchor.stop();
     }

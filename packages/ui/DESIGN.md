@@ -556,14 +556,15 @@ each for the popup, the item, the separator and the group label. Three modules w
 the popup and item strings three times and let them drift apart.
 
 Consumers author the parts as ordinary nodes, so the hooks are attributes (ADR-0008):
-`aria-expanded` on a dropdown trigger, a menubar item and a submenu-owning item,
-`data-context-menu-open` on a context-menu target, `data-highlighted` on the roving item, and `aria-haspopup="menu"`, which the three elements write on an item only when it
-owns a submenu. Disabled is `aria-disabled="true"`. That attribute is written by the consumer, but it is
-also the attribute the elements read to refuse activation, so the look cannot disagree with the
-behaviour; there is no other disabled hook on these nodes. The menubar item does not use
+`data-state="open"` or `"closed"` on a dropdown trigger, a menubar item and a submenu-owning item,
+`data-submenu` on an item that owns a submenu, `data-context-menu-open` on a context-menu target, and
+`data-highlighted` on the roving item. Disabled is `aria-disabled="true"`, one of the few ARIA
+attributes ADR-0008 §9 allows as a hook: the consumer writes it and the elements read it to refuse
+activation, so the look cannot disagree with the behaviour; there is no other disabled hook on these
+nodes. The menubar item does not use
 `data-highlighted`: the menubar keeps it on exactly one top-level item at all times, as the roving
 tab stop, so styling it would show one item as active in a closed menubar. The menubar item uses
-`aria-expanded` for its open look instead.
+`data-state` for its open look instead.
 
 The highlighted item holds focus, so it takes the accent tint (the combobox option's colours) and
 no separate focus ring. The tint is a soft fill, at most 1.4:1 against the popup's surface, so the
@@ -576,8 +577,8 @@ text, a neutral tint when highlighted, and `GrayText` plus `line-through` under 
 drawn by `::after`, as in `accordion.ts`, rotated from down to up while open; a submenu-owning item
 gets a chevron pointing to the inline end, mirrored under `rtl`. The context-menu target is a dashed
 area whose border turns solid while the menu is open, which also survives forced colors. Its hook is
-`data-context-menu-open` because a target that keeps its own role, such as a row, may not carry
-`aria-expanded`.
+`data-context-menu-open`, which the element writes whatever role the target keeps; a row, for example,
+may not carry `aria-expanded`.
 
 The popup sets no `display`. The elements show and hide it through the Popover API and the `hidden`
 attribute, and a `display` utility would override both and leave a closed menu visible. Its `m-0`
@@ -600,8 +601,8 @@ Pagination is a template function: its render is a pure function of `page`, `pag
 
 Every button uses `buttonClass`, so the tone, variant and size matrix and the override contract stay
 in one place. The `button()` template cannot be used because the current page needs
-`aria-current="page"`, which its options do not expose. That attribute is the state's native ARIA
-home, so no `data-*` duplicates it (the same reasoning as `button.ts`'s `disabled`).
+`aria-current="page"`, which its options do not expose. The primitive writes that attribute itself, so
+the styling hook beside it is `data-current` (ADR-0008 §9).
 Under forced colors the current page's filled (`primary`) button has a border like the `outline`
 pages beside it, so it takes a 2px `Highlight` one. Both are drawn over the button and take no space.
 
@@ -609,7 +610,8 @@ Previous and Next at the first or last page carry `aria-disabled="true"` and no 
 than the native `disabled`. A native `disabled` button loses focus, so a keyboard user who pages to the
 end with Next would land on `<body>` and have to find the control again (SC 2.4.3). `aria-disabled` keeps
 the button focusable and announced as unavailable; `button({ loading })` makes the same choice, and the
-fade and pointer treatment of `disabled:` is repeated for `aria-disabled:` in the primitive. The page
+fade and pointer treatment of `disabled:` is repeated for `data-[disabled]:` in the primitive, which
+writes `data-disabled` beside `aria-disabled`. The page
 buttons are keyed by page number with `keyedRepeat`, so when the numbered window shifts the button the
 user pressed is the same element and keeps focus. The ellipses are keyed by the page they follow.
 
@@ -641,7 +643,7 @@ contrast, renders and classes every part of its toasts itself, so it gets no mod
 The trigger is `button.ts`'s small outline button, the same base as `menu.ts`'s dropdown trigger,
 because a popover trigger is an ordinary button that happens to own a panel. It has no chevron: a
 popover is not a list of choices, and a trigger such as "Share" or "Filters" reads as a button. The
-hook for its open look is `aria-expanded`, which the element writes; the trigger is a
+hook for its open look is `data-state="open"`, which the element writes; the trigger is a
 consumer-authored node, so there is no custom state (ADR-0008). While open it keeps the muted
 surface, so a pointer user sees which button the panel belongs to after focus has moved into the
 panel. Under forced colors that background is replaced, so an open trigger also gets an inset
@@ -699,8 +701,9 @@ plain `accent`, so `border-accent` would compile to nothing.
 `resizable.ts` in `@statebloom/view` writes only structural inline style (flex layout, pane sizes,
 the handle's 24 CSS-px floor, cursor, `touch-action`) and leaves colour and the forced-colors channel
 to the caller, so this module supplies the look as class strings, in the shape of `radio-card.ts`.
-The hooks are `:state(horizontal)` on the host, and the `aria-orientation` and `data-dragging`
-attributes the element writes on the handle. A consumer could forge the handle's attributes, but
+The hooks are `:state(horizontal)` on the host, and the attributes the element writes:
+`data-orientation` and `data-dragging` on the handle, and `data-disabled` on a step button at its
+bound. A consumer could forge the handle's attributes, but
 doing so changes only the look; the element reads its orientation from the `orientation` attribute
 and its drag state from its own fields.
 

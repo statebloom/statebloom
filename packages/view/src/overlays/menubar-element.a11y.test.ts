@@ -133,6 +133,21 @@ describe('MenubarElement a11y — structure', () => {
     expect(newItem.getAttribute('role')).toBe('menuitem');
     expect(newItem.hasAttribute('aria-haspopup')).toBe(false);
   });
+
+  it('exposes data-state on every opener and data-submenu on a submenu owner only', () => {
+    const { editItem, fileItem, newItem, openRecent } = mount();
+    const states = (): (string | null)[] =>
+      [fileItem, editItem, openRecent, newItem].map((item) => item.getAttribute('data-state'));
+    expect(states()).toEqual(['closed', 'closed', 'closed', null]);
+    expect(fileItem.hasAttribute('data-submenu')).toBe(false);
+    expect(openRecent.hasAttribute('data-submenu')).toBe(true);
+    expect(newItem.hasAttribute('data-submenu')).toBe(false);
+    fileItem.click();
+    openRecent.click();
+    expect(states()).toEqual(['open', 'closed', 'open', null]);
+    editItem.click();
+    expect(states()).toEqual(['closed', 'open', 'closed', null]);
+  });
 });
 
 describe('MenubarElement a11y — opening a top-level menu', () => {

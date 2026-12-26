@@ -32,7 +32,7 @@ import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { checkNestedMenu } from '../nested-menu-check.js';
 import type { Dispose } from '../signals.js';
-import { MenuTree } from './menu-tree.js';
+import { MenuTree, setOpenerState } from './menu-tree.js';
 import {
   initPopoverContent,
   listenOutsidePointer,
@@ -111,7 +111,7 @@ export class MenuElement extends HTMLElementBase {
 
     this.trigger.setAttribute('aria-haspopup', 'menu');
     this.trigger.setAttribute('aria-controls', id);
-    this.trigger.setAttribute('aria-expanded', 'false');
+    setOpenerState(this.trigger, false);
 
     this.trigger.addEventListener('click', this.onTriggerClick);
     this.trigger.addEventListener('keydown', this.onTriggerKeydown);
@@ -169,7 +169,7 @@ export class MenuElement extends HTMLElementBase {
     if (!content || !trigger || this.open) return;
     this.open = true;
     nameFromTrigger(content, trigger);
-    trigger.setAttribute('aria-expanded', 'true');
+    setOpenerState(trigger, true);
     setPopoverVisible(content, true);
     this.anchor.start();
     this.disposeOutside ??= listenOutsidePointer(
@@ -186,7 +186,7 @@ export class MenuElement extends HTMLElementBase {
     if (!content || !trigger || !this.open) return;
     this.open = false;
     this.tree?.closeFrom(0);
-    trigger.setAttribute('aria-expanded', 'false');
+    setOpenerState(trigger, false);
     setPopoverVisible(content, false);
     this.anchor.stop();
     this.disposeOutside?.();

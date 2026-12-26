@@ -1,7 +1,7 @@
 // Integration coverage: mounts the unmodified `ResizableElement` from `@statebloom/view` with the
 // `resizable.ts` class functions applied through `class`, and checks that the composition leaves the
 // separator's role, `aria-value*`, keyboard and step buttons untouched while the attributes the
-// classes select (`:state(horizontal)`, `aria-orientation`, `data-dragging`) are the ones the element
+// classes select (`:state(horizontal)`, `data-orientation`, `data-dragging`) are the ones the element
 // writes. The module is styling only (see `resizable.ts`'s file header);
 // `packages/view/src/resizable.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -91,9 +91,11 @@ describe('resizable styling: the separator contract matches the plain primitive'
     const vertical = mount();
     expect(vertical.el.matches(':state(horizontal)')).toBe(false);
     expect(vertical.handle.getAttribute('aria-orientation')).toBe('vertical');
+    expect(vertical.handle.getAttribute('data-orientation')).toBe('vertical');
     const horizontal = mount({ orientation: 'horizontal' });
     expect(horizontal.el.matches(':state(horizontal)')).toBe(true);
     expect(horizontal.handle.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(horizontal.handle.getAttribute('data-orientation')).toBe('horizontal');
     expect(horizontal.el.className).toContain('state-horizontal:h-64');
   });
 

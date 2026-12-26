@@ -412,10 +412,12 @@ class CommandView {
     const disabled = item.disabled === true;
     // The active row as on the menu, select and combobox rows: the tint is close to the list's own
     // colour in every theme, so a thin outline carries the 3:1 of WCAG 1.4.11. Forced colors override
-    // the background and text colour, and the outline is a 2px `Highlight` one.
-    const stateClass = isActive
-      ? 'bg-[color:var(--accent-soft)] outline-solid outline-1 -outline-offset-1 outline-[color:var(--focus-ring)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
-      : 'bg-transparent hover:bg-[color:var(--surface)]';
+    // the background and text colour, and the outline is a 2px `Highlight` one. The look hangs on the
+    // `data-highlighted` hook (ADR-0008); the rest colours are only on the other rows, so they cannot
+    // compete with it.
+    const stateClass = `data-[highlighted]:bg-[color:var(--accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
+      isActive ? '' : 'bg-transparent hover:bg-[color:var(--surface)]'
+    }`;
     // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
     const textClass = disabled
       ? 'cursor-not-allowed text-[color:var(--text-muted)] forced-colors:text-[GrayText] forced-colors:line-through'

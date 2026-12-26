@@ -487,12 +487,12 @@ Tag column is each primitive's StateBloom **default** (`*_DEFAULT_TAG`, ADR-0006
 registers each under that same `sb-*` tag, e.g. `defineTooltip('sb-tooltip')`, and keeps its own prefix
 (such as `app-*`) for its own elements; the public component gallery presents the same defaults:
 
-| Primitive | Tag           | Pattern (WAI-ARIA APG)        | State seams                                                 |
-| --------- | ------------- | ----------------------------- | ----------------------------------------------------------- |
-| Popover   | `sb-popover`  | non-modal disclosure          | `data-state="open\|closed"` on content                      |
-| Tooltip   | `sb-tooltip`  | Tooltip (hover **and** focus) | `data-state`; `[data-placement]` for arrow styling          |
-| Menu      | `sb-menu`     | Menu Button (roving menuitem) | `data-state`; `data-highlighted` on the active item         |
-| Combobox  | `sb-combobox` | Combobox, list autocomplete   | `data-state`; `data-highlighted`/`data-selected` on options |
+| Primitive | Tag           | Pattern (WAI-ARIA APG)        | State seams                                                  |
+| --------- | ------------- | ----------------------------- | ------------------------------------------------------------ |
+| Popover   | `sb-popover`  | non-modal disclosure          | `data-state="open\|closed"` on trigger and content           |
+| Tooltip   | `sb-tooltip`  | Tooltip (hover **and** focus) | `data-state`; `[data-placement]` for arrow styling           |
+| Menu      | `sb-menu`     | Menu Button (roving menuitem) | `data-state`; `data-highlighted` and `data-submenu` on items |
+| Combobox  | `sb-combobox` | Combobox, list autocomplete   | `data-state`; `data-highlighted`/`data-selected` on options  |
 
 The tooltip is deliberately keyboard-reachable (shows on focus, not just hover) so shortcut hints work
 without a mouse. The combobox keeps focus in the input and tracks the active option with

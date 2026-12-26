@@ -7,12 +7,13 @@
 //
 // Rules:
 //   - Hooks are the attributes the element writes on consumer-authored nodes (ADR-0008: these are
-//     not custom elements, so there is no `:state()`): `aria-expanded` on the trigger. The panel needs
-//     no state selector, because the element hides it while closed (`hidden` and the Popover API).
+//     not custom elements, so there is no `:state()`): `data-state="open"|"closed"` on the trigger.
+//     The panel needs no state selector, because the element hides it while closed (`hidden` and the
+//     Popover API).
 //   - Look: the trigger is `button.ts`'s small outline button, the panel copies the package's other
 //     popups (`menu.ts`, `select.ts`, `date-picker.ts`'s calendar): surface, border,
 //     `rounded-control`, `shadow-overlay`, plus body padding.
-//   - Open trigger: the muted surface (`aria-expanded`), and under forced colors, where that
+//   - Open trigger: the muted surface (`data-state="open"`), and under forced colors, where that
 //     background is replaced, an inset `Highlight` outline (a non-colour change), as in
 //     `menu.ts`'s menubar item.
 //   - The panel sets no `display`: the element hides it through `hidden` and the Popover API, and a
@@ -47,8 +48,8 @@ export interface PopoverContentClassOptions {
 
 /**
  * Classes for a `<sb-popover>`'s `[data-popover-trigger]` button: `button.ts`'s small outline
- * button, which keeps the muted surface while the popover is open (`aria-expanded`, written by the
- * element). Purely visual: it adds no attribute, listener or element.
+ * button, which keeps the muted surface while the popover is open (`data-state="open"`, written by
+ * the element). Purely visual: it adds no attribute, listener or element.
  *
  * ```ts
  * html`<sb-popover>
@@ -63,7 +64,7 @@ export interface PopoverContentClassOptions {
 export function popoverTriggerClass(options: PopoverTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    'font-[family-name:inherit] aria-expanded:bg-surface-muted forced-colors:aria-expanded:outline-solid forced-colors:aria-expanded:outline-2 forced-colors:aria-expanded:-outline-offset-2 forced-colors:aria-expanded:[outline-color:Highlight]',
+    'font-[family-name:inherit] data-[state=open]:bg-surface-muted forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight]',
     options.class
   );
 }

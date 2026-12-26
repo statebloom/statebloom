@@ -7,7 +7,8 @@
 //     own Tab stop; no roving tabindex.
 //   - Buttons are native `<button>`s styled with `buttonClass({ variant, size })`, not `button()`,
 //     which cannot set `aria-current`.
-//   - The current page has `aria-current="page"` and no extra `data-*` (ADR-0008).
+//   - The current page has `aria-current="page"` for assistive technology and `data-current` for
+//     styling, Previous/Next at an end `aria-disabled` and `data-disabled` (ADR-0008).
 //   - Previous/Next at the first/last page (or with no pages) carry `aria-disabled="true"`, never the
 //     native `disabled`, and bind no click: a button the user just pressed keeps keyboard focus
 //     instead of dropping it to `<body>`, as `button({ loading })` does.
@@ -211,11 +212,11 @@ const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text
 // focus from a button the user just pressed), so they get the native disabled look here and their
 // click is not bound.
 const endButtonDisabledClass =
-  'aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-disabled:border-transparent';
+  'data-[disabled]:pointer-events-none data-[disabled]:opacity-50 data-[disabled]:border-transparent';
 // Forced colors give the filled current page the border every other page has, so it takes a
 // thicker one in `Highlight`, on the same `::before` that draws it.
 const currentPageClass =
-  'forced-colors:aria-[current=page]:before:border-2 forced-colors:aria-[current=page]:before:[border-color:Highlight]';
+  'forced-colors:data-[current]:before:border-2 forced-colors:data-[current]:before:[border-color:Highlight]';
 const rangeItemClass = 'hidden @sb-sm:list-item';
 const compactItemClass = '@sb-sm:hidden';
 
@@ -265,6 +266,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           aria-disabled=${ifDefined(isFirst ? 'true' : undefined)}
           aria-label=${prevLabel}
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
+          ?data-disabled=${isFirst}
           type="button"
           @click=${isFirst ? nothing : () => onPageChange?.(clampedPage - 1)}
         >
@@ -288,6 +290,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
                     size: 'sm',
                     variant: item === clampedPage ? 'primary' : 'outline',
                   })}
+                  ?data-current=${item === clampedPage}
                   type="button"
                   @click=${() => onPageChange?.(item)}
                 >
@@ -307,6 +310,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
           aria-disabled=${ifDefined(isLast ? 'true' : undefined)}
           aria-label=${nextLabel}
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
+          ?data-disabled=${isLast}
           type="button"
           @click=${isLast ? nothing : () => onPageChange?.(clampedPage + 1)}
         >

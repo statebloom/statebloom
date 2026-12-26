@@ -147,7 +147,7 @@ jobs:
       - run: pnpm run check:component-elements
       - run: pnpm run check:layout-animations
       - run: pnpm run check:lit-analyzer
-      - run: pnpm run check:aria-invalid-styling
+      - run: pnpm run check:aria-styling
       - run: pnpm run check:inline-style-attributes
       - run: pnpm run check:parse-once
       - run: pnpm run check:ui-styles-drift

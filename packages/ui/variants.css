@@ -101,6 +101,6 @@
    `SelectTriggerElement`. Distinct from
    Tailwind's built-in `disabled:` (`&:disabled`), which matches only real form controls: these are
    custom elements with no `disabled` IDL attribute, so the native pseudo-class never applies to them.
-   The ARIA channel for the same state is `aria-disabled`, which is not styled against (ADR-0008;
-   `pnpm run check:aria-invalid-styling` enforces the sibling rule for validity). */
+   The ARIA channel for the same state is `aria-disabled`, which is not styled against (ADR-0008 §9,
+   enforced by `pnpm run check:aria-styling`). */
 @custom-variant state-disabled (&:state(disabled));

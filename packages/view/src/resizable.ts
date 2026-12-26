@@ -33,6 +33,8 @@
 //     is reported in development (SB405).
 //   - A pane that scrolls is a Tab stop while it does (`scroll-stop.ts`): moving the separator can
 //     make any pane scroll, and WebKit gives a scroller no Tab stop of its own.
+//   - Styling hooks beside the ARIA (ADR-0008): `data-orientation` and `data-dragging` on the handle,
+//     `data-disabled` on a step button at its bound.
 //   - No classes: only structural inline style (pane sizing, flex, a ≥24×24 CSS-px handle target);
 //     colour, including forced-colors, belongs to the caller. Percent sizing, no media queries.
 //
@@ -467,6 +469,7 @@ export class ResizableElement extends HTMLElementBase {
       handle.setAttribute('role', 'separator');
       handle.setAttribute('tabindex', '0');
       handle.setAttribute('aria-orientation', this.orientation);
+      handle.setAttribute('data-orientation', this.orientation);
       handle.setAttribute('aria-valuemin', String(this.min));
       handle.setAttribute('aria-valuemax', String(this.max));
       handle.setAttribute('aria-valuenow', String(this.#value));
@@ -487,12 +490,14 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   /** `aria-disabled`, not `disabled`, so a focused control keeps focus at its bound. An authored
-   * button's own `aria-disabled` is left alone. */
+   * button's own `aria-disabled` is left alone. `data-disabled`, the styling hook, always says whether
+   * the control is at its bound. */
   #syncBound(control: HTMLElement): void {
     const atBound =
       control.dataset.resizableStep === 'decrease'
         ? this.#value <= this.min
         : this.#value >= this.max;
+    control.toggleAttribute('data-disabled', atBound);
     const generated = control.dataset.resizableGenerated !== undefined;
     if (atBound) {
       if (!generated && control.hasAttribute('aria-disabled')) return;

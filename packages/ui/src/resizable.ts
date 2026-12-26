@@ -7,9 +7,9 @@
 // reasoning: packages/ui/DESIGN.md, "resizable.ts".
 //
 // Rules:
-//   - Hooks: `:state(horizontal)` on the host, and the `aria-orientation` and `data-dragging`
-//     attributes the element writes on the handle. Orientation is the separator's (`vertical`, the
-//     default, means side-by-side panes).
+//   - Hooks: `:state(horizontal)` on the host, and the attributes the element writes:
+//     `data-orientation` and `data-dragging` on the handle, `data-disabled` on a step button at its
+//     bound. Orientation is the separator's (`vertical`, the default, means side-by-side panes).
 //   - Layout: the element writes `display: flex`, the flex direction, the pane sizes and the
 //     handle's `flex-grow: 0` inline, so nothing here sets them. The gutter is a grid, because a flex
 //     gutter could not stretch a handle whose `flex-grow` is fixed at 0.
@@ -119,7 +119,7 @@ export function resizableGutterClass(options: ResizableGutterClassOptions = {}):
 
 /**
  * Classes for the `[data-resizable-handle]` separator: a 24 CSS-px strip with a centred line drawn
- * by its own `::before`. Purely visual: it only selects off the `aria-orientation` and
+ * by its own `::before`. Purely visual: it only selects off the `data-orientation` and
  * `data-dragging` attributes `resizable.ts` writes and adds no attribute, no listener, no element.
  * See this file's header for the forced-colors, dragging and focus decisions.
  *
@@ -139,7 +139,7 @@ export function resizableGutterClass(options: ResizableGutterClassOptions = {}):
  */
 export function resizableHandleClass(options: ResizableHandleClassOptions = {}): string {
   return cn(
-    `relative shrink-0 ${TARGET_SIZE_MIN_CLASS} touch-none rounded-control transition-colors duration-fast ease-standard hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:bg-accent-soft before:pointer-events-none before:absolute before:border-border-control before:content-[''] hover:before:border-[color:var(--accent-strong)] data-[dragging]:before:border-[color:var(--accent-strong)] forced-colors:data-[dragging]:before:[border-color:Highlight] aria-[orientation=vertical]:w-6 aria-[orientation=vertical]:self-stretch aria-[orientation=vertical]:before:inset-x-0 aria-[orientation=vertical]:before:inset-y-1 aria-[orientation=vertical]:before:mx-auto aria-[orientation=vertical]:before:w-0 aria-[orientation=vertical]:before:border-s-2 aria-[orientation=vertical]:data-[dragging]:before:border-s-4 aria-[orientation=horizontal]:h-6 aria-[orientation=horizontal]:self-stretch aria-[orientation=horizontal]:before:inset-x-1 aria-[orientation=horizontal]:before:inset-y-0 aria-[orientation=horizontal]:before:my-auto aria-[orientation=horizontal]:before:h-0 aria-[orientation=horizontal]:before:border-t-2 aria-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
+    `relative shrink-0 ${TARGET_SIZE_MIN_CLASS} touch-none rounded-control transition-colors duration-fast ease-standard hover:bg-accent-soft focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:bg-accent-soft before:pointer-events-none before:absolute before:border-border-control before:content-[''] hover:before:border-[color:var(--accent-strong)] data-[dragging]:before:border-[color:var(--accent-strong)] forced-colors:data-[dragging]:before:[border-color:Highlight] data-[orientation=vertical]:w-6 data-[orientation=vertical]:self-stretch data-[orientation=vertical]:before:inset-x-0 data-[orientation=vertical]:before:inset-y-1 data-[orientation=vertical]:before:mx-auto data-[orientation=vertical]:before:w-0 data-[orientation=vertical]:before:border-s-2 data-[orientation=vertical]:data-[dragging]:before:border-s-4 data-[orientation=horizontal]:h-6 data-[orientation=horizontal]:self-stretch data-[orientation=horizontal]:before:inset-x-1 data-[orientation=horizontal]:before:inset-y-0 data-[orientation=horizontal]:before:my-auto data-[orientation=horizontal]:before:h-0 data-[orientation=horizontal]:before:border-t-2 data-[orientation=horizontal]:data-[dragging]:before:border-t-4`,
     options.class
   );
 }
@@ -148,11 +148,11 @@ export function resizableHandleClass(options: ResizableHandleClassOptions = {}):
  * Classes for a consumer-authored `<button data-resizable-step>`: a small square bordered button.
  * The buttons `resizable.ts` generates when the consumer authors none have no class passthrough and
  * keep the user agent's button look; author them to style them. At `min` or `max` the element writes
- * `aria-disabled="true"`, which mutes the button.
+ * `data-disabled`, which mutes the button.
  */
 export function resizableStepClass(options: ResizableStepClassOptions = {}): string {
   return cn(
-    `inline-flex size-6 ${TARGET_SIZE_MIN_CLASS} shrink-0 cursor-pointer items-center justify-center rounded-control border border-border-control bg-surface p-0 font-[inherit] text-sm leading-none text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text active:translate-y-px active:bg-accent-soft active:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:hover:bg-surface aria-disabled:hover:text-text-muted aria-disabled:active:translate-y-0 aria-disabled:active:bg-surface aria-disabled:active:text-text-muted forced-colors:aria-disabled:[color:GrayText]`,
+    `inline-flex size-6 ${TARGET_SIZE_MIN_CLASS} shrink-0 cursor-pointer items-center justify-center rounded-control border border-border-control bg-surface p-0 font-[inherit] text-sm leading-none text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text active:translate-y-px active:bg-accent-soft active:text-accent-soft-text focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-surface data-[disabled]:hover:text-text-muted data-[disabled]:active:translate-y-0 data-[disabled]:active:bg-surface data-[disabled]:active:text-text-muted forced-colors:data-[disabled]:[color:GrayText]`,
     options.class
   );
 }

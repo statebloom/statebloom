@@ -1,8 +1,8 @@
 // Integration coverage: mounts the unmodified `MenuElement`, `ContextMenuElement` and
 // `MenubarElement` from `@statebloom/view/overlays` with the `menu.ts` class functions applied
 // through `class`, and checks that the composition leaves the elements' roles, ARIA and keyboard
-// untouched while the attributes the classes select (`aria-expanded`, `data-highlighted`,
-// `aria-haspopup`, `aria-disabled`) are the ones the elements write or read. The module is styling
+// untouched while the attributes the classes select (`data-state`, `data-highlighted`,
+// `data-submenu`, `aria-disabled`) are the ones the elements write or read. The module is styling
 // only (see `menu.ts`'s file header); `packages/view/src/overlays/*-element.a11y.test.ts` cover the
 // elements themselves.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -90,11 +90,12 @@ describe('menu styling', () => {
     expect(plain.trigger.className).toBe('');
   });
 
-  it('opening sets aria-expanded on the trigger and data-highlighted on the first item: the selected hooks', () => {
+  it('opening sets data-state on the trigger and data-highlighted on the first item: the selected hooks', () => {
     const { trigger, items } = mountMenu(true);
     trigger.click();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(trigger.className).toContain('aria-expanded:after:rotate-[225deg]');
+    expect(trigger.getAttribute('data-state')).toBe('open');
+    expect(trigger.className).toContain('data-[state=open]:after:rotate-[225deg]');
     expect(items[0]!.hasAttribute('data-highlighted')).toBe(true);
     expect(items[0]!.className).toContain('data-[highlighted]:bg-accent-soft');
     expect(document.activeElement).toBe(items[0]);
@@ -176,24 +177,26 @@ describe('menubar styling', () => {
     return bar;
   }
 
-  it('a submenu-owning item carries aria-haspopup="menu", which draws its chevron', () => {
+  it('a submenu-owning item carries data-submenu, which draws its chevron', () => {
     const bar = mountMenubar();
     const owner = bar.querySelectorAll<HTMLElement>('[data-menu-item]')[1]!;
     expect(owner.getAttribute('aria-haspopup')).toBe('menu');
-    expect(owner.className).toContain('aria-[haspopup=menu]:after:-rotate-45');
+    expect(owner.hasAttribute('data-submenu')).toBe(true);
+    expect(owner.className).toContain('data-[submenu]:after:-rotate-45');
     const leaf = bar.querySelectorAll<HTMLElement>('[data-menu-item]')[0]!;
     expect(leaf.hasAttribute('aria-haspopup')).toBe(false);
+    expect(leaf.hasAttribute('data-submenu')).toBe(false);
   });
 
-  it('a closed menubar keeps data-highlighted on one top item, so its open look is aria-expanded', () => {
+  it('a closed menubar keeps data-highlighted on one top item, so its open look is data-state', () => {
     const bar = mountMenubar();
     const [file, edit] = Array.from(bar.querySelectorAll<HTMLElement>('[data-menubar-item]'));
     expect(file!.hasAttribute('data-highlighted')).toBe(true);
-    expect(file!.getAttribute('aria-expanded')).toBe('false');
+    expect(file!.getAttribute('data-state')).toBe('closed');
     expect(file!.className).not.toContain('data-[highlighted]');
     edit!.click();
-    expect(edit!.getAttribute('aria-expanded')).toBe('true');
-    expect(file!.getAttribute('aria-expanded')).toBe('false');
+    expect(edit!.getAttribute('data-state')).toBe('open');
+    expect(file!.getAttribute('data-state')).toBe('closed');
   });
 
   it('ArrowRight on a submenu owner opens the submenu and the owner stays highlighted', () => {
