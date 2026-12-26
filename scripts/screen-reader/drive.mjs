@@ -24,7 +24,11 @@ async function act(action, { page, reader }) {
   const from = reader.log.phrases.length;
   const started = Date.now();
   const settle = (wait) =>
-    reader.log.settled(from, { ...reader.timing, ...(wait && { atLeast: wait, first: wait }) });
+    reader.log.settled(from, {
+      ...reader.timing,
+      ...(wait && { atLeast: wait, first: wait }),
+      since: started,
+    });
   const observe = async (options) => ({
     action,
     heard: during(started, await settle(options?.wait)),
@@ -94,7 +98,12 @@ async function act(action, { page, reader }) {
         const at = reader.log.phrases.length;
         const asked = Date.now();
         await reader.next();
-        const heard = await reader.log.settled(at, { ...reader.timing, first: 1000, quiet: 350 });
+        const heard = await reader.log.settled(at, {
+          ...reader.timing,
+          first: 1000,
+          quiet: 350,
+          since: asked,
+        });
         if (heard.some(({ text }) => text.includes('End of demo'))) break;
         silent = heard.length === 0 ? silent + 1 : 0;
         lines.push(during(asked, heard));

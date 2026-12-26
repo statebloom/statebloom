@@ -150,6 +150,12 @@ and focus moves 0 to 1000 ms apart, in
   50 ms, so it only takes away words that cannot have been heard.
 - The openings of #461 were stopped after 3 to 13 ms.
 
+VoiceOver empties "last phrase" within some ms when a menu opens. Safari's password suggestions open one
+on focus, so a phrase can be spoken in full and never be seen by the harness (#478). When the log says that
+the synthesizer began an utterance and the action has given no phrase 400 ms later, the harness reads the text from
+VoiceOver's caption panel, by text recognition on a picture of that panel alone. Such a phrase carries
+`caption` in the transcript, and the notes of the entry quote it.
+
 **NVDA.** It cannot be known when NVDA spoke a phrase. The hosted Windows runners have no audio device, so
 NVDA is never told that a phrase has ended. The harness knows when NVDA queued a phrase and when it dropped
 it, both from NVDA's log. It takes each phrase to begin as early as it can have: when it was queued, or
@@ -161,7 +167,8 @@ says so in its notes.
 - The harness places the focus with a script before some steps. From there on, every key is a real key
   sent through the screen reader.
 - VoiceOver only exposes its latest phrase. The harness reads it without pause, but a phrase replaced
-  at once can be missed, and one phrase said twice in a row counts as one.
+  at once can be missed when the same action gave another one, and one phrase said twice in a row counts
+  as one.
 - Matching looks for the name, role, state and value a user needs. Whether the whole sounds clear is for
   a person to judge.
 - A section with a miss is driven once more from the start, since the shared runners are slow and a

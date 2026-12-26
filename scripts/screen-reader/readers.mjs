@@ -4,20 +4,28 @@
 // when two arrive together (NVDA) or in quick succession (VoiceOver), and a lost phrase would read
 // as a component that says nothing.
 import { macOSActivate, nvda, voiceOver, windowsActivate } from '@guidepup/guidepup';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { release, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect } from 'node:tls';
-import { timeNvda, timeVoiceOver } from './speech.mjs';
+import { promisify } from 'node:util';
+import { BEGINS, logTime, timeNvda, timeVoiceOver } from './speech.mjs';
 
+const run = promisify(execFile);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** VoiceOver gives a phrase out at most 150 ms after it begins to speak it (speech.mjs), with a margin. */
+const GIVEN_OUT_WITHIN = 400;
+
 /** Every phrase the reader gave out, and when. That is not when it was spoken: speech.mjs finds that. */
-class SpeechLog {
+export class SpeechLog {
   phrases = [];
   /** Whether the reader is speaking, where that can be known. */
   isSpeaking = () => false;
+  /** When the reader last began to speak, and what it shows of that, where that can be known. */
+  lastBegun = () => 0;
+  shown = async () => '';
 
   add(text) {
     const phrase = text.replaceAll(/\s+/g, ' ').trim();
@@ -28,13 +36,20 @@ class SpeechLog {
    * The phrases after index `from`, once nothing new was said for `quiet` ms. `atLeast` keeps listening
    * that long whatever is said, for a message that waits for the current phrase to end. When there is
    * more than one phrase, the reader may finish: cut short by the next action, its log could not tell
-   * which of them it was speaking.
+   * which of them it was speaking. `since` is when the action began: when the reader has begun to speak
+   * since then and gave no phrase out, the phrase is what it shows.
    */
-  async settled(from, { atLeast = 0, first, max, quiet }) {
+  async settled(from, { atLeast = 0, first, max, quiet, since }) {
     const start = Date.now();
     for (;;) {
       await sleep(40);
       const now = Date.now();
+      const begun = this.lastBegun();
+      if (this.phrases.length === from && begun >= since && now - begun >= GIVEN_OUT_WITHIN) {
+        since = undefined;
+        const text = await this.shown();
+        if (text !== '') this.phrases.push({ at: begun, caption: true, text });
+      }
       const last = this.phrases.length > from ? this.phrases.at(-1).at : null;
       if (now - start >= max) break;
       if (now - start < atLeast) continue;
@@ -123,17 +138,69 @@ function followSynthesizer() {
   const lines = [];
   let rest = '';
   let idleSince = 0;
+  let begun = 0;
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', (chunk) => {
     const parts = (rest + chunk).split('\n');
     rest = parts.pop();
     lines.push(...parts);
     for (const line of parts) {
-      if (line.includes('Run Item =>')) idleSince = Infinity;
-      else if (line.includes('Completed utterance')) idleSince = Date.now();
+      if (line.includes('Run Item =>')) {
+        idleSince = Infinity;
+        const entry = JSON.parse(line);
+        if (BEGINS.test(entry.eventMessage)) begun = logTime(entry);
+      } else if (line.includes('Completed utterance')) idleSince = Date.now();
     }
   });
-  return { isSpeaking: () => Date.now() - idleSince < 200, lines, stop: () => child.kill() };
+  return {
+    isSpeaking: () => Date.now() - idleSince < 200,
+    /** When the last utterance began. */
+    lastBegun: () => begun,
+    lines,
+    stop: () => child.kill(),
+  };
+}
+
+const CAPTION_WINDOW = `
+ObjC['import']('CoreGraphics');
+const windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
+const [panel] = windows
+  .filter((window) => window.kCGWindowOwnerName === 'VoiceOver')
+  .sort((a, b) => b.kCGWindowLayer - a.kCGWindowLayer);
+panel ? panel.kCGWindowNumber + ' ' + panel.kCGWindowBounds.Width : '';`;
+
+// The fast level: on the hosted macOS 27 machines the accurate one fails.
+const RECOGNISE = `
+function run([path]) {
+  ObjC['import']('Vision');
+  const request = $.VNRecognizeTextRequest.alloc.init;
+  request.recognitionLevel = $.VNRequestTextRecognitionLevelFast;
+  const url = $.NSURL.fileURLWithPath(path);
+  const image = $.VNImageRequestHandler.alloc.initWithURLOptions(url, $.NSDictionary.dictionary);
+  if (!image.performRequestsError($([request]), null)) throw new Error('no text recognition');
+  const lines = ObjC.unwrap(request.results);
+  return lines.map((line) => line.topCandidates(1).objectAtIndex(0).string.js).join(' ');
+}`;
+
+/**
+ * The text in VoiceOver's caption panel, which shows the phrase it speaks. VoiceOver empties its "last
+ * phrase" within some ms when a menu opens, as Safari's password suggestions do on focus, so the script
+ * that watches it can miss a phrase that is spoken in full (#478). The panel is not in the accessibility
+ * tree, so its text is recognised in a picture of that window alone, which holds nothing of the page.
+ */
+async function readCaption() {
+  const jxa = async (script, ...args) => {
+    const { stdout } = await run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script, ...args]);
+    return stdout.trim();
+  };
+  const [id, width] = (await jxa(CAPTION_WINDOW)).split(' ');
+  if (!width) throw new Error('VoiceOver spoke, but its caption panel is not on the screen');
+  const picture = join(mkdtempSync(join(tmpdir(), 'sr-caption-')), 'caption.png');
+  await run('/usr/sbin/screencapture', ['-x', '-o', '-l', id, picture]);
+  // At its own size the fast level splits words: "text f ield".
+  await run('/usr/bin/sips', ['--resampleWidth', String(width * 3), picture]);
+  // The first character is the panel's close button.
+  return (await jxa(RECOGNISE, picture)).replace(/^[×Xx] /, '');
 }
 
 /**
@@ -297,7 +364,11 @@ export async function startReader(browser, server, firstUrl) {
   const activate = () =>
     id === 'nvda' ? windowsActivate(app.path, app.title) : macOSActivate('Safari');
   const synthesizer = id === 'voiceover' ? followSynthesizer() : null;
-  if (synthesizer) log.isSpeaking = synthesizer.isSpeaking;
+  if (synthesizer) {
+    log.isSpeaking = synthesizer.isSpeaking;
+    log.lastBegun = synthesizer.lastBegun;
+    log.shown = readCaption;
+  }
   /** The raw log the times come from. */
   const speechLog = () =>
     id === 'nvda'

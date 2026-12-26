@@ -169,6 +169,14 @@ const actionKeys = (actions) =>
     return stops ? ['Tab'] : [];
   });
 
+/** Every phrase of an action, wherever the transcript holds it. */
+const phrasesOf = ({ first = [], heard = [], lines = [], stops = [] }) => [
+  ...first.flat(),
+  ...heard,
+  ...lines.flat(),
+  ...stops.flatMap(phrasesOf),
+];
+
 /** What the times of a reader cannot tell, for the notes of every entry they decided. */
 const TIMES = {
   nvda: 'NVDA tells when it queued a phrase and when it dropped it, not when it spoke it.',
@@ -222,6 +230,12 @@ export function evaluateSection(transcript) {
     });
     const driven = steps.filter(({ title }) => expected.some((step) => step.title === title));
     const keys = [...new Set(driven.flatMap(({ actions }) => actionKeys(actions)))];
+    const captions = new Set(
+      driven
+        .flatMap(({ actions }) => actions.flatMap(phrasesOf))
+        .filter(({ caption }) => caption)
+        .map(({ text }) => `"${text}"`)
+    );
     const titles = expected.map(({ title }) => title);
     const notes = [
       problems.length === 0
@@ -229,6 +243,9 @@ export function evaluateSection(transcript) {
         : problems.map(({ step, text }) => `${step}: ${text}.`).join(' '),
       ...(second.length > 0 ? [`Heard only on the second attempt: ${second.join('; ')}.`] : []),
       ...(cut.length > 0 ? [`Cut off on another attempt: ${cut.join('; ')}.`] : []),
+      ...(captions.size > 0
+        ? [`Spoken, with the text read from the caption panel: ${[...captions].join(', ')}.`]
+        : []),
       ...(TIMES[reader] ? [TIMES[reader]] : []),
       ...expected.flatMap(({ unsaid }) => (unsaid?.[reader] ? [unsaid[reader].note] : [])),
       ...(keys.length > 0 ? [`Keys: ${keys.join(', ')}.`] : []),

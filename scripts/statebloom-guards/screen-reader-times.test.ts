@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateSection } from '../screen-reader/evaluate.mjs';
 import { SCENARIOS } from '../screen-reader/scenarios.mjs';
+import { SpeechLog } from '../screen-reader/readers.mjs';
 import { audible, inTranscript, timeNvda, timeVoiceOver } from '../screen-reader/speech.mjs';
 import excerpts from './screen-reader-excerpts.json' with { type: 'json' };
 
@@ -95,6 +96,44 @@ describe('what VoiceOver said', () => {
 
   it('refuses a log without a single utterance', () => {
     expect(() => timeVoiceOver([{ at: 1, text: 'a' }], [])).toThrow(/synthesizer/);
+  });
+});
+
+describe('a phrase VoiceOver spoke and did not give out', () => {
+  const LABEL = 'Password, secure text field with autofill menu';
+  const wait = { first: 900, max: 2000, quiet: 100 };
+  /** A log whose reader began to speak `ago` ms before now and shows the label in its caption panel. */
+  const speakingSince = (ago: number) => {
+    const begun = Date.now() - ago;
+    return {
+      begun,
+      log: Object.assign(new SpeechLog(), { lastBegun: () => begun, shown: async () => LABEL }),
+    };
+  };
+
+  it('is what its caption panel shows, at the time the utterance began (#478)', async () => {
+    const { begun, log } = speakingSince(0);
+    const phrases = await log.settled(0, { ...wait, since: begun - 10 });
+    expect(phrases).toEqual([{ at: begun, caption: true, text: LABEL }]);
+  });
+
+  it('is not looked for when a phrase was given out', async () => {
+    const { begun, log } = speakingSince(0);
+    log.add('Password');
+    const phrases = await log.settled(0, { ...wait, quiet: 500, since: begun - 10 });
+    expect(phrases.map(({ text }) => text)).toEqual(['Password']);
+  });
+
+  it('stays silence when the utterance is older than the action', async () => {
+    const { begun, log } = speakingSince(1000);
+    expect(await log.settled(0, { ...wait, since: begun + 500 })).toEqual([]);
+  });
+
+  it('is quoted in the notes', () => {
+    const heard = [{ at: 0, caption: true, cut: null, text: 'Changes saved.' }];
+    const { kinds, notes } = judge('toast', TOAST, [heard]);
+    expect(kinds).toEqual([]);
+    expect(notes).toContain('caption panel: "Changes saved."');
   });
 });
 
