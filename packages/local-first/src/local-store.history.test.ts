@@ -1,0 +1,232 @@
+// The step history of `createLocalStore` against its live log: the newest step reads the field values
+// the live projection shows, whatever revisions the acks carried and however short the history is.
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
+import { createLocalStore, plainSignalFactory, type LocalStore } from './local-store.js';
+import { project, type ServerResult } from './intent/machine.js';
+
+interface Doc {
+  status: string;
+  title: string;
+}
+
+const DOC = asEntityId('doc-1');
+const OTHER = asEntityId('doc-2');
+const LIMITS = [undefined, 0, 1, 3];
+
+const ack = (serverRevision: number): ServerResult<Doc> => ({
+  type: 'ack',
+  serverRevision,
+  rebaseSiblings: true,
+});
+const store = (historyLimit?: number, seeded = false): LocalStore<Doc> =>
+  createLocalStore<Doc>({
+    signalFactory: plainSignalFactory,
+    ...(historyLimit !== undefined && { historyLimit }),
+    ...(seeded && { base: { [DOC]: { value: { title: 'Draft', status: 'todo' }, revision: 1 } } }),
+  });
+const newest = (s: LocalStore<Doc>, id: EntityId = DOC): Doc | undefined =>
+  s.projectionAt(id, s.stepCount())?.value;
+const titles = (s: LocalStore<Doc>): Array<string | undefined> =>
+  Array.from({ length: s.stepCount() + 1 }, (_, step) => s.projectionAt(DOC, step)?.value.title);
+
+describe('an acknowledged step', () => {
+  it.each(LIMITS)('shows its change when the ack repeats the held revision (limit %s)', (limit) => {
+    const s = store(limit, true);
+    s.resolve(s.update(DOC, { title: 'Final' }), ack(1));
+    expect(s.project(DOC)?.value).toEqual({ title: 'Final', status: 'todo' });
+    expect(newest(s)).toEqual({ title: 'Final', status: 'todo' });
+  });
+
+  it('shows its change when the ack is older than the held revision, which stays', () => {
+    const s = store(1, true);
+    s.resolve(s.update(DOC, { title: 'a' }), ack(5));
+    s.resolve(s.update(DOC, { title: 'b' }), ack(3));
+    s.resolve(s.update(DOC, { status: 'done' }), ack(3));
+    expect(s.project(DOC)).toMatchObject({ value: { title: 'b', status: 'done' }, revision: 5 });
+    expect(newest(s)).toEqual({ title: 'b', status: 'done' });
+    // The steps that aged out keep the highest revision they reached.
+    expect(s.projectionAt(DOC, 0)).toMatchObject({ value: { title: 'b' }, revision: 5 });
+  });
+
+  it('leaves the steps before it as they were until it ages out', () => {
+    const s = store(2, true);
+    s.resolve(s.update(DOC, { title: 'a' }), ack(1));
+    s.resolve(s.update(DOC, { title: 'b' }), ack(1));
+    expect(titles(s)).toEqual(['Draft', 'a', 'b']);
+    s.resolve(s.update(DOC, { title: 'c' }), ack(2));
+    expect(titles(s)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('reports the same value through project(logAt(step))', () => {
+    const s = store(undefined, true);
+    const id = s.update(DOC, { title: 'Final' });
+    s.resolve(id, ack(1));
+    const log = s.logAt(1);
+    expect(log.intents).toMatchObject([{ id, status: 'confirmed', change: { title: 'Final' } }]);
+    expect(project(log, DOC)).toEqual(s.projectionAt(DOC, 1));
+    expect(project(log, DOC)?.value.title).toBe('Final');
+  });
+
+  it('does not come back over a server row adopted after it', () => {
+    const s = store(undefined, true);
+    s.resolve(s.update(DOC, { title: 'mine' }), ack(1));
+    const refused = s.update(DOC, { status: 'open' });
+    s.resolve(refused, {
+      type: 'conflict',
+      currentRevision: 1,
+      currentValue: { title: 'theirs', status: 'done' },
+    });
+    s.adoptConflict(refused);
+    expect(s.project(DOC)?.value).toEqual({ title: 'theirs', status: 'done' });
+    expect(newest(s)).toEqual({ title: 'theirs', status: 'done' });
+    // A write acknowledged after the adoption shows again, at the same revision.
+    s.resolve(s.update(DOC, { title: 'later' }), ack(1));
+    expect(newest(s)).toEqual({ title: 'later', status: 'done' });
+  });
+
+  it('a conflict row the live base refuses as older stays out of the history too', () => {
+    const s = store(undefined, true);
+    const refused = s.update(DOC, { title: 'mine' });
+    s.resolve(refused, {
+      type: 'conflict',
+      currentRevision: 5,
+      currentValue: { title: 'theirs', status: 'done' },
+    });
+    s.resolve(s.update(DOC, { status: 'later' }), ack(7));
+    s.adoptConflict(refused);
+    expect(s.project(DOC)?.value).toEqual({ title: 'Draft', status: 'later' });
+    expect(newest(s)).toEqual({ title: 'Draft', status: 'later' });
+  });
+});
+
+describe('an edit queued behind a create', () => {
+  const createAndEdit = (limit: number) => {
+    const s = store(limit);
+    const create = s.update(DOC, { title: 'New', status: 'todo' });
+    const edit = s.update(DOC, { status: 'done' });
+    return { create, edit, s };
+  };
+
+  it.each([0, 1])('stays in a full history while both are unsettled (limit %s)', (limit) => {
+    const { create, edit, s } = createAndEdit(limit);
+    expect(s.logAt(s.stepCount()).intents.map((it) => it.id)).toEqual([create, edit]);
+    expect(newest(s)).toEqual({ title: 'New', status: 'done' });
+  });
+
+  it.each([0, 1])('survives the create’s ack, and the limit holds again (limit %s)', (limit) => {
+    const { create, edit, s } = createAndEdit(limit);
+    s.resolve(create, ack(1));
+    expect(s.logAt(s.stepCount()).intents.map((it) => it.id)).toEqual([edit]);
+    expect(newest(s)).toEqual({ title: 'New', status: 'done' });
+    s.resolve(edit, ack(2));
+    expect(s.stepCount()).toBe(limit);
+    expect(newest(s)).toEqual({ title: 'New', status: 'done' });
+  });
+
+  it('goes with a refused create, and the limit holds again', () => {
+    const { create, s } = createAndEdit(1);
+    s.resolve(create, { type: 'reject' });
+    expect(s.project(DOC)).toBeUndefined();
+    expect(newest(s)).toBeUndefined();
+    expect(s.stepCount()).toBeLessThanOrEqual(1);
+  });
+
+  it('gives way to the edit that supersedes it', () => {
+    const { create, s } = createAndEdit(1);
+    const later = s.update(DOC, { status: 'archived' });
+    expect(s.logAt(s.stepCount()).intents.map((it) => it.id)).toEqual([create, later]);
+    expect(newest(s)).toEqual({ title: 'New', status: 'archived' });
+  });
+});
+
+describe('the newest step', () => {
+  type Action =
+    | { readonly doc: 0 | 1; readonly field: keyof Doc; readonly kind: 'update' }
+    | { readonly kind: 'ack'; readonly offset: number; readonly pick: number }
+    | { readonly kind: 'reject'; readonly pick: number }
+    | { readonly kind: 'retry'; readonly pick: number }
+    | {
+        readonly kind: 'conflict';
+        readonly offset: number;
+        readonly pick: number;
+        readonly then: 'adopt' | 'clear' | 'keep';
+      };
+  const pick = fc.nat(5);
+  const offset = fc.integer({ min: -2, max: 2 });
+  const action: fc.Arbitrary<Action> = fc.oneof(
+    {
+      weight: 3,
+      arbitrary: fc.record({
+        kind: fc.constant('update' as const),
+        doc: fc.constantFrom(0 as const, 1 as const),
+        field: fc.constantFrom('status' as const, 'title' as const),
+      }),
+    },
+    { weight: 3, arbitrary: fc.record({ kind: fc.constant('ack' as const), pick, offset }) },
+    fc.record({ kind: fc.constantFrom('reject' as const, 'retry' as const), pick }),
+    fc.record({
+      kind: fc.constant('conflict' as const),
+      pick,
+      offset,
+      then: fc.constantFrom('adopt' as const, 'clear' as const, 'keep' as const),
+    })
+  );
+
+  it('reads the live field values after any run of writes and answers, at any limit', () => {
+    let answered = 0;
+    fc.assert(
+      fc.property(
+        fc.array(action, { maxLength: 30 }),
+        fc.constantFrom(...LIMITS),
+        fc.boolean(),
+        (actions, limit, seeded) => {
+          const s = store(limit, seeded);
+          actions.forEach((act, i) => {
+            if (act.kind === 'update') {
+              const id = act.doc === 0 ? DOC : OTHER;
+              s.update(
+                id,
+                s.project(id) ? { [act.field]: `v${i}` } : { title: `n${i}`, status: '' }
+              );
+            } else {
+              const pending = s.log.intents.filter((it) => it.status === 'pending');
+              const target = pending[act.pick % Math.max(pending.length, 1)];
+              if (target === undefined) return;
+              answered += 1;
+              const held = s.log.base.get(target.entityId)?.revision ?? 0;
+              answer(s, target.id, act, held, i);
+            }
+            for (const id of [DOC, OTHER]) {
+              expect(newest(s, id)).toEqual(s.project(id)?.value);
+            }
+          });
+        }
+      ),
+      { numRuns: 500 }
+    );
+    expect(answered).toBeGreaterThan(500);
+  });
+
+  function answer(
+    s: LocalStore<Doc>,
+    id: IntentId,
+    act: Exclude<Action, { kind: 'update' }>,
+    held: number,
+    i: number
+  ): void {
+    if (act.kind === 'ack') s.resolve(id, ack(Math.max(held + act.offset, 1)));
+    else if (act.kind === 'reject') s.resolve(id, { type: 'reject' });
+    else if (act.kind === 'retry') s.resolve(id, { type: 'retry', retryAfterMs: 0 });
+    else {
+      s.resolve(id, {
+        type: 'conflict',
+        currentRevision: Math.max(held + act.offset, 1),
+        currentValue: { title: `s${i}`, status: `s${i}` },
+      });
+      if (act.then === 'adopt') s.adoptConflict(id);
+      if (act.then === 'clear') s.clearConflict(id);
+    }
+  }
+});
