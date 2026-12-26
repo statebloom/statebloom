@@ -486,13 +486,17 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   revision it produced" and "the same across a reload between the lost response and the next
   flush").
 - A write queued behind another write to the same entity is rebased onto the revision the earlier
-  write produced only when the earlier write's ack proves that revision: an ack with
+  write produced only when both expected the same revision and the earlier write's ack proves the
+  one it produced: an ack with
   `rebaseSiblings: true`, which `createHttpIntentSubmitPort` returns only when the adapter's
   `readAck` says so. The rebased revision is written to `intents` with the ack, so a reload before
   the queued write is sent keeps it (`intent/bindings.test.ts`, "keeps the revision its predecessor
   ack rebased it onto across a reload before its flush"). A foreign write in between still conflicts
   (`intent/coordinator.test.ts`, "rebases the coexisting queued intent onto its predecessor ack" and
-  "still conflicts when a foreign write lands between the ack and the queued intent flush").
+  "still conflicts when a foreign write lands between the ack and the queued intent flush"). So does
+  one that landed before the earlier write: a draft opened at revision 1 is not carried past a
+  foreign revision 2 by an own write from 2 to 3 (`intent/bindings.test.ts`, suite "a stale edit
+  beside an own acked write").
 - Without that proof (an adapter with `readRevision` only, or `readAck` returning
   `rebaseSiblings: false`), the queued write keeps its own `expectedRevision`. Once the earlier
   write has advanced the row, the server answers it with a conflict that carries the row, the
@@ -889,7 +893,8 @@ path behaves as described in "Sync and conflict policy":
 - **Supersede and rebase.** A later write replaces an earlier one only when it writes every key the
   earlier one wrote and the earlier one was never sent (`intent/machine.ts`, `supersededBy`). A write
   queued behind another to the same entity is rebased onto the earlier write's revision only when
-  the ack proves it (`readAck` with `rebaseSiblings: true`). Both rules decide which writes reach the
+  both expected the same revision and the ack proves the new one (`readAck` with
+  `rebaseSiblings: true`). Both rules decide which writes reach the
   server, whether or not the log survives a reload.
 - **Project and workspace eviction.** `evictWorkspace` with `'revoked'` and `evictProject` delete
   rows and drop writes, quarantined ones included, in the engine and in the coordinator, so a

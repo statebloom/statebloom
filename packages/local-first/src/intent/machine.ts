@@ -25,8 +25,9 @@ export interface BaseRow<V> {
  *
  * An `ack`'s `serverRevision` is the revision the intent confirms at. `rebaseSiblings` says whether
  * it is proven to be the revision this intent's own write produced, which on a replay is not the
- * row's current revision. `true`: queued writes to the same entity are rebased onto it (see
- * `rebaseOnAck`), and so is a later edit while the write still overlays (`rebaseOnOwnConfirmed`).
+ * row's current revision. `true`: queued writes to the same entity that were made against the
+ * revision this write replaced are rebased onto it (see `rebaseOnAck`), and so is such a later edit
+ * while the write still overlays (`rebaseOnOwnConfirmed`).
  * `false` (an ack that cannot prove it, such as a response carrying only the row's current
  * revision): the intent confirms, and the other writes keep their `expectedRevision`, so one sent
  * after this write advanced the row comes back as a conflict.
@@ -182,7 +183,7 @@ function isUnackedInsert<V extends object>(log: IntentLog<V>, it: Intent<Partial
  * (`expectedRevision` {@link BASELESS_REVISION}) is a whole-row write and replaces every queued
  * intent. Among updates to the same keys, the last writer wins. An omitted `expectedRevision` is an
  * update. Shared by `createIntent` (which marks these `superseded` in the returned log) and the
- * coordinator's `emit` (which persists these as `superseded` before appending) so the supersede
+ * coordinator's `emit` (which persists these as `superseded` with the new intent) so the supersede
  * rule has exactly one definition and the in-memory transition and the durable log cannot drift
  * apart.
  */
@@ -677,8 +678,26 @@ export function collectGarbage<V extends object>(log: IntentLog<V>): ReadonlyArr
 // ── internals ───────────────────────────────────────────────────────────────
 
 /**
+ * `expectedRevision` carried across one acked local write, or unchanged when the write says nothing
+ * about it. The server applied the write to the exact revision it expected (`from`) and that
+ * produced `to`, so the only thing between the two is this client's own write. An intent made
+ * against `from` therefore loses sight of nothing by expecting `to`. One made against an older
+ * revision does: whatever moved the row from there to `from` is not this write, and may be another
+ * writer's, so it keeps its revision and the server answers it with a conflict.
+ *
+ * An edit of a row whose create has not synced expects {@link FIRST_STORED_REVISION}, the
+ * placeholder `project` reports, and is carried across the create to the revision it really got.
+ */
+function acrossOwnWrite(expectedRevision: number, from: number, to: number): number {
+  const madeAgainstIt =
+    expectedRevision === from ||
+    (from === BASELESS_REVISION && expectedRevision === FIRST_STORED_REVISION);
+  return madeAgainstIt ? Math.max(expectedRevision, to) : expectedRevision;
+}
+
+/**
  * Self-conflict avoidance. When an intent for entity E acks at revision R, advance any *queued*
- * sibling intent for E that is still expecting a revision below R.
+ * sibling intent for E that expects the same revision the acked intent did (`acrossOwnWrite`).
  *
  * The problem it solves: `expectedRevision` is captured at emit time from the base revision, and
  * `project`'s optimistic branch reports base (the overlay does not advance it). So editing the same
@@ -690,10 +709,12 @@ export function collectGarbage<V extends object>(log: IntentLog<V>): ReadonlyArr
  * Why this cannot mask a foreign write: an ack at R is the server's statement that it applied this
  * intent to the revision this intent expected. Had a foreign write landed first, the revision check
  * would have produced a 409 instead, and this branch would never run. So `R` is provably a revision
- * this client authored, and rebasing onto it skips exactly one thing: the client's own preceding
- * write. A foreign write landing after the ack is untouched by this: the sibling submits expecting
- * R, the server is past R, and it conflicts as it should. (Covered by the paired tests in
- * coordinator.test.ts.)
+ * this client authored, and rebasing a sibling that expected the same revision skips exactly one
+ * thing: the client's own preceding write. A sibling that expected an older one (a draft opened
+ * before a foreign write that the acked intent had seen) is left alone, and conflicts. A foreign
+ * write landing after the ack is untouched by this: the sibling submits expecting R, the server is
+ * past R, and it conflicts as it should. (Covered by the paired tests in coordinator.test.ts, and
+ * "a stale edit beside an own acked write" in bindings.test.ts.)
  *
  * That argument needs R to be the revision the intent's own write produced. A replayed write may
  * answer with the row's current revision, which may include a foreign write that landed after the
@@ -703,8 +724,8 @@ export function collectGarbage<V extends object>(log: IntentLog<V>): ReadonlyArr
  *
  * Scoped to `queued` for the same reason `supersededBy` is: a `pending` sibling has already been
  * submitted with its `expectedRevision`, so rebasing it would change the client's record of a
- * question already asked while leaving the submitted question unchanged. The `<` guard keeps this
- * monotonic and makes a late/out-of-order ack a no-op rather than a regression of the watermark.
+ * question already asked while leaving the submitted question unchanged. A revision is never
+ * lowered, so a late/out-of-order ack is a no-op rather than a regression of the watermark.
  *
  * The coordinator persists the rebased `expectedRevision` together with the ack (`rebasedIds`,
  * `IntentPersistence.update`), so a reload between the ack and the sibling's flush replays the
@@ -717,8 +738,13 @@ function rebaseOnAck<V extends object>(
 ): Intent<Partial<V>> {
   if (result.type !== 'ack' || !result.rebaseSiblings) return it;
   if (it.entityId !== target.entityId || it.status !== 'queued') return it;
-  if (it.expectedRevision >= result.serverRevision) return it;
-  return carrySent(it, Object.freeze({ ...it, expectedRevision: result.serverRevision }));
+  const expectedRevision = acrossOwnWrite(
+    it.expectedRevision,
+    target.expectedRevision,
+    result.serverRevision
+  );
+  if (expectedRevision === it.expectedRevision) return it;
+  return carrySent(it, Object.freeze({ ...it, expectedRevision }));
 }
 
 /**
@@ -761,14 +787,16 @@ const provenRevision = new WeakSet<object>();
  * while the changelog stream lags (or reconnects) a new edit still carries the revision the user's
  * own acked save has already moved the server past, and 409s against it.
  *
- * Returns the highest `serverRevision` among the entity's own confirmed intents that still overlay
+ * Follows the entity's own confirmed intents that still overlay
  * (`base.revision < serverRevision`, the exact condition `overlayingIntents` uses) and whose revision is
- * proven to be what their write produced; `expectedRevision` unchanged when there is none or it is
- * not above it (monotonic, like `rebaseOnAck`). Once the stream delivers the write, the intent stops
+ * proven to be what their write produced, from `expectedRevision` on: each one made against the
+ * revision reached so far moves it to the one it produced (`acrossOwnWrite`). They are in log order,
+ * which is the order they were sent in. An edit older than the first of them keeps its revision, and
+ * so does one whose chain has a write missing. Once the stream delivers the write, the intent stops
  * overlaying, is dropped by `syncBaseBatch`, and the base revision is the right one again.
  *
  * Cannot mask a foreign write, by `rebaseOnAck`'s argument: a proven ack at R means the server
- * applied this client's write on the revision it expected, so R is a revision this client authored.
+ * applied this client's write on the revision it expected, so nothing else is between the two.
  * A foreign write landing after the ack moves the server past R and the edit still conflicts.
  */
 function rebaseOnOwnConfirmed<V extends object>(
@@ -781,7 +809,7 @@ function rebaseOnOwnConfirmed<V extends object>(
   for (const it of log.intents) {
     if (it.entityId !== entityId || it.status !== 'confirmed' || !provenRevision.has(it)) continue;
     if (it.serverRevision !== undefined && baseRevision < it.serverRevision) {
-      rebased = Math.max(rebased, it.serverRevision);
+      rebased = acrossOwnWrite(rebased, it.expectedRevision, it.serverRevision);
     }
   }
   return rebased;
