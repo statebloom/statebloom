@@ -433,7 +433,7 @@ export class ContextMenuElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the context-menu primitive (the `sb-*` prefix, ADR-0006 G4). */
+/** StateBloom's default tag for the context-menu primitive (the `sb-*` prefix, ADR-0006 §2). */
 export const CONTEXT_MENU_DEFAULT_TAG = 'sb-context-menu';
 
 /**

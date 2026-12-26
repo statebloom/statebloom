@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
 #
-# Generic rule (the generic half of the host app's `mount-host-compose` check):
+# Generic rule:
 #
 # Any exported top-level `mount<Name>(...)` composition function is the "imperative façade" ADR-0006
 # names — the stable entry point a caller uses to wire up a stateful view. The ADR's whole point is
@@ -28,11 +28,8 @@
 # tell it to build something its entry point does not offer. `program` plus a direct-child `has` on
 # the import statement expresses that; ast-grep has no file-level constraint of its own.
 #
-# A consuming app may layer its own additional "already composes MountHost" primitives on top (e.g.
-# The host app's `mountRoutedListController`/`mountRoutedGridController`, which internally own a
-# `MountHost` but don't reference the identifier by name at every call site) — that allowlist is
-# app-specific domain knowledge this generic rule cannot know about, so it is intentionally not baked
-# in here. See this package's README for how a consumer composes that extension.
+# The rule has no allowlist for helpers that own a `MountHost` without the `mount*` function naming
+# it. Such a function suppresses the report with `// ast-grep-ignore: mount-host-compose`.
 id: mount-host-compose
 language: TypeScript
 severity: error

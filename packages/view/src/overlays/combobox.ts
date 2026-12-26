@@ -13,8 +13,8 @@
 // (APG "Editable Combobox With List Autocomplete"). A disabled option can be highlighted and is never
 // selected: Enter and a click leave the list open, Tab and Alt+ArrowUp close it. Positioning is delegated to the owned
 // AnchorController (D6, flip/shift/scroll-reposition); state is exposed via the ADR-0008 seams
-// (`data-state` on the listbox, `data-highlighted` / `data-selected` on options) so the appearance
-// is entirely the consumer's.
+// (`data-state` on the listbox, `data-highlighted` / `data-selected` / `data-disabled` on options) so
+// the appearance is entirely the consumer's.
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
@@ -86,7 +86,7 @@ const listboxBase =
 // nothing else. Every row keeps the space, so the labels line up. The highlighted row's tint is close
 // to the list's surface in every theme; the thin outline is what has 3:1 (WCAG 1.4.11).
 const optionBase =
-  "flex cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] aria-disabled:cursor-not-allowed aria-disabled:text-text-muted aria-disabled:data-[highlighted]:bg-surface-muted aria-disabled:data-[highlighted]:text-text-muted forced-colors:aria-disabled:text-[GrayText]";
+  "flex cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:data-[highlighted]:bg-surface-muted data-[disabled]:data-[highlighted]:text-text-muted forced-colors:data-[disabled]:text-[GrayText]";
 
 // ── Scope compared with reference implementations ─────────────────────────────────────────────────
 // Compared against Base UI's, Zag.js's, and Ark UI's combobox implementations (all MIT-licensed;
@@ -571,7 +571,7 @@ export class ComboboxElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the combobox (the `sb-*` prefix, ADR-0006 G4). A host registers
+/** StateBloom's default tag for the combobox (the `sb-*` prefix, ADR-0006 §2). A host registers
  * under another tag by passing it to {@link defineCombobox}. */
 export const COMBOBOX_DEFAULT_TAG = 'sb-combobox';
 

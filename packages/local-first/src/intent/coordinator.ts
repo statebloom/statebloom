@@ -314,7 +314,7 @@ export interface CoordinatorOptions<V extends object> {
    * Not a filter applied to a mixed log: the store owns one PGlite database per workspace and user
    * and is torn down and rebuilt when the active workspace changes, so a log never holds two
    * workspaces' intents. Holding the id here makes that invariant explicit and checkable rather than
-   * a consequence of how the host app names its data dir, and it is what `evictWorkspace` matches
+   * a consequence of how the consumer names its data dir, and it is what `evictWorkspace` matches
    * against.
    */
   workspaceId: WorkspaceId;

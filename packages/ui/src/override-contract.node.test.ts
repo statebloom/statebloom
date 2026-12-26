@@ -5,8 +5,8 @@
 // structural assertion that the primitives ship no `!important`. The cascade half is
 // `override-cascade.browser.test.ts`: the island stylesheet's utilities sit in
 // `@layer statebloom.components`, so an unlayered adopter rule beats them in either load order. The
-// package ships no other layer order (the host app's `tokens, base, primitives, app, overrides` is
-// that app's own), and the design-token guardrail is `pnpm run check:design-tokens`.
+// package ships no other layer order (an application's own order is its own choice), and the
+// design-token guardrail is `pnpm run check:design-tokens`.
 // `cn` merges Tailwind conflicts only once the merge entry is loaded (a host does so at boot).
 import './merge.js';
 import { readFileSync } from 'node:fs';

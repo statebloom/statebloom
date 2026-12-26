@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "Conformance matrix: one shared interoperability specification run against eight hosts — plain DOM (the control), React, Vue, Svelte, Solid, Angular (JIT), Lit, and Preact — over a single StateBloom fixture element built on @statebloom/view/view. Proves ADR-0017's one-writer ownership contract under realistic host-framework rerenders, including the round-trip binding (element callback -> host state -> element input) that must converge rather than loop. Adopter evidence only: react/vue/svelte/solid-js/@angular/*/lit/preact are devDependencies of this private workspace and enter no publishable StateBloom package, the host app, or any production bundle.",
+  "description": "Conformance matrix: one shared interoperability specification run against eight hosts — plain DOM (the control), React, Vue, Svelte, Solid, Angular (JIT), Lit, and Preact — over a single StateBloom fixture element built on @statebloom/view/view. Proves ADR-0017's one-writer ownership contract under realistic host-framework rerenders, including the round-trip binding (element callback -> host state -> element input) that must converge rather than loop. Adopter evidence only: react/vue/svelte/solid-js/@angular/*/lit/preact are devDependencies of this private workspace and enter no publishable StateBloom package or production bundle.",
   "scripts": {
     "build": "tsc",
     "dev": "tsc -w",

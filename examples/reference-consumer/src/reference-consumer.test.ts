@@ -1,7 +1,7 @@
 // End-to-end proof that a non-task entity (`bookmarks`) rides the full kernel path (descriptor →
 // projection → optimism overlay → mutation adapter → coordinator), driven entirely through the
 // kernel's public API for a second, hypothetical app ("Marks"). This goes beyond the synthetic
-// overlay unit test (the host app's `entity-overlay.test.ts`, raw SQL only): it exercises the write path
+// overlay unit test (`@statebloom/local-first`'s `entity-overlay.test.ts`, raw SQL only): it exercises the write path
 // (optimistic create + edit + conflict) against a fake server, and asserts the overlay projection
 // reflects each optimistic state, then reconciles on the confirm→sync handoff.
 

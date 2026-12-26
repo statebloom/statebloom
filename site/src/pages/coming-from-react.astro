@@ -149,10 +149,10 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     Astro or another static site generator builds, write its tag in the HTML and load its module: the
     element upgrades itself, as any custom element does, with no renderer adapter and no
     <code>client:*</code> directive. That element is an <a href="/glossary/#island">island</a>;
-    <a href="/no-build/">Without a build step</a> shows the shape in one file. A static site that
-    embeds the built <code>@statebloom/view</code> on a plain page and in a client-side route has
-    been checked this way in a headless browser
-    (<a href="https://github.com/statebloom/statebloom/blob/main/adrs/0017-progressive-custom-element-ownership.md#why-this-is-not-ssr-hydration">ADR-0017</a>).
+    <a href="/no-build/">Without a build step</a> shows the shape in one file. CI loads a
+    static page in Chromium, Firefox and WebKit, imports the defining module after a delay, and
+    checks that the upgrade keeps each element, its properties and its projected children
+    (<a href="https://github.com/statebloom/statebloom/blob/main/adrs/0017-progressive-custom-element-ownership.md#test-coverage-mapping-and-what-happy-dom-cannot-prove">ADR-0017</a>).
   </p>
 
   <p>

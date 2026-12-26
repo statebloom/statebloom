@@ -66,7 +66,7 @@ function fakeStore() {
  * This is the same normalization `@statebloom/testing`'s `renderSnapshot` applies to every text
  * node it serializes, which is why snapshot-based assertions are not affected. Kept local rather
  * than exported from that package: this is test-internal, and adding a `@statebloom/testing` export
- * would be a StateBloom public-surface change (ADR-0012 / the host project's rules) for no gain.
+ * would be a StateBloom public-surface change for no gain.
  *
  * Collapses interior runs too, not just `trim()`: a reflow can break text mid-string
  * (`Render HUD —\n  Root B`), which a trim alone would still fail on.

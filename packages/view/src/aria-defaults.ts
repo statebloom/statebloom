@@ -32,8 +32,8 @@
 // `aria-activedescendant`, `aria-haspopup`, …) are not reflected: they name other nodes, so there
 // is no meaningful default to fall back to. ADR-0008 `data-*` state attributes remain the styling
 // hook;
-// this module never participates in styling (see `pnpm run check:aria-invalid-styling` for the
-// sibling rule that keeps validity styling off `aria-invalid`).
+// this module never participates in styling (`pnpm run check:aria-styling` keeps styles off the ARIA
+// attributes the library writes).
 
 /** The attributes a primitive may own as a default semantic. */
 export type AriaDefaultAttribute =

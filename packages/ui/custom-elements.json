@@ -298,7 +298,17 @@
               "name": "--accent-contrast"
             }
           ],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [
@@ -532,7 +542,17 @@
               "name": "--surface-muted"
             }
           ],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [
@@ -580,7 +600,17 @@
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [
@@ -628,7 +658,17 @@
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [
@@ -1049,7 +1089,17 @@
               "name": "--accent-strong"
             }
           ],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [
@@ -1179,7 +1229,17 @@
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": []
+          "cssStates": [
+            {
+              "name": "loading"
+            },
+            {
+              "name": "readonly"
+            },
+            {
+              "name": "dirty"
+            }
+          ]
         }
       ],
       "exports": [

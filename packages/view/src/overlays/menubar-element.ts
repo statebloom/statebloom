@@ -161,8 +161,8 @@ export class MenubarElement extends HTMLElementBase {
    * top-level item is tabbable/highlighted at a time. `data-highlighted` here means "the row roving focus
    * currently sits on", the same meaning it has for items inside an open level. A submenu owner's own
    * `data-highlighted` (from the level highlight) also means "its submenu is open", since opening a submenu
-   * never changes which item was highlighted in the level above it; this gives top-level items the
-   * same single CSS seam rather than a second one keyed off `aria-expanded`. */
+   * never changes which item was highlighted in the level above it. The open look itself is keyed off
+   * `data-state`. */
   #setActiveTop(index: number): void {
     const items = this.#topItems();
     this.#activeTopIndex = Math.max(0, Math.min(index, items.length - 1));
@@ -261,7 +261,7 @@ export class MenubarElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the menubar (the `sb-*` prefix, ADR-0006 G4). */
+/** StateBloom's default tag for the menubar (the `sb-*` prefix, ADR-0006 §2). */
 export const MENUBAR_DEFAULT_TAG = 'sb-menubar';
 
 /**

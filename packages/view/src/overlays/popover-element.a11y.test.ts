@@ -212,7 +212,7 @@ describe('PopoverElement a11y', () => {
   // Declarative `popovertarget` as a progressive enhancement over the imperative click-listener
   // path, gated on `'command' in HTMLButtonElement.prototype` (the fallback tracked by Baseline
   // `newly` since 2025-12-12 for the Invoker Commands API that check probes; see
-  // scripts/baseline-fallback-expiries.tsv and ADR-0011). Every engine here has both, so the tests
+  // scripts/statebloom-guards/baseline-fallback-expiries.tsv and ADR-0011). Every engine here has both, so the tests
   // above run the declarative path; these pin what is particular to it.
   describe('declarative popovertarget progressive enhancement', () => {
     it('wires popovertarget, and one click opens exactly once', async () => {
@@ -228,11 +228,13 @@ describe('PopoverElement a11y', () => {
 
     it('follows the popover toggle event, from any triggering mechanism', async () => {
       const { content, trigger } = mount();
+      expect(trigger.getAttribute('data-state')).toBe('closed');
       let done = toggled(content);
       content.showPopover();
       await done;
       expect(content.hidden).toBe(false);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(trigger.getAttribute('data-state')).toBe('open');
       expect(content.getAttribute('data-state')).toBe('open');
 
       done = toggled(content);
@@ -240,6 +242,7 @@ describe('PopoverElement a11y', () => {
       await done;
       expect(content.hidden).toBe(true);
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      expect(trigger.getAttribute('data-state')).toBe('closed');
       expect(content.getAttribute('data-state')).toBe('closed');
     });
 

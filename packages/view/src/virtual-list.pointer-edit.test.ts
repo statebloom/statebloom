@@ -59,8 +59,10 @@ const cell = (rank: number, col: number): Element => {
   return el;
 };
 
-const down = (el: Element, init: PointerEventInit = {}): void => {
-  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ...init }));
+const press = (el: Element, init: PointerEventInit = {}): void => {
+  for (const type of ['pointerdown', 'pointerup']) {
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, ...init }));
+  }
 };
 const dblclick = (el: Element, init: MouseEventInit = {}): void => {
   el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, button: 0, ...init }));
@@ -81,7 +83,7 @@ afterEach(() => {
 describe('double-click edits an editable cell', () => {
   it('opens the editor of the cell, on the row the click selected', () => {
     const list = mount();
-    down(cell(3, 1));
+    press(cell(3, 1));
     dblclick(cell(3, 1));
     expect(list.editing).toEqual({ columnKey: 'status', rank: 3 });
     expect(container.querySelector('select.cell-editor')).not.toBeNull();
@@ -89,11 +91,11 @@ describe('double-click edits an editable cell', () => {
 
   it('does nothing on a read-only cell, with a modifier, or on the open editor', () => {
     const list = mount();
-    down(cell(2, 0));
+    press(cell(2, 0));
     dblclick(cell(2, 0));
     expect(list.editing).toBeNull();
 
-    down(cell(2, 1));
+    press(cell(2, 1));
     dblclick(cell(2, 1), { ctrlKey: true });
     dblclick(cell(2, 1), { shiftKey: true });
     expect(list.editing).toBeNull();
@@ -139,18 +141,18 @@ describe('a touch tap on an editable cell', () => {
 describe('Ctrl/Cmd+click with nothing explicitly selected', () => {
   it.each([['ctrlKey'], ['metaKey']] as const)('keeps the cursor row selected (%s)', (modifier) => {
     const list = mount();
-    down(cell(1, 0)); // a plain click moves the cursor to row 1; nothing is explicitly selected
+    press(cell(1, 0)); // a plain click moves the cursor to row 1; nothing is explicitly selected
     expect(list.selectedRank).toBe(1);
 
-    down(cell(4, 0), { [modifier]: true });
+    press(cell(4, 0), { [modifier]: true });
     expect(list.selectedRanks).toEqual([1, 4]);
-    down(cell(2, 0), { [modifier]: true });
+    press(cell(2, 0), { [modifier]: true });
     expect(list.selectedRanks).toEqual([1, 2, 4]);
   });
 
   it('toggles the cursor row on its own when it is the one clicked', () => {
     const list = mount();
-    down(cell(0, 0), { ctrlKey: true });
+    press(cell(0, 0), { ctrlKey: true });
     expect(list.selectedRanks).toEqual([0]);
   });
 });

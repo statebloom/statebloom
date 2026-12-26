@@ -176,7 +176,7 @@ export interface DeclarativeFormConfiguration<CommitValue = unknown> {
   parse: (draft: DeclarativeDraft) => FormSchemaResult<CommitValue>;
   submitLabel: string;
   /** Optional label shown on the submit button while a commit is in flight; falls back to
-   * `submitLabel` when not provided. The `data-loading` bare-presence attribute on the host is
+   * `submitLabel` when not provided. The `:state(loading)` custom state on the host is
    * available for spinner styling regardless of whether this is set. */
   submittingLabel?: string;
   testIds?: {
@@ -1088,7 +1088,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   }
 }
 
-/** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 G4). Pass an
+/** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 §2). Pass an
  * explicit tag to {@link defineDeclarativeForm} to register under another. */
 export const DECLARATIVE_FORM_DEFAULT_TAG = 'sb-declarative-form';
 

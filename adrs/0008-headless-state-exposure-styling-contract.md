@@ -1,457 +1,406 @@
-# ADR-0008: Headless state-exposure styling contract (`data-*` state attributes)
+# ADR-0008: Headless state-exposure styling contract (`data-*` attributes and `:state()`)
 
 - Status: Accepted
 - Date: 2026-07-03
-- Scope: the UI design system, the reference styled layer over the headless StateBloom core. The
-  contract defines how a headless primitive exposes UI state for a consumer to style.
-- Related: the headless "consumers bring their own styling" model, ADR-0006 (Reactive Controller
-  protocol — the behavior half of the same headless primitives), and the reactive-controller
-  authoring proof of concept, whose a11y primitive adopts this same contract
+- Amended: 2026-08-03: `data-invalid` became the one authored styling hook for validity (§5).
+- Amended: 2026-08-04: custom elements moved their own state from `data-*` to `:state()` (§6), and
+  turning plain children into custom elements was declined (§7).
+- Amended: 2026-12-25: rewritten as one standalone record, with facts about code and tests
+  corrected. No decision changed.
+- Amended: 2026-12-25: `sb-command` rows and `RovingTabindexController` items expose `data-*` hooks
+  (§7).
+- Amended: 2026-12-25: form hosts and `sb-resizable` moved their state to custom states (§6), and
+  `data-filtered` and `data-toast-persistent` became bare presence attributes (§2).
+- Amended: 2026-12-25: ARIA attributes may be styled only where the application writes them as the
+  input (§9). The class functions that styled others moved to `data-*` hooks.
+- Scope: how a StateBloom primitive exposes UI state (selected, open, disabled, invalid and so on)
+  so that a consumer can style it.
+- Related: ADR-0006 (Reactive Controller protocol, the behavior half of the same primitives),
+  ADR-0010 (compound parts, which expose their state under this contract), ADR-0011 (the Baseline
+  support floor, whose §2 exception covers `:state()`).
 - Supersedes nothing.
-- Amended: 2026-08-03 — see "Amendment: the validity seam" at the end
-  of this document. The amendment does not reverse anything above; it closes the one gap this ADR
-  left open (which channel wins when a single state has both an ARIA mirror and a `data-*` one).
-- Amended: 2026-08-04 — see "Amendment: the unforgeable state channel, and the
-  boundary it stops at" at the end of this document. It replaces the `data-*` channel with
-  `:state()` **for custom elements only**, and records that the resulting two-channel split is
-  permanent rather than a migration in progress. The follow-on question — whether `packages/ui`'s
-  stateful children should _become_ custom elements so `:state()` could reach them — was declined on
-  2026-08-04 and is recorded in that same amendment's closing section.
 
-> **One-line rule.** A StateBloom headless primitive exposes each unit of UI state as a `data-*`
-> attribute on the DOM node that carries the state, so a consumer can style it with plain CSS
-> (`[data-selected] { … }`) or Tailwind arbitrary variants (`data-[selected]:bg-…`) — behavior in the
-> primitive, appearance in the consumer, with the attribute as the seam between them.
+> **One-line rule.** Expose each unit of UI state on the DOM node that has it. If that node is a
+> custom element exposing its own state, use a custom state, styled `:state(name)`. Otherwise use a
+> `data-*` attribute, styled `[data-selected]` or `data-[selected]:…`. Validity is always
+> `data-invalid`. ARIA attributes are emitted alongside for assistive technology and are not styled,
+> except the few the application itself writes as the input (§9).
 
 ## Context
 
-StateBloom ships headless primitives: they own keyboard interaction, ARIA semantics, and
-focus/selection state, and deliberately ship **zero styling** — "consumers bring their own styling"
-(the headless model). The reference _styled_ layer is built on top of that headless core.
+StateBloom's headless primitives own keyboard interaction, ARIA semantics, and focus and selection
+state. They leave the look to the consumer. `@statebloom/ui` is a styled reference layer on top.
 
-The gap this ADR closes: there was **no documented convention** for _how_ a headless primitive hands its
-UI state (selected / cursor / open / disabled / …) to a consumer to style. Each primitive was free to
-invent its own signal, and the flagship one already had. The owned virtual list
-(`packages/view/src/virtual-list.ts`) set `aria-selected` correctly on each row host and toggled
-bare `.selected` / `.cursor` CSS classes — but a grep of the entire application StateBloom was
-extracted from (its CSS and templates) found **zero** consumers styling `.selected` or `.cursor`. So keyboard-first
-multi-selection and the roving cursor in the flagship grid were **visually invisible** — a real UX
-bug, not merely a docs gap. `aria-*` reached assistive tech but nothing reached the eye.
+When this ADR was written, no convention said how a primitive hands its state to a consumer's
+stylesheet, so each primitive could invent its own signal. The virtual list had done so. It set
+`aria-selected` on each row and toggled bare `.selected` and `.cursor` classes. A search of the
+application StateBloom was extracted from (2026-07-03) found no CSS or template that styled either
+class. Selection and the keyboard cursor reached assistive technology but were invisible on screen.
 
-Two things had to be fixed together: (1) pick and document a state-exposure convention every future
-StateBloom primitive follows, and (2) make the existing grid's state visible under that convention.
+Two things were needed: one documented convention for every primitive, and a visible selection and
+cursor in the grid under that convention.
+
+Two later findings refined the convention:
+
+- **Validity had several possible hooks.** Some controls styled `data-invalid` while the date picker
+  styled `aria-[invalid=true]:`. That variant stops matching when validity is reflected through
+  `ElementInternals`, which writes no DOM attribute (§5).
+- **Anyone can write an attribute.** A consumer script, a broad `querySelectorAll` sweep or a
+  userscript can set `data-selected` on an unselected option. The option then paints as selected
+  while the element's real state says otherwise, and the element cannot tell (§6).
 
 ## Decision
 
-### 1. UI state is exposed as `data-*` attributes on the state-bearing node
+### 1. State is exposed on the node that has it
 
-Every StateBloom headless primitive exposes each unit of interactive UI state as a `data-*` attribute on
-the specific DOM element that _has_ that state (the row host, the option, the trigger — not a distant
-ancestor). This is the Radix-style convention and it is the documented contract for all
-StateBloom-bound primitives going forward. Consumers style off those attributes and nothing else:
+A primitive exposes each unit of interactive UI state on the specific element that has the state:
+the row, the option, the trigger. It does not put it on a distant ancestor.
+
+The primitive decides which hooks exist and when they are present. The consumer decides what they
+look like. A headless primitive ships no color, and a consumer reads the hook and never re-derives
+the state.
+
+The kind of node decides the channel:
+
+| The node carrying the state                                                     | Channel            | Section |
+| ------------------------------------------------------------------------------- | ------------------ | ------- |
+| A custom element exposing its own state                                         | `:state(name)`     | §6      |
+| Anything else: a templated child, a consumer-authored node, a generated element | `data-*` attribute | §2      |
+| Any node, for validity                                                          | `data-invalid`     | §5      |
+
+Attributes can be styled with plain CSS or Tailwind variants, so consumers are not tied to a styling
+toolchain:
 
 ```css
-/* plain CSS */
 [role='row'][data-selected] {
   background: var(--accent-soft);
 }
 ```
 
 ```html
-<!-- Tailwind arbitrary variant -->
-<div class="data-[selected]:bg-accent-soft data-[state=open]:shadow-lg">…</div>
+<div class="data-[selected]:bg-accent-soft data-[state=open]:shadow-overlay">…</div>
 ```
 
-The primitive owns _which_ attributes exist and _when_ they are present; the consumer owns _what they
-look like_. Neither reaches across that seam: a primitive never ships a color, and a consumer never
-reads private state or re-derives selection — it reads the attribute.
+### 2. `data-*` attributes have two shapes
 
-### 2. Two attribute shapes — bare boolean presence vs. valued `data-state`
+- **Boolean state is a bare presence attribute**: `data-selected`, `data-cursor`, `data-disabled`.
+  It is present when true and absent when false. Never write `data-selected="false"`, because
+  `[data-selected]` still matches it. Emit it with `element.toggleAttribute('data-selected', on)`,
+  or with `?data-selected=${on}` in a lit template.
+- **State with exclusive values is one valued `data-state` attribute**: `data-state="open"` or
+  `"closed"`; `"checked"`, `"unchecked"` or `"indeterminate"`. Style it with `[data-state='open']`
+  or `data-[state=open]:…`. Use it instead of several mutually exclusive booleans, so the DOM cannot
+  represent an impossible combination.
 
-There are two shapes, chosen by the _kind_ of state, and this ADR pins which to use so future
-primitives are unambiguous:
+This is the split Radix uses (bare `data-disabled` and `data-highlighted`, valued `data-state`), so
+it is already familiar to consumers of headless libraries.
 
-- **Boolean state → bare presence attribute** (`data-selected`, `data-cursor`, `data-disabled`).
-  Present when true, **absent** when false. Never `data-selected="true"` / `="false"` — a value of
-  `"false"` is a footgun (`[data-selected]` would still match it). Emit with
-  `element.toggleAttribute('data-selected', isSelected)`. Style with `[data-selected]` /
-  `data-[selected]:…`.
+### 3. The virtual list keeps its `.selected` and `.cursor` classes
 
-- **Enumerated / multi-valued state → a single valued `data-state` attribute**
-  (`data-state="open"`, `data-state="closed"`, `data-state="checked"|"unchecked"|"indeterminate"`).
-  One attribute carrying the current value, styled with `[data-state='open']` /
-  `data-[state=open]:…`. Use this — not several mutually-exclusive boolean flags — whenever the
-  states are exclusive, so the DOM can never represent an impossible combination.
+The row classes that existed before this ADR stay, next to the `data-*` attributes. Keeping them
+avoids breaking a consumer that already styles them. They are not part of the contract, and they can
+be removed once nothing depends on them.
 
-**Why this split:** it mirrors Radix exactly (Radix uses bare `data-disabled` / `data-highlighted`
-for booleans and valued `data-state` for open/closed, checked, etc.), so the contract is already
-familiar and battle-tested, and it keeps each attribute honest — a boolean can't carry a stringly
-`"false"`, and an enum can't be in two states at once.
+### 4. The contract applied to the virtual list
 
-### 3. Back-compat: keep the existing `.selected` / `.cursor` classes
-
-The virtual list's existing `.selected` / `.cursor` classList toggles are **retained**. No test
-relies on them being removed, nothing styles them today, and keeping them avoids any risk of
-regressing a future or out-of-tree consumer that may have keyed off them. The `data-*` attributes are
-**additive** — emitted right next to the class toggles in the same per-row effect.
-
-### 4. Apply the contract to the flagship grid + ship the reference styling
-
-`virtual-list.ts` emits, per row host (the pooled `role="row"` data-row element), alongside the
-retained `aria-selected` / `.selected` / `.cursor`:
+`packages/view/src/vlist-rows.ts` sets both attributes on each pooled `role="row"` element, next to
+`aria-selected` and the two classes:
 
 ```ts
-host.toggleAttribute('data-selected', isSelected);
-host.toggleAttribute('data-cursor', isCursor);
+host.toggleAttribute('data-selected', selected);
+host.toggleAttribute('data-cursor', cursor);
 ```
 
-`isSelected` is set membership, falling back to the roving cursor when the selection set is empty
-(single-select parity — the same rule `aria-selected` already used); `isCursor` is exactly the roving
-cursor row. The reference styling was a consumer stylesheet rule under
-`@layer components`, using only existing design tokens
-(`--accent-soft` / `--accent-soft-text` for the selected tint, `--focus-ring` for the cursor's inset
-ring), never invented hex. Selected rows read as a background tint; the cursor row reads as a distinct
-inset outline, so the two signals are independently visible (a row can be selected, cursored, or both).
+`cursor` is true on exactly the roving cursor row. `selected` is membership of the selection. When
+the selection is empty it normally falls back to the cursor row, so a single-select grid still marks
+the focused row. The fallback is off when the keymap keeps an explicit selection, and after a data
+change empties the selection until the next selection gesture. `aria-selected` uses the same value.
+
+The list ships no look for either state. The gallery shows a reference treatment in
+`examples/gallery/src/gallery.css`, built from design tokens: a background tint and an edge bar for a
+selected row, an inset outline for the cursor row. The two are visible independently, because a row
+can be selected, hold the cursor, do both or do neither.
+
+### 5. Validity: `data-invalid` is the styling hook
+
+The bare presence attribute `data-invalid` is the single authored styling hook for validity that the
+consumer declares. Each of the other validity channels has one job:
+
+| Channel                  | Written by    | Purpose                                                         | Style against it?             |
+| ------------------------ | ------------- | --------------------------------------------------------------- | ----------------------------- |
+| `data-invalid`           | the primitive | The authored styling hook for consumer-declared validity        | Yes                           |
+| `aria-invalid` attribute | the primitive | Accessibility tree                                              | Never                         |
+| `internals.ariaInvalid`  | the primitive | The same semantic for the accessibility tree, with no attribute | Not possible                  |
+| `:user-invalid`          | the browser   | Native constraint validity after the user has interacted        | Yes, for a different question |
+
+**Why `aria-invalid` is never styled.** `ElementInternals.ariaInvalid` changes the accessibility
+tree without writing a DOM attribute, so an `aria-[invalid=true]:` utility stops matching while the
+control still announces correctly. That includes the forced-colors treatment. Under forced colors
+the destructive border color becomes the ordinary border color, and only the dashed border style
+still marks the invalid control. Losing it is a correctness bug that nobody sees in a normal theme.
+
+**Where it is written.** Every `@statebloom/ui` control with an `invalid` option (`sb-input`,
+`sb-textarea`, `sb-input-otp`, `sb-checkbox`, `sb-switch` and `sb-date-picker`) toggles
+`data-invalid` on its host, so `sb-input[data-invalid]` and `sb-date-picker[data-invalid]` are one
+uniform selector. The checkbox, switch and date picker also set it on the inner control that has the
+state, such as one endpoint field of a date range.
+
+**One derivation.** Derive `aria-invalid` and `data-invalid` from the same boolean in the same
+render, so they cannot drift. The picker-only trigger of `sb-date-picker` is the exception to
+emitting both: it is a button, a role that does not support `aria-invalid`, so it carries
+`data-invalid` and its description says that it is invalid.
+
+**`:user-invalid` answers a different question.** The browser matches it only after the user has
+interacted with a control that fails native validation, which suits "do not flag a field the user has
+not reached". `data-invalid` is the application or a server saying that a value is wrong, possibly
+before any interaction and for a reason no native constraint expresses. A component may use both.
+Neither replaces the other. For example, the raw number and select fields of `sb-declarative-form`
+paint their border with a `user-invalid:` utility. The form base class mirrors each field's message
+into `setCustomValidity`, so that selector and `aria-invalid` follow the same record of issues.
+
+**Why not `:state(invalid)`.** The decision on 2026-08-03 gave four reasons:
+
+1. No custom-state support existed in the repository yet.
+2. `:state()` was Baseline `newly`, so ADR-0011 §2 asked for a fallback and an expiry date, while an
+   attribute needs neither.
+3. Tailwind has no built-in variant for `:state()`, while `data-[invalid]:` works as it is.
+4. jsdom, where the component tests ran, cannot verify `:state()` and fails silently (§8).
+
+The first, second and fourth no longer apply: §6 shipped, `:state()` has been Baseline `widely`
+since 2026-11-17, and component tests run in real browsers. The third still costs one declaration
+per state in `packages/ui/variants.css`. The move to custom states on 2026-08-04 left this decision
+unchanged. The boundary in §7 also bears on it: the inner controls that carry validity are native
+elements, which cannot hold a custom state, so `data-invalid` works on both the host and the control
+and `:state(invalid)` would not. Changing the hook needs a new decision.
+
+**Enforcement.** A broken rule here is invisible in ordinary use, so a guard checks it.
+`pnpm run check:aria-styling` (§9) fails on an `aria-[invalid…` variant or an `[aria-invalid…`
+selector wherever it stands, and no exception can permit one. It ignores the `aria-invalid` attribute
+itself. The date-picker suites also assert that `data-invalid` is present when invalid and absent
+when valid, and that the class strings use `data-[invalid]:` and never `aria-[invalid`.
+
+This section changes only which hook a style uses. A form's `fieldErrorId` stays independent of
+validity, so `aria-describedby` can be added and removed as a field fails and recovers. A control
+without validity, such as `sb-slider`, gains none from this rule.
+
+### 6. A custom element exposes its own state as a custom state
+
+When the node that has the state is a custom element, its state goes on `ElementInternals.states`
+and is styled `:state(name)`. No `data-*` copy of that state is kept.
+
+These elements and bases, all in `packages/view/src`, expose custom states:
+
+| Element                                         | Default tag                               | Custom states                     |
+| ----------------------------------------------- | ----------------------------------------- | --------------------------------- |
+| `FormAssociatedElement`, for each subclass      | `sb-input` and the other form elements    | `loading`, `readonly`, `dirty`    |
+| `ResizableElement`                              | `sb-resizable`                            | `collapsed`, `horizontal`         |
+| `RadioElement`                                  | `sb-radio`                                | `checked`, `disabled`             |
+| `ToggleElement`, standalone or in a group       | `sb-toggle`                               | `on`, `disabled`                  |
+| `AccordionItemElement`, `AccordionPanelElement` | `sb-accordion-item`, `sb-accordion-panel` | `open`                            |
+| `AccordionTriggerElement`                       | `sb-accordion-trigger`                    | `open`, `disabled`                |
+| `SelectTriggerElement`                          | `sb-select-trigger`                       | `open`, `disabled`, `placeholder` |
+| `SelectContentElement`                          | `sb-select-content`                       | `open`                            |
+| `SelectItemElement`                             | `sb-select-item`                          | `selected`, `disabled`            |
+
+They write through the `CustomStates` class (`packages/view/src/custom-states.ts`). A component made
+with `defineView` declares its states in `cssStates` and writes them with `host.cssStates.set()`,
+which uses the same class.
+
+**No fallback and no mirror.** With a selector such as `:is(:state(selected), [data-selected])`, a
+forged `data-selected` would still change the rendering, which is the defect this section removes.
+ADR-0011 §2 records why `:state()` could ship without a fallback while it was Baseline `newly`. When
+the attributes were deleted, StateBloom had no published consumers, so nothing needed a deprecation
+period.
+
+**What "cannot be forged" covers.** Writing an attribute cannot set or clear a custom state. The
+public reader is `hasCustomState(name)`, and there is no public writer. This is not a security
+boundary: the writer is `protected` in TypeScript only, so untyped code that deliberately reaches
+into the element can still call it.
+
+**Custom states are presence only.** A `CSSStateSet` is a set of strings, so there is no
+`:state(x=y)` and the valued shape of §2 has no equivalent. Name only the true side, `open` or `on`,
+and let the base rule style the other. Declaring both `open` and `closed` would allow both to be
+absent at once, the kind of impossible combination §2 avoids. `packages/ui/variants.css` therefore
+has a `state-open` variant and no `state-closed`.
+
+**ARIA stays on the element.** axe-core, Playwright's locators and assistive technology do not read
+custom states. The elements above keep writing their role and ARIA state as DOM attributes too.
+
+### 7. The boundary is permanent
+
+`attachInternals()` throws `NotSupportedError` on anything that is not a custom element, and much of
+StateBloom's state sits on such nodes. For them the `data-*` contract of §2 is the settled shape:
+
+- **Templated children.** `sb-switch`, `sb-tabs`, `sb-checkbox`, `sb-slider`, `sb-date-picker` and
+  `sb-progress` are custom elements, but their state belongs to the `<button>`, `<label>`, `<span>`
+  and other elements they render. `sb-combobox` options are the same.
+- **Consumer-authored nodes.** The menu, menubar, context-menu, popover and tooltip elements write
+  to nodes the consumer wrote, such as `[data-menu-content]`.
+- **Generated nodes.** The virtual list creates its rows with `document.createElement('div')`.
+  `sb-command` renders a `<button>` for each result, which carries `data-highlighted` and
+  `data-disabled`.
+- **Items of a controller.** `RovingTabindexController` puts `data-highlighted` on the active one
+  of the items its host hands it, whatever their role.
+- **`data-highlighted`, even on `sb-select-item`.** It is the root's roving highlight projected onto
+  an option. Menu items and combobox options use the same selector and cannot hold a custom state,
+  so moving it for select alone would split one styling vocabulary in two.
+
+Moving child state onto the custom-element host does not work. A host has one state set, while tabs,
+a date picker and a virtual list each have many independently stateful children.
+`sb-tabs:state(selected)` cannot say which tab.
+
+A contributor adding a primitive asks one question: is the node that has this state a custom
+element? If it is, use `:state()`. If it is not, use `data-*`.
+
+#### Making those children custom elements is declined
+
+Decided 2026-08-04: declined outright. `@statebloom/ui`'s templated children do not become
+custom elements in order to gain `:state()`.
+
+- **No concrete need.** The bar for this change was a real bug report caused by a forged attribute,
+  or a security-review finding. Neither existed.
+- **High cost.** Plain templated nodes would become registered elements with their own lifecycle,
+  registration and tests, and the rendered DOM of six components would change.
+- **It would hide state from the test tools.** This is the deciding reason. Playwright's role engine
+  is a DOM-based ARIA implementation injected into the page. It does not query the browser's
+  accessibility tree. Measured on 2026-08-04 with Playwright 1.58.2 and Chromium 145.0.7632.6,
+  Chromium's accessibility tree honored `ElementInternals` reflection and Playwright did not see it.
+  That is a property of the tool, so a Baseline milestone does not fix it. No test in this repository
+  pins the measurement. `pnpm check:gallery` runs axe-core and its rendered checks by finding
+  elements through their DOM roles and attributes, and moving state off the DOM would blind them.
+
+The elements in §6 were different: they were already custom elements, and their ARIA state stays on
+readable attributes, so moving their styling hook cost no verification.
+
+The remaining risk is that a consumer can forge `data-selected` on a templated button. The whole DOM
+has always been writable by page code, and these nodes belong to the styled reference layer, whose
+markup a consumer can replace outright.
+
+Reopen this only with new evidence:
+
+- a real bug report in which a forged `data-*` attribute on a plain child caused wrong behavior that
+  a user could see;
+- a security-review finding that names this vector; or
+- a complaint from a published consumer who did not cause the forgery.
+
+Two things are not sufficient. A change in the Baseline status of `:state()` is one, since
+availability was never the obstacle. The other is the hope that Playwright's `getByRole()` will read
+internals. Measure that again before relying on it either way.
+
+### 8. How state is tested
+
+`:state()` cannot be tested in jsdom, and the failure is silent. In jsdom 29,
+`ElementInternals.states` does not exist and `el.matches(':state(open)')` returns `false` without
+throwing. An assertion that a state does not match therefore passes whatever the element does.
+
+The `*.test.ts` files of `@statebloom/view` and `@statebloom/ui` run in Vitest Browser Mode, in
+Chromium, Firefox and WebKit by default (`vitest.browser-mode.ts`). The coverage is split:
+
+- **The channel.** `packages/view/src/custom-states.test.ts` sets and clears a state and asserts
+  `el.matches(':state(open)')` in each engine.
+- **Each element.** The element suites assert `hasCustomState(name)`, the element's own record of
+  what it set. `packages/view/src/radio-group.a11y.test.ts` also writes and removes `data-*`
+  attributes from outside, expects the state to stay as it was, and checks that no attribute mirrors
+  the state.
+- **The look.** `pnpm check:gallery` compares screenshots of elements with and without a state's
+  styling under forced colors, in Chromium and Firefox. Its list includes checked radios, pressed
+  toggles, selected options and invalid fields.
+- **Attributes.** Suites for `data-*` hooks assert presence and absence, as
+  `packages/view/src/virtual-list.selection.test.ts` does for `data-selected` and `data-cursor`.
+
+To test a new `:state()` hook, use `matches()` in a `*.test.ts` file of either package, or in another
+real-browser test.
+
+### 9. ARIA is styled only where the application writes it
+
+Decided 2026-12-25. This section covers `packages/ui` and `packages/view`.
+
+State that the library writes gets a `data-*` hook (or a custom state, §6) next to its ARIA
+attribute, and the library's own classes style the hook. An ARIA attribute may be styled only where
+the application writes it as the input, so that the look and the behavior share one attribute and a
+second one could disagree with it. These are all the cases:
+
+| Attribute                       | On                     | Styled in                   |
+| ------------------------------- | ---------------------- | --------------------------- |
+| `aria-disabled`                 | menu and menubar items | `packages/ui/src/menu.ts`   |
+| `aria-pressed`, `aria-disabled` | buttons                | `packages/ui/src/button.ts` |
+
+The application writes `aria-disabled` on its own menu item, and the element reads it to refuse
+activation. It writes `aria-pressed` on a button through the `attrs` option, and both attributes on a
+button of its own that it styles with `buttonClass()`.
+
+`button()` also writes `aria-disabled` itself while `loading`, and shares the class with the buttons
+an application writes.
+
+The hooks that stand beside an ARIA attribute the library writes on a plain node:
+
+| Node                                                          | Hook                                            | ARIA beside it         |
+| ------------------------------------------------------------- | ----------------------------------------------- | ---------------------- |
+| Menu trigger, popover trigger, menubar item, submenu owner    | `data-state="open"` or `"closed"`               | `aria-expanded`        |
+| Menu item that owns a submenu                                 | `data-submenu`                                  | `aria-haspopup="menu"` |
+| Resizable handle                                              | `data-orientation="vertical"` or `"horizontal"` | `aria-orientation`     |
+| Resizable step button at its bound                            | `data-disabled`                                 | `aria-disabled`        |
+| Pagination: Previous on the first page, Next on the last page | `data-disabled`                                 | `aria-disabled`        |
+| Pagination: the current page                                  | `data-current`                                  | `aria-current="page"`  |
+| Combobox option that is disabled                              | `data-disabled`                                 | `aria-disabled`        |
+
+`data-disabled` on a step button says that the button is at its bound. An `aria-disabled` the
+application wrote on its own step button is left alone and has no look.
+
+**Enforcement.** `pnpm run check:aria-styling` runs in CI and in `pnpm check`. It scans the `.ts`,
+`.tsx` and `.css` files of `packages/ui` and `packages/view/src`, the generated `styles.css` included.
+It fails on a Tailwind variant such as `aria-expanded:`, `aria-[haspopup=menu]:` or
+`group-aria-expanded:`, on an arbitrary variant such as `[&[aria-expanded=true]]:`, and on an
+`[aria-…]` selector in CSS. It ignores comments, test files and selectors passed to a DOM query, and
+it fails when it finds no files to scan. Its list of exceptions names the file and the attribute, and
+holds the two rows of the first table. `pnpm run test:guards` plants violations and expects the
+failure. A new exception needs a row here.
 
 ## Consequences
 
 Positive:
 
-- There is **one** documented state-exposure convention every StateBloom primitive follows, so the
-  reference styled layer and any third-party consumer have a stable, framework-neutral seam
-  (`data-*` in the DOM) instead of per-primitive ad-hoc signals.
-- The flagship grid's selection and roving cursor are **visible** — verified by CSS keyed on `[role='row'][data-selected]` / `[data-cursor]` and by unit
-  tests asserting the attributes' presence/absence.
-- The contract is Tailwind-native (`data-[selected]:…`, `data-[state=open]:…`) and plain-CSS-native
-  at once, so consumers are not forced into a styling toolchain.
+- Every primitive has one documented way to expose state, and the reference layer and third-party
+  consumers share it.
+- The virtual list's selection and cursor can be styled, and both are asserted by tests.
+- Attributes work in plain CSS and in Tailwind with no setup.
+- An attribute written by page code cannot make a custom element from §6 paint a state it does not
+  have.
+- Validity keeps its visible treatment, including under forced colors, whichever way the
+  accessibility semantic is reflected.
 
-Tradeoffs / limitations:
+Tradeoffs:
 
-- Two parallel signals (`data-*` attributes **and** the legacy `.selected` / `.cursor` classes)
-  ride on each row. This is deliberate back-compat, not duplication with intent to keep both forever;
-  the classes can be retired once nothing depends on them.
-- `data-*` attributes are global (not scoped to a shadow root), so a consumer's selector must be
-  specific enough (`[role='row'][data-selected]`, not a bare `[data-selected]`) to avoid colliding
-  with another primitive's boolean attribute of the same name on the same page.
+- There are two channels, so an author must check what kind of node has the state, and a consumer
+  must look up which hook an element offers. The styling-hook tables in the `@statebloom/ui` and
+  `@statebloom/view` READMEs are generated from the source.
+- Tailwind consumers must import `packages/ui/variants.css`, or declare the variants themselves,
+  before a `state-*` utility compiles.
+- Rows of the virtual list carry both attributes and the older classes until the classes are removed.
+- `data-*` attributes are global. A selector should be specific, `[role='row'][data-selected]`
+  instead of a bare `[data-selected]`, or it can match another primitive on the page.
+- State on plain nodes remains forgeable. §7 accepts this.
 
-## Adoption
-
-- **A primitive authored after this ADR is expected to be _born under_ this contract** — it should expose its state as `data-*` from the start (bare presence for booleans, a
-  valued `data-state` for enumerated state) rather than inventing a bespoke signal or shipping styling
-  of its own.
-- The headless a11y primitive from the reactive-controller authoring proof of concept
-  (`RovingTabindexController`) should likewise adopt this contract for its selected/active state.
+New primitives follow this contract from the start. They do not invent their own signal, and a
+headless primitive does not ship a look.
 
 ## Rejected alternatives
 
-- **Valued `data-selected="true"|"false"` for boolean state.** Rejected: `[data-selected]` matches an
-  element whose attribute is literally `"false"`, so a stringly boolean silently mis-selects. Bare
-  presence (`toggleAttribute`) makes "absent = false" unambiguous and is the idiomatic Radix boolean
-  form. (Valued attributes are reserved for genuinely multi-valued state via `data-state`.)
-- **Keep styling off `.selected` / `.cursor` classes only.** Rejected: classes work, but the ecosystem
-  convention consumers expect from a headless library is `data-*` (Radix, and the Tailwind
-  `data-[...]` variant is built for exactly this). Standardizing on classes would make StateBloom
-  idiosyncratic for no benefit. The classes are kept for back-compat, not promoted as the contract.
-- **A single valued `data-state` for the grid row too** (e.g. `data-state="selected cursor"`).
-  Rejected: selection and cursor are **independent** on a grid row — a row can be selected, cursored,
-  both, or neither — so they are two orthogonal booleans, not one enum. `data-state` is reserved for
-  genuinely exclusive state (open/closed, checked/unchecked).
-- **Expose state only via `aria-*` and let consumers style off ARIA
-  (`[aria-selected='true']`).** Rejected: ARIA is an accessibility contract, not a styling one;
-  overloading it couples visual design to assistive-tech semantics and breaks for state that has no
-  ARIA mirror (e.g. a roving cursor distinct from `aria-selected`). `data-*` is the neutral styling
-  seam; `aria-*` stays for assistive tech. (Both are emitted; they are not the same channel.)
-
----
-
-## Amendment: the validity seam
-
-- Added: 2026-08-03
-- Context: web-standards conformance. `internals.ariaInvalid` reflection and `:user-invalid` both
-  implement against the seam this amendment names.
-
-### Why this amendment exists
-
-The body of this ADR rejected "style off `aria-*`" as a general principle, but never said which
-channel wins for a state that has **both** an ARIA mirror and a `data-*` one. Validity is that
-state, and the gap showed: `input.ts`, `textarea.ts` and `input-otp.ts` mirrored validity as
-`data-invalid` and styled off it, while `date-picker.ts` styled off `aria-[invalid=true]:` — eight
-occurrences that never adopted the seam. Validity could be carried by up to five channels once the
-conformance work lands.
-
-This is a correctness problem, not a tidiness one. `internals.ariaInvalid` reflects validity through
-`ElementInternals.ariaInvalid`, which sets the accessibility-tree semantic **without writing a DOM
-attribute**. Every `aria-[invalid=true]:` utility therefore stops matching once that is in place —
-including `forced-colors:aria-[invalid=true]:border-dashed`, the forced-colors affordance that
-must be guaranteed, because under forced colors the destructive border colour collapses into the ordinary one
-and only `border-style` still distinguishes the two. The control would keep announcing correctly
-while its visible invalid state silently disappeared.
-
-### Decision
-
-**`data-invalid` — the bare-presence attribute this ADR already defines (§2) — is the single
-_authored_ styling seam for consumer-declared validity.** It is emitted on the node that carries the
-state (§1: the trigger, the field, the endpoint input) and mirrored onto the element host, so
-`sb-input[data-invalid]`, `sb-textarea[data-invalid]` and `sb-date-picker[data-invalid]` are one
-uniform consumer selector.
-
-Each remaining channel has exactly one job, and they are not interchangeable:
-
-| Channel                            | Owner           | What it is for                                                                                               | May be styled against?                    |
-| ---------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
-| `data-invalid` (bare presence)     | the primitive   | **The** authored styling seam for consumer-declared validity                                                 | **Yes — this one**                        |
-| `aria-invalid` attribute           | the primitive   | Accessibility tree only. Emitted from the same derivation, right beside `data-invalid`, so they cannot drift | **Never**                                 |
-| `internals.ariaInvalid` reflection | the primitive   | The same a11y-tree semantic without a DOM attribute — the reason the split has to exist                      | **Never** (it cannot be, by construction) |
-| `:user-invalid`                    | the **browser** | Post-interaction validity of a native constraint — see the next subsection                                   | Yes, but for a different question         |
-
-Emit both `aria-invalid` and `data-invalid` from **one** derived boolean, on the same element, on
-adjacent lines. Two derivations is how they drift.
-
-### `:user-invalid` is complementary, not an alternative
-
-`:user-invalid` is **browser-owned post-interaction** state: the UA sets it only after the user has
-interacted with a control that fails its own native constraint validation, which is what makes it the
-right tool for "don't shout at someone who hasn't typed anything yet". The authored seam is
-**consumer-declared** validity: an application (or a server round-trip) telling the component "this
-value is wrong", possibly before any interaction and possibly for a reason no native constraint can
-express.
-
-These answer different questions and a component may need both — for example a plain
-`:user-invalid` treatment on first blur, plus a `[data-invalid]` treatment for a server-rejected
-value. The `:user-invalid` treatment does **not** replace, subsume, or get styled through
-`data-invalid`, and neither collapses into the other.
-
-### Why not `:state(invalid)`
-
-Considered and not chosen **now**, for four reasons, and the dependency is recorded rather than left
-implicit:
-
-1. **Sequencing.** The custom-states migration is ordered _after_ the validity seam. There
-   is no custom-states infrastructure in the tree at the time this amendment lands, so naming
-   `:state(invalid)` as the seam would define a contract against an unbuilt dependency.
-2. **Baseline tier cost.** `:state()` is Baseline `newly` (ADR-0011, verified 2026-08-03). ADR-0011
-   §2 requires a `@supports`/capability-check fallback plus a dated row in
-   `scripts/statebloom-guards/baseline-fallback-expiries.tsv` before adopting a `newly` feature as a _primary_
-   mechanism. A plain DOM attribute carries zero interop risk and needs neither.
-3. **Tooling.** Tailwind 4.2.1 ships no built-in variant for `:state()`; it needs a hand-registered
-   `@custom-variant`. `data-[invalid]:` is Tailwind-native today.
-4. **Test hazard.** jsdom has no `ElementInternals.states`, and `matches(':state(x)')` returns
-   `false` rather than throwing — a migrated assertion would silently false-pass. Building the
-   regression test this seam needs on top of an untestable primitive defeats the purpose.
-
-This does not foreclose `:state()` permanently. If custom states land broadly, reconsidering
-_other_ boolean flags is a separate decision on its own merits; this amendment settles the validity
-seam under today's constraints.
-
-### Enforcement
-
-A documented convention was judged insufficient here, because the failure mode is invisible: an
-`aria-[invalid=…]` styling hook keeps announcing correctly and simply stops painting. So the rule is
-a gate — `pnpm run check:aria-invalid-styling`, which runs on every change, with a negative control that
-plants the violation (`pnpm run test:guards`). It flags both the `aria-[invalid…` Tailwind variant and
-the `[aria-invalid…` attribute selector (`[&[aria-invalid=true]]:`, `has-[[aria-invalid]]:`, a plain
-CSS rule) in every `.ts`/`.tsx`/`.css` file under `packages/ui` (its sources, `tokens.css`,
-`variants.css`, the generated `styles.css` and `themes/`) and `packages/view/src`, and the consuming
-application's source where there is one; it deliberately does **not** flag the `aria-invalid` attribute itself (that
-channel must keep being emitted), comments, or test files. It fails loud on an empty file list rather
-than reporting a green scan of nothing.
-
-Unit-level assertions back it up per primitive: the date-picker suites assert that the trigger and
-each entry field carry bare-presence `data-invalid` alongside `aria-invalid`, that both drop when
-valid, and that the rendered class string contains `data-[invalid]:border-destructive` and
-`forced-colors:data-[invalid]:border-dashed` and no `aria-[invalid` at all.
-
-### Not affected
-
-`fieldErrorId` (`packages/view/src/forms/`) stays **validity-independent** — the id is
-returned unconditionally so `aria-describedby` can be pointed at it and stripped from it again as a
-field fails and recovers. Nothing in this amendment touches the id/`describedby` wiring; it changes
-only which attribute a styling rule keys off.
-
-`switch.ts` and `slider.ts` have no validity concept — they reference `data-invalid` only in prose,
-as a cross-reference to the bare-presence idiom they use for their own flags. This amendment does
-not give them one.
-
----
-
-## Amendment: the unforgeable state channel, and the boundary it stops at
-
-- Added: 2026-08-04
-- Context: web-standards conformance.
-- Related: ADR-0011 §2 and its `:state()` amendment (why this migration ships with no fallback);
-  `ElementInternals` ARIA reflection (the same handle); the closing section of this amendment
-  (the follow-on question of making plain children custom elements — declined 2026-08-04), which
-  rests on a measurement of what this repo's verification stack can and cannot see through
-  internals
-
-### Why this amendment exists
-
-§1 of this ADR puts UI state in a `data-*` attribute on the state-bearing node. That is right about
-the _seam_ — behavior in the primitive, appearance in the consumer — and wrong about the _channel_
-for state the element itself owns, because an attribute is writable by anyone. A consumer, a stray
-`querySelectorAll` sweep, or a userscript can set `data-selected` on an unselected option; the
-option then paints as selected while the element's real state says otherwise, and the element has no
-way to notice or refuse. Visual state silently desynchronises from truth.
-
-`ElementInternals.states` (a `CSSStateSet`; Baseline `newly` since 2024-05-17) is the platform's
-answer. The handle is private to the element, so `states.add('selected')` is unreachable from
-outside, and the styling seam becomes `app-option:state(selected)`.
-
-### Decision
-
-**Where the state-bearing node is a real custom element, its own UI state is exposed as a custom
-state on `ElementInternals.states` and styled `:state(name)`. The `data-*` attribute for that state
-is deleted outright, not kept as a mirror.**
-
-A retained mirror would be self-defeating rather than merely redundant: if the compiled CSS keeps
-`:is(:state(selected), [data-selected])`, forging `data-selected` still changes rendering, which is
-the exact defect the migration closes. Pre-release there are no published consumers to protect
-(the first public release follows this work), so there is nothing to deprecate _for_.
-
-Migrated, all in `packages/view/src`:
-
-| Element                                         | Replaces                                  | Exposes                                                   |
-| ----------------------------------------------- | ----------------------------------------- | --------------------------------------------------------- |
-| `RadioElement`                                  | `data-checked`, `data-disabled`           | `:state(checked)`, `:state(disabled)`                     |
-| `ToggleElement` (both sync paths)               | `data-state="on"\|"off"`, `data-disabled` | `:state(on)`, `:state(disabled)`                          |
-| `AccordionItemElement`, `AccordionPanelElement` | `data-state="open"\|"closed"`             | `:state(open)`                                            |
-| `AccordionTriggerElement`                       | `data-state`, `data-disabled`             | `:state(open)`, `:state(disabled)`                        |
-| `SelectTriggerElement`                          | `data-state="open"\|"closed"`             | `:state(open)`, `:state(disabled)`, `:state(placeholder)` |
-| `SelectContentElement`                          | `data-state="open"\|"closed"`             | `:state(open)`                                            |
-| `SelectItemElement`                             | `data-selected`, `data-disabled`          | `:state(selected)`, `:state(disabled)`                    |
-
-### §2's two shapes collapse to one
-
-A `CSSStateSet` is a `Set<string>`: there is no `:state(x=y)`. So the valued `data-state` shape §2
-defines **has no analogue** and converts to §2's other shape — bare presence — by keeping only the
-"true" side as a state name and letting the base rule style the other: `open` (never `closed`), `on`
-(never `off`). Declaring both names would reintroduce the impossible-combination §2 exists to
-prevent, because both could be absent at once. `packages/ui/variants.css` therefore ships a
-`state-open` variant and deliberately no `state-closed`.
-
-This applies only to state that migrated. `data-state="checked"|"unchecked"|"indeterminate"`
-(`checkbox.ts`) and `data-state="determinate"|"indeterminate"` (`progress.ts`) keep §2's valued
-shape unchanged — see the boundary below.
-
-### The boundary: this replaces `data-*` for custom elements ONLY, and that split is permanent
-
-`attachInternals()` throws `NotSupportedError` on anything that is not a custom element (verified
-against this repo's jsdom 29: _"Unable to attach ElementInternals to non-custom elements"_). A large
-part of StateBloom's state is carried on nodes that are **not** custom elements, and for those §1's
-`data-*` contract stands entirely unchanged:
-
-- **Plain templated children.** `packages/ui`'s styled factories render state onto `<button>`,
-  `<label>` and `<span>` inside a lit template — `switch.ts`, `tabs.ts`, `checkbox.ts`, `slider.ts`,
-  `date-picker.ts`, `progress.ts`.
-- **Consumer-authored nodes.** The overlay family writes to `this.querySelector('[data-menu-content]')`
-  and friends — a `<div>` the consumer wrote (`menu-`, `menubar-`, `context-menu-`, `popover-`,
-  `tooltip-element.ts`).
-- **Generated hosts.** `virtual-list.ts`'s pooled row hosts are `document.createElement('div')`.
-- **`data-highlighted`,** even on `SelectItemElement`, which _is_ a custom element: it is the Root's
-  roving highlight projected onto an option, and the identical selector is used by the menu/combobox/
-  command families whose items cannot carry a custom state. Splitting one styling vocabulary in two
-  buys nothing.
-
-Hoisting per-child state onto the custom-element ancestor does not rescue these. A host has exactly
-**one** state set, and `tabs.ts`, `date-picker.ts` and `virtual-list.ts` each have _N_ independently
-stateful children; `sb-tabs:state(selected)` cannot say _which_ tab.
-
-**Treat this split as the settled shape, not a migration in progress.** Both channels are correct in
-their own domain, and a contributor adding a primitive should pick by asking one question: _is the
-node carrying this state a custom element?_ If yes, `:state()`; if no, `data-*` per §1/§2. The
-separate question of whether `packages/ui`'s stateful children should _become_ custom elements — a
-much larger change, affecting rendered DOM and every visual baseline — was a follow-on question and is
-answered in this amendment's closing section: declined.
-
-### Consequences for testing
-
-`:state()` cannot be verified in jsdom, and the failure mode is silent. Verified against jsdom 29.0.1:
-`ElementInternals.states` is absent (`'states' in internals` → `false`), and
-`el.matches(':state(open)')` returns **`false` rather than throwing** — so an assertion "migrated"
-from `data-state` to `:state()` passes whether or not the migration works.
-
-The testing split, which future work should follow:
-
-- **Unit (jsdom):** assert `CompoundHostElement.hasCustomState(name)` — the element's own record of
-  what it set, which nothing outside can write. This is also where the forgery test lives: writing
-  `data-checked` from consumer code must not change it, and `getAttributeNames()` must show no
-  `data-*` state mirror crept back in.
-- **E2E (real Chromium):** assert `el.matches(':state(name))` and a computed style, inside the page —
-  the only place the engine's own behavior can be checked. This repository has no such test yet:
-  `pnpm check:gallery` (`scripts/check-gallery.mjs`) renders the gallery in Chromium but asserts no
-  custom state. Write one as a `*.browser.test.ts` beside the element (see
-  `packages/ui/src/checkbox.browser.test.ts`), and use `matches()` rather than a Playwright
-  `:state()` locator so the check exercises the browser's selector engine, not Playwright's CSS
-  parser.
-
-### Not affected
-
-The validity seam from the previous amendment is untouched: `data-invalid` remains **the** authored
-styling channel for consumer-declared validity, and `:state(invalid)` was already considered and
-rejected there. Nothing in this amendment revisits that. `aria-*` likewise stays what it always was —
-emitted for assistive tech, never styled against — and note that a custom state is invisible to
-axe-core, Playwright and every AT, which is precisely why the ARIA attribute is kept alongside.
-
-### Going further — making those plain children custom elements — is declined
-
-- Decided: 2026-08-04. **Declined, not deferred.**
-- This changes no part of the contract above. It closes the one question the boundary section left
-  open, so that the split recorded there is answered rather than merely unfinished.
-
-The obvious follow-on: if `:state()` is the unforgeable channel, should `packages/ui`'s
-plain templated children _become_ custom elements so that it can reach them? No. The reason is not
-that the change is expensive, though it is; it is that the change would trade a defect nobody has
-hit for one this repo's verification stack can never see past.
-
-**Its own precondition is unmet.** Going further requires "a concrete forcing reason (a real
-forgery-caused bug report, or a security review finding)". There is neither.
-
-**The cost is architectural, and it lands on live work.** It means registered custom elements — with
-their lifecycle, their three hand-maintained registration lists, and their per-element testing
-overhead — in place of plain templated nodes across roughly seven `packages/ui` factories. Because
-it changes rendered DOM structure it also invalidates every visual baseline, on top of the baselines that already drift.
-
-**The decisive argument is a measurement of the verification stack.** That a custom state is
-invisible to axe-core, to Playwright's locators and to every AT was already known — the previous
-section says so. The measurement (2026-08-04) shows _why_, and that changes the calculus:
-Playwright's role engine is a DOM-based ARIA reimplementation injected into the page, not a CDP
-accessibility-tree query. Chromium's own accessibility tree honours `ElementInternals` reflection
-perfectly; Playwright does not see it at all. **The blindness is Playwright's design, not a platform
-gap — so it will not close on a Baseline milestone.** The finding was measured against Playwright
-1.58.2 / Chromium 145.0.7632.6. It is recorded here as prose only: this repository has no test that
-pins it, so it can go stale unnoticed.
-
-Going further would therefore manufacture custom elements _for the express purpose of_ moving
-per-child state off a channel the verification stack can read and onto one it permanently cannot,
-blinding the checks the conformance work rests on: `pnpm check:gallery`'s axe scans and its
-rendered target-size, forced-colors focus and text-spacing passes, which find elements by their DOM
-role and attributes.
-
-The asymmetry with the `:state()` migration is the crux, not a detail: **its elements were already
-custom elements.** `:state()` cost nothing in verification terms there, because the dual channel keeps
-their role and their ARIA state on readable DOM attributes. This would be the opposite trade —
-forgery-resistance bought with verification blindness.
-
-**The residual risk is real, but it is not new, and it is smallest exactly where the change would
-apply.** The whole DOM has always been forgeable from consumer code. More to the point, the nodes in
-question live in `packages/ui`'s styled factories — the _reference_ layer over headless primitives
-that ship zero styling (see "Context"). A consumer who wants to forge `data-selected` on a templated
-`<button>` is already free to replace that template wholesale.
-
-#### What would reopen this
-
-New evidence, and specifically one of:
-
-- a real bug report in which forged `data-*` on a plain child caused user-visible incorrect
-  behaviour — an actual report, not a constructed hypothetical;
-- a security-review finding that names this vector;
-- a complaint from a published consumer, where the forgery is not self-inflicted.
-
-Two things are explicitly **not** sufficient, named here so this is not reopened on taste:
-
-- **Baseline status changing.** `:state()` is already Baseline `newly` (2024-05-17); availability
-  was never the blocker, and no further tier would make an internals-only state readable by the
-  tools above.
-- **"Playwright might fix `getByRole()`."** The measurement shows this is not a platform gap. No test
-  in this repository would notice if the behaviour changed, so re-measure before relying on it
-  either way.
+- **`data-selected="true"` and `"false"` for booleans.** `[data-selected]` matches an element whose
+  value is `"false"`, so a stringly boolean selects the wrong elements without an error. Presence
+  makes "absent" mean "false".
+- **Classes as the contract.** Classes work, but consumers of headless libraries expect `data-*`, and
+  Tailwind's `data-[…]` variant exists for it. Standardizing on classes would make StateBloom unusual
+  for no benefit.
+- **One `data-state` for the grid row**, such as `data-state="selected cursor"`. Selection and cursor
+  are independent, so they are two booleans. `data-state` is for exclusive values.
+- **ARIA attributes as the styling contract.** ARIA is an accessibility contract. Styling off it ties
+  the look to assistive-technology semantics, and it fails for state with no ARIA equivalent, such as
+  a cursor that is distinct from the selection. §5 shows a case where it breaks outright, and §9 the
+  few attributes that are styled because the application writes them.
+- **`:state(invalid)` for validity.** See §5.
+- **Keeping `data-*` as a mirror or fallback of `:state()`.** It brings back the forgery that §6
+  removes.
+- **Putting child state on the custom-element host.** One state set cannot describe many children.
+  See §7.
+- **Turning templated children into custom elements.** Declined in §7.

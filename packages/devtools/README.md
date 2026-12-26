@@ -102,7 +102,7 @@ with ⌥⇧P.
 
 `defineView` reads the profiler hooks when an element is **constructed**. Views constructed before
 `installStatebloomDevtools()` runs are never instrumented, so they will not appear in the HUD or the
-Components tab. Call it before `createApp()` / before your views are created. With the lazy
+Components tab. Call it before your views are created. With the lazy
 `import()` pattern above, views that were already constructed stay invisible; reload them (or install
 eagerly) if you need them listed.
 

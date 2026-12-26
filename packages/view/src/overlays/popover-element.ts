@@ -19,7 +19,7 @@ import { firstTabbable } from './tabbable.js';
 
 /**
  * Feature-detect the Invoker Commands API (`command`/`commandfor`) for the fallback tracked:
- * Baseline `newly` since 2025-12-12, ledger row in `scripts/baseline-fallback-expiries.tsv`, ADR-0011.
+ * Baseline `newly` since 2025-12-12, ledger row in `scripts/statebloom-guards/baseline-fallback-expiries.tsv`, ADR-0011.
  *
  * The check probes `command` support, but what it gates here is the plain declarative
  * `popovertarget` attribute, not `command`/`commandfor` themselves. A plain click-to-toggle popover
@@ -118,7 +118,7 @@ export class PopoverElement extends HTMLElementBase {
       this.align = align;
     }
     // `manual` so the browser does not light-dismiss behind our back; we own dismissal below. No
-    // `data-state` seed: this primitive writes it on first open only.
+    // `data-state` seed on the content: this primitive writes it there on first open only.
     const id = initPopoverContent(this.content, 'sb-popover', { seedState: false });
     // Reset `open` to match the closed DOM just re-initialized above. Otherwise a disconnect while
     // open (including a lit-html reorder, which is a disconnect+reconnect) leaves `open` stale `true`
@@ -128,6 +128,7 @@ export class PopoverElement extends HTMLElementBase {
     this.open = false;
     this.trigger.setAttribute('aria-controls', id);
     this.trigger.setAttribute('aria-expanded', 'false');
+    this.trigger.setAttribute('data-state', 'closed');
     if (!this.content.hasAttribute('role')) this.content.setAttribute('role', 'dialog');
     this.nameDialog(this.content, this.trigger);
     const haspopup = HASPOPUP_BY_ROLE[this.content.getAttribute('role') ?? ''];
@@ -257,8 +258,10 @@ export class PopoverElement extends HTMLElementBase {
     }
     this.open = next;
     trigger.setAttribute('aria-expanded', String(next));
-    // ADR-0008 styling seam: the open/closed state as a valued `data-state` on the content node.
-    content.setAttribute('data-state', next ? 'open' : 'closed');
+    // ADR-0008 styling seam: the open/closed state as a valued `data-state` on both nodes.
+    const state = next ? 'open' : 'closed';
+    trigger.setAttribute('data-state', state);
+    content.setAttribute('data-state', state);
     if (next) {
       this.nameDialog(content, trigger);
       content.hidden = false;
@@ -328,7 +331,7 @@ export class PopoverElement extends HTMLElementBase {
   };
 }
 
-/** StateBloom's default tag for the popover (the `sb-*` prefix, ADR-0006 G4). A host registers under
+/** StateBloom's default tag for the popover (the `sb-*` prefix, ADR-0006 §2). A host registers under
  * another tag by passing it to {@link definePopover}. */
 export const POPOVER_DEFAULT_TAG = 'sb-popover';
 

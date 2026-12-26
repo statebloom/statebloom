@@ -1,6 +1,6 @@
 // Integration coverage: mounts the unmodified `PopoverElement` from `@statebloom/view/overlays` with
 // the `popover.ts` class functions applied through `class`, and checks that the composition leaves
-// the element's ARIA wiring, dismissal and focus behaviour untouched, and that `aria-expanded`, the
+// the element's ARIA wiring, dismissal and focus behaviour untouched, and that `data-state`, the
 // hook the trigger class selects, is written by the element. The module is styling only (see
 // `popover.ts`'s file header); `packages/view/src/overlays/popover-element.a11y.test.ts` covers the
 // element itself.
@@ -98,16 +98,16 @@ describe('popover styling: ARIA matches the plain element', () => {
     expect(attributesOf(plain)).toEqual(styledOpen);
   });
 
-  it('aria-expanded, which the trigger class selects, is written by the element and follows the open state', async () => {
+  it('data-state, which the trigger class selects, is written by the element and follows the open state', async () => {
     const { content, trigger } = mount(true);
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('data-state')).toBe('closed');
     expect(content.hidden).toBe(true);
     await toggle(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.getAttribute('data-state')).toBe('open');
     expect(content.hidden).toBe(false);
-    expect(trigger.className).toContain('aria-expanded:bg-surface-muted');
+    expect(trigger.className).toContain('data-[state=open]:bg-surface-muted');
     await toggle(trigger);
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('data-state')).toBe('closed');
     expect(content.hidden).toBe(true);
   });
 

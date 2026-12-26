@@ -51,8 +51,7 @@ split to document.
 
 ## Size budget
 
-Not yet measured or published. Size budgets are tracked at the host application bundle level;
-given this package ships types only, its runtime contribution to any consumer's bundle is zero bytes.
+Not yet measured or published. Given this package ships types only, its runtime contribution to any consumer's bundle is zero bytes.
 Published `.d.ts`-only size figures are recorded when the package is first published, under the
 [changelog and breaking-change policy (ADR-0040)](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md).
 
@@ -60,16 +59,16 @@ Published `.d.ts`-only size figures are recorded when the package is first publi
 
 Pre-publish. Version `0.1.0` and `private: true`; it is not published to any npm registry under any
 name.
-The host app is the only consumer. The interfaces are exercised by `boundary.test.ts` (an
+The interfaces are exercised by `boundary.test.ts` (an
 in-memory `ProjectionSource` implementation proving the contract is drivable with zero engine
-coupling) and by concrete projections in `@statebloom/local-first`/the host app, but there is no external adopter
+coupling) and by concrete projections in `@statebloom/local-first`, but there is no external adopter
 yet, and the shape has not been through a public breaking-change cycle. Treat every export as subject
 to change without a deprecation window until the package is actually published under `@statebloom/*`.
 
 ## What this package does _not_ do
 
 - No runtime implementation of any boundary — no store, no worker, no sync client, no command
-  registry. `@statebloom/local-first` and the host app's own code supply those.
+  registry. `@statebloom/local-first` and the consuming application supply those.
 - No concrete row shapes, params, or commands — `Row`, `Params`, and `Change` are all consumer-supplied
   generics.
 - No engine assumption of any kind — see "The 1-dependency external contract" above.

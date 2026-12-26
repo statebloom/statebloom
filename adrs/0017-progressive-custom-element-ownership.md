@@ -2,131 +2,122 @@
 
 - Status: Accepted
 - Date: 2026-08-21
-- Scope: one canonical, normative statement of which DOM regions StateBloom owns, when,
-  across the four component-authoring profiles it already supports (three shipped, one architecturally
-  available but unprecedented in-repo), replacing the distributed collection of implementation
-  comments, rationale, migration pages, and tests an adopter would otherwise have to assemble by
-  hand.
-- Related: ADR-0006 (Reactive Controller protocol + registration — the mechanism profile 3 composes
-  on), ADR-0010 (headless light-DOM verdict — why profile 4 is the exception, not the default),
-  ADR-0012 (StateBloom scope freeze — this ADR documents existing behavior and adds no public surface,
-  so it proceeds under the freeze per the host project's rules "correctness/composing an already-published
-  primitive" carve-out), `guides/statebloom_runtime_authoring_contract.md` (the
-  callback-props-vs-`CustomEvent` decision this ADR cites rather than restates), the
-  `props`/`properties` channel split, the `inputs.content` capture-and-relocate mechanism, the
-  React-interop POC (which this ADR's profile-1 example generalizes and whose scope it narrows), the
-  real-browser suite that independently verifies every claim below this ADR marks happy-dom-unproven,
-  and the React/Vue/Svelte/Solid/Angular conformance matrix (the one-writer rule is its normative
-  target).
-- Supersedes nothing. Does not reopen ADR-0006's protocol shape, ADR-0010's shadow-DOM-opt-in
-  boundary, or the callback-vs-event scope.
+- Amended: 2026-12-25: rewritten as a standalone record and checked against the current code. The
+  four profiles and the one-writer rule are unchanged.
+- Scope: which DOM regions StateBloom owns, and when, in each of the four ways to author a component.
+  Three of the four are in use. The fourth, Shadow DOM, is possible but no shipped element uses it.
+- Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive
+  Controller protocol, which profile 3 uses), [ADR-0010](./0010-compound-parts.md) (light DOM for
+  compound primitives, which is why profile 4 is the exception), and
+  [the runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §2 (callback
+  properties and `CustomEvent`).
+- Supersedes nothing.
 
-> **One-line rule.** At any moment, exactly one party — StateBloom or the host — owns write access to
-> a given DOM region; StateBloom states which region it owns per profile, and a host that writes into
-> a region StateBloom owns is outside this contract, not merely unsupported.
+> **One-line rule.** At any moment exactly one party, StateBloom or the host, owns write access to a
+> given DOM region. StateBloom states which region it owns in each profile. A host that writes into a
+> region StateBloom owns is outside this contract.
 
 ## Context
 
-StateBloom already has the mechanics for progressive custom-element adoption — `defineView` renders
-light DOM and owns the subtree it produces; `inputs.content` does one-time capture-and-relocation of
-declaratively-authored child nodes through `inputs.content`, preserving node identity rather than
-cloning; the `props`/`properties` split separates reflected primitive `props` from rich property-only `properties` and preserves
-assignments made before native upgrade; `MountHost`/the `ReactiveController` protocol (ADR-0006)
-provide a lower-level behavior-composition path that never itself produces DOM; and the React-interop POC proves a
-StateBloom element can live inside a React tree. None of this was recorded as one canonical contract:
-it was distributed across `define-view.ts`'s comments, closed-issue rationale, migration pages, and
-tests. Without it, an adopter or implementation agent can plausibly let both a host framework and
-StateBloom mutate the same children/attributes, mistake `inputs.content` for a live `<slot>`, or
-invent `MutationObserver`-driven child tracking that contradicts the one-time-snapshot design
-`inputs.content` deliberately chose.
+StateBloom has several mechanisms for adopting custom elements progressively:
 
-This ADR does not add a renderer, lifecycle, state channel, or component API. Every mechanism cited
-below already ships; this document ratifies it as the normative contract and states its boundaries and
-non-goals explicitly.
+- `defineView` renders light DOM and owns the subtree it produces.
+- `inputs.content` captures the child nodes written between an element's tags, once, and moves them
+  into the template without cloning them.
+- `props` are attribute-backed primitives and `properties` are property-only rich values. Both keep an
+  assignment made before the element is upgraded.
+- `MountHost` and the `ReactiveController` protocol attach behavior and produce no DOM.
+- The conformance matrix in `examples/framework-interop-conformance` runs one StateBloom element
+  inside several host frameworks.
+
+Before this ADR, the ownership rules behind these mechanisms were spread over source comments,
+migration pages and tests. An adopter could plausibly let a host framework and StateBloom both change
+the same children or attributes, mistake `inputs.content` for a live `<slot>`, or add a
+`MutationObserver` to track children, which contradicts the one-time capture that `inputs.content`
+deliberately uses.
+
+This ADR adds no renderer, lifecycle, state channel or component API. It makes the behavior of the
+existing mechanisms a normative contract and states its limits.
 
 ## Decision: four ownership profiles
 
-A StateBloom component author picks exactly one of these. Mixing across profiles inside one component
-(e.g. a `defineView` element whose `state()` also directly mutates DOM the template does not render)
-is outside the contract this ADR grants — the guarantees below hold only when a profile is followed as
-described.
+The author of a component picks one profile. The guarantees below hold only while the component
+follows it. For example, a `defineView` element whose `state()` also creates or removes DOM nodes that
+its template does not render is outside the contract.
 
-### Profile 1 — Self-rendering view
+### Profile 1: Self-rendering view
 
-`defineView` owns the entire DOM subtree produced by evaluating `template()` inside the custom-element
-host it registers (`defineView` in `packages/view/src/define-view.ts`). The consumer owns the host element itself
-(its tag, its declared `props`/`properties` inputs, and where it is placed in the document) — never
-its rendered descendants.
+`defineView` (`packages/view/src/define-view.ts`) owns the whole DOM subtree that `template()`
+produces inside the custom element it registers. The consumer owns the host element itself: its tag,
+the values of its declared `props` and `properties`, and its place in the document. The consumer never
+owns the rendered descendants.
 
-**Minimal example** (StateBloom's actual shipped demonstration component,
-`packages/create-statebloom/template/src/hello-counter.ts`, also the walkthrough on
-[`getting-started.astro`](../site/src/pages/getting-started.astro)):
+**Minimal example**, the counter from the `create-statebloom` scaffold
+(`packages/create-statebloom/template/src/hello-counter.ts`):
 
 ```ts
 import { defineView, html, signal } from '@statebloom/view';
 
 export const HELLO_COUNTER_TAG = 'sb-hello-counter';
 
-export function defineHelloCounter(): void {
-  defineView({
-    tag: HELLO_COUNTER_TAG,
-    state: () => ({ count: signal(0) }),
-    template: ({ count }) => html`
-      <button @click=${() => count.set(count() + 1)}>Clicked ${count()} times</button>
-    `,
-  });
-}
+export const HelloCounter = defineView({
+  tag: HELLO_COUNTER_TAG,
+  state: () => ({ count: signal(0) }),
+  template: ({ count }) => html`
+    <button type="button" @click=${() => count.set(count() + 1)}>count is ${count()}</button>
+  `,
+});
 ```
 
-**Ownership by lifecycle phase:**
+**Ownership by lifecycle phase** (the functions named are in
+`packages/view/src/define-view-element.ts`):
 
-- **Before registration:** no ownership yet — the tag is unregistered, an existing element with that
-  tag name upgrades to `HTMLElement`/`HTMLUnknownElement` (see "No-JS / pre-upgrade behavior" below).
-- **Upgrade / first connect (`connectedCallback` → `connectView`, `define-view-element.ts`):** `viewState` derives once
-  (`deriveState`), the render effect installs (`installRenderEffect`), and `template()`'s output commits into the host element itself via the
-  package's own batching `render()` (`packages/view/src/render.ts`) — never into a shadow root
-  (ADR-0010's headless verdict).
-- **After render:** every node inside the host that the last `template()` evaluation produced is
-  StateBloom's; a host framework must not mutate it directly (see "What a host may safely rerender"
+- **Before registration.** StateBloom owns nothing. An element with the unregistered tag is a plain
+  `HTMLElement` (see "No-JS / pre-upgrade behavior, and its honest limits" below).
+- **First connect** (`connectedCallback`, `connectView`). `state()` runs once (`deriveState`), the
+  render effect is installed (`installRenderEffect`), and the output of `template()` is committed into
+  the host element itself through the package's batching `render()` (`packages/view/src/render.ts`).
+  There is no shadow root. If the HTML parser is still building the element, all of this waits until
+  the parser has passed its end tag (`isBeingParsed`, `waitForParser`).
+- **After a render.** StateBloom owns every node the last `template()` evaluation produced inside the
+  host. A host framework must not change those nodes (see "What a host framework may safely rerender"
   below).
-- **Disconnect (`disconnectedCallback` → `disconnectView`, `define-view-element.ts`):** the render
-  effect disposes; disposers registered via `host.addDisposer` run exactly once, terminally,
-  at the end of the microtask in which the element was disconnected — skipped if it was connected
-  again by then, since a DOM move (re-parent, keyed reorder) is a disconnect immediately followed by a
-  reconnect (`scheduleTerminalTeardown`). After that teardown a reconnect does **not** re-arm
-  them (the "ownership interval" comment above `addViewDisposer`; pinned by
-  `define-view-cleanup.test.ts`).
-- **Reconnect:** `viewState` and the render effect are NOT rebuilt (`connectView` derives state only
-  for an element whose `state()` has not yet returned, tracked apart from the value) — a
-  reconnect resumes the same generation rather than starting a fresh one.
-- **HMR (dev-only):** a hot-swapped generation tears down the old render effect and disposers
-  exactly once and installs the new template/state without leaking the old generation
+- **Disconnect** (`disconnectedCallback`, `disconnectView`). The render effect is disposed at once.
+  Disposers registered with `host.addDisposer` run once, at the end of the microtask in which the
+  element was disconnected, and are skipped if the element is connected again by then
+  (`scheduleTerminalTeardown`). The delay exists because a DOM move, such as a new parent or a keyed
+  reorder, is a disconnect followed immediately by a reconnect.
+- **Reconnect.** The state survives: `state()` does not run again once it has returned. The render
+  effect belongs to one connection, so each connect installs a new one over the same state. Disposers
+  that already ran are not registered again. A disposer registered after the reconnect waits for the
+  next removal. The design comment above `terminalTeardownQueued` explains this ownership interval,
+  and `define-view-cleanup.test.ts` pins it.
+- **Hot reload (development only).** A compatible edit disposes the old render effect, runs the old
+  disposers once, and installs the new state and template
   (`define-view-cleanup.test.ts`, "an HMR rebuild tears down the old generation of disposers exactly
-  once and does not leak the new one"); production behavior is untouched (the entire path is gated
-  behind `hotReloadHook` in `define-view-hooks.ts`, which is `null` until a dev tool installs it).
+  once and does not leak the new one"). The hook that drives this, `hotReloadHook` in
+  `define-view-hooks.ts`, is `null` until a development tool installs it, and a production build
+  compiles the hot-reload steps out (`define-view-hmr.prod-bundle.node.test.ts`).
 
-### Profile 2 — Content-projecting view
+### Profile 2: Content-projecting view
 
-A special case of profile 1: the element also accepts author/server-provided initial child nodes,
-captured **exactly once** on the element's first real connect and made available as `inputs.content`
-(`inputAccessors.content` in `define-view-inputs.ts`, filled by `captureContent` in
-`define-view-element.ts`). Capture **moves** (not
-clones) the nodes via `Array.from(el.childNodes)` and `el.replaceChildren()` — the original nodes,
-their listeners, ARIA attributes, ids, and any already-upgraded custom-element descendants survive
-completely intact. The consumer owns the initial markup up to the moment of capture; after that,
-StateBloom owns the captured nodes and decides whether/where the template interpolates it.
+This is profile 1 for an element that also accepts child nodes written by an author or a server. The
+element captures them **exactly once**, on its first connect, and exposes them as `inputs.content`
+(`captureContent` in `define-view-element.ts`). Capture **moves** the nodes: it stores
+`Array.from(el.childNodes)` and then calls `el.replaceChildren()`. The original nodes keep their
+identity, listeners, ARIA attributes, ids and any custom elements among them. The consumer owns the
+markup until the moment of capture. After that StateBloom owns the captured nodes, and the template
+decides whether and where they appear.
 
 **Minimal example:**
 
 ```ts
-import { defineView, html, type Renderable } from '@statebloom/view';
+import { defineView, html } from '@statebloom/view';
 
 defineView({
   tag: 'sb-user-card',
   state: () => ({}),
-  template: (_state, { content }: { content: Renderable }) => html`
-    <div class="card">${content}</div>
-  `,
+  template: (_state, { content }) => html`<div class="card">${content}</div>`,
 });
 ```
 
@@ -134,101 +125,89 @@ defineView({
 <sb-user-card><button>Edit</button></sb-user-card>
 ```
 
-**Ownership by lifecycle phase** (extends profile 1's phases with the capture-specific behavior):
+**Ownership by lifecycle phase**, in addition to profile 1. The quoted tests are in
+`define-view-content.test.ts` unless another file is named.
 
-- **Before registration / at first connect:** the light-DOM children belong to the consumer's
-  document up until the capture guard (`if (this.capturedContent === undefined)`,
-  `connectView` in `define-view-element.ts`) fires, which happens before `deriveState()`/the first
-  render.
-- **The exact one-time semantics:** capture is a **snapshot, not a binding**. A mutation to the
-  element's own children _after_ first connect (`appendChild`, `innerHTML =`) is deliberately **not
-  observed** — `inputs.content` stays the original nodes (`connectView`; proven by
-  `define-view-content.test.ts`, "does not observe a child mutation after connect"). An element with
-  no original children captures an empty array, which the renderer commits as nothing
-  (`installInputAccessors` in `define-view-inputs.ts`; proven by `define-view-content.test.ts`,
-  "renders empty content as nothing when there is no original content").
-- **Reconnect:** capture does **not** re-run. Because the fragment's nodes, once placed by a template
-  render, are literal descendants of the host, an ordinary reconnect moves the whole subtree —
-  captured content included — as one unit, and the capture guard (`capturedContent === undefined`) is
-  already false (`connectView`; proven by `define-view-content.test.ts`, "keeps the
-  projected content across a disconnect/reconnect without re-capturing or duplicating it").
-- **HMR:** the captured fragment lives on a per-instance field independent of the swapped
-  generation's `activeOptions` — a hot-swapped template renders the SAME already-captured content, not
-  an empty recapture, because by the time of a hot swap the light DOM has already been drained into
-  rendered output (`connectView`, `registerHotControls`; proven by `define-view-content.test.ts`, "an HMR swap
-  re-renders using the SAME already-captured content, without re-capturing").
-- **Reserved name:** `content` may not also be declared as a `props`/`properties` key — doing so
-  throws at definition time (`define-view-definition.ts`; proven by `define-view-content.test.ts`, "throws at definition time
-  when a props key is "content"" and the matching `properties` case).
-- **Composability with profile 1's reactive channel:** `inputs.content` composes with a reactive
-  `properties`-typed `Renderable` in the same template (`define-view-content.test.ts`, "composes inputs.content with a rich Renderable property"), and a
-  nested `defineView` element passed as projected content keeps rendering itself after relocation
-  (`define-view-content.test.ts`, "preserves a nested StateBloom (defineView) element").
+- **First connect.** The children belong to the consumer until `connectView` calls `captureContent`,
+  which happens before `state()` and before the first render.
+- **The capture is a snapshot.** A later change to the element's own children (`appendChild`,
+  `innerHTML =`) is deliberately not observed, and `inputs.content` stays the original nodes ("does
+  not observe a child mutation after connect"). An element without children captures an empty array,
+  which renders as nothing ("renders empty content as nothing when there is no original content").
+- **Conditional rendering.** `inputs.content` is an array of live nodes, so a template may stop
+  rendering it and render it again later, and the same nodes return ("keeps the projected nodes when
+  the template stops rendering content and renders it again").
+- **Reconnect.** The capture does not run again. Captured nodes that the template rendered are
+  ordinary descendants of the host and move with it ("keeps the projected content across a
+  disconnect/reconnect without re-capturing or duplicating it").
+- **Hot reload.** The captured nodes are stored on the element, separately from the definition that is
+  swapped. The new template renders the same nodes. Capturing again would find only rendered output
+  ("an HMR swap re-renders using the SAME already-captured content, without re-capturing").
+- **Focus.** Moving a focused node blurs it. If a captured node had focus, `connectView` restores the
+  focus after the first render, provided the render put the node back into the element.
+- **Reserved name.** Declaring `content` in `props` or `properties` throws at definition time
+  (`assertInputChannels` in `define-view-definition.ts`; the tests "throws at definition time when a
+  props key is "content"" and the same for `properties`).
+- **Composition.** `inputs.content` works beside a reactive `Renderable` property in one template
+  ("composes inputs.content with a rich Renderable property in the same template"). A nested
+  `defineView` element keeps rendering itself after it is moved
+  (`define-view-content.nested.test.ts`). The move is a normal DOM move, so a nested custom element
+  that was already connected gets its `disconnectedCallback` and `connectedCallback` again.
 
-**If content must change after connect, this profile is the wrong tool.** Use a `properties` entry
-typed `Renderable` instead (profile 1's reactive-input channel) — reactive, interpolated exactly like
-`inputs.content`, but written from JS at any time. See
-[`content-projection.astro`](../site/src/pages/content-projection.astro)'s worked example, which
-this ADR treats as the canonical public explanation of the escape hatch, not a second copy of it.
+**If content must change after connect, this profile is the wrong tool.** Declare a `properties` entry
+typed `Renderable` instead. It is interpolated in the same way, is reactive, and can be written from
+JavaScript at any time. The [Content & Slots page](../site/src/pages/content-projection.astro) has a
+worked example.
 
-### Profile 3 — Behavior enhancement / controller
+### Profile 3: Behavior enhancement / controller
 
-A hand-authored DOM structure — an element the consumer, not StateBloom, constructs and owns — is
-_enhanced_ through the `ReactiveController`/`MountHost` path (ADR-0006). StateBloom must not render or
-relocate that structure; it only attaches behavior to it.
+The consumer builds and owns a DOM structure, and StateBloom attaches behavior to it through the
+`ReactiveController` protocol of ADR-0006. StateBloom must not render or move that structure.
 
-`MountHost` (`packages/view/src/reactive-controller.ts`) never creates or owns DOM — its
-constructor takes only a caller-supplied `render: () => void` callback (line 150-159) and has no
-DOM-producing code path anywhere in the file; it is purely a lifecycle/scheduling engine that fans
-`hostConnected`/`hostUpdate`/`hostUpdated`/`hostDisconnected` out to attached controllers (`fanOut`,
-line 224-240). A `ReactiveController` (the interface at line 40-49) is lifecycle hooks only — none of
-its four callbacks constructs elements. This is the mechanism, not an incidental property: a
-controller enhances DOM the caller already owns, full stop.
+`MountHost` (`packages/view/src/reactive-controller.ts`) creates no DOM. Its constructor takes a
+caller-supplied `render: () => void` callback, and the class only schedules updates and calls
+`hostConnected`, `hostUpdate`, `hostUpdated` and `hostDisconnected` on its attached controllers. The
+`ReactiveController` interface consists of those four optional callbacks.
 
-**Minimal example** (the shape `RovingTabindexController` composes into a `defineView` host's own
-`state()` per profile 1's "self-attachment" note, the `state(props, host)` note in the `define-view.ts` header — the same composition
-applies to a bare `MountHost` over hand-authored DOM):
+**Minimal example:**
 
 ```ts
-import { RovingTabindexController } from '@statebloom/view';
+import { MountHost, RovingTabindexController } from '@statebloom/view';
 
-const listbox = document.querySelector<HTMLElement>('#my-listbox')!; // consumer-authored, pre-existing DOM
-const controller = new RovingTabindexController(
-  { addController: (c) => c.hostConnected?.(), requestUpdate: () => {} } as never,
-  {
-    container: () => listbox,
-    items: () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')),
-  }
-);
-// `listbox` and its children remain entirely the consumer's DOM; the controller only manages
-// tabindex/focus behavior over nodes it never created and will never relocate or remove.
+const listbox = document.querySelector<HTMLElement>('#my-listbox')!; // the consumer's DOM
+const host = new MountHost(() => {}); // renders nothing
+new RovingTabindexController(host, {
+  container: () => listbox,
+  items: () => Array.from(listbox.querySelectorAll<HTMLElement>('[role="option"]')),
+});
+host.connect();
+// Later: host.disconnect() removes the controller's listeners.
 ```
 
-**Ownership by lifecycle phase:** determined entirely by whatever host object the caller supplies
-(a hand-rolled class implementing `connectedCallback`/`disconnectedCallback` and calling
-`addController`/`removeController`, or a `MountHost` instance the caller connects/disconnects
-explicitly) — StateBloom's contribution is the four lifecycle callbacks and `requestUpdate`
-scheduling, never DOM construction. `guides/one_spectrum_tutorial.md`'s "eject" stage
-(lines 188-441) is a documented example of composing a controller this way, but note precisely: that
-stage's `MemberPickerElement` still self-renders via its own `render(html\`...\`, this)`call — it is
-profile 1 with manually-written lifecycle wiring instead of`defineView`'s generated wiring, not an
-instance of profile 3. Profile 3 in this ADR's sense is narrower: DOM the controller's host object
-never constructs or replaces, only reads and annotates (tabindex, focus, `data-*`/ARIA-state
-attributes via `AriaDefaults`/`CustomStates`).
+The controller listens for keys and focus on the container and writes `role`, `tabindex` and
+`aria-selected`. It never creates, moves or removes a node.
 
-### Profile 4 — Encapsulated exception
+**Ownership by lifecycle phase.** The host object decides when each phase happens. That is a
+`MountHost` the caller connects and disconnects, or a class that implements `ReactiveControllerHost`.
+StateBloom contributes the lifecycle callbacks and the scheduling of `requestUpdate`.
 
-Shadow DOM is an **opt-in** choice for a primitive with a demonstrated encapsulation need, never the
-default. `rg attachShadow packages/view/src` returns **zero hits** as of this ADR — no shipped
-StateBloom primitive uses Shadow DOM today. This profile is therefore **architecturally available,
-not yet precedented**: nothing in the runtime forbids a hand-authored custom element from calling
-`this.attachShadow(...)` and rendering into `shadowRoot` instead of light DOM, but `defineView` itself
-hardcodes light-DOM rendering (the `define-view.ts` header, "no shadow root", the ADR-0010 headless
-verdict) and offers no shadow-DOM option — a profile-4 component is necessarily hand-authored (profile
-3's "eject" territory), not `defineView`-generated.
+A controller can also be attached to a `defineView` element, through the `host` argument of
+`state(inputs, host)`. That component is still profile 1, because its template renders the structure.
+The same holds for stage 3 of the [tutorial](../guides/one_spectrum_tutorial.md): its
+`MemberPickerElement` attaches a controller through a `MountHost` but calls `render()` into itself, so
+it is profile 1 with the lifecycle wiring written by hand. Profile 3 covers only DOM that the
+component neither creates nor replaces.
 
-**Minimal example** (demonstrates the mechanism the platform and the runtime both already support;
-not a shipped primitive):
+### Profile 4: Encapsulated exception
+
+Shadow DOM is an **opt-in** choice for a component with a demonstrated need for encapsulation, never
+the default. No shipped StateBloom element uses it: in `packages/view/src` and `packages/ui/src`, only
+tests call `attachShadow`. The profile is therefore available but has no precedent here. A
+hand-written custom element may call `this.attachShadow(...)` and render into its shadow root.
+`defineView` always renders into the element itself and has no shadow DOM option, so a profile 4
+component is always hand-written.
+
+**Minimal example** (it shows the platform mechanism and is not a shipped element):
 
 ```ts
 class EncapsulatedWidget extends HTMLElement {
@@ -242,255 +221,250 @@ class EncapsulatedWidget extends HTMLElement {
 customElements.define('sb-encapsulated-widget', EncapsulatedWidget);
 ```
 
-**Ownership:** everything inside the shadow root belongs to the component; the consumer's light-DOM
-children (if any, via a real `<slot>` — now legitimate, because a shadow root exists) are the
-consumer's, following native slot-projection semantics rather than `inputs.content`'s one-time
-capture. **Adopt this profile only when a primitive has a demonstrated encapsulation need** (style or
-DOM-structure isolation a light-DOM primitive cannot get) — it is the deliberate exception ADR-0010
-already reserves, not a second default.
+**Ownership.** The component owns everything inside the shadow root. The consumer owns the element's
+light-DOM children, which a real `<slot>` projects with native, live slot behavior. The one-time
+capture of `inputs.content` does not apply. **Use this profile only when the component needs style or
+structure isolation that light DOM cannot give.**
 
 ## The one-writer rule (normative, applies to every profile)
 
-At any point after an element connects, each DOM region under a StateBloom-owned host has exactly one
-writer:
+After an element connects, each DOM region under it has exactly one writer:
 
-- **Profile 1/2 rendered output** (everything `template()` produced, including where `inputs.content`
-  was interpolated): StateBloom is the sole writer. A host framework's own rerender must not reach
-  into this region — see "What a host may safely rerender" below.
-- **Profile 2's pre-capture children**: the consumer is the sole writer, until the one-time capture
-  transfers ownership to StateBloom. There is no window where both write to the same nodes.
-- **Profile 3's enhanced DOM**: the consumer is the sole writer of structure (creation, removal,
-  reordering); the controller writes only the narrow annotation surface it owns (tabindex, focus,
-  `AriaDefaults`/`CustomStates` attributes) and never structure.
-- **Profile 4's shadow tree**: the component is the sole writer inside the shadow root; the consumer
-  is the sole writer of light-DOM children in slots, exactly as any other Shadow-DOM component.
+- **Rendered output of profiles 1 and 2**, including the place where `inputs.content` appears:
+  StateBloom is the only writer. A host framework's rerender must not reach into this region.
+- **The children of a profile 2 element before capture**: the consumer is the only writer until the
+  capture transfers ownership to StateBloom. At no time do both write to the same nodes.
+- **The enhanced DOM of profile 3**: the consumer is the only writer of structure, which means
+  creating, removing and reordering nodes. The controller writes only the annotations it is
+  documented to manage, such as focus, `role`, `tabindex` and ARIA attributes, or inline position
+  styles in the case of `AnchorController`. It never writes structure.
+- **The shadow tree of profile 4**: the component is the only writer inside the shadow root, and the
+  consumer is the only writer of the light-DOM children, as with any shadow DOM component.
 
-A violation of the rule — a host mutating StateBloom-rendered output directly, or a
-`defineView` template attempting to relocate a profile-3 controller's caller-owned structure — is
-outside every profile's guarantee. This is not a runtime-enforced invariant (nothing in `define-view.ts`
-detects a host writing into its rendered output); it is a contract the consumer must uphold, the same
-way React's "don't mutate the DOM inside a ref" rule is a contract rather than a runtime check.
+Breaking the rule, for example when a host changes StateBloom's rendered output or a `defineView`
+template moves the structure a profile 3 controller enhances, voids every guarantee in this document.
+Nothing enforces the rule at run time: `defineView` does not detect a host writing into its output.
+The consumer has to uphold it, in the same way that React expects code holding a ref to leave the DOM
+that React manages alone.
 
 ## Attribute-backed props vs. rich property-only inputs
 
-`defineView` has two orthogonal input channels, declared side by side in one `{ props, properties,
-state, template }` call (`DefineViewOptions` in `define-view-types.ts`):
+`defineView` has two input channels, declared side by side in one call (`DefineViewOptions` in
+`packages/view/src/define-view-types.ts`):
 
-- **`props`** (`DefineViewOptions.props`): each becomes an observed, kebab-cased HTML attribute, a
-  settable instance property, and a read-tracked signal — limited to coercible primitives (`string |
-  number | boolean`).
-- **`properties`** (`DefineViewOptions.properties`): each becomes a settable instance property backed by a
-  signal, property-only — never an observed attribute, never coerced or stringified, updates deduped
-  by `Object.is`. This is the channel for objects, arrays, callbacks, and `Renderable` content.
+- **`props`**: each entry becomes an observed attribute (the kebab-cased name unless the declaration
+  sets another), a settable property and a read-tracked signal. Values are strings, numbers or
+  booleans. Writing the property does not write the attribute unless the declaration sets
+  `reflect: true`.
+- **`properties`**: each entry becomes a settable property backed by a signal. It is never an
+  attribute and is never converted. Updates are deduplicated with `Object.is`. Objects, arrays,
+  callbacks and `Renderable` content use this channel.
 
-A name may not appear in both channels — doing so throws at definition time. The full decision table
-lives at [`getting-started.astro#inputs`](../site/src/pages/getting-started.astro).
+A name declared in both channels throws at definition time. The table for choosing a channel is under
+"Attributes and properties" on the
+[Defining components page](../site/src/pages/defining-components.astro).
 
 ## Pre-upgrade property replay
 
-A parser-created element can have a property assigned (`el.foo = x`) before its class registers and
-the browser upgrades it — the standard "lazy upgrade" custom-element hazard. `defineView` handles both
-channels identically (`installInputAccessors` in `define-view-inputs.ts`, which calls
-`createInputSignal` for each `props` and `properties` entry): the constructor detects a pre-upgrade
-own-data property with `Object.hasOwn(el, key)`, captures and deletes the shadowing own property
-(`takeOwnProperty`, shared with `upgradeProperties`), and seeds the input's signal with the captured
-value. The real accessors live on the prototype (`installInputPrototypeAccessors`), so the signal
-holds the pre-upgrade value before the first read and nothing is lost. A pre-upgrade value
-deliberately does **not** trigger attribute reflection even for a `reflectSet` key — it is a value
-landing directly on the signal, not a live property write. When the element also carries a markup
-attribute for that key, the property write is newer, so `skipUpgradeAttributeReplay` keeps the
-upgrade's replayed attribute callback from overwriting it. Proven for `props` by
-`define-view-inputs.test.ts` ("preserves a prop value assigned before the element is upgraded") and
-for `properties` by the same file ("replays a rich property assigned BEFORE upgrade"); the attribute
-precedence by `define-view-inputs.upgrade.test.ts`; reconnect preservation by
-`define-view-inputs.test.ts` ("preserves rich-property values across disconnect and reconnect").
+An element can exist before its class is registered, and code can assign a property (`el.foo = x`) in
+that time. The assignment creates an own property on the instance, which would hide the class's
+accessor after the browser upgrades the element.
 
-The hand-written compound elements give the same guarantee for their settable state properties:
-`RadioGroupElement.value`, `ToggleGroupElement.value`/`values`, `ToggleElement.pressed`,
-`AccordionElement.value`/`values` and `ResizableElement.value`. When it connects, each element
-deletes a pre-upgrade own property of that name and assigns the value again through the real
-setter (`upgradeProperties` in `packages/view/src/upgrade-properties.ts`, which shares the capture
-step with `defineView`). The re-applied value wins over the matching attribute, emits no
-`change`, and later assignments reach the setter. A grouped `ToggleElement` follows its group, as
-for any `pressed` write. Proven by the "a property assigned before the tag is defined" cases in each
-element's `*.lifecycle.test.ts`.
+`defineView` handles both channels in the same way (`installInputAccessors` and `createInputSignal` in
+`define-view-inputs.ts`). For each declared input the constructor checks `Object.hasOwn(el, key)`,
+deletes the own property (`takeOwnProperty` in `upgrade-properties.ts`) and uses its value as the
+signal's initial value. The accessors live on the prototype (`installInputPrototypeAccessors`), so
+later assignments reach the signal.
+
+- The replayed value is not written to an attribute, even for a prop with `reflect: true`. It is an
+  initial signal value and does not pass through the setter.
+- If the markup also sets the attribute for that key, the property wins, because the assignment is
+  newer than the markup. `skipUpgradeAttributeReplay` ignores the attribute callback that the browser
+  delivers during the upgrade. Later attribute writes work as usual.
+
+`define-view-inputs.test.ts` covers `props` ("preserves a prop value assigned before the element is
+upgraded"), `properties` ("replays a rich property assigned BEFORE upgrade") and reconnects
+("preserves rich-property values across disconnect and reconnect").
+`define-view-inputs.upgrade.test.ts` covers the precedence over the attribute.
+
+The hand-written elements give the same guarantee with `upgradeProperties`
+(`packages/view/src/upgrade-properties.ts`), which deletes the own property and assigns the value again
+through the setter. In the compound family this covers `RadioGroupElement.value`,
+`ToggleGroupElement.value` and `values`, `ToggleElement.pressed`, `AccordionElement.value` and
+`values`, and `ResizableElement.value`. The replayed value wins over the matching attribute, emits no
+`change`, and leaves later assignments working. A `ToggleElement` inside a group ignores a replayed
+`pressed`, as it ignores any `pressed` write, because the group holds that state. The "a property
+assigned before the tag is defined" suites in `accordion.lifecycle.test.ts`,
+`radio-group.lifecycle.test.ts`, `resizable.lifecycle.test.ts` and `toggle-group.lifecycle.test.ts`
+cover these.
 
 ## Callback-property vs. genuine DOM-event boundary
 
-This boundary is **not** decided inside `define-view.ts` — it is a repo-wide policy stated in
-`guides/statebloom_runtime_authoring_contract.md` §2, which this ADR cites rather than
-restates (and does not reopen its scope): typed **callback-props**, declared under
-`properties`, are the convention for component APIs; `CustomEvent` is reserved for true
-framework-boundary seams where the emitter cannot know who is listening. `props` cannot carry a
-callback at all (attribute-backed, coercible-primitives-only); a callback-shaped input is therefore
-always a `properties` entry.
+The [runtime authoring contract](../guides/statebloom_runtime_authoring_contract.md) §2 makes this
+decision for the whole repository, and this ADR follows it. Typed **callback properties**, declared
+under `properties`, are the convention when both sides run in StateBloom. `props` hold only primitives,
+so they cannot carry a callback. A callback that crosses a host boundary also ships a declared
+`CustomEvent`, emitted from the same place with the same detail. "Host-boundary findings from the
+conformance matrix" below shows why both are needed.
 
 ## What a host framework may safely rerender
 
-A host framework (React, Vue, or any other vdom-based parent) may re-render **around** a StateBloom
-element — re-evaluate its own vdom, decide the element's props/attributes should change, and write
-those props/attributes through StateBloom's public property/attribute setters — without violating the
-one-writer rule, because that write lands on `defineView`'s own accessor (which schedules a StateBloom
-re-render through the normal signal path) rather than on the rendered light-DOM output directly. A
-host must **not** re-render _into_ the element's children by replacing or patching nodes StateBloom's
-own `template()` produced; per the one-writer rule above, that region belongs to StateBloom.
+A host framework may rerender **around** a StateBloom element. It may evaluate its own view again and
+write new values to the element's public properties and attributes. Those writes go through
+`defineView`'s accessors, which schedule a StateBloom render, so they respect the one-writer rule.
 
-**What is and is not proven by the React-interop POC.** The React-interop POC
-(`examples/framework-interop-conformance`, scenario 1) proves that a real React function
-component can embed a registered StateBloom custom element, and that the element's own
-internally-triggered re-renders are invisible to and unmolested by React. It does **not** exercise
-host-side rerender-while-mounted: neither test calls `render()`/`rerender()` a second time or changes
-the parent's own state/props after mount, so React's reconciler never revisits the
-`createElement(HELLO_COUNTER_TAG)` slot a second time. It also exercises no write-back: the wrapping
-component's own comment states React "only ever places the element's tag and leaves it alone," with no
-callback-prop or event wiring back into React state. This is the gap: the POC does not define the general ownership rule — it demonstrates the rule is
-satisfiable, not that it holds under host-driven reconciliation. The conformance matrix closes this
-gap with a real host-rerender and a real round-trip-binding scenario (see "Test coverage mapping"
-below).
+A host must **not** rerender **into** the element by replacing or patching nodes that the element's
+`template()` produced or the children it captured.
+
+Embedding an element in a host once does not prove this rule. An earlier proof of concept mounted a
+StateBloom element in a React component, but it never rerendered the parent after mount and never
+wrote a value from the element back into React state. It showed that the rule can be satisfied, and
+said nothing about a host that reconciles the same element again. The conformance matrix covers both
+cases (see "Test coverage mapping, and what happy-dom cannot prove").
 
 ## No-JS / pre-upgrade behavior, and its honest limits
 
-Before a `defineView` module loads and registers its tag, an authored element with that tag name is an
-unresolved custom element — the browser treats it as `HTMLUnknownElement`, inert, with no defined
-rendering behavior of its own beyond displaying its light-DOM children as plain markup (an
-unregistered `<sb-user-card>` shows its light-DOM `<button>Edit</button>` verbatim, unstyled by
-whatever CSS the eventual component would apply). StateBloom ships no `:not(:defined)`
-fallback-styling convention today (`rg ':defined'` across `packages/view/src` and `site/src`
-returns no hits outside `define-unregistered-element-check.ts`'s `customElements.whenDefined` dev
-diagnostic) — an adopter wanting a no-JS-visible fallback state must author it themselves. This is an
-honest limitation, not a designed feature: StateBloom is a client-rendered, JS-required component
-model.
+Until a `defineView` module loads and registers its tag, an element with that tag is a plain
+`HTMLElement`. It has no behavior and shows only the children written in the markup: an unregistered
+`<sb-user-card>` shows its `<button>Edit</button>` without the card around it.
+
+StateBloom ships no styling convention for this state. No stylesheet or component in `packages/` or
+`site/src` uses `:defined`. An adopter who wants a visible fallback without JavaScript has to write
+one. This is a limitation. StateBloom renders on the client and requires JavaScript.
 
 ## Why this is not SSR hydration
 
-StateBloom does not reconcile server-rendered internal view markup against a client-side
-render — there is no "hydration" step matching an existing DOM tree node-for-node against a virtual
-representation. Every StateBloom element's _own_ rendered output (profile 1/2's template result) is
-produced fresh by the client-side render effect on first connect, regardless of whether markup for it
-happened to exist beforehand; profile 2's capture-and-relocate mechanism only ever applies to
-**declaratively-authored content the consumer wrote between the tags**, never to markup a server
-happened to pre-render for the component's _own_ internal output. `coming-from-react.astro` states
-this explicitly for adopters: StateBloom is "zero-hydration islands, not SSR" — a custom element
-upgrades against whatever markup already exists in the page with no server-render reconciliation of
-its own light DOM (`site/src/pages/coming-from-react.astro`, section `#no-ssr`). `one_spectrum_tutorial.md`
-correspondingly names "SSR/declarative-shadow-DOM needs that fall outside `defineView`'s light-DOM
-rendering model" as a case for ejecting entirely (its "When to use which stage" section) — SSR is out of scope for `defineView`,
-not a variant of it.
+StateBloom does not match server-rendered markup of a component's own view against a client render.
+The render effect produces an element's output from scratch on its first connect, whatever markup was
+there before. The capture in profile 2 applies only to **content the consumer wrote between the
+tags**. If a server renders a component's internal output between its tags, the element treats that
+markup as content.
+
+The page for React developers tells adopters the same: StateBloom "does not render on a server and has
+no hydration" ([Client-rendered islands](../site/src/pages/coming-from-react.astro), `#no-ssr`). The
+[tutorial](../guides/one_spectrum_tutorial.md) lists server rendering and declarative shadow DOM among
+the reasons to write an element by hand instead of using `defineView`.
 
 ## Non-goals
 
-This ADR does not promise, and StateBloom does not implement:
+This ADR does not promise the following, and StateBloom does not implement them:
 
-- **No SSR/hydration.** See above — nothing in this contract reconciles server-rendered internal view
-  markup against the client render.
-- **No live `MutationObserver` child binding.** Profile 2's `inputs.content` is a one-time capture by
-  design; a future "named content zones" concept (blocked on a TypeScript 7 tooling crash) extends the _shape_ of what is captured, not the timing.
-- **No server-patch protocol.** There is no wire format or mechanism for a server to push incremental
-  DOM patches into a StateBloom-rendered region.
-- **No Shadow DOM default.** Profile 4 is the explicit, opt-in exception (ADR-0010); light DOM remains
-  the default for every other profile.
+- **SSR or hydration.** See the previous section.
+- **Live child binding.** `inputs.content` is captured once by design. `defineView` does use a
+  `MutationObserver` while the document is loading, but only to learn that the parser has passed an
+  element's end tag before the capture. If named content zones are added later, they would change the
+  shape of what is captured and keep the one-time timing.
+- **A server-patch protocol.** There is no format or mechanism for a server to push DOM patches into a
+  region StateBloom renders.
+- **Shadow DOM by default.** Profile 4 is the explicit exception. The other profiles use light DOM.
 
 ## Test coverage mapping, and what happy-dom cannot prove
 
-Every lifecycle/ownership claim above that cites a `define-view*.test.ts` test runs today under
-happy-dom (`packages/view/package.json`'s `devDependencies`), not a real browser. happy-dom proves
-DOM-tree shape, node identity, attribute/property values, and callback invocation correctly for all
-of the citations above — that is sufficient for the capture/replay/reconnect/HMR mechanics, which are
-pure DOM-graph operations. It is **not** sufficient for, and this ADR does **not** claim verified,
-the following, each covered by a real-browser or cross-host suite where noted:
+The `define-view*.test.ts` and `*.lifecycle.test.ts` files cited above run in Chromium, Firefox and
+WebKit through Vitest Browser Mode (`vitest.browser-mode.ts`). The exceptions are the files whose name
+ends in `.node.test.ts`, which run in Node.
 
-- Real focus/keyboard behavior (`RovingTabindexController`'s actual tab-order and visible-focus
-  behavior in a real rendering engine) — profile 3's example above is grounded in the controller's
-  contract, not a verified real-focus assertion.
-- Real custom-element upgrade timing and parser-created-element ordering exactly as a browser's HTML
-  parser produces it (happy-dom approximates but does not implement the full custom-element upgrade
-  reaction queue). `scripts/check-native-upgrade-conformance.mjs` proves this in chromium, webkit and
-  firefox via a static fixture with genuinely parser-created, pre-upgrade markup and a deliberately
-  delayed defining-module import. It also proves that focus held on a captured descendant at the
-  moment of capture survives the capture-and-relocate move, which a real browser's blur-on-disconnect
-  behavior puts at risk (happy-dom cannot model focus/blur); `connectedCallback` saves and restores
-  that focus. The real-browser native-upgrade / light-DOM conformance suite
-  (`scripts/check-native-upgrade-conformance.mjs`) covers it.
-- The unresolved-custom-element / pre-upgrade visual behavior described in "No-JS / pre-upgrade
-  behavior" above (happy-dom has no paint step to observe this against).
-- Host-side rerender-while-mounted and round-trip write-back for React, Vue, Svelte, Solid and
-  Angular hosts. `examples/framework-interop-conformance` proves this for React 19, Vue 3, Svelte 5,
-  Solid 1.9 and Angular 22, plus a plain-DOM control. One shared specification
-  (`src/spec/conformance-spec.ts`) runs against every host in two legs: happy-dom on every push inside
-  the `test` stage, and a real browser (chromium/webkit/firefox) on demand via `pnpm
-  check:framework-interop`. Its cases include an identity-preserving host rerender that
-  must not reset element-owned state, a key-driven replacement that must be reported as replacement
-  rather than state loss, and a round-trip binding asserted to converge within an explicit bound, with
-  the equal-value write-back case asserted to terminate without re-emitting. Angular is exercised
-  through its JIT compiler only; the AOT build needs a TypeScript version this repository does not
-  use.
-- Shadow DOM / slot-projection behavior for profile 4, since no in-repo primitive exercises it yet.
+happy-dom, a simulated DOM, still runs one leg of the interop matrix and the tests of some other
+packages. It is good enough to check DOM structure, node identity, attribute and property values, and
+callback calls. It is **not** accepted as proof of the following:
 
-Still unproven: `RovingTabindexController`'s real tab-order behavior, pre-upgrade PAINT-level visual
-behavior, and profile 4's shadow-DOM path.
+- **Custom-element upgrade timing and order.** happy-dom 21 calls `connectedCallback` twice when it
+  upgrades an element on connect, upgrades nested instances of one tag from the inside out, and
+  connects the children of an appended subtree before its root. CONTRIBUTING.md ("Choosing a test
+  environment") lists these departures, and `packages/view/src/happy-dom-departures.jsdom.test.ts` pins
+  them.
+- **Real keyboard input and focus**, such as Enter activating a native button.
+- **Anything painted**, such as how an element looks before its upgrade.
+- **Shadow DOM and slot projection** for profile 4.
+
+Two real-browser suites cover what a unit test cannot set up. CI runs both in Chromium, Firefox and
+WebKit on every pull request:
+
+- **`pnpm check:native-upgrade`** (`scripts/check-native-upgrade-conformance.mjs`) loads a static page
+  whose elements the HTML parser created, and imports the defining module after a delay. It checks
+  that the upgrade keeps the element, its properties and its projected children, that cleanup runs
+  once, and that a focused child keeps its focus through the capture and still responds to a real
+  Enter key. It also records that a nested, already connected custom element runs `connectedCallback`
+  a second time when it is captured and rendered.
+- **`pnpm check:framework-interop`** (`scripts/check-framework-interop-conformance.mjs`) runs the
+  specification in `examples/framework-interop-conformance/src/spec/conformance-spec.ts` against React
+  19, Vue 3, Svelte 5, Solid 1.9, Angular 22, Lit 3 and Preact 11, with plain DOM as the control. The
+  cases include a host rerender that must not reset the element's own state, a changed key that must
+  replace the element, and a round trip (element callback, host state, element input) that must settle
+  within a fixed bound and must not emit again when the host writes back an equal value. The same
+  specification runs under happy-dom with the unit tests, except for the two cases marked
+  `requires: 'real-browser'`. Angular runs only with its JIT compiler, because its AOT compiler needs a
+  TypeScript version this repository does not use.
+
+Not proven by a test:
+
+- The Tab key entering and leaving a set managed by `RovingTabindexController`, and its visible focus.
+  `roving-tabindex-controller.a11y.test.ts` runs in real browsers and presses real arrow, Home, End and
+  typing keys, but does not press Tab.
+- Capture when the definition is registered before a real parser reaches the element.
+  `define-view-content.test.ts` simulates that order, and the native-upgrade suite covers only late
+  definition.
+- How an element looks before its upgrade.
+- The shadow DOM path of profile 4.
 
 ### Host-boundary findings from the conformance matrix
 
-Each is measured rather than reasoned:
+These results are measured by the matrix. Its
+[README](../examples/framework-interop-conformance/README.md) lists the exact versions and the full
+tables.
 
-- **An `on*`-named callback-prop is never delivered as a DOM property by the hosts.** React 19 and
-  Svelte 5 turn `onCountChange` into `addEventListener('CountChange')`; Vue 3 turns it into
-  `addEventListener('count-change')`; Solid derives a third name (`onCountChange` → `countchange`,
-  lowercased) and offers `prop:` as the declarative property channel; Angular rejects
-  `[onCountChange]` outright (NG0306), and the `(CountChange)` binding its error message proposes is
-  the React/Svelte derivation, so the callback is lost silently. Since
-  `guides/statebloom_runtime_authoring_contract.md` §2 makes typed callback-props the
-  component-API convention, every adopter meets this. The "Callback-property vs. genuine DOM-event
-  boundary" section above states the policy; this is what the policy costs at the host boundary.
+- **Most hosts do not deliver a callback property whose name starts with `on`.** React 19 and Svelte 5
+  turn `onCountChange` into a listener for `CountChange`. Vue 3 listens for `count-change`. Solid and
+  Preact listen for `countchange`. Angular rejects `[onCountChange]` with NG0306, and the
+  `(CountChange)` binding its message suggests loses the callback silently. Lit delivers the callback,
+  because its `.onCountChange` syntax is a property binding.
 
-  §2 therefore requires an API that crosses a host boundary to ship BOTH channels: the
-  callback-prop, and a declared `CustomEvent` emitted from the same call site with the same detail,
-  so the host's interception lands on something real. Per-host escape hatches (Vue's `.prop`
-  modifier, an element reference in React and Svelte) are the fallback for a callback-prop that has
-  no paired event. The event name is **kebab-case**, the only shape reachable from all hosts. A
-  colon-namespaced name is rejected at Svelte **compile time**, and a kebab-case name has no
-  universal _subscription_ spelling (React and Svelte write `oncount-change`, Vue writes
-  `@count-change`), so there is one canonical name and several bindings. Angular's
-  `CUSTOM_ELEMENTS_SCHEMA` is a compiler requirement adopters must meet.
+  This is why §2 of the runtime authoring contract requires both channels at a host boundary: the
+  callback property and a declared `CustomEvent`. The host's listener then has an event to receive.
+  For a callback property without a paired event, the fallback is the host's own way to write a
+  property, such as Vue's `.` prefix, Solid's `prop:` prefix, or an element reference in React,
+  Svelte, Preact and Angular.
 
-- **Before the tag is defined, React, Vue and Svelte fall back to the attribute channel**, so a rich
-  object is stringified and lost unless the host assigns it through its element reference. That
-  assignment is exactly the own-data-property input "Pre-upgrade property replay" above is specified
-  against. Solid and Angular write properties rather than attributes before the tag is defined, so
-  the loss does not occur for them.
-- **A framework's conditional block re-creates the element.** The documented reconnect contract —
-  same node re-inserted, `state()` not re-run, projected content kept with no re-capture, terminal
-  disposer not re-armed — is reachable only by moving the node itself, which no vdom host does.
-- The dev diagnostic that flags a likely-lost callback-prop derives the event name each host would
-  use, including Solid's lowercased form.
+- **Boundary events have kebab-case names.** This is the only shape every host can subscribe to.
+  Svelte and Angular both reject a name with a colon at compile time. The name is common to all hosts
+  but the binding is not: React and Svelte write `oncount-change`, Vue writes `@count-change`, and
+  Angular writes `(count-change)`. An Angular component that uses a StateBloom tag also needs
+  `CUSTOM_ELEMENTS_SCHEMA`.
+- **Before the tag is defined, React, Vue, Svelte and Preact write attributes.** A rich object is then
+  turned into a string and lost, unless the host assigns it through an element reference or, in Vue,
+  the `.` prefix. That assignment is the case "Pre-upgrade property replay" handles. Solid, Angular and
+  Lit write properties before the definition too, so nothing is lost.
+- **A framework's conditional block creates a new element.** The reconnect behavior described in
+  profiles 1 and 2 applies only when the same node is inserted again, which none of the tested
+  frameworks does for a conditional block.
+- **A development warning reports the lost callback.** `defineView` warns (SB301) when a listener is
+  attached for a name that a host derives from a callback property and the property still has its
+  default value. It knows the React and Svelte, Vue, and lowercase forms.
 
 ## Consequences
 
 Positive:
 
-- One document an adopter or implementation agent can point to instead of assembling the contract
-  from `define-view.ts` comments, closed issues, and scattered site pages.
-- The one-writer rule gives the conformance matrix a normative target to test against, rather than
-  inferring one from behavior.
-- Profile 4 is named and bounded before any primitive needs it, rather than being improvised the first
-  time encapsulation is required.
+- Adopters and contributors have one document for the ownership contract.
+- The one-writer rule gives the conformance matrix a stated rule to test.
+- Profile 4 has defined limits before any component needs it.
 
 Tradeoffs:
 
-- The one-writer rule is a contract, not a runtime-enforced invariant — nothing detects a host writing
-  into StateBloom-rendered output. Enforcing it would require new runtime machinery (e.g. freezing
-  rendered subtrees), which is out of scope here and not proposed.
-- Profile 4 is documented ahead of precedent; if a real encapsulated primitive's needs diverge from
-  the minimal example above, this ADR's profile-4 section may need revision once that primitive ships.
+- The one-writer rule is a contract without run-time enforcement. Nothing detects a host that writes
+  into StateBloom's output. Detection would need new runtime machinery, such as freezing rendered
+  subtrees, which this ADR does not propose.
+- Profile 4 is documented without a real example. The first component that needs encapsulation may
+  show that this section has to change.
 
 ## Rejected alternatives
 
-- **A single "hydration-compatible" profile instead of four distinct ones.** Rejected: it would
-  either overclaim SSR reconciliation StateBloom does not do, or force every consumer through the
-  heaviest-weight mental model even for the common self-rendering case.
-- **Runtime-enforced ownership (e.g. freezing rendered DOM against external mutation).** Rejected as
-  out of scope for a documentation ADR — it is a real, separate engineering proposal with its own
-  performance and escape-hatch tradeoffs, not implied by ratifying the existing contract.
-- **Treating the React-interop POC as sufficient proof of the general ownership rule.** Rejected — see
-  "What is and is not proven by the React-interop POC" above; this ADR states the gap explicitly rather than let the POC's positioning
-  overstate its own coverage.
+- **One "hydration-compatible" profile instead of four.** It would either claim an SSR reconciliation
+  that StateBloom does not do, or make every consumer learn the most complex model for the common
+  self-rendering case.
+- **Enforcing ownership at run time, for example by freezing rendered DOM.** This is a separate
+  engineering proposal with its own performance costs and escape hatches. Documenting the existing
+  contract does not require it.
+- **Treating one element embedded in React as proof of the general rule.** A mount without a host
+  rerender or a write-back leaves the hard cases untested. "What a host framework may safely rerender"
+  gives the details.

@@ -205,24 +205,16 @@ describe('VirtualList — multi-selection set (a11y)', () => {
     list.apply(reset(0, mkRows(0, 8), 8));
 
     // clientY offset by ROW_H (the header row's height) ahead of each row's own band.
-    rowHost(1).dispatchEvent(
-      new PointerEvent('pointerdown', {
-        clientY: ROW_H + 1 * ROW_H + 1,
-        bubbles: true,
-        ctrlKey: true,
-      })
-    );
+    for (const type of ['pointerdown', 'pointerup']) {
+      rowHost(1).dispatchEvent(new PointerEvent(type, { bubbles: true, ctrlKey: true }));
+    }
     // Nothing was selected, so the cursor row (0) stays selected beside the clicked one.
     expect(list.selectedRanks).toEqual([0, 1]);
     expect(activates).toHaveLength(0); // modifier-select does not open the row
 
-    rowHost(4).dispatchEvent(
-      new PointerEvent('pointerdown', {
-        clientY: ROW_H + 4 * ROW_H + 1,
-        bubbles: true,
-        shiftKey: true,
-      })
-    );
+    for (const type of ['pointerdown', 'pointerup']) {
+      rowHost(4).dispatchEvent(new PointerEvent(type, { bubbles: true, shiftKey: true }));
+    }
     expect(list.selectedRanks).toEqual([1, 2, 3, 4]);
     expect(activates).toHaveLength(0);
   });

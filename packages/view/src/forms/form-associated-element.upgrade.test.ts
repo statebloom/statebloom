@@ -69,7 +69,7 @@ describe('FormAssociatedElement — inputs assigned before upgrade', () => {
     defineElement(tag, class extends NameForm {});
 
     expect(el.readOnly).toBe(true); //
-    expect(el.hasAttribute('data-readonly')).toBe(true); //
+    expect(el.matches(':state(readonly)')).toBe(true); //
     expect(Object.prototype.hasOwnProperty.call(el, 'readOnly')).toBe(false);
   });
 

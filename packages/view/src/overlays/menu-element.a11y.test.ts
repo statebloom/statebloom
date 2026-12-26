@@ -92,6 +92,15 @@ describe('MenuElement a11y', () => {
     for (const item of items) expect(item.getAttribute('role')).toBe('menuitem');
   });
 
+  it('data-state on the trigger follows the open state', () => {
+    const { trigger } = mount();
+    expect(trigger.getAttribute('data-state')).toBe('closed');
+    trigger.click();
+    expect(trigger.getAttribute('data-state')).toBe('open');
+    trigger.click();
+    expect(trigger.getAttribute('data-state')).toBe('closed');
+  });
+
   it('opens on trigger click and focuses/highlights the first item', () => {
     const { content, items, trigger } = mount();
     trigger.click();
@@ -303,6 +312,9 @@ describe('MenuElement submenus', () => {
     const { $, sub } = mountTree();
     expect($('Share').getAttribute('aria-haspopup')).toBe('menu');
     expect($('Share').getAttribute('aria-expanded')).toBe('false');
+    expect($('Share').getAttribute('data-state')).toBe('closed');
+    expect($('Share').hasAttribute('data-submenu')).toBe(true);
+    expect($('Rename').hasAttribute('data-submenu')).toBe(false);
     expect($('Share').getAttribute('aria-controls')).toBe(sub('Share').id);
     expect(sub('Share').getAttribute('role')).toBe('menu');
     expect(sub('Share').hidden).toBe(true);

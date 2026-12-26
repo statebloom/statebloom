@@ -77,17 +77,9 @@ export const STATES = [
     change: { attribute: 'aria-checked', to: 'false' },
   },
   {
-    state: 'the active state',
-    on: 'sb-command [role="gridcell"][aria-selected="true"]',
-    change: {
-      like: '[role="gridcell"][aria-selected="false"][aria-disabled="false"]',
-      within: 'sb-command',
-    },
-  },
-  {
     state: 'the current page',
-    on: 'button[aria-current="page"]',
-    change: { like: '[data-pagination-range] button:not([aria-current])', within: 'ul' },
+    on: 'button[data-current]',
+    change: { like: '[data-pagination-range] button:not([data-current])', within: 'ul' },
   },
   {
     state: 'its track',
@@ -193,8 +185,13 @@ export const STATES = [
   },
   {
     state: 'the disabled state',
-    on: ':is([role="menuitem"], nav button)[aria-disabled="true"]',
+    on: '[role="menuitem"][aria-disabled="true"]',
     change: { attribute: 'aria-disabled', to: null },
+  },
+  {
+    state: 'the disabled state',
+    on: 'nav button[data-disabled]',
+    change: { attribute: 'data-disabled', to: null },
   },
   {
     state: 'the disabled state',

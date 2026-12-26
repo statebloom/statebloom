@@ -1,6 +1,6 @@
 // The generic command primitive: a filtered, keyboard-navigated command list (a query input plus a
 // results grid), shadcn's `Command`. An application composes it into its own palette element. Rationale (why a
-// grid, why a local live region, why no `data-*` seam) is in packages/view/DESIGN.md.
+// grid, why a local live region) is in packages/view/DESIGN.md.
 //
 // This module owns the behavior: query state, the active-row index, Arrow/Enter handling,
 // `aria-activedescendant` bookkeeping, scrolling the active row into view, the markup, and the
@@ -34,8 +34,9 @@
 //   - The `role="status"` live region stays inside the element, not in the shared announcer. Its text
 //     follows the match count {@link RESULTS_ANNOUNCE_DELAY_MS} after the last change: written at once,
 //     "0 results" lands under the first letter and the echo of the next ones cuts it off (#459).
-//   - Row state is expressed as classes, not `data-*` attributes; consumers rely on that output.
-//     `data-index` is the row's position for the delegated handlers, not a styling hook.
+//   - Row state is on the row's button as bare `data-highlighted` and `data-disabled` attributes
+//     (ADR-0008), next to the shipped classes. `data-index` is the row's position for the delegated
+//     handlers, not a styling hook.
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { setDefaultDisplay } from '../default-display.js';
@@ -411,10 +412,12 @@ class CommandView {
     const disabled = item.disabled === true;
     // The active row as on the menu, select and combobox rows: the tint is close to the list's own
     // colour in every theme, so a thin outline carries the 3:1 of WCAG 1.4.11. Forced colors override
-    // the background and text colour, and the outline is a 2px `Highlight` one.
-    const stateClass = isActive
-      ? 'bg-[color:var(--accent-soft)] outline-solid outline-1 -outline-offset-1 outline-[color:var(--focus-ring)] forced-colors:outline-solid forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:[outline-color:Highlight]'
-      : 'bg-transparent hover:bg-[color:var(--surface)]';
+    // the background and text colour, and the outline is a 2px `Highlight` one. The look hangs on the
+    // `data-highlighted` hook (ADR-0008); the rest colours are only on the other rows, so they cannot
+    // compete with it.
+    const stateClass = `data-[highlighted]:bg-[color:var(--accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
+      isActive ? '' : 'bg-transparent hover:bg-[color:var(--surface)]'
+    }`;
     // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
     const textClass = disabled
       ? 'cursor-not-allowed text-[color:var(--text-muted)] forced-colors:text-[GrayText] forced-colors:line-through'
@@ -431,6 +434,8 @@ class CommandView {
           aria-disabled=${disabled}
           aria-selected=${isActive}
           class="flex w-full items-center justify-between gap-3 border-none px-4 py-2.5 text-left text-sm transition-colors ${stateClass} ${textClass}"
+          ?data-disabled=${disabled}
+          ?data-highlighted=${isActive}
           data-index=${index}
           id=${this.#cellId(index)}
           role="gridcell"
@@ -514,7 +519,7 @@ export class CommandElement extends HTMLElementBase {
   }
 }
 
-/** StateBloom's default tag for the command primitive (the `sb-*` prefix, ADR-0006 G4). */
+/** StateBloom's default tag for the command primitive (the `sb-*` prefix, ADR-0006 §2). */
 export const COMMAND_DEFAULT_TAG = 'sb-command';
 
 /**

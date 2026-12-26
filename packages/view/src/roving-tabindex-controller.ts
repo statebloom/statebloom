@@ -16,7 +16,9 @@
 //
 // Focus model: roving tabindex. Exactly one item carries `tabindex="0"` (the active item, reachable
 // by Tab), every other carries `tabindex="-1"` (reachable only via the arrow keys this controller
-// handles), which is the standard technique for making a composite widget a single Tab stop. This
+// handles), which is the standard technique for making a composite widget a single Tab stop. The
+// active item also carries `data-highlighted`, the styling hook of ADR-0008: the items are plain
+// nodes of the attaching component, so it is an attribute. This
 // invariant is re-applied on every host re-render, not only at connect/keyboard-move time:
 // `hostUpdated` re-runs `applyRoles`/`applyActive` against the current `options.items()` so a
 // filtered/re-rendered item set (the normal case for the signal-driven views this attaches to) never
@@ -47,7 +49,8 @@ export interface RovingTabindexOptions {
    * in a listbox and `null` for any other {@link role}. */
   itemRole?: string | null;
   /** The focusable items, in DOM order; each gets a managed `tabindex`, plus {@link itemRole} and
-   * {@link selectionAttribute}. Leave disabled items out: they cannot take focus. */
+   * {@link selectionAttribute}, and the active one gets `data-highlighted`. Leave disabled items
+   * out: they cannot take focus. */
   items: () => HTMLElement[];
   /**
    * Called when Enter or Space is pressed on an item (the keyboard counterpart of a click on it),
@@ -94,7 +97,7 @@ export interface RovingTabindexOptions {
  * Space is a character and does not activate, and a repeated character cycles through the matches. A
  * key an earlier handler called `preventDefault()` on, and one from a text field or another element
  * that is neither an item nor the container, is left alone. Each move updates
- * `tabindex` and the selection attribute and moves real DOM focus to the newly-active item. Except in
+ * `tabindex`, `data-highlighted` and the selection attribute and moves real DOM focus to the newly-active item. Except in
  * a vertical listbox, a text field or other editable control that is not itself an item keeps its
  * arrow, Home and End keys. The keydown listener
  * is attached in `hostConnected` and detached in `hostDisconnected`, like every other controller.
@@ -193,16 +196,23 @@ export class RovingTabindexController implements ReactiveController {
   }
 
   /** Set exactly one active item: tabindex 0 + selection attribute true on it, tabindex -1 + false
-   *  on the rest. Clamps `index` into range and (when `moveFocus`) moves DOM focus to the active element. */
+   *  on the rest, with `data-highlighted` on the active one only. Clamps `index` into range and (when `moveFocus`) moves DOM focus to the active element. */
   private applyActive(index: number, moveFocus: boolean): void {
     const items = this.options.items();
-    if (items.length === 0) return;
+    if (items.length === 0) {
+      this.activeItem?.removeAttribute('data-highlighted');
+      return;
+    }
     const next = Math.max(0, Math.min(index, items.length - 1));
+    const nextItem = items[next] ?? null;
+    // An item that left the set is not visited below, so its mark is removed here.
+    if (this.activeItem !== nextItem) this.activeItem?.removeAttribute('data-highlighted');
     this.activeIndex = next;
-    this.activeItem = items[next] ?? null;
+    this.activeItem = nextItem;
     items.forEach((item, i) => {
       const isActive = i === next;
       item.setAttribute('tabindex', isActive ? '0' : '-1');
+      item.toggleAttribute('data-highlighted', isActive);
       if (this.selectionAttribute !== null) {
         item.setAttribute(this.selectionAttribute, isActive ? 'true' : 'false');
       }

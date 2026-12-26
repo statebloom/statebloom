@@ -5,9 +5,8 @@
 // insert-overlay branch for not-yet-synced creates (a create is an intent at
 // `expected_revision = 0`), whose synthesized row the same folded change overlays the same way.
 // Nothing in that rule is entity-specific. This module authors it once over an
-// `EntityOverlayDescriptor`, so any entity (a second app, or another host app noun) instantiates the
-// overlay by config rather than forking the SQL. `optimisticTasks` (optimism.ts) is the task
-// instantiation.
+// `EntityOverlayDescriptor`, so any entity instantiates the overlay by config rather than forking
+// the SQL.
 //
 // Overlay set = the reconciliation rule's overlaying statuses: queued | pending |
 // confirmed-before-sync. A confirmed intent keeps overlaying only until its serverRevision has

@@ -231,7 +231,7 @@ describe('layout-animations', () => {
   });
 });
 
-describe('aria-invalid-styling', () => {
+describe('aria-styling', () => {
   const ok = {
     'packages/ui/src/a.ts':
       "// never aria-[invalid=true]: as a style\nexport const c = 'data-[invalid]:border-destructive';\nexport const a = 'aria-invalid=\"true\"';\n",
@@ -239,13 +239,39 @@ describe('aria-invalid-styling', () => {
   };
 
   it('passes data-invalid styling, the aria-invalid attribute, comments and tests', () => {
-    const result = guard('aria-invalid-styling', ['--root', fixture(ok)]);
+    expect(guard('aria-styling', ['--root', fixture(ok)]).status).toBe(0);
+  });
+
+  it('passes the ARIA the application writes on menu items and buttons, and counts it', () => {
+    const root = fixture({
+      ...ok,
+      'packages/ui/src/menu.ts': "export const c = 'aria-disabled:cursor-not-allowed';\n",
+      'packages/ui/src/button.ts':
+        "export const c = 'aria-disabled:active:translate-y-0 aria-pressed:after:border-2';\n",
+      'packages/ui/styles.css':
+        ".aria-pressed\\:p {\n  &[aria-pressed='true'] { top: 0; }\n}\n.d[aria-disabled='true'] { top: 0; }\n",
+    });
+    const result = guard('aria-styling', ['--root', root]);
     expect(result.status).toBe(0);
-    expect(result.out).toContain('found 1 data-invalid styling seam');
+    expect(result.out).toContain('found 5 allowed ARIA styling use(s)');
+  });
+
+  it('passes DOM queries and ARIA written as an attribute', () => {
+    const root = fixture({
+      ...ok,
+      'packages/view/src/b.ts': [
+        'const a = root.querySelector(\'[aria-label], [aria-checked="false"]:enabled\');',
+        "const b = ['[aria-expanded]', '[aria-hidden]'];",
+        "const c = { 'aria-checked': 'ariaChecked' };",
+        'const d = html`<i aria-expanded=${open} aria-label="a: b"></i>`;',
+        '',
+      ].join('\n'),
+    });
+    expect(guard('aria-styling', ['--root', root]).status).toBe(0);
   });
 
   it('passes comments that name a selector, in TypeScript and in multi-line CSS comments', () => {
-    const result = guard('aria-invalid-styling', [
+    const result = guard('aria-styling', [
       '--root',
       fixture({
         ...ok,
@@ -276,9 +302,50 @@ describe('aria-invalid-styling', () => {
     ['packages/ui/src/x.css', '* [aria-invalid] { outline: 1px dashed; }\n'],
     ['packages/ui/src/x.ts', '*[aria-invalid] { outline: 1px dashed; }\nexport const c = 1;\n'],
   ])('fails on aria-invalid used as a style in %s', (rel, content) => {
-    const result = guard('aria-invalid-styling', ['--root', fixture({ ...ok, [rel]: content })]);
+    const result = guard('aria-styling', ['--root', fixture({ ...ok, [rel]: content })]);
     expect(result.status).toBe(1);
     expect(result.out).toContain(`FAIL ${rel}:`);
+  });
+
+  it.each([
+    'aria-expanded:p-2',
+    'aria-[haspopup=menu]:p-2',
+    'hover:aria-disabled:p-2',
+    'group-aria-expanded:p-2',
+    'group-aria-expanded/item:p-2',
+    'peer-aria-[sort=ascending]:p-2',
+    'has-aria-checked:p-2',
+    'not-aria-selected:p-2',
+    '[&[aria-current=page]]:p-2',
+    "[&[aria-current='page']]:p-2",
+    '[[aria-busy=true]_&]:p-2',
+    'has-[[aria-checked]]:p-2',
+    'group-[[aria-expanded=true]]/item:p-2',
+  ])('fails on the variant %s', (cls) => {
+    const rel = 'packages/view/src/x.ts';
+    const root = fixture({ ...ok, [rel]: `export const a = 1;\nexport const c = \`${cls}\`;\n` });
+    const result = guard('aria-styling', ['--root', root]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`FAIL ${rel}:2`);
+  });
+
+  // An exception holds for its own file and attribute, and never for aria-invalid.
+  it.each([
+    ['packages/ui/src/pagination.ts', "export const c = 'aria-disabled:opacity-50';\n"],
+    ['packages/ui/src/menu.ts', "export const c = 'aria-expanded:p-2';\n"],
+    ['packages/ui/src/menu.ts', "export const c = 'aria-pressed:p-2';\n"],
+    ['packages/view/src/menu.ts', "export const c = 'aria-disabled:p-2';\n"],
+    ['packages/ui/src/button.ts', "export const c = 'aria-invalid:p-2';\n"],
+    ['packages/ui/styles.css', ".x { &[aria-expanded='true'] { top: 0; } }\n"],
+    ['packages/ui/variants.css', ".x[aria-disabled='true'] { top: 0; }\n"],
+  ])('fails outside the exceptions, in %s', (rel, content) => {
+    const result = guard('aria-styling', ['--root', fixture({ ...ok, [rel]: content })]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`FAIL ${rel}:1`);
+  });
+
+  it('refuses to report green on an empty tree', () => {
+    expect(guard('aria-styling', ['--root', fixture({})]).status).toBe(2);
   });
 });
 

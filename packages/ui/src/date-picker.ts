@@ -694,7 +694,7 @@ function monthGrid(year: number, month: number, firstDay: number): CalendarDate[
 // deterministically when `data-invalid` is present, and the base border applies otherwise.
 // `forced-colors:data-[invalid]:border-dashed`: `border-destructive` is color-only and collapses
 // under forced colors (the same reasoning as `input.ts`'s `border-dashed`).
-// The variant keys off `data-invalid`, not `aria-invalid`. ADR-0008 §"Validity" makes `data-invalid`
+// The variant keys off `data-invalid`, not `aria-invalid`. ADR-0008 §5 makes `data-invalid`
 // the one authored styling seam and keeps ARIA an accessibility-tree channel only. This is a
 // correctness requirement: validity reflected through `internals.ariaInvalid` sets the
 // accessibility-tree semantic without writing a DOM attribute, so an `aria-[invalid=true]:` variant
@@ -1696,7 +1696,7 @@ export class DatePickerElement extends HTMLElementBase {
 
   /**
    * Mirror the derived validity onto the host as the bare-presence `data-invalid` attribute
-   * (ADR-0008 §"Validity"), so `sb-date-picker[data-invalid]` is the same consumer seam
+   * (ADR-0008 §5), so `sb-date-picker[data-invalid]` is the same consumer seam
    * `sb-input`/`sb-textarea` expose (both use `toggleAttribute` on their host for this). Called from
    * whichever template owns the derivation (the three modes derive validity by different rules:
    * consumer flag / typed-entry verdict / per-endpoint verdict), so the host can never disagree with

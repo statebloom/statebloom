@@ -5,7 +5,7 @@
 import { asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
-import { createLeader, LIVENESS_PROBE_MS } from './leader.js';
+import { createLeader, LIVENESS_PROBE_MS, TABS_CLOSE_TIMEOUT_MS } from './leader.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { clientLockName, prefixSub } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
@@ -120,6 +120,51 @@ describe('createLeader client liveness', () => {
     // evict is still skipped on its account.
     expect(kinds(handled)).toEqual(['subscribe']);
     await leader.dispose();
+  });
+});
+
+describe('a leader that wiped the store', () => {
+  async function wipedWith(lock: string) {
+    const locks = makeFakeLockManager();
+    const letGo = await holdLock(locks, lock);
+    const onEnd = vi.fn();
+    const leader = createLeader({
+      channel: { close() {}, onmessage: null, postMessage: () => {} },
+      clientId: 'tab-a',
+      createCore: (): StoreCore => ({ handle: async () => {}, dispose: async () => {} }),
+      emitToTab: () => {},
+      locks,
+      onEnd,
+    });
+    leader.handleTabRequest({
+      kind: 'boot',
+      dataDir: 'memory://ws',
+      userId: 'user-a',
+      workspaceId: WS,
+    });
+    leader.handleTabRequest({ kind: 'wipe' });
+    await vi.advanceTimersByTimeAsync(TABS_CLOSE_TIMEOUT_MS - 1);
+    return { letGo, onEnd };
+  }
+
+  it('goes on leading until the other tabs of the store let go of their locks', async () => {
+    const { letGo, onEnd } = await wipedWith(clientLockName('memory://ws', 'tab-b'));
+    expect(onEnd).not.toHaveBeenCalled();
+    letGo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops waiting for a tab that does not answer', async () => {
+    const { onEnd } = await wipedWith(clientLockName('memory://ws', 'tab-b'));
+    expect(onEnd).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(onEnd).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wait for the tabs of another store', async () => {
+    const { onEnd } = await wipedWith(clientLockName('memory://other', 'tab-b'));
+    expect(onEnd).toHaveBeenCalledTimes(1);
   });
 });
 

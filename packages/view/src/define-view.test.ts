@@ -1,4 +1,4 @@
-// Coverage for the low-ceremony authoring factory (§5.2). Verifies that the generated element
+// Coverage for the low-ceremony authoring factory. Verifies that the generated element
 // renders on connect, re-renders on a signal write (surgical, effect-driven), and disposes its
 // effect on disconnect so a post-removal write does not touch the DOM (the disposal assertion
 // mirrors signals.test.ts / reactive-controller.test.ts: write after teardown, assert no update).
@@ -289,7 +289,7 @@ describe('defineView', () => {
     expect(el.querySelector('i')?.textContent).toBe('x');
   });
 
-  // ADR-0006 §2 (G4): a collision (a different constructor already holding the tag) throws in
+  // ADR-0006 §2: a collision (a different constructor already holding the tag) throws in
   // dev/test (the default) via the shared `defineElement` authority, instead of silently no-op'ing.
   it('throws by default (dev/test) when a tag is already registered under a different constructor', () => {
     const tag = freshTag();

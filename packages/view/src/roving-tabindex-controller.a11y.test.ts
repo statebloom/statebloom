@@ -129,6 +129,32 @@ describe('RovingTabindexController — keyboard navigation', () => {
   });
 });
 
+describe('RovingTabindexController — data-highlighted (ADR-0008)', () => {
+  const highlighted = (list: HTMLElement[]): boolean[] =>
+    list.map((el) => el.hasAttribute('data-highlighted'));
+
+  it('marks only the active item, as a bare attribute that follows the keys', () => {
+    const { container, items } = mount(3);
+    expect(highlighted(items)).toEqual([true, false, false]);
+    key(container, 'ArrowDown');
+    expect(highlighted(items)).toEqual([false, true, false]);
+    expect(items[1]!.getAttribute('data-highlighted')).toBe('');
+  });
+
+  it('takes the mark off an item that leaves the set, even the last one', () => {
+    const { items, host } = mount(2);
+    const all = [...items];
+    items.splice(0, 1);
+    host.requestUpdate();
+    host.flush();
+    expect(highlighted(all)).toEqual([false, true]);
+    items.splice(0, 1);
+    host.requestUpdate();
+    host.flush();
+    expect(highlighted(all)).toEqual([false, false]);
+  });
+});
+
 describe('RovingTabindexController — hostUpdated re-syncs to a re-rendered item set', () => {
   it('applies role/tabindex to items added after connect, on the next host update', () => {
     const { container, items, host } = mount(2);

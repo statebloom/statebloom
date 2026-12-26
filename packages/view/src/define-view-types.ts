@@ -651,8 +651,8 @@ export interface DefineViewOptions<
   state: (inputs: InputAccessors<P, R>, host: DefineViewHost<E, C>) => S;
   /**
    * Optional custom-element tag to register the generated class under. Registration happens inside
-   * this call (a reachable step with no module side effect), routed through `defineElement` (ADR-0006 §2,
-   * G4): a tag another constructor already holds throws in dev/test (the default) or
+   * this call (a reachable step with no module side effect), routed through `defineElement` (ADR-0006
+   * §2): a tag another constructor already holds throws in dev/test (the default) or
    * warns-and-no-ops in production, instead of throwing `customElements.define`'s own
    * `NotSupportedError`. Each `defineView` call builds a new class, so calling it twice for the
    * same tag is a collision (not the idempotent no-op of re-registering an identical constructor).

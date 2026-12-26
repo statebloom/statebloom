@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Real-browser native-upgrade / light-DOM conformance suite. Proves `defineView`'s late-upgrade
-// and content-projection behaviour in real browsers. The unit tests run against happy-dom's
-// approximate custom-element upgrade machinery (see `define-view.test.ts`'s lazy-upgrade test
-// comment), which ADR-0017's "what happy-dom cannot prove" section rules out as proof.
+// and content-projection behaviour in real browsers. The unit tests also run in real engines
+// (Vitest Browser Mode, `vitest.browser-mode.ts`), but this suite covers what they do not set up:
+// markup built by the HTML parser before the defining module has loaded.
 //
 // Drives `scripts/native-upgrade-conformance/fixture.html` (a static page with parser-created,
 // pre-upgrade markup and an intentionally delayed `import()` of the defining module) in chromium,

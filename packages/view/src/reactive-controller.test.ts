@@ -292,7 +292,7 @@ describe('MountHost', () => {
   });
 
   it('settles a pending updateComplete with false when disconnected before the deferred flush runs', async () => {
-    // Models the async-scheduler race (rAF batching, ADR-0006 production config): connect() schedules
+    // Models the async-scheduler race (an injected rAF scheduler, ADR-0006 §1): connect() schedules
     // a flush, requestUpdate() coalesces into it (no-op), then disconnect() tears down before the
     // scheduler invokes the deferred flush callback. `flush()` then early-returns on the false
     // `updateScheduled`; unless disconnect() settles it, the resolver captured by

@@ -339,12 +339,14 @@ one data directory"):
   it gives up the lead, so no other tab opens the directory in between. Every other tab receives an
   `error` with `context.failure` `'store-wiped'` and its store closes, holding nothing to replay to
   a later leader; such a handle should be destroyed ("a wipe from a follower is not skipped, closes
-  the other tab and lets the next user in"). On a closed handle, `inspect()`, `query()` and
-  `applyChanges` reject and `wipe()` resolves ("every promise a handle returns settles in a tab
-  whose store another tab wiped"), or rejects when the wipe that closed it failed ("a wipe whose
-  directory cannot be removed rejects in every tab that asks for one"). A wipe whose leader goes
-  away before running it is sent to the next leader, or run by the tab itself once it leads ("a wipe
-  held by a follower whose leader died is run by that follower once promoted").
+  the other tab and lets the next user in"). The leader waits for those tabs to close before it gives
+  up the lead, at most 5 s ("a tab that hears of a wipe late does not lead the wiped store"), so
+  `wipe()` on the leader tab resolves after they have closed. On a closed handle, `inspect()`,
+  `query()` and `applyChanges` reject and `wipe()` resolves ("every promise a handle returns settles
+  in a tab whose store another tab wiped"), or rejects when the wipe that closed it failed ("a wipe
+  whose directory cannot be removed rejects in every tab that asks for one"). A wipe whose leader
+  goes away before running it is sent to the next leader, or run by the tab itself once it leads ("a
+  wipe held by a follower whose leader died is run by that follower once promoted").
 
 `createLocalStore` keeps its log in memory only, so it has no owner and takes no `userId`.
 
@@ -909,5 +911,5 @@ path behaves as described in "Sync and conflict policy":
 
 No concrete projection, mutation adapter, or schema is baked in. `SYNC_TABLES`, the client DDL, and
 every concrete projection (task-window, comments, risk-signals, …) are supplied by the consumer —
-the host app's own bindings live in the host app. This package imports no app
+an application's own bindings live in the application. This package imports no app
 code; `packages/local-first/src/index.guard.test.ts` enforces that mechanically.
