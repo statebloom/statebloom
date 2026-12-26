@@ -144,10 +144,13 @@ export function createFollower(deps: FollowerDeps): Follower {
   // on the new one could overwrite newer rows with it. Failed instead, so the tab's applyChanges
   // rejects and its caller re-reads from its source.
   const inFlightSyncs = new Set<string>();
-  // The held requests no leader has acked, in send order: an emit by its intent id (an `emitted`
-  // releases it), any other by the `reqId` it is sent with (a `handled` does). An emit the replaced
-  // leader did handle is already in the next leader's log, whose `emit` ignores it.
+  // The held requests no leader has acked, in send order. An emit is keyed by `emitKey` of its
+  // intent id (an `emitted` releases it), any other by the `reqId` it is sent with (a `handled`
+  // does). An intent id is the application's and may be any string, so the prefixes keep the two
+  // apart. An emit the replaced leader did handle is already in the next leader's log, whose `emit`
+  // ignores it.
   const held = new Map<string, StoreRequest>();
+  const emitKey = (intentId: string): string => `emit:${intentId}`; // parse-once-exempt: wire id
   let nextReqId = 0;
   let leaderEpoch: number | undefined; // the leader requests are sent to; none is known at first
   let boot: StoreRequest | undefined; // this tab's boot, sent again to every new leader
@@ -234,9 +237,9 @@ export function createFollower(deps: FollowerDeps): Follower {
       else if (req.kind === 'unsubscribeSyncState') syncStateShadow.delete(req.subscriptionId);
       if (req.kind === 'sync' && req.syncId !== undefined) inFlightSyncs.add(req.syncId);
       if (isHeld(req)) {
-        const id = req.kind === 'emit' ? req.spec.id : `req-${nextReqId++}`;
-        held.set(id, req);
-        forward(req, id);
+        const key = req.kind === 'emit' ? emitKey(req.spec.id) : `req-${nextReqId++}`;
+        held.set(key, req);
+        forward(req, key);
       } else {
         forward(req);
       }
@@ -257,7 +260,7 @@ export function createFollower(deps: FollowerDeps): Follower {
         // behind that boot.
         if (boot) forward(boot);
         replay();
-        for (const [id, req] of held) forward(req, id);
+        for (const [key, req] of held) forward(req, key);
       } else if (msg.type === 'wiped') {
         shadow = new Map();
         syncStateShadow.clear();
@@ -279,15 +282,15 @@ export function createFollower(deps: FollowerDeps): Follower {
         }
         deps.onEnd?.(failure);
       } else if (msg.type === 'emitted' && msg.clientId === ownId) {
-        held.delete(msg.intentId);
+        held.delete(emitKey(msg.intentId));
       } else if (msg.type === 'handled' && msg.clientId === ownId) {
         held.delete(msg.reqId);
       } else if (msg.type === 'event' && msg.clientId === ownId) {
         const { event } = msg;
         if (event.kind === 'synced') inFlightSyncs.delete(event.syncId);
         if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-          const intentId = event.context['intentId'];
-          if (typeof intentId === 'string') held.delete(intentId);
+          const { intentId, request } = event.context;
+          if (request === 'emit' && typeof intentId === 'string') held.delete(emitKey(intentId));
         }
         if (event.kind === 'ready') {
           // A later leader answers the boot again; the tab booted once.

@@ -333,6 +333,30 @@ export function unsubmit<V extends object>(log: IntentLog<V>, intentId: IntentId
   );
 }
 
+/**
+ * The writes made to its entity after `intentId`, when it is an insert the server has not
+ * acknowledged; undefined for any other intent. If the server refuses that insert, the row they
+ * write to never exists, so none of them may be sent.
+ */
+export function insertDependents<V extends object>(
+  log: IntentLog<V>,
+  intentId: IntentId
+): ReadonlyArray<Intent<Partial<V>>> | undefined {
+  const insert = findIntent(log, intentId);
+  if (insert === undefined || !isUnackedInsert(log, insert)) return undefined;
+  return writesAfter(log, insert);
+}
+
+/** The writes to `intent`'s entity made after it, in log order. */
+function writesAfter<V extends object>(
+  log: IntentLog<V>,
+  intent: Intent<Partial<V>>
+): ReadonlyArray<Intent<Partial<V>>> {
+  return log.intents
+    .slice(log.intents.indexOf(intent) + 1)
+    .filter((it) => it.entityId === intent.entityId);
+}
+
 /** Cancel an in-flight intent (queued | pending → abandoned). No-op once terminal. */
 export function cancel<V extends object>(log: IntentLog<V>, intentId: IntentId): IntentLog<V> {
   return transition(log, intentId, (it) =>
@@ -357,12 +381,15 @@ export function cancel<V extends object>(log: IntentLog<V>, intentId: IntentId):
  *
  * An insert the server refuses (reject or conflict) takes the writes queued behind it down with
  * it: the entity was never created, so each of them would only PATCH a missing row. Each ends
- * `rejected` with its own IntentReject, so the revert is shown, never silent.
+ * `rejected` with its own IntentReject, so the revert is shown, never silent. `isInsert` says
+ * whether the intent is such an insert; it is read from the log unless a caller that has already
+ * stored the verdict passes what it stored, since the entity's row may have synced or gone since.
  */
 export function applyServerResult<V extends object>(
   log: IntentLog<V>,
   intentId: IntentId,
-  result: ServerResult<V>
+  result: ServerResult<V>,
+  isInsert?: boolean
 ): IntentLog<V> {
   const target = log.intents.find((it) => it.id === intentId);
   if (!target || target.status !== 'pending') return log;
@@ -388,14 +415,10 @@ export function applyServerResult<V extends object>(
       : log.conflicts;
 
   // Held writes behind an insert that will now never exist (see `awaitsInsert`).
-  const insertRefused = result.type !== 'ack' && isUnackedInsert(log, target);
-  const targetIndex = log.intents.indexOf(target);
   const strandedIds = new Set(
-    insertRefused
-      ? log.intents
-          .filter(
-            (it, i) => i > targetIndex && it.entityId === target.entityId && it.status === 'queued'
-          )
+    result.type !== 'ack' && (isInsert ?? isUnackedInsert(log, target))
+      ? writesAfter(log, target)
+          .filter((it) => it.status === 'queued')
           .map((it) => it.id)
       : []
   );

@@ -80,14 +80,18 @@ export interface IntentPersistence<V extends object> {
    * other transition passes it undefined, which clears any prior snapshot. `rebased` is set only
    * with an ack that rebased queued writes to the same entity (see `rebasedIds` in machine.ts): their
    * `expected_revision` becomes `serverRevision` in the same atomic write as the ack, so a reload
-   * never finds one without the other.
+   * never finds one without the other. `refused` is set only when the server refused a create: the
+   * writes that waited for it (see `insertDependents` in machine.ts) become `rejected` in the same
+   * atomic write, so no reload finds one that can be sent alone. An id with no stored row is
+   * skipped. A rejection means nothing was changed.
    */
   update(
     id: IntentId,
     status: IntentStatus,
     serverRevision?: number,
     conflict?: ConflictServerRow,
-    rebased?: ReadonlyArray<IntentId>
+    rebased?: ReadonlyArray<IntentId>,
+    refused?: ReadonlyArray<IntentId>
   ): Promise<void>;
 }
 
@@ -96,7 +100,7 @@ export interface IntentPersistence<V extends object> {
  * the client-only `intents` table (see file header): parameterized `insert`/`update`/`remove`, with
  * `insert`'s `superseded` argument marking the rows it replaces in the same statement, `update`'s
  * `conflict` argument persisting (or, when omitted, clearing) the row's `conflict_snapshot`
- * and its `rebased` argument writing those rows' `expected_revision` in the same statement.
+ * and its `rebased` and `refused` arguments writing those rows in the same statement.
  */
 export function createPgliteIntentPersistence<V extends object>(
   engine: PgliteEngine,
@@ -132,8 +136,8 @@ export function createPgliteIntentPersistence<V extends object>(
         [...params, superseded]
       );
     },
-    async update(id, status, serverRevision, conflict, rebased) {
-      const params = [
+    async update(id, status, serverRevision, conflict, rebased = [], refused = []) {
+      const params: unknown[] = [
         id,
         status,
         serverRevision ?? null,
@@ -141,14 +145,23 @@ export function createPgliteIntentPersistence<V extends object>(
       ];
       const settle =
         'UPDATE intents SET status = $2, server_revision = $3, conflict_snapshot = $4::jsonb WHERE id = $1';
-      if (rebased === undefined || rebased.length === 0) {
-        await engine.query(settle, params);
-        return;
+      // One statement, so the answer and what it does to other writes commit together or not at all.
+      const effects: string[] = [];
+      if (rebased.length > 0) {
+        params.push(rebased);
+        effects.push(
+          `rebased AS (UPDATE intents SET expected_revision = $3 WHERE id = ANY($${params.length}))`
+        );
       }
-      // One statement, so the ack and the rebase it caused commit together or not at all.
+      if (refused.length > 0) {
+        params.push(refused);
+        effects.push(
+          `refused AS (UPDATE intents SET status = 'rejected' WHERE id = ANY($${params.length}))`
+        );
+      }
       await engine.query(
-        `WITH rebased AS (UPDATE intents SET expected_revision = $3 WHERE id = ANY($5)) ${settle}`,
-        [...params, rebased]
+        effects.length === 0 ? settle : `WITH ${effects.join(', ')} ${settle}`,
+        params
       );
     },
     async remove(ids) {

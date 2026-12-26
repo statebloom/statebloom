@@ -452,6 +452,14 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   the conflict until `resolveConflict(intentId)` clears it, and an overwrite is a new intent emitted
   at the server's revision (`intent/coordinator.test.ts`, "exposes surfaced conflicts and resolves
   them").
+- An answer takes effect once it is stored. Until then the write counts as pending and keeps
+  showing. The answer and what it does to other writes (the revision it rebases them onto, or the
+  refusal of the edits that waited for a refused create) are one atomic write. When that write
+  fails, `flush` rejects, nothing is announced, and the next flush sends the write again by its
+  `intent_id` (`intent/bindings.test.ts`, suite "an answer that is not stored"). Dismissing a
+  conflict or a refusal, and discarding an unanswered write, delete the row first in the same way:
+  if the delete fails the call rejects, the write stays listed, and the call can be made again
+  (`intent/bindings.test.ts`, suite "a dismissal the store does not take").
 - A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
   "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
@@ -626,11 +634,12 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   notice and kept as it was").
 - Before the drop it reads the intent log, the only copy of writes the server has not seen, and
   returns the rows that parse as intents on `preservedIntents`, with the number of rows kept or
-  quarantined on `intentCount`. The application re-inserts them after `loadSchema`; they then replay
-  (`schema-loader.test.ts`, "returns the queued intents and their count; they replay after
-  loadSchema"). `superseded` and `abandoned` rows are dropped with the table and counted nowhere
-  (`schema-loader.test.ts`, "does not preserve superseded or abandoned rows: they are dropped with
-  the table").
+  quarantined on `intentCount` (`schema-loader.test.ts`, "returns the queued intents and their
+  count"). Those are for telling the user. They do not hold the server's version of a conflict or
+  the workspace of a write, so do not rebuild the log from them: `upgradeSchema` (or
+  `bootCoordinator`'s `schema`) writes every row back as it was. `superseded` and `abandoned` rows
+  are dropped with the table and counted nowhere (`schema-loader.test.ts`, "does not preserve
+  superseded or abandoned rows: they are dropped with the table").
 - A row that does not parse as an intent (a column missing from an old-shape table, or a `status`
   that is not one of the six this version knows, which a newer build can write under an unchanged
   version with a changed DDL) is not dropped with the table. It is copied whole, as jsonb, to the
@@ -660,8 +669,11 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   the preserved intents when the boot dies after the drop" and "an interrupted discard leaves the
   intents and the quarantine as they were"). A preserved conflict keeps its `conflict_snapshot`
   (`schema-loader.test.ts`, "a preserved conflict keeps its conflict_snapshot across a
-  schema-upgrade boot"). Without `schema`, calling `discardStaleSchema` and restoring the intents is
-  the application's job.
+  schema-upgrade boot"). An application that boots without `schema` calls
+  `upgradeSchema(engine, schema)` first, in place of `loadSchema`: it does the same discard, reload
+  and restore in one transaction, without the owner check, which the boot after it makes
+  (`schema-loader.test.ts`, suite "upgradeSchema, the upgrade of a caller that boots without
+  `schema`").
 - `bootCoordinator`'s `onBootReport` receives what the boot did: the stale-schema check (whether it
   discarded, why, the preserved intents and the rows quarantined at the discard) and the rows
   quarantined when the log was rehydrated. It is called before the coordinator is built and before
@@ -816,7 +828,7 @@ feed.close();
 - Schema changes discard and re-sync the local database. A client that is offline when its schema
   changes has nothing to read until it syncs again.
 - The package does not detect connectivity. Without `bootCoordinator`'s `schema` option the
-  application calls `discardStaleSchema` and restores the preserved intents itself.
+  application calls `upgradeSchema` itself before it boots.
 - Writes are not guaranteed to be idempotent by the package; that depends on the server's handling of
   `intent_id`.
 - No server is provided, so there is no reference implementation of the revision check in this

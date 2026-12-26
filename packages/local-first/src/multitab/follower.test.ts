@@ -165,6 +165,72 @@ describe('createFollower emits across a leader change', () => {
     expect(follower.heldRequests()).toEqual([EMIT('i2')]);
   });
 
+  describe('whose intent id looks like a relay request id', () => {
+    const FLUSH: StoreRequest = { kind: 'flush' };
+    function rig() {
+      const posted: ChannelMessage[] = [];
+      const channel: ChannelLike = {
+        close() {},
+        onmessage: null,
+        postMessage: (m) => posted.push(m),
+      };
+      const tab: StoreEvent[] = [];
+      const follower = createFollower({
+        channel,
+        clientId: 'tab-b',
+        emitToTab: (e) => tab.push(e),
+      });
+      const announce = (epoch: number) =>
+        follower.onChannelMessage({ epoch, type: 'leader-announce' });
+      const sent = () => posted.flatMap((m) => (m.type === 'req' ? [m.req] : []));
+      const reqIdOf = (req: StoreRequest) =>
+        posted.flatMap((m) => (m.type === 'req' && m.req === req ? [m.reqId] : [])).at(-1);
+      return { announce, follower, reqIdOf, sent, tab };
+    }
+
+    it.each([
+      { name: 'emit first', order: [EMIT('req-0'), EMIT('req-1'), FLUSH] },
+      { name: 'flush first', order: [FLUSH, EMIT('req-0'), EMIT('req-1')] },
+    ])('holds every request until the first leader, in order: $name', ({ order }) => {
+      const { announce, follower, sent } = rig();
+      for (const req of order) follower.handleTabRequest(req);
+      expect(follower.heldRequests()).toEqual(order);
+      announce(1);
+      expect(sent()).toEqual(order);
+      announce(2); // neither was answered: both go to the next leader, once
+      expect(sent()).toEqual([...order, ...order]);
+    });
+
+    it('lets go of exactly the request an answer names', () => {
+      const { announce, follower, reqIdOf, sent, tab } = rig();
+      announce(1);
+      follower.handleTabRequest(FLUSH);
+      const flushId = reqIdOf(FLUSH);
+      if (flushId === undefined) throw new Error('the flush was sent without a request id');
+      const emit = EMIT(flushId); // the application's own id, equal to the relay's
+      follower.handleTabRequest(emit);
+
+      follower.onChannelMessage({ clientId: 'tab-b', reqId: flushId, type: 'handled' });
+      expect(follower.heldRequests()).toEqual([emit]);
+      follower.handleTabRequest(FLUSH);
+      follower.onChannelMessage({ clientId: 'tab-b', intentId: flushId, type: 'emitted' });
+      expect(follower.heldRequests()).toEqual([FLUSH]);
+
+      follower.handleTabRequest(emit);
+      const rejected: StoreEvent = {
+        kind: 'error',
+        message: '[store] the store core failed to handle a request',
+        context: { failure: 'request', request: 'emit', intentId: flushId },
+      };
+      follower.onChannelMessage({ clientId: 'tab-b', event: rejected, type: 'event' });
+      expect(follower.heldRequests()).toEqual([FLUSH]);
+      expect(tab).toEqual([rejected]);
+      const before = sent().length;
+      announce(2);
+      expect(sent().slice(before)).toEqual([FLUSH]);
+    });
+  });
+
   it('drops an emit the leader reports rejected, tells its tab and never re-sends it', () => {
     const posted: ChannelMessage[] = [];
     const channel: ChannelLike = {

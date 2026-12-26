@@ -42,8 +42,9 @@ function fakePersistence(): { ops: string[]; persistence: IntentPersistence<Task
         const replaces = superseded.length > 0 ? `:supersedes ${superseded.join(',')}` : '';
         ops.push(`insert:${i.id}:${i.status}${replaces}`);
       },
-      async update(id, status, serverRevision) {
-        ops.push(`update:${id}:${status}:${serverRevision ?? '-'}`);
+      async update(id, status, serverRevision, _conflict, _rebased, refused = []) {
+        const refuses = refused.length > 0 ? `:refuses ${refused.join(',')}` : '';
+        ops.push(`update:${id}:${status}:${serverRevision ?? '-'}${refuses}`);
       },
       async remove(ids) {
         ops.push(`remove:${[...ids].join(',')}`);
@@ -1839,15 +1840,66 @@ describe('a queued create followed by an update of the same entity', () => {
     expect(statusOf(c, C)).toBe('rejected');
     expect(statusOf(c, U)).toBe('rejected');
     expect(c.listRejects().map((r) => r.intentId)).toEqual([C, U]);
-    // the write held behind the refused insert still gets its durable rejected status
+    // the write held behind the refused insert gets its durable rejected status in the same write
     expect(ops).toEqual([
       'insert:create:queued',
       'insert:update:queued',
       'update:create:pending:-',
       'submit:create',
-      'update:create:rejected:-',
-      'update:update:rejected:-',
+      'update:create:rejected:-:refuses update',
     ]);
+  });
+});
+
+describe('a sync that lands while the refusal of a create is being stored', () => {
+  const NEW = asEntityId('new-task');
+  const spec = (id: string, expectedRevision: number, ts: number) => ({
+    id: asIntentId(id),
+    entityId: NEW,
+    change: { status: id },
+    expectedRevision,
+    auditLabel: 'task.status.update',
+    ts,
+  });
+
+  it.each([
+    { name: 'delivers its row', before: [], during: [{ revision: 1, value: { status: 'x' } }] },
+    { name: 'deletes its row', before: [{ revision: 1, value: { status: 'x' } }], during: [] },
+  ])('$name: memory refuses exactly the writes the store did', async ({ before, during }) => {
+    const { ops, persistence } = fakePersistence();
+    const row = (rows: ReadonlyArray<{ revision: number; value: Task }>) =>
+      rows.length === 0
+        ? [{ entityId: NEW, deleted: true as const }]
+        : rows.map((it) => ({ entityId: NEW, ...it }));
+    const answer = deferred<ServerResult<Task>>();
+    const c: WritePathCoordinator<Task> = createWritePathCoordinator<Task>({
+      workspaceId: TEST_WS,
+      persistence: {
+        ...persistence,
+        async update(...args) {
+          if (args[1] === 'rejected') await c.applySyncBatch(row(during));
+          await persistence.update(...args);
+        },
+      },
+      submit: {
+        // Only the create is answered: an edit that goes out stays queued, as when offline.
+        submit: async (intent) => {
+          if (intent.id !== 'create') throw new Error('offline');
+          return answer.promise;
+        },
+      },
+    });
+    await c.emit(spec('create', 0, 1));
+    await c.emit(spec('edit', 1, 2));
+    const flushed = c.flush();
+    await vi.waitFor(() => expect(statusOf(c, asIntentId('create'))).toBe('pending'));
+    await c.applySyncBatch(row(before));
+    answer.resolve({ type: 'reject' });
+    await flushed;
+
+    const refusedInStore = ops.some((op) => op.endsWith(':refuses edit'));
+    expect(refusedInStore).toBe(before.length === 0);
+    expect(statusOf(c, asIntentId('edit'))).toBe(refusedInStore ? 'rejected' : 'queued');
   });
 });
 
@@ -2468,6 +2520,91 @@ describe('an emit whose persistence fails', () => {
   });
 });
 
+describe('an emit of an id whose first emit is still being stored', () => {
+  const spec = (id: string, change: Partial<Task>, ts: number) => ({
+    id: asIntentId(id),
+    entityId: A,
+    change,
+    expectedRevision: 1,
+    auditLabel: 'task.status.update',
+    ts,
+  });
+  function gatedStore() {
+    const inserts: string[] = [];
+    let gate = Promise.withResolvers<void>();
+    const { persistence } = fakePersistence();
+    const c = createWritePathCoordinator<Task>({
+      workspaceId: TEST_WS,
+      persistence: {
+        ...persistence,
+        async insert(intent) {
+          inserts.push(intent.id);
+          await gate.promise;
+        },
+      },
+      submit: portReturning({ type: 'reject' }),
+      initial: base(),
+    });
+    return {
+      c,
+      inserts,
+      settle(error?: Error) {
+        if (error) gate.reject(error);
+        else gate.resolve();
+        gate = Promise.withResolvers<void>();
+      },
+    };
+  }
+  /** What each promise has done so far, without waiting for it. */
+  async function progress(promises: ReadonlyArray<Promise<void>>): Promise<string[]> {
+    const states = promises.map(() => 'waiting');
+    promises.forEach((promise, i) => {
+      promise.then(
+        () => (states[i] = 'stored'),
+        (error: Error) => (states[i] = error.message)
+      );
+    });
+    await flushAsync();
+    return states;
+  }
+
+  it('resolves only once the write is stored, and stores it once', async () => {
+    const store = gatedStore();
+    const both = [
+      store.c.emit(spec('i1', { status: 'done' }, 1)),
+      store.c.emit(spec('i1', { status: 'done' }, 1)),
+    ];
+    expect(await progress(both)).toEqual(['waiting', 'waiting']);
+    store.settle();
+    expect(await progress(both)).toEqual(['stored', 'stored']);
+    await store.c.emit(spec('i1', { status: 'done' }, 1)); // stored: a no-op
+    expect(store.inserts).toEqual(['i1']);
+    expect(store.c.snapshot().intents).toHaveLength(1);
+  });
+
+  it('rejects with the write when it is not stored, without touching another emit; a retry can then succeed', async () => {
+    const store = gatedStore();
+    const both = [
+      store.c.emit(spec('i1', { status: 'done' }, 1)),
+      store.c.emit(spec('i1', { status: 'done' }, 1)),
+    ];
+    const other = store.c.emit(spec('i2', { note: 'kept' }, 2));
+    await flushAsync();
+    store.settle(new Error('disk full'));
+    expect(await progress([...both, other])).toEqual(['disk full', 'disk full', 'waiting']);
+    expect(store.c.project(A)?.value).toEqual({ status: 'todo', note: 'kept' });
+    store.settle();
+    await other;
+
+    const retried = store.c.emit(spec('i1', { status: 'done' }, 3));
+    await flushAsync();
+    store.settle();
+    await retried;
+    expect(store.inserts).toEqual(['i1', 'i2', 'i1']);
+    expect(store.c.project(A)?.value).toEqual({ status: 'done', note: 'kept' });
+  });
+});
+
 describe('overlapping flushes and one entity', () => {
   const B = asEntityId('B');
   const spec = (id: string, entityId: typeof A, status: string, ts: number) => ({
@@ -2984,11 +3121,11 @@ describe('a settle while a later emit is still being written', () => {
 
     const emitting = c.emit({ ...emitSpec(), id: asIntentId('i2'), change: { note: 'later' } });
     held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
-    await vi.waitFor(() => expect(statusOf(c, asIntentId('i1'))).toBe('confirmed'), {
-      timeout: scaledTimeout(1000),
-    });
+    await flushAsync();
+    expect(statusOf(c, asIntentId('i1'))).toBe('pending'); // answered, not stored yet
     parked.resolve();
     await Promise.all([flushing, emitting]);
+    expect(statusOf(c, asIntentId('i1'))).toBe('confirmed');
 
     expect(ops.slice(-2)).toEqual([
       'insert:i2:expects 1',
@@ -3208,7 +3345,7 @@ describe('overlapping flushes settling different entities', () => {
     ts,
   });
 
-  /** Two flushes in flight; a1's settle write is parked while b1 settles with `b1Result`. */
+  /** Two flushes in flight; a1's settle write is parked while b1 is answered with `b1Result`. */
   async function run(b1Result: ServerResult<Task>) {
     const ops: string[] = [];
     const a1Wire = deferred<void>();
@@ -3254,10 +3391,11 @@ describe('overlapping flushes settling different entities', () => {
     await vi.waitFor(() => expect(ops).toContain('update:a1:confirmed:2'), {
       timeout: scaledTimeout(1000),
     });
-    b1Wire.resolve(); // f2 settles b1 in memory while f1 is still writing a1
-    await vi.waitFor(() => expect(statusOf(c, asIntentId('b1'))).not.toBe('pending'), {
-      timeout: scaledTimeout(1000),
-    });
+    b1Wire.resolve(); // f2 has b1's answer while f1 is still writing a1's
+    await flushAsync();
+    // Neither answer is stored yet, so neither shows.
+    expect(statusOf(c, asIntentId('a1'))).toBe('pending');
+    expect(statusOf(c, asIntentId('b1'))).toBe('pending');
     a1Write.resolve(); // settle writes land in order: f1's, then f2's
     await Promise.all([f1, f2]);
     return ops;
