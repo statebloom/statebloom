@@ -36,6 +36,7 @@ import {
   confirmedCreateEntities,
   createWritePathCoordinator,
   removeSyncedRows,
+  seededRowEntities,
   type IntentSubmitPort,
   type WritePathCoordinator,
 } from './coordinator.js';
@@ -291,6 +292,15 @@ export interface SyncBackSinkOptions {
   overlayTable: string;
   /** The overlaid table's monotonic version column; match `EntityOverlayDescriptor.revisionColumn`. Default `'revision'`. */
   revisionColumn?: string;
+  /**
+   * The ids of this table's rows in the `base` the coordinator was created with, all of them; `[]`
+   * when none is. Needed when the coordinator also serves another overlaid table: a base row does
+   * not say which table it came from, so a `reset` of this one could not tell which seeded rows to
+   * drop. Without it such a `reset` is refused, and nothing of its batch is applied, while the
+   * coordinator holds a seeded row that no sink has declared or been delivered. Not needed when the
+   * coordinator serves this table alone, or was created without `base`.
+   */
+  seededIds?: ReadonlyArray<string>;
 }
 
 function syncableRow(
@@ -308,8 +318,11 @@ function syncableRow(
   return { revision, row: change.row };
 }
 
-/** The overlaid tables each coordinator serves through a sync-back sink, by coordinator. */
-const servedTables = new WeakMap<object, Set<string>>();
+/**
+ * The overlaid tables each coordinator serves through a sync-back sink, each with the entities whose
+ * base rows are known to be that table's: declared as seeded, or handed over by its sink.
+ */
+const servedTables = new WeakMap<object, Map<string, Set<EntityId>>>();
 
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
@@ -344,7 +357,9 @@ interface SnapshotTracking {
  * The confirmed creates of the entities a batch leaves deleted, or that a snapshot it completes
  * did not deliver, are collected in memory and from `intents` before `base` writes the batch, so a
  * crash after `base` has written it cannot leave such a create showing a row the server does not
- * have; the entities' other confirmed intents go with the rest of the batch, after `base`.
+ * have; the entities' other confirmed intents go with the rest of the batch, after `base`. When
+ * deleting them from `intents` fails, `applyChanges` rejects before `base` runs and they stay in
+ * memory too, so the batch delivered again collects them.
  *
  * `base` writes the table the SQL overlay reads; `createBaseTableSink` is a `base` that applies the
  * coordinator's revision, delete and reset rules to that table. `base` runs first, and the
@@ -374,16 +389,31 @@ export function createSyncBackSink<V extends object>(
   const createAuditLabel = options.createAuditLabel;
   let served = servedTables.get(coordinator);
   if (served === undefined) {
-    served = new Set();
+    served = new Map();
     servedTables.set(coordinator, served);
   }
-  served.add(overlayTable);
   const tables = served;
+  // The entities of this table's base rows, so a `reset` drops only those when the coordinator
+  // serves other tables too. Alone on its coordinator, a sink drops every row instead, which also
+  // covers rows the coordinator was seeded with.
+  const synced = tables.get(overlayTable) ?? new Set<EntityId>();
+  tables.set(overlayTable, synced);
+  for (const id of options.seededIds ?? []) synced.add(id as EntityId);
   let snapshot: SnapshotTracking | undefined;
-  // The entities this sink has handed the coordinator, so a `reset` drops only its own table's
-  // base rows when the coordinator serves other tables too. Alone on its coordinator, a sink
-  // drops every row instead, which also covers rows the coordinator was seeded with.
-  const synced = new Set<EntityId>();
+
+  // Refuses a `reset` that could not tell which of the coordinator's seeded rows are this table's.
+  function assertSeededRowsOwned(): void {
+    if (tables.size === 1 || options.seededIds !== undefined) return;
+    const owned = [...tables.values()];
+    if (seededRowEntities(coordinator).every((id) => owned.some((ids) => ids.has(id)))) return;
+    throw new Error(
+      `[sync-back] a reset of "${overlayTable}" cannot tell which rows of its coordinator's base are its own, since the coordinator also serves ${otherTables()}; set seededIds to the ids of the "${overlayTable}" rows the base was seeded with`
+    );
+  }
+
+  function otherTables(): string {
+    return [...tables.keys()].filter((name) => name !== overlayTable).join(', ');
+  }
 
   // Read when a `reset` arrives, by which time the application has built all its sinks.
   function startSnapshot(): SnapshotTracking {
@@ -398,7 +428,7 @@ export function createSyncBackSink<V extends object>(
   function omittedBy(completed: SnapshotTracking): ReadonlyArray<EntityId> {
     if (completed.eligible === undefined) {
       console.warn(
-        `[sync-back] a snapshot of "${overlayTable}" ended, but its coordinator also serves ${[...tables].filter((name) => name !== overlayTable).join(', ')}; set createAuditLabel so a snapshot collects the confirmed creates it omits`
+        `[sync-back] a snapshot of "${overlayTable}" ended, but its coordinator also serves ${otherTables()}; set createAuditLabel so a snapshot collects the confirmed creates it omits`
       );
       return [];
     }
@@ -421,6 +451,7 @@ export function createSyncBackSink<V extends object>(
       for (const change of changes) {
         switch (change.op) {
           case 'reset':
+            assertSeededRowsOwned();
             tracking = startSnapshot();
             deleted.clear();
             omitted.clear();
@@ -511,6 +542,8 @@ export interface SyncBackSinkEntry<V extends object> {
   overlayTable: string;
   /** Version column of this table; default `'revision'`. */
   revisionColumn?: string;
+  /** The ids of this table's seeded base rows; see `SyncBackSinkOptions.seededIds`. */
+  seededIds?: ReadonlyArray<string>;
 }
 
 /**
@@ -538,6 +571,7 @@ export function createSyncBackSinks<V extends object>(
         ...(entry.createAuditLabel !== undefined && { createAuditLabel: entry.createAuditLabel }),
         ...(entry.idColumn !== undefined && { idColumn: entry.idColumn }),
         ...(entry.revisionColumn !== undefined && { revisionColumn: entry.revisionColumn }),
+        ...(entry.seededIds !== undefined && { seededIds: entry.seededIds }),
       }),
     base
   );
@@ -564,7 +598,11 @@ export interface BootReport {
 }
 
 export interface BootCoordinatorOptions<V extends object> {
-  /** Seed authoritative base rows (keyed by raw entity id) the rehydrated overlay sits over. */
+  /**
+   * Seed authoritative base rows (keyed by raw entity id) the rehydrated overlay sits over. When the
+   * rows come from several tables, tell each table's sync-back sink which are its own
+   * (`SyncBackSinkOptions.seededIds`).
+   */
   base?: Readonly<Record<string, BaseRow<V>>>;
   engine: PgliteEngine;
   /**
