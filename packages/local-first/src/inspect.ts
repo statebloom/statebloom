@@ -63,8 +63,8 @@ export function buildInspectionSnapshot<V extends object>(
       status: it.status,
       ts: it.ts,
       ...(it.serverRevision === undefined ? {} : { serverRevision: it.serverRevision }),
-      // Field names/structure only: numbers are user values too. Params keep numeric windows.
-      change: redact(it.change, { numbers: 'tag' }),
+      // Field names/structure only: numbers and booleans are user values too. Params keep them.
+      change: redact(it.change, { booleans: 'tag', numbers: 'tag' }),
     })),
     conflicts: log.conflicts.map((c) => ({
       intentId: c.intentId,
