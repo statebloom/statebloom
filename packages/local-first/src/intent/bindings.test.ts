@@ -894,6 +894,439 @@ describe('a stale edit beside an own acked write', () => {
   );
 });
 
+// The store fails or the worker dies while the server's answer to a write is being stored. Every case
+// runs on a real PGlite log and ends with a fresh boot over the same rows.
+describe('an answer that is not stored', () => {
+  const CREATE = asIntentId('11111111-3333-4111-8111-111111111111');
+  const EDIT_1 = asIntentId('22222222-3333-4111-8111-111111111111');
+  const EDIT_2 = asIntentId('33333333-3333-4111-8111-111111111111');
+  const ELSEWHERE = asIntentId('44444444-3333-4111-8111-111111111111');
+  const LATE = asIntentId('55555555-3333-4111-8111-111111111111');
+  type Verdict = ServerResult<Task>;
+  const write = (
+    id: IntentId,
+    entityId: string,
+    change: Partial<Task>,
+    expectedRevision: number,
+    ts: number
+  ) => ({
+    id,
+    entityId: asEntityId(entityId),
+    change,
+    expectedRevision,
+    auditLabel: expectedRevision === 0 ? 'task.create' : 'task.title.update',
+    ts,
+  });
+  const boot = (
+    engine: PgliteEngine,
+    submit: IntentSubmitPort<Task>['submit'],
+    base?: Record<string, { revision: number; value: Task }>
+  ) =>
+    bootCoordinator<Task>({
+      userId: 'user-1',
+      engine,
+      submit: { submit },
+      workspaceId: WS,
+      ...(base === undefined ? {} : { base }),
+    });
+  const never = () => new Promise<never>(() => {});
+  async function rows(engine: PgliteEngine) {
+    const res = await engine.query<{ expected_revision: number; id: string; status: string }>(
+      'SELECT id, status, expected_revision FROM intents ORDER BY ts'
+    );
+    return res.rows.map((row) => [row.id, row.status, row.expected_revision]);
+  }
+  /**
+   * `engine` whose statements fail from the first one `when` matches, until `heal()`. With `after`,
+   * that first statement still runs: the worker died right behind it.
+   */
+  function failing(engine: PgliteEngine, when: (sql: string, params: unknown[]) => boolean) {
+    const state = { after: false, armed: false, failed: 0 };
+    const wrapped: PgliteEngine = {
+      ...engine,
+      async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
+        if (state.failed > 0 || (state.armed && when(sql, [...params]))) {
+          state.failed += 1;
+          if (state.after && state.failed === 1) await engine.query(sql, params);
+          throw new Error('disk full');
+        }
+        return engine.query<Row>(sql, params);
+      },
+    };
+    const heal = () => Object.assign(state, { armed: false, failed: 0 });
+    return { engine: wrapped, heal, state };
+  }
+  const settles = (id: IntentId) => (sql: string, params: unknown[]) =>
+    sql.includes('server_revision = $3') && params[0] === id && params[1] !== 'pending';
+
+  it.each([
+    { name: 'refusal', verdict: { type: 'reject' } as Verdict },
+    {
+      name: 'conflict',
+      verdict: {
+        type: 'conflict',
+        currentRevision: 4,
+        currentValue: { status: 'open', title: 'theirs' },
+      } as Verdict,
+    },
+  ])(
+    'a worker that dies right after storing the $name of a create never sends the edits held behind it',
+    async ({ verdict }) => {
+      const engine = await intentsEngine();
+      const dying = failing(engine, settles(CREATE));
+      dying.state.after = true;
+      const session1 = await boot(dying.engine, async (intent) =>
+        intent.id === CREATE ? verdict : never()
+      );
+      await session1.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
+      await session1.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 2));
+      await session1.emit(write(EDIT_2, TASK, { status: 'done' }, 1, 3));
+      await session1.emit(write(ELSEWHERE, OTHER, { title: 'other' }, 0, 4));
+      dying.state.armed = true;
+      await expect(session1.flush()).rejects.toThrow('disk full');
+
+      expect(await rows(engine)).toEqual([
+        [CREATE, 'rejected', 0],
+        [EDIT_1, 'rejected', 1],
+        [EDIT_2, 'rejected', 1],
+        [ELSEWHERE, 'queued', 0],
+      ]);
+      const sent: string[] = [];
+      const session2 = await boot(engine, async (intent) => {
+        sent.push(intent.id);
+        return { type: 'ack', serverRevision: 1, rebaseSiblings: true };
+      });
+      await session2.flush();
+      await vi.waitFor(() => expect(sent).toEqual([ELSEWHERE]));
+      const listed = session2.listRejects().map((it) => it.intentId);
+      const conflicts = session2.listConflicts().map((it) => it.intentId);
+      expect([...conflicts, ...listed]).toEqual([CREATE, EDIT_1, EDIT_2]);
+      expect(conflicts).toEqual(verdict.type === 'conflict' ? [CREATE] : []);
+      await engine.close();
+    }
+  );
+
+  it.each([
+    {
+      name: 'ack',
+      verdict: { type: 'ack', serverRevision: 2, rebaseSiblings: true } as Verdict,
+      settled: [
+        [EDIT_1, 'confirmed', 1],
+        [EDIT_2, 'queued', 2],
+      ],
+    },
+    {
+      name: 'refusal',
+      verdict: { type: 'reject' } as Verdict,
+      settled: [
+        [EDIT_1, 'rejected', 1],
+        [EDIT_2, 'queued', 1],
+      ],
+    },
+    {
+      name: 'conflict',
+      verdict: {
+        type: 'conflict',
+        currentRevision: 4,
+        currentValue: { status: 'open', title: 'theirs' },
+      } as Verdict,
+      settled: [
+        [EDIT_1, 'rejected', 1],
+        [EDIT_2, 'queued', 1],
+      ],
+    },
+  ])(
+    'a failed store of an $name announces nothing, and the next flush settles the write without a reboot',
+    async ({ verdict, settled }) => {
+      const engine = await intentsEngine();
+      const base = { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } };
+      const disk = failing(engine, settles(EDIT_1));
+      const sent: string[] = [];
+      let answerSecond = false;
+      const coordinator = await boot(
+        disk.engine,
+        async (intent) => {
+          sent.push(intent.id);
+          if (intent.id === EDIT_1) return verdict;
+          if (!answerSecond) throw new Error('offline');
+          return { type: 'reject' };
+        },
+        base
+      );
+      await coordinator.emit(write(EDIT_1, TASK, { title: 'mine' }, 1, 1));
+      const flushed = coordinator.flush();
+      disk.state.armed = true;
+      const second = coordinator.emit(write(EDIT_2, TASK, { status: 'done' }, 1, 2));
+      const outcomes = await Promise.allSettled([flushed, second]);
+      expect(outcomes[0].status).toBe('rejected');
+
+      // Memory still agrees with the disk: the write is unanswered and shows, and nothing is listed.
+      expect(coordinator.syncState().rejects).toEqual([]);
+      expect(coordinator.listConflicts()).toEqual([]);
+      expect(coordinator.project(asEntityId(TASK))?.value.title).toBe('mine');
+      expect((await rows(engine))[0]).toEqual([EDIT_1, 'pending', 1]);
+
+      disk.heal();
+      if (outcomes[1].status === 'rejected') {
+        await coordinator.emit(write(EDIT_2, TASK, { status: 'done' }, 1, 2));
+      }
+      await coordinator.flush();
+      expect(sent.slice(0, 2)).toEqual([EDIT_1, EDIT_1]); // replayed by its id, ahead of the later write
+      const stored = await rows(engine);
+      // EDIT_2 went out and was not answered, so its row is `pending`.
+      expect(stored).toEqual(
+        settled.map(([id, status, revision]) => [
+          id,
+          status === 'queued' ? 'pending' : status,
+          revision,
+        ])
+      );
+      expect(coordinator.listConflicts()).toHaveLength(verdict.type === 'conflict' ? 1 : 0);
+      expect(coordinator.listRejects()).toHaveLength(verdict.type === 'reject' ? 1 : 0);
+
+      answerSecond = true;
+      const session2 = await boot(engine, never, base);
+      expect(session2.listConflicts()).toEqual(coordinator.listConflicts());
+      expect(session2.listRejects()).toEqual(coordinator.listRejects());
+      await engine.close();
+    }
+  );
+
+  it('an edit made while the refusal of its create is being stored is refused with it, stored and in memory', async () => {
+    const engine = await intentsEngine();
+    const parked = Promise.withResolvers<void>();
+    const reached = Promise.withResolvers<void>();
+    const slow: PgliteEngine = {
+      ...engine,
+      async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
+        if (settles(CREATE)(sql, [...params])) {
+          reached.resolve();
+          await parked.promise;
+        }
+        return engine.query<Row>(sql, params);
+      },
+    };
+    const sent: string[] = [];
+    const coordinator = await boot(slow, async (intent) => {
+      sent.push(intent.id);
+      return { type: 'reject' };
+    });
+    await coordinator.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
+    await coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 2));
+    const flushed = coordinator.flush();
+    await reached.promise;
+    const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 3)); // replaces EDIT_1
+    parked.resolve();
+    await Promise.all([flushed, late]);
+    await coordinator.flush();
+
+    expect(sent).toEqual([CREATE]);
+    expect((await rows(engine)).filter(([, status]) => status !== 'superseded')).toEqual([
+      [CREATE, 'rejected', 0],
+      [LATE, 'rejected', 1],
+    ]);
+    expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([CREATE, LATE]);
+    const session2 = await boot(engine, async (intent) => {
+      sent.push(intent.id);
+      return { type: 'reject' };
+    });
+    await session2.flush();
+    expect(sent).toEqual([CREATE]);
+    await engine.close();
+  });
+
+  it('a write put back by a failed replacement stays refused when its create was refused meanwhile', async () => {
+    const engine = await intentsEngine();
+    const answer = Promise.withResolvers<Verdict>();
+    const received = Promise.withResolvers<void>();
+    const sent: string[] = [];
+    const coordinator = await boot(engine, async (intent) => {
+      sent.push(intent.id);
+      received.resolve();
+      return answer.promise;
+    });
+    await coordinator.emit(write(CREATE, TASK, { title: 'new' }, 0, 1));
+    const flushed = coordinator.flush();
+    await received.promise;
+    await coordinator.emit(write(EDIT_1, TASK, { title: 'renamed' }, 1, 2));
+    await engine.exec(`ALTER TABLE intents ADD CONSTRAINT refuse_late CHECK (id <> '${LATE}');`);
+    answer.resolve({ type: 'reject' });
+    await Promise.resolve(); // the settle is on its way when the replacement is made
+    const late = coordinator.emit(write(LATE, TASK, { title: 'renamed again' }, 1, 3));
+    await expect(late).rejects.toThrow('refuse_late');
+    await flushed;
+    await coordinator.flush();
+
+    expect(sent).toEqual([CREATE]);
+    expect(await rows(engine)).toEqual([
+      [CREATE, 'rejected', 0],
+      [EDIT_1, 'rejected', 1],
+    ]);
+    expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([CREATE, EDIT_1]);
+    await engine.close();
+  });
+});
+
+describe('a dismissal the store does not take', () => {
+  const FIRST = asIntentId('11111111-4444-4111-8111-111111111111');
+  const HELD = asIntentId('22222222-4444-4111-8111-111111111111');
+  const edit = (id: IntentId, title: string, ts: number) => ({
+    id,
+    entityId: asEntityId(TASK),
+    change: { title },
+    expectedRevision: 1,
+    auditLabel: 'task.title.update',
+    ts,
+  });
+  const BASE = { [TASK]: { value: { status: 'open', title: 'server' }, revision: 1 } };
+  const ids = async (engine: PgliteEngine) =>
+    (await engine.query<{ id: string }>('SELECT id FROM intents ORDER BY ts')).rows.map(
+      (row) => row.id
+    );
+  /** `engine` whose first delete of a row by id waits for `gate`, and fails if that rejects. */
+  function gatedDelete(engine: PgliteEngine, gate: Promise<void>) {
+    let first = true;
+    const reached = Promise.withResolvers<void>();
+    const deletes = { count: 0 };
+    const wrapped: PgliteEngine = {
+      ...engine,
+      async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
+        if (sql.startsWith('DELETE FROM intents WHERE id')) {
+          deletes.count += 1;
+          if (first) {
+            first = false;
+            reached.resolve();
+            await gate;
+          }
+        }
+        return engine.query<Row>(sql, params);
+      },
+    };
+    return { deletes, engine: wrapped, reached: reached.promise };
+  }
+
+  it('keeps an unanswered write listed when its discard fails, and a second discard removes it for good', async () => {
+    const engine = await intentsEngine();
+    const gate = Promise.withResolvers<void>();
+    const gated = gatedDelete(engine, gate.promise);
+    const sent: string[] = [];
+    const submit: IntentSubmitPort<Task>['submit'] = async (intent) => {
+      sent.push(intent.id);
+      return { type: 'retry', retryAfterMs: 0 };
+    };
+    const coordinator = await bootCoordinator<Task>({
+      userId: 'user-1',
+      engine: gated.engine,
+      base: BASE,
+      retryAttemptCap: 1,
+      scheduleRetry: () => {},
+      submit: { submit },
+      workspaceId: WS,
+    });
+    await coordinator.emit(edit(FIRST, 'mine', 1));
+    await coordinator.flush();
+    await coordinator.emit(edit(HELD, 'later', 2));
+    expect(coordinator.listRejects().map((it) => it.reason)).toEqual(['unanswered']);
+    const told: number[] = [];
+    coordinator.subscribeSyncState((state) => told.push(state.rejects.length));
+
+    const discarded = coordinator.discardUnanswered(FIRST);
+    const again = coordinator.discardUnanswered(FIRST);
+    await gated.reached;
+    // While the delete is under way nothing sends the write, or the one held behind it.
+    coordinator.retryUnanswered(FIRST);
+    await Promise.all([
+      coordinator.gc(),
+      coordinator.applySync(asEntityId(OTHER), { status: 'x', title: 'y' }, 1),
+    ]);
+    gate.reject(new Error('disk full'));
+    await expect(discarded).rejects.toThrow('disk full');
+    await expect(again).rejects.toThrow('disk full');
+    await coordinator.flush();
+    expect(sent).toEqual([FIRST]);
+    expect(coordinator.listRejects().map((it) => it.intentId)).toEqual([FIRST]);
+    expect(told).not.toContain(0);
+    expect(await ids(engine)).toEqual([FIRST, HELD]);
+
+    await coordinator.discardUnanswered(FIRST);
+    expect(coordinator.listRejects()).toEqual([]);
+    expect(await ids(engine)).toEqual([HELD]);
+    const deletes = gated.deletes.count;
+    await coordinator.discardUnanswered(FIRST); // gone: nothing to do
+    expect(gated.deletes.count).toBe(deletes);
+
+    const session2Sent: string[] = [];
+    const session2 = await bootCoordinator<Task>({
+      userId: 'user-1',
+      engine,
+      base: BASE,
+      submit: {
+        submit: async (intent) => {
+          session2Sent.push(intent.id);
+          return { type: 'ack', serverRevision: 2, rebaseSiblings: true };
+        },
+      },
+      workspaceId: WS,
+    });
+    await session2.flush();
+    await vi.waitFor(() => expect(session2Sent).toEqual([HELD]));
+    await engine.close();
+  });
+
+  it.each(['reject', 'conflict'] as const)(
+    'keeps a %s listed when dismissing it fails, and dismisses it for good the second time',
+    async (kind) => {
+      const engine = await intentsEngine();
+      const gate = Promise.withResolvers<void>();
+      const gated = gatedDelete(engine, gate.promise);
+      const coordinator = await bootCoordinator<Task>({
+        userId: 'user-1',
+        engine: gated.engine,
+        base: BASE,
+        submit: {
+          submit: async () =>
+            kind === 'reject'
+              ? { type: 'reject' }
+              : {
+                  type: 'conflict',
+                  currentRevision: 4,
+                  currentValue: { status: 'open', title: 'theirs' },
+                },
+        },
+        workspaceId: WS,
+      });
+      await coordinator.emit(edit(FIRST, 'mine', 1));
+      await coordinator.flush();
+      const listed = () =>
+        [...coordinator.listRejects(), ...coordinator.listConflicts()].map((it) => it.intentId);
+      const dismiss = () =>
+        kind === 'reject'
+          ? coordinator.acknowledgeReject(FIRST)
+          : coordinator.resolveConflict(FIRST);
+
+      const dismissed = dismiss();
+      await gated.reached;
+      expect(listed()).toEqual([FIRST]);
+      gate.reject(new Error('disk full'));
+      await expect(dismissed).rejects.toThrow('disk full');
+      expect(listed()).toEqual([FIRST]);
+      expect(await ids(engine)).toEqual([FIRST]);
+
+      await dismiss();
+      expect(listed()).toEqual([]);
+      expect(await ids(engine)).toEqual([]);
+      const session2 = await bootCoordinator<Task>({
+        userId: 'user-1',
+        engine,
+        submit: { submit: () => new Promise(() => {}) },
+        workspaceId: WS,
+      });
+      expect(session2.snapshot().intents).toEqual([]);
+      await engine.close();
+    }
+  );
+});
+
 describe('bootCoordinator after a crash mid-submit', () => {
   it('replays a write the worker died holding in flight, and keeps its optimistic overlay', async () => {
     const engine = await intentsEngine();

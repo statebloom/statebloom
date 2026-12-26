@@ -25,6 +25,7 @@ import {
   collectGarbage,
   createIntent,
   createLog,
+  insertDependents,
   project,
   rebasedIds,
   requeue,
@@ -103,6 +104,8 @@ export interface WritePathCoordinator<V extends object> {
    * Durably acknowledge a surfaced plain reject (`reason` `'refused'`) and GC its rejected intent.
    * Idempotent. A no-op for an `'unanswered'` write, which only `discardUnanswered` removes, so an
    * application that acknowledges every notice once shown never drops a write the server has not seen.
+   * The notice stays listed until its row is deleted: if that fails this rejects, and can be called
+   * again. `resolveConflict` and `discardUnanswered` work the same way.
    */
   acknowledgeReject(intentId: IntentId): Promise<void>;
   /**
@@ -131,7 +134,9 @@ export interface WritePathCoordinator<V extends object> {
   /**
    * The user's choice to drop a write surfaced as `'unanswered'`: its intent leaves the log and the
    * durable `intents` table, so its optimistic overlay reverts to base, as for an acknowledged
-   * reject, and the writes to its entity held behind it go to the next flush. A no-op for any other
+   * reject, and the writes to its entity held behind it go to the next flush. Until the row is
+   * deleted the write stays listed and unsent, and `retryUnanswered` leaves it alone. If the delete
+   * fails this rejects with the write still listed, and can be called again. A no-op for any other
    * id. Nothing else discards an unanswered write.
    */
   discardUnanswered(intentId: IntentId): Promise<void>;
@@ -143,7 +148,8 @@ export interface WritePathCoordinator<V extends object> {
    * next boot. If persisting fails, the returned promise rejects and the append is undone:
    * the intent leaves the log (never sent) and the writes it superseded are queued again. `flush`
    * does not send an intent until its emit has persisted it. An intent whose id is already in the
-   * log is ignored.
+   * log is ignored; while the first emit of that id is still persisting, a second one settles as the
+   * first does, so a resolved `emit` always means the write is stored.
    *
    * The log and `intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
@@ -207,6 +213,11 @@ export interface WritePathCoordinator<V extends object> {
    * the flush goes on with the other entities' writes; that entity's later writes stay held. After a
    * `retry` verdict the intent waits out the verdict's delay, then the coordinator flushes it again;
    * a flush that runs before then does not send it. At the retry cap it is surfaced on `listRejects`.
+   *
+   * An answer is stored before it takes effect: the intent stays `pending`, and shows as such, until
+   * its row and those of the writes the answer rebases or refuses are written, in one atomic write.
+   * If that fails the flush rejects with nothing announced and the intent queued again, so the next
+   * flush sends it again by its id and the server repeats its answer.
    *
    * A flush that runs to its end then collects garbage as {@link gc} does.
    */
@@ -473,12 +484,18 @@ export function createWritePathCoordinator<V extends object>(
     );
     return run;
   }
-  // Intents whose emit has not finished persisting them. `flush` leaves them queued: if the
-  // insert fails, `emit` rolls the intent back and rejects, so it must not be on the wire by then.
-  const unpersisted = new Set<IntentId>();
+  // Intents whose emit has not finished persisting them, each with that emit's outcome, which a
+  // second emit of the id shares. `flush` leaves them queued: if the insert fails, `emit` rolls the
+  // intent back and rejects, so it must not be on the wire by then.
+  const unpersisted = new Map<IntentId, Promise<void>>();
   // Each intent an emit that is still persisting has superseded, with the id of that emit's intent.
   // A failed emit queues these writes again (`rollbackEmit`), so `gc` keeps them until it is stored.
   const supersededByUnpersisted = new Map<IntentId, IntentId>();
+  // Writes superseded in memory by an emit still persisting whose rows a refused create has turned
+  // `rejected`: if that emit fails, they come back as refused rather than queued.
+  const refusedWhileSuperseded = new Set<IntentId>();
+  // The dismissals whose durable delete is under way, by intent id.
+  const dismissals = new Map<IntentId, Promise<void>>();
   // Queued writes a flush skipped because an earlier write to their entity was still unsettled.
   // Whichever flush settles that write sends them, so a write held by an overlapping
   // flush is not stranded until some later `flush()` call.
@@ -615,6 +632,64 @@ export function createWritePathCoordinator<V extends object>(
     };
     transitioned();
     await persistence.remove(ids);
+  }
+
+  // Stores the server's answer to the in-flight intent `id`, then applies it to the log, so memory
+  // never holds an answer the store does not. On the persist chain: every insert ahead of it has
+  // landed, so its write reaches those rows, and an insert behind it stores the intent as the answer
+  // left it (see `emit`). The log may change during the write (an emit, a sync, an eviction), so the
+  // answer is applied to the log as it is then. Rejects with the log as it was.
+  async function settle(id: IntentId, result: ServerResult<V>): Promise<void> {
+    await onPersistChain(async () => {
+      const before = log;
+      const answered = applyServerResult(before, id, result);
+      const settled = answered.intents.find((it) => it.id === id);
+      if (answered === before || settled === undefined) return; // evicted while it was answered
+      // A write that only an emit still persisting has superseded is `queued` in its row, and is
+      // queued again if that emit fails, so a refused create takes it down too.
+      const dependents = insertDependents(before, id);
+      const refused = (result.type === 'ack' ? [] : (dependents ?? []))
+        .filter((it) => it.status === 'queued' || supersededByUnpersisted.has(it.id))
+        .map((it) => it.id);
+      // The snapshot goes with the rejected row so the surfaced conflict, not just the rejected
+      // intent, survives a reload.
+      const conflict =
+        result.type === 'conflict'
+          ? { revision: result.currentRevision, value: result.currentValue }
+          : undefined;
+      await persistence.update(
+        id,
+        settled.status,
+        settled.serverRevision,
+        conflict,
+        rebasedIds(before, answered),
+        refused
+      );
+      log = applyServerResult(log, id, result, dependents !== undefined);
+      for (const refusedId of refused) {
+        if (supersededByUnpersisted.has(refusedId)) refusedWhileSuperseded.add(refusedId);
+      }
+      retryAttempts.delete(id);
+      retrying.delete(id);
+      transitioned();
+    });
+  }
+
+  // Deletes the row of a listed write, then runs `forget` to drop it from memory. A second call for
+  // the id joins the first. If the delete fails nothing was dropped, so the call can be made again.
+  function dismiss(id: IntentId, forget: () => void): Promise<void> {
+    const underWay = dismissals.get(id);
+    if (underWay !== undefined) return underWay;
+    const dismissed = onPersistChain(async () => {
+      try {
+        await persistence.remove([id]);
+        forget();
+      } finally {
+        dismissals.delete(id);
+      }
+    });
+    dismissals.set(id, dismissed);
+    return dismissed;
   }
 
   // True iff `id`, claimed by a flush, has left the log while that flush awaited: only an eviction
@@ -791,46 +866,18 @@ export function createWritePathCoordinator<V extends object>(
         continue;
       }
 
-      retryAttempts.delete(it.id);
-      retrying.delete(it.id);
-      const before = log;
-      log = applyServerResult(log, it.id, result);
-      transitioned();
-      // The persistence awaits below yield to overlapping flushes, which settle other intents in
-      // the live `log`; the stranded-status loop must only see this settle's transitions.
-      const applied = log;
-      const settled = log.intents.find((next) => next.id === it.id);
-      // On the emit chain: a write to this entity whose emit is still inserting it may have been
-      // rebased or rejected by this settle, and its insert carries the old values, so the settle
-      // lands after it rather than updating a row that does not exist yet.
-      await onPersistChain(async () => {
-        if (settled !== undefined) {
-          // Persist the authoritative snapshot on the terminal conflict transition so the surfaced
-          // conflict, not just the rejected intent, survives reload/crash. `applyServerResult` maps
-          // a conflict to `rejected` + a new `log.conflicts` entry; here the conflict is known
-          // directly from `result`, so `{ revision, value }` is durably co-located on the rejected
-          // row. An ack writes the queued writes it rebased in the same statement.
-          const conflict =
-            result.type === 'conflict'
-              ? { revision: result.currentRevision, value: result.currentValue }
-              : undefined;
-          await persistence.update(
-            settled.id,
-            settled.status,
-            settled.serverRevision,
-            conflict,
-            rebasedIds(before, applied)
-          );
-        }
-        // A refused insert also rejects the writes held behind it; persist those too, so the
-        // durable log matches the in-memory transition.
-        const statusBefore = new Map(before.intents.map((prior) => [prior.id, prior.status]));
-        for (const next of applied.intents) {
-          if (next.id !== it.id && statusBefore.get(next.id) !== next.status) {
-            await persistence.update(next.id, next.status);
-          }
-        }
-      });
+      try {
+        await settle(it.id, result);
+      } catch (error) {
+        // The row still says `pending`: queue the intent again as after a lost response, so the next
+        // flush replays it by its id, ahead of the later writes to its entity. Rethrown, so the
+        // caller sees the persistence failure.
+        log = requeue(log, it.id);
+        requeued(it.id);
+        transitioned();
+        throw error;
+      }
+      if (evictionGeneration !== generation) return;
       // Writes held behind this one, by this flush or an overlapping one: send them now, in
       // log order, rather than leaving them for a flush nobody may call.
       for (const next of log.intents) {
@@ -887,24 +934,24 @@ export function createWritePathCoordinator<V extends object>(
     },
 
     async resolveConflict(intentId) {
-      const before = log;
-      log = clearConflict(log, intentId);
-      // Only persist when something actually changed (the pure fn returns the same log for an
-      // unknown/already-resolved id), so a redundant resolve issues no DELETE.
-      if (log !== before) await persistence.remove([intentId]);
+      // An unknown or already resolved id issues no DELETE.
+      if (!log.conflicts.some((it) => it.intentId === intentId)) return;
+      await dismiss(intentId, () => {
+        log = clearConflict(log, intentId);
+      });
     },
 
     async acknowledgeReject(intentId) {
-      const before = log;
-      log = acknowledgeReject(log, intentId);
-      // Same shape as resolveConflict: only when the pure ack actually removed a reject is the
-      // durable rejected row deleted, so it does not rehydrate on boot and a redundant ack issues no DELETE.
-      if (log === before) return;
-      syncStateChanged();
-      await persistence.remove([intentId]);
+      if (!log.rejects.some((it) => it.intentId === intentId)) return;
+      await dismiss(intentId, () => {
+        log = acknowledgeReject(log, intentId);
+        syncStateChanged();
+      });
     },
 
     retryUnanswered(intentId) {
+      // Being discarded: sending it now could apply a write the user has just dropped.
+      if (dismissals.has(intentId)) return;
       if (!forgetUnanswered(intentId)) return;
       retryAttempts.delete(intentId);
       syncStateChanged();
@@ -928,17 +975,20 @@ export function createWritePathCoordinator<V extends object>(
     },
 
     async discardUnanswered(intentId) {
-      if (!forgetUnanswered(intentId)) return;
-      retryAttempts.delete(intentId);
-      intentTraces.delete(intentId);
-      log = {
-        base: log.base,
-        intents: log.intents.filter((it) => it.id !== intentId),
-        conflicts: log.conflicts,
-        rejects: log.rejects,
-      };
-      transitioned();
-      await persistence.remove([intentId]);
+      if (!unanswered.has(intentId)) return;
+      // It stays in `unanswered` until its row is gone, which keeps every flush from sending it.
+      await dismiss(intentId, () => {
+        forgetUnanswered(intentId);
+        retryAttempts.delete(intentId);
+        intentTraces.delete(intentId);
+        log = {
+          base: log.base,
+          intents: log.intents.filter((it) => it.id !== intentId),
+          conflicts: log.conflicts,
+          rejects: log.rejects,
+        };
+        transitioned();
+      });
     },
 
     async emit(spec) {
@@ -947,6 +997,9 @@ export function createWritePathCoordinator<V extends object>(
           `intent for ${spec.entityId} has a non-semantic auditLabel: "${spec.auditLabel}"`
         );
       }
+      // The same id again before the first emit of it is stored: not stored yet, so not a no-op.
+      const persisting = unpersisted.get(spec.id);
+      if (persisting !== undefined) return persisting;
       // An id already in the log is that intent again (a multi-tab follower replaying an emit
       // whose ack the replaced leader never sent), not a new write: appending it would duplicate the
       // durable row, and a failed insert would roll back the original.
@@ -958,7 +1011,6 @@ export function createWritePathCoordinator<V extends object>(
       // predicate `createIntent` applies below, so the two cannot drift.
       const superseded = supersededBy(log, spec.entityId, spec.expectedRevision, change);
       log = createIntent(log, { ...spec, change });
-      transitioned();
       // Captured here, in the same synchronous turn as `createIntent`: an `emit` that appends while
       // this one's persistence is parked must not change which intent this call inserts.
       const created = log.intents.at(-1);
@@ -975,18 +1027,26 @@ export function createWritePathCoordinator<V extends object>(
         intentTraces.delete(id);
         supersededByUnpersisted.set(id, created.id);
       }
-      unpersisted.add(created.id);
       // The span opens when the write's turn on the persist chain comes, so its `queuedMs` is the
       // wait behind the emits ahead of it.
       const persisted = onPersistChain(() =>
         inSpan('persist', 'intent', queued, async () => {
           try {
-            await persistence.insert(created, superseded);
+            // As the log holds it now: an answer stored while this waited may have rebased or
+            // refused it. A write superseded meanwhile is stored `queued`: the emit that replaced it
+            // is behind this one, and gives it up when it is stored itself. One evicted by a
+            // teardown is stored as it was emitted.
+            const current = log.intents.find((it) => it.id === created.id) ?? created;
+            await persistence.insert(
+              current.status === 'superseded' ? { ...current, status: 'queued' } : current,
+              superseded
+            );
           } catch (error) {
             // The caller is told this save failed, so it must not still be sent: drop the
             // intent and put back the writes it superseded. In memory only: the failed insert
-            // changed no row, so theirs still say `queued`.
-            log = rollbackEmit(log, created.id, new Set(superseded));
+            // changed no row, so theirs still say `queued`, or `rejected` when the create they
+            // waited for was refused meanwhile.
+            log = rollbackEmit(log, created.id, new Set(superseded), refusedWhileSuperseded);
             transitioned();
             intentTraces.delete(created.id);
             throw error;
@@ -995,11 +1055,15 @@ export function createWritePathCoordinator<V extends object>(
             for (const id of superseded) {
               if (supersededByUnpersisted.get(id) === created.id) {
                 supersededByUnpersisted.delete(id);
+                refusedWhileSuperseded.delete(id);
               }
             }
           }
         })
       );
+      // Before anything can observe the new intent, so an emit made from there joins this one.
+      unpersisted.set(created.id, persisted);
+      transitioned();
       await persisted;
     },
 
@@ -1129,19 +1193,31 @@ function sameSyncState<V>(a: SyncState<V>, b: SyncState<V>): boolean {
 /**
  * Undo an emit whose durable half failed: drop the intent it appended and return the
  * writes it superseded to `queued`. Only an intent still `superseded` is restored; one that was
- * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists).
+ * evicted while the emit was persisting stays gone (`gc` keeps them while the emit persists). One in
+ * `refused` waited for a create the server has refused since: it is restored as refused, with its
+ * notice. The dropped intent's own notice goes with it.
  */
 function rollbackEmit<V extends object>(
   log: IntentLog<V>,
   createdId: IntentId,
-  supersededIds: ReadonlySet<IntentId>
+  supersededIds: ReadonlySet<IntentId>,
+  refused: ReadonlySet<IntentId>
 ): IntentLog<V> {
+  const rejects = log.rejects.filter((it) => it.intentId !== createdId);
   const intents = log.intents
     .filter((it) => it.id !== createdId)
-    .map((it) =>
-      supersededIds.has(it.id) && it.status === 'superseded'
-        ? Object.freeze({ ...it, status: 'queued' as const })
-        : it
-    );
-  return { base: log.base, intents, conflicts: log.conflicts, rejects: log.rejects };
+    .map((it) => {
+      if (!supersededIds.has(it.id) || it.status !== 'superseded') return it;
+      if (!refused.has(it.id)) return Object.freeze({ ...it, status: 'queued' as const });
+      rejects.push(
+        Object.freeze({
+          intentId: it.id,
+          entityId: it.entityId,
+          change: it.change,
+          auditLabel: it.auditLabel,
+        })
+      );
+      return Object.freeze({ ...it, status: 'rejected' as const });
+    });
+  return { base: log.base, intents, conflicts: log.conflicts, rejects };
 }

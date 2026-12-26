@@ -452,6 +452,14 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   the conflict until `resolveConflict(intentId)` clears it, and an overwrite is a new intent emitted
   at the server's revision (`intent/coordinator.test.ts`, "exposes surfaced conflicts and resolves
   them").
+- An answer takes effect once it is stored. Until then the write counts as pending and keeps
+  showing. The answer and what it does to other writes (the revision it rebases them onto, or the
+  refusal of the edits that waited for a refused create) are one atomic write. When that write
+  fails, `flush` rejects, nothing is announced, and the next flush sends the write again by its
+  `intent_id` (`intent/bindings.test.ts`, suite "an answer that is not stored"). Dismissing a
+  conflict or a refusal, and discarding an unanswered write, delete the row first in the same way:
+  if the delete fails the call rejects, the write stays listed, and the call can be made again
+  (`intent/bindings.test.ts`, suite "a dismissal the store does not take").
 - A refusal that is not a conflict (a 4xx or 5xx other than the retryable statuses) reverts the
   overlay and is recorded as a reject until `acknowledgeReject` (`intent/coordinator.test.ts`,
   "surfaces a plain reject"). A retryable status (408, 429, 502, 503, 504) keeps the overlay and
