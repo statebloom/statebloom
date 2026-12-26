@@ -245,7 +245,9 @@ describe.each(engines)('sb-date-picker form state inside onChange in %s', (_name
     await browser?.close().catch(() => undefined);
   }, scaled(30_000));
 
-  it.each(routes)('$mode: $name', async (route) => {
+  // The deadline is generous because the routes share a page: a test that ran out of time on a slow
+  // machine would leave its last click pending, to land in the next one.
+  it.each(routes)('$mode: $name', { timeout: scaled(30_000) }, async (route) => {
     await page.evaluate(`window.mount(${JSON.stringify(route.mode)})`);
     // A refused entry first, so the commit also has a validity verdict to retract. It is not a
     // commit: nothing is reported.
