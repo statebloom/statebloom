@@ -3,6 +3,7 @@
 // `:state(loading)` in-flight-submit test (same mount/flush/manual-resolve idiom) and drive
 // `DeclarativeFormElement` directly, since the config alone is enough to exercise the button label.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import {
   defineDeclarativeForm,
   DeclarativeFormElement,
@@ -1388,5 +1389,131 @@ describe('DeclarativeFormElement — field names', () => {
     expect(ids).toHaveLength(4);
     expect(new Set(ids).size).toBe(4);
     for (const id of ids) expect(id).not.toMatch(/\s/);
+  });
+});
+
+// Option nodes are reused by position when the list changes, and an option the user has picked no
+// longer follows its `selected` attribute, so these go through real selections before each push.
+describe('DeclarativeFormElement — a select follows the draft when its options change', () => {
+  interface Option {
+    label: string;
+    value: string;
+  }
+  const a: Option = { label: 'Alpha', value: 'a' };
+  const b: Option = { label: 'Bravo', value: 'b' };
+  const c: Option = { label: 'Charlie', value: 'c' };
+
+  const selectOf = (element: HTMLElement): HTMLSelectElement => element.querySelector('select')!;
+
+  /** A form with one select, and `push`, which configures it again as a catalog refresh does. */
+  function mountSelect(options: readonly Option[], onCommit = vi.fn<() => Promise<void> | void>()) {
+    const onCancel = vi.fn();
+    const configure = (
+      next: readonly Option[],
+      overrides: Partial<DeclarativeFormConfiguration> = {}
+    ): DeclarativeFormConfiguration => ({
+      cancelLabel: 'Cancel',
+      fields: [{ kind: 'select', label: 'Size', name: 'size', options: next }],
+      initialValues: { size: 'a' },
+      onCancel,
+      onCommit,
+      parse: (draft): FormSchemaResult<unknown> => ({ data: { ...draft }, success: true }),
+      submitLabel: 'Save',
+      ...overrides,
+    });
+    const element = mountForm(configure(options) as DeclarativeFormConfiguration<NameDraft>);
+    const push = (...args: Parameters<typeof configure>): void => {
+      element.configuration = configure(...args);
+    };
+    return { element, onCommit, push };
+  }
+
+  /** What the user sees, and what a native submission of the inner form would carry. */
+  const shown = (element: HTMLElement) => ({
+    entry: new FormData(element.querySelector('form')!).get('size'),
+    text: selectOf(element).selectedOptions[0]?.textContent!.trim(),
+    value: selectOf(element).value,
+  });
+
+  const choose = async (element: HTMLElement, ...values: string[]): Promise<void> => {
+    for (const value of values) {
+      await userEvent.selectOptions(selectOf(element), value);
+      await flush();
+    }
+  };
+
+  it.each([
+    { after: [b, a], chosen: ['b', 'a'], draft: a, how: 'reordered, back at the baseline' },
+    { after: [b, a], chosen: ['b'], draft: b, how: 'reordered, still dirty' },
+    { after: [c, a, b], chosen: ['b'], draft: b, how: 'given an option before the choice' },
+    { after: [c, a, b], chosen: ['b', 'a'], draft: a, how: 'given an option before the baseline' },
+    {
+      after: [
+        { label: 'Second', value: 'b' },
+        { label: 'First', value: 'a' },
+      ],
+      chosen: ['b', 'a'],
+      draft: { label: 'First', value: 'a' },
+      how: 'relabelled and reordered',
+    },
+  ])('shows and commits the draft after the options are $how', async ({ after, chosen, draft }) => {
+    const { element, onCommit, push } = mountSelect([a, b]);
+    const select = selectOf(element);
+    await choose(element, ...chosen);
+    select.focus();
+    const dirty = element.isDirty;
+
+    push(after);
+
+    expect(selectOf(element)).toBe(select);
+    expect(document.activeElement).toBe(select);
+    expect(element.isDirty).toBe(dirty);
+    expect(shown(element)).toEqual({ entry: draft.value, text: draft.label, value: draft.value });
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(onCommit).toHaveBeenCalledWith({ size: draft.value });
+  });
+
+  it('follows a reset and a refreshed baseline that arrive with a new order', async () => {
+    const { element, push } = mountSelect([a, b]);
+    await choose(element, 'b');
+
+    push([b, a]);
+    element.resetDraft();
+    expect(shown(element)).toEqual({ entry: 'a', text: 'Alpha', value: 'a' });
+
+    push([c, a, b], { initialValues: { size: 'b' } });
+    expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
+  });
+
+  it('keeps the draft selected in a form disabled by the same push', async () => {
+    const { element, push } = mountSelect([a, b]);
+    await choose(element, 'b');
+
+    push([b, a], { disabled: true });
+
+    expect(selectOf(element).disabled).toBe(true);
+    expect(selectOf(element).value).toBe('b');
+  });
+
+  it('shows the value being saved when the options change during a submit', async () => {
+    const commit = Promise.withResolvers<void>();
+    const { element, onCommit, push } = mountSelect(
+      [a, b],
+      vi.fn(() => commit.promise)
+    );
+    await choose(element, 'b');
+    submit(element.querySelector('form')!);
+    await flush();
+
+    push([b, a]);
+    // The control is aria-disabled, so make the change it would report if the browser allowed one.
+    selectOf(element).value = 'a';
+    selectOf(element).dispatchEvent(new Event('change', { bubbles: true }));
+
+    expect(shown(element)).toEqual({ entry: 'b', text: 'Bravo', value: 'b' });
+    expect(onCommit).toHaveBeenCalledWith({ size: 'b' });
+    commit.resolve();
+    await flush();
   });
 });

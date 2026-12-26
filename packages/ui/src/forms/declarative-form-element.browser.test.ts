@@ -71,6 +71,26 @@ form.configuration = {
   submitLabel: 'Save',
   testIds: { cancel: 'cancel', submit: 'submit' },
 };
+// A second form holding one select. window.pushOptions configures it again with the same initial
+// value, as a catalog refresh does; window.committed is what the last commit received.
+const choice = document.createElement('sb-declarative-form');
+choice.id = 'choice';
+window.pushOptions = (options) => {
+  choice.configuration = {
+    cancelLabel: 'Cancel',
+    fields: [{ kind: 'select', label: 'Size', name: 'size', options }],
+    initialValues: { size: 'a' },
+    onCancel: () => {},
+    onCommit: (value) => { window.committed = value; },
+    parse: (draft) => ({ data: { ...draft }, success: true }),
+    submitLabel: 'Choose',
+    testIds: { submit: 'choose' },
+  };
+};
+window.mountChoice = (options) => {
+  document.body.append(choice);
+  window.pushOptions(options);
+};
 window.ready = true;
 `;
 
@@ -261,5 +281,43 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     await failCommit(page);
     await page.waitForSelector('[role="alert"]');
     expect(await focused(page)).toBe('alert');
+  });
+
+  it('options refreshed in a new order leave the chosen one shown and committed', async () => {
+    type Push = (options: readonly { label: string; value: string }[]) => void;
+    const a = { label: 'Alpha', value: 'a' };
+    const b = { label: 'Bravo', value: 'b' };
+    const select = 'select[name="size"]';
+    await page.evaluate(
+      (options) => (globalThis as unknown as { mountChoice: Push }).mountChoice(options),
+      [a, b]
+    );
+    // An option picked by the user stops following its `selected` attribute.
+    await page.selectOption(select, 'b');
+    await page.selectOption(select, 'a');
+
+    await page.evaluate(
+      (options) => (globalThis as unknown as { pushOptions: Push }).pushOptions(options),
+      [b, a]
+    );
+
+    const shown = await page.$eval(select, (node) => {
+      const control = node as HTMLSelectElement;
+      return {
+        entry: new FormData(control.form!).get('size'),
+        text: control.selectedOptions[0]?.textContent!.trim(),
+        value: control.value,
+      };
+    });
+    await page.click('[data-testid="choose"]');
+    const committed = await page.evaluate(
+      () => (globalThis as unknown as { committed: unknown }).committed
+    );
+    expect({ ...shown, committed }).toEqual({
+      committed: { size: 'a' },
+      entry: 'a',
+      text: 'Alpha',
+      value: 'a',
+    });
   });
 });
