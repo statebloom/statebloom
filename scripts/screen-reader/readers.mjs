@@ -162,7 +162,7 @@ function followSynthesizer() {
 }
 
 const CAPTION_WINDOW = `
-ObjC.import('CoreGraphics');
+ObjC['import']('CoreGraphics');
 const windows = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(1, 0)));
 const [panel] = windows
   .filter((window) => window.kCGWindowOwnerName === 'VoiceOver')
@@ -172,7 +172,7 @@ panel ? panel.kCGWindowNumber + ' ' + panel.kCGWindowBounds.Width : '';`;
 // The fast level: on the hosted macOS 27 machines the accurate one fails.
 const RECOGNISE = `
 function run([path]) {
-  ObjC.import('Vision');
+  ObjC['import']('Vision');
   const request = $.VNRecognizeTextRequest.alloc.init;
   request.recognitionLevel = $.VNRequestTextRecognitionLevelFast;
   const url = $.NSURL.fileURLWithPath(path);
