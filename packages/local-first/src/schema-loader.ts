@@ -3,7 +3,11 @@
 // is a parameter: this loader carries no app-specific schema; the consumer supplies it.
 import type { Intent } from '@statebloom/boundaries';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
-import { copyStaleRowsToQuarantine, DROP_QUARANTINE_TABLE } from './intent/quarantine.js';
+import {
+  copyStaleRowsToQuarantine,
+  DROP_QUARANTINE_TABLE,
+  QUARANTINE_TABLE,
+} from './intent/quarantine.js';
 import { intentFromRow, mapRows } from './intent/store.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import {
@@ -11,6 +15,7 @@ import {
   DDL_HASH_KEY,
   OWNER_KEY,
   readStamp,
+  SCHEMA_TABLES_KEY,
   SCHEMA_VERSION_KEY,
   storedSchemaVersion,
   tableExists,
@@ -100,6 +105,11 @@ function quoteIdent(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
+/** `value` as a Postgres string literal (`standard_conforming_strings`, the default, is on). */
+function quoteLiteral(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
 /**
  * Build a map from table name to its per-table DDL block (the `CREATE TABLE` plus all of its
  * indexes), keyed for on-first-use creation by the lazy engine wrapper. Each block is the same
@@ -135,9 +145,27 @@ export function hashDdl(sql: string): string {
   return hash.toString(16).padStart(16, '0');
 }
 
+/** The names of the tables `schema` defines. */
+function definedTables(schema: ClientSchema): string[] {
+  return [...buildTableBlocks(guardDdl(schema.sql)).keys()];
+}
+
 /**
- * Create the stamp table and write the schema's version and DDL hash (idempotent). `engine` may be
- * a `PgliteTransaction`, so the stamp commits with the rest of a schema boot.
+ * A SQL condition: the store holds a table that is neither the library's nor one of `known`. Only
+ * the current schema is searched, which is where the DDL's unqualified names are created.
+ */
+function holdsUnknownTable(known: ReadonlyArray<string>): string {
+  const names = ['statebloom_meta', QUARANTINE_TABLE, ...known].map(quoteLiteral).join(', ');
+  return `EXISTS (SELECT 1 FROM pg_catalog.pg_tables
+    WHERE schemaname = current_schema() AND tablename NOT IN (${names}))`;
+}
+
+/**
+ * Create the stamp table and write the schema's version and DDL hash (idempotent). The schema's
+ * tables are added to the store's table inventory, which keeps those of earlier versions so that a
+ * takeover or a wipe can drop them. An inventory is started only in a store where `schema` accounts
+ * for every table; otherwise it would silently miss one. `engine` may be a `PgliteTransaction`, so
+ * the stamp commits with the rest of a schema boot.
  */
 export async function stampSchema(
   engine: Pick<PgliteEngine, 'exec'>,
@@ -148,6 +176,17 @@ export async function stampSchema(
     `INSERT INTO statebloom_meta (key, value)
      VALUES ('${SCHEMA_VERSION_KEY}', '${schema.version}'), ('${DDL_HASH_KEY}', '${hashDdl(schema.sql)}')
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value;`
+  );
+  const tables = definedTables(schema);
+  await engine.exec(
+    `INSERT INTO statebloom_meta (key, value)
+     SELECT '${SCHEMA_TABLES_KEY}', ${quoteLiteral(JSON.stringify(tables))}
+     WHERE EXISTS (SELECT 1 FROM statebloom_meta WHERE key = '${SCHEMA_TABLES_KEY}')
+        OR NOT ${holdsUnknownTable(tables)}
+     ON CONFLICT (key) DO UPDATE SET value = (
+       SELECT COALESCE(jsonb_agg(DISTINCT name), '[]')::text
+       FROM jsonb_array_elements_text(statebloom_meta.value::jsonb || EXCLUDED.value::jsonb) AS t(name)
+     );`
   );
 }
 
@@ -294,11 +333,13 @@ interface PreservedIntentRow {
 /**
  * Check the store's owner stamp against `userId` and adopt `userId` when there is none: a store
  * created before the stamp existed, or a fresh one. A stamp naming another user throws
- * `StoreOwnerError` and writes nothing, unless `takeOver` is given: then every table of that schema,
- * the intent quarantine and the stamp are dropped first, the other user's unsent and quarantined
- * writes with them, and `userId` adopts the emptied store. `engine` may be a `PgliteTransaction`;
- * run it in one with the schema load so an interrupted takeover leaves the other user's store as it
- * was.
+ * `StoreOwnerError` and writes nothing, unless `takeOver` is given: then every table of that schema
+ * and of the store's earlier schema versions, the intent quarantine and the stamp are dropped first,
+ * the other user's unsent and quarantined writes with them, and `userId` adopts the emptied store.
+ * A takeover also throws `StoreOwnerError` and writes nothing when the store has no table inventory
+ * (see `stampSchema`) and holds a table `takeOver` does not define: it may be the other user's.
+ * `engine` may be a `PgliteTransaction`; run it in one with the schema load so an interrupted
+ * takeover leaves the other user's store as it was.
  */
 export async function claimStoreOwner(
   engine: Pick<PgliteEngine, 'exec' | 'query'>,
@@ -311,25 +352,62 @@ export async function claimStoreOwner(
   if (owner === userId) return;
   if (owner !== null) {
     if (takeOver === undefined) throw new StoreOwnerError();
-    await dropSchemaTables(engine, takeOver);
+    const { complete, tables } = await managedTables(engine, takeOver);
+    if (!complete) throw new StoreOwnerError();
+    await dropTables(engine, tables);
     await engine.exec(DROP_QUARANTINE_TABLE);
     await engine.exec('DROP TABLE statebloom_meta CASCADE;');
   }
   await engine.exec(CREATE_META_TABLE);
+  if (owner !== null) {
+    // Every managed table is gone, so the inventory restarts empty and complete. Without it, a
+    // table the application created itself would read as unknown at the next stamp.
+    await engine.query('INSERT INTO statebloom_meta (key, value) VALUES ($1, $2)', [
+      SCHEMA_TABLES_KEY,
+      '[]',
+    ]);
+  }
   await engine.query('INSERT INTO statebloom_meta (key, value) VALUES ($1, $2)', [
     OWNER_KEY,
     userId,
   ]);
 }
 
-/** Drop every table `schema` defines. Each drop is its own small exec (see splitSchemaBlocks). */
-async function dropSchemaTables(
-  engine: Pick<PgliteEngine, 'exec'>,
+/**
+ * The tables `schema` defines plus those in the store's inventory. `complete` is false when the
+ * store has no inventory and holds a table `schema` does not define, which may be one an earlier
+ * version of the application left behind.
+ */
+async function managedTables(
+  engine: Pick<PgliteEngine, 'query'>,
   schema: ClientSchema
+): Promise<{ complete: boolean; tables: ReadonlyArray<string> }> {
+  const defined = definedTables(schema);
+  if (
+    (await tableExists(engine, 'statebloom_meta')) &&
+    (await readStamp(engine, SCHEMA_TABLES_KEY)) !== null
+  ) {
+    const recorded = await engine.query<{ name: string }>(
+      `SELECT jsonb_array_elements_text(value::jsonb) AS name
+       FROM statebloom_meta WHERE key = '${SCHEMA_TABLES_KEY}'`
+    );
+    const tables = new Set([...defined, ...recorded.rows.map((row) => row.name)]);
+    return { complete: true, tables: [...tables] };
+  }
+  const res = await engine.query<{ unknown: boolean }>(
+    `SELECT ${holdsUnknownTable(defined)} AS unknown`
+  );
+  return { complete: res.rows[0]?.unknown === false, tables: defined };
+}
+
+/** Drop `tables`. Each drop is its own small exec (see splitSchemaBlocks). */
+async function dropTables(
+  engine: Pick<PgliteEngine, 'exec'>,
+  tables: ReadonlyArray<string>
 ): Promise<void> {
-  // Table names come from the injected DDL via `parseTableName`; they are quoted so a case-sensitive
+  // The names are the ones Postgres stores (`parseTableName`); they are quoted so a case-sensitive
   // name drops the table that was created. CASCADE clears any dependent objects.
-  for (const name of buildTableBlocks(guardDdl(schema.sql)).keys()) {
+  for (const name of tables) {
     await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(name)} CASCADE;`);
   }
 }
@@ -399,7 +477,9 @@ async function discardStale(
     unparseable.map(({ raw, reason: failure }) => ({ key: raw.ctid, reason: failure })),
     priorVersion
   );
-  await dropSchemaTables(engine, schema);
+  // A table this schema no longer defines stays, since it may hold data only this store has; the
+  // inventory keeps its name for a takeover or a wipe.
+  await dropTables(engine, definedTables(schema));
   // Only the schema stamp goes; the owner stamp stays, so bumping the schema version does not let
   // another user adopt the store.
   await engine.exec(
@@ -423,7 +503,8 @@ async function discardStale(
  * present and lower than `schema.version`, or equal with a stamped hash that differs from the hash
  * of `schema.sql`, drop every table this schema defines and delete the version and hash stamp so
  * the stale local DB is physically discarded before the boot path recreates it from the current
- * DDL. The owner stamp (`claimStoreOwner`) and the intent quarantine are kept.
+ * DDL. The owner stamp (`claimStoreOwner`), the table inventory and the intent quarantine are kept,
+ * and so is a table of an earlier version that this schema no longer defines.
  * The hash catches a DDL change whose version was not bumped. A database stamped before the hash
  * existed has none to compare and is judged on its version alone. A stamped version higher than
  * `schema.version` means a newer version of the application wrote the store: this throws
@@ -541,15 +622,24 @@ export async function bootSchema(
 }
 
 /**
- * Delete the store's data in one transaction: every table `schema` defines, the `intents` log among
- * them, the intent quarantine, and `statebloom_meta` with the owner stamp, so the next boot adopts
- * its user. This is the stale-schema discard without the preservation of the log. The tables are
- * recreated by the next schema load.
+ * Delete the store's data in one transaction: every table `schema` or an earlier schema version of
+ * the store defines, the `intents` log among them, the intent quarantine, and `statebloom_meta` with
+ * the owner stamp, so the next boot adopts its user. This is the stale-schema discard without the
+ * preservation of the log. The tables are recreated by the next schema load.
+ *
+ * A store without a table inventory (see `stampSchema`) that holds a table `schema` does not define
+ * keeps that table and the owner stamp: the table may hold the owner's data, so no other user may
+ * adopt the store. Removing the data directory deletes both.
  */
 export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   await engine.transaction(async (tx) => {
-    await dropSchemaTables(tx, schema);
+    const { complete, tables } = await managedTables(tx, schema);
+    await dropTables(tx, tables);
     await tx.exec(DROP_QUARANTINE_TABLE);
-    await tx.exec('DROP TABLE IF EXISTS statebloom_meta CASCADE;');
+    if (complete) {
+      await tx.exec('DROP TABLE IF EXISTS statebloom_meta CASCADE;');
+    } else if (await tableExists(tx, 'statebloom_meta')) {
+      await tx.exec(`DELETE FROM statebloom_meta WHERE key <> '${OWNER_KEY}';`);
+    }
   });
 }

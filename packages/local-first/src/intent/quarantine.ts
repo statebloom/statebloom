@@ -11,7 +11,7 @@ import type { z } from 'zod';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { storedSchemaVersion, tableExists } from '../store-meta.js';
 
-const QUARANTINE_TABLE = 'statebloom_intent_quarantine';
+export const QUARANTINE_TABLE = 'statebloom_intent_quarantine';
 
 export const DROP_QUARANTINE_TABLE = `DROP TABLE IF EXISTS ${QUARANTINE_TABLE};`;
 

@@ -144,6 +144,8 @@ export interface StoreOptions {
    * nothing more). With other tabs on the `dataDir`, those of the previous user receive an
    * `onWorkerError` with `context.failure` `'store-wiped'` and their stores close, as for
    * {@link StoreAdmin.wipe}. A store of `userId`, or one without an owner, boots as without it.
+   * A takeover that cannot account for every table in the store rejects with
+   * {@link StoreOwnerError} as well and deletes nothing: open another `dataDir` instead.
    */
   takeOver?: true;
   /** Trace the boundaries this handle crosses; see {@link StoreTraceOptions}. Omit to trace nothing. */

@@ -646,10 +646,13 @@ export interface BootCoordinatorOptions<V extends object> {
   submit: IntentSubmitPort<V>;
   /**
    * Take over a store that belongs to another user: the application's explicit choice after a boot
-   * failed with `StoreOwnerError`. In the schema transaction, every table of `schema`, the intent
-   * quarantine and the owner stamp are dropped, that user's unsent writes with them, before `userId`
-   * adopts the empty store; nothing of theirs is loaded or sent. A store of `userId`, or one without
-   * an owner, boots as without it. Needs `schema`, which names the tables to drop.
+   * failed with `StoreOwnerError`. In the schema transaction, every table of `schema` and of the
+   * store's earlier schema versions, the intent quarantine and the owner stamp are dropped, that
+   * user's unsent writes with them, before `userId` adopts the empty store; nothing of theirs is
+   * loaded or sent. A store of `userId`, or one without an owner, boots as without it. Needs
+   * `schema`. It is refused with `StoreOwnerError` too, and deletes nothing, when the store predates
+   * the table inventory and holds a table `schema` does not define: open another `dataDir`, or
+   * remove this one with `removeDataDir`.
    */
   takeOver?: true;
   /** Passed on as {@link CoordinatorOptions.trace}. Absent: the coordinator traces nothing. */
@@ -767,9 +770,10 @@ export interface WipeStoreOptions<V extends object> {
  * Delete a store's data, for sign-out: what a store core runs for a `wipe` request. The
  * coordinator's log is emptied first, in memory and durably, and a flush parked on a submit
  * abandons its batch when the submit settles (the eviction path, `evictWorkspace`), so no write is
- * sent or persisted again after this starts. Then one transaction drops every table of `schema`,
- * `intents` among them, the intent quarantine and the owner stamp, so the next boot adopts its
- * user. A write already on the wire may still reach the server; its result is dropped.
+ * sent or persisted again after this starts. Then one transaction drops every table of `schema` and
+ * of the store's earlier schema versions, `intents` among them, the intent quarantine and the owner
+ * stamp, so the next boot adopts its user (`wipeSchema` has the one case where the owner stays). A
+ * write already on the wire may still reach the server; its result is dropped.
  *
  * The engine stays open, and the dropped rows' bytes stay in its data directory. A store core closes
  * the engine next, and `StoreHandle.wipe` then removes the directory. A host that calls this without
