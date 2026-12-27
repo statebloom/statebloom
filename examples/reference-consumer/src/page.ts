@@ -3,7 +3,7 @@
 // or of the other tabs.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
-  createStore,
+  createOptimisticStore,
   type ProjectionDelta,
   type ProjectionSource,
   type RowChange,
@@ -15,6 +15,7 @@ import {
   type BookmarkRow,
   type ConflictRow,
 } from './bookmark-app';
+import { bookmarkRows } from './bookmark-rows';
 import type { BookmarksParams } from './bookmark-store';
 import type { ReferenceTable } from './schema';
 
@@ -25,6 +26,8 @@ const API = `/api/v1/workspaces/${WORKSPACE}`;
 let store: StoreHandle<ReferenceTable> | undefined;
 let isLeader = false;
 const errors: string[] = [];
+/** Every state of the page, in order. */
+const history: string[] = [];
 const shown: { bookmarks: ReadonlyArray<BookmarkRow>; conflicts: ReadonlyArray<ConflictRow> } = {
   bookmarks: [],
   conflicts: [],
@@ -52,12 +55,14 @@ function show<Params, Row>(
   source.subscribe(params, (delta) => {
     update((rows) => applied(rows, delta));
     document.body.textContent = JSON.stringify(shown);
+    history.push(document.body.textContent);
   });
 }
 
 const app = {
   async open(userId: string, token: string): Promise<void> {
-    store = await createStore<ReferenceTable>({
+    store = await createOptimisticStore<ReferenceTable>({
+      optimistic: [bookmarkRows],
       userId,
       worker: new Worker('/worker.js', { type: 'module' }),
       workspaceId: asWorkspaceId(WORKSPACE),
@@ -118,6 +123,7 @@ const app = {
   },
   close: () => opened().destroy(),
   errors: () => errors,
+  history: () => history,
   isLeader: () => isLeader,
   signOut: () => opened().wipe(),
   shown: () => shown,

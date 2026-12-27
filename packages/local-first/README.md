@@ -306,6 +306,90 @@ When a query fails, the page keeps the window it has, `onWorkerError` gets an er
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the conflicts, which are in no
 table of yours.
 
+### Show a write in the same frame
+
+`emit` posts the write to the worker, and the new rows come back when the worker has stored it and read the
+projection again. A worker that is busy makes the page wait. `createOptimisticStore` is `createStore` for a
+page that does not want to: it applies a write to the rows on the page before the next paint, and hands
+them back to the worker as soon as the worker's rows contain the write. A page that uses `createStore`
+loads none of this.
+
+Say how a write changes a row, in a module that imports types only, so that it brings neither the engine nor
+Zod into the page:
+
+```ts
+// note-rows.ts
+import type { OptimisticProjection } from '@statebloom/local-first';
+
+export interface NoteRow {
+  id: string;
+  optimistic: boolean;
+  title: string;
+}
+
+export const noteRows: OptimisticProjection<NoteRow, { title: string }> = {
+  name: 'notes', // the projection
+  optimistic: {
+    apply: (row, { title = row.title }) => ({ ...row, optimistic: true, title }),
+    key: (row) => row.id,
+    table: 'notes',
+  },
+};
+```
+
+The page passes it on, and uses the store as before:
+
+```ts
+// page.ts
+import { createOptimisticStore } from '@statebloom/local-first';
+import { noteRows } from './note-rows.js';
+import type { schema } from './schema.js';
+
+const worker = new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' });
+const store = await createOptimisticStore<keyof typeof schema.entities>({
+  optimistic: [noteRows],
+  userId,
+  worker,
+  workspaceId,
+});
+```
+
+Spread the same object into the worker's `ProjectionDefinition`, `{ ...noteRows, tables, query, rowEq }`.
+The boot then fails with `ClientSchemaError` when `table` is missing from the schema's `entities` or from the
+projection's `tables`.
+
+- **`table` and `key`** say which writes a row takes: those with this `entityTable`, whose `entityId` is
+  the key of the row. A write to another table with an equal id leaves it alone. Two spellings of one UUID
+  are the same key. One entity may show in several rows, and `key` returns `null` for a row without one. A
+  projection has one such table: writes to the other tables it joins show when the worker answers.
+- **`apply`** returns a new row that equals what the query will give, for a change it can work out from the
+  row alone. It returns `row` itself for any other, and the row then stays as it is until the worker
+  answers.
+  - Set only the columns the projection passes to `optimisticEntity` as overlaid. The query shows an edit
+    of a `passthrough`, scope, text or instant column only once the server's row has it, so the page would
+    show the value and then lose it again.
+  - Give them the form the query does. An overlaid column is text: a number `3` in the change is `'3'` in
+    the row.
+  - Leave out counts, joined columns, and values derived by a rule that only the SQL knows. A column that
+    follows from the others in the row, such as a label made of two of them, may be set.
+  - Set values and do not add to them. `apply` runs again on every row the worker sends while the write is
+    unanswered, and that row may contain the change.
+  - Do not change `row` or `change`. When `apply` or `key` throws, the error is logged and the row stays as
+    the worker sent it.
+- **Only rows on the page change.** A write that creates a row, moves it in the order, or takes it into or
+  out of a filter does so when the worker answers. `count` stays the worker's too.
+- **When it ends.** Each write is kept until the worker's rows contain it, so the answer to the first of two
+  writes does not undo the second, and another tab's later write replaces both. When `emit` rejects, for
+  whatever reason, the row goes back to what the worker sent. A write the server refuses later comes
+  back as an ordinary change of the row.
+- **When it shows.** The subscriber is called in a microtask after `emit`. A write made in a
+  `requestAnimationFrame` callback is therefore painted in that same frame. The deltas of the worker still
+  arrive once per frame.
+
+`optimistic-store.test.ts` plays each way the page and the worker can disagree, and compares their rows. A
+browser test of [`examples/reference-consumer`](../../examples/reference-consumer) stops the worker and
+reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
+
 ### What else it does
 
 - `flush` does not hold up the requests behind it while the server answers.
@@ -422,6 +506,10 @@ What the two lanes of `createMultiTabRuntime` may do to your core:
   the whole batch.
 
 A core that cannot do two things at once can queue its requests itself, in the order it gets them.
+
+A page made with `createOptimisticStore` goes on applying a write until a `delta` names it in `writes`. Send
+one to each open subscription whose query reads the write, after the query has run, and without a `delta`
+field when the window is the same. `expectStoreCore` does not check this.
 
 ### The messages
 

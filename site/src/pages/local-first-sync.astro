@@ -98,6 +98,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <li>The query of an open subscription runs again after a write, an answer of the server, a delayed retry, a sync or an eviction that changed a table the projection lists in <code>tables</code>. A projection without <code>tables</code> runs again after every change.</li>
     <li>A <code>flush</code> that waits for the server does not hold up the requests behind it.</li>
     <li>A click does not wait for a sync. Writes, subscriptions and reads go ahead of <code>applyChanges</code>, and a batch is stored in transactions of at most 2,000 rows, so a write waits for one of them at most (<code>store-core.lanes.test.ts</code>). After every 32 such requests one transaction of a waiting batch runs. A revocation, a <code>setAuth</code> and a <code>wipe()</code> wait for everything before them, and nothing passes them.</li>
+    <li>A page that uses <code>createOptimisticStore</code> in place of <code>createStore</code> shows its own writes before the next paint, however busy the worker is (<code>optimistic-store.test.ts</code>); see <a href="/local-first-data/#same-frame">Show a write in the same frame</a>.</li>
     <li>An application with other needs writes its own <code>StoreCore</code> and checks it with <code>expectStoreCore</code> from <code>@statebloom/testing</code>.</li>
   </ul>
   <h2 id="tabs">Several tabs on one data directory</h2>

@@ -1,0 +1,297 @@
+// `createStore` for a page that shows its own writes before the store worker answers.
+//
+// It stands between the handle and its worker. For each subscription of a declared projection it keeps the
+// worker's rows and the writes not answered yet, in the order they were made, and passes on the rows with
+// those writes applied. Everything else goes through untouched, so `createStore` knows nothing of it and a
+// page that does not use it loads none of it.
+//
+// When a write stops being applied, so that no older value shows in between:
+//   - a `delta` names it in `writes`: from there on the worker's rows take it into account. It goes in the
+//     same step as that delta is applied, which may have no rows when the window did not change;
+//   - its `emit` rejects: the rows go back to what the worker sent;
+//   - the worker answers a `subscribe` with the whole window after it stored the write. A new leader answers
+//     the subscriptions of its tabs again and does not name a write that the old one had stored.
+// An `emitted` alone ends nothing: it arrives before the query that reads the write.
+//
+// A subscription opened while a write is unanswered applies it too: a follower tab sends its subscriptions
+// to a new leader ahead of the writes it holds, so the first window can be without it.
+import type { RowPatch } from '@statebloom/boundaries';
+import { asEntityId } from '@statebloom/core';
+import {
+  createStore,
+  nextFrame,
+  type StoreHandle,
+  type StoreOptions,
+  type WorkerLike,
+} from './client.js';
+import { idKey } from './id-key.js';
+import { jsonChange } from './intent/json-change.js';
+import type { OptimisticProjection } from './projection/optimistic.js';
+import type { StoreEvent, WireNewIntent } from './protocol.js';
+
+/** What {@link createOptimisticStore} takes. */
+export interface OptimisticStoreOptions extends StoreOptions {
+  /** The projections whose rows show a write at once, one entry for each name. */
+  optimistic: ReadonlyArray<OptimisticProjection<unknown>>;
+}
+
+/** A write the page made and the worker has not answered. */
+interface Write {
+  readonly change: object;
+  readonly entity: string;
+  readonly id: string; // parse-once-exempt: postMessage wire boundary
+  /** The store has it: a window read from now on takes it into account. */
+  isStored: boolean;
+  readonly table: string;
+}
+
+/** One subscription to a declared projection. */
+interface OpenWindow {
+  count: number;
+  readonly declared: OptimisticProjection<unknown>;
+  /** The worker's rows, by position. */
+  rows: Map<number, unknown>;
+  /** What the page was given for each. */
+  shown: Map<number, unknown>;
+  /** The request whose answer is the whole window. */
+  readonly subscribeRequest: string | undefined; // parse-once-exempt: worker-protocol request id
+  writes: ReadonlyArray<Write>;
+}
+
+/** The application's part. A mistake in it must not cost the page an event of the worker. */
+function ask<T>({ name }: OptimisticProjection<unknown>, run: () => T, otherwise: T): T {
+  try {
+    return run();
+  } catch (error) {
+    console.error('[store] the optimistic rows of %s failed:', name, error);
+    return otherwise;
+  }
+}
+
+/** The entity a row shows; none for a removed row and for one that names none. */
+function entityOf({ declared }: OpenWindow, row: unknown): string | undefined {
+  if (row === null) return undefined;
+  const key = ask(declared, () => declared.optimistic.key(row), null);
+  return key === null ? undefined : idKey(String(key));
+}
+
+/** The worker's `row` with the unanswered writes to its entity applied. */
+function withWrites(window: OpenWindow, row: unknown): unknown {
+  const { declared, writes } = window;
+  if (writes.length === 0) return row;
+  const entity = entityOf(window, row);
+  const own = writes.filter((write) => write.entity === entity);
+  return ask(
+    declared,
+    () => own.reduce((shown, { change }) => declared.optimistic.apply(shown, change), row),
+    row
+  );
+}
+
+function positionsOf(window: OpenWindow, entities: ReadonlySet<string>): number[] {
+  if (entities.size === 0) return [];
+  return [...window.rows].flatMap(([pos, row]) => {
+    const entity = entityOf(window, row);
+    return entity !== undefined && entities.has(entity) ? [pos] : [];
+  });
+}
+
+/** Works the rows at `positions` out again and gives those that differ from what the page has. */
+function redraw(window: OpenWindow, positions: Iterable<number>): RowPatch<unknown>[] {
+  const changes: RowPatch<unknown>[] = [];
+  for (const pos of positions) {
+    const row = withWrites(window, window.rows.get(pos));
+    if (row === window.shown.get(pos)) continue;
+    window.shown.set(pos, row);
+    changes.push({ pos, row });
+  }
+  return changes;
+}
+
+/** `event` with the rows the page shows for it; none when it changes nothing there. */
+function received(
+  window: OpenWindow,
+  event: Extract<StoreEvent, { kind: 'delta' }>
+): StoreEvent | undefined {
+  const { delta, requestId, writes = [] } = event;
+  const isWhole = requestId !== undefined && requestId === window.subscribeRequest;
+  const answered = window.writes.filter(
+    ({ id, isStored }) => writes.includes(id) || (isWhole && isStored)
+  );
+  if (answered.length > 0) {
+    window.writes = window.writes.filter((write) => !answered.includes(write));
+  }
+
+  if (delta?.type === 'reset' || delta?.type === 'window') {
+    const { rows, start } = delta.type === 'reset' ? delta.result : delta;
+    const shown = rows.map((row) => withWrites(window, row));
+    window.rows = new Map(rows.map((row, index) => [start + index, row]));
+    window.shown = new Map(shown.map((row, index) => [start + index, row]));
+    if (delta.type === 'window') return { ...event, delta: { ...delta, rows: shown } };
+    window.count = delta.result.count;
+    return { ...event, delta: { ...delta, result: { ...delta.result, rows: shown } } };
+  }
+
+  const stale = new Set(positionsOf(window, new Set(answered.map((write) => write.entity))));
+  if (delta?.type === 'patch') {
+    for (const { pos, row } of delta.changes) {
+      window.rows.set(pos, row);
+      stale.add(pos);
+    }
+  }
+  if (delta !== undefined) window.count = delta.count;
+  const changes = redraw(window, stale);
+  if (delta === undefined && changes.length === 0) return undefined;
+  return { ...event, delta: { changes, count: window.count, type: 'patch' } };
+}
+
+/** The write as the store keeps it; none for one it will refuse, which its `emit` then tells. */
+function writeOf(spec: WireNewIntent): Write | undefined {
+  const { change, entityId, entityTable, id } = spec;
+  try {
+    return {
+      // A copy as `postMessage` makes it, then as the coordinator does.
+      change: jsonChange(asEntityId(entityId), structuredClone(change)),
+      entity: idKey(entityId),
+      id,
+      isStored: false,
+      table: entityTable,
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+function overlay(
+  worker: WorkerLike,
+  projections: ReadonlyArray<OptimisticProjection<unknown>>,
+  frame: (flush: () => void) => void
+) {
+  const declared = new Map(projections.map((it) => [it.name, it]));
+  const tables = new Set(projections.map((it) => it.optimistic.table));
+  const windows = new Map<string, OpenWindow>();
+  /** The writes the store has not confirmed yet, which a new subscription takes over. */
+  const unconfirmed = new Map<string, Write>();
+  /** The handle's flushes that wait for a frame. */
+  const waiting = new Set<() => void>();
+
+  /** Shows the rows of `entity` in `window` again, before the next paint. */
+  function show(
+    subscriptionId: string, // parse-once-exempt: worker-protocol sub id
+    window: OpenWindow,
+    entity: string
+  ): void {
+    const changes = redraw(window, positionsOf(window, new Set([entity])));
+    if (changes.length === 0) return;
+    const delta = { changes, count: window.count, type: 'patch' } as const;
+    page.onmessage?.({ data: { delta, kind: 'delta', subscriptionId } });
+    // Not in the next frame, which is too late for a write made in a frame's own callback. A microtask
+    // runs before the paint in either case, and after the caller of `emit` is done.
+    for (const flush of waiting) queueMicrotask(flush);
+  }
+
+  /** Stops applying a write the store did not take. */
+  function forget(id: string): void {
+    unconfirmed.delete(id);
+    for (const [subscriptionId, window] of windows) {
+      const write = window.writes.find((it) => it.id === id);
+      if (write === undefined) continue;
+      window.writes = window.writes.filter((it) => it.id !== id);
+      show(subscriptionId, window, write.entity);
+    }
+  }
+
+  function postWrite(message: Parameters<WorkerLike['postMessage']>[0], write: Write): void {
+    // Noted before it is posted: a worker may answer inside the post.
+    unconfirmed.set(write.id, write);
+    const shownIn = [...windows].filter(([, it]) => it.declared.optimistic.table === write.table);
+    for (const [, window] of shownIn) window.writes = [...window.writes, write];
+    try {
+      worker.postMessage(message);
+    } catch (error) {
+      forget(write.id);
+      throw error;
+    }
+    for (const [subscriptionId, window] of shownIn) show(subscriptionId, window, write.entity);
+  }
+
+  const page: WorkerLike = {
+    onmessage: null,
+    postMessage(message) {
+      if (message.kind === 'emit' && tables.has(message.spec.entityTable)) {
+        const write = writeOf(message.spec);
+        if (write !== undefined) {
+          postWrite(message, write);
+          return;
+        }
+      } else if (message.kind === 'subscribe') {
+        const projection = declared.get(message.projection);
+        if (projection !== undefined) {
+          windows.set(message.subscriptionId, {
+            count: 0,
+            declared: projection,
+            rows: new Map(),
+            shown: new Map(),
+            subscribeRequest: message.requestId,
+            writes: [...unconfirmed.values()].filter(
+              (it) => it.table === projection.optimistic.table
+            ),
+          });
+        }
+      } else if (message.kind === 'unsubscribe') windows.delete(message.subscriptionId);
+      worker.postMessage(message);
+    },
+    terminate: () => worker.terminate(),
+  };
+
+  worker.onmessage = ({ data }) => {
+    let event: StoreEvent | undefined = data;
+    if (event.kind === 'emitted') {
+      const write = unconfirmed.get(event.intentId);
+      if (write !== undefined) write.isStored = true;
+      unconfirmed.delete(event.intentId);
+    } else if (event.kind === 'delta') {
+      const window = windows.get(event.subscriptionId);
+      if (window !== undefined) event = received(window, event);
+    }
+    if (event !== undefined) page.onmessage?.({ data: event });
+  };
+
+  return {
+    forget,
+    schedule(flush: () => void): void {
+      const run = (): void => {
+        if (waiting.delete(run)) flush();
+      };
+      waiting.add(run);
+      frame(run);
+    },
+    worker: page,
+  };
+}
+
+/**
+ * {@link createStore} for a page that shows its own writes at once. `emit` applies the change to the
+ * rows of the projections in `optimistic` before the next paint, whether or not the store worker is busy.
+ * The rows are the worker's again as soon as it has read the write, and also when `emit` rejects.
+ *
+ * It changes rows that a subscription already shows. A row that the write creates, moves, adds to a filter
+ * or removes does so when the worker answers. Projections not in `optimistic` behave as with `createStore`.
+ *
+ * The store core has to name the writes a `delta` contains, as `createStoreCore` does.
+ */
+export async function createOptimisticStore<Table extends string = never>(
+  options: OptimisticStoreOptions
+): Promise<StoreHandle<Table>> {
+  const { optimistic, worker, ...rest } = options;
+  const { forget, ...between } = overlay(worker, optimistic, options.schedule ?? nextFrame);
+  const store = await createStore<Table>({ ...rest, ...between });
+  return {
+    ...store,
+    emit(spec) {
+      const stored = store.emit(spec);
+      stored.catch(() => forget(spec.id));
+      return stored;
+    },
+  };
+}

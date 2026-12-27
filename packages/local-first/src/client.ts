@@ -448,6 +448,12 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   return () => clearInterval(id);
 }
 
+/** The default of {@link StoreOptions.schedule}. */
+export function nextFrame(flush: () => void): void {
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
+  else queueMicrotask(flush);
+}
+
 /**
  * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
  * `entities` of the schema the worker boots with, which the page takes as a type only:
@@ -457,11 +463,7 @@ export function createStore<Table extends string = never>(
   options: StoreOptions
 ): Promise<StoreHandle<Table>> {
   const { worker } = options;
-  const schedule =
-    options.schedule ??
-    (typeof requestAnimationFrame === 'function'
-      ? (flush: () => void) => requestAnimationFrame(flush)
-      : (flush: () => void) => queueMicrotask(flush));
+  const schedule = options.schedule ?? nextFrame;
   const channels = new Map<string, Channel>();
   const setup = traceSetup(options.trace);
   const tracing: TraceSettings | null = setup?.settings ?? null;

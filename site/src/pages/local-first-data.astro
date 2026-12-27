@@ -8,13 +8,16 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 //     src/todo-store.test.ts; the rendered view: src/app.ts, checked by src/app.test.ts (the
 //     scaffold smoke runs that suite);
 //   - the sync contract: packages/local-first/src/sync/sync-source.ts; the snapshot batches:
-//     examples/reference-consumer/src/reference-consumer.test.ts.
+//     examples/reference-consumer/src/reference-consumer.test.ts;
+//   - the rows a write changes at once: examples/reference-consumer/src/bookmark-rows.ts, whose browser
+//     test is reference-consumer.browser.test.ts.
 // The limits are stated in full on /local-first-sync/; keep the summary below in step with it.
 import todoStoreSource from '../../../packages/create-statebloom/template/src/todo-store.ts?raw';
 import todoStoreTestSource from '../../../packages/create-statebloom/template/src/todo-store.test.ts?raw';
 import appSource from '../../../packages/create-statebloom/template/src/app.ts?raw';
 import syncSourceSource from '../../../packages/local-first/src/sync/sync-source.ts?raw';
 import referenceTestSource from '../../../examples/reference-consumer/src/reference-consumer.test.ts?raw';
+import bookmarkRowsSource from '../../../examples/reference-consumer/src/bookmark-rows.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
@@ -24,6 +27,7 @@ const TODO_STORE_TEST = `${TEMPLATE}/todo-store.test.ts`;
 const APP = `${TEMPLATE}/app.ts`;
 const APP_TEST = `${TEMPLATE}/app.test.ts`;
 const SYNC_SOURCE = 'packages/local-first/src/sync/sync-source.ts';
+const BOOKMARK_ROWS = 'examples/reference-consumer/src/bookmark-rows.ts';
 const REFERENCE_TEST = 'examples/reference-consumer/src/reference-consumer.test.ts';
 
 const storeSample = exampleFromText(todoStoreSource, TODO_STORE, 'todo-store');
@@ -31,6 +35,7 @@ const reactiveSample = exampleFromText(todoStoreTestSource, TODO_STORE_TEST, 're
 const viewSample = exampleFromText(appSource, APP, 'todo-view');
 const conflictSample = exampleFromText(todoStoreTestSource, TODO_STORE_TEST, 'conflict');
 const syncSample = exampleFromText(syncSourceSource, SYNC_SOURCE, 'sync-source');
+const optimisticSample = exampleFromText(bookmarkRowsSource, BOOKMARK_ROWS, 'optimistic-rows');
 const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'snapshot-end');
 ---
 <DocsLayout
@@ -219,6 +224,45 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     <a href="/api/local-first/"><code>@statebloom/local-first</code> API reference</a> lists every
     export.
   </p>
+
+  <h2 id="same-frame">Show a write in the same frame</h2>
+
+  <p>
+    A write to the synced store goes to its worker, and the changed rows come back from there. While the
+    worker is busy, the page waits. <code>createOptimisticStore</code> takes the options of
+    <code>createStore</code> and a list of projections, <code>optimistic</code>, and applies a write to the
+    rows of those projections before the next paint. The worker's rows take over as soon as they contain the
+    write. The reference consumer declares its bookmarks like this
+    (<a href={publicSourceUrl(BOOKMARK_ROWS)}><code>bookmark-rows.ts</code></a>):
+  </p>
+
+  <CodeBlock lang="ts" code={optimisticSample} />
+
+  <ul>
+    <li>
+      A row takes the writes to <code>table</code> whose entity has the id that <code>key</code> returns. A
+      write to another table with the same id leaves it alone.
+    </li>
+    <li>
+      <code>apply</code> returns the row as the projection's query will give it. Set only columns the
+      projection overlays, set them to a value instead of adding to the old one, and leave out counts,
+      joined columns and values only the SQL can derive. Return <code>row</code> itself for a change that
+      cannot be worked out from the row: it then stays as it is until the worker answers.
+    </li>
+    <li>
+      Only rows already on the page change. A row that the write creates, moves or filters out does so when
+      the worker answers.
+    </li>
+    <li>
+      When <code>emit</code> rejects, or the server refuses the write later, the row goes back to the
+      server's value.
+    </li>
+    <li>
+      Keep the declaration in a module that imports types only, and spread it into the worker's projection.
+      A page that uses <code>createStore</code> loads none of this. The package README has the details, in
+      "Show a write in the same frame".
+    </li>
+  </ul>
 
   <h2 id="limits">Limits</h2>
 

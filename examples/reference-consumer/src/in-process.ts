@@ -3,13 +3,14 @@
 // talk by messages that are copied, as between a page and its worker.
 import { asWorkspaceId } from '@statebloom/core';
 import {
-  createStore,
+  createOptimisticStore,
   type BootReport,
   type MutationSender,
   type StoreHandle,
   type WorkerLike,
 } from '@statebloom/local-first';
 import { createMultiTabRuntime, type PgliteEngine } from '@statebloom/local-first/internal';
+import { bookmarkRows } from './bookmark-rows';
 import { createBookmarkCore } from './bookmark-store';
 import type { ReferenceTable } from './schema';
 
@@ -44,8 +45,9 @@ export function openBookmarks(options: OpenBookmarksOptions): Promise<StoreHandl
       queueMicrotask(() => worker.onmessage?.({ data }));
     },
   });
-  return createStore<ReferenceTable>({
+  return createOptimisticStore<ReferenceTable>({
     dataDir: 'memory://',
+    optimistic: [bookmarkRows],
     userId,
     worker,
     workspaceId: asWorkspaceId(workspaceId),

@@ -10,6 +10,7 @@
 // `kind`, never on the name.
 import type { ProjectionResult } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
+import type { OptimisticRows } from './optimistic.js';
 
 /** The rows a subscription asked for with `setWindow`: `start` is the first, `end` the one after the last. */
 export interface ProjectionWindow {
@@ -25,6 +26,13 @@ export interface ProjectionDefinition<Params, Row> {
   readonly kind?: 'engine';
   /** Stable concept name, e.g. 'blocked', 'my-work'. Unique within a registry. */
   readonly name: string;
+  /**
+   * What the page does with its own writes until this worker answers, when the definition spreads the
+   * `OptimisticProjection` the page gives `createOptimisticStore`. The worker does not call it.
+   * `createStoreCore` checks at boot that its table takes writes and is one of `tables`: the page would
+   * otherwise never learn that the rows contain a write.
+   */
+  readonly optimistic?: OptimisticRows<Row>;
   /**
    * Author once with Kysely, compile, execute over PGlite. `window` is what the subscription last asked
    * for with `setWindow`, and absent until it did and for a one-shot read: the rows are then those the

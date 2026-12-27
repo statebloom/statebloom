@@ -205,16 +205,28 @@ export function compileTables(schema: ClientSchema, tables: StoreTables): CoreTa
 }
 
 /**
- * Throws `ClientSchemaError` when a projection declares a table the store does not have: it would never
- * be re-run for the table it meant.
+ * Throws `ClientSchemaError` when a projection declares a table the store does not have, since it would
+ * never be re-run for the table it meant, or has an `optimistic` table whose writes it is not re-run for,
+ * since the page would go on applying them.
  */
 export function checkProjectionTables(
   schema: ClientSchema,
   projections: ReadonlyArray<RegisteredProjection<never, unknown>>
 ): void {
   const known = new Set([...definedTables(schema), ...LIBRARY_TABLES]);
-  for (const { name, tables = [] } of projections) {
-    const unknown = tables.filter((table) => !known.has(table));
+  for (const projection of projections) {
+    const { name, tables } = projection;
+    const optimistic = projection.kind === 'coordinator' ? undefined : projection.optimistic;
+    if (optimistic !== undefined) {
+      const { table } = optimistic;
+      if (!Object.hasOwn(schema.entities, table) || tables?.includes(table) === false) {
+        throw new ClientSchemaError(
+          `[store] the projection ${name} is optimistic about writes to ${table}: name that table in ` +
+            "the schema's entities and in the projection's tables"
+        );
+      }
+    }
+    const unknown = (tables ?? []).filter((table) => !known.has(table));
     if (unknown.length > 0) {
       throw new ClientSchemaError(
         `[store] the projection ${name} reads ${unknown.join(', ')}, which the schema does not define`

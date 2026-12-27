@@ -20,7 +20,7 @@ If the same generic engine drives this correctly, the seam is app-agnostic by co
 
 ## The path it exercises
 
-`createStore` in the page → `createMultiTabRuntime` in the worker → `createStoreCore`, given the app's
+`createOptimisticStore` in the page → `createMultiTabRuntime` in the worker → `createStoreCore`, given the app's
 `EntityOverlayDescriptor`, `ProjectionDefinition` and, for `createHttpIntentSubmitPort`,
 `EntityMutationAdapter`.
 
@@ -31,6 +31,9 @@ The page delivers the server's rows with `applyChanges`: an upsert older than th
 ignored, and a delete or reset removes rows. The core deletes the writes a batch confirms in the
 transaction that stores it. A `snapshot-end` after the rows that follow a reset collects an acknowledged
 create the snapshot did not deliver.
+
+The page shows a rename in the frame it is made in, however busy the worker is. `bookmark-rows.ts` says how
+a write changes a row on the page, and the worker's rows take over once they contain the write.
 
 The store is booted for the signed-in user (`userId`). A store of another user refuses the boot
 with `StoreOwnerError`, and a store a newer version of the app wrote refuses it with
@@ -45,6 +48,7 @@ boot, `'revoked'` deletes them with the workspace's bookmarks.
 | File                    | Imports                                                        | Role                                                                                                                                |
 | ----------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
 | `src/bookmark-app.ts`   | `@statebloom/local-first`, `@statebloom/core` **only**         | The app: descriptor, adapter, commands and submit port. Uses the **stable public `.` barrel** exclusively.                          |
+| `src/bookmark-rows.ts`  | `@statebloom/local-first` (types)                              | How the page shows its own writes at once. The page and the projection share it, and it brings no engine into the page.             |
 | `src/bookmark-store.ts` | `@statebloom/local-first` + `@statebloom/local-first/internal` | The store core: the projections, the table map and `createStoreCore`.                                                               |
 | `src/store.worker.ts`   | the same                                                       | The store worker of every tab: the multi-tab runtime around that core, and the HTTP transport.                                      |
 | `src/page.ts`           | `@statebloom/local-first`, `@statebloom/core`                  | The page of the browser test: one tab that shows the bookmarks and the conflicts.                                                   |
@@ -57,7 +61,8 @@ boot, `'revoked'` deletes them with the workspace's bookmarks.
 
 `reference-consumer.browser.test.ts` runs two tabs in Chromium, Firefox and WebKit. They share one store:
 a write in the tab that follows is sent by the one that leads and shows in both, a conflict reaches both
-without a request, and the tab that is left leads.
+without a request, and the tab that is left leads. A second test stops the worker, renames a bookmark and
+reads the new title from the frame painted next.
 
 ## Run it
 

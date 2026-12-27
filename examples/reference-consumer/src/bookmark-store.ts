@@ -33,6 +33,7 @@ import {
   type BookmarkValue,
   type ConflictRow,
 } from './bookmark-app';
+import { bookmarkRows } from './bookmark-rows';
 import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
 
 export interface BookmarksParams {
@@ -100,7 +101,7 @@ async function queryBookmarks(
 }
 
 const bookmarksProjection: ProjectionDefinition<BookmarksParams, BookmarkRow> = {
-  name: 'bookmarks',
+  ...bookmarkRows,
   tables: ['bookmarks'],
   query: queryBookmarks,
   rowEq: (a, b) =>

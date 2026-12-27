@@ -56,6 +56,9 @@ export {
   type WorkerLike,
   type WritePath,
 } from './client.js';
+// The same store for a page that shows its own writes before the worker answers.
+export { createOptimisticStore, type OptimisticStoreOptions } from './optimistic-store.js';
+export type { OptimisticProjection, OptimisticRows } from './projection/optimistic.js';
 export type { EvictReason, WireNewIntent } from './protocol.js';
 // One store belongs to one user: the error a boot by another user fails with, and the
 // `context.failure` values an `error` event carries for it, for a wipe made in another tab, and

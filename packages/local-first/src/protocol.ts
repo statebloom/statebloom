@@ -359,6 +359,10 @@ export interface StoreCore {
    *   `evictProject` or the coordinator's `evictWorkspace` resolved. For a `flush` the call may resolve
    *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
    *
+   * After an `emit`, each open subscription whose query reads the write gets a `delta` that names it in
+   * `writes`, once the query has run, without rows when the window is the same. A page made with
+   * `createOptimisticStore` applies the write to its rows until then.
+   *
    * It may reject, for example when the coordinator's `emit` rejects because the write could not be
    * persisted, or a revocation failed. It then sends no answer. The leader goes on with the next
    * request, and tells the tab that sent this one with an `error` event of fixed text, never the

@@ -1,6 +1,6 @@
 // The reference consumer in real browsers: two tabs, each with a store worker, one store core between
 // them, and the app's server behind HTTP. No test reaches past the page.
-import { createServer, type IncomingMessage, type Server } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import {
@@ -37,6 +37,16 @@ let bookmarks: FakeBookmarkServer;
 /** The credentials of each write the server received. */
 const tokens: unknown[] = [];
 let isServerDown = false;
+/** Gets the request a worker waits for: ending it lets the worker go on. */
+let workerBlocked = Promise.withResolvers<ServerResponse>();
+
+// Runs in every worker before the app's own code. A message on the channel stops the worker in a
+// synchronous request, which the server answers when the test says so.
+const PROLOGUE = `new BroadcastChannel('block').onmessage = () => {
+  const request = new XMLHttpRequest();
+  request.open('GET', '/blocked', false);
+  request.send();
+};`;
 
 async function bodyOf(req: IncomingMessage): Promise<Record<string, unknown>> {
   let text = '';
@@ -66,6 +76,9 @@ beforeAll(async () => {
       files.set(`/${file.fileName}`, file.type === 'chunk' ? file.code : file.source);
     }
   }
+  files.set('/app-worker.js', files.get('/worker.js') ?? '');
+  files.set('/prologue.js', PROLOGUE);
+  files.set('/worker.js', "import './prologue.js';\nimport './app-worker.js';\n");
   http = createServer((req, res) => {
     void (async () => {
       const path = new URL(req.url ?? '/', 'http://localhost').pathname;
@@ -78,6 +91,8 @@ beforeAll(async () => {
       } else if (file !== undefined) {
         res.setHeader('content-type', TYPES[path.split('.').at(-1) ?? ''] ?? 'application/wasm');
         res.end(file);
+      } else if (path === '/blocked') {
+        workerBlocked.resolve(res);
       } else if (req.method === 'GET') {
         res.end(JSON.stringify(bookmarks.rows()));
       } else {
@@ -114,6 +129,7 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
     bookmarks = createFakeBookmarkServer();
     tokens.length = 0;
     isServerDown = false;
+    workerBlocked = Promise.withResolvers();
     context = await browser?.newContext();
   });
   afterEach(() => context?.close(), scaled(30_000));
@@ -183,5 +199,46 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       expect(await c.evaluate(titles)).toEqual([]);
     },
     scaled(120_000)
+  );
+
+  it(
+    `paint a write in the frame it is made in while the worker is blocked, in ${type.name()}`,
+    async () => {
+      const page = await tab('token');
+      await page.evaluate((id) => app.create(id, 'Kernel docs'), B1);
+      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(1);
+      await page.evaluate(() => app.sync());
+      await poll(page, titles).toEqual(['Kernel docs']);
+
+      await page.evaluate(() => new BroadcastChannel('block').postMessage('now'));
+      const release = await workerBlocked.promise;
+      const painted = await page.evaluate(
+        (id) =>
+          new Promise<string | null>((resolve) => {
+            requestAnimationFrame(() => {
+              // Asked for before the write, so it runs ahead of whatever the write asks of the next frame:
+              // it reads what this frame has painted.
+              requestAnimationFrame(() => resolve(document.body.textContent));
+              void app.rename(id, 'My docs', 1);
+            });
+          }),
+        B1
+      );
+      expect(JSON.parse(painted ?? '')).toMatchObject({
+        bookmarks: [{ optimistic: true, title: 'My docs' }],
+      });
+      expect(release.writableEnded).toBe(false); // the worker is still waiting
+
+      release.end();
+      await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(2);
+      await page.evaluate(() => app.sync());
+      await poll(page, titles).toEqual(['My docs']);
+      // The old title never came back in between.
+      const history = await page.evaluate(() => app.history());
+      const first = history.findIndex((state) => state.includes('My docs'));
+      expect(history.slice(first).filter((state) => state.includes('Kernel docs'))).toEqual([]);
+      expect(await page.evaluate(() => app.errors())).toEqual([]);
+    },
+    scaled(90_000)
   );
 });

@@ -508,6 +508,23 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
+  it('refuses a projection the page could go on applying writes to', async () => {
+    const [notes] = projectionsCounting({});
+    const optimistic = (table: string, tables: string[]) => ({
+      ...(notes as ProjectionDefinition<unknown, Row>),
+      optimistic: { apply: (it: Row) => it, key: (it: Row) => it.id, table },
+      tables,
+    });
+    // `labels` takes no writes, and the second one is not read again after a write to `notes`.
+    for (const projection of [optimistic('labels', ['labels']), optimistic('notes', ['labels'])]) {
+      const it = setup({ projections: [projection] });
+      await expect(it.core.handle(BOOT)).rejects.toThrow(/notes is optimistic about writes to/);
+    }
+    const it = setup({ projections: [optimistic('notes', ['notes'])] });
+    await it.core.handle(BOOT);
+    await it.core.dispose();
+  });
+
   it('answers a window with its rows, and with `answered` when it is the one already shown', async () => {
     const it = await booted();
     await it.core.handle(sync(row(1, 'one'), row(2, 'two'), row(3, 'three')));
