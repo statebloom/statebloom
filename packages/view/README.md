@@ -842,7 +842,9 @@ second copy logs one `console.warn` naming both versions; production bundles con
 Each entry point that matters carries a byte budget, minified + gzip level 9, recorded per `exports`
 subpath in `size-budget.json`: the root barrel, `/view` (<!-- generated:view-entry-budget -->15,950<!-- /generated:view-entry-budget --> bytes), `/overlays`,
 `/virtual-list`, `/table`, `/context`, `/announcer` and `/anchor`. `@statebloom/ui`'s
-`size-budget.json` does the same for its root entry and for `/input`, the no-build island's graph.
+`size-budget.json` does the same for its root entry and for `/input`, the no-build island's graph, and
+`@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
+`createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.
 `pnpm check:size-budget` measures each: esbuild bundles the built file the `exports` map names for the
 browser as one ES module with nothing external (`lit-html`, `motion` and `@floating-ui/dom` are
 counted when the entry reaches them), minified, with `import.meta.env.DEV` false, and the size is that

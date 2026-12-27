@@ -64,7 +64,7 @@ export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './sto
 export { removeDataDir } from './data-dir.js';
 // A store written by a newer schema version than the booting code's is refused, not discarded.
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
-export { REQUEST_FAILURE } from './protocol.js';
+export { REQUEST_FAILURE } from './request-failure.js';
 
 // ── Projection registry + source factories ──────────────────────────────────
 export {

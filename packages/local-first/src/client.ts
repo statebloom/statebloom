@@ -15,15 +15,15 @@ import type {
 import type { InspectionSnapshot } from './inspect.js';
 import type { SyncState } from './intent/coordinator.js';
 import type { SyncSink } from './sync/sync-source.js';
-import {
-  REQUEST_FAILURE,
-  type EvictReason,
-  type MessageHandler,
-  type StoreEvent,
-  type StoreRequest,
-  type TraceCarrier,
-  type WireNewIntent,
+import type {
+  EvictReason,
+  MessageHandler,
+  StoreEvent,
+  StoreRequest,
+  TraceCarrier,
+  WireNewIntent,
 } from './protocol.js';
+import { REQUEST_FAILURE } from './request-failure.js';
 import {
   createTraceBuffer,
   traced,
