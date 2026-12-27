@@ -1290,7 +1290,11 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    await c.evict({ entities: [A], intents: [], namesProject: () => false });
+    await c.evict({
+      entities: [{ id: A, table: 'tasks' }],
+      intents: [],
+      namesProject: () => false,
+    });
     held.resolve({ type: 'reject' });
     await inFlight;
 
@@ -1334,7 +1338,11 @@ describe('eviction while a flush is parked mid-submit', () => {
         timeout: scaledTimeout(1000),
       });
 
-      await c.evict({ entities: [A], intents: [], namesProject: () => false });
+      await c.evict({
+        entities: [{ id: A, table: 'tasks' }],
+        intents: [],
+        namesProject: () => false,
+      });
       held.resolve();
       await inFlight;
 

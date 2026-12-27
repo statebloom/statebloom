@@ -155,6 +155,7 @@ export {
   type WritePathCoordinator,
 } from './intent/coordinator.js';
 export type { EvictedWrites } from './evict.js';
+export type { EvictedEntity } from './evict-quarantine.js';
 
 // ── Write-path bindings (entity-agnostic; the task/comment adapters are excluded) ──
 export {

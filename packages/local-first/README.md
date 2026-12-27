@@ -973,33 +973,35 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   succeeds. Repeating one that succeeded deletes nothing more.
 - Revoking one project (`evict-project`): `evictProject` (`@statebloom/local-first/internal`)
   deletes, in one transaction, the project's rows and the intents for its entities, unsent writes
-  included: the entities of its rows (the project itself, a `kind: 'self'` entry such as
-  `projects`, and the likes of its `tasks` and their `comments`), and its creates that have not
-  synced yet, found by the project column or pivot key in their `change`. Once an entity
-  whose id is a UUID has a synced row, the row decides: a task that moved to another project keeps
-  its writes, even with its create still in the log. With any other id, which may be unique only in
-  its table, those writes are evicted while that create is in the log or the quarantine; so are the
-  logged writes of another project's row with the same id in another table, since a write does not
-  say which table it is for. The row itself stays. It returns what it evicted, and the store core
-  passes that on, `await coordinator.evict(await evictProject(engine, projectId, tables))`, so none
-  of those writes is sent, overlays or is listed as a conflict or a reject
-  (`evict.test.ts`, "evictProject and the intent log"). In the same transaction it
-  deletes the quarantined rows that name the project or one of its entities, and those it cannot
-  attribute to any project, because they may hold the project's content. A quarantined row stays
-  only when it is attributable to another project: by its entity, by a project column or by a pivot
-  key (`evict.test.ts`, "evictProject and the intent quarantine"). A quarantined create of the
-  project also ties logged writes to it: the edits of its entity, and the creates that depend on it
-  (a comment on a quarantined task), are evicted and returned too. A synced row whose pivot has no
-  row here (a comment that arrived before its task) goes when a create of the pivot, logged or
-  quarantined, puts it in the project (`evict.test.ts`, "evictProject and rows on a task with no
-  synced row"). A UUID matches in upper case, without hyphens or in braces too; any other id matches
-  exactly. An edit in the log of an entity with no row, and no create left in the log or the
-  quarantine, names no project and is not evicted, and neither is a synced row whose pivot is such
-  an entity. A create whose `emit` has not persisted it yet is not evicted either: the next flush
-  sends it and the server refuses it. Conflicts and the feed have their own rules below. Each
-  `kind: 'direct'` and `kind: 'via-pivot'` entry sets
-  `idColumn`: the column naming its rows' entities, or `null` for a table whose rows are not entities
-  the intent log writes to (a link table with no single id column).
+  included: the entities of its rows (the project itself, a `kind: 'self'` entry such as `projects`,
+  and the likes of its `tasks` and their `comments`), and its creates that have not synced yet,
+  found by the project column or pivot key in their `change`. Once an entity has a synced row, the
+  row decides: a task that moved to another project keeps its writes, even with its create still in
+  the log. An id is compared only with the ids of the table it refers to: a write names its table
+  (`entityTable`), and the map says what its columns refer to. So with integer ids, revoking project
+  7 leaves alone task 7 of another project, and a comment with the id of one of its tasks
+  (`evict.test.ts`, "with ids that are unique only per table"). In a column the map does not
+  declare, a UUID or another string counts when it is an id of the project, and a number never does.
+  The eviction returns what it evicted, and the store core passes that on,
+  `await coordinator.evict(await evictProject(engine, projectId, tables))`, so none of those writes
+  is sent, overlays or is listed as a conflict or a reject (`evict.test.ts`, "evictProject and the
+  intent log"). In the same transaction it deletes the quarantined rows that name the project or one
+  of its entities, and those it cannot attribute to any project, because they may hold the project's
+  content. A quarantined row stays only when it is attributable to another project: by its entity,
+  by a project column or by a pivot key (`evict.test.ts`, "evictProject and the intent quarantine").
+  One with no usable `entity_table` has no entity to go by. A quarantined create of the project also
+  ties logged writes to it: the edits of its entity, and the creates that depend on it (a comment on
+  a quarantined task), are evicted and returned too. A synced row whose pivot has no row here (a
+  comment that arrived before its task) goes when a create of the pivot, logged or quarantined, puts
+  it in the project (`evict.test.ts`, "evictProject and rows on a task with no synced row"). A UUID
+  matches in upper case, without hyphens or in braces too; any other id matches exactly. An edit in
+  the log of an entity with no row, and no create left in the log or the quarantine, names no
+  project and is not evicted, and neither is a synced row whose pivot is such an entity. A create
+  whose `emit` has not persisted it yet is not evicted either: the next flush sends it and the
+  server refuses it. Conflicts and the feed have their own rules below. Each `kind: 'direct'` and
+  `kind: 'via-pivot'` entry sets `idColumn`: the column naming its rows' entities, or `null` for a
+  table whose rows are not entities the intent log writes to (a link table with no single id
+  column).
 - **Conflicts of a revoked project.** A conflict holds the server's row, and that row can be in the
   project when the local one is gone or still names another project. `evictProject` reads it with the
   rule of the quarantine: the conflict is deleted when the row names the project or one of its

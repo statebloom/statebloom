@@ -13,7 +13,7 @@ import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { recordGauge, traced } from '@statebloom/observe';
 import type { EvictedWrites } from '../evict.js';
-import { idKey } from '../id-key.js';
+import { idKey, rowKey } from '../id-key.js';
 import { spanClock, spanOptions, traceParent, type TraceSettings } from '../trace.js';
 import {
   acknowledgeReject,
@@ -724,14 +724,18 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // the user still learns that the write did not go through, and the project's row is kept nowhere.
   async function settle(id: IntentId, answer: ServerResult<V>): Promise<void> {
     await onPersistChain(async () => {
+      const before = log;
+      const entityTable = before.intents.find((it) => it.id === id)?.entityTable;
+      if (entityTable === undefined) return; // evicted while it was answered
       const namesEvicted =
         answer.type === 'conflict' &&
-        evictedSinceSent.get(id)?.some((namesProject) => namesProject(answer.currentValue));
+        evictedSinceSent
+          .get(id)
+          ?.some((namesProject) => namesProject(answer.currentValue, entityTable));
       const result: ServerResult<V> = namesEvicted === true ? { type: 'reject' } : answer;
-      const before = log;
       const answered = applyServerResult(before, id, result);
       const settled = answered.intents.find((it) => it.id === id);
-      if (answered === before || settled === undefined) return; // evicted while it was answered
+      if (answered === before || settled === undefined) return;
       // A write that only an emit still persisting has superseded is `queued` in its row, and is
       // queued again if that emit fails, so a refused create takes it down too.
       const dependents = insertDependents(before, id);
@@ -1169,16 +1173,21 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     applySyncBatch,
 
     async evict({ entities, intents, namesProject }) {
-      const entityKeys = new Set(entities.map(idKey));
+      const entityKeys = new Set(entities.map(({ id, table }) => rowKey(table, id)));
+      // `base` and `deletedWhileUnanswered` do not say which table an id is of. Dropping too much
+      // of them is safe: the next sync restores a `base` row.
+      const idKeys = new Set(entities.map(({ id }) => idKey(id)));
       const intentKeys = new Set(intents.map(idKey));
-      const isEvicted = (entityId: EntityId): boolean => entityKeys.has(idKey(entityId));
+      const isEvicted = (entityId: EntityId): boolean => idKeys.has(idKey(entityId));
       const base = writableBase();
       for (const entityId of base.keys()) if (isEvicted(entityId)) base.delete(entityId);
       log = { base, intents: log.intents, conflicts: log.conflicts, rejects: log.rejects };
       for (const entityId of deletedWhileUnanswered) {
         if (isEvicted(entityId)) deletedWhileUnanswered.delete(entityId);
       }
-      const dropped = dropIntents((it) => isEvicted(it.entityId) || intentKeys.has(idKey(it.id)));
+      const dropped = dropIntents(
+        (it) => entityKeys.has(rowKey(it.entityTable, it.entityId)) || intentKeys.has(idKey(it.id))
+      );
       for (const it of log.intents) {
         if (!awaitsAnswer(it)) continue;
         evictedSinceSent.set(it.id, [...(evictedSinceSent.get(it.id) ?? []), namesProject]);
@@ -1187,7 +1196,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         // An answer stored after `evictProject` read the conflicts and before this ran, or being
         // stored when it did, is in the log by now.
         const late = new Set(
-          log.conflicts.filter((it) => namesProject(it.serverValue)).map((it) => it.intentId)
+          log.conflicts
+            .filter((it) => namesProject(it.serverValue, it.entityTable))
+            .map((it) => it.intentId)
         );
         if (dropped.length === 0 && late.size === 0) return;
         await persistence.remove([...dropped, ...late]);

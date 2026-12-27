@@ -21,3 +21,8 @@ export function canonicalId(id: string): string {
   if (!UUID_KEY.test(key)) return id;
   return key.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
+
+/** One key for a row of `table`: ids are compared as {@link idKey}s, and only within their table. */
+export function rowKey(table: string, id: string): string {
+  return JSON.stringify([table, idKey(id)]);
+}

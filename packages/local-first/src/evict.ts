@@ -3,13 +3,12 @@
 import {
   asEntityId,
   asIntentId,
-  type EntityId,
   type IntentId,
   type ProjectId,
   type WorkspaceId,
 } from '@statebloom/core';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
-import { evictHeldWrites, projectNamer } from './evict-quarantine.js';
+import { evictHeldWrites, projectNamer, type EvictedEntity } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
 import { workspaceOf, type WritePathCoordinator } from './intent/coordinator.js';
 import { clearQuarantine } from './intent/quarantine.js';
@@ -207,7 +206,7 @@ function inProject(
   switch (resolution.kind) {
     case 'self':
       // A create of the project itself is a write to that entity.
-      return params.isAnyOf(source === 'rows' ? read(resolution.idColumn) : 'entity_id::text', [
+      return params.isAnyOf(source === 'rows' ? read(resolution.idColumn) : 'entity_id', [
         evicted.project,
       ]);
     case 'direct':
@@ -241,31 +240,41 @@ async function dropSynced(
   for (const row of synced.rows) keys.delete(idKey(row.id));
 }
 
+/** The entities of `table` with an unsynced create in the log that meets `condition`. */
+async function createsOf(
+  tx: PgliteTransaction,
+  table: string,
+  condition: (params: Params) => string
+): Promise<ReadonlyArray<string>> {
+  const params = new Params();
+  const creates = await tx.query<{ id: string }>(
+    `SELECT entity_id AS id FROM intents WHERE expected_revision = 0 ` +
+      `AND ${params.isAnyOf('entity_table', [table])} AND (${condition(params)})`,
+    params.values
+  );
+  return creates.rows.map((row) => row.id);
+}
+
 /**
- * The project's pivots that have no row, by the creates that name the project: those in the log, and
- * `quarantined`, the {@link idKey}s of those the quarantine ties to it, by project column. One with a
- * row is left out, since the row decides: it may have moved to another project since its create.
+ * The project's pivots that have no row, by the creates that name the project: those in the log,
+ * and `held`, the {@link idKey}s of those the quarantine and the conflicts tie to it, by table. One
+ * with a row is left out, since the row decides: it may have moved to another project since its
+ * create.
  */
 async function unsyncedPivots(
   tx: PgliteTransaction,
   project: string,
-  quarantined: ReadonlyMap<string, ReadonlyArray<string>>,
+  held: ReadonlyMap<string, ReadonlyArray<string>>,
   scopedTables: EvictProjectScopedTables
 ): Promise<EvictedKeys['pivots']> {
   const pivots = new Map<ProjectPivot, ReadonlyArray<string>>();
   for (const resolution of Object.values(scopedTables)) {
     if (!('pivot' in resolution) || pivots.has(resolution.pivot)) continue;
     const { pivot } = resolution;
-    const ofCreates = new Params();
-    const creates = await tx.query<{ id: string }>(
-      `SELECT entity_id::text AS id FROM intents WHERE expected_revision = 0 ` +
-        `AND ${ofCreates.isAnyOf(`change->>'${pivot.projectColumn}'`, [project])}`,
-      ofCreates.values
+    const creates = await createsOf(tx, pivot.table, (params) =>
+      params.isAnyOf(`change->>'${pivot.projectColumn}'`, [project])
     );
-    const keys = new Set([
-      ...(quarantined.get(pivot.projectColumn) ?? []),
-      ...creates.rows.map((row) => idKey(row.id)),
-    ]);
+    const keys = new Set([...(held.get(pivot.table) ?? []), ...creates.map(idKey)]);
     await dropSynced(tx, keys, pivot.table, pivot.idColumn);
     pivots.set(pivot, [...keys]);
   }
@@ -276,17 +285,15 @@ async function unsyncedPivots(
  * The entities of the project the intent log may hold writes for: the keys of its rows in every
  * entity table, and the entities of its creates not synced yet. A create still in the log whose
  * entity has a row is not one of those: the row decides, since it may have moved to another project
- * since its create. Only for a UUID, though: any other id may be unique in its table alone, so the
- * row can be another entity's, and the create counts. Read before any row is deleted, since a
- * `via-pivot` table and an unsynced create of a dependent row both resolve through the pivot's rows.
+ * since its create. Read before any row is deleted, since a `via-pivot` table and an unsynced
+ * create of a dependent row both resolve through the pivot's rows.
  */
 async function projectEntities(
   tx: PgliteTransaction,
   evicted: EvictedKeys,
   scopedTables: EvictProjectScopedTables
-): Promise<ReadonlyArray<EntityId>> {
-  const ids = new Set<string>();
-  const created = new Set<string>();
+): Promise<ReadonlyArray<EvictedEntity>> {
+  const entities: EvictedEntity[] = [];
   for (const [table, resolution] of Object.entries(scopedTables)) {
     const key = entityKey(resolution);
     if (key === undefined) continue;
@@ -296,27 +303,19 @@ async function projectEntities(
         `WHERE ${inProject(resolution, 'rows', evicted, ofRows)}`,
       ofRows.values
     );
-    for (const row of rows.rows) ids.add(row.id);
-    const ofCreates = new Params();
-    const creates = await tx.query<{ id: string }>(
-      `SELECT entity_id::text AS id FROM intents ` +
-        `WHERE expected_revision = 0 AND (${inProject(resolution, 'creates', evicted, ofCreates)})`,
-      ofCreates.values
+    const created = await createsOf(tx, table, (params) =>
+      inProject(resolution, 'creates', evicted, params)
     );
-    for (const row of creates.rows) created.add(row.id);
+    const unsynced = new Set(created.map(idKey));
+    await dropSynced(tx, unsynced, table, key);
+    for (const id of [
+      ...rows.rows.map((row) => row.id),
+      ...created.filter((it) => unsynced.has(idKey(it))),
+    ]) {
+      entities.push({ id: asEntityId(id), table });
+    }
   }
-  // Against every entity table: a create does not say which table it is for, and one can match the
-  // entry of a table other than its own, which has no row for it.
-  const unsynced = new Set([...created].map(idKey).filter((key) => UUID_KEY.test(key)));
-  for (const [table, resolution] of Object.entries(scopedTables)) {
-    const key = entityKey(resolution);
-    if (key !== undefined) await dropSynced(tx, unsynced, table, key);
-  }
-  for (const id of created) {
-    const key = idKey(id);
-    if (!UUID_KEY.test(key) || unsynced.has(key)) ids.add(id);
-  }
-  return [...ids].map((id) => asEntityId(id));
+  return entities;
 }
 
 /** The ids of the project's rows in every pivot table, with its unsynced pivots. */
@@ -340,14 +339,15 @@ async function projectPivots(
 /** What {@link evictProject} evicted: the coordinator's `evict` takes it as it is. */
 export interface EvictedWrites {
   /** The project's entities: every write to one is gone, and so must be what memory holds of it. */
-  readonly entities: ReadonlyArray<EntityId>;
+  readonly entities: ReadonlyArray<EvictedEntity>;
   /** Single writes that are gone while their entity stays: its conflicts with a row of the project. */
   readonly intents: ReadonlyArray<IntentId>;
   /**
    * Whether a row of the server names the project, one of its entities or one of its pivot rows. The
    * coordinator asks it about the answer to a write that was on the wire during the eviction.
+   * `entityTable` is the table of that write, whose columns the row has.
    */
-  readonly namesProject: (value: unknown) => boolean;
+  readonly namesProject: (value: unknown, entityTable: string) => boolean;
 }
 
 /**
@@ -359,10 +359,8 @@ export interface EvictedWrites {
  * (see {@link ProjectScopedResolution}): with a map of `projects`, `tasks` and `comments`, the
  * project itself, its tasks and the comments on them. It deletes their rows in the store's `intents`
  * table, queued and unsent writes included, then the project's rows table by table. An entity with a
- * UUID and a synced row belongs to the project that row names, whatever its create in the log says,
- * so a task that moved to another project keeps its row and its writes. Any other id may name a row of
- * each table, so its unsynced create decides too: such a task keeps its row, but its logged writes go
- * while a create naming this project is in the log or the quarantine. It also deletes the
+ * synced row belongs to the project that row names, whatever its create in the log says, so a task
+ * that moved to another project keeps its row and its writes. It also deletes the
  * quarantined rows (`readQuarantinedIntents`) and the conflicts, by the server's row in their
  * `conflict_snapshot`, that name the project or one of its entities, and those that cannot be
  * attributed to any project, since they may hold the project's content; one attributable to another
@@ -376,6 +374,11 @@ export interface EvictedWrites {
  * conflict or a reject.
  *
  * The host stops the project's sync feed first: a batch applied after this writes its rows again.
+ *
+ * An id is compared only with the ids of the table it refers to, so with integer ids, task 7 and
+ * project 7 are apart. An entity's table is the `entityTable` its writes were emitted with, and the
+ * table of an id under a column is the one `scopedTables` gives for it. A column the map does not
+ * declare counts when it holds a UUID or another string that is not a number.
  *
  * A UUID matches in any spelling Postgres reads (upper case, without hyphens, in braces), whether
  * `projectId`, a project column or a write spells it so; any other id matches exactly.
@@ -410,35 +413,45 @@ export async function evictProject(
     let evicted: EvictedKeys = { pivots, project };
     let known = await projectEntities(tx, evicted, scopedTables);
     // First: attributing a held write reads the rows and intents deleted below.
-    const held = await evictHeldWrites(tx, projectId, known, scopedTables);
-    if (held.entities.length > 0 || [...held.pivots.values()].flat().length > 0) {
+    const held = await evictHeldWrites(tx, projectId, scopedTables);
+    if (held.entities.length > 0 || [...held.unsynced.values()].flat().length > 0) {
       // Its entity can be a pivot too: find the synced rows that depend on it.
-      pivots = await unsyncedPivots(tx, project, held.pivots, scopedTables);
+      pivots = await unsyncedPivots(tx, project, held.unsynced, scopedTables);
       evicted = { pivots, project };
       known = await projectEntities(tx, evicted, scopedTables);
     }
-    const entities = new Set([...known, ...held.entities]);
+    // By table and id as spelled: the caller matches its log by the spelling the log uses, which a
+    // text column keeps.
+    const entities = new Map<string, EvictedEntity>();
+    const byTable = new Map<string, Set<string>>();
+    const addEntity = (entity: EvictedEntity): void => {
+      entities.set(JSON.stringify([entity.table, entity.id]), entity);
+      const keys = byTable.get(entity.table);
+      if (keys === undefined) byTable.set(entity.table, new Set([idKey(entity.id)]));
+      else keys.add(idKey(entity.id));
+    };
+    for (const entity of [...known, ...held.entities]) addEntity(entity);
     const namesProject = projectNamer(
       projectId,
-      [...entities],
+      [...entities.values()],
       await projectPivots(tx, evicted),
       scopedTables
     );
     const intents: IntentId[] = [];
     if (entities.size > 0 || held.intents.length > 0) {
-      // As text: a quarantined row's entity id need not be a value of the column's type.
       const params = new Params();
-      const keys = new Set([...entities].map(idKey));
-      const written = params.isAnyOf('entity_id::text', [...keys]);
-      const conflicted = params.isAnyOf('id::text', held.intents.map(idKey));
-      const deleted = await tx.query<{ entity: string; id: string }>(
-        `DELETE FROM intents WHERE ${written} OR ${conflicted} ` +
-          'RETURNING id::text AS id, entity_id::text AS entity',
+      const conditions = [...byTable].map(
+        ([table, keys]) =>
+          `${params.isAnyOf('entity_table', [table])} AND ${params.isAnyOf('entity_id', [...keys])}`
+      );
+      conditions.push(params.isAnyOf('id', held.intents.map(idKey)));
+      const deleted = await tx.query<{ entity: string; id: string; table: string }>(
+        `DELETE FROM intents WHERE ${conditions.join(' OR ')} ` +
+          'RETURNING id, entity_table AS table, entity_id AS entity',
         params.values
       );
-      for (const { entity, id } of deleted.rows) {
-        // The caller matches its log by the spelling the log uses, which a text column keeps.
-        if (keys.has(idKey(entity))) entities.add(asEntityId(entity));
+      for (const { entity, id, table } of deleted.rows) {
+        if (byTable.get(table)?.has(idKey(entity))) addEntity({ id: asEntityId(entity), table });
         else intents.push(asIntentId(id));
       }
     }
@@ -450,7 +463,7 @@ export async function evictProject(
       const rows = inProject(resolution, 'rows', evicted, params);
       await tx.query(`DELETE FROM "${table}" WHERE ${rows}`, params.values);
     }
-    return { entities: [...entities], intents, namesProject };
+    return { entities: [...entities.values()], intents, namesProject };
   });
 }
 
