@@ -998,7 +998,7 @@ that has no container to hand over. The tag is the container: give it a height a
 numbers are attributes; rows, columns and functions are properties.
 
 ```html
-<sb-table caption="Tasks" row-height="36" multiselectable></sb-table>
+<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)" multiselectable></sb-table>
 ```
 
 ```js
@@ -1027,11 +1027,18 @@ table.addEventListener('sort-change', () => {
 In a lit template, `virtualList()` and `table()` take the same options and a callback for each event:
 
 ```ts
-table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 36, rowId, rows: rows() });
+table({
+  caption: 'Tasks',
+  columns,
+  onSortChange: load,
+  rowHeight: 'calc(1lh + 0.75rem)',
+  rowId,
+  rows: rows(),
+});
 ```
 
 In a framework, write the tag and bind the lists as properties. In React 19:
-`<sb-table caption="Tasks" row-height={36} columns={columns} rows={tasks} rowId={rowId} />`.
+`<sb-table caption="Tasks" row-height="2.25rem" columns={columns} rows={tasks} rowId={rowId} />`.
 
 `caption` (`label` on `sb-virtual-list`), `row-height`, `columns`, `rows` and `rowId` are required; until
 they are there the element shows nothing. Writes in one task show together, and `updateComplete` resolves
@@ -1041,6 +1048,7 @@ after them. `selectIndex()` and the other methods show them first.
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `rows`                            | The rows in order. `null` holds the place of a row that is not loaded. The same array again is taken as unchanged.          |
 | `start`, `count`                  | For a window of a larger result: the rank of the first row, and the length of the result. Answer `window-change` with them. |
+| `rowHeight`                       | A number of pixels, or a CSS length that follows the font; see [below](#row-height).                                        |
 | `rowId`                           | The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                                |
 | `multiselectable`                 | Lets the user select several rows. Without it only the cursor row is marked.                                                |
 | `selectionColumn`, `rowLabel`     | A first column of checkboxes, and the name of each row's box; see [below](#checkboxes-for-selecting-rows).                  |
@@ -1050,8 +1058,8 @@ after them. `selectIndex()` and the other methods show them first.
 `selection` and `sort` follow the user, and are current when their event fires. A write always applies and
 fires no event, so write them only to change them: a new array with the ids from before the user's choice
 undoes that choice. Cells render again when `columns` is a new array; keep the array when nothing in it
-changed. Adding, removing or renaming a column, and changing the row height or the keymap, builds the grid
-anew with its cursor, selection and scroll position. Focus in a cell returns to the same control of that
+changed. Adding, removing or renaming a column, and changing the keymap, builds the grid anew with its
+cursor, selection and scroll position. Focus in a cell returns to the same control of that
 row and column, or to the grid when it is gone. Taking a required option away removes the grid with its
 cursor and scroll position.
 
@@ -1098,7 +1106,12 @@ Without a keyboard, a press selects one row and opens it. `selectionColumn` puts
 before the others, so that several rows can be selected by touch, or with a mouse alone:
 
 ```html
-<sb-table caption="Tasks" row-height="36" multiselectable selection-column></sb-table>
+<sb-table
+  caption="Tasks"
+  row-height="calc(1lh + 0.75rem)"
+  multiselectable
+  selection-column
+></sb-table>
 ```
 
 ```js
@@ -1246,7 +1259,7 @@ const list = createVirtualList<Task>({
   columns,
   container,
   multiselectable: true,
-  rowHeight: 36,
+  rowHeight: 'calc(1lh + 0.75rem)',
   rowId: (row) => row.id,
   onSelectionChange: (_ranks, _rows, ids) => showBulkActions(ids),
   keymap: {
@@ -1441,12 +1454,49 @@ A `role="grid"` needs an accessible name. Pass `label` to `createVirtualList`, o
 locale switch set `aria-label` on the container again. `<sb-virtual-list>` and `<sb-table>` follow the
 `label` or `caption` as you change it.
 
+## Row height
+
+Every row of a grid, and its header, has the height `rowHeight` gives: a number of CSS pixels, or a CSS
+length as text.
+
+```html
+<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>
+```
+
+- **Choose a length for rows of text**, which is most grids. `1lh` is one line of the grid's own text, so
+  `calc(1lh + 0.75rem)` is a line with 0.75rem for the space above and below it. The rows grow with the
+  root font size, the font size and line height of the grid, a web font that loads, and the text spacing
+  a reader sets (WCAG 1.4.12), so no line is cut in its height. A length in `rem` alone, such as
+  `2.25rem`, follows the root font size but not the line height.
+- **Choose a number when the content has a size in pixels**, such as a thumbnail or a chart of 48 px.
+  Text in such a row is cut when the reader makes it larger than the row. A number has nothing to
+  measure.
+
+The list writes the length on the header row, measures it, and rounds it up to a whole pixel. So `lh` and
+`em` refer to the font of the grid. If your styles give the cells a larger font than the grid, set that
+font on the grid instead. Leave the cells' vertical padding out of the line: with the height above it can
+be up to 0.375rem on each side.
+
+When the measured height changes, the rows are laid out again in place: the same row stays at the top,
+and focus, an open editor and the selection stay. The same holds when you write another `rowHeight`, or
+call `setRowHeight()` on the handle of `createVirtualList` or on the `list` of `createTable`. If the rows
+get lower at the end of the list, the last row stays at the bottom edge instead. A grid that is hidden
+gets its height when it is shown.
+
+A percentage, a keyword such as `auto` and a misspelled unit have no height to measure. The rows are then
+`calc(1lh + 0.75rem)` high, and development builds say so once
+([SB410](https://docs.statebloom.dev/diagnostics/#row-height-length)).
+
+Size the grid in the same units, so that it shows as many rows with larger text:
+`height: calc(11 * (1lh + 0.75rem))` is the header and ten rows. `viewportHeight` is a number of pixels
+for an environment without layout; leave it out in a page.
+
 ## Grid column layout needs no stylesheet
 
 `createVirtualList` (and so `createTable`) lays out its own columns with inline styles: the header
 and every data row is a CSS grid whose tracks are the container's `--vlist-cols` custom property
 (`createTable`'s `gridTemplateColumns` sets it), or equal-width columns when it is unset, and each
-row clips to its fixed `rowHeight`.
+row clips to its `rowHeight`.
 
 Columns share the width of the grid, so they get narrower with it. To give them a minimum width, set
 `gridTemplateColumns` (on a `createVirtualList` container, `--vlist-cols`) with `minmax()` or a fixed
@@ -1461,12 +1511,10 @@ the keys bring the active cell or header into view. Name one width for each colu
 depends on content, such as `auto` or `max-content`: each row is its own CSS grid, so such columns do
 not line up.
 
-Every header and body cell is one line: text that does not fit its column ends in an ellipsis. Rows
-are positioned by `rowHeight` and are not measured, so they do not grow, including under a reader's
-own text spacing (WCAG 1.4.12). What the ellipsis hides stays in the cell for a screen reader but
-cannot be seen, so give the full value somewhere else, such as the detail `onActivate` opens or the
-keymap's row preview. Choose a `rowHeight` of at least one line at a line height of 1.5 (21 px for
-14 px text), plus any cell padding. An element you render inside a cell that lays out its own text
+Every header and body cell is one line: text that does not fit its column ends in an ellipsis. What
+the ellipsis hides stays in the cell for a screen reader but cannot be seen, so give the full value
+somewhere else, such as the detail `onActivate` opens or the keymap's row preview. A row does not get
+higher for longer text, whatever `rowHeight` says. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
 Give the grid a height. Without one every row renders. Every column renders too, also one scrolled

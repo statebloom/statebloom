@@ -45,10 +45,9 @@ function elementDemo(): HTMLElement {
     columns: ELEMENT_COLUMNS,
     gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
     overscan: 0,
-    rowHeight: 36,
+    rowHeight: 'calc(1lh + 0.75rem)',
     rowId: (row: Task) => row.id,
     rows: tasks,
-    viewportHeight: 216,
   });
   element.addEventListener('sort-change', () => {
     const query = { columnFilters: {}, globalFilter: '', sort: element.sort ?? null };
@@ -136,13 +135,10 @@ export const section: GallerySection = {
           const rows = sorted(original, key as keyof Task, direction);
           table.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
         },
-        // Six whole rows under the header (gallery.css gives the container 36px + 6 x 36px) and no
-        // overscan: a row cut off by the container's edge would still be laid out over the
-        // content below it.
+        // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
-        rowHeight: 36,
+        rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
-        viewportHeight: 216,
       });
       table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
     });

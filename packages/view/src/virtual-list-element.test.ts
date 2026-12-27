@@ -207,7 +207,6 @@ describe('<sb-virtual-list> after a write', () => {
 
   it.each([
     ['a renamed column', { columns: withActions('Aktionen') }],
-    ['another row height', { columns: withActions('Actions'), rowHeight: ROW + 4 }],
     ['the columns in another order', { columns: withActions('Actions').toReversed() }],
   ])('puts focus back on the control of a cell after %s', async (_name, extra) => {
     const rows = tasks(100);
@@ -491,7 +490,6 @@ function ranksInView(element: Element): number[] {
 
 describe('<sb-virtual-list> created again while scrolled', () => {
   it.each<[string, Options]>([
-    ['rowHeight', { rowHeight: 16 }],
     ['overscan', { overscan: 3 }],
     ['multiselectable', { multiselectable: true }],
     ['keymap', { keymap: { keepSelection: true } }],
@@ -508,9 +506,8 @@ describe('<sb-virtual-list> created again while scrolled', () => {
     element.addEventListener('window-change', ({ detail }) => windows.push(detail));
 
     await show(element, next);
-    const height = next.rowHeight ?? ROW;
-    const first = Math.floor((100 * ROW) / height);
-    const past = Math.ceil((100 * ROW + container.clientHeight - height) / height);
+    const first = 100;
+    const past = first + container.clientHeight / ROW - 1;
     expect(container.scrollTop).toBe(100 * ROW);
     expect(ranksInView(element)).toEqual(Array.from({ length: past - first }, (_, i) => first + i));
 

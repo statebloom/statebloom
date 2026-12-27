@@ -2,7 +2,12 @@
 // module function takes this object first.
 import { type CatalogSource, type GridMessages, messageSource } from './messages.js';
 import { type Dispose, type Signal, untrack } from './signals.js';
-import { computeScrollAdjustment, computeVisibleRange, type VisibleRange } from './vlist-layout.js';
+import {
+  computeScrollAdjustment,
+  computeVisibleRange,
+  type RowModel,
+  type VisibleRange,
+} from './vlist-layout.js';
 import type { HeaderRow } from './vlist-header.js';
 import type { SelectionModel } from './vlist-identity.js';
 import type { SelectionColumn } from './vlist-selection-column.js';
@@ -70,8 +75,8 @@ export interface VListState<Row> {
   entered: HTMLElement | null;
   /** The header row. */
   readonly header: HTMLElement;
-  /** A single row's worth of vertical space reserved for the sticky header. */
-  readonly headerHeight: number;
+  /** The vertical space reserved for the sticky header. */
+  headerHeight: number;
   /** The headers that can be operated, or null while there is none (vlist-header.ts). */
   headerRow: HeaderRow | null;
   /**
@@ -79,10 +84,18 @@ export interface VListState<Row> {
    * is, and the cursor row never counts as selected by itself.
    */
   readonly keepsSelection: boolean;
+  /**
+   * The least number of rows below the header to render, or `-Infinity`. Set when the row height
+   * changes while a cell has focus or an open editor: taller rows can push that row out of view, and it
+   * must stay.
+   */
+  keptRows: number;
   /** The last range `onWindowChange` was told, null before the first (see `emitWindow`). */
   lastWindow: VisibleRange | null;
   /** The recycled data-row pool's parent. */
   readonly layer: HTMLElement;
+  /** Where the rows are. Replaced as a whole when their height changes (vlist-row-height.ts). */
+  layout: RowModel;
   /** The visually-hidden `aria-live` announcer (a sibling of the grid). */
   readonly live: HTMLElement;
   /** The host of the row that has focus as a whole, which {@link nameRow} gave a name; else null. */
@@ -105,10 +118,13 @@ export interface VListState<Row> {
   reorderAnimations: Animation[];
   /** The per-instance row DOM id, also what `aria-activedescendant` names. */
   readonly rowDomId: (pos: number) => string;
-  readonly rowHeight: number;
   /** What every row and cell id of this list starts with. */
   readonly rowIdPrefix: string;
   rows: (Row | null)[];
+  /** Whether the header row carries a CSS length that every row's height is measured from. */
+  rowsMeasured: boolean;
+  /** The scroll position last seen while the measured height was current (vlist-row-height.ts). */
+  scrollTop: number;
   /** `VirtualListOptions.multiselectable`: without it the grid takes no selection gesture. */
   readonly selectable: boolean;
   /** Roving cursor (focus): `aria-activedescendant`. */
@@ -122,7 +138,7 @@ export interface VListState<Row> {
   readonly selection: Signal<SelectionModel>;
   /** The checkboxes, or null in a grid without them (vlist-selection-column.ts). */
   selectionColumn: SelectionColumn<Row> | null;
-  /** Sized to `count * rowHeight` so the container scrolls the whole result set. */
+  /** As tall as all rows together, so the container scrolls the whole result set. */
   readonly spacer: HTMLElement;
   windowStart: number;
 }
@@ -178,8 +194,9 @@ export function emitWindow<Row>(s: VListState<Row>): void {
     s.container.scrollTop,
     viewportHeight(s),
     s.headerHeight,
-    s.rowHeight,
-    s.overscan
+    s.layout,
+    s.overscan,
+    s.keptRows
   );
   const last = s.lastWindow;
   if (last !== null && last.start === range.start && last.end === range.end) return;
@@ -259,7 +276,7 @@ export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {
     s.container.scrollTop,
     viewportHeight(s),
     s.headerHeight,
-    s.rowHeight
+    s.layout
   );
   if (adjustment !== null) s.container.scrollTop = adjustment;
 }

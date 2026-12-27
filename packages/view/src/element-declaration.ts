@@ -54,9 +54,10 @@ export interface ElementPropDeclaration<T extends ViewPropValue = ViewPropValue>
   readonly platform?: true;
   /** The property also accepts {@link ElementContent}. The attribute takes text. */
   readonly rich?: true;
-  /** What the option holds: text, a number, or one of a list of choices. Needed without a `default`;
-   * the option is then `undefined` until it is set. */
-  readonly type?: 'number' | 'string' | readonly [string, ...string[]];
+  /** What the option holds: text, a number, a CSS length, or one of a list of choices. Needed without a
+   * `default`; the option is then `undefined` until it is set. A `'length'` is a number of pixels or
+   * text, and needs a `parse` that tells them apart, as `rowHeight` has in grid-view.ts. */
+  readonly type?: 'length' | 'number' | 'string' | readonly [string, ...string[]];
 }
 
 declare const textType: unique symbol;
@@ -151,9 +152,11 @@ type BaseValue<E> = E extends { readonly [textType]: infer T }
       ? string
       : E extends { readonly type: 'number' }
         ? number
-        : E extends { readonly default: infer T }
-          ? WidenPropLiteral<T>
-          : WidenPropLiteral<E>;
+        : E extends { readonly type: 'length' }
+          ? number | string
+          : E extends { readonly default: infer T }
+            ? WidenPropLiteral<T>
+            : WidenPropLiteral<E>;
 /** The value one `props` entry holds. */
 type OptionValue<E> =
   | BaseValue<E>
@@ -322,7 +325,7 @@ export interface ResolvedOption {
   readonly default: unknown;
   /** The option whose value shows until this one is written: the default of a current value. */
   readonly fallback: string | undefined;
-  readonly kind: 'boolean' | 'number' | 'property' | 'string';
+  readonly kind: 'boolean' | 'length' | 'number' | 'property' | 'string';
   readonly name: string;
   /** Belongs to an authored control: read from and written to it when it has a member of this name. */
   readonly native: boolean;
@@ -372,6 +375,7 @@ function resolveProp(
   }
   const kind = (choices ? 'string' : (type ?? typeof prop.default)) as
     | 'boolean'
+    | 'length'
     | 'number'
     | 'string';
   const sample = kind === 'boolean' ? false : kind === 'number' ? 0 : '';

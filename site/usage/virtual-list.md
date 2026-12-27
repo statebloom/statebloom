@@ -1,5 +1,5 @@
 ```html
-<sb-virtual-list label="Tasks" row-height="36"></sb-virtual-list>
+<sb-virtual-list label="Tasks" row-height="calc(1lh + 0.75rem)"></sb-virtual-list>
 ```
 
 The columns, the rows and `rowId` are properties. Give the tag a height.

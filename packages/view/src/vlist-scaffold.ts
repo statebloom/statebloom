@@ -56,8 +56,6 @@ export const CELL_STYLE: StyleProperties = {
  * layer, `aria-live` region, spacer) and `unmount` to remove them. */
 export interface VListScaffold {
   readonly header: HTMLElement;
-  /** A single row's worth of vertical space reserved for the header. */
-  readonly headerHeight: number;
   readonly layer: HTMLElement;
   readonly live: HTMLElement;
   readonly spacer: HTMLElement;
@@ -69,9 +67,9 @@ export interface VListScaffold {
  * ARIA grid semantics. A `selectable` list has multi-selection (Ctrl/Cmd+click, Ctrl/Cmd+Arrow then
  * Space, Shift-range, Ctrl+A) and advertises it with `aria-multiselectable`. `aria-colcount`/`aria-colindex` give each gridcell
  * real column identity. A `role="columnheader"` header row is built below: it lives outside
- * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so `layer`'s
- * per-row `translateY(pos * rowHeight)` formula is untouched; only `layer`'s own `top` gets a
- * one-time `headerHeight` offset to make room.
+ * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so a row's offset has
+ * no header term; only `layer`'s own `top` makes room for it. Both that offset and the header's height
+ * are left to vlist-row-height.ts, which knows the row height.
  *
  * Focus stays on the container and `aria-activedescendant` names what has focus inside it. The
  * selection model is row-granular (the cursor and the selection are row ranks or ids), so focus
@@ -84,7 +82,6 @@ export interface VListScaffold {
 export function mountVirtualListScaffold<Row>(
   container: HTMLElement,
   columns: ReadonlyArray<Column<Row>>,
-  rowHeight: number,
   selectable: boolean,
   label: string | undefined
 ): VListScaffold {
@@ -106,6 +103,7 @@ export function mountVirtualListScaffold<Row>(
   const priorContainerStyle = {
     position: container.style.position,
     overflow: container.style.overflow,
+    overflowAnchor: container.style.overflowAnchor,
   };
 
   // The styling seam for theme CSS (the column layout itself is inline). Theme CSS keys off
@@ -123,17 +121,12 @@ export function mountVirtualListScaffold<Row>(
   container.style.position = 'relative';
   container.style.overflow = 'auto';
 
-  // A single row's worth of vertical space reserved for the header. `layer`'s own `top` absorbs
-  // this offset once here, so every pooled row's `translateY(pos * rowHeight)` (in `makeEntry` in
-  // vlist-rows.ts) needs no header term.
-  const headerHeight = rowHeight;
   const header = document.createElement('div');
   header.setAttribute('role', 'row');
   header.setAttribute('aria-rowindex', '1');
   header.style.position = 'sticky';
   header.style.top = '0';
   header.style.zIndex = '1';
-  header.style.height = `${headerHeight}px`;
   layoutGridRow(header, columns);
   render(
     html`${columns.map(
@@ -152,7 +145,6 @@ export function mountVirtualListScaffold<Row>(
   spacer.setAttribute('aria-hidden', 'true');
   const layer = document.createElement('div');
   layer.style.position = 'absolute';
-  layer.style.top = `${headerHeight}px`;
   layer.style.insetInlineStart = '0';
   layer.style.width = '100%';
   const live = document.createElement('div');
@@ -174,7 +166,6 @@ export function mountVirtualListScaffold<Row>(
 
   return {
     header,
-    headerHeight,
     layer,
     live,
     spacer,
@@ -191,6 +182,7 @@ export function mountVirtualListScaffold<Row>(
       }
       container.style.position = priorContainerStyle.position;
       container.style.overflow = priorContainerStyle.overflow;
+      container.style.overflowAnchor = priorContainerStyle.overflowAnchor;
     },
   };
 }

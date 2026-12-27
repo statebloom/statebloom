@@ -509,11 +509,14 @@ function readDeclaration(object, constants, path) {
     } else if (initial === undefined) {
       fail(`the option "${name}"`, target);
     }
+    const declared = stringLiteralValue(fields.get('type'));
     const attributeType =
       choices?.map(quoted).join(' | ') ??
-      (initial === undefined
-        ? (stringLiteralValue(fields.get('type')) ?? fail(`the type of "${name}"`, target))
-        : typeof initial);
+      (declared === 'length'
+        ? 'number | string'
+        : initial === undefined
+          ? (declared ?? fail(`the type of "${name}"`, target))
+          : typeof initial);
     if (name === 'size' && choices !== undefined) sizes = choices;
     const pair = fields.has('pairAttributes')
       ? strings(fields.get('pairAttributes'), `the attributes of "${name}"`)

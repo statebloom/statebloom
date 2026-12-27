@@ -305,9 +305,8 @@ template, so create the widget in the callback of `mountInto(className, create)`
 (it runs in a microtask, once the container is attached) and put the returned element in the
 template. `src/sections/virtual-list.ts` is the example. Give the grid the class `gallery-vlist`: it
 sets the size and the focus, cursor and selection styles. It sizes the grid to the header and six
-rows of 36px, so create it with `rowHeight: 36`, `viewportHeight: 216` and `overscan: 0`; a row cut
-by the container's edge would still be laid out over the text below it, and the browser check's
-text-spacing pass reports that as an overlap.
+rows of `calc(1lh + 0.75rem)`, so create it with that `rowHeight`, and with `overscan: 0` to render few
+rows that nobody sees.
 
 ### Checking one section
 

@@ -121,7 +121,7 @@ const create = /* @__PURE__ */ elementFactory(VirtualListElement, 'virtual-list'
  * `<sb-virtual-list>` for a lit template:
  *
  * ```ts
- * virtualList({ columns, label: 'Tasks', rowHeight: 36, rowId: (task) => task.id, rows: tasks() });
+ * virtualList({ columns, label: 'Tasks', rowHeight: 'calc(1lh + 0.75rem)', rowId: (task) => task.id, rows: tasks() });
  * ```
  */
 export function virtualList<Row>(options: VirtualListFactoryOptions<Row>): TemplateResult {

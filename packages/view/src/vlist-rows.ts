@@ -167,14 +167,32 @@ function markActiveCell<Row>(
   }
 }
 
+/** Give `host` the height of row `rank`. Outside the row effect: rows of one height need it once. */
+function sizeHost<Row>(s: VListState<Row>, host: HTMLElement, rank: number): void {
+  host.style.height = `${s.layout.heightOf(rank)}px`;
+}
+
+/** The transform that puts a host at the place of row `rank`. */
+const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
+  `translateY(${s.layout.offsetOf(rank)}px)`;
+
+/** Give every host the size and place the present layout has for its row. */
+export function placeHosts<Row>(s: VListState<Row>): void {
+  for (const { host, pos } of s.pool) {
+    const rank = pos.peek();
+    sizeHost(s, host, Math.max(0, rank));
+    if (rank >= 0) host.style.transform = placeOf(s, rank);
+  }
+}
+
 function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
-  const { options, rowHeight } = s;
+  const { options } = s;
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
   host.style.position = 'absolute';
   host.style.insetInlineStart = '0';
   host.style.width = '100%';
-  host.style.height = `${rowHeight}px`;
+  sizeHost(s, host, 0);
   layoutGridRow(host, s.columns);
   s.layer.append(host);
   const entry: PoolEntry<Row> = { host, data: signal<Row | null>(null), pos: signal(-1) };
@@ -231,7 +249,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
         return;
       }
       host.style.display = 'grid'; // the layout `layoutGridRow` gave it
-      host.style.transform = `translateY(${pos * rowHeight}px)`;
+      host.style.transform = placeOf(s, pos);
       host.id = s.rowDomId(pos);
       // A name `nameRow` gave this host at another rank.
       const label = host.getAttribute('aria-labelledby');
@@ -292,8 +310,8 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
   return entry;
 }
 
-function syncCount<Row>(s: VListState<Row>): void {
-  s.spacer.style.height = `${s.count * s.rowHeight}px`;
+export function syncCount<Row>(s: VListState<Row>): void {
+  s.spacer.style.height = `${s.layout.offsetOf(s.count)}px`;
   s.container.setAttribute('aria-rowcount', String(s.count + 1));
 }
 
@@ -319,8 +337,9 @@ function renderRange<Row>(s: VListState<Row>): VisibleRange {
     s.container.scrollTop,
     viewportHeight(s),
     s.headerHeight,
-    s.rowHeight,
-    s.overscan
+    s.layout,
+    s.overscan,
+    s.keptRows
   );
 }
 
@@ -509,13 +528,7 @@ export function slideReorderedRows<Row>(
     const from = row ? prevRank.get(rowId(row)) : undefined;
     if (!host || from === undefined || from === to) return;
     s.reorderAnimations.push(
-      host.animate(
-        [
-          { transform: `translateY(${from * s.rowHeight}px)` },
-          { transform: `translateY(${to * s.rowHeight}px)` },
-        ],
-        SLIDE_TIMING
-      )
+      host.animate([{ transform: placeOf(s, from) }, { transform: placeOf(s, to) }], SLIDE_TIMING)
     );
   });
 }

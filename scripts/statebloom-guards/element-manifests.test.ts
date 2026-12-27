@@ -247,6 +247,7 @@ describe('an element declared with declareElement()', () => {
       tone: enumProp(['info', 'danger'], 'info'),
       align: { type: ['start', 'end'] },
       maxLength: { type: 'number', attribute: 'maxlength' },
+      height: { type: 'length', parse: parseLength },
       hint: { type: 'string', rich: true },
       disabled: { default: false, reflect: true },
       value: { default: -1, defaultProperty: 'defaultValue', pairAttributes: ['value-lower', 'value-upper'] },
@@ -271,6 +272,7 @@ describe('an element declared with declareElement()', () => {
       'tone',
       'align',
       'maxlength',
+      'height',
       'hint',
       'disabled',
       'value',
@@ -293,6 +295,7 @@ describe('an element declared with declareElement()', () => {
       default: "'md'",
       fieldName: 'size',
     });
+    expect(find(element.attributes, 'height')).toMatchObject({ type: { text: 'number | string' } });
     expect(find(element.attributes, 'value-lower')).toMatchObject({
       type: { text: 'number' },
       fieldName: 'defaultValue',
@@ -310,6 +313,7 @@ describe('an element declared with declareElement()', () => {
       tone: "'info' | 'danger'",
       align: "'start' | 'end' | undefined",
       maxLength: 'number | undefined',
+      height: 'number | string | undefined',
       hint: 'string | ElementContent | undefined',
       disabled: 'boolean',
       value: 'number | readonly [number, number]',

@@ -170,8 +170,9 @@ const rejected: { [F in Factory]: () => void } = {
     });
     // @ts-expect-error -- no such option
     table({ ...tasks, nope: 1 });
-    // @ts-expect-error -- not a number
-    table({ ...tasks, rowHeight: '36' });
+    table({ ...tasks, rowHeight: '2.25rem' });
+    // @ts-expect-error -- neither a number nor a length
+    table({ ...tasks, rowHeight: true });
     // @ts-expect-error -- `caption` is required
     table(rows);
   },

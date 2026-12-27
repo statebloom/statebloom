@@ -10,7 +10,8 @@
 //   - `rows`, `start` and `count` are compared with those shown. Nothing changed: nothing is applied.
 //     Rows edited in place at their rank: a patch. Anything else: a reset, which `rowId` turns into
 //     moves, so the cursor, active cell, selection, open editor and scroll position all follow.
-//   - What the list reads once (row height, overscan, the set of columns, the keymap) is compared too;
+//   - A new row height lays the same list out again.
+//   - What the list reads once (overscan, the set of columns, the keymap) is compared too;
 //     a change creates the list again on the same container, with its state carried over. Focus in a
 //     cell goes to the same control of the new cell, or to the grid when there is none.
 //   - `selection` is a state both sides write: the element stores what the user chose before it reports
@@ -40,6 +41,7 @@ import {
 } from './virtual-list.js';
 import type { GridMessages } from './messages.js';
 import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
+import { carryOffset } from './vlist-layout.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
@@ -87,10 +89,18 @@ export interface RowPreviewDetail<Row = unknown> {
   readonly row: Row | null;
 }
 
+/** The text of a `row-height`: plain digits are pixels, anything else is a CSS length. */
+function parseLength(raw: string): number | string {
+  const text = raw.trim();
+  const pixels = Number(text);
+  return text === '' || !Number.isFinite(pixels) ? text : pixels;
+}
+
 /** The options with an attribute that both grid elements have. */
 export const gridProps = {
-  /** The height of a row in CSS pixels. Every row has this height. */
-  rowHeight: { type: 'number' },
+  /** The height of every row and of the header: a number of CSS pixels, or a CSS length such as
+   * `calc(1lh + 0.75rem)`, which follows the font. */
+  rowHeight: { type: 'length', parse: parseLength },
   /** The height of the scrolling part in CSS pixels, for an environment without layout. Without it the
    * element measures itself. */
   viewportHeight: { type: 'number' },
@@ -188,7 +198,7 @@ export interface GridOptions<Row, ColumnType extends Column<Row>> {
   readonly multiselectable: boolean;
   readonly overscan: number | undefined;
   readonly rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
-  readonly rowHeight: number | undefined;
+  readonly rowHeight: number | string | undefined;
   readonly rowId: ((row: Row) => string) | undefined;
   readonly rowLabel: ((row: Row) => string) | undefined;
   readonly rows: ReadonlyArray<Row | null> | undefined;
@@ -203,7 +213,7 @@ export interface GridOptions<Row, ColumnType extends Column<Row>> {
 /** The options one update shows, with the required ones there. */
 interface Applied<Row, ColumnType extends Column<Row>> extends GridOptions<Row, ColumnType> {
   readonly columns: ReadonlyArray<ColumnType>;
-  readonly rowHeight: number;
+  readonly rowHeight: number | string;
   readonly rowId: (row: Row) => string;
   readonly rows: ReadonlyArray<Row | null>;
 }
@@ -381,7 +391,17 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       this.#rowAttrs.set(next.rowAttrs);
       this.#rowTestId.set(next.rowTestId);
       this.#applied = next;
+      const from = this.#snapshot?.layout;
       const parts = (this.#parts ??= this.#host.create(this.#optionsFor(next)));
+      // The place the user had, in rows of the height the new list has.
+      if (recreate && from !== undefined) {
+        this.#scrollTop = carryOffset(from, parts.list.snapshot().layout, this.#scrollTop);
+      }
+      // Before the new rows, so that a row that moves slides by the new height.
+      if (!recreate && before?.rowHeight !== next.rowHeight) {
+        parts.list.setRowHeight(next.rowHeight);
+        this.#onScroll();
+      }
       this.#shape = shape;
       container.setAttribute('aria-label', label);
       if (next.testId === undefined) delete container.dataset['testid'];
@@ -425,9 +445,8 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   }
 
   #shapeOf(options: Applied<Row, ColumnType>): unknown[] {
-    const { columns, keymap, multiselectable, overscan, rowHeight, viewportHeight } = options;
+    const { columns, keymap, multiselectable, overscan, viewportHeight } = options;
     return [
-      rowHeight,
       overscan,
       viewportHeight,
       multiselectable,

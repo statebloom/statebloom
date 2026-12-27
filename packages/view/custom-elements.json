@@ -2089,9 +2089,9 @@
             {
               "name": "row-height",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
-              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
               "fieldName": "rowHeight"
             },
             {
@@ -2183,9 +2183,9 @@
               "kind": "field",
               "name": "rowHeight",
               "type": {
-                "text": "number | undefined"
+                "text": "number | string | undefined"
               },
-              "description": "The height of a row in CSS pixels. Every row has this height."
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font."
             },
             {
               "kind": "field",
@@ -2664,9 +2664,9 @@
             {
               "name": "row-height",
               "type": {
-                "text": "number"
+                "text": "number | string"
               },
-              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
               "fieldName": "rowHeight"
             },
             {
@@ -2749,9 +2749,9 @@
               "kind": "field",
               "name": "rowHeight",
               "type": {
-                "text": "number | undefined"
+                "text": "number | string | undefined"
               },
-              "description": "The height of a row in CSS pixels. Every row has this height."
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font."
             },
             {
               "kind": "field",

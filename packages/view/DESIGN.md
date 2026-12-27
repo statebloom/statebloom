@@ -1057,6 +1057,30 @@ left the result unseen.
 The column has its own track in the row's inline `grid-template-columns`, so the widths an application
 gives do not change when it switches the column on.
 
+## vlist-layout.ts, vlist-row-height.ts
+
+Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
+row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
+position `GridView` carries to a new list. The one model today gives all rows the same height, by
+multiplying. A model is never changed; another height is another model, and `carryOffset()` takes a
+scroll position from one to the other as a row and a share of it.
+
+A `rowHeight` in CSS units is written on the header row, which has the height of a row already and sits in
+the list's `ResizeObserver` with its cells. No element for measuring is added. The height is rounded up
+to a whole pixel, which keeps the offsets exact. A number is neither measured nor observed.
+
+The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
+that grew or a header that shrank can push a position near the end back, so the list remembers the
+position it saw last and prefers it there. A scroll event can come before the observer's report and asks
+for the height too.
+
+Taller rows can push the row with focus out of the rendered range. It would lose its control or editor,
+so the list then keeps as many rows as it had rendered.
+
+Firefox does not compute a length in `lh` again when a web font loads and the font is inherited. The
+length is written once more on the document's `loadingdone`. A `FontFace` made from bytes is loaded
+before it is added and fires no event, so Firefox follows it only at the next change of style.
+
 ## grid-view.ts
 
 `GridView` is what `<sb-virtual-list>` and `<sb-table>` share: they are declared elements, and this drives the
@@ -1074,7 +1098,7 @@ rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A fra
 options in its render function hands over new closures every time; with this, only a new `columns`
 array renders cells again.
 
-What the list reads once (`rowHeight`, the columns and their headers, the keymap) is compared as a string,
+What the list reads once (the columns and their headers, the keymap) is compared as a string,
 and a difference creates the list again from `snapshot()` through the `restore` option. The old rows are
 applied first, so the ordinary `reset` rules carry the state to the new ones.
 

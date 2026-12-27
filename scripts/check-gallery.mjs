@@ -705,10 +705,11 @@ const inPage = {
    * `clipped`: an ancestor up to the section whose `overflow` is `hidden` or `clip` cuts part of
    * the run off. `overlaps`: the runs of two different elements in one section intersect by more
    * than 1 CSS px each way. A virtual list or table cell keeps its text on one line and ends it in an
-   * ellipsis (rows have a fixed height), so a run in one counts only as far as its cell reaches:
+   * ellipsis, so a run in one counts only as far as its cell reaches:
    * being cut at the cell's inline end is not `clipped`, while being cut off above or below is, as is
    * any text cut by an ellipsis elsewhere. Each item has a `key` that is the same on a second call for the same
-   * finding, so a caller can compare two layouts of one page.
+   * finding, so a caller can compare two layouts of one page. What is scrolled out of a box that
+   * scrolls, such as a list's rows below its edge, is not visible and does not count.
    */
   textLayout: () => {
     const clipped = [];
@@ -727,6 +728,25 @@ const inPage = {
         top,
         bottom,
       };
+    };
+    /** The parts of `rects`, the text of `el`, that no scrolling box up to `section` has out of view. */
+    const inView = (rects, el, section) => {
+      let shown = rects;
+      for (let box = el; box !== section.parentElement; box = box.parentElement) {
+        const style = getComputedStyle(box);
+        const scrolls = (overflow) => overflow === 'auto' || overflow === 'scroll';
+        if (!scrolls(style.overflowX) && !scrolls(style.overflowY)) continue;
+        const outer = box.getBoundingClientRect();
+        const left = outer.left + box.clientLeft;
+        const top = outer.top + box.clientTop;
+        shown = shown.map((r) => ({
+          left: Math.max(r.left, left),
+          right: Math.min(r.right, left + box.clientWidth),
+          top: Math.max(r.top, top),
+          bottom: Math.min(r.bottom, top + box.clientHeight),
+        }));
+      }
+      return shown.filter((r) => r.right > r.left && r.bottom > r.top);
     };
     for (const section of document.querySelectorAll('section[data-testid^="gallery.section."]')) {
       const inSection = [];
@@ -759,9 +779,10 @@ const inPage = {
         const range = document.createRange();
         range.selectNodeContents(node);
         const cell = el.closest('[data-vlist] :is([role="gridcell"], [role="columnheader"])');
-        const rects = [...range.getClientRects()]
+        const laidOut = [...range.getClientRects()]
           .filter((r) => r.width > 0 && r.height > 0)
           .map((r) => (cell && truncates(cell) ? withinInline(r, cell) : r));
+        const rects = inView(laidOut, el, section);
         if (rects.length === 0) continue;
         runs += 1;
         const text = node.data.trim().replaceAll(/\s+/g, ' ').slice(0, 40);

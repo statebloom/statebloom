@@ -1253,10 +1253,10 @@
             },
             {
               "name": "row-height",
-              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
               "value": {
                 "kind": "plain",
-                "type": "number"
+                "type": "number | string"
               }
             },
             {
@@ -1345,8 +1345,8 @@
               },
               {
                 "name": "rowHeight",
-                "description": "The height of a row in CSS pixels. Every row has this height.",
-                "type": "number | undefined"
+                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+                "type": "number | string | undefined"
               },
               {
                 "name": "viewportHeight",
@@ -1646,10 +1646,10 @@
             },
             {
               "name": "row-height",
-              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
               "value": {
                 "kind": "plain",
-                "type": "number"
+                "type": "number | string"
               }
             },
             {
@@ -1729,8 +1729,8 @@
               },
               {
                 "name": "rowHeight",
-                "description": "The height of a row in CSS pixels. Every row has this height.",
-                "type": "number | undefined"
+                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+                "type": "number | string | undefined"
               },
               {
                 "name": "viewportHeight",

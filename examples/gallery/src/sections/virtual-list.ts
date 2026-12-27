@@ -30,12 +30,11 @@ function elementDemo(): TemplateResult {
     label: 'Tasks, element',
     multiselectable: true,
     overscan: 0,
-    rowHeight: 36,
+    rowHeight: 'calc(1lh + 0.75rem)',
     rowId: (row: Task) => row.id,
     rowLabel: (row: Task) => row.title,
     rows,
     selectionColumn: true,
-    viewportHeight: 216,
   });
   element.addEventListener('edit-commit', ({ detail }) => {
     const status = TASK_STATUSES.find(({ value }) => value === detail.value)!.value;
@@ -146,13 +145,10 @@ export const section: GallerySection = {
         },
         onSelectionChange: (ranks, _rows, _ids, all) =>
           selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),
-        // Six whole rows under the header (gallery.css gives the container 36px + 6 x 36px) and no
-        // overscan: a row cut off by the container's edge would still be laid out over the
-        // content below it.
+        // Few rows outside the grid's edge, for the browser checks that look at every rendered one.
         overscan: 0,
-        rowHeight: 36,
+        rowHeight: 'calc(1lh + 0.75rem)',
         rowId: (row) => row.id,
-        viewportHeight: 216,
       });
       list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
     });

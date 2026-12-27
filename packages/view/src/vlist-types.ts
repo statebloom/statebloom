@@ -3,6 +3,7 @@
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import type { GridMessages } from './messages.js';
 import type { SelectionModel } from './vlist-identity.js';
+import type { RowModel } from './vlist-layout.js';
 
 /**
  * Inline editor for an enumerated cell (e.g. status/commitment). When a column carries one,
@@ -102,6 +103,7 @@ export interface VirtualListSnapshot {
   readonly anchor: number;
   readonly cursor: number;
   readonly cursorSelects: boolean;
+  readonly layout: RowModel;
   readonly namesCursor: boolean;
   readonly selection: SelectionModel;
 }
@@ -211,7 +213,15 @@ export interface VirtualListOptions<Row> {
    * refused as `render()` refuses one (SB209).
    */
   rowAttrs?: (row: Row) => Record<string, string | undefined>;
-  rowHeight: number;
+  /**
+   * The height of every row and of the header row: a number of CSS pixels, or a CSS length such as
+   * `'2.25rem'` or `'calc(1lh + 0.75rem)'`. A length follows the font: `lh` is one line of the grid's
+   * text and `rem` the root font size, so with `calc(1lh + 0.75rem)` a line is never cut in its height,
+   * whatever the reader's text size and spacing. The list measures it on the header row, rounds it up to
+   * a whole pixel, and lays its rows out again in place when it changes. Choose a number when the content
+   * has a size in pixels of its own. A percentage or a keyword is no length (SB410).
+   */
+  rowHeight: number | string;
   /**
    * Stable row identity (e.g. a task id), opt-in. Governs three
    * identity-aware behaviors, all no-ops when omitted:
@@ -312,6 +322,11 @@ export interface VirtualList<Row> {
   selectIndex(rank: number): void;
   /** Replace the selection set with the inclusive band between the anchor and `rank`. */
   selectRange(rank: number): void;
+  /**
+   * Change {@link VirtualListOptions.rowHeight}. The rows stay as they are, with their focus and an open
+   * editor, and the row at the top stays there, scrolled by the same share of its height.
+   */
+  setRowHeight(rowHeight: number | string): void;
   /**
    * Replace the multi-selection with the rows of these ids, loaded or not, or with every row but
    * some. For a host that owns the selection: the cursor does not move, nothing is announced and

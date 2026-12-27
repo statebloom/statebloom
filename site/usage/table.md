@@ -1,5 +1,5 @@
 ```html
-<sb-table caption="Tasks" row-height="36"></sb-table>
+<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>
 ```
 
 The columns, the rows and `rowId` are properties. The element shows nothing until it has them. Give the tag a height.

@@ -10,7 +10,7 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
+// the row height (vlist-row-height.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
 // column (vlist-selection-column.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
@@ -39,6 +39,7 @@ import {
   handleKeydown,
 } from './vlist-input.js';
 import { EMPTY_SELECTION } from './vlist-identity.js';
+import { constantRows } from './vlist-layout.js';
 import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js';
 import {
   finishReorderAnimations,
@@ -46,6 +47,12 @@ import {
   renderWindow,
   slideReorderedRows,
 } from './vlist-rows.js';
+import {
+  followRowHeight,
+  mountRowHeight,
+  remeasureRowHeight,
+  setRowHeight,
+} from './vlist-row-height.js';
 import { mountVirtualListScaffold } from './vlist-scaffold.js';
 import {
   mountSelectionColumn,
@@ -142,7 +149,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   readonly list: VirtualList<Row>;
   readonly state: VListState<Row>;
 } {
-  const { container, rowHeight, keymap } = options;
+  const { container, keymap } = options;
 
   // Row ids are namespaced per instance, not only per position within this list. With a bare
   // `row-${pos}` (`pos` is the rank within this list), two lists on one page would both emit
@@ -186,23 +193,21 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   const hasSelectionColumn = selectable && options.selectionColumn === true;
   if (options.selectionColumn && !selectable) selectionColumnReport?.(container, 'multiselectable');
   const columns = hasSelectionColumn ? [SELECTION_COLUMN, ...options.columns] : options.columns;
-  const scaffold = mountVirtualListScaffold(
-    container,
-    columns,
-    rowHeight,
-    selectable,
-    options.label
-  );
+  const scaffold = mountVirtualListScaffold(container, columns, selectable, options.label);
   const { restore } = options;
   const activeColumn = restore?.activeColumn ?? null;
   const s: VListState<Row> = {
     options,
     container,
     columns,
-    rowHeight,
     header: scaffold.header,
     headerRow: null,
-    headerHeight: scaffold.headerHeight,
+    // The height and the rows' layout are set by `mountRowHeight` below.
+    headerHeight: 0,
+    layout: constantRows(0),
+    rowsMeasured: false,
+    keptRows: -Infinity,
+    scrollTop: 0,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
     spacer: scaffold.spacer,
@@ -233,9 +238,12 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     preview: null,
     previewPress: null,
   };
+  mountRowHeight(s);
   if (hasSelectionColumn) s.selectionColumn = mountSelectionColumn(s);
 
-  const onScroll = (): void => followViewport(s);
+  const onScroll = (): void => {
+    if (!followRowHeight(s)) followViewport(s);
+  };
   const onKeydown = (e: KeyboardEvent): void => handleKeydown(s, e);
   const onFocus = (e: FocusEvent): void => handleFocus(s, e);
   const onCellFocus = (e: FocusEvent): void => handleCellFocus(s, e);
@@ -262,22 +270,37 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
   // `ResizeObserver` the list re-slices on the next scroll.
   //
   // The header cells are observed too: one that CSS hides loses its box, which is how the list learns
-  // that the column it has focus in is gone.
+  // that the column it has focus in is gone. The header row itself is observed, and the page's fonts
+  // listened to, only while it carries a length to measure the rows from.
   let observedHeight = container.clientHeight;
   const resizeObserver =
     typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
           leaveHiddenColumn(s);
           s.headerRow?.leaveHidden();
+          const followed = followRowHeight(s);
           if (options.viewportHeight !== undefined) return;
           const height = container.clientHeight;
           if (height === observedHeight) return;
           observedHeight = height;
-          followViewport(s);
+          if (!followed) followViewport(s);
         })
       : null;
   if (options.viewportHeight === undefined) resizeObserver?.observe(container);
   for (const cell of scaffold.header.children) resizeObserver?.observe(cell);
+  // Missing in an environment without layout.
+  const fonts = container.ownerDocument.fonts as FontFaceSet | undefined;
+  const onFontLoaded = (): void => remeasureRowHeight(s);
+  const watchRowHeight = (): void => {
+    if (s.rowsMeasured) {
+      resizeObserver?.observe(s.header);
+      fonts?.addEventListener('loadingdone', onFontLoaded);
+    } else {
+      resizeObserver?.unobserve(s.header);
+      fonts?.removeEventListener('loadingdone', onFontLoaded);
+    }
+  };
+  if (s.rowsMeasured) watchRowHeight();
 
   const list: VirtualList<Row> = {
     apply(delta) {
@@ -294,12 +317,17 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     selectAll: () => selectAll(s),
     selectRange: (rank) => selectRange(s, rank),
     selectIndex: (rank) => selectIndex(s, rank),
+    setRowHeight(rowHeight) {
+      setRowHeight(s, rowHeight);
+      watchRowHeight();
+    },
     setSelection: (selection) => setSelection(s, selection),
     snapshot: () => ({
       activeColumn: s.activeColumn.peek(),
       anchor: s.anchor,
       cursor: s.selected.peek(),
       cursorSelects: s.cursorSelects.peek(),
+      layout: s.layout,
       namesCursor: s.namesCursor,
       selection: s.selection.peek(),
     }),
@@ -326,6 +354,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       container.removeEventListener('dblclick', onDoubleClick);
       pointer.cancel();
       resizeObserver?.disconnect();
+      if (s.rowsMeasured) fonts?.removeEventListener('loadingdone', onFontLoaded);
       s.cellObserver.disconnect();
       scaffold.unmount();
     },

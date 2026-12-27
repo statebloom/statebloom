@@ -532,6 +532,18 @@ export const SELECTION_COLUMN_SETUP = {
   url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
 } as const satisfies DiagnosticEntry;
 
+/** SB410: a row height that is text and no CSS length above zero. */
+export const ROW_HEIGHT_LENGTH = {
+  anchor: 'row-height-length',
+  code: 'SB410',
+  name: 'ROW_HEIGHT_LENGTH',
+  rewrite:
+    "Set rowHeight to a number of pixels, or to a CSS length with a unit and no percentage, such as 'calc(1lh + 0.75rem)'.",
+  sources: ['packages/view/src/vlist-row-height.ts'],
+  title: 'Row height that cannot be measured',
+  url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -602,6 +614,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNTRANSLATED_TEXT,
   TOO_MANY_CELLS,
   SELECTION_COLUMN_SETUP,
+  ROW_HEIGHT_LENGTH,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

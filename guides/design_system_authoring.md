@@ -1074,8 +1074,8 @@ the policy for which utility to use is:
 **Browser check**: `pnpm check:gallery`'s text-spacing pass injects the four overrides with
 `page.addStyleTag` on the whole gallery page at 1280 by 900 CSS px and compares every text run with
 the same page before the overrides. It fails on text that a `hidden` or `clip` overflow now cuts
-off, or that now overlaps another element's text. A cell of a virtual list or table keeps one line in
-a row of fixed height and ends it in an ellipsis, so text cut at the end of such a cell is not
+off, or that now overlaps another element's text. A cell of a virtual list or table keeps its
+text on one line and ends it in an ellipsis, so text cut at the end of such a cell is not
 reported; text cut above or below, or by an ellipsis anywhere else, is. It runs at one viewport width, and does not
 re-measure target size under the overrides.
 
@@ -1150,10 +1150,11 @@ already discouraged by WCAG. Do not reach for it to buy a marker.
 rather than authored.** A `[data-vlist]` grid clips for a structural reason no CSS change can remove:
 the grid's stylesheet gives its cells `overflow: hidden` over content-independent `--vlist-cols` tracks, and
 column alignment requires both, each row is its own grid, so only a content-independent track aligns
-columns across rows, and only `overflow: hidden` keeps a row inside the fixed `rowHeight` box the
+columns across rows, and only `overflow: hidden` keeps a row inside the `rowHeight` box the
 `translateY` positioning assumes. Under the 1.4.12 overrides that clips **horizontally** (wider glyph
-advance than the track) and **vertically** (`line-height: 1.5` outgrowing the fixed row). The
-alternatives listed below either break column alignment or leave the vertical half untouched. Two
+advance than the track). It also clips **vertically** when `rowHeight` is a number of pixels, because
+`line-height: 1.5` outgrows the row; `rowHeight: 'calc(1lh + 0.75rem)'` follows the line and does not. The
+alternatives listed below for the horizontal half break column alignment or cost too much. Two
 consequences for authors:
 
 - **Mark the container.** The clipped nodes are the pooled `.cell`s the primitive owns

@@ -163,7 +163,7 @@ const create = /* @__PURE__ */ elementFactory(TableElement, 'table');
  * `<sb-table>` for a lit template:
  *
  * ```ts
- * table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 36, rowId: (task) => task.id, rows: tasks() });
+ * table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 'calc(1lh + 0.75rem)', rowId: (task) => task.id, rows: tasks() });
  * ```
  */
 export function table<Row>(options: TableFactoryOptions<Row>): TemplateResult {

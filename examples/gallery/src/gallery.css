@@ -313,9 +313,9 @@ html[data-view='section']
    the sticky header inline; the page colours the rest, from the tokens, under `[data-vlist]`. A
    `forced-colors` rule keeps the cursor row and the selected rows visible where backgrounds are
    replaced. The class is on the container, or on the tag of the element form, whose grid is inside. */
-/* The header row and six data rows of 36px, so no row is cut by the bottom edge. */
+/* The header row and six data rows, so no row is cut by the bottom edge at any text size. */
 .gallery-vlist {
-  height: 252px;
+  height: calc(7 * (1lh + 0.75rem));
   border: 1px solid var(--sb-border);
   border-radius: 0.375rem;
   background: var(--sb-surface);
