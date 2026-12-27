@@ -4,8 +4,6 @@
 // autofill. Each runs over a control the author wrote inside the tag and one the element rendered. After
 // it, what a control shows, reads and submits has to agree.
 import { createRequire } from 'node:module';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +19,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -32,7 +31,7 @@ const shared = (entry: string): string =>
 
 const entry = `
 import { defineCombobox } from ${shared('/overlays')};
-import { defineRadioGroup } from ${shared('')};
+import { defineRadioGroup } from ${shared('/primitives')};
 import { defineInput } from ${local('input.ts')};
 import { defineSwitch } from ${local('switch.ts')};
 defineCombobox();
@@ -90,7 +89,7 @@ interface Reading {
   readonly values: Record<string, boolean | string>;
 }
 
-let server: Server;
+let server: PolicyPage;
 
 beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sb-form-restore-'));
@@ -114,26 +113,19 @@ beforeAll(async () => {
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
-  server = createServer((req, res) => {
-    const script = req.url === '/bundle.js';
-    res.setHeader('content-type', script ? 'text/javascript' : 'text/html');
-    if (script) res.end(code);
-    else if (req.url === '/away') res.end('<!doctype html><title>away</title>');
-    else res.end(`${page}<script type="module" src="/bundle.js"></script>`);
+  server = await servePolicyPage({
+    '/': `${page}<script type="module" src="/bundle.js"></script>`,
+    '/bundle.js': code,
+    '/away': '<!doctype html><title>away</title>',
   });
-  const { promise, resolve: listening } = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', listening);
-  await promise;
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 const open = async (browser: Browser): Promise<Page> => {
   const tab = await (await browser.newContext()).newPage();
   // Autofill needs a secure context, which `localhost` is.
-  await tab.goto(`http://localhost:${(server.address() as AddressInfo).port}/`);
+  await tab.goto(server.url.replace('127.0.0.1', 'localhost'));
   await tab.waitForFunction('window.ready');
   return tab;
 };
@@ -186,7 +178,7 @@ describe.each(engines)('Back to a page with form controls in %s', (name, type) =
         plan: 'b',
       });
 
-      await tab.goto(`http://localhost:${(server.address() as AddressInfo).port}/away`);
+      await tab.goto(new URL('/away', tab.url()).href);
       await tab.goBack();
       await tab.waitForFunction('window.ready');
       const back = await read(tab);

@@ -3,8 +3,6 @@
 // What a `<form>` submits for `<sb-checkbox>` and `<sb-switch>` over a series of clicks, writes and resets,
 // in real browser engines. What every control has in common is in `form-control.conformance.test.ts`.
 // The element sources are bundled by Vite and served from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +19,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -81,26 +80,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('form element FormData in %s', (_name, type) => {
   let browser: Browser | undefined;
@@ -111,8 +98,7 @@ describe.each(engines)('form element FormData in %s', (_name, type) => {
     browser = await type.launch();
     context = await browser.newContext();
     page = await context.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   }, scaled(60_000));
 

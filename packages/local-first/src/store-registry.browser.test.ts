@@ -11,7 +11,7 @@ import { scaledTimeout as scaled } from './test/timeout-scale.js';
 
 declare const harness: Harness; // in the page: the functions given to `evaluate` run there
 
-const origin = serveStorePage();
+const served = serveStorePage();
 const BOOT_LIMIT = scaled(60_000);
 const USER = 'jane.doe-4711';
 
@@ -22,7 +22,7 @@ const ENGINES = [{ type: chromium }, { type: firefox }, { type: webkit }];
 describe.concurrent.each(ENGINES)(
   'a store whose directory the library names, after a reload',
   ({ type }) => {
-    const suite = browserSuite(type, origin);
+    const suite = browserSuite(type, served);
 
     it(
       `opens again with its data, apart from another user's, in ${type.name()}`,
@@ -65,7 +65,7 @@ describe.concurrent.each(ENGINES)(
 describe.concurrent.each(ENGINES)(
   'a store wiped while the worker of another tab sleeps',
   ({ type }) => {
-    const suite = browserSuite(type, origin);
+    const suite = browserSuite(type, served);
 
     it(
       `is not opened again by that tab, in ${type.name()}`,
@@ -102,7 +102,7 @@ describe.concurrent.each(ENGINES)(
 );
 
 describe.concurrent.each(ENGINES)('a store whose wipe was cut short', ({ type }) => {
-  const suite = browserSuite(type, origin);
+  const suite = browserSuite(type, served);
 
   it(
     `is removed before the next boot opens one, in ${type.name()}`,

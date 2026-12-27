@@ -6,8 +6,6 @@
 // author backgrounds are replaced and only system colors the author names survive. The sources are
 // bundled by Vite and served with the stylesheet from a loopback origin. Forced colors are emulated
 // through Playwright, so the file runs in Chromium only.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -16,6 +14,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from '@playwri
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -34,15 +33,22 @@ render(progress({ label: 'Upload', value: 40 }), document.getElementById('bar'))
 window.ready = true;
 `;
 
+const css = `
+body { background: var(--app-bg); color: var(--app-fg); }
+#page { padding: 24px; }
+#bar { width: 200px; margin-top: 16px; }
+`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><title>switch colours fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<body style="background:var(--app-bg);color:var(--app-fg)">
-<div style="padding:24px">
+<link rel="stylesheet" href="/fixture.css">
+<body>
+<div id="page">
 <sb-switch id="off" label="Off"></sb-switch>
 <sb-switch id="on" label="On" checked></sb-switch>
 <sb-switch id="own-off"><input type="checkbox" aria-label="Off"></sb-switch>
 <sb-switch id="own-on"><input type="checkbox" aria-label="On" checked></sb-switch>
-<div id="bar" style="width:200px;margin-top:16px"></div>
+<div id="bar"></div>
 </div>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -64,31 +70,19 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
-let code: string;
-let url: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  const code = await bundle();
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': stylesheet,
+    '/fixture.css': css,
   });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 interface Painted {
   readonly barFill: string;
@@ -193,7 +187,7 @@ async function open(
 }> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  await page.goto(url);
+  await page.goto(server.url);
   await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
   await page.waitForSelector('#on [role=switch]');
   return { context, page };

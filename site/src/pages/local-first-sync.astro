@@ -111,7 +111,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     A store that survives a reload runs in a worker. <code>createStoreCore</code> from
     <code>@statebloom/local-first/internal</code> builds the core of that worker from your schema, a map
     of its tables, your projections and a function that makes the submit port. The package README has a
-    complete worker, in "A store worker".
+    complete worker, in "A store worker", and the form in which a page starts it. The worker's response
+    needs <a href="/security/#worker-policy">a policy of its own</a>.
   </p>
   <ul>
     <li>The map of tables says once per table which columns the feed delivers, which overlay it has, and how a row belongs to a workspace and a project. What a sync writes and what a revocation deletes are derived from it. A map that does not fit the schema fails the boot with <code>ClientSchemaError</code>.</li>

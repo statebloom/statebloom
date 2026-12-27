@@ -8,14 +8,17 @@ import { chromium, webkit, type Browser, type BrowserType, type Page } from '@pl
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 const entry = `
 import { OverlayElement } from ${overlaySource('overlay-element.ts')};
 customElements.define('sb-overlay', OverlayElement);
+// The tests write the dialog's content as markup, which Trusted Types let through a policy only.
+const markup = trustedTypes.createPolicy('fixture', { createHTML: (html) => html });
 window.openOverlay = (html) => {
   const content = document.createElement('div');
-  content.innerHTML = html;
+  content.innerHTML = markup.createHTML(html);
   const element = document.createElement('sb-overlay');
   Object.assign(element, { body: content, heading: 'Rename project', open: true });
   element.addEventListener('overlay-close', () => element.remove());
@@ -30,14 +33,19 @@ window.ready = true;
 
 const body = `<button id="before">Before</button>`;
 
+const css = `
+.invisible { visibility: hidden; }
+.undisplayed { display: none; }
+`;
+
 // Between the two real stops, every way a control can stop being one.
 const CONTENT = `
 <button id="first">First</button>
-<button style="visibility: hidden">Invisible</button>
-<button style="display: none">Undisplayed</button>
+<button class="invisible">Invisible</button>
+<button class="undisplayed">Undisplayed</button>
 <button inert>Inert</button>
-<div style="visibility: hidden"><button>In invisible</button></div>
-<div style="display: none"><button>In undisplayed</button></div>
+<div class="invisible"><button>In invisible</button></div>
+<div class="undisplayed"><button>In undisplayed</button></div>
 <div inert><button>In inert</button></div>
 <div hidden><button>In hidden</button></div>
 <button id="last">Last</button>`;
@@ -57,15 +65,13 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let fixture: FixtureServer;
+let fixture: PolicyPage;
 
 beforeAll(async () => {
-  fixture = await serveFixture(entry, body);
+  fixture = await serveFixture(entry, body, { css, trustedTypes: ['fixture'] });
 }, 60_000);
 
-afterAll(() => {
-  fixture?.close();
-});
+afterAll(() => fixture?.close());
 
 describe.each(engines)('OverlayElement focus trap in %s', (_name, type) => {
   let browser: Browser | undefined;

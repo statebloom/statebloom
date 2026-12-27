@@ -4,7 +4,7 @@
 //   typecheck  tsc --noEmit
 //   template   statebloom-templates (types inside html`...` templates, which tsc does not read)
 //   lint       oxlint ., then ast-grep scan src (statebloom-lint-preset's rules)
-//   boot       index.html's module scripts loaded into happy-dom (or jsdom) under the app's Vite
+//   boot       index.html's scripts loaded into happy-dom (or jsdom) under the app's Vite
 //              config: anything thrown, any coded diagnostic (`[SB203] ...`), any console.error,
 //              any custom element in the page that nothing registered
 //   a11y       axe-core over the booted page, then the app's own `*.a11y.test.*` files
@@ -561,7 +561,6 @@ function a11y(root: string, report: BootReport | undefined): RungResult {
 
 // Structural types for the app's Playwright and Vite, which this package does not depend on.
 interface PlaywrightPage {
-  addScriptTag(options: { path: string }): Promise<unknown>;
   evaluate<T>(expression: string): Promise<T>;
   goto(url: string, options: { waitUntil: 'load' }): Promise<unknown>;
   on(event: 'console', listener: (message: { text(): string; type(): string }) => void): void;
@@ -663,7 +662,8 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
       notes.push(...fromConsole.notes);
       const axePath = resolveOptional('axe-core/axe.min.js');
       if (axePath !== undefined) {
-        await page.addScriptTag({ path: axePath });
+        // Evaluated, not added as a <script>: the page's Content-Security-Policy refuses an inline one.
+        await page.evaluate(`${readFileSync(axePath, 'utf8')}\n;undefined`);
         findings.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
       }
     } finally {

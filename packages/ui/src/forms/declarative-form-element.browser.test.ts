@@ -4,8 +4,6 @@
 // jsdom nor happy-dom has layout, so only a real engine shows whether a summary rendered on blur
 // moves Submit or Cancel between `mousedown` and `mouseup` and swallows the click. The form source is
 // bundled by Vite and served from a loopback origin with a small fixture page.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -21,6 +19,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -95,11 +94,13 @@ window.ready = true;
 
 // The summary gets the padding and border of its real styling (\`formClasses.error\`), so inserting
 // it moves the buttons by about as much as it does in an application.
-const fixture = `<!doctype html><meta charset="utf-8"><title>declarative form fixture</title>
-<style>
+const css = `
   [role='alert'] { border: 1px solid; padding: 12px; }
   button { padding: 8px 16px; }
-</style>
+`;
+
+const fixture = `<!doctype html><meta charset="utf-8"><title>declarative form fixture</title>
+<link rel="stylesheet" href="/fixture.css">
 <sb-declarative-form id="form"></sb-declarative-form>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -132,26 +133,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/fixture.css': css });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 /** What has focus: a control's `name`, a button's test id, `alert` for the summary, or the tag. */
 const focused = (page: Page): Promise<string> =>
@@ -209,8 +198,7 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
   beforeEach(async () => {
     await page?.close().catch(() => undefined);
     page = await browser!.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.waitForSelector('[name="email"] input');
   }, scaled(30_000));

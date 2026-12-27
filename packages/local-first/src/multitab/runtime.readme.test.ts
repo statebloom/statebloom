@@ -31,7 +31,8 @@ const APPLICATION = {
 export declare function createCore(emit: (event: StoreEvent) => void): StoreCore;`,
   'app.d.ts': `declare const userId: string;
 declare const workspaceId: import('@statebloom/core').WorkspaceId;
-declare function startSync(store: import('@statebloom/local-first').StoreHandle): void;`,
+declare function startSync(store: import('@statebloom/local-first').StoreHandle): void;
+declare module '*?worker&url' { const url: string; export default url; }`,
 };
 
 function typeCheck(examples: Record<string, string>): string[] {
@@ -83,6 +84,7 @@ describe('the README worker wiring', () => {
         'store.worker.ts': worker,
         'note-rows.ts': rows,
         'page.ts': page,
+        'start-store-worker.ts': examplesOf(TABS)[1] ?? '',
         'core.test.ts': test,
         'limited-store.ts': limited,
       })
@@ -91,16 +93,18 @@ describe('the README worker wiring', () => {
 
   it('type-checks against the package entries', () => {
     const examples = examplesOf(TABS);
-    expect(examples).toHaveLength(2);
-    const [worker = '', page = ''] = examples;
+    expect(examples).toHaveLength(3);
+    const [worker = '', start = '', page = ''] = examples;
     expect(worker).toContain('createMultiTabRuntime(');
-    expect(typeCheck({ 'store.worker.ts': worker, 'page.ts': page })).toEqual([]);
+    expect(
+      typeCheck({ 'store.worker.ts': worker, 'start-store-worker.ts': start, 'page.ts': page })
+    ).toEqual([]);
   });
 
   it('type-checks for a worker that drives the core itself', () => {
     const examples = examplesOf(CSP);
-    expect(examples).toHaveLength(1);
-    const [worker = ''] = examples;
+    expect(examples).toHaveLength(2);
+    const worker = examples[1] ?? '';
     expect(worker).toContain('WasmBlockedError');
     expect(typeCheck({ 'store.worker.ts': worker })).toEqual([]);
   });

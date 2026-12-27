@@ -272,7 +272,10 @@ In `@statebloom/view` and `@statebloom/ui` the file name decides where a test ru
   Its first lines say which. Add `// @vitest-environment happy-dom` when it also needs a DOM.
 - `*.jsdom.test.ts` also runs in Node and tests a DOM simulation itself.
 - `*.browser.test.ts` runs in Node and drives its own Playwright pages, for what Browser Mode cannot
-  do: a served page, a Content-Security-Policy, browser launch options.
+  do: a served page, a Content-Security-Policy, browser launch options. It serves its page with
+  `servePolicyPage` (`packages/view/src/policy-page.test.support.ts`), under the policy an application
+  gets, and fails when a browser reports a violation. So the page has no inline script or style. A
+  fixture that needs another policy says why beside it.
 
 In a browser test, drive interactions through `userEvent` from `vitest/browser`, which sends real
 input; `el.click()` and `dispatchEvent` skip the engine's own handling. An exception from

@@ -116,6 +116,10 @@
       "types": "./dist/pre-upgrade.d.ts",
       "default": "./dist/pre-upgrade.js"
     },
+    "./content-security-policy": {
+      "types": "./dist/content-security-policy.d.ts",
+      "default": "./dist/content-security-policy.js"
+    },
     "./pre-upgrade.css": "./pre-upgrade.css"
   },
   "scripts": {

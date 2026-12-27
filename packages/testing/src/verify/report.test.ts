@@ -215,7 +215,7 @@ describe('boot rung', () => {
       {
         ...EMPTY_BOOT,
         loadErrors: [{ src: '/src/app.ts', error: 'Error: boom\n    at /src/app.ts:4:9' }],
-        skippedScripts: ['/legacy.js'],
+        skippedScripts: ['https://cdn.example/legacy.js'],
         unregistered: ['sb-todo-veiw'],
       },
       lookup
@@ -229,7 +229,7 @@ describe('boot rung', () => {
     ]);
     expect(findings[1]?.fix).toContain(REWRITES.SB101);
     expect(notExercised).toEqual([
-      'boot: /legacy.js was not loaded (only module scripts with a src are)',
+      "boot: https://cdn.example/legacy.js was not loaded (only scripts in the app's own files are)",
     ]);
   });
 

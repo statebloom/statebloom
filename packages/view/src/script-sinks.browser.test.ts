@@ -10,12 +10,21 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PAGE_POLICY, policyHeader } from './content-security-policy.js';
 import type { Outcome, page as pageSide } from './script-sinks.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const MODES = ['production', 'development'] as const;
 type Mode = (typeof MODES)[number];
+
+// This page is not served under the whole policy, which would block the payloads itself and hide what
+// `render()` lets through. The Trusted Types test takes those directives alone, with a policy of the
+// page's own, and writes the strings the browser has to refuse.
+const TRUSTED_TYPES = policyHeader({
+  'require-trusted-types-for': PAGE_POLICY['require-trusted-types-for'],
+  'trusted-types': [...PAGE_POLICY['trusted-types'], 'app'],
+});
 
 async function bundle(mode: Mode): Promise<string> {
   const previous = process.env.NODE_ENV;
@@ -62,10 +71,7 @@ beforeAll(async () => {
       res.end(`parent.hit(${JSON.stringify(url.searchParams.get('name'))})`);
     } else if (url.pathname === '/') {
       if (url.searchParams.has('trusted-types')) {
-        res.setHeader(
-          'content-security-policy',
-          "require-trusted-types-for 'script'; trusted-types lit-html app"
-        );
+        res.setHeader('content-security-policy', TRUSTED_TYPES);
       }
       res.setHeader('content-type', 'text/html');
       res.end(

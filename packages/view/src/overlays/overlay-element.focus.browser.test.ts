@@ -10,17 +10,20 @@ import { chromium, firefox, type Browser, type BrowserType, type Page } from '@p
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 // `openOverlay(html, options)` focuses `#opener`, then opens an overlay whose content is `html`.
 // `initialFocus` and `fallbackFocus` name element ids resolved when the overlay needs them.
 const entry = `
 import { OverlayElement } from ${overlaySource('overlay-element.ts')};
 customElements.define('sb-overlay', OverlayElement);
+// The tests write the dialog's content as markup, which Trusted Types let through a policy only.
+const markup = trustedTypes.createPolicy('fixture', { createHTML: (html) => html });
 window.openOverlay = (html, options = {}) => {
   document.getElementById('opener').focus();
   const content = document.createElement('div');
-  content.innerHTML = html;
+  content.innerHTML = markup.createHTML(html);
   const element = document.createElement('sb-overlay');
   Object.assign(element, {
     body: content,
@@ -64,15 +67,13 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['firefox', firefox],
 ];
 
-let fixture: FixtureServer;
+let fixture: PolicyPage;
 
 beforeAll(async () => {
-  fixture = await serveFixture(entry, body);
+  fixture = await serveFixture(entry, body, { trustedTypes: ['fixture'] });
 }, 60_000);
 
-afterAll(() => {
-  fixture?.close();
-});
+afterAll(() => fixture?.close());
 
 describe.each(engines)('OverlayElement focus in %s', (_name, type) => {
   let browser: Browser | undefined;

@@ -12,8 +12,6 @@
 // dialog's text in every engine, and in Safari the month and Clear buttons, since macOS WebKit does
 // not focus a clicked button. The cases reproduce that with the heading, and with `main.focus()` for
 // a button, because Playwright's WebKit on Linux focuses a clicked button as Chromium does.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -31,6 +29,7 @@ import {
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -86,26 +85,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['firefox', firefox],
 ];
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(req.url === '/in-main' ? fixtureInMain : fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/in-main': fixtureInMain });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 // Where focus is: `dialog:<name>` for a control inside the popup, else the focused element's id.
 const where = (page: Page): Promise<string> =>
@@ -142,8 +129,7 @@ describe.each(engines)('sb-date-picker dialog focus in %s', (_name, type) => {
   // A fresh page with the calendar opened from the keyboard: focus is on the grid's day.
   beforeEach(async () => {
     page = await context!.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
+    await page.goto(server.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.focus('#picker [data-dp-trigger]');
     await page.keyboard.press('Enter');
@@ -232,8 +218,7 @@ describe.each([...engines, ['webkit', webkit] as const])(
     // A fresh page with the calendar opened by a click on its trigger.
     beforeEach(async () => {
       page = await context!.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/in-main`);
+      await page.goto(`${server.url}in-main`);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
       await page.click('#picker [data-dp-trigger]');
       await page.waitForSelector('[data-dp-dialog]');
@@ -293,8 +278,7 @@ describe.each([...engines, ['webkit', webkit] as const])(
     // A fresh page with an invalid range picker, its calendar opened from the keyboard.
     beforeEach(async () => {
       page = await context!.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(server.url);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
       await page.evaluate(() => {
         Object.assign(document.getElementById('picker')!, {

@@ -9,7 +9,8 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 const entry = `
 import { OverlayElement } from ${overlaySource('overlay-element.ts')};
@@ -39,14 +40,15 @@ window.layout = () => ({
 window.ready = true;
 `;
 
-const body = `<style>
-  body { margin: 0; }
-  #flow { height: 40px; margin-inline-start: auto; width: 50%; }
-  #sticky { position: sticky; top: 0; height: 20px; }
-  #fixed { position: fixed; top: 100px; right: 0; width: 120px; height: 20px; }
-  #tall { height: 3000px; }
-</style>
-<div id="flow"></div><div id="sticky"></div><div id="fixed"></div><div id="tall"></div>`;
+const css = `
+body { margin: 0; }
+#flow { height: 40px; margin-inline-start: auto; width: 50%; }
+#sticky { position: sticky; top: 0; height: 20px; }
+#fixed { position: fixed; top: 100px; right: 0; width: 120px; height: 20px; }
+#tall { height: 3000px; }
+`;
+
+const body = `<div id="flow"></div><div id="sticky"></div><div id="fixed"></div><div id="tall"></div>`;
 
 interface Layout {
   fixed: string;
@@ -82,15 +84,13 @@ const boxes = ({ fixed, flow, sticky }: Layout): Omit<Layout, 'root' | 'scrollba
   sticky,
 });
 
-let fixture: FixtureServer;
+let fixture: PolicyPage;
 
 beforeAll(async () => {
-  fixture = await serveFixture(entry, body);
+  fixture = await serveFixture(entry, body, { css });
 }, 60_000);
 
-afterAll(() => {
-  fixture?.close();
-});
+afterAll(() => fixture?.close());
 
 describe('OverlayElement scroll lock with a classic scrollbar in chromium', () => {
   let browser: Browser | undefined;
@@ -113,7 +113,7 @@ describe('OverlayElement scroll lock with a classic scrollbar in chromium', () =
     await page.goto(fixture.url);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     await page.evaluate((style) => {
-      if (style) document.documentElement.setAttribute('style', style);
+      document.documentElement.style.cssText = style;
     }, rootStyle);
   };
 

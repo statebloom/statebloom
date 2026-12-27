@@ -4,6 +4,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import { createStore, removeDataDir, type StoreHandle } from '../../index.js';
 import type { StoreEntry } from '../../store-registry.js';
 import type { CommitReply, CommitRequest } from './commits.js';
+import workerUrl from './store.worker.ts?worker&url';
 
 /** The text the tests write to the store and look for in browser storage. */
 export const MARKER = 'marker-7f3a9c51-private-note';
@@ -33,6 +34,20 @@ export interface OpenOptions {
   takeOver?: true;
   userId?: string;
 }
+
+// As the README's "Several tabs on one data directory" shows it: the page enforces Trusted Types.
+type ScriptUrls = { createScriptURL: (url: string) => string };
+const { trustedTypes } = globalThis as {
+  trustedTypes?: { createPolicy: (name: string, rules: ScriptUrls) => ScriptUrls };
+};
+const policy = trustedTypes?.createPolicy('store-worker', {
+  createScriptURL(url) {
+    if (url !== workerUrl) throw new TypeError(`${url} is not the store worker`);
+    return url;
+  },
+});
+const startWorker = (name: string): Worker =>
+  new Worker(policy?.createScriptURL(workerUrl) ?? workerUrl, { name, type: 'module' });
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const latin1 = new TextDecoder('latin1');
@@ -112,7 +127,7 @@ const harness = {
    * answers. Returns what a read found.
    */
   async commitAndKill(request: CommitRequest): Promise<CommitReply['found']> {
-    const worker = new Worker('/worker.js', { name: 'commit', type: 'module' });
+    const worker = startWorker('commit');
     const { promise, resolve, reject } = Promise.withResolvers<CommitReply['found']>();
     worker.onmessage = ({ data }: MessageEvent<CommitReply>) => {
       worker.terminate();
@@ -126,7 +141,7 @@ const harness = {
   failures: () => failures,
   async open(options: OpenOptions): Promise<void> {
     const name = (['single', 'online', 'limited'] as const).filter((it) => options[it]).join(' ');
-    const worker = new Worker('/worker.js', { name, type: 'module' });
+    const worker = startWorker(name);
     storeWorker = worker;
     store = await createStore<'notes'>({
       ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),

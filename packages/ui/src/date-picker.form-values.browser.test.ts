@@ -5,8 +5,6 @@
 // from inside the callback. The element source is bundled by Vite and served from a loopback origin;
 // the gestures are real Playwright input.
 import { createRequire } from 'node:module';
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -22,6 +20,7 @@ import {
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -214,21 +213,14 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: Server;
+let server: PolicyPage;
 
 beforeAll(async () => {
   const code = await bundle();
-  server = createServer((req, res) => {
-    const script = req.url === '/bundle.js';
-    res.setHeader('content-type', script ? 'text/javascript' : 'text/html');
-    res.end(script ? code : fixture);
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)(
   'sb-date-picker form state inside a change listener in %s',
@@ -239,8 +231,7 @@ describe.each(engines)(
     beforeAll(async () => {
       browser = await type.launch();
       page = await browser.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(server.url);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     }, scaled(60_000));
 

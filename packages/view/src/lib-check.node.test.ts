@@ -36,6 +36,7 @@ import {
 import * as anchor from '@statebloom/view/anchor';
 import * as announcer from '@statebloom/view/announcer';
 import * as async from '@statebloom/view/async';
+import * as contentSecurityPolicy from '@statebloom/view/content-security-policy';
 import * as context from '@statebloom/view/context';
 import * as controllers from '@statebloom/view/controllers';
 import * as dev from '@statebloom/view/dev';
@@ -54,6 +55,7 @@ export const entries = [
   anchor,
   announcer,
   async,
+  contentSecurityPolicy,
   context,
   controllers,
   dev,

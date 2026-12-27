@@ -88,6 +88,7 @@ const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonl
   ['./overlays', ['@floating-ui/dom']],
   ['./dev', []],
   ['./pre-upgrade', []],
+  ['./content-security-policy', []],
 ];
 
 describe('the heavy packages each subpath loads', () => {

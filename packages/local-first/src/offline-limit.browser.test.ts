@@ -12,7 +12,7 @@ import { scaledTimeout as scaled } from './test/timeout-scale.js';
 // In the page: the functions given to `evaluate` run there.
 declare const harness: Harness;
 
-const origin = serveStorePage();
+const served = serveStorePage();
 
 /** The page shows its one note. */
 const shows = (page: Page) =>
@@ -21,7 +21,7 @@ const shows = (page: Page) =>
     .toBe(1);
 
 describe.each([chromium, firefox, webkit])('a page past the offline limit', (type) => {
-  const suite = browserSuite(type, origin);
+  const suite = browserSuite(type, served);
 
   it.each(['leader', 'follower'])(
     `is empty in the task in which it wakes, as the %s tab, in ${type.name()}`,

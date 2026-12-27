@@ -6,8 +6,6 @@
 // (SC 1.4.11) in every built-in theme. jsdom resolves no stylesheet, so only a browser shows the
 // border the checked-in ui stylesheet paints. The combobox source is bundled by Vite and served with
 // the stylesheet from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -16,6 +14,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from '@playwri
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -49,10 +48,16 @@ Object.assign(document.getElementById('combo'), {
 document.body.dataset.ready = 'true';
 `;
 
+const css = `
+body { background: var(--app-bg); color: var(--app-fg); }
+#fields { padding: 24px; display: grid; gap: 16px; width: 320px; }
+`;
+
 const fixture = `<!doctype html><meta charset="utf-8"><title>form border colours fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<body style="background:var(--app-bg);color:var(--app-fg)">
-<div id="fields" style="padding:24px;display:grid;gap:16px;width:320px">
+<link rel="stylesheet" href="/fixture.css">
+<body>
+<div id="fields">
 <sb-combobox id="combo"></sb-combobox>
 </div>
 <script type="module" src="/bundle.js"></script>`;
@@ -83,33 +88,19 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
-let code: string;
-let url: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
+  const code = await bundle();
+  server = await servePolicyPage({
+    '/': fixture,
+    '/bundle.js': code,
+    '/styles.css': stylesheet,
+    '/fixture.css': css,
   });
-  const listening = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', listening.resolve);
-  await listening.promise;
-  url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 interface Painted {
   /** The page background and the field fill, as `rgb(r, g, b)`. */
@@ -178,7 +169,7 @@ async function open(
 ): Promise<{ context: BrowserContext; page: Page }> {
   const context = await browser.newContext(options);
   const page = await context.newPage();
-  await page.goto(url);
+  await page.goto(server.url);
   await page.waitForFunction(() => document.body.dataset.ready === 'true');
   await page.waitForSelector(SELECTORS.combobox);
   return { context, page };

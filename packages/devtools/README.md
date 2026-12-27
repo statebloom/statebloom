@@ -110,7 +110,8 @@ If the HUD keeps showing "No renders recorded yet.", the call ran too late or no
 
 ## Content Security Policy
 
-The overlays inject one `<style>` per tool into `document.head`. Under a `style-src` that omits
+The policy of a project from `create-statebloom` allows the overlays in the dev server, which publishes a
+nonce. The overlays inject one `<style>` per tool into `document.head`. Under a `style-src` that omits
 `'unsafe-inline'` the `<style>` needs the page's nonce, so the package copies it from the page,
 first match wins: `<meta property="csp-nonce" nonce="…">` (what Vite's `html.cspNonce`
 writes), `<meta name="csp-nonce" content="…">`, or the nonce of any `<script>`/`<style>` already in

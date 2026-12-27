@@ -4,11 +4,9 @@
 // element is the containing block of its `position: fixed` descendants, so a transform left behind by
 // the slide animation would anchor fixed content in an open drawer to the drawer instead of the
 // viewport. jsdom runs no animation and has no layout, so only a real engine shows it. The page is
-// served with `Content-Security-Policy: style-src 'self'`, so a `style` attribute written to clear the
-// transform would be a violation, recorded here. The drawer source is bundled by Vite and served with
+// served under a policy with `style-src 'self'`, so a `style` attribute written to clear the transform
+// would be a violation, which fails this file. The drawer source is bundled by Vite and served with
 // the checked-in ui stylesheet from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -25,13 +23,12 @@ import {
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const drawerPath = resolve(here, 'drawer.ts');
 const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
-
-const CSP = "style-src 'self'";
 
 // The drawer's content is a `position: fixed; top: 0; left: 0` probe, so where the probe lands says
 // what its containing block is: the viewport origin, or the dialog's padding box.
@@ -124,15 +121,6 @@ const fixture = `<!doctype html><meta charset="utf-8"><title>drawer transform fi
 <link rel="stylesheet" href="/styles.css">
 <script type="module" src="/bundle.js"></script>`;
 
-// Runs before any page script, so it records violations from the first render on.
-const recordViolations = (): void => {
-  const g = globalThis as unknown as { violations: string[] };
-  g.violations = [];
-  document.addEventListener('securitypolicyviolation', (event) => {
-    g.violations.push(`${event.violatedDirective} ${event.blockedURI}`);
-  });
-};
-
 async function bundle(): Promise<string> {
   const entryFile = join(mkdtempSync(join(tmpdir(), 'sb-drawer-transform-')), 'entry.ts');
   writeFileSync(entryFile, entry);
@@ -179,7 +167,6 @@ interface DrawerPage {
   settleDrawer: (expectMotion: boolean) => Promise<boolean>;
   settledSnapshot: () => Promise<Snapshot>;
   snapshotDrawer: () => Snapshot;
-  violations: string[];
 }
 
 interface Corner {
@@ -207,30 +194,14 @@ interface Snapshot {
   readonly transform: string;
 }
 
-let server: Server;
-let code: string;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  code = await bundle();
-  server = createServer((req, res) => {
-    res.setHeader('content-security-policy', CSP);
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else if (req.url === '/styles.css') {
-      res.setHeader('content-type', 'text/css');
-      res.end(stylesheet);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  const code = await bundle();
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code, '/styles.css': stylesheet });
 }, 60_000);
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 /** Opens a drawer and returns once its slide-in has finished (at once when none runs). `slid` says
  * whether the dialog was seen moving. */
@@ -262,14 +233,6 @@ const waitClosed = (page: Page): Promise<unknown> =>
 const settledSnapshot = (page: Page): Promise<Snapshot> =>
   page.evaluate(() => (globalThis as unknown as DrawerPage).settledSnapshot());
 
-const violations = (page: Page): Promise<string[]> =>
-  page.evaluate(async () => {
-    // A violation event is dispatched from a task the engine queues, and a clean run has no event
-    // to await, so give any pending one a short real-time window to land before reading.
-    await new Promise((ok) => setTimeout(ok, 50));
-    return (globalThis as unknown as DrawerPage).violations;
-  });
-
 describe.each(engines)('drawer() transform in %s', (_name, type) => {
   let browser: Browser | undefined;
 
@@ -291,10 +254,8 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
         viewport: { width: 800, height: 600 },
         reducedMotion,
       });
-      await context.addInitScript(recordViolations);
       page = await context.newPage();
-      const { port } = server.address() as AddressInfo;
-      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.goto(server.url);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
     }, scaled(60_000));
 
@@ -320,7 +281,6 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
       expect(settled.transform).toBe('none');
       expect(settled.inlineTransform).toBe('');
       expect(settled.probe).toEqual({ left: 0, top: 0 });
-      expect(await violations(page)).toEqual([]);
     });
 
     it('still slides out from where it rests, then ends closed with no transform', async () => {
@@ -333,7 +293,6 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
       expect(closed.open).toBe(false);
       expect(closed.transform).toBe('none');
       expect(closed.inlineTransform).toBe('');
-      expect(await violations(page)).toEqual([]);
     });
 
     it('leaves no transform when it is closed while the open animation is still running', async () => {
@@ -351,7 +310,6 @@ describe.each(engines)('drawer() transform in %s', (_name, type) => {
       expect(closed.open).toBe(false);
       expect(closed.transform).toBe('none');
       expect(closed.inlineTransform).toBe('');
-      expect(await violations(page)).toEqual([]);
     });
   });
 });

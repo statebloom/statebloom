@@ -17,9 +17,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit, type Browser, type BrowserType } from '@playwright/test';
-import { createServer, type ViteDevServer } from 'vite';
+import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { preUpgradeCss } from './pre-upgrade.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
@@ -68,8 +69,12 @@ function holdDefinitions(): void {
   };
 }
 
+/** What the measurement leaves out: see the top of this file. */
+const measureCss = `${UNRESERVED} { display: none !important; }
+:is(sb-date-picker, sb-input, sb-input-otp, sb-textarea) p { margin-block-end: 0; }`;
+
 /** Writes the options a script set on the pending elements as the attributes of a static page. */
-function writeAttributes(unreserved: string): void {
+function writeAttributes(): void {
   for (const element of document.querySelectorAll<HTMLElement>('main *')) {
     if (!element.localName.startsWith('sb-')) continue;
     for (const [name, set] of Object.entries(element)) {
@@ -80,10 +85,6 @@ function writeAttributes(unreserved: string): void {
       if (value !== false) element.setAttribute(attribute, value === true ? '' : String(value));
     }
   }
-  const style = document.createElement('style');
-  style.textContent = `${unreserved} { display: none !important; }
-    :is(sb-date-picker, sb-input, sb-input-otp, sb-textarea) p { margin-block-end: 0; }`;
-  document.head.append(style);
 }
 
 /** Heights of the sections that hold an element. */
@@ -112,16 +113,30 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-let server: ViteDevServer;
+let server: PolicyPage;
 
 beforeAll(async () => {
-  server = await createServer({ root: gallery, logLevel: 'silent', server: { port: 0 } });
-  await server.listen();
+  const result = await build({
+    root: gallery,
+    configFile: false,
+    envFile: false,
+    logLevel: 'silent',
+    build: { write: false },
+  });
+  const files: Record<string, string | Uint8Array> = {
+    '/theme.js': readFileSync(resolve(gallery, 'public/theme.js')),
+    '/pre-upgrade.css': stylesheet,
+    '/measure.css': measureCss,
+  };
+  for (const { output } of [result].flat().filter((r) => 'output' in r)) {
+    for (const file of output) {
+      files[`/${file.fileName}`] = file.type === 'chunk' ? file.code : file.source;
+    }
+  }
+  server = await servePolicyPage({ ...files, '/': files['/index.html']! });
 }, scaled(60_000));
 
-afterAll(async () => {
-  await server.close();
-});
+afterAll(() => server?.close());
 
 describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
   let browser: Browser;
@@ -139,12 +154,13 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
     async () => {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
       await page.addInitScript(holdDefinitions);
-      await page.goto(server.resolvedUrls!.local[0]!);
+      await page.goto(server.url);
       await page.waitForSelector('main section[id="virtual-list"] sb-virtual-list', {
         state: 'attached',
       });
-      await page.addStyleTag({ content: stylesheet });
-      await page.evaluate(writeAttributes, UNRESERVED);
+      await page.addStyleTag({ url: '/pre-upgrade.css' });
+      await page.addStyleTag({ url: '/measure.css' });
+      await page.evaluate(writeAttributes);
       const before = await page.evaluate(sectionHeights);
       await page.evaluate(() => {
         const heldWindow = window as unknown as HeldWindow; // set by `holdDefinitions`

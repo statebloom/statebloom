@@ -131,6 +131,7 @@ const MIRROR_SLUGS = [
   'api/view/animation',
   'api/view/announcer',
   'api/view/async',
+  'api/view/content-security-policy',
   'api/view/context',
   'api/view/controllers',
   'api/view/dev',

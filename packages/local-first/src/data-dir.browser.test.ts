@@ -15,7 +15,7 @@ declare const harness: Harness; // in the page: the functions given to `evaluate
 
 const EMPTY: Stored = { databases: [], directories: [], hasMarker: false, registered: [] };
 
-const origin = serveStorePage();
+const served = serveStorePage();
 
 const PG = '/pglite/notes/a';
 const CASES = [
@@ -53,7 +53,7 @@ const BOOT_LIMIT = scaled(60_000);
 describe.concurrent.each(CASES)(
   'wipe() of $dataDir',
   ({ type, dataDir, databases, directories }) => {
-    const suite = browserSuite(type, origin);
+    const suite = browserSuite(type, served);
 
     it(
       `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
@@ -91,7 +91,7 @@ describe.concurrent.each(CASES)(
 );
 
 describe('a store worker killed mid-write', () => {
-  const suite = browserSuite(chromium, origin);
+  const suite = browserSuite(chromium, served);
 
   it(
     'keeps and sends every write of idb:// whose emit resolved',
@@ -135,7 +135,7 @@ const COMMIT_CASES = [
 describe.concurrent.each(COMMIT_CASES)(
   'a worker killed right after a commit to $dataDir resolved',
   ({ type, dataDir }) => {
-    const suite = browserSuite(type, origin);
+    const suite = browserSuite(type, served);
     const commits = Object.keys(FOUND) as (keyof typeof FOUND)[];
 
     it(
@@ -161,7 +161,7 @@ describe.concurrent.each(COMMIT_CASES)(
 );
 
 describe('wipe() and what has the data directory open', () => {
-  const suite = browserSuite(chromium, origin);
+  const suite = browserSuite(chromium, served);
 
   it('removes it for a worker that does not use createMultiTabRuntime', async () => {
     const page = await suite.tab();
@@ -301,7 +301,7 @@ describe('wipe() and what has the data directory open', () => {
 });
 
 describe('removeDataDir', () => {
-  const suite = browserSuite(chromium, origin);
+  const suite = browserSuite(chromium, served);
 
   it('waits for an OPFS file that is still open, and rejects when it stays open', async () => {
     const page = await suite.tab();

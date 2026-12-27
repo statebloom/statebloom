@@ -344,12 +344,12 @@ The page passes it on, and uses the store as before:
 import { createOptimisticStore } from '@statebloom/local-first';
 import { noteRows } from './note-rows.js';
 import type { schema } from './schema.js';
+import { startStoreWorker } from './start-store-worker.js'; // see "Several tabs on one data directory"
 
-const worker = new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' });
 const store = await createOptimisticStore<keyof typeof schema.entities>({
   optimistic: [noteRows],
   userId,
-  worker,
+  worker: startStoreWorker(),
   workspaceId,
 });
 ```
@@ -621,13 +621,34 @@ self.onmessage = (e: MessageEvent<TabRequest>) => runtime.handleTabRequest(e.dat
 Every tab starts its own dedicated worker from that file:
 
 ```ts
+// start-store-worker.ts, in a Vite application
+import workerUrl from './store.worker.ts?worker&url';
+
+// A page that enforces Trusted Types starts a worker only from an address a policy made. This policy
+// makes one address. TypeScript's DOM types do not have `trustedTypes`.
+type ScriptUrls = { createScriptURL: (url: string) => string };
+const { trustedTypes } = globalThis as {
+  trustedTypes?: { createPolicy: (name: string, rules: ScriptUrls) => ScriptUrls };
+};
+const policy = trustedTypes?.createPolicy('store-worker', {
+  createScriptURL(url) {
+    if (url !== workerUrl) throw new TypeError(`${url} is not the store worker`);
+    return url;
+  },
+});
+
+export const startStoreWorker = (): Worker =>
+  new Worker(policy?.createScriptURL(workerUrl) ?? workerUrl, { type: 'module' });
+```
+
+```ts
 // page.ts
 import { createStore } from '@statebloom/local-first';
+import { startStoreWorker } from './start-store-worker.js';
 
-const worker = new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' });
 const store = await createStore({
   userId,
-  worker,
+  worker: startStoreWorker(),
   workspaceId,
 });
 
@@ -636,6 +657,12 @@ store.onRole((isLeader) => {
   if (isLeader) startSync(store);
 });
 ```
+
+`?worker&url` makes Vite bundle the module as a worker and gives its address, in the dev server and in
+a build. Do not write `new Worker(new URL('./store.worker.ts', import.meta.url))`: under
+Trusted Types it throws in Chromium, Firefox and WebKit, and Vite finds the worker only in that exact
+form, so the address cannot go through a policy there. Name the policy in the page's `trusted-types`
+directive (see "Content-Security-Policy").
 
 The library names the data directory: see "Where a store is kept".
 
@@ -706,20 +733,86 @@ have no entry and none of these checks.
 
 ## Content-Security-Policy
 
-PGlite is WebAssembly, so the store worker's policy must allow the browser to compile it:
+The store worker runs under this policy, which is `STORE_WORKER_POLICY` in
+`@statebloom/view/content-security-policy`:
 
 ```
-Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
+Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; require-trusted-types-for 'script'; trusted-types 'none'
 ```
 
-The store does not need `'unsafe-eval'` (`csp.browser.test.ts`, which boots `memory://` and `idb://`
-stores under this policy in Chromium, Firefox and WebKit).
+- `'wasm-unsafe-eval'` lets the browser compile PGlite, which is WebAssembly. The store does not need
+  `'unsafe-eval'`.
+- `connect-src` is for PGlite's own files, which the worker fetches, and for your server. Add the
+  server's origin if it is another one.
+
+The page needs no `'wasm-unsafe-eval'`. It needs the name of its worker policy beside lit-html's:
+`trusted-types lit-html store-worker`. Every browser test of this package serves its page and worker
+this way. `csp.browser.test.ts` boots `memory://` and `idb://` stores in Chromium, Firefox and WebKit
+and checks that neither policy is broken.
 
 **A worker does not inherit the page's policy.** A worker started from a URL runs under the
-`Content-Security-Policy` header on the response of its own script, so send the header with
-`store.worker.js` too. A policy on the page alone does not restrict the worker, and the page's own
-policy needs no `'wasm-unsafe-eval'` for the store. A worker started from a `blob:` or `data:` URL
-is the exception: it takes the policy of the page that made it.
+`Content-Security-Policy` header on the response of its own script, so send that response the policy
+above. A policy on the page alone does not restrict the worker. A server that sends the page's policy
+with every file blocks the store, because the worker's response then has no `'wasm-unsafe-eval'`. A
+worker started from a `blob:` or `data:` URL is the exception: it takes the policy of the page that
+made it.
+
+In a project from `create-statebloom`, `content-security-policy.ts` sends one policy with every
+response. With a store worker, replace that file with this one. The browser marks the request for a worker's script
+with `Sec-Fetch-Dest: worker` on HTTPS and on `localhost`:
+
+```ts
+// content-security-policy.ts
+import {
+  PAGE_POLICY,
+  policyHeader,
+  STORE_WORKER_POLICY,
+} from '@statebloom/view/content-security-policy';
+import type { Connect, Plugin } from 'vite';
+
+const policy = {
+  ...PAGE_POLICY,
+  'trusted-types': [...PAGE_POLICY['trusted-types'], 'store-worker'],
+};
+const DEV_NONCE = 'vite-dev';
+const devPolicy = { ...policy, 'style-src': [...policy['style-src'], `'nonce-${DEV_NONCE}'`] };
+
+const send =
+  (page: string): Connect.NextHandleFunction =>
+  (req, res, next) => {
+    const worker = req.headers['sec-fetch-dest'] === 'worker';
+    res.setHeader('Content-Security-Policy', worker ? policyHeader(STORE_WORKER_POLICY) : page);
+    next();
+  };
+
+export function contentSecurityPolicy(): Plugin {
+  return {
+    name: 'content-security-policy',
+    config: (_config, { command, isPreview }) =>
+      command === 'serve' && !isPreview ? { html: { cspNonce: DEV_NONCE } } : {},
+    configureServer: ({ middlewares }) => void middlewares.use(send(policyHeader(devPolicy))),
+    configurePreviewServer: ({ middlewares }) => void middlewares.use(send(policyHeader(policy))),
+    generateBundle() {
+      this.emitFile({
+        type: 'asset',
+        fileName: '_headers',
+        source: `/*
+  Content-Security-Policy: ${policyHeader(policy)}
+
+/assets/store.worker-*
+  ! Content-Security-Policy
+  Content-Security-Policy: ${policyHeader(STORE_WORKER_POLICY)}
+`,
+      });
+    },
+  };
+}
+```
+
+The second rule of `_headers` is for Cloudflare Pages: two rules that match one file would otherwise
+send both policies, and the browser enforces both. `!` removes the first. Netlify reads the same file,
+but its documentation does not describe `!` or two rules for one file. There, list the paths of your
+pages in place of `/*`, and check the header the worker's response gets.
 
 Where the policy blocks WebAssembly, `openEngine` rejects with `WasmBlockedError`, whose `failure`
 is `'wasm-blocked'`, before it opens anything. Its message is fixed and names the missing keyword.

@@ -10,13 +10,15 @@
 // Usage: `pnpm smoke:create-statebloom` (or `node scripts/create-statebloom-smoke.mjs`). CI runs it
 // in the smoke job on `.node-version` and in the smoke-minimum-node job on the oldest
 // supported Node (.github/workflows/ci.yml); `pnpm check` leaves it out because it installs packages
-// and drives a browser. Needs pnpm, curl and the root devDependency `@playwright/test` with Chromium
-// installed (this script does not install browsers).
+// and drives a browser. Needs pnpm, curl and the root devDependency `@playwright/test` with Chromium,
+// Firefox and WebKit installed (this script does not install browsers). `STATEBLOOM_ENGINES=chromium`
+// runs the preview step in that engine alone; the other browser steps use Chromium only.
 // Exit: 0 when every step passes and the scratch directory is removed; 1 on the first failing step,
 // which is named, with the scratch directory kept. Both end with a greppable `{"verdict": ...}` line.
 //
 // Steps: build -> pack -> scaffold -> pin-tarballs -> install -> strict-layout -> typecheck -> lint
-// -> template-diagnostics -> test -> verify -> build-template -> verify-no-hmr -> boot -> hmr-browser.
+// -> template-diagnostics -> test -> verify -> build-template -> verify-no-hmr -> preview -> boot ->
+// hmr-browser.
 //
 // Rules:
 //   - `pnpm pack`, not `npm pack`: only pnpm rewrites the `workspace:*` internal deps of
@@ -34,6 +36,8 @@
 //     packages are exempt there and reach the install as tarballs anyway.
 //   - hmr-browser edits hello-counter.ts on disk and requires a Vite `update` (no `full-reload`),
 //     the edited markup on screen, and the count from before the edit.
+//   - preview serves the production build with the scaffold's `vite preview` and uses the page in each
+//     engine: the policy has to be sent, nothing may break it, and the page has to work.
 //   - verify runs the scaffold's `npm run verify` (statebloom-verify) green, with and without
 //     --browser, then plants one mistake per rung and requires that rung to fail with its fix.
 //     --browser finds Playwright, Vite and axe-core only in `node_modules` directories from the app's
@@ -56,6 +60,7 @@ import {
   repoRoot,
   runInherit,
 } from './lib/create-local.mjs';
+import { checkScaffoldPolicy } from './lib/scaffold-policy.mjs';
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import {
   buildFindingsFixture,
@@ -253,15 +258,15 @@ async function hmrBrowserCheck(projectDir, url) {
 }
 
 /**
- * Boots `pnpm run dev --host --port 0` (port 0 = OS-assigned free port), parses the bound URL out
+ * Boots `pnpm run <script> --host --port 0`, for the `dev` or `preview` script (port 0 = OS-assigned free port), parses the bound URL out
  * of Vite's stdout (never assumed or hardcoded), curls it, runs `whileRunning(url)` against the
  * live server, then kills the exact PID `spawn` returned for this process group. It never kills by
  * `pkill -f` pattern: a pattern-matched kill inside a just-invoked script can match its own
  * wrapping shell process, which then looks like the target process failing.
  */
-async function bootCheck(projectDir, whileRunning) {
+async function bootCheck(projectDir, script, whileRunning) {
   return new Promise((resolvePromise, reject) => {
-    const child = spawn('pnpm', ['run', 'dev', '--host', '--port', '0'], {
+    const child = spawn('pnpm', ['run', script, '--host', '--port', '0'], {
       cwd: projectDir,
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true, // own process group, so cleanup can kill Vite's child too, still by exact pid
@@ -285,7 +290,7 @@ async function bootCheck(projectDir, whileRunning) {
       killProcessGroup();
       reject(
         new Error(
-          `dev server did not print a "Local:" URL within ${DEV_SERVER_READY_TIMEOUT_MS}ms. stdout so far:\n${stdoutBuf}`
+          `the ${script} server did not print a "Local:" URL within ${DEV_SERVER_READY_TIMEOUT_MS}ms. stdout so far:\n${stdoutBuf}`
         )
       );
     }, DEV_SERVER_READY_TIMEOUT_MS);
@@ -293,7 +298,7 @@ async function bootCheck(projectDir, whileRunning) {
     child.stdout.on('data', (chunk) => {
       const text = chunk.toString('utf8');
       stdoutBuf += text;
-      process.stdout.write(`[dev] ${text}`);
+      process.stdout.write(`[${script}] ${text}`);
       if (settled) return;
 
       // Vite colours its banner when `CI` is set, putting escape sequences inside the URL itself.
@@ -325,7 +330,7 @@ async function bootCheck(projectDir, whileRunning) {
     });
 
     child.stderr.on('data', (chunk) => {
-      process.stderr.write(`[dev:stderr] ${chunk.toString('utf8')}`);
+      process.stderr.write(`[${script}:stderr] ${chunk.toString('utf8')}`);
     });
 
     child.on('error', (error) => {
@@ -341,7 +346,7 @@ async function bootCheck(projectDir, whileRunning) {
       clearTimeout(timer);
       reject(
         new Error(
-          `dev server exited early (code=${code}, signal=${signal}) before printing a "Local:" URL. stdout so far:\n${stdoutBuf}`
+          `the ${script} server exited early (code=${code}, signal=${signal}) before printing a "Local:" URL. stdout so far:\n${stdoutBuf}`
         )
       );
     });
@@ -540,7 +545,12 @@ function installPlaywrightInApp(projectDir) {
  */
 async function verifyCheck(projectDir) {
   console.log('\n[verify] pnpm run verify');
-  runInherit('pnpm', ['run', 'verify'], projectDir);
+  const shipped = runVerify(projectDir, []);
+  if (shipped.status !== 0)
+    throw new Error('the scaffold does not pass statebloom-verify as shipped');
+  if (shipped.output.includes('was not loaded')) {
+    throw new Error('statebloom-verify did not load every script of the scaffold as shipped');
+  }
   console.log('\n[verify] statebloom-verify --browser before Playwright is installed in the app');
   const missing = runVerify(projectDir, ['--browser'], {
     NODE_PATH: join(repoRoot, 'node_modules'),
@@ -660,9 +670,13 @@ async function main() {
     failedStep = 'verify-no-hmr';
     await verifyProductionBuildHasNoHmr(projectDir);
 
+    failedStep = 'preview';
+    console.log('\n[preview] pnpm run preview --host --port 0');
+    await bootCheck(projectDir, 'preview', (url) => checkScaffoldPolicy(url));
+
     failedStep = 'boot';
     console.log('\n[boot] pnpm run dev --host --port 0');
-    await bootCheck(projectDir, async (url) => {
+    await bootCheck(projectDir, 'dev', async (url) => {
       failedStep = 'hmr-browser';
       console.log(`\n[hmr-browser] ${url}: edit src/hello-counter.ts in a headless browser`);
       await hmrBrowserCheck(projectDir, url);

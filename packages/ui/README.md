@@ -718,8 +718,10 @@ An element you register under a tag of its own, such as `defineButton('app-save'
 
 ## Content Security Policy
 
-`@statebloom/ui` works under `Content-Security-Policy: style-src 'self'` with no
-`style-src-attr 'unsafe-inline'`. No component writes a `style` attribute: the values that change
+`@statebloom/ui` works under `PAGE_POLICY` from `@statebloom/view/content-security-policy`, Trusted
+Types included: every page its browser tests serve has it. Of that policy it needs what
+`@statebloom/view` needs, `style-src 'self'` for `styles.css` and `pre-upgrade.css`, and `img-src` for the
+pictures you give an avatar, with `data:` if they are `data:` URLs. No component writes a `style` attribute: the values that change
 at runtime (slider thumb and range positions, the progress fill width) are written through the
 CSSOM with `@statebloom/view`'s `styleProperties`, anchored popovers are placed through the CSSOM,
 and fixed positioning comes from utility classes. The date-picker dialog (`[data-dp-dialog]`) takes

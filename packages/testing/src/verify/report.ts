@@ -207,7 +207,7 @@ export interface AxeViolation {
   readonly nodes: ReadonlyArray<{ readonly failureSummary?: string; readonly target: string }>;
 }
 
-/** What the boot harness (harness.ts) writes after loading index.html's module scripts. */
+/** What the boot harness (harness.ts) writes after loading index.html's scripts. */
 export interface BootReport {
   /** False when axe-core could not be imported; the scan did not run. */
   readonly axe: boolean;
@@ -216,7 +216,7 @@ export interface BootReport {
   readonly contrastUnchecked: boolean;
   readonly loadErrors: ReadonlyArray<{ readonly error: string; readonly src: string }>;
   readonly runtimeErrors: readonly string[];
-  /** Scripts the harness did not load: classic scripts and inline modules. */
+  /** Scripts the harness did not load: inline ones, and those that are no file of the app. */
   readonly skippedScripts: readonly string[];
   /** Custom-element tags present in the DOM with no registered definition. */
   readonly unregistered: readonly string[];
@@ -292,7 +292,7 @@ export function bootFindings(
     });
   }
   const notExercised = report.skippedScripts.map(
-    (script) => `boot: ${script} was not loaded (only module scripts with a src are)`
+    (script) => `boot: ${script} was not loaded (only scripts in the app's own files are)`
   );
   return { findings, notes: fromConsole.notes, notExercised };
 }

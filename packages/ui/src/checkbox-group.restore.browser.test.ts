@@ -3,8 +3,6 @@
 // A real Back navigation to a page with an `<sb-checkbox-group>`: the browser loads the page again and
 // restores the form. What the group shows, submits and reports has to agree afterwards.
 // The element source is bundled by Vite and served from a loopback origin.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -13,6 +11,7 @@ import { chromium, firefox, webkit, type Browser, type BrowserType } from '@play
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../../view/dist/policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,7 +51,7 @@ interface Reading {
   readonly states: string[];
 }
 
-let server: Server;
+let server: PolicyPage;
 
 beforeAll(async () => {
   const dir = mkdtempSync(join(tmpdir(), 'sb-checkbox-group-restore-'));
@@ -76,21 +75,14 @@ beforeAll(async () => {
   } finally {
     rmSync(dir, { force: true, recursive: true });
   }
-  server = createServer((req, res) => {
-    const script = req.url === '/bundle.js';
-    res.setHeader('content-type', script ? 'text/javascript' : 'text/html');
-    if (script) res.end(code);
-    else if (req.url === '/away') res.end('<!doctype html><title>away</title>');
-    else res.end(`${page}<script type="module" src="/bundle.js"></script>`);
+  server = await servePolicyPage({
+    '/': `${page}<script type="module" src="/bundle.js"></script>`,
+    '/bundle.js': code,
+    '/away': '<!doctype html><title>away</title>',
   });
-  const { promise, resolve: listening } = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', listening);
-  await promise;
 }, scaled(60_000));
 
-afterAll(() => {
-  server?.close();
-});
+afterAll(() => server?.close());
 
 const engines: readonly (readonly [string, BrowserType])[] = [
   ['chromium', chromium],
@@ -113,11 +105,10 @@ describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (_name,
       const context = await browser!.newContext();
       try {
         const tab = await context.newPage();
-        const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
         const box = (index: number) => tab.locator('[role=checkbox]').nth(index);
         const read = async (): Promise<Reading> => (await tab.evaluate('window.read()')) as Reading;
 
-        await tab.goto(`${origin}/${when}`);
+        await tab.goto(`${server.url}${when}`);
         await box(1).click(); // A on
         await box(3).click(); // C off
         expect(await read()).toEqual({
@@ -125,7 +116,7 @@ describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (_name,
           reported: ['a', 'locked'],
           states: ['mixed', 'true', 'false', 'false', 'true', 'false'],
         });
-        await tab.goto(`${origin}/away`);
+        await tab.goto(`${server.url}away`);
         await tab.goBack();
         await box(5).waitFor();
         const back = await read();

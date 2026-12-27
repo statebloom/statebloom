@@ -8,11 +8,14 @@
 // production `vite build` includes none of it. See `@statebloom/vite-hmr`'s README and the project
 // README for the exact state-preservation contract. The docs site's Tools page prints the code
 // between the docgen-example markers.
+//
+// `contentSecurityPolicy()` (./content-security-policy.ts) sends the app's Content-Security-Policy.
 // docgen-example:start vite-config
 import { defineConfig } from 'vite';
 import { statebloomDefineViewHmr } from '@statebloom/vite-hmr';
+import { contentSecurityPolicy } from './content-security-policy.ts';
 
 export default defineConfig({
-  plugins: [statebloomDefineViewHmr()],
+  plugins: [statebloomDefineViewHmr(), contentSecurityPolicy()],
 });
 // docgen-example:end vite-config

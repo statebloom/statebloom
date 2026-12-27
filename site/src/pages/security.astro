@@ -1,9 +1,10 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-import { PUBLIC_REPO } from '../../scripts/lib/public-repo.mjs';
+import { PUBLIC_REPO, publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts,
-// and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it.
+// and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it. The policy
+// is packages/view/src/content-security-policy.ts, which the browser tests of view, ui and local-first use.
 
 const textAndAttr = `const name = signal('<img src=x onerror=alert(1)>');
 
@@ -25,10 +26,18 @@ html\`<div .innerHTML=\${trustedHtml(sanitize(article.body))}></div>\`;`;
 const trustedTypes = `const policy = trustedTypes.createPolicy('app', { createHTML: sanitize });
 
 html\`<div .innerHTML=\${trustedHtml(policy.createHTML(article.body))}></div>\`;`;
+
+const policy = `import { PAGE_POLICY, policyHeader } from '@statebloom/view/content-security-policy';
+
+// The value of the header, with an API on another origin.
+const value = policyHeader({
+  ...PAGE_POLICY,
+  'connect-src': ["'self'", 'https://api.example.com'],
+});`;
 ---
 <DocsLayout
   title="Security model"
-  description="What html and render escape, what they refuse and what they leave to you, projected content, the escape hatches, untrusted route params and how to report a vulnerability."
+  description="What html and render escape, what they refuse and what they leave to you, projected content, the Content-Security-Policy, the escape hatches, untrusted route params and how to report a vulnerability."
 >
   <h1>Security model of <code>html</code> and <code>render</code></h1>
 
@@ -170,6 +179,88 @@ html\`<div .innerHTML=\${trustedHtml(policy.createHTML(article.body))}></div>\`;
     <a href="/diagnostics/#unsafe-directive-import">SB213</a>. They do not check URL attributes such as
     <code>href</code>. Whether a URL is safe depends on its value, so <code>render()</code> checks it
     at run time.
+  </p>
+
+  <h2 id="policy">Content-Security-Policy</h2>
+  <p>
+    A Content-Security-Policy is the second layer: the browser refuses what a mistake let through.
+    <code>@statebloom/view/content-security-policy</code> exports the policy that StateBloom's browser
+    tests run under in Chromium, Firefox and WebKit. A project from <code>create-statebloom</code> sends it
+    from the dev server and from <code>npm run preview</code>, and its build writes it to a header file.
+    <code>policyHeader()</code> turns it into the value of the header.
+  </p>
+  <CodeBlock lang="ts" code={policy} />
+  <table>
+    <thead>
+      <tr><th scope="col">Directive</th><th scope="col">Needed by</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <th scope="row"><code>default-src 'self'</code></th>
+        <td>No package. It covers what no other directive names, such as fonts and requests.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>script-src 'self'</code></th>
+        <td>
+          Every package, for the files of your bundle. A worker's address is checked against it too,
+          because the policy has no <code>worker-src</code>.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row"><code>style-src 'self'</code></th>
+        <td>
+          <code>@statebloom/ui</code>, for <code>styles.css</code> and <code>pre-upgrade.css</code>, and your
+          own stylesheets. <code>@statebloom/devtools</code> adds <code>&lt;style&gt;</code> elements, so it
+          also needs a nonce here. It takes the one the page publishes, as the dev server of a new project
+          does.
+        </td>
+      </tr>
+      <tr>
+        <th scope="row"><code>img-src 'self' data:</code></th>
+        <td><code>@statebloom/ui</code>, for avatar pictures. Leave out <code>data:</code> if you use no such images.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>object-src 'none'</code>, <code>base-uri 'none'</code>, <code>form-action 'self'</code>, <code>frame-ancestors 'none'</code></th>
+        <td>No package. They close ways to attack a page that StateBloom does not use.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>require-trusted-types-for 'script'</code></th>
+        <td>No package. The browser then takes markup and script addresses only from a Trusted Types policy. Older browsers ignore it.</td>
+      </tr>
+      <tr>
+        <th scope="row"><code>trusted-types lit-html</code></th>
+        <td>
+          <code>@statebloom/view</code>, and every package that renders with it. Without the name no
+          template renders. Add the names of your own policies.
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <p>
+    <code>@statebloom/core</code>, <code>@statebloom/boundaries</code>, <code>@statebloom/observe</code> and
+    <code>@statebloom/router</code> need only <code>script-src</code>.
+    <code>@statebloom/vite-hmr</code> runs in the dev server only and works under the same policy.
+  </p>
+
+  <h3 id="worker-policy">A worker has a policy of its own</h3>
+  <p>
+    A worker started from a URL follows the policy of its own response. The page's does not reach it. The store worker
+    of <code>@statebloom/local-first</code> needs <code>script-src 'self' 'wasm-unsafe-eval'</code>, because
+    PGlite is WebAssembly, and <code>connect-src</code> for PGlite's files and your server.
+    <code>STORE_WORKER_POLICY</code> is that policy. The page needs neither. It needs a Trusted Types policy
+    for the worker's address. The <a href={publicSourceUrl('packages/local-first', { tree: true, suffix: '#content-security-policy' })}>package README</a>
+    has the code for both.
+  </p>
+
+  <h3 id="header-file">The header file</h3>
+  <p>
+    The build of a new project writes <code>dist/_headers</code>, with one rule for every path. Cloudflare
+    Pages and Netlify read that file. On another host, set the same header in its configuration. For a
+    worker's own policy on Cloudflare Pages, put a second rule for the worker's file below the first and
+    start it with <code>! Content-Security-Policy</code>, which removes the page's policy there. Otherwise
+    the browser gets both and enforces both. Netlify's documentation does not describe <code>!</code>, so
+    list the paths of your pages in the first rule there and leave the worker's file out of it. On either
+    host, check the header of the page and of the worker's file after you deploy.
   </p>
 
   <h2 id="content">Projected content</h2>

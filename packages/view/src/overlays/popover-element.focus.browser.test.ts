@@ -23,7 +23,8 @@ import {
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
-import { overlaySource, serveFixture, type FixtureServer } from './overlay-browser.test.support.js';
+import { overlaySource, serveFixture } from './overlay-browser.test.support.js';
+import type { PolicyPage } from '../policy-page.test.support.js';
 
 const entry = `
 import { PopoverElement } from ${overlaySource('popover-element.ts')};
@@ -55,8 +56,8 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['firefox', firefox],
 ];
 
-let fixture: FixtureServer;
-let fixtureInMain: FixtureServer;
+let fixture: PolicyPage;
+let fixtureInMain: PolicyPage;
 
 beforeAll(async () => {
   [fixture, fixtureInMain] = await Promise.all([
@@ -65,9 +66,9 @@ beforeAll(async () => {
   ]);
 }, 60_000);
 
-afterAll(() => {
-  fixture?.close();
-  fixtureInMain?.close();
+afterAll(async () => {
+  await fixture?.close();
+  await fixtureInMain?.close();
 });
 
 describe.each(engines)('PopoverElement focus leaving in %s', (_name, type) => {

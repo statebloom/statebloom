@@ -24,6 +24,8 @@ instead of quietly allowing it. It exempts the `@statebloom/*` packages, so a pr
 a StateBloom release the day it is published; every other dependency keeps the cooldown. npm, Yarn
 and Bun do not read this file.
 
+`npm run build` writes the production files to `dist/`, and `npm run preview` serves them.
+
 Open the printed local URL — you'll see a click counter (`src/hello-counter.ts`), a small todo
 readout (`src/todo-store.ts`) and an inline rename control (`src/rename-title.ts`), all mounted by
 `src/app.ts` and all live/interactive.
@@ -139,8 +141,28 @@ The StateBloom docs page "Accessible components" covers each rule and when a tes
 The app renders in the browser, so `index.html` says what happened when it cannot. With JavaScript
 off, a `<noscript>` message asks for it. When the module does not load, or throws before the app has
 mounted, `public/load-failure.js` shows the message `#app-failed`, and `src/app.ts` removes that
-message once the app has mounted. Both work under a policy of `script-src 'self'`: the page has no
-inline script or style.
+message once the app has mounted. Both work under the policy below: the page has no inline script or
+style.
+
+## Content-Security-Policy
+
+`content-security-policy.ts` holds the app's policy. It starts from `PAGE_POLICY` of
+`@statebloom/view/content-security-policy`, the policy StateBloom's own browser tests run under. It allows
+scripts, styles and requests from the app's own origin only, and enforces Trusted Types. When something
+is blocked, the browser's console names the directive.
+
+- **What the app loads from elsewhere.** Add the origin to `policy` in that file, for example
+  `'connect-src': ["'self'", 'https://api.example.com']`.
+- **Development.** `npm run dev` sends the same policy with a nonce for the `<style>` elements Vite adds
+  for a stylesheet that a module imports.
+- **Production.** `npm run build` writes the policy to `dist/_headers`. Cloudflare Pages and Netlify read
+  that file. On another host, set the same header in the host's configuration: without the header there
+  is no policy. `npm run preview` serves the build with it.
+- **A worker.** A worker follows the policy of its own response. The store worker of
+  `@statebloom/local-first` needs another one: see "Content-Security-Policy" in that package's README.
+
+The docs page [Security model](https://docs.statebloom.dev/security/#policy) lists each directive with the
+package that needs it.
 
 ## No-build CDN snippet
 

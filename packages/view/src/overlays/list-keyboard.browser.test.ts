@@ -4,8 +4,6 @@
 // Chromium. jsdom has no sequential-focus navigation (Tab) and no text caret, so "Tab leaves the
 // widget" and "Home moves the caret" can only be observed in a real engine. The widgets are bundled
 // by Vite and served from a loopback origin; the page loads no stylesheet.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -14,6 +12,7 @@ import { chromium, type Browser, type BrowserContext, type Page } from '@playwri
 import { build } from 'vite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { servePolicyPage, type PolicyPage } from '../policy-page.test.support.js';
 import { scaledTimeout as scaled } from '../timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -86,28 +85,18 @@ async function bundle(): Promise<string> {
   return chunk.code;
 }
 
-let server: Server;
+let server: PolicyPage;
 let browser: Browser | undefined;
 let context: BrowserContext | undefined;
 let page: Page;
 
 beforeAll(async () => {
   const code = await bundle();
-  server = createServer((req, res) => {
-    if (req.url === '/bundle.js') {
-      res.setHeader('content-type', 'text/javascript');
-      res.end(code);
-    } else {
-      res.setHeader('content-type', 'text/html');
-      res.end(fixture);
-    }
-  });
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok));
+  server = await servePolicyPage({ '/': fixture, '/bundle.js': code });
   browser = await chromium.launch();
   context = await browser.newContext({ viewport: { width: 800, height: 600 } });
   page = await context.newPage();
-  const { port } = server.address() as AddressInfo;
-  await page.goto(`http://127.0.0.1:${port}/`);
+  await page.goto(server.url);
   await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
 }, scaled(60_000));
 
@@ -115,7 +104,7 @@ afterAll(async () => {
   await page?.close().catch(() => undefined);
   await context?.close().catch(() => undefined);
   await browser?.close().catch(() => undefined);
-  server?.close();
+  await server?.close();
 }, scaled(30_000));
 
 const activeId = (): Promise<string> => page.evaluate(() => document.activeElement?.id ?? '');

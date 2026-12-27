@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { serveFixture, type FixtureServer } from './overlays/overlay-browser.test.support.js';
+import { serveFixture } from './overlays/overlay-browser.test.support.js';
+import type { PolicyPage } from './policy-page.test.support.js';
 import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -42,6 +43,11 @@ window.ready = true;
 const icon = '<svg width="16" height="16" aria-hidden="true"><path d="M0 0h16v16H0z"/></svg>';
 const titled = '<svg width="16" height="16" role="img"><title>Delete</title></svg>';
 
+const css = `
+.undisplayed { display: none; }
+#generated::before { content: 'Add'; }
+`;
+
 /** Each case is one element with the id of the case, and whether it has a name. */
 const cases: ReadonlyArray<readonly [name: string, markup: string, named: boolean]> = [
   ['text', '<button id="text">Save</button>', true],
@@ -61,14 +67,10 @@ const cases: ReadonlyArray<readonly [name: string, markup: string, named: boolea
   ['img-alt', '<button id="img-alt"><img alt="Delete" src="data:,"></button>', true],
   [
     'hidden-text',
-    `<button id="hidden-text">${icon}<span style="display:none">Delete</span></button>`,
+    `<button id="hidden-text">${icon}<span class="undisplayed">Delete</span></button>`,
     false,
   ],
-  [
-    'generated',
-    '<style>#generated::before { content: "Add" }</style><button id="generated"></button>',
-    true,
-  ],
+  ['generated', '<button id="generated"></button>', true],
   ['wrapped', '<label>Email <input id="wrapped"></label>', true],
   ['label-for', '<label for="label-for">Email</label><input id="label-for">', true],
   ['bare-input', '<input id="bare-input">', false],
@@ -143,12 +145,14 @@ async function engineName(page: Page, engine: string, id: string): Promise<strin
 }
 
 describe.each(engines)('accessible names in %s', (engine, type) => {
-  let server: FixtureServer;
+  let server: PolicyPage;
   let browser: Browser | undefined;
   let page: Page;
 
   beforeAll(async () => {
-    server = await serveFixture(entry, cases.map(([, markup]) => `<div>${markup}</div>`).join(''));
+    server = await serveFixture(entry, cases.map(([, markup]) => `<div>${markup}</div>`).join(''), {
+      css,
+    });
     browser = await type.launch();
     page = await browser.newPage();
     await page.goto(server.url);
@@ -157,7 +161,7 @@ describe.each(engines)('accessible names in %s', (engine, type) => {
 
   afterAll(async () => {
     await browser?.close().catch(() => undefined);
-    server?.close();
+    await server?.close();
   }, scaled(30_000));
 
   it.each(cases)('%s', async (id, _markup, named) => {

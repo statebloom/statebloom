@@ -456,7 +456,7 @@ jobs:
           node-version-file: '.node-version'
           cache: 'pnpm'
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run build
       - run: pnpm run smoke:create-statebloom
 
@@ -600,4 +600,7 @@ jobs:
       # type-check needs @statebloom/testing's build output, which the other jobs get from earlier
       # steps. Build the whole workspace first.
       - run: pnpm run build
+      # The previewed page runs in every engine in the `smoke` job.
       - run: pnpm run smoke:create-statebloom
+        env:
+          STATEBLOOM_ENGINES: chromium
