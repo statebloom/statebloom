@@ -61,6 +61,14 @@ caller-side special-casing to swallow the click, and `aria-current="page"` alrea
 technology which crumb is current without presenting it as an interactive affordance.
 `pagination.ts` reaches the same conclusion for its own `aria-current`.
 
+A crumb often takes its `href` from stored or synced data, so each one goes through `safeUrl` from
+`@statebloom/view`. A crumb whose URL could run script (`javascript:`, `vbscript:` or `data:`) renders
+its label in a plain `<span>`, so the trail keeps its place names. It is not an `<a>` without `href`:
+that is not focusable, so a kept `onClick` would work with a pointer and not with a keyboard. It has no
+`aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with an
+`onClick`, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
+no script, and SVG `data:` images are supported.
+
 Separators are explicit `<span aria-hidden="true">` nodes, never CSS `content`, which some
 browser and assistive-technology combinations expose. An explicit node is unambiguous and can be
 asserted directly; `pagination.ts` uses the same strategy for its ellipsis. The glyph is `/` rather

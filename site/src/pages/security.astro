@@ -12,9 +12,8 @@ html\`<p title=\${name()}>\${name()}</p>\`;
 const urlAttr = `// Wrong: the value is written verbatim, so this link runs script when clicked.
 html\`<a href=\${userUrl}>profile</a>\`;
 
-// Right: allow-list the scheme before binding.
-const safe = /^https?:\\/\\//.test(userUrl) ? userUrl : '#';
-html\`<a href=\${safe}>profile</a>\`;`;
+// Right: safeUrl() returns undefined for such a URL, and ifDefined() then writes no href.
+html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
 ---
 <DocsLayout
   title="Security model"
@@ -56,8 +55,8 @@ html\`<a href=\${safe}>profile</a>\`;`;
     <li>
       <strong>URL attributes.</strong> Escaping keeps a value inside its attribute, but
       <code>href</code> is still a URL. A
-      <code>javascript:</code> value is written verbatim. Validate the scheme of any URL that
-      comes from a user.
+      <code>javascript:</code> value is written verbatim. Pass the URL of any link that comes from a
+      user through <code>safeUrl()</code>.
     </li>
     <li>
       <strong>Property bindings.</strong> <code>.prop={'${value}'}</code> assigns the value to the
@@ -71,6 +70,18 @@ html\`<a href=\${safe}>profile</a>\`;`;
     </li>
   </ul>
   <CodeBlock lang="ts" code={urlAttr} />
+  <p>
+    <code>safeUrl(url)</code> from <code>@statebloom/view</code> returns the URL unchanged, or
+    <code>undefined</code> when its scheme is <code>javascript:</code>, <code>vbscript:</code> or
+    <code>data:</code>. It reads the scheme as the browser does, so leading spaces, embedded line
+    breaks and mixed case do not hide it. Relative URLs and every other scheme pass. It does not check
+    where a link leads: if a link must stay on your site or use <code>https:</code>, check that too.
+  </p>
+  <p>
+    <code>breadcrumb()</code> and <code>skipLink()</code> already check their <code>href</code>.
+    <code>&lt;sb-avatar&gt;</code> writes its image <code>src</code> as given: an image runs no
+    script, and <code>data:</code> images are supported.
+  </p>
 
   <h2 id="content">Projected content</h2>
   <p>
@@ -102,9 +113,9 @@ html\`<a href=\${safe}>profile</a>\`;`;
     <code>href</code> runs script. A <code>style</code> binding, and the values of
     <code>styleProperties</code>, can carry <code>url()</code>, which the browser fetches. An
     attribute named <code>on*</code> (<code>onclick</code>, not <code>@click</code>) bound to a
-    string creates an event-handler attribute, which runs that string as script. StateBloom has no
-    diagnostic or guard for any of these. Validate such values in your application before you bind
-    them.
+    string creates an event-handler attribute, which runs that string as script.
+    <code>render</code> has no diagnostic or guard for any of these. Validate such values in your
+    application before you bind them, a link's URL with <code>safeUrl()</code>.
   </p>
 
   <h2 id="route-params">Route params</h2>

@@ -37,9 +37,11 @@ const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly rea
   'ui/forms/declarative-form-element.ts input': { count: 2, reason: 'checkboxes hold no text' },
   'ui/switch.ts button': { count: 1, reason: 'a switch track holds no text' },
   'ui/tabs.ts button': { count: 1, reason: 'unstyled by design: the caller passes the classes' },
+  'view/diagnostic-registry.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/overlays/combobox.ts button': { count: 1, reason: 'the toggle shows an arrow, no text' },
   'view/overlays/combobox.ts input': { count: 1, reason: 'a hidden input shows no text' },
   'view/resizable.ts button': { count: 1, reason: 'generated step buttons are unstyled by design' },
+  'view/safe-url.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/vlist-rows.ts select': { count: 1, reason: 'the grid cell editor is unstyled by design' },
 };
 

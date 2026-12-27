@@ -9,6 +9,8 @@
 //   - The list is an `<ol>`: the trail's order is the information.
 //   - The last item is a `<span aria-current="page">`, never an `<a>`, even when it has `href` or
 //     `onClick`.
+//   - A crumb whose `href` could run script (`safeUrl`) is a plain `<span>`: no link, no Tab stop, no
+//     `onClick`.
 //   - Separators are `<span aria-hidden="true">` DOM nodes, never CSS `content`. The glyph is `/`,
 //     which needs no RTL mirroring.
 //   - No arrow-key handling: each crumb is its own Tab stop.
@@ -22,6 +24,7 @@ import {
   defineElement,
   html,
   nothing,
+  safeUrl,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
@@ -34,9 +37,9 @@ export interface BreadcrumbItem {
    * Destination for this crumb. Required on every item, including the last, for a uniform
    * caller-side shape (a path array where every node already carries a route), but the last item's
    * `href` is never rendered as a link; see packages/ui/DESIGN.md for why the current page is plain text.
-   * Every other `href` is written to `<a href>` verbatim, with no scheme check: a
-   * `javascript:` URL runs on click, exactly as it would in a hand-written anchor. Never pass an
-   * untrusted URL; validate it (for example against an http(s)/relative allowlist) before it gets here.
+   * An `href` that could run script (`javascript:`, `vbscript:` or `data:`; see `safeUrl` in
+   * `@statebloom/view`) is refused: the crumb is plain text, with no link and no `onClick`. Any other
+   * URL is written as given, so check an untrusted one yourself if it must not leave your site.
    */
   readonly href: string;
   /** The crumb's visible and accessible label accepts only plain text because a breadcrumb
@@ -45,8 +48,8 @@ export interface BreadcrumbItem {
   /**
    * Optional click handler, e.g. to route through an app-owned navigator instead of a full page
    * navigation (`event.preventDefault()` is the caller's responsibility, as
-   * `pagination.ts`'s buttons leave clamping to the caller). Ignored on the current (last) item,
-   * which renders no `<a>` at all.
+   * `pagination.ts`'s buttons leave clamping to the caller). Ignored on the current (last) item and
+   * on an item whose `href` is refused, which render no `<a>` at all.
    */
   readonly onClick?: (event: MouseEvent) => void;
 }
@@ -76,6 +79,8 @@ const crumbItemClass = 'flex items-center gap-1';
 const crumbLinkClass =
   'rounded-control text-text-muted transition-colors hover:text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
 const crumbCurrentClass = 'font-medium text-app-fg';
+// The link's resting colour, without its hover and focus styles.
+const crumbRefusedClass = 'text-text-muted';
 // `select-none`: a decorative glyph should not be selectable/copyable as if it were trail content.
 const separatorClass = 'text-text-soft select-none';
 
@@ -84,6 +89,16 @@ export function breadcrumbClass(options: Pick<BreadcrumbOptions, 'class'>): stri
   // `extra` last so `cn` resolves conflicts for the consumer once `@statebloom/ui/merge`
   // is loaded (override contract, §2/§9).
   return cn(navBase, options.class);
+}
+
+/** A crumb before the last one: a link, or plain text when its `href` could run script. */
+function ancestorCrumb(item: BreadcrumbItem): TemplateResult {
+  const href = safeUrl(item.href);
+  // Not an `<a>` without `href`: `onClick` would then work with a pointer and not with a keyboard.
+  if (href === undefined) return html`<span class=${crumbRefusedClass}>${item.label}</span>`;
+  return html`<a class=${crumbLinkClass} href=${href} @click=${item.onClick ?? nothing}
+    >${item.label}</a
+  >`;
 }
 
 /**
@@ -115,12 +130,7 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
           ${
             isCurrent
               ? html`<span aria-current="page" class=${crumbCurrentClass}>${crumbItem.label}</span>`
-              : html`<a
-                  class=${crumbLinkClass}
-                  href=${crumbItem.href}
-                  @click=${crumbItem.onClick ?? nothing}
-                  >${crumbItem.label}</a
-                >`
+              : ancestorCrumb(crumbItem)
           }
           ${isCurrent ? nothing : html`<span aria-hidden="true" class=${separatorClass}>/</span>`}
         </li>`;

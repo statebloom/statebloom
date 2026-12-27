@@ -91,6 +91,27 @@ describe('skipLink', () => {
     window.scrollTo(0, 0);
   });
 
+  it('writes no link for a URL that could run script', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const href = 'java\nscript:window.__skipLinkRan = true';
+    const link = skipLink({ href, label: 'Skip to content' });
+    // A target the click handler would find, were there one.
+    const target = document.createElement('main');
+    target.id = href;
+    const after = document.createElement('button');
+    document.body.append(link, after, target);
+
+    expect(link.hasAttribute('href')).toBe(false);
+    expect(link.textContent).toBe('Skip to content');
+    await userEvent.tab();
+    expect(document.activeElement).not.toBe(link);
+    after.focus();
+    link.click();
+    expect(document.activeElement).toBe(after);
+    expect(window).not.toHaveProperty('__skipLinkRan');
+    vi.restoreAllMocks();
+  });
+
   it('is a no-op — never a throw — when the target does not exist in the document', () => {
     const link = skipLink({ href: '#nonexistent', label: 'Skip to content' });
     document.body.append(link);

@@ -40,6 +40,33 @@ describe('breadcrumb with real input', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
+  it('a click on a crumb with a javascript: URL runs nothing', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const ran: string[] = [];
+    Object.assign(window, { crumbProbe: (name: string) => void ran.push(name) });
+    const host = document.createElement('div');
+    // The same URL in a plain link, clicked second: it proves that the engine runs such a URL here,
+    // and that it has had time to.
+    const control = document.createElement('a');
+    control.href = 'javascript:void crumbProbe("control")';
+    control.textContent = 'Control';
+    document.body.append(host, control);
+    render(
+      breadcrumb({
+        items: [
+          { href: '\u0001Java\tScript:void crumbProbe("crumb")', label: 'Synced' },
+          { href: '#report', label: 'Report' },
+        ],
+      }),
+      host
+    );
+    await userEvent.click(host.querySelector('li')!.firstElementChild!);
+    await userEvent.click(control);
+    await vi.waitFor(() => expect(ran).toContain('control'));
+    expect(ran).toEqual(['control']);
+    vi.restoreAllMocks();
+  });
+
   it('Tab and Shift+Tab move between the links', async () => {
     const home = mount(() => {});
     const host = home.closest('div')!;

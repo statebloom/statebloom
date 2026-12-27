@@ -687,6 +687,12 @@ scroll to a fragment target without moving focus to it. The landmark needs a per
 never keeps a stray attribute once focus moves on; a `<main>` landmark that is a permanent target has
 no such case, and a permanent attribute is simpler.
 
+A refused `href` (see `safe-url.ts`) gives what a refused breadcrumb crumb gives: the label as plain
+text, with no link, no Tab stop and no handler. The function still returns an `HTMLAnchorElement`,
+because callers insert the result without a check, and HTML defines an `<a>` without `href` as a
+placeholder that is not a link. It has no focus, so the visible-on-focus style never shows it. A link
+to `#` in its place would be a Tab stop that promises a skip and goes nowhere.
+
 The router does not contend with the link for two independent reasons. `createHistoryNavigator`
 listens to `popstate`, never `hashchange`, and a fragment-only navigation (the link's default action,
 were it not prevented) does not fire `popstate`. A host whose navigator does treat a same-document
@@ -787,6 +793,15 @@ underline, alignment) without acting as a form field. `attachInternals()` carrie
 requirement, so the Root still holds a handle through `ariaDefaults`, used only for the role and
 orientation defaults.
 
+## safe-url.ts
+
+`safeUrl` refuses the schemes that can run script and passes every other one. A list of allowed
+schemes would be stricter, but it would break `sms:`, `web+app:` and editor links and need a setting.
+It does not check where a link leads, so a link to another site passes.
+
+`data:` is refused for links only. An SVG or bitmap `data:` URL in an `<img>` runs no script, so
+`<sb-avatar>` in `@statebloom/ui` writes its `src` without the check.
+
 ## view.ts
 
 ES module `export … from` evaluates every source module the moment anything is imported from the
@@ -820,6 +835,8 @@ The included names and their reasons:
   the directive a checkbox's `.checked` or an input's `.value` binding needs.
 - `keyedRepeat`, `createRef` and `ref` are the owned template directives.
 - `fromObject` and `cx` are the small, dependency-free helpers the basic tutorial uses.
+- `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
+  imports it from here.
 - Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
   exported at root-barrel parity rather than at the minimum their callers import.
 - The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, which

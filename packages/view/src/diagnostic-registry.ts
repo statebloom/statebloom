@@ -203,6 +203,18 @@ export const STYLE_PROPERTIES_POSITION = {
   url: 'https://docs.statebloom.dev/diagnostics/#style-properties-position',
 } as const satisfies DiagnosticEntry;
 
+/** SB208: `safeUrl()` refused a `javascript:`, `vbscript:` or `data:` URL. */
+export const SCRIPT_URL_REFUSED = {
+  anchor: 'script-url-refused',
+  code: 'SB208',
+  name: 'SCRIPT_URL_REFUSED',
+  rewrite:
+    'Link to a URL with another scheme, or use a <button> for an action; safeUrl() refuses javascript:, vbscript: and data: URLs.',
+  sources: ['packages/view/src/safe-url.ts'],
+  title: 'Script URL refused',
+  url: 'https://docs.statebloom.dev/diagnostics/#script-url-refused',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -395,6 +407,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   REACTIVE_CYCLE,
   CLEANUP_OUTSIDE_SCOPE,
   STYLE_PROPERTIES_POSITION,
+  SCRIPT_URL_REFUSED,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,
