@@ -26,18 +26,16 @@ the pair `value-lower` and `value-upper`. `<sb-date-picker>` takes attributes, w
 `declaredOptions(declaration, Base)` from `@statebloom/view/element` gives an element with a base class of its
 own, such as a `FormAssociatedElement`, declared options and events.
 
-**Breaking:** these elements have no `configuration` property, and their `…Configuration` types are gone.
-Migration: set each option as an attribute or a property, or call the function. `class` is `root-class`
-on the tag and stays `class` in the function. A callback is a listener for `input` or `change`, or
-`onInput` and `onChange` of the function, which receive the value and the event.
+**Breaking:** on these elements `class` is `root-class` on the tag and stays `class` in the function. A
+callback is a listener for `input` or `change`, or `onInput` and `onChange` of the function, which receive
+the value and the event.
 
 **Breaking:** `value` drives a field and `defaultValue` starts it; `controlled` is gone. Migration: a
 `value` meant as a starting value becomes `defaultValue` (the `value` attribute in HTML), and
 `controlled: true` goes.
 
 **Breaking:** only the declarative form still extends `FormAssociatedElement`: `isDirty`, `resetDraft()`,
-`readOnly` and `:state(dirty|loading|readonly)` are gone from the others, and `messages` from those without
-text of their own (`sb-input`, `sb-textarea` and `sb-input-otp`).
+`readOnly` and `:state(dirty|loading|readonly)` are gone from the others.
 
 **Breaking:** `defineDeclarativeForm()` takes no `inputTag` and `textareaTag`. The form uses the tag each
 element is registered under.
@@ -68,9 +66,8 @@ picked again.
 **Breaking:** on the declarative form `onCommit` is `commit`, `onCommitError` is `commitError` and `content` is
 `body`. `onCancel` and `onDraftChange` are the events `form-cancel` and `draft-change`, or `onFormCancel` and
 `onDraftChange` of `declarativeForm()`. `draft-change` does not fire for values written from code.
-`DeclarativeFormConfiguration` is gone.
 
-**Breaking:** `FormAssociatedElement` has no `configuration` property and no `configurationIdentity()`. Migration:
+**Breaking:** `FormAssociatedElement` has no `configuration` setter and no `configurationIdentity()`. Migration:
 give the subclass properties of its own and call the protected `configure(data)` from them. The first call
 builds the draft and later ones keep it; use `rebaseDraft()` or `setDraft()` to replace it.
 `DEFAULT_INPUT_OTP_LENGTH` is gone; the default length is still 6.

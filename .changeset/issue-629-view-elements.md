@@ -3,17 +3,15 @@
 '@statebloom/ui': minor
 ---
 
-`<sb-combobox>` and `<sb-command>` work from HTML, as the elements of `@statebloom/ui` do (#629). Each option is
-an attribute and a property, and lists are properties:
-`<sb-combobox label="City" name="city" required></sb-combobox>` with `options`, and
+`<sb-combobox>` and `<sb-command>` work from HTML, as the elements of `@statebloom/ui` do (#629). Lists are
+properties: `<sb-combobox label="City" name="city" required></sb-combobox>` with `options`, and
 `<sb-command label="Commands"></sb-command>` with `items`. `combobox()` and `command()` are the typed
 functions for lit templates. The combobox also takes `labelledby`, `describedby` and `autofocus`, and an
 outside `<label for>` names it and focuses it.
 
-**Breaking:** the elements have no `configuration` property, and `ComboboxConfiguration` and
-`CommandConfiguration` are gone. Migration: set each option as an attribute or a property.
-`noMatchLabel` is `empty-label`, and `class` is `root-class`. `onChange` of the combobox is the event
-`change`, which does not fire when the same option is chosen again. `idPrefix` is gone from the element.
+**Breaking:** on the combobox and the command list `noMatchLabel` is `empty-label` and `class` is
+`root-class`. `onChange` of the combobox is the event `change`, which does not fire when the same option is
+chosen again. `idPrefix` is gone from the element. Migration: rename the options, and listen for the event.
 
 **Breaking:** a `value` written on the combobox no longer becomes what a form reset restores, and it closes
 an open list. Migration: bind `defaultValue`, or write the `value` attribute, for a starting value.
@@ -29,17 +27,12 @@ a small open shadow root. Its `textContent` is therefore the placeholder also af
 `value` of the `<sb-select>`, and in a test query the trigger by its role and name. A framework can now
 change the text and the icon in the trigger at any time.
 
-**Breaking:** `reportInput()`, `reportChange()` and `reportChoice()` take no callback, and an element made with
-`formControl()` has no `configuredControl()`, `submitName()` and `hostWroteName()`. Migration: call your
-callback after the function, and declare `name`, `required` and `disabled` as options.
-
 `<sb-overlay>` is opened with its `open` attribute or property and takes `heading`, `description`, `placement`,
 `size`, `alert` and `persistent` as attributes, and `body`, `initialFocus`, `fallbackFocus` and `beforeClose` as
 properties. When the user closes it, `open` is false and `overlay-close` fires. Clearing `open` from code
 closes it at once, returns focus and fires nothing.
 
-**Breaking:** `<sb-overlay>` has no `configuration` property and no `dispose()`, and `OverlayConfiguration` is
-gone. Migration: set the options as properties and `open = true`; close it with `open = false`. `title` is
+**Breaking:** `<sb-overlay>` has no `dispose()`. Migration: set the options as properties and `open = true`; close it with `open = false`. `title` is
 `heading`, `content` is `body`, `dismissable: false` is `persistent`, `role: 'alertdialog'` is `alert`, and
 `onClose` is the event `overlay-close`.
 

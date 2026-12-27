@@ -7,8 +7,7 @@ New `rejectNotice()` and `syncStatus()` template primitives for a local-first st
 that did not go through in the application's words, never the audit label, each with Retry (for a
 refused write: `reapply`, then `acknowledgeReject`; for an `'unanswered'` one: `retryUnanswered`)
 and Discard (`acknowledgeReject`, or `discardUnanswered`), announces new rejects politely and moves
-focus to the next notice when one is resolved. `syncStatus({ online, pending, retrying?,
-unanswered?, messages? })` shows saving, offline, retrying or not-sent writes in one line that is
+focus to the next notice when one is resolved. `syncStatus({ offline, pending, retrying?, unanswered?, messages? })` shows saving, offline, retrying or not-sent writes in one line that is
 empty when everything is saved, and announces a change into or out of offline, retrying or not
 sent. `syncStatusState()` derives its numbers from an intent log. Also exported:
 `rejectNoticeClass`, `rejectNoticeItemClass`, `syncStatusClass`, `syncStatusPhase` and the types

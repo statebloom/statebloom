@@ -3,7 +3,7 @@
 ---
 
 `sb-checkbox-group` and `checkboxGroup()` take the choices the browser restores (Back, a reopened
-tab). They kept the old ones, so the next `onChange` or `items-change` left out what was restored, and
+tab). They kept the old ones, so the next `change` left out what was restored, and
 a host that saved from it lost those choices. A restore calls neither, and does not change what
 `form.reset()` returns to.
 

@@ -40,7 +40,3 @@ or a translation.
   `nextMonthLabel` → `nextMonth`, `openLabel` → `chooseDate`, `outOfRangeMessage` → `outOfRange` (a
   function), `previousMonthLabel` → `previousMonth`, `rangeSelectedMessage` → `rangeSelected`,
   `reversedRangeMessage` → `reversedRange`.
-
-**Breaking:** `MessageSource` is exported from `@statebloom/view/messages` and no longer from
-`@statebloom/view/element`, and its `read()` takes the override of an element. `SwitchMessages` is
-`ControlMessages`. Migration: change the import, and create a source with `messageSource()`.
