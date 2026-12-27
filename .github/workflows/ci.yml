@@ -284,10 +284,10 @@ jobs:
     #   - check:island packs @statebloom/ui, serves it with its dependency closure behind a bare
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
-    #   - check:create-statebloom-nobuild loads the shipped no-build page (an import map, no build
-    #     step) in Chromium against the built `@statebloom/view` entry and its workspace
-    #     dependencies, checks the counter renders and increments, and checks the request graph
-    #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
+    #   - check:create-statebloom-nobuild packs create-statebloom, scaffolds a project and loads its
+    #     no-build page (no build step, one vendored bundle of `@statebloom/view`) in the three
+    #     engines under the page policy. It checks that the counter renders and increments, that the
+    #     page asks nothing of another origin, and that the vendored file matches the build.
     #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium
     #     and compares its DOM calls, document changes, signal recomputations, template evaluations
     #     and bundle size per operation with benchmarks/baselines/counts.json. It reads no clock;
@@ -296,8 +296,8 @@ jobs:
     # A failure of the others prints the page errors, console errors and failed requests. Remedy: fix the upgrade,
     # content-projection or hydration path the failure names. When the native-upgrade page cannot
     # resolve a module specifier, copy that package and add it to the import map in
-    # stageServerRoot in scripts/check-native-upgrade-conformance.mjs; for the no-build page the failure names the package
-    # to add to WORKSPACE_IMPORTS in scripts/create-statebloom-nobuild-check.mjs; island follows the
+    # stageServerRoot in scripts/check-native-upgrade-conformance.mjs; for the no-build page, scripts/lib/vendor-view.mjs
+    # builds the vendored file; island follows the
     # package manifests, so declare the dependency in the package that imports it, and interop is
     # bundled, so its build names it.
     name: Runtime checks in real browsers

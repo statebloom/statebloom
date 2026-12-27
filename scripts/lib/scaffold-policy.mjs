@@ -3,7 +3,7 @@
 // (scripts/create-statebloom-smoke.mjs) runs it against the app's `vite preview`.
 import { chromium, firefox, webkit } from '@playwright/test';
 
-const ENGINES = { chromium, firefox, webkit };
+export const ENGINES = { chromium, firefox, webkit };
 
 /** `STATEBLOOM_ENGINES`: a comma-separated subset of the engines; all three when unset. */
 export function requestedEngines(raw = process.env.STATEBLOOM_ENGINES) {
@@ -17,7 +17,7 @@ export function requestedEngines(raw = process.env.STATEBLOOM_ENGINES) {
 }
 
 // Runs in the page before its own scripts, so it records violations from the first element on.
-function recordViolations() {
+export function recordViolations() {
   globalThis.policyViolations = [];
   globalThis.document.addEventListener('securitypolicyviolation', (event) => {
     globalThis.policyViolations.push(

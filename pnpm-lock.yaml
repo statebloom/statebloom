@@ -355,6 +355,9 @@ importers:
 
   packages/create-statebloom:
     devDependencies:
+      '@statebloom/view':
+        specifier: workspace:*
+        version: link:../view
       '@types/node':
         specifier: ^26.6.5
         version: 26.6.11

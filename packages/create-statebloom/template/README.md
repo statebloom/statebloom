@@ -168,45 +168,64 @@ is blocked, the browser's console names the directive.
 The docs page [Security model](https://docs.statebloom.dev/security/#policy) lists each directive with the
 package that needs it.
 
-## No-build CDN snippet
+## Without a build step
 
-This scaffold's default path (`npm install && npm run dev`) runs through Vite. StateBloom's custom
-elements need none of that to work — `no-build.html`, next to this README, is a single
-hand-authored HTML file with no TypeScript and no build step: an [import
-map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap)
-pointing `@statebloom/view` at `https://esm.sh/@statebloom/view@0.1.0?dev`, and an inline `<script
-type="module">` registering the same click counter as
-`src/hello-counter.ts` above, verbatim in behavior.
+StateBloom's custom elements need no bundler. `no-build.html`, next to this README, loads
+`no-build.js`, which registers the same click counter as `src/hello-counter.ts`. That script imports
+`vendor/statebloom-view.js`: the root entry of `@statebloom/view` and lit-html in one file, with
+their licence texts at its top. The page uses no import map and loads nothing from another origin.
 
-To try it, serve the file with any plain static file server — for example:
+To try it, serve the folder with any plain static file server, for example:
 
 ```bash
 npx serve .
 ```
 
-then open the printed URL's `/no-build.html`. Do **not** use `npm run dev` for this file: Vite's
-dev server applies its own module-resolution/transform pipeline, which is exactly the kind of
-build-time processing this file exists to demonstrate the absence of.
+Then open the printed URL's `/no-build.html`. Do not use `npm run dev` for this file: Vite's dev
+server transforms modules, which is what the file does without.
 
-**Verification method and CDN blocker.** `no-build.html` is verified
-against the real built `@statebloom/view` output (never a hand-copied fixture) via a local static
-server: `packages/view/dist/` is built and served locally, a Playwright-driven headless
-browser loads a copy of this file with its import map pointed at that local server, and asserts
-the counter both renders its initial count and increments on click (`pnpm run check:create-statebloom-nobuild`, which runs
-`scripts/create-statebloom-nobuild-check.mjs`, in the StateBloom repository). What this verification
-does not and cannot cover: whether `https://esm.sh/@statebloom/view@0.1.0/view?dev` itself resolves —
-that URL only exists once `@statebloom/view` is published to a public registry esm.sh can fetch
-from. Live CDN resolution of the shipped snippet is blocked on that publish step.
+- **Policy.** The page has no inline script or style, so it runs under `PAGE_POLICY` of
+  `@statebloom/view/content-security-policy`. A static file server sends no header by itself. Set it
+  in your host's configuration.
+- **What the file holds.** The root entry only. `@statebloom/view/overlays` and the other entries are
+  not in it.
+- **Updates.** The file is a copy made when `create-statebloom` was released. `npm update` does not
+  change it. Delete `no-build.html`, `no-build.js` and `vendor/` if you do not want this page.
+- **Development posture.** A file loaded without a bundler has no `process.env.NODE_ENV`, so
+  StateBloom's diagnostics run.
 
-**Remove `?dev` for production.** The `?dev` in the esm.sh URL asks for the
-[development build](https://esm.sh/#development-build), so StateBloom's diagnostics run on this
-page. Without it esm.sh serves a production build, with `process.env.NODE_ENV` replaced by
-`"production"` and the diagnostics off. A copy of `dist` you host yourself, loaded without a bundler,
-is not replaced and runs in the development posture.
+StateBloom's repository checks this page with `pnpm check:create-statebloom-nobuild`: it packs the
+scaffolder, creates a project, serves it under the policy and fails on a request to another origin.
 
-**Prototyping only.** The CDN form is for prototyping. The page runs whatever esm.sh serves for
-those URLs, esm.sh resolves the transitive imports at request time, and the import map has no
-`integrity` check. A production page installs the packages and bundles or self-hosts them.
+### The CDN form
+
+The same page can load StateBloom from a CDN. Use it to try things, **not in production**: the page
+runs whatever esm.sh serves for that address, esm.sh resolves the dependencies when the page asks,
+and the import map has no `integrity` check.
+
+```html
+<!-- Prototyping only: the page runs whatever esm.sh serves. Nothing is checked. -->
+<script type="importmap">
+  { "imports": { "@statebloom/view": "https://esm.sh/@statebloom/view@0.1.0?dev" } }
+</script>
+<sb-hello-counter></sb-hello-counter>
+<script type="module">
+  import { defineView, html, signal } from '@statebloom/view';
+
+  defineView({
+    tag: 'sb-hello-counter',
+    state: () => ({ count: signal(0) }),
+    template: ({ count }) => html`
+      <button type="button" @click=${() => count.set(count() + 1)}>count is ${count()}</button>
+    `,
+  });
+</script>
+```
+
+An inline script and an import map are inline code, so the policy above refuses this form. The
+address works only once `@statebloom/view` is published. `?dev` asks esm.sh for the
+[development build](https://esm.sh/#development-build). Without it esm.sh serves a production build,
+with the diagnostics off.
 
 ## Hot reloading (dev) — what is and isn't state-preserving
 
@@ -456,4 +475,4 @@ in the same way.
 - `src/app.ts` — mounts all three into `index.html` and adds the skip link that moves focus to
   `<main id="main-content" tabindex="-1">`.
 - `public/load-failure.js` — the message for an app that did not start.
-- `no-build.html` — the no-build CDN snippet described above.
+- `no-build.html`, `no-build.js` and `vendor/` — the page without a build step described above.

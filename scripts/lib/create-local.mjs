@@ -16,6 +16,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { VENDOR_PATH } from './vendor-view.mjs';
 
 export const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -77,6 +78,7 @@ function runCapture(cmd, args, cwd) {
 }
 
 const CLI_PATH = join(repoRoot, 'packages/create-statebloom/bin/create-statebloom.mjs');
+const VENDOR_FILE = join(repoRoot, 'packages/create-statebloom/template', VENDOR_PATH);
 
 /**
  * Fail, naming each package, when one of the packages (or the scaffolder) has no build output: a
@@ -100,7 +102,7 @@ export async function assertBuilt() {
     const dir = dirsByName.get(name);
     return dir === undefined || !existsSync(join(dir, 'dist'));
   }).map(({ name }) => name);
-  if (!existsSync(CLI_PATH)) unbuilt.push('create-statebloom');
+  if (!existsSync(CLI_PATH) || !existsSync(VENDOR_FILE)) unbuilt.push('create-statebloom');
   if (unbuilt.length > 0) {
     throw new Error(`not built: ${unbuilt.join(', ')}. Run \`pnpm build\` in ${repoRoot} first.`);
   }

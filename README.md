@@ -198,9 +198,9 @@ gives an element properties and children before its definition arrives and check
 upgrade keeps them. `pnpm check:framework-interop` runs the shared interop specification against eight
 host frameworks in the same three engines. `pnpm check:island` packs `@statebloom/ui` and checks in
 Chromium that the no-build island hydrates, styles and validates with only an import map.
-`pnpm check:create-statebloom-nobuild` loads the shipped no-build page in Chromium against the built
-`@statebloom/view` entry, checks that the counter increments and that the page never requests
-`@floating-ui/dom` or `motion`. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
+`pnpm check:create-statebloom-nobuild` packs the scaffolder and loads the new project's no-build page in
+Chromium, Firefox and WebKit under the page policy, checks that the counter increments and that the page
+requests nothing from another origin. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
 `pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
 pull request: `browser-checks` runs `check:native-upgrade`, `check:framework-interop`, `check:island`,

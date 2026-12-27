@@ -189,8 +189,7 @@ describe('create-statebloom publish readiness', () => {
   const scratch = mkdtempSync(join(tmpdir(), 'create-statebloom-'));
   afterAll(() => rmSync(scratch, { force: true, recursive: true }));
 
-  it('builds bin/ on prepack and declares engines', () => {
-    expect(packageJson.scripts?.prepack).toMatch(/\btsc\b/);
+  it('declares engines', () => {
     expect(packageJson.engines?.node).toBeTruthy();
   });
 
@@ -367,19 +366,6 @@ describe('create-statebloom publish readiness', () => {
     expect(readFileSync(join(target, 'CLAUDE.md'), 'utf8')).toBe('@AGENTS.md\n');
     // Generated, so the template holds one copy of the skill.
     expect(existsSync(join(REPO_ROOT, 'packages/create-statebloom/template/.claude'))).toBe(false);
-  });
-
-  it('loads the development build from esm.sh in the no-build page', () => {
-    const page = readFileSync(
-      join(REPO_ROOT, 'packages/create-statebloom/template/no-build.html'),
-      'utf8'
-    );
-    const [, json] = /<script type="importmap">([\s\S]*?)<\/script>/.exec(page) ?? [];
-    const { imports } = JSON.parse(json ?? '') as { imports: Record<string, string> };
-    const urls = Object.values(imports).map((url) => new URL(url));
-    expect(urls.map((url) => [url.origin, url.searchParams.has('dev')])).toEqual([
-      ['https://esm.sh', true],
-    ]);
   });
 
   it('prints next steps for the package manager that launched it', () => {
