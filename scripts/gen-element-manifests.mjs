@@ -31,7 +31,10 @@
 //     constant of the package and a constant list of choices are followed. An entry it cannot read
 //     throws. The class's own members are read as below.
 //   - for any other class, `static observedAttributes` (a getter or a property whose value is an array of string
-//     literals): the attributes. A class that does not declare one inherits its same-file base's.
+//     literals): the attributes. A class that does not declare one inherits its same-file base's. An
+//     attribute the class only reads, `this.getAttribute('name')` or `this.hasAttribute('name')`, is one
+//     too; `role`, `tabindex`, `dir`, `class`, `id` and `aria-*` are HTML's own and are left out. An
+//     attribute read with `hasAttribute` alone is a boolean.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
 //     properties. A getter without a setter is `readonly`. One of the
 //     `MESSAGE_BASES` types `messages` with a type argument.
@@ -335,6 +338,41 @@ function observedAttributesOf(sf, chain) {
     }
   }
   return [];
+}
+
+/** Attributes of every element, which a class reads without offering them as options. */
+const GLOBAL_ATTRIBUTE = /^(?:role|tabindex|dir|class|id|aria-.*)$/;
+
+/**
+ * The attributes of a class without a declaration: those it observes, then those it only reads from
+ * its own tag, such as one that counts on connect alone.
+ */
+function classAttributes(sf, chain) {
+  const reads = new Map();
+  const visit = (n) => {
+    if (
+      ts.isCallExpression(n) &&
+      ts.isPropertyAccessExpression(n.expression) &&
+      n.expression.expression.kind === ts.SyntaxKind.ThisKeyword &&
+      ['getAttribute', 'hasAttribute'].includes(n.expression.name.text)
+    ) {
+      const name = stringLiteralValue(n.arguments[0]);
+      if (name !== undefined) {
+        reads.set(name, (reads.get(name) ?? true) && n.expression.name.text === 'hasAttribute');
+      }
+    }
+    n.forEachChild(visit);
+  };
+  for (const cls of chain) visit(cls);
+  const observed = observedAttributesOf(sf, chain);
+  const readOnly = [...reads.keys()].filter(
+    (name) => !observed.includes(name) && !GLOBAL_ATTRIBUTE.test(name)
+  );
+  return [...observed, ...readOnly].map((name) => ({
+    name,
+    // HTML's own, such as an observed `aria-labelledby`, take a string however they are read.
+    type: { text: reads.get(name) === true && !GLOBAL_ATTRIBUTE.test(name) ? 'boolean' : 'string' },
+  }));
 }
 
 /** Skip `as const`, `satisfies T` and parentheses. */
@@ -789,9 +827,7 @@ function scanParsed(parsed, parsedBases) {
       const members = membersOf([...chain, ...outerLinks, ...(isForm ? [formMembers] : [])]).filter(
         ({ name }) => declared?.members.every((member) => member.name !== name) ?? true
       );
-      const attributes =
-        declared?.attributes ??
-        observedAttributesOf(sf, chain).map((name) => ({ name, type: { text: 'string' } }));
+      const attributes = declared?.attributes ?? classAttributes(sf, chain);
       for (const [name, type] of isForm ? Object.entries(FORM_ATTRIBUTES) : []) {
         const index = attributes.findIndex((attribute) => attribute.name === name);
         if (index !== -1 && declared !== undefined) continue;

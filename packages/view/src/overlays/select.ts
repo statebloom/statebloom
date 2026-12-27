@@ -80,7 +80,6 @@ import {
 import { scrollActiveIntoView } from './list-active-index.js';
 import { isPointerAction } from './pointer-highlight.js';
 import { listenOutsidePointer } from './popover-visibility.js';
-import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 /** A registered item, as the root sees it: its current value, resolved label, and DOM node (for
  * scroll-into-view and DOM-order sorting). Supplied by `SelectItemElement` on registration. */
@@ -1040,8 +1039,6 @@ export class SelectContentElement extends SelectPartElement {
  * selects; moving the pointer over it, or pressing it, highlights.
  */
 export class SelectItemElement extends SelectPartElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   // The item's own `disabled` attribute as a signal, so `sync` re-runs when it flips.
   readonly #ownDisabledSig: Signal<boolean> = signal(false);
   // The item's own `value` attribute as a signal, so `id`/`aria-selected` follow an in-place change
@@ -1077,12 +1074,21 @@ export class SelectItemElement extends SelectPartElement {
     reflectAttribute(this, 'value', next);
   }
 
+  /** Whether this option is disabled: mirrors the `disabled` boolean attribute. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   #label(): string {
     return (this.textContent ?? '').trim();
   }
 
   protected override onContext(context: SelectContext): () => void {
-    this.upgradeProperties('value');
+    this.upgradeProperties('value', 'disabled');
     this.ariaDefaults.set('role', 'option');
     this.#ownDisabledSig.set(this.hasAttribute('disabled'));
     this.#valueSig.set(this.value);

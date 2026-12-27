@@ -66,8 +66,6 @@ import {
 } from './forms/form-control.js';
 import { reportChoice } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
-import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
-
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation). Supplied by `RadioElement` on registration. */
 export interface RadioItemHandle {
@@ -426,8 +424,6 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
  * this radio's `tabindex`.
  */
 export class RadioElement extends CompoundHostElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   #groupContext: RadioGroupContext | null = null;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;
@@ -463,8 +459,18 @@ export class RadioElement extends CompoundHostElement {
     reflectAttribute(this, 'value', next);
   }
 
+  /** Whether this radio is disabled: mirrors its own `disabled` boolean attribute. A disabled group
+   * disables it without setting this. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   public connectedCallback(): void {
-    this.upgradeProperties('value');
+    this.upgradeProperties('value', 'disabled');
     this.connectHost();
   }
 

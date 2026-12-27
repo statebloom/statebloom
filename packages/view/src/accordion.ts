@@ -54,8 +54,6 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
-import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
-
 /** A registered trigger, as the Root sees it — its current value (read through its enclosing item), its
  * combined own+item disabled state, and the DOM node (for DOM-order sorting during arrow navigation).
  * Supplied by `AccordionTriggerElement` on registration. */
@@ -113,8 +111,6 @@ export const ACCORDION_CONTEXT: Context<AccordionContext> = createContext<Accord
  * the view.
  */
 export class AccordionElement extends CompoundHostElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   // Reactive state. Every mutation comes from a user event or trigger registration, never from
   // inside an effect, so no `ReactiveCycleError` is possible.
   readonly #expandedSig: Signal<readonly string[]> = signal<readonly string[]>([]);
@@ -166,6 +162,15 @@ export class AccordionElement extends CompoundHostElement {
     reflectAttribute(this, 'collapsible', next);
   }
 
+  /** Whether every item is disabled: mirrors the `disabled` boolean attribute. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Controlled open value for `type="single"` (empty string ⇒ nothing open). For `type="multiple"` use
    * {@link values}. */
   public get value(): string {
@@ -186,7 +191,7 @@ export class AccordionElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'collapsible');
+    this.upgradeProperties('type', 'collapsible', 'disabled');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     (this.#context as { type: 'multiple' | 'single' }).type = this.#type;
     this.#collapsible = this.hasAttribute('collapsible');
@@ -623,8 +628,6 @@ function closestAccordionItem(el: HTMLElement): AccordionItemElement | null {
  * owns only ArrowDown/Up/Home/End) toggle the enclosing item.
  */
 export class AccordionTriggerElement extends AccordionPartElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   // The enclosing item, as a signal: it can arrive after this trigger joined (see
   // `itemUpgradeListeners`), and `sync` must re-run when it does.
   readonly #itemSig: Signal<AccordionItemElement | null> = signal<AccordionItemElement | null>(
@@ -636,6 +639,21 @@ export class AccordionTriggerElement extends AccordionPartElement {
 
   public static get observedAttributes(): readonly string[] {
     return ['disabled'];
+  }
+
+  /** Whether this trigger is disabled: mirrors its own `disabled` boolean attribute. An item or a
+   * Root that is disabled disables it without setting this. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
+  public override connectedCallback(): void {
+    this.upgradeProperties('disabled');
+    super.connectedCallback();
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {

@@ -72,8 +72,6 @@ import {
   type Signal,
 } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
-import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
-
 /** A registered toggle, as the Root sees it: its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation / tab-stop resolution). Supplied by `ToggleElement` on
  * registration with a Root. */
@@ -131,8 +129,6 @@ export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<T
  * `aria-label` or `aria-labelledby`.
  */
 export class ToggleGroupElement extends CompoundHostElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   // Reactive state (all mutations happen from user events or item registration, never from inside
   // an effect, so no `ReactiveCycleError` is possible).
   readonly #pressedSig: Signal<readonly string[]> = signal<readonly string[]>([]);
@@ -183,6 +179,15 @@ export class ToggleGroupElement extends CompoundHostElement {
     reflectAttribute(this, 'type', next);
   }
 
+  /** Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Controlled pressed value for `type="single"` (empty string ⇒ nothing pressed). For `type="multiple"`
    * use {@link values}. As the initial state, a `type="multiple"` group also reads a comma-separated
    * `value` attribute: `<sb-toggle-group type="multiple" value="bold,italic">` presses `bold` and
@@ -208,7 +213,7 @@ export class ToggleGroupElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('type', 'orientation');
+    this.upgradeProperties('type', 'orientation', 'disabled');
     this.#type = this.getAttribute('type') === 'multiple' ? 'multiple' : 'single';
     // The authored `value` is the initial state, read on the first connect only. A later
     // re-insertion must keep what the user did (including clearing a deselectable selection, which
@@ -461,8 +466,6 @@ export class ToggleGroupElement extends CompoundHostElement {
  * `RadioElement` leaves Space/arrow handling to `RadioGroupElement`).
  */
 export class ToggleElement extends CompoundHostElement {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
-
   #groupContext: ToggleGroupContext | null = null;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;
@@ -508,6 +511,16 @@ export class ToggleElement extends CompoundHostElement {
     reflectAttribute(this, 'value', next);
   }
 
+  /** Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group
+   * disables it without setting this. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(next: boolean) {
+    reflectAttribute(this, 'disabled', next);
+  }
+
   /** Whether this toggle is pressed. Grouped, this is a read-through onto the group's membership,
    * driven by the Root, so setting it while grouped is a no-op; drive state through the group's
    * `value`/`values`/`toggle()` instead. Standalone, this is the element's own controlled state. */
@@ -525,7 +538,7 @@ export class ToggleElement extends CompoundHostElement {
   }
 
   public connectedCallback(): void {
-    this.upgradeProperties('value');
+    this.upgradeProperties('value', 'disabled');
     this.ariaDefaults.set('role', 'button');
     this.addEventListener('click', this.#onClick);
     this.connectHost(); // resolves #groupContext synchronously when a Root ancestor is listening

@@ -139,6 +139,18 @@ describe('Toggle — standalone (no ToggleGroup ancestor: self-managed)', () => 
     expect(changes).toEqual([{ pressed: true }]);
   });
 
+  it('the `disabled` property disables a toggle and enables it again', () => {
+    const { el } = mountToggle();
+    const toggle = el as CompoundHostElement & { disabled: boolean };
+    toggle.disabled = true;
+    expect(toggle.getAttribute('aria-disabled')).toBe('true');
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.disabled = false;
+    toggle.click();
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('a disabled standalone toggle does not toggle on click', () => {
     const { el, changes } = mountToggle({ disabled: true });
     el.click();
@@ -163,6 +175,19 @@ describe('ToggleGroup — parts + context wiring', () => {
         <sb-toggle aria-disabled="false" aria-pressed="false" data-toggle-item="" role="button" tabindex="-1" value="right">
           "Right""
     `);
+  });
+});
+
+describe('ToggleGroup — `disabled` property', () => {
+  it('disables every toggle of the group and enables them again', () => {
+    const { el, toggles } = mountGroup();
+    el.disabled = true;
+    expect(toggles.map((toggle) => toggle.getAttribute('tabindex'))).toEqual(['-1', '-1', '-1']);
+    toggles[0]!.click();
+    expect(el.value).toBe('');
+    el.disabled = false;
+    toggles[0]!.click();
+    expect(el.value).toBe('left');
   });
 });
 

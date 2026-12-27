@@ -88,6 +88,30 @@ const key = (target: HTMLElement, k: string, init: KeyboardEventInit = {}): Keyb
   return event;
 };
 
+describe('Accordion — `disabled` property of the Root and a trigger', () => {
+  it('the Root disables every trigger and enables them again', () => {
+    const { el, triggers } = mount();
+    el.disabled = true;
+    triggers[0]!.click();
+    expect(el.value).toBe('');
+    el.disabled = false;
+    triggers[0]!.click();
+    expect(el.value).toBe('a');
+  });
+
+  it('a trigger disables itself and enables again', () => {
+    const { el, triggers } = mount();
+    const trigger = triggers[0] as CompoundHostElement & { disabled: boolean };
+    trigger.disabled = true;
+    expect(trigger.getAttribute('aria-disabled')).toBe('true');
+    trigger.click();
+    expect(el.value).toBe('');
+    trigger.disabled = false;
+    trigger.click();
+    expect(el.value).toBe('a');
+  });
+});
+
 describe('Accordion — parts + context wiring', () => {
   it('wires role/aria on trigger + panel, paired by id', () => {
     const { triggers, panels } = mount();

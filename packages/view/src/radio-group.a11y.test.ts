@@ -97,6 +97,20 @@ describe('RadioGroup — parts + context wiring', () => {
   });
 });
 
+describe('RadioGroup — `disabled` property of a radio', () => {
+  it('disables the radio and enables it again, as the attribute does', () => {
+    const { el, radios } = mount();
+    const radio = radios[1] as CompoundHostElement & { disabled: boolean };
+    radio.disabled = true;
+    expect(radio.getAttribute('aria-disabled')).toBe('true');
+    radio.click();
+    expect(el.value).toBe('');
+    radio.disabled = false;
+    radio.click();
+    expect(el.value).toBe('b');
+  });
+});
+
 describe('RadioGroup — roving tabindex', () => {
   it('with nothing selected, the first enabled radio is the sole tab stop', () => {
     const { radios } = mount();

@@ -21,8 +21,8 @@
             {
               "name": "collapsible",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -35,8 +35,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
@@ -50,6 +50,11 @@
               {
                 "name": "collapsible",
                 "description": "Whether the single open item can be closed to an all-closed state — mirrors the `collapsible` boolean attribute. Ignored in `type=\"multiple\"`.",
+                "type": "boolean"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether every item is disabled: mirrors the `disabled` boolean attribute.",
                 "type": "boolean"
               },
               {
@@ -84,8 +89,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -130,11 +135,20 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
-          ]
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "disabled",
+                "description": "Whether this trigger is disabled: mirrors its own `disabled` boolean attribute. An item or a Root that is disabled disables it without setting this.",
+                "type": "boolean"
+              }
+            ]
+          }
         },
         {
           "name": "sb-accordion-panel",
@@ -481,11 +495,29 @@
         },
         {
           "name": "sb-context-menu",
-          "description": "Default tag registered by `defineContextMenu()`. The tag is configurable — pass a different value to the factory to override it."
+          "description": "Default tag registered by `defineContextMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "placement",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ]
         },
         {
           "name": "sb-menu",
-          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it."
+          "description": "Default tag registered by `defineMenu()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "placement",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ]
         },
         {
           "name": "sb-menubar",
@@ -672,6 +704,15 @@
         {
           "name": "sb-popover",
           "description": "Default tag registered by `definePopover()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "align",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
           "js": {
             "properties": [
               {
@@ -840,8 +881,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
@@ -850,6 +891,11 @@
               {
                 "name": "value",
                 "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether this option is disabled: mirrors the `disabled` boolean attribute.",
+                "type": "boolean"
               }
             ]
           }
@@ -879,6 +925,15 @@
         {
           "name": "sb-tooltip",
           "description": "Default tag registered by `defineTooltip()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "placement",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            }
+          ],
           "js": {
             "properties": [
               {
@@ -1017,8 +1072,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
@@ -1027,6 +1082,11 @@
               {
                 "name": "value",
                 "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether this radio is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this.",
+                "type": "boolean"
               }
             ]
           }
@@ -1408,8 +1468,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -1431,6 +1491,11 @@
                 "name": "type",
                 "description": "`\"single\"` (default) or `\"multiple\"`; mirrors the `type` attribute.",
                 "type": "'multiple' | 'single'"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether every toggle of the group is disabled: mirrors the `disabled` boolean attribute.",
+                "type": "boolean"
               },
               {
                 "name": "value",
@@ -1464,8 +1529,8 @@
             {
               "name": "pressed",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             },
             {
@@ -1478,8 +1543,8 @@
             {
               "name": "disabled",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
@@ -1489,6 +1554,11 @@
                 "name": "value",
                 "description": "The value this toggle registers under when grouped (ignored when standalone).",
                 "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether this toggle is disabled: mirrors its own `disabled` boolean attribute. A disabled group disables it without setting this.",
+                "type": "boolean"
               },
               {
                 "name": "pressed",

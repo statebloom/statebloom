@@ -701,6 +701,18 @@ describe("Select — an item's own `disabled` attribute is reactive", () => {
     expect(items[1]!.hasCustomState('disabled')).toBe(true);
   });
 
+  it('the `disabled` property disables an item and enables it again', () => {
+    const { items, el } = mount();
+    const item = items[1] as CompoundHostElement & { disabled: boolean };
+    item.disabled = true;
+    expect(item.hasAttribute('disabled')).toBe(true);
+    item.click();
+    expect(el.value).toBe('');
+    item.disabled = false;
+    item.click();
+    expect(el.value).toBe(item.getAttribute('value'));
+  });
+
   it('a newly disabled item stays reachable by keyboard', () => {
     const { trigger, items } = mount();
     items[1]!.setAttribute('disabled', '');
