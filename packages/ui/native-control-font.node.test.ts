@@ -42,6 +42,7 @@ const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly rea
   'view/resizable.ts button': { count: 1, reason: 'generated step buttons are unstyled by design' },
   'view/safe-url.ts button': { count: 1, reason: 'text of a message, not markup' },
   'view/vlist-rows.ts select': { count: 1, reason: 'the grid cell editor is unstyled by design' },
+  'view/vlist-selection-column.ts input': { count: 1, reason: 'checkboxes hold no text' },
 };
 
 // The first two alternatives take a whole HTML comment, and the example in a `declareElement()` that
