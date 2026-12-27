@@ -181,6 +181,19 @@ const SCENARIOS: ReadonlyArray<Scenario> = [
       { change: { color: null }, status: 'queued' },
     ],
   },
+  {
+    name: 'a confirmed write without a server revision does not overlay a base row',
+    base: { body: 'Old', color: 'gray', revision: 1 },
+    intents: [{ change: { body: 'New' }, status: 'confirmed' }],
+  },
+  {
+    name: 'a confirmed write without a server revision leaves a later queued one showing',
+    base: { body: 'Old', color: 'gray', revision: 1 },
+    intents: [
+      { change: { body: 'New' }, status: 'confirmed' },
+      { change: { color: 'red' }, status: 'queued' },
+    ],
+  },
 ];
 
 async function fresh(): Promise<PgliteEngine> {
@@ -344,6 +357,71 @@ describe('layered overlay', () => {
     ).toEqual([]);
     await engine.close();
   });
+});
+
+describe('overlay of a hard-deleted base row', () => {
+  it('drops a row that only has edits left', async () => {
+    const engine = await fresh();
+    await seed(engine, 0, SCENARIOS[0]!);
+    expect(await overlaidRow(engine, 1)).toMatchObject({ body: 'New', optimistic: true });
+    await engine.exec(`DELETE FROM notes WHERE id = '${nid(1)}';`);
+    expect(await overlaidRow(engine, 1)).toBeUndefined();
+    await engine.close();
+  });
+
+  it('shows a create still in the log again, with the edits the base row had caught up with', async () => {
+    const engine = await fresh();
+    await seed(engine, 0, {
+      name: 'synced create and edit',
+      base: { body: 'Synced', color: 'gray', revision: 2 },
+      intents: [
+        { change: CREATED, create: true, serverRevision: 1, status: 'confirmed' },
+        { change: { body: 'Edited' }, serverRevision: 2, status: 'confirmed' },
+      ],
+    });
+    expect(await overlaidRow(engine, 1)).toMatchObject({
+      body: 'Synced',
+      color: 'gray',
+      optimistic: false,
+    });
+    await engine.exec(`DELETE FROM notes WHERE id = '${nid(1)}';`);
+    expect(await overlaidRow(engine, 1)).toMatchObject({
+      body: 'Edited',
+      color: 'green',
+      optimistic: true,
+    });
+    await engine.close();
+  });
+});
+
+describe('overlay of a change that is not an object', () => {
+  it.each(['[{"body": "x"}]', '"body"', '3', 'null'])(
+    'a change of %s flags the row and sets no column',
+    async (change) => {
+      const engine = await fresh();
+      await engine.exec(
+        `INSERT INTO notes (id, workspace_id, body, color, revision)
+         VALUES ('${nid(1)}', '${WS}', 'Old', 'gray', 1);
+         INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(1)}', '${nid(1)}', '${change}', 1, 'note.edit', 'pending', 1, '${WS}');`
+      );
+      expect(await overlaidRow(engine, 1)).toMatchObject({
+        body: 'Old',
+        color: 'gray',
+        optimistic: true,
+      });
+      await engine.exec(
+        `INSERT INTO intents (id, entity_id, change, expected_revision, audit_label, status, ts, workspace_id)
+         VALUES ('${iid(2)}', '${nid(1)}', '{"color": "red"}', 1, 'note.edit', 'queued', 2, '${WS}');`
+      );
+      expect(await overlaidRow(engine, 1)).toMatchObject({
+        body: 'Old',
+        color: 'red',
+        optimistic: true,
+      });
+      await engine.close();
+    }
+  );
 });
 
 describe('overlay null and non-text columns', () => {
