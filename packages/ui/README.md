@@ -1908,8 +1908,13 @@ When one of these opens, focus goes to the first of these that can take it:
    });
    ```
 2. An element in `body` with the `autofocus` attribute.
-3. The first element in the body that Tab reaches.
+3. The first element in the body that Tab reaches, if it is in view without scrolling.
 4. The close button.
+
+So a dialog whose text is longer than the panel opens at the start of the text, with the focus on the
+close button, and not at its end on the action below the text. `initialFocus` and `autofocus` win
+also when their element is further down, and the dialog scrolls to it. The close button is always
+rendered. Where a stylesheet of the page hides it, the content takes the focus instead, at its top.
 
 A text field that already holds a value gets the focus two frames after the dialog opened, so that
 VoiceOver reads the dialog first; other targets get it at once. In Safari the caret is then at the

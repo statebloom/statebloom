@@ -310,7 +310,7 @@ The consumer contract and most of the design reasoning for the date picker are i
 
 `OverlayElement` in `@statebloom/view` owns everything that makes a modal correct: the native
 `<dialog>` with `showModal()`, the focus trap (moving focus itself on every Tab), initial focus
-that keeps an `autofocus` element in the body, focus restore with a fallback when the invoker is gone,
+that keeps an `autofocus` element in the body and never scrolls a long text to its action, focus restore with a fallback when the invoker is gone,
 Escape through the native `cancel` event, a backdrop hit-test by coordinates so a click on the
 dialog's own padding does not discard form state, `aria-labelledby`/`aria-describedby`, and
 small-viewport height containment. This module composes it and adds only the handle, the role and

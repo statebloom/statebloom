@@ -1087,7 +1087,7 @@
               "type": {
                 "text": "HTMLElement | undefined"
               },
-              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body`, else to the close button; so does focus that this element cannot take."
+              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
             },
             {
               "kind": "field",

@@ -96,7 +96,9 @@ export interface DialogOptions {
    * `id` of one in the dialog, which is how to name a footer action (give the action an `id`). Use
    * it to start an alert dialog on its safe action when the destructive one comes first. Without it,
    * or when no element in the dialog has that id, focus goes to an element in `body` with the
-   * `autofocus` attribute, else to the first Tab stop in the body, else to the close button.
+   * `autofocus` attribute, else to the first Tab stop in the body if it is in view without scrolling,
+   * else to the close button. The dialog then opens at the top of its content; a long text is not
+   * scrolled to the action below it. Where the page hides the close button, the content takes focus.
    */
   readonly initialFocus?: string | HTMLElement;
   /**

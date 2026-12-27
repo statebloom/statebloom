@@ -118,8 +118,10 @@ export const overlayDeclaration = /* @__PURE__ */ declareElement({
     body: undefined as ElementContent | Node | undefined,
     /**
      * The element in `body` that takes focus when the dialog opens, for example the safe action of an
-     * alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body`,
-     * else to the close button; so does focus that this element cannot take.
+     * alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body`
+     * if it is in view without scrolling, else to the close button; so does focus that this element
+     * cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes
+     * the focus.
      *
      * A text field with a value gets the focus two frames after the dialog opened, so that VoiceOver reads
      * the dialog first. In Safari its caret is then at the start of the value. To choose the caret or a
@@ -184,6 +186,32 @@ function controlsSelectedRow(target: HTMLElement): boolean {
   // Firefox warns about a lookup of the empty string.
   const list = id ? document.getElementById(id) : null;
   return list?.querySelector('[aria-selected="true"]')?.checkVisibility() ?? false;
+}
+
+/** Whether all of `target` shows in every box between it and `dialog` that cuts off what overflows it,
+ * as they are scrolled now, so that focusing it scrolls nothing. */
+function isInView(target: Element, dialog: Element): boolean {
+  const box = target.getBoundingClientRect();
+  for (let parent = target.parentElement; parent !== null; parent = parent.parentElement) {
+    const overflows =
+      parent.scrollHeight > parent.clientHeight || parent.scrollWidth > parent.clientWidth;
+    if (overflows && getComputedStyle(parent).overflow !== 'visible') {
+      const outer = parent.getBoundingClientRect();
+      const top = outer.top + parent.clientTop;
+      const left = outer.left + parent.clientLeft;
+      // A pixel of rounding between the two boxes scrolls nothing.
+      if (
+        box.top < top - 1 ||
+        box.bottom > top + parent.clientHeight + 1 ||
+        box.left < left - 1 ||
+        box.right > left + parent.clientWidth + 1
+      ) {
+        return false;
+      }
+    }
+    if (parent === dialog) break;
+  }
+  return true;
 }
 
 // The last-resort focus restore target (see `fallbackFocus`): the page's main
@@ -472,11 +500,25 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     // Initial focus: the first of these that takes it, so focus always lands inside the dialog. An
     // `[autofocus]` element was already focused by `showModal()`; it is focused again rather than
     // overridden, which also covers the non-modal fallback.
+    const autofocus = dialog.querySelector<HTMLElement>('[autofocus]');
+    // Without a target of the caller's the dialog opens at its top, also when it was scrolled before.
+    // Not otherwise: `showModal()` has scrolled to the `[autofocus]` element, and focusing it again
+    // does not.
+    if (!this.initialFocus && !autofocus) {
+      dialog.scrollTop = 0;
+      if (contentRegion) contentRegion.scrollTop = 0;
+    }
+    // In a long text the first Tab stop is the action at its end, which would open the dialog there
+    // (#665).
+    const first = contentRegion && firstTabbable(contentRegion);
     const targets = [
       this.initialFocus,
-      dialog.querySelector<HTMLElement>('[autofocus]'),
-      contentRegion && firstTabbable(contentRegion),
+      autofocus,
+      first && isInView(first, dialog) ? first : null,
       this.querySelector<HTMLElement>('[data-overlay-close]'),
+      // A page can hide the close button. The content then takes focus at its top, where the arrow
+      // keys scroll it.
+      contentRegion,
     ];
     for (const target of targets) {
       if (!target) continue;
