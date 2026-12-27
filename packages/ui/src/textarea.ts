@@ -149,7 +149,7 @@ interface TextareaDraft {
 // using this file's own bridged-utility naming (`bg-surface`, `text-app-fg`, …) rather than
 // `formClasses`' `[color:var(--…)]` form, as `input.ts` does.
 const textareaBase =
-  'flex w-full resize-y rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex w-full resize-y rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 // size → starting floor, padding and type size (the `md` floor is the `formClasses` match above).
 // Every size is 16px below `md` (`text-base`): iOS Safari zooms the page when a focused field

@@ -369,7 +369,7 @@ export class InputOtpElement extends FormAssociatedElement<
           aria-describedby=${describedBy ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
           autocomplete="one-time-code"
-          class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
+          class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent font-[family-name:inherit] text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
           data-testid=${config.testId ?? nothing}
           ?disabled=${disabled}
           id=${this.#otpId}

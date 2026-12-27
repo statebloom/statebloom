@@ -80,7 +80,7 @@ export interface ComboboxConfiguration {
 // family): this sizes a native `<input role="combobox">`, which never wraps its own value, so a
 // taller SC 1.4.12 line box has nothing to vertically clip.
 const inputBase =
-  'flex h-10 w-full rounded-control border border-border-control bg-surface px-3 py-2 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex h-10 w-full rounded-control border border-border-control bg-surface px-3 py-2 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 // The toggle button lies over the end of the input, which keeps that much padding free. It follows the
 // input in the row, so it stays at the input's end when `class` makes the input narrower. The arrow is
 // drawn with borders, like the option's check mark, so forced colors keep it.

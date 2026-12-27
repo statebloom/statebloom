@@ -120,6 +120,10 @@ variant and tone. `./spinner` is not used because its fixed `border-accent-stron
 `primary` button's accent fill, and a new inline SVG would break the `design-token-inline-svg`
 guardrail.
 
+The island stylesheet has no reset, so a native control keeps the browser's own font. Every class
+string that styles one with text therefore sets `font-[family-name:inherit]`. A new native control is
+listed in `native-control-font.node.test.ts`, as covered or as an exception with a reason.
+
 The `on` channel is keyed by real DOM event names so there is no camelCase guessing (`dblclick`, not
 `onDblClick` or `onDoubleClick`), and `lit-analyzer`'s `no-unknown-event` check rejects any key that
 is not a real event. lit-html event bindings are static (a dynamic `@${name}=` is not possible), so
