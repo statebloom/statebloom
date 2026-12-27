@@ -1,14 +1,16 @@
 # StateBloom island: no-build adoption path
 
-A single, styled `@statebloom/ui` element (`<sb-input>`) mounted inside a plain HTML page with
-**no bundler and no framework**: the adoption path for a server-rendered app (Django, Rails,
-Laravel, Go templates, HTMX) that wants one dynamic element without adopting a build toolchain.
+A styled `@statebloom/ui` element (`<sb-input>`) in a plain HTML form with **no bundler and no
+framework**: the adoption path for a server-rendered app (Django, Rails, Laravel, Go templates, HTMX)
+that wants a few dynamic elements without adopting a build toolchain.
 
 ## What this demonstrates
 
-- **Server-rendered initial state.** `index.html`'s mount point carries a `data-initial-value`
-  attribute standing in for a value a real server template would interpolate. The inline
-  `<script type="module">` reads it and hydrates `<sb-input>` from it.
+- **Fields configured in HTML.** The page's one script imports `defineInput` and calls it. Everything
+  about a field is an attribute a server template can write.
+- **Server-rendered state.** The first field wraps the template's own `<input value="…">`, so it works
+  and submits before the script loads. The second is the attribute form with `invalid` and
+  `error-message`, as a server renders it after it has refused a value.
 - **Real styling with one `<link>`.** `@statebloom/ui/styles.css` (see the package's own README
   for how it is built) ships every utility class this element needs, pre-resolved, so the
   consumer needs no Tailwind pipeline.
@@ -19,9 +21,8 @@ Laravel, Go templates, HTMX) that wants one dynamic element without adopting a b
   load `@statebloom/ui/merge`, and `styles.css` holds only the classes the primitives use), so plain
   CSS against the components' hooks is how a page restyles them; `packages/ui/README.md`,
   "Overriding the island with plain CSS", lists the hooks.
-- **The real a11y validity channel.** Leaving the field empty and blurring it flips
-  `data-invalid`/`aria-invalid` and the visible border/error-message state, driven by the
-  `invalid`/`errorMessage` fields on `<sb-input>`'s `.configuration`.
+- **The browser's own form behavior.** `required`, `type="email"`, submission and reset work with no
+  script of the page's own.
 
 ## What it does not ship
 

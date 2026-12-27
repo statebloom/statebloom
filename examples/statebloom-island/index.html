@@ -61,55 +61,32 @@
   </head>
   <body>
     <!--
-      data-initial-value stands in for what a real Django/Rails/HTMX template would interpolate
-      server-side, e.g. `data-initial-value="{{ user.full_name }}"`.
+      The whole page is what a Django, Rails or HTMX template would render. No script configures a
+      field: the options are attributes, and the script below only registers the element.
+
+      The first field wraps the page's own <input>, so it works, validates and submits before the
+      module loads or when it fails. The second is written as attributes alone, in the state a
+      server renders after it has refused a value.
     -->
-    <div id="name-field-mount" data-initial-value="Ada Lovelace"></div>
+    <form id="profile" method="get">
+      <sb-input>
+        <label>Full name <input name="full_name" value="Ada Lovelace" required /></label>
+      </sb-input>
+      <sb-input
+        label="Email"
+        name="email"
+        type="email"
+        value="ada@example"
+        invalid
+        error-message="Enter a full email address."
+      ></sb-input>
+      <button>Save</button>
+    </form>
 
     <script type="module">
       import { defineInput } from '@statebloom/ui/input';
 
       defineInput(); // registers sb-input under its default tag
-
-      const mount = document.querySelector('#name-field-mount');
-      const inputEl = document.createElement('sb-input');
-      mount.replaceWith(inputEl);
-
-      // Gates whether an empty field is shown as invalid. Without this, `invalid` would recompute
-      // on every keystroke (`onInput` below fires on every keystroke, not just on blur), so
-      // clearing the field would flip data-invalid/aria-invalid immediately, and the focusout
-      // listener's re-render would be a no-op, since it re-renders with the same already-current
-      // value. `touched` makes "shows once the user leaves the field" hold: it stays false (and
-      // invalid stays false) until focusout sets it true.
-      let touched = false;
-
-      function validate(value) {
-        return value.trim().length > 0 ? null : 'Full name is required.';
-      }
-
-      function render(value) {
-        const error = validate(value);
-        const invalid = touched && error !== null;
-        inputEl.configuration = {
-          label: 'Full name',
-          name: 'full_name',
-          value,
-          invalid,
-          errorMessage: invalid ? error : undefined,
-          onInput: (next) => render(next),
-        };
-      }
-
-      render(mount.dataset.initialValue ?? '');
-
-      // `blur` does not bubble; `focusout` does. This is how the page learns the user left the
-      // field, to surface validity without re-rendering on every keystroke.
-      document.addEventListener('focusout', (event) => {
-        if (event.target === inputEl.querySelector('input')) {
-          touched = true;
-          render(inputEl.querySelector('input').value);
-        }
-      });
     </script>
   </body>
 </html>
