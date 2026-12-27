@@ -1050,7 +1050,11 @@ describe('the intent quarantine', () => {
 
     expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([INTENT_ID]);
     expect(reports).toEqual([
-      { quarantinedAtLoad: 1, schema: { discarded: false, priorVersion: 1, reason: null } },
+      {
+        quarantinedAtLoad: 1,
+        revoked: [],
+        schema: { discarded: false, priorVersion: 1, reason: null },
+      },
     ]);
     const quarantined = await readQuarantinedIntents(engine);
     expect(quarantined).toEqual([
@@ -1087,7 +1091,11 @@ describe('the intent quarantine', () => {
     const reports: BootReport[] = [];
     await boot(engine, V2, { onBootReport: (report) => reports.push(report) });
     expect(reports).toEqual([
-      { quarantinedAtLoad: 0, schema: { discarded: true, priorVersion: 1, reason: 'version' } },
+      {
+        quarantinedAtLoad: 0,
+        revoked: [],
+        schema: { discarded: true, priorVersion: 1, reason: 'version' },
+      },
     ]);
     expect(await countQuarantinedIntents(engine)).toBe(1);
 

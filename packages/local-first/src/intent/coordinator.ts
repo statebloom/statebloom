@@ -165,23 +165,6 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    */
   emit(spec: NewIntent<V, Table>): Promise<void>;
   /**
-   * Project eviction: drop everything this coordinator holds of what `evictProject` evicted: the
-   * intents of its `entities`, with their surfaced conflicts and rejects, retry bookkeeping and
-   * `base` rows, and the single `intents` it names. None of those writes is sent, overlays or is
-   * listed after this, and a flush parked on a submit of one of them drops the server's answer and
-   * goes on with the other writes. Their durable rows were deleted in `evictProject`'s transaction;
-   * this deletes the rows of the dropped intents again, behind every durable write already under way,
-   * so an insert that was still being written does not outlive the eviction, nor a conflict that was.
-   *
-   * A write of another entity that was sent before this and is answered after it with a conflict
-   * whose row names the project is stored and listed as a plain reject, without that row. In memory
-   * only: a write replayed after a reload is stored with the row its server answers.
-   *
-   * A UUID matches in any spelling Postgres reads (upper case, without hyphens, in braces), since a
-   * uuid column returns another than the one emitted; any other id matches exactly. Idempotent.
-   */
-  evict(eviction: EvictedWrites): Promise<void>;
-  /**
    * Stop serving `workspaceId`, for an `evict` request with `reason` `'teardown'` (a workspace switch,
    * an app dispose). The coordinator drops everything it holds in memory for it (every intent, every
    * surfaced conflict and reject, every `base` row), and a flush parked on a submit abandons its batch
@@ -413,6 +396,19 @@ interface CoordinatorInternals<V> {
    */
   discard<T>(purge: () => Promise<T>): Promise<T>;
   /**
+   * Runs `purge`, which deletes a project from the store, behind every durable write already under
+   * way, then drops what it deleted from memory: the intents of its `entities`, with their surfaced
+   * conflicts and rejects, retry bookkeeping and `base` rows, and the single `intents` it names. If it
+   * rejects the log is as it was. A write of one of those entities emitted meanwhile is not stored, and
+   * goes with the rest.
+   */
+  evict(purge: () => Promise<EvictedWrites>): Promise<void>;
+  /**
+   * Has `namesProject` judge the answer to every write the server has been sent and not answered: a
+   * conflict whose row names the evicted project is stored and listed as a plain reject, without it.
+   */
+  judgeAnswers(namesProject: EvictedWrites['namesProject']): void;
+  /**
    * Calls `listener` after each durable step, one listener per coordinator. A query over the store
    * run from then on sees the step. The listener must not throw.
    */
@@ -535,6 +531,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Bumped by every `discard`: an emit whose turn on the chain comes after one it was made before
   // stores nothing, since the store it belonged to has been emptied.
   let discards = 0;
+  // Writes a project eviction dropped while their emit was waiting on the chain to store them.
+  const evictedUnstored = new Set<IntentId>();
   let commitListener: ((committed: Committed) => void) | undefined;
   // The last durable step on the chain. It never rejects, so one step's failure rejects only its own
   // caller and the next still runs.
@@ -872,6 +870,31 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         changed: { entities: [entityOf(settled)], tables: [] },
       };
     });
+  }
+
+  const judgeAnswers: CoordinatorInternals<V>['judgeAnswers'] = (namesProject) => {
+    for (const it of log.intents) {
+      if (!awaitsAnswer(it)) continue;
+      evictedSinceSent.set(it.id, [...(evictedSinceSent.get(it.id) ?? []), namesProject]);
+    }
+  };
+
+  // Drops from memory what an eviction has deleted from the store.
+  function dropEvicted({ entities, intents, namesProject }: EvictedWrites): void {
+    const entityKeys = new Set(entities.map(({ id, table }) => rowKey(table, id)));
+    const intentKeys = new Set(intents.map(idKey));
+    const base = writableBase();
+    for (const key of entityKeys) {
+      base.delete(key);
+      deletedWhileUnanswered.delete(key);
+    }
+    log = { base, intents: log.intents, conflicts: log.conflicts, rejects: log.rejects };
+    const dropped = log.intents
+      .filter((it) => entityKeys.has(entityKey(it)) || intentKeys.has(idKey(it.id)))
+      .map((it) => it.id);
+    for (const id of dropped) if (unpersisted.has(id)) evictedUnstored.add(id);
+    dropIntents(dropped);
+    judgeAnswers(namesProject);
   }
 
   // Deletes the row of a listed write, then drops it from memory. A second call for the id joins the
@@ -1236,7 +1259,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       const persisted = commit(
         'emit',
         () => {
-          if (discards !== madeAfter) {
+          if (evictedUnstored.delete(created.id) || discards !== madeAfter) {
             settled();
             return undefined;
           }
@@ -1288,40 +1311,6 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
     applySyncBatch,
 
-    async evict({ entities, intents, namesProject }) {
-      // `evictProject` has deleted these from the store, so memory follows at once: a flush must not
-      // send one of them while the step below waits for its turn.
-      const entityKeys = new Set(entities.map(({ id, table }) => rowKey(table, id)));
-      const intentKeys = new Set(intents.map(idKey));
-      const base = writableBase();
-      for (const key of entityKeys) {
-        base.delete(key);
-        deletedWhileUnanswered.delete(key);
-      }
-      log = { base, intents: log.intents, conflicts: log.conflicts, rejects: log.rejects };
-      const dropped = log.intents
-        .filter((it) => entityKeys.has(entityKey(it)) || intentKeys.has(idKey(it.id)))
-        .map((it) => it.id);
-      dropIntents(dropped);
-      for (const it of log.intents) {
-        if (!awaitsAnswer(it)) continue;
-        evictedSinceSent.set(it.id, [...(evictedSinceSent.get(it.id) ?? []), namesProject]);
-      }
-      await commit('evict', () => {
-        // An answer stored after `evictProject` read the conflicts and before this ran, or being
-        // stored when it did, is in the log by now.
-        const late = log.conflicts
-          .filter((it) => namesProject(it.serverValue, it.entityTable))
-          .map((it) => it.intentId);
-        return {
-          store: () => removeRows([...dropped, ...late]),
-          apply: () => dropIntents(late),
-          // A project has rows in link tables too, which are no entities.
-          changed: { entities: [...entities, ...entitiesOf(late)], tables: 'all' },
-        };
-      });
-    },
-
     async evictWorkspace(evicted) {
       if (idKey(evicted) === idKey(workspaceId)) dropLog();
     },
@@ -1346,6 +1335,20 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       }));
       return result;
     },
+    evict(purge) {
+      let evicted!: EvictedWrites; // `commit` rejects when `purge` does
+      return commit('evict', () => ({
+        async store() {
+          evicted = await purge();
+        },
+        apply: () => dropEvicted(evicted),
+        // A project has rows in link tables too, which are no entities.
+        get changed() {
+          return { entities: evicted.entities, tables: 'all' } as const;
+        },
+      }));
+    },
+    judgeAnswers,
     onCommit(listener) {
       commitListener = listener;
     },

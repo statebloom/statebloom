@@ -9,7 +9,12 @@
 // against a hostile script on the same origin, which can post well-formed messages.
 import * as z from 'zod/mini';
 import { canonicalDataDir } from '../data-dir.js';
-import { storeEventSchema, storeRequestSchema, type MessageHandler } from '../protocol.js';
+import {
+  storeEventSchema,
+  storeRequestSchema,
+  type MessageHandler,
+  type StoreRequest,
+} from '../protocol.js';
 
 // `clientId` is a transport-internal tab id (a uuid for cross-tab routing), not a domain entity,
 // so it crosses as a plain string.
@@ -53,7 +58,8 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
   // follower stops holding it for replay to a next leader.
   z.object({ clientId: z.string(), intentId: z.string(), type: z.literal('emitted') }),
   // leader to follower: the leader's core has handled or rejected that tab's request `reqId` (a
-  // rejection also reaches the tab as an `error` event), so the follower stops holding it.
+  // rejection also reaches the tab as an `error` event), so the follower stops holding it. Not sent
+  // for a revocation the core rejected: the follower holds it for the next leader.
   z.object({ clientId: z.string(), reqId: z.string(), type: z.literal('handled') }),
   // leader to every tab: the core has handled the `wipe` that tab `clientId` sent and the data
   // directory is gone, so every tab attached to the store closes it and drops what it held for
@@ -72,6 +78,13 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type ChannelMessage = z.infer<typeof channelMessageSchema>;
+
+/** Whether `req` withdraws access: a follower holds it until a leader has done it. */
+export function isRevocation(
+  req: StoreRequest
+): req is Extract<StoreRequest, { kind: 'evict' | 'evict-project' }> {
+  return req.kind === 'evict-project' || (req.kind === 'evict' && req.reason === 'revoked');
+}
 
 /** The part of a `BroadcastChannel` the multi-tab runtime uses; `new BroadcastChannel(name)` is one. */
 export interface ChannelLike {

@@ -12,11 +12,14 @@
 //     made them. Handling one twice has the effect of handling it once. An unanswered write is known
 //     to the old leader's memory only, so a `retryUnanswered` or `discardUnanswered` that arrives
 //     after the change finds nothing: the new leader sends the write again.
+//   - a revocation (a `'revoked'` `evict`, or an `evict-project`) that a leader's core rejected stays
+//     held too, for the next leader, until the tab asks for the same one again: the tab was told that
+//     it failed, and the data must go all the same.
 //   - `wipe` is held the same way, and replaces everything else that is held but the boot, which goes
 //     first: the store may be another user's by then.
 //   - a `sync` not acked yet is failed, since the old leader may already have applied it.
-//   - a teardown `evict` is not held: lost with its leader, it keeps the data, which a teardown may
-//     do anyway.
+//   - a teardown `evict` is answered here and not sent: the leader skips it while another tab is
+//     attached, and its own tab always is.
 //   - `setAuth` is never forwarded: the leader uses its own tab's.
 // Every request names the leader it is sent to, so another leader drops it and none runs twice
 // (`protocol.ts`). Nothing is sent before the first leader is known.
@@ -37,7 +40,12 @@
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import { STORE_OWNER_FAILURE, WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
-import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
+import {
+  isRevocation,
+  type ChannelLike,
+  type ChannelMessage,
+  type LockManagerLike,
+} from './protocol.js';
 
 const LEADER_REPLACED = 'the store leader changed before this sync was acknowledged';
 
@@ -86,18 +94,16 @@ export interface Follower {
 
 /** Whether `req` is held for a next leader until a leader's core has handled it. */
 function isHeld(req: StoreRequest): boolean {
+  if (isRevocation(req)) return true;
   switch (req.kind) {
     case 'acknowledgeReject':
     case 'discardUnanswered':
     case 'emit':
-    case 'evict-project':
     case 'flush':
     case 'inspect':
     case 'resolveConflict':
     case 'retryUnanswered':
       return true;
-    case 'evict':
-      return req.reason === 'revoked';
     default:
       return false;
   }
@@ -158,6 +164,10 @@ export function createFollower(deps: FollowerDeps): Follower {
   // ignores it.
   const held = new Map<string, StoreRequest>();
   const emitKey = (intentId: string): string => `emit:${intentId}`; // parse-once-exempt: wire id
+  // A revocation a leader has reported failed is held under what it revokes, so asking again takes its
+  // place rather than adding one more for the next leader.
+  const failedKey = ({ kind, scope }: Extract<StoreRequest, { scope: unknown }>): string =>
+    `failed:${kind}:${JSON.stringify(scope)}`;
   let nextReqId = 0;
   let leaderEpoch: number | undefined; // the leader requests are sent to; none is known at first
   let boot: Extract<StoreRequest, { kind: 'boot' }> | undefined; // sent again to every new leader
@@ -236,6 +246,12 @@ export function createFollower(deps: FollowerDeps): Follower {
         return;
       }
       if (req.kind === 'setAuth') return; // the leader uses its own tab's auth
+      if (req.kind === 'evict' && req.reason !== 'revoked') {
+        if (req.requestId !== undefined) {
+          emitToTab({ kind: 'answered', requestId: req.requestId });
+        }
+        return;
+      }
       if (req.kind === 'wipe') {
         // The tab is signing out: the subscriptions and requests it holds are not replayed to a
         // next leader, only the wipe is, until a leader reports it done.
@@ -251,6 +267,7 @@ export function createFollower(deps: FollowerDeps): Follower {
       else if (req.kind === 'unsubscribeSyncState') syncStateShadow.delete(req.subscriptionId);
       if (req.kind === 'sync' && req.syncId !== undefined) inFlightSyncs.add(req.syncId);
       if (isHeld(req)) {
+        if (isRevocation(req)) held.delete(failedKey(req));
         const key = req.kind === 'emit' ? emitKey(req.spec.id) : `req-${nextReqId++}`;
         held.set(key, req);
         forward(req, key);
@@ -304,8 +321,14 @@ export function createFollower(deps: FollowerDeps): Follower {
         const { event } = msg;
         if (event.kind === 'synced') inFlightSyncs.delete(event.syncId);
         if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-          const { intentId, request } = event.context;
+          const { intentId, request, requestId } = event.context;
           if (request === 'emit' && typeof intentId === 'string') held.delete(emitKey(intentId));
+          for (const [key, req] of requestId === undefined ? [] : held) {
+            if (!isRevocation(req) || req.requestId !== requestId) continue;
+            held.delete(key);
+            held.set(failedKey(req), req);
+            break;
+          }
         }
         if (event.kind === 'ready') {
           // A later leader answers the boot again; the tab booted once.

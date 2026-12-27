@@ -1,11 +1,12 @@
 // `emit()` settles on the store core's answer for that write: `emitted` once it is stored, the
 // `'request'` error naming it when it was not. Every other way the answer can no longer come
 // (destroy, wipe, a closed store, a worker that stopped answering) rejects it, so no caller waits
-// forever. A `query()` or `inspect()` whose request the core rejected settles the same way. Fully
-// headless: a fake `WorkerLike` holds every request and the test answers it.
+// forever. An `evict()` or `evictProject()` settles the same way, on `answered`, and so does a
+// `query()` or `inspect()` whose request the core rejected. Fully headless: a fake `WorkerLike` holds
+// every request and the test answers it.
 import { describe, expect, it } from 'vitest';
-import { asWorkspaceId } from '@statebloom/core';
-import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
+import { asProjectId, asWorkspaceId } from '@statebloom/core';
+import { createStore, EmitError, EvictError, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './multitab/testing.js';
 import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
 
@@ -171,6 +172,96 @@ describe('StoreHandle.emit', () => {
     await flushAsync();
 
     expect(pending).toMatchObject({ state: 'rejected', error: { failure: 'unresponsive' } });
+  });
+});
+
+describe('StoreHandle.evict and evictProject', () => {
+  const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
+  const PROJECT = asProjectId('33333333-3333-4333-8333-333333333333');
+  const evictions = (fake: FakeWorker) =>
+    fake.requests.flatMap((r) => (r.kind === 'evict' || r.kind === 'evict-project' ? [r] : []));
+
+  it('settle each on the answer to its own request', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const failing = store.evict(WS, 'revoked');
+    const project = track(store.evictProject(PROJECT));
+    const teardown = track(store.evict(WS));
+    const [first, second, third] = evictions(fake);
+    expect([first, second, third]).toMatchObject([
+      { kind: 'evict', reason: 'revoked', scope: { workspaceId: WS } },
+      { kind: 'evict-project', scope: { projectId: PROJECT } },
+      { kind: 'evict', reason: 'teardown', scope: { workspaceId: WS } },
+    ]);
+
+    fake.emit(rejected({ request: 'evict', requestId: first?.requestId }));
+    const error = await failing.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(EvictError);
+    expect(error).toMatchObject({
+      failure: 'not-deleted',
+      message: '[store] the eviction failed: the data may still be stored',
+    });
+    expect(project.state).toBe('pending');
+    fake.emit({ kind: 'answered', requestId: second?.requestId ?? '' });
+    await flushAsync();
+    expect(project.state).toBe('resolved');
+    expect(teardown.state).toBe('pending');
+    fake.emit({ kind: 'answered', requestId: third?.requestId ?? '' });
+    await flushAsync();
+    expect(teardown.state).toBe('resolved');
+  });
+
+  it('reject when the store closes first, by itself or by destroy', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const closedUnasked = track(store.evictProject(PROJECT));
+    fake.emit({ kind: 'closed' });
+    await flushAsync();
+    expect(closedUnasked).toMatchObject({ state: 'rejected', error: { failure: 'closed' } });
+
+    const answered = track(store.evictProject(PROJECT));
+    const unanswered = track(store.evict(WS, 'revoked'));
+    const id = evictions(fake).at(-2)?.requestId ?? '';
+    fake.worker.postMessage = (req) => {
+      if (req.kind !== 'dispose') return;
+      fake.emit({ kind: 'answered', requestId: id });
+      fake.emit({ kind: 'closed' });
+    };
+    await store.destroy();
+    await flushAsync();
+    expect(answered.state).toBe('resolved');
+    expect(unanswered).toMatchObject({ state: 'rejected', error: { failure: 'closed' } });
+    await expect(store.evictProject(PROJECT)).rejects.toMatchObject({ failure: 'closed' });
+  });
+
+  it('erase wipes the store once the workspace is revoked, and not when that failed', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const failing = track(store.evict(WS, 'revoked', { erase: true }));
+    fake.emit(rejected({ request: 'evict', requestId: evictions(fake)[0]?.requestId }));
+    await flushAsync();
+    expect(failing).toMatchObject({ state: 'rejected', error: { failure: 'not-deleted' } });
+    expect(fake.requests.some((r) => r.kind === 'wipe')).toBe(false);
+
+    const erased = track(store.evict(WS, 'revoked', { erase: true }));
+    await flushAsync();
+    expect(fake.requests.at(-1)?.kind).toBe('evict');
+    fake.emit({ kind: 'answered', requestId: evictions(fake)[1]?.requestId ?? '' });
+    await flushAsync();
+    expect(fake.requests.at(-1)?.kind).toBe('wipe');
+    expect(erased.state).toBe('pending');
+    fake.emit({ kind: 'closed' });
+    await flushAsync();
+    expect(erased.state).toBe('resolved');
+  });
+
+  it('refuse to erase for a project or a teardown, and ask the core nothing', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const unsupported = { failure: 'erase-unsupported', name: 'EvictError' };
+    await expect(store.evictProject(PROJECT, { erase: true })).rejects.toMatchObject(unsupported);
+    await expect(store.evict(WS, 'teardown', { erase: true })).rejects.toMatchObject(unsupported);
+    expect(evictions(fake)).toEqual([]);
   });
 });
 

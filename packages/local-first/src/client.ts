@@ -93,6 +93,42 @@ export class EmitError extends Error {
   }
 }
 
+/** Why {@link StoreAdmin.evict} or {@link StoreAdmin.evictProject} rejected; see {@link EvictError}. */
+export type EvictFailure = 'closed' | 'erase-unsupported' | 'not-deleted';
+
+const EVICT_FAILURE_MESSAGES: Record<EvictFailure, string> = {
+  closed: '[store] the store closed before the eviction was confirmed',
+  'erase-unsupported': '[store] only a revoked workspace can be erased',
+  'not-deleted': '[store] the eviction failed: the data may still be stored',
+};
+
+/**
+ * The rejection of {@link StoreAdmin.evict} and {@link StoreAdmin.evictProject}, with fixed text.
+ * `failure` says what is known:
+ * - `'not-deleted'`: the store core could not do it. The next boot finishes a revocation whose record
+ *   it had stored; ask again to have it done now.
+ * - `'closed'`: the store closed before the core confirmed it. Ask again after the next boot.
+ * - `'erase-unsupported'`: `erase` for a project or a `'teardown'`. Nothing was asked of the core.
+ */
+export class EvictError extends Error {
+  readonly failure: EvictFailure;
+
+  constructor(failure: EvictFailure) {
+    super(EVICT_FAILURE_MESSAGES[failure]);
+    this.name = 'EvictError';
+    this.failure = failure;
+  }
+}
+
+export interface EvictOptions {
+  /**
+   * Remove the data directory once the workspace is revoked, so that no deleted row stays readable in
+   * its files. It ends the store as {@link StoreAdmin.wipe} does, in every tab. For a revoked workspace
+   * only: the directory of a project holds the unsent writes of the others too.
+   */
+  erase?: boolean;
+}
+
 /**
  * Liveness-watchdog tuning. The main thread posts a `ping` every `intervalMs`; a worker
  * whose message loop is still turning answers `pong`. `missThreshold` consecutive unanswered pings
@@ -267,21 +303,33 @@ export interface StoreAdmin {
    * deleted is the store core's choice, and the multi-tab leader skips it while another tab is
    * attached. Pass `'revoked'` only for a confirmed access withdrawal: it deletes the workspace's
    * intents, unsent writes included, and its synced rows, and overrides that skip, so a mistaken
-   * `'revoked'` deletes data other live tabs are using. A `'revoked'` made while the leader changes
-   * runs on the next leader; a `'teardown'` made then may be dropped, which keeps the data. Sign-out
-   * is {@link wipe}.
+   * `'revoked'` deletes data other live tabs are using. Sign-out is {@link wipe}.
+   *
+   * A `'revoked'` resolves once nothing of the workspace is left in storage, and rejects with
+   * {@link EvictError} when that failed or the store closed first. A revocation under way is recorded
+   * in the store: when it fails or the worker dies, the next boot finishes it before it reads or sends
+   * anything. One made in a follower tab is held until a leader has done it, across changes of the
+   * leader, also after its promise has rejected. A `'teardown'` resolves once the leader has run or
+   * skipped it, records nothing and keeps the unsent writes.
+   *
+   * With {@link EvictOptions.erase} it then removes the data directory, as {@link wipe} does, and
+   * rejects as `wipe` does when that fails: the workspace is revoked by then. The store is closed
+   * either way; destroy the handle and boot a new one.
    */
-  evict(workspaceId: WorkspaceId, reason?: EvictReason): void;
+  evict(workspaceId: WorkspaceId, reason?: EvictReason, options?: EvictOptions): Promise<void>;
   /**
    * Drop one project's local data, its rows and the intents for its entities (the project itself
    * included) with their unsent writes, leaving the rest of the workspace intact. Always honoured
    * across every tab regardless of who else has the workspace open (see `EvictReason`'s doc comment
    * for why a workspace `teardown` needs that skip and a project revocation does not): a project id
    * disappearing from the caller's own project snapshot is only ever a confirmed access change, never
-   * a "this tab is closing" signal. One made while the leader changes runs on the next leader, as
-   * long as this tab stays open until then.
+   * a "this tab is closing" signal. Stop the project's sync feed first.
+   *
+   * It resolves and rejects as a `'revoked'` {@link evict} does, and is recorded and held like one.
+   * {@link EvictOptions.erase} is not offered: the promise rejects with `'erase-unsupported'` and
+   * nothing is deleted. To erase the bytes too, flush, {@link wipe} and sync again.
    */
-  evictProject(projectId: ProjectId): void;
+  evictProject(projectId: ProjectId, options?: EvictOptions): Promise<void>;
   /**
    * Leadership signal for multi-tab: true on the leader tab, false on followers. The
    * listener is invoked immediately with the current role and again on every transition. Used to
@@ -466,6 +514,13 @@ export function createStore<Table extends string = never>(
   const pendingEmits = new Map<
     string,
     { promise: Promise<void>; reject: (error: Error) => void; resolve: () => void }
+  >();
+  // `evict()` and `evictProject()` calls waiting for the core's answer, by request id: `answered`
+  // resolves one, the `'request'` error naming it rejects it, and `closed` or teardown rejects all. A
+  // hung worker leaves them waiting, as it does the syncs: the request is still queued.
+  const pendingEvictions = new Map<
+    string,
+    { reject: (error: Error) => void; resolve: () => void }
   >();
   // `applyChanges` waiters by syncId. Each settles on the worker's `synced` ack for its
   // batch, so a resolved applyChanges means "applied", which is what readiness built on it claims.
@@ -702,12 +757,44 @@ export function createStore<Table extends string = never>(
     for (const intentId of pendingEmits.keys()) settleEmit(intentId, failure);
   }
 
+  function requestEviction(
+    req: Extract<StoreRequest, { kind: 'evict' | 'evict-project' }>
+  ): Promise<void> {
+    if (destroyed) return Promise.reject(new EvictError('closed'));
+    const requestId = `evict-${nextId++}`;
+    const { promise, reject, resolve } = Promise.withResolvers<void>();
+    pendingEvictions.set(requestId, { reject, resolve });
+    try {
+      send('store', { ...req, requestId });
+    } catch (error) {
+      pendingEvictions.delete(requestId); // it never reached the worker, so no answer will come
+      throw error;
+    }
+    return promise;
+  }
+
+  function settleEviction(
+    requestId: string, // parse-once-exempt: worker-protocol request id
+    failure: EvictFailure | undefined
+  ): void {
+    const waiter = pendingEvictions.get(requestId);
+    if (!waiter) return;
+    pendingEvictions.delete(requestId);
+    if (failure === undefined) waiter.resolve();
+    else waiter.reject(new EvictError(failure));
+  }
+
+  function rejectPendingEvictions(): void {
+    for (const requestId of pendingEvictions.keys()) settleEviction(requestId, 'closed');
+  }
+
   // A request the store core rejected (`REQUEST_FAILURE`): settle the call that waits on it. An
-  // emit by its intent id, a `query()` by its subscription id, and an `inspect()` as the oldest one
-  // waiting, since the worker answers requests in order.
+  // emit by its intent id, an eviction by its request id, a `query()` by its subscription id, and an
+  // `inspect()` as the oldest one waiting, since the worker answers requests in order.
   function settleRejectedRequest(context: Record<string, unknown>): void {
-    const { intentId, request, subscriptionId } = context;
-    if (request === 'emit' && typeof intentId === 'string') settleEmit(intentId, 'not-stored');
+    const { intentId, request, requestId, subscriptionId } = context;
+    if (typeof requestId === 'string') settleEviction(requestId, 'not-deleted');
+    else if (request === 'emit' && typeof intentId === 'string') settleEmit(intentId, 'not-stored');
     else if (request === 'inspect') {
       inspectResolvers.shift()?.reject(new Error('[store] the store core failed to inspect'));
     } else if (request === 'subscribe' && typeof subscriptionId === 'string') {
@@ -770,12 +857,15 @@ export function createStore<Table extends string = never>(
         reply(event, 'sync', 'ack', () => settleSync(event.syncId, event.error));
       } else if (event.kind === 'emitted') {
         settleEmit(event.intentId, undefined);
+      } else if (event.kind === 'answered') {
+        settleEviction(event.requestId, undefined);
       } else if (event.kind === 'closed') {
         // The engine closed without this handle asking (`destroy()` installs its own listener):
         // nothing still queued will be applied.
         rejectPendingSyncs('[store] the worker closed before the batch was applied');
         rejectPendingReads('[store] the worker closed before the read was answered');
         rejectPendingEmits('closed');
+        rejectPendingEvictions();
         stopSyncState();
       } else if (event.kind === 'role') {
         multiTab = true;
@@ -1088,29 +1178,34 @@ export function createStore<Table extends string = never>(
       setAuth(auth) {
         send('store', { kind: 'setAuth', ...auth });
       },
-      evict(workspaceId, reason = 'teardown') {
+      async evict(workspaceId, reason = 'teardown', options) {
+        if (options?.erase && reason !== 'revoked') throw new EvictError('erase-unsupported');
         // Always stamped, never omitted: the leader's check reads `reason !== 'revoked'`, so an
         // explicit `'teardown'` and an absent field are equivalent, but sending it makes the
         // request self-describing in a devtools message log and in the multi-tab channel.
-        send('store', { kind: 'evict', reason, scope: { workspaceId } });
+        await requestEviction({ kind: 'evict', reason, scope: { workspaceId } });
+        if (options?.erase) await wipe();
       },
-      evictProject(projectId) {
-        send('store', { kind: 'evict-project', scope: { projectId } });
+      async evictProject(projectId, options) {
+        if (options?.erase) throw new EvictError('erase-unsupported');
+        await requestEviction({ kind: 'evict-project', scope: { projectId } });
       },
       async destroy() {
         await shutDown({ kind: 'dispose' });
       },
-      async wipe() {
-        const { closed, failure } = await shutDown({ kind: 'wipe' });
-        // The multi-tab leader removed the directory before `closed`, while it held the election
-        // lock. Doing it here as well could remove the store a new tab has booted since.
-        if (closed && !multiTab && options.dataDir !== undefined) {
-          await removeDataDir(options.dataDir);
-        }
-        if (failure !== undefined) throw new Error(failure);
-        if (!closed) throw new Error('[store] the worker did not confirm the wipe');
-      },
+      wipe,
     };
+  }
+
+  async function wipe(): Promise<void> {
+    const { closed, failure } = await shutDown({ kind: 'wipe' });
+    // The multi-tab leader removed the directory before `closed`, while it held the election
+    // lock. Doing it here as well could remove the store a new tab has booted since.
+    if (closed && !multiTab && options.dataDir !== undefined) {
+      await removeDataDir(options.dataDir);
+    }
+    if (failure !== undefined) throw new Error(failure);
+    if (!closed) throw new Error('[store] the worker did not confirm the wipe');
   }
 
   /**
@@ -1140,10 +1235,11 @@ export function createStore<Table extends string = never>(
     );
     worker.onmessage = (e) => {
       const event = e.data;
-      // A sync or an emit queued ahead of the request is still handled, and answered, before
-      // `closed`.
+      // A sync, an emit or an eviction queued ahead of the request is still handled, and answered,
+      // before `closed`.
       if (event.kind === 'synced') settleSync(event.syncId, event.error);
       else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);
+      else if (event.kind === 'answered') settleEviction(event.requestId, undefined);
       else if (event.kind === 'error' && event.context?.['failure'] === WIPE_FAILURE) {
         failure = event.message;
       } else if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
@@ -1156,6 +1252,7 @@ export function createStore<Table extends string = never>(
     // A batch or a write not answered by now never will be: the worker is terminated next.
     rejectPendingSyncs('[store] destroyed before the batch was applied');
     rejectPendingEmits('closed');
+    rejectPendingEvictions();
     worker.terminate();
     return { closed, failure };
   }

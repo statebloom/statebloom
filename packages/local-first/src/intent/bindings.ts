@@ -52,6 +52,11 @@ import {
   type EntityTables,
   type StaleSchemaCheck,
 } from '../schema-loader.js';
+import {
+  finishRevocations,
+  type FinishedRevocation,
+  type FinishedRevocations,
+} from '../revocation.js';
 import type { TraceSettings } from '../trace.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
 import { ensureIntentsTable } from './table.js';
@@ -548,6 +553,11 @@ export interface BootReport {
    */
   readonly quarantinedAtLoad: number;
   /**
+   * The revocations an earlier session was stopped in, or failed at, and this boot finished. Empty for
+   * one that `upgradeSchema` or `discardStaleSchema` finished before the boot.
+   */
+  readonly revoked: ReadonlyArray<FinishedRevocation>;
+  /**
    * With `schema`: the stale-schema check, which says whether the local tables were discarded and
    * why (`reason`). Null without `schema`.
    */
@@ -563,7 +573,8 @@ export type BootSchemaOptions<Table extends string> =
       entities?: never;
       /**
        * Boot the schema too. The engine's schema is not loaded yet, and boot runs in order: one
-       * transaction holding `discardStaleSchema` (a stamped version lower than this schema's, or
+       * transaction holding the rest of any interrupted revocation, `discardStaleSchema` (a stamped
+       * version lower than this schema's, or
        * the same version with a different DDL hash, drops the application's tables and keeps the
        * intent log), the library's own tables, the schema load and the new version stamp; then the
        * rehydrate, then a `flush` of the queued writes that is not awaited (a failure goes to
@@ -656,8 +667,9 @@ export interface BootBaseOptions<V extends object> {
  * abandoned rows, and the boot then runs the coordinator's `gc` once, so a confirmed write the seed
  * `base` has already caught up with is collected too. With `schema`, it also discards a stale local
  * schema and flushes at the end of the boot. Before any of that it checks the store's owner (see
- * {@link BootBaseOptions.userId}). What the boot discarded and quarantined goes to
- * {@link BootBaseOptions.onBootReport}.
+ * {@link BootBaseOptions.userId}), then finishes every revocation the store has a record of, so no row
+ * or write of a revoked workspace or project is read or sent. If that fails the boot rejects. What the
+ * boot finished, discarded and quarantined goes to {@link BootBaseOptions.onBootReport}.
  *
  * `Table` is the tables the coordinator's `emit` takes: the names in `entities`, unless given.
  */
@@ -682,12 +694,15 @@ export async function bootCoordinator<V extends object, Table extends string = n
   const entities = schema === undefined ? options.entities : schema.entities;
   const persistence = createPgliteIntentPersistence<V>(engine, workspaceId, entities);
   let check: StaleSchemaCheck | null = null;
-  if (schema) check = await bootSchema(engine, schema, userId, takeOver === true);
+  let finished: FinishedRevocations;
+  if (schema) ({ check, finished } = await bootSchema(engine, schema, userId, takeOver === true));
   else if (takeOver) throw new Error('[store] takeOver needs the schema whose tables it drops');
   else {
-    await engine.transaction(async (tx) => {
+    finished = await engine.transaction(async (tx) => {
       await claimStoreOwner(tx, userId);
+      const found = await finishRevocations(tx);
       await ensureIntentsTable(tx);
+      return found;
     });
   }
   const {
@@ -716,7 +731,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
   for (const it of persisted.filter((i) => i.status === 'pending')) {
     log = requeue(log, it.id);
   }
-  onBootReport?.({ schema: check, quarantinedAtLoad: quarantined });
+  onBootReport?.({ schema: check, quarantinedAtLoad: quarantined, revoked: finished.revoked });
   const coordinator = createWritePathCoordinator<V, Table>({
     entities,
     persistence,
@@ -729,6 +744,8 @@ export async function bootCoordinator<V extends object, Table extends string = n
     ...(scheduleRetry ? { scheduleRetry } : {}),
     ...(trace ? { trace } : {}),
   });
+  // A write sent before the revocation is sent again, and its answer may hold a row of the project.
+  for (const names of finished.namesProject) internalsOf(coordinator).judgeAnswers(names);
   await coordinator.gc();
   if (schema) {
     // Not awaited: boot must not wait on the network. A rejection means `flush()` itself threw

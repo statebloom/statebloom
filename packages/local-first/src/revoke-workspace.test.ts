@@ -3,11 +3,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine, type PgliteTransaction } from './engine.js';
-import { revokeWorkspace, RevokeWorkspaceError, type EvictScopedTables } from './evict.js';
+import type { EvictScopedTables } from './evict.js';
 import { bootCoordinator } from './intent/bindings.js';
 import type { IntentSubmitPort, WritePathCoordinator } from './intent/coordinator.js';
 import type { ServerResult } from './intent/machine.js';
 import { countQuarantinedIntents, moveLogRowsToQuarantine } from './intent/quarantine.js';
+import { revokeWorkspace, RevokeWorkspaceError } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
 
 interface Note {

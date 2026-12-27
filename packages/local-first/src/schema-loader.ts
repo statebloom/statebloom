@@ -3,8 +3,9 @@
 // is a parameter: this loader carries no app-specific schema; the consumer supplies it.
 import { ClientSchemaError } from './client-schema-error.js';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
-import { DROP_QUARANTINE_TABLE, QUARANTINE_TABLE } from './intent/quarantine.js';
+import { DROP_QUARANTINE_TABLE } from './intent/quarantine.js';
 import { ensureIntentsTable, INTENTS_TABLE, intentsVersion } from './intent/table.js';
+import { finishRevocations, type FinishedRevocations } from './revocation.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import {
   CREATE_META_TABLE,
@@ -17,9 +18,13 @@ import {
   tableExists,
 } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
-
-/** The tables the library creates and upgrades itself, which a `ClientSchema` must not declare. */
-const LIBRARY_TABLES = [INTENTS_TABLE, 'statebloom_meta', QUARANTINE_TABLE];
+import {
+  dropTables,
+  holdsUnknownTable,
+  LIBRARY_TABLES,
+  managedTables,
+  quoteLiteral,
+} from './store-tables.js';
 
 /**
  * Each table the application writes to through intents, with the column that holds the id of its
@@ -113,16 +118,6 @@ export function parseTableName(block: string): string | null {
   return match === null ? null : tableName(match);
 }
 
-/** `name` as a double-quoted Postgres identifier. */
-export function quoteIdent(name: string): string {
-  return `"${name.replaceAll('"', '""')}"`;
-}
-
-/** `value` as a Postgres string literal (`standard_conforming_strings`, the default, is on). */
-function quoteLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-
 /**
  * Build a map from table name to its per-table DDL block (the `CREATE TABLE` plus all of its
  * indexes), keyed for on-first-use creation by the lazy engine wrapper. Each block is the same
@@ -185,16 +180,6 @@ function checkSchema(schema: ClientSchema): void {
         'the CREATE TABLE statement, or remove the name'
     );
   }
-}
-
-/**
- * A SQL condition: the store holds a table that is neither the library's nor one of `known`. Only
- * the current schema is searched, which is where the DDL's unqualified names are created.
- */
-function holdsUnknownTable(known: ReadonlyArray<string>): string {
-  const names = [...LIBRARY_TABLES, ...known].map(quoteLiteral).join(', ');
-  return `EXISTS (SELECT 1 FROM pg_catalog.pg_tables
-    WHERE schemaname = current_schema() AND tablename NOT IN (${names}))`;
 }
 
 /**
@@ -365,7 +350,7 @@ export async function claimStoreOwner(
   if (owner === userId) return;
   if (owner !== null) {
     if (takeOver === undefined) throw new StoreOwnerError();
-    const { complete, tables } = await managedTables(engine, takeOver);
+    const { complete, tables } = await managedTables(engine, definedTables(takeOver));
     if (!complete) throw new StoreOwnerError();
     await dropTables(engine, [...tables, INTENTS_TABLE]);
     await engine.exec(DROP_QUARANTINE_TABLE);
@@ -384,70 +369,6 @@ export async function claimStoreOwner(
     OWNER_KEY,
     userId,
   ]);
-}
-
-/**
- * The tables `schema` defines plus those in the store's inventory. `complete` is false when the
- * store has no inventory and holds a table that neither `schema` nor `accounted` names, which may be
- * one an earlier version of the application left behind.
- */
-async function managedTables(
-  engine: Pick<PgliteEngine, 'query'>,
-  schema: ClientSchema,
-  accounted: ReadonlyArray<string> = []
-): Promise<{ complete: boolean; tables: ReadonlyArray<string> }> {
-  const defined = definedTables(schema);
-  if (
-    (await tableExists(engine, 'statebloom_meta')) &&
-    (await readStamp(engine, SCHEMA_TABLES_KEY)) !== null
-  ) {
-    const recorded = await engine.query<{ name: string }>(
-      `SELECT jsonb_array_elements_text(value::jsonb) AS name
-       FROM statebloom_meta WHERE key = '${SCHEMA_TABLES_KEY}'`
-    );
-    const tables = new Set([...defined, ...recorded.rows.map((row) => row.name)]);
-    return { complete: true, tables: [...tables] };
-  }
-  const res = await engine.query<{ unknown: boolean }>(
-    `SELECT ${holdsUnknownTable([...defined, ...accounted])} AS unknown`
-  );
-  return { complete: res.rows[0]?.unknown === false, tables: defined };
-}
-
-/** Drop `tables`. Each drop is its own small exec (see splitSchemaBlocks). */
-async function dropTables(
-  engine: Pick<PgliteEngine, 'exec'>,
-  tables: ReadonlyArray<string>
-): Promise<void> {
-  // The names are the ones Postgres stores (`parseTableName`); they are quoted so a case-sensitive
-  // name drops the table that was created. CASCADE clears any dependent objects.
-  for (const name of tables) {
-    await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(name)} CASCADE;`);
-  }
-}
-
-/**
- * Drop the tables an earlier schema version of the store defined and `schema` does not, and take
- * their names out of the inventory, for a workspace revocation: a store holds one workspace, so all
- * their rows are its rows. False when a table is left that nothing accounts for (see
- * `managedTables`); `accounted` are the ones the host does.
- */
-export async function dropRetiredTables(
-  tx: PgliteTransaction,
-  schema: ClientSchema,
-  accounted: ReadonlyArray<string>
-): Promise<boolean> {
-  const { complete, tables } = await managedTables(tx, schema, accounted);
-  const defined = definedTables(schema);
-  const retired = tables.filter((name) => !defined.includes(name));
-  if (retired.length > 0) {
-    await dropTables(tx, retired);
-    await tx.query('UPDATE statebloom_meta SET value = $1 WHERE key = $2', [
-      JSON.stringify(defined),
-      SCHEMA_TABLES_KEY,
-    ]);
-  }
-  return complete;
 }
 
 /**
@@ -478,25 +399,39 @@ async function staleReason(
  * library, means a newer version of the application wrote the store: this throws
  * `SchemaDowngradeError` and changes nothing.
  *
+ * A revocation the store has a record of (`evictProject`, `revokeWorkspace`) is finished first, in one
+ * transaction, stale store or not: the rows it is told by are gone after the discard.
+ *
  * Why this is required: the client schema loads with `CREATE TABLE IF NOT EXISTS` (so warm re-runs
  * are idempotent), which means a column added to an existing table is invisible to an engine whose
  * local table predates it. The stale table survives, and the first query of that column fails. The
  * version stamp is the "discard on shape change" signal, and this function is what acts on it.
  *
- * On an engine each statement commits on its own. `upgradeSchema`, and `bootCoordinator`'s
- * `schema`, discard and load in one transaction.
+ * On an engine each statement of the discard commits on its own. `upgradeSchema`, and
+ * `bootCoordinator`'s `schema`, discard and load in one transaction.
  *
  * A fresh DB (no prior stamp) and a DB already at the current version and DDL are left untouched:
  * there is nothing stale to drop, so cached rows survive (the warm-boot path). */
 export async function discardStaleSchema(
-  engine: Pick<PgliteEngine, 'exec' | 'query'>,
+  engine: PgliteEngine | PgliteTransaction,
   schema: ClientSchema
 ): Promise<StaleSchemaCheck> {
+  return (await discardStale(engine, schema)).check;
+}
+
+/** `discardStaleSchema`, with the revocations it finished. */
+async function discardStale(
+  engine: PgliteEngine | PgliteTransaction,
+  schema: ClientSchema
+): Promise<{ check: StaleSchemaCheck; finished: FinishedRevocations }> {
   checkSchema(schema);
   await intentsVersion(engine); // refuses a table of a later version
   const priorVersion = await storedSchemaVersion(engine);
   const reason = priorVersion === null ? null : await staleReason(engine, schema, priorVersion);
-  if (reason === null) return { discarded: false, priorVersion, reason };
+  const finished = await ('transaction' in engine
+    ? engine.transaction(finishRevocations)
+    : finishRevocations(engine));
+  if (reason === null) return { check: { discarded: false, priorVersion, reason }, finished };
   // A table this schema no longer defines stays, since it may hold data only this store has; the
   // inventory keeps its name for a takeover or a wipe.
   await dropTables(engine, definedTables(schema));
@@ -505,25 +440,32 @@ export async function discardStaleSchema(
   await engine.exec(
     `DELETE FROM statebloom_meta WHERE key IN ('${SCHEMA_VERSION_KEY}', '${DDL_HASH_KEY}');`
   );
-  return { discarded: true, priorVersion, reason };
+  return { check: { discarded: true, priorVersion, reason }, finished };
+}
+
+/** What a schema boot found in the store. */
+export interface SchemaBoot {
+  readonly check: StaleSchemaCheck;
+  /** The interrupted revocations it finished. */
+  readonly finished: FinishedRevocations;
 }
 
 /** `discardStaleSchema`, then `loadSchemaBoot`, whose stamp comes last, all in `tx`. */
 async function rebuildSchema(
   tx: PgliteTransaction,
   schema: ClientSchema
-): Promise<{ check: StaleSchemaCheck; deferred: ReadonlyArray<string> }> {
-  const check = await discardStaleSchema(tx, schema);
-  return { check, deferred: await loadSchemaBoot(tx, schema) };
+): Promise<SchemaBoot & { deferred: ReadonlyArray<string> }> {
+  const found = await discardStale(tx, schema);
+  return { ...found, deferred: await loadSchemaBoot(tx, schema) };
 }
 
 /**
  * Bring a store to `schema` for a caller that boots without `bootCoordinator`'s `schema` option, in
  * place of `loadSchema`: a stale store is discarded and recreated as `discardStaleSchema` and
  * `loadSchema` do, with its intent log untouched. A fresh store is created and a current one left
- * alone. It is one transaction but for the deferred indexes: an interruption leaves the previous
- * schema and its rows. A store a newer version wrote throws `SchemaDowngradeError`. Returns what
- * was found.
+ * alone. An interrupted revocation is finished first, as there. It is one transaction but for the
+ * deferred indexes: an interruption leaves the previous schema and its rows. A store a newer version
+ * wrote throws `SchemaDowngradeError`. Returns what was found.
  */
 export async function upgradeSchema(
   engine: PgliteEngine,
@@ -537,27 +479,28 @@ export async function upgradeSchema(
 /**
  * Boot the client schema in one transaction: `claimStoreOwner` (another user's stamp throws
  * `StoreOwnerError` before anything is dropped; with `takeOver`, that user's store is dropped and
- * `userId` adopts it), `discardStaleSchema` (a store of a newer schema version throws
+ * `userId` adopts it), finish the revocations it has a record of, on the tables as they are, discard a
+ * stale schema as `discardStaleSchema` does (a store of a newer schema version throws
  * `SchemaDowngradeError`), create or upgrade the library's `intents`, create the boot-critical
  * tables, then stamp the new version last. An interruption or a failed statement anywhere in that
- * unit rolls all of it back, leaving the previous schema and owner stamp for the next boot to
- * retry. No step but a takeover removes a row of the intent log. The deferred non-unique indexes
- * are created after the commit: a boot that stops before them leaves a current, stamped schema, and
- * the next boot creates them. Returns the stale-cache check.
+ * unit rolls all of it back, leaving the previous schema, owner stamp and records for the next boot to
+ * retry. No step but a takeover and a revocation removes a row of the intent log. The deferred
+ * non-unique indexes are created after the commit: a boot that stops before them leaves a current,
+ * stamped schema, and the next boot creates them.
  */
 export async function bootSchema(
   engine: PgliteEngine,
   schema: ClientSchema,
   userId: string, // parse-once-exempt: the application's opaque user id, compared for equality only
   takeOver = false
-): Promise<StaleSchemaCheck> {
+): Promise<SchemaBoot> {
   checkSchema(schema); // a mistake of the application's is told before any check of the store
-  const { check, deferred } = await engine.transaction(async (tx) => {
+  const { check, deferred, finished } = await engine.transaction(async (tx) => {
     await claimStoreOwner(tx, userId, takeOver ? schema : undefined);
     return rebuildSchema(tx, schema);
   });
   await loadDeferredIndexes(engine, deferred);
-  return check;
+  return { check, finished };
 }
 
 /**
@@ -571,7 +514,7 @@ export async function bootSchema(
  */
 export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   await engine.transaction(async (tx) => {
-    const { complete, tables } = await managedTables(tx, schema);
+    const { complete, tables } = await managedTables(tx, definedTables(schema));
     await dropTables(tx, [...tables, INTENTS_TABLE]);
     await tx.exec(DROP_QUARANTINE_TABLE);
     if (complete) {

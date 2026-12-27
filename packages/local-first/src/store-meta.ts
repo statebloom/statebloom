@@ -1,7 +1,7 @@
 // `statebloom_meta`, the library's key-value table in a store: the schema version and DDL hash
 // stamps, the table inventory (`schema-loader.ts`), the version of the `intents` table
-// (`intent/table.ts`) and the owner stamp. The library creates it; it is not part of the
-// application's DDL.
+// (`intent/table.ts`), the owner stamp and the records of revocations under way (`revocation.ts`). The
+// library creates it; it is not part of the application's DDL.
 import type { PgliteEngine } from './engine.js';
 
 export const SCHEMA_VERSION_KEY = 'schema_version';

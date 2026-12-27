@@ -122,10 +122,12 @@ const REQUESTS = {
   evict: {
     kind: 'evict',
     reason: 'revoked',
+    requestId: 'evict-1',
     scope: { workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b') },
   },
   'evict-project': {
     kind: 'evict-project',
+    requestId: 'evict-2',
     scope: { projectId: asProjectId('0b7e2c4d-1a3f-4e5b-8c6d-9e0f1a2b3c4d') },
   },
   setAuth: {
@@ -200,6 +202,7 @@ const EVENTS = {
   },
   error: { context: { op: 'evict' }, kind: 'error', message: 'failed' },
   closed: { kind: 'closed' },
+  answered: { kind: 'answered', requestId: 'evict-1' },
   emitted: { intentId: 'i-1', kind: 'emitted' },
   role: { isLeader: true, kind: 'role' },
   pong: { kind: 'pong' },

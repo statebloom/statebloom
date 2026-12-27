@@ -32,6 +32,16 @@ const INTENT = '00000000-0000-4000-8000-000000000004';
 
 const boot = (engine: PgliteEngine) => bootSchema(engine, SCHEMA, 'user-a');
 
+const coordinatorOf = (engine: PgliteEngine) => {
+  const workspaceId = asWorkspaceId(WORKSPACE);
+  return createWritePathCoordinator({
+    entities: SCHEMA.entities,
+    persistence: createPgliteIntentPersistence(engine, workspaceId, SCHEMA.entities),
+    submit: { submit: () => new Promise(() => {}) },
+    workspaceId,
+  });
+};
+
 /** A booted store with one note and one unsent write to it, stored by the engine's own flush. */
 async function seeded(engine: PgliteEngine): Promise<void> {
   await boot(engine);
@@ -63,25 +73,21 @@ const COMMITS = {
   boot,
   evictProject: async (engine: PgliteEngine) => {
     await seeded(engine);
-    await evictProject(engine, asProjectId(PROJECT), {
-      notes: { kind: 'direct', column: 'project_id', idColumn: 'id' },
+    await evictProject({
+      coordinator: coordinatorOf(engine),
+      engine,
+      projectId: asProjectId(PROJECT),
+      scopedTables: { notes: { kind: 'direct', column: 'project_id', idColumn: 'id' } },
     });
   },
   revokeWorkspace: async (engine: PgliteEngine) => {
     await seeded(engine);
-    const workspaceId = asWorkspaceId(WORKSPACE);
-    const coordinator = createWritePathCoordinator({
-      entities: SCHEMA.entities,
-      persistence: createPgliteIntentPersistence(engine, workspaceId, SCHEMA.entities),
-      submit: { submit: () => new Promise(() => {}) },
-      workspaceId,
-    });
     await revokeWorkspace({
-      coordinator,
+      coordinator: coordinatorOf(engine),
       engine,
       schema: SCHEMA,
       scopedTables: { notes: 'workspace_id' },
-      workspaceId,
+      workspaceId: asWorkspaceId(WORKSPACE),
     });
   },
 };

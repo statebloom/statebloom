@@ -13,6 +13,7 @@ import {
   createBaseTableSink,
   createMultiTabRuntime,
   openEngine,
+  revokeWorkspace,
   SchemaDowngradeError,
   StoreOwnerError,
   WasmBlockedError,
@@ -83,6 +84,15 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
       } else if (req.kind === 'sync' && req.syncId !== undefined) {
         await sink?.applyChanges(req.table, req.changes);
         emit({ kind: 'synced', syncId: req.syncId });
+      } else if (req.kind === 'evict' && req.requestId !== undefined && engine && coordinator) {
+        await revokeWorkspace({
+          coordinator,
+          engine,
+          schema: SCHEMA,
+          scopedTables: { notes: null },
+          workspaceId: req.scope.workspaceId,
+        });
+        emit({ kind: 'answered', requestId: req.requestId });
       } else if (req.kind === 'wipe' && engine && coordinator) {
         await wipeStore({ coordinator, engine, schema: SCHEMA });
         await engine.close();

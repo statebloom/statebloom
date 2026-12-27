@@ -8,12 +8,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { createQueryBuilder } from '../client-db.js';
 import type { PgliteEngine } from '../engine.js';
-import { evictProject, revokeWorkspace } from '../evict.js';
 import { optimisticEntity } from '../projection/entity-overlay.js';
+import { recordRevocation } from '../revocation.js';
+import { evictProject, revokeWorkspace } from '../revoke.js';
 import { bootSchema } from '../schema-loader.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange, SyncSink } from '../sync/sync-source.js';
 import { Disk, type Files } from '../test/disk.js';
+import { watched } from '../test/watched-engine.js';
 import { bootCoordinator, createSyncBackSinks, wipeStore } from './bindings.js';
 import { internalsOf, type Transition, type WritePathCoordinator } from './coordinator.js';
 import type { NewIntent, SeedRows, ServerResult } from './machine.js';
@@ -174,6 +176,10 @@ interface Case {
   /** What the store does anyway after the step, when doing it again already does some of it. */
   goOn?(store: Store): Promise<unknown>;
   name: string;
+  /** Once its record is stored, a boot finishes the step that did not. */
+  resumes?: true;
+  /** The schema of the next boot; `SCHEMA` when absent. */
+  schema?: typeof SCHEMA;
 }
 
 /** An answer to a write the server has: `first` was sent, `behind` were made after it. */
@@ -267,6 +273,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
         }),
       arrange: (store) => store.coordinator.emit(edit('i1', 'mine')),
       name: 'the workspace is revoked',
+      resumes: true,
     },
     {
       act: ({ coordinator, engine }) => wipeStore({ coordinator, engine, schema: SCHEMA }),
@@ -302,14 +309,20 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
   ],
   evict: [
     {
-      act: async ({ coordinator, engine }) =>
-        coordinator.evict(await evictProject(engine, asProjectId(PROJECT), PROJECT_TABLES)),
+      act: ({ coordinator, engine }) =>
+        evictProject({
+          coordinator,
+          engine,
+          projectId: asProjectId(PROJECT),
+          scopedTables: PROJECT_TABLES,
+        }),
       async arrange(store) {
         await settle(store, edit('i1', 'mine'), CONFLICT);
         await store.coordinator.emit(edit('i2', 'again', { change: { note: 'unsent' } }));
         await store.coordinator.emit(edit('i3', 'a note', { entityTable: 'notes' }));
       },
       name: 'a project is revoked',
+      resumes: true,
     },
   ],
   sync: [
@@ -345,6 +358,7 @@ const BOOTS: ReadonlyArray<Case> = [
     act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
     arrange: (store) => store.coordinator.emit(edit('i1', 'mine')),
     name: 'a new schema version discards the synced rows',
+    schema: NEXT_SCHEMA,
   },
   {
     act: ({ engine }) => openStore(engine),
@@ -353,6 +367,34 @@ const BOOTS: ReadonlyArray<Case> = [
       await store.coordinator.emit(edit('i2', 'second'));
     },
     name: 'a boot deletes a replaced write',
+  },
+  {
+    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
+    async arrange({ coordinator, engine }) {
+      await coordinator.emit(edit('i1', 'mine'));
+      await coordinator.emit(edit('i2', 'a note', { entityTable: 'notes' }));
+      await recordRevocation(engine, {
+        kind: 'project',
+        projectId: asProjectId(PROJECT),
+        scopedTables: PROJECT_TABLES,
+      });
+    },
+    name: 'a boot finishes the revocation of a project',
+    schema: NEXT_SCHEMA,
+  },
+  {
+    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
+    async arrange({ coordinator, engine }) {
+      await coordinator.emit(edit('i1', 'mine'));
+      await recordRevocation(engine, {
+        defined: [...TABLES],
+        kind: 'workspace',
+        scopedTables: SCOPED,
+        workspaceId: WS,
+      });
+    },
+    name: 'a boot finishes the revocation of the workspace',
+    schema: NEXT_SCHEMA,
   },
   {
     act: ({ engine }) => openStore(engine),
@@ -445,33 +487,6 @@ async function booted(files: Files, schema: typeof SCHEMA) {
   return found;
 }
 
-/** `engine` telling `at` before and after each of its statements. */
-function watched(engine: PgliteEngine, at: () => void): PgliteEngine {
-  async function around<T>(run: () => Promise<T>): Promise<T> {
-    at();
-    try {
-      return await run();
-    } finally {
-      at();
-    }
-  }
-  return {
-    close: () => engine.close(),
-    exec: (sql) => around(() => engine.exec(sql)),
-    query: (sql, params) => around(() => engine.query(sql, params)),
-    transaction: (fn) =>
-      around(() =>
-        engine.transaction((tx) =>
-          fn({
-            copyFrom: (target, data) => around(() => tx.copyFrom(target, data)),
-            exec: (sql) => around(() => tx.exec(sql)),
-            query: (sql, params) => around(() => tx.query(sql, params)),
-          })
-        )
-      ),
-  };
-}
-
 /** What the coordinator tells a caller of each write. */
 function reported({ coordinator }: Store): unknown {
   return {
@@ -513,10 +528,10 @@ const cases = [
   ...Object.entries(CASES).flatMap(([transition, of]) =>
     of.map((it) => ({ it, name: `${transition}: ${it.name}`, schema: SCHEMA, transition }))
   ),
-  ...BOOTS.map((it, index) => ({
+  ...BOOTS.map((it) => ({
     it,
     name: `boot: ${it.name}`,
-    schema: index === 0 ? NEXT_SCHEMA : SCHEMA,
+    schema: it.schema ?? SCHEMA,
     transition: undefined,
   })),
 ];
@@ -576,6 +591,7 @@ describe.each(cases)('$name', ({ it: step, schema, transition }) => {
     await step.goOn?.(undisturbed.store);
     const after = await booted(undisturbed.disk.files, schema);
     await undisturbed.engine.close();
+    let resumed = false;
     // Fail the first flush of the step, then the second, until the step has no more.
     for (let failing = 1; ; failing += 1) {
       const { disk, engine, store } = await arranged(step);
@@ -597,19 +613,22 @@ describe.each(cases)('$name', ({ it: step, schema, transition }) => {
       if (failed === 0) {
         await engine.close();
         expect(failing).toBeGreaterThan(1);
+        expect(resumed).toBe(step.resumes === true);
         return;
       }
       if (transition !== undefined) {
         expect(outcome).toMatchObject({ cause: full, name: 'StorageFlushError' });
       }
 
-      // The store answers from storage, and memory agrees with it.
+      // The store answers from storage, and memory agrees with it: nothing of the step is there. The
+      // next boot finds the same, or finishes a step whose record was stored.
       const now = await booted(disk.files, schema);
-      if (transition !== undefined && transition !== 'evict') expect(now).toEqual(before);
       if (transition !== undefined) {
-        expect(await statuses(engine)).toEqual(now.stored);
-        expect(await shown(engine, store.coordinator)).toEqual(now.entities);
-        const { conflicts, rejects } = now;
+        resumed ||= JSON.stringify(now) !== JSON.stringify(before);
+        expect(now).toEqual(resumed ? after : before);
+        expect(await statuses(engine)).toEqual(before.stored);
+        expect(await shown(engine, store.coordinator)).toEqual(before.entities);
+        const { conflicts, rejects } = before;
         expect(store.coordinator.listConflicts()).toEqual(conflicts);
         const refused = store.coordinator.listRejects().filter((it) => it.reason === 'refused');
         expect(refused).toEqual(rejects);

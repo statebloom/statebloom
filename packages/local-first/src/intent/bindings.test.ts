@@ -1774,7 +1774,7 @@ describe('bootCoordinator and an unparseable intent row', () => {
     });
 
     expect(coordinator.snapshot().intents).toEqual([]);
-    expect(reports).toEqual([{ schema: null, quarantinedAtLoad: 1 }]);
+    expect(reports).toEqual([{ schema: null, quarantinedAtLoad: 1, revoked: [] }]);
     expect(await overlaidIds(engine)).toEqual([]);
     const quarantined = await readQuarantinedIntents(engine);
     expect(quarantined).toHaveLength(1);

@@ -1,4 +1,4 @@
-// `evictProject`, the project-granular sibling of `revokeWorkspace`.
+// What a project revocation deletes: `deleteProject`, and `evictProject` over it.
 //
 // The property under test is confidentiality, so the assertions are per-table row counts before and
 // after, with a second project seeded in every one of the same tables that must survive untouched.
@@ -9,11 +9,18 @@
 // columns the resolution strategies name. The kernel is app-agnostic and must not import
 // application code.
 import { describe, expect, it, vi } from 'vitest';
-import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
+import {
+  asEntityId,
+  asIntentId,
+  asProjectId,
+  asWorkspaceId,
+  type ProjectId,
+} from '@statebloom/core';
 import { openEngine, type PgliteEngine } from './engine.js';
 import { bootCoordinator } from './intent/bindings.js';
 import {
   createWritePathCoordinator,
+  internalsOf,
   type IntentSubmitPort,
   type WritePathCoordinator,
 } from './intent/coordinator.js';
@@ -26,7 +33,7 @@ import {
 import { createPgliteIntentPersistence, loadIntents } from './intent/store.js';
 import { ensureIntentsTable } from './intent/table.js';
 import {
-  evictProject,
+  deleteProject,
   projectEvictionOrder,
   type EvictedWrites,
   type EvictProjectScopedTables,
@@ -189,6 +196,28 @@ async function storeWrites(
       ]
     );
   }
+}
+
+/** The part of a revocation that is on disk, with what it deleted. */
+const evictProject = (
+  engine: PgliteEngine,
+  projectId: ProjectId,
+  tables: EvictProjectScopedTables
+): Promise<EvictedWrites> => engine.transaction((tx) => deleteProject(tx, projectId, tables));
+
+/** Runs {@link evictProject} as the coordinator does, and returns what it deleted. */
+async function evictFrom<V extends object, Table extends string>(
+  coordinator: WritePathCoordinator<V, Table>,
+  engine: PgliteEngine,
+  projectId: ProjectId,
+  tables: EvictProjectScopedTables
+): Promise<EvictedWrites> {
+  let evicted: EvictedWrites | undefined;
+  await internalsOf(coordinator).evict(
+    async () => (evicted = await evictProject(engine, projectId, tables))
+  );
+  if (evicted === undefined) throw new Error('nothing was evicted');
+  return evicted;
 }
 
 /** The ids of the evicted entities, without their tables. */
@@ -356,8 +385,7 @@ describe('evictProject and the intent log', () => {
     const kept = write('a0000000-0000-4000-8000-000000000005', T2A, { title: 'still mine' }, 1);
     for (const spec of [create, comment, edit, kept]) await coordinator.emit(spec);
 
-    const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
-    await coordinator.evict(evicted);
+    const evicted = await evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
 
     // The project, its tasks, the comment and status event on its task, and the two unsynced creates.
     expect(idsOf(evicted).sort()).toEqual(
@@ -410,9 +438,8 @@ describe('evictProject and the intent log', () => {
       )
     );
 
-    const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const evicted = await evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
     expect(idsOf(evicted)).toContain(task.toLowerCase());
-    await coordinator.evict(evicted);
 
     expect(coordinator.project('tasks', asEntityId(task))).toBeUndefined();
     await coordinator.flush();
@@ -839,12 +866,11 @@ describe('evictProject and the intent quarantine', () => {
       { entity_id: KEPT_TASK, expected_revision: 1, change: { project_id: PROJECT_EVICTED } },
     ]);
 
-    const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
+    const evicted = await evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
     expect(idsOf(evicted)).toEqual(expect.arrayContaining([X1, X2]));
     expect(idsOf(evicted)).not.toContain(KEPT_TASK);
     const labels = (await loadIntents(engine, ws)).map((it) => it.auditLabel);
     expect(labels).toEqual(['task.create', 'comment.create']);
-    await coordinator.evict(evicted);
     await coordinator.flush();
     expect(sent).toEqual(['task.create', 'comment.create']);
     await engine.close();
@@ -1179,7 +1205,7 @@ describe('evictProject and the intent quarantine', () => {
         workspaceId: asWorkspaceId(WS),
       });
 
-      await coordinator.evict(await evictProject(engine, asProjectId('7'), tables));
+      await evictFrom(coordinator, engine, asProjectId('7'), tables);
 
       const left = coordinator.snapshot().intents.map((it) => it.change['label']);
       expect(left).toEqual(['edit of comment 70']);
@@ -1278,11 +1304,8 @@ describe('evictProject and the conflicts of the project', () => {
         `SELECT conflict_snapshot AS snapshot, change->>'title' AS title FROM intents ORDER BY ts`
       )
     ).rows;
-  const revoke = async (engine: PgliteEngine, coordinator: WritePathCoordinator<Value>) => {
-    const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
-    await coordinator.evict(evicted);
-    return evicted;
-  };
+  const revoke = (engine: PgliteEngine, coordinator: WritePathCoordinator<Value>) =>
+    evictFrom(coordinator, engine, PROJECT_EVICTED, SCOPED_TABLES);
 
   const EDGE = { blocker_task_id: T1B, blocked_task_id: T2B };
   const OF_THE_PROJECT: ReadonlyArray<readonly [string, string, Value]> = [
@@ -1348,25 +1371,41 @@ describe('evictProject and the conflicts of the project', () => {
     }
   );
 
-  it('leaves nothing of a conflict answered between the two steps of the eviction', async () => {
+  it.each(['before', 'after'])(
+    'leaves nothing of a conflict whose answer waits %s the eviction',
+    async (order) => {
+      const engine = await seed();
+      const { promise: answered, resolve: answer } = Promise.withResolvers<ServerResult<Value>>();
+      const submit = vi.fn(() => answered);
+      const coordinator = await boot(engine, submit);
+      await coordinator.emit(edit(1, T2A));
+      const flushed = coordinator.flush();
+      await vi.waitFor(() => expect(submit).toHaveBeenCalled());
+
+      const theirs = conflict({ id: T2A, project_id: PROJECT_EVICTED, title: 'secret' });
+      if (order === 'before') {
+        answer(theirs);
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      const revoked = revoke(engine, coordinator);
+      answer(theirs);
+      await Promise.all([flushed, revoked]);
+
+      expect(coordinator.listConflicts()).toEqual([]);
+      expect((await stored(engine)).filter((row) => row.snapshot !== null)).toEqual([]);
+      await engine.close();
+    }
+  );
+
+  it('does not store a write of the project emitted while it is evicted', async () => {
     const engine = await seed();
-    const { promise: answered, resolve: answer } = Promise.withResolvers<ServerResult<Value>>();
-    const submit = vi.fn(() => answered);
-    const coordinator = await boot(engine, submit);
-    await coordinator.emit(edit(1, T2A));
-    const flushed = coordinator.flush();
-    await vi.waitFor(() => expect(submit).toHaveBeenCalled());
-
-    const evicted = await evictProject(engine, PROJECT_EVICTED, SCOPED_TABLES);
-    answer(conflict({ id: T2A, project_id: PROJECT_EVICTED, title: 'secret' }));
-    // Its answer is being stored when the coordinator hears of the eviction.
-    await Promise.resolve();
-    await Promise.resolve();
-    await coordinator.evict(evicted);
-    await flushed;
-
-    expect(coordinator.listConflicts()).toEqual([]);
-    expect((await stored(engine)).filter((row) => row.snapshot !== null)).toEqual([]);
+    const coordinator = await boot(engine, silent);
+    const revoked = revoke(engine, coordinator);
+    await coordinator.emit(edit(1, T1A));
+    await revoked;
+    expect(coordinator.snapshot().intents).toEqual([]);
+    expect(await stored(engine)).toEqual([]);
     await engine.close();
   });
 

@@ -440,9 +440,10 @@ one data directory"):
   goes on with the next request from every tab, and the tab that sent the rejected one receives an
   `error` (seen through `onWorkerError`) with fixed text, `context.failure` `'request'`,
   `context.request` the request's kind and, for an emit, `context.intentId`; a sync's
-  `applyChanges` rejects, as do the tab's `emit()` (with `EmitError`), `query()` and `inspect()`
-  waiting on it. A rejected emit is not accepted: a follower tab does not replay it to a
-  later leader, so emitting it again is the application's choice, as in a single tab where the
+  `applyChanges` rejects, as do the tab's `emit()` (with `EmitError`), `evict()` and `evictProject()`
+  (with `EvictError`), `query()` and `inspect()` waiting on it. A rejected emit is not accepted: a
+  follower tab does not replay it to a later leader, so emitting it again is the application's choice,
+  as in a single tab where the
   coordinator rolls the write back (`multitab/leader.test.ts`, "createLeader with a core that
   rejects a request"; `multitab/runtime.handoff.test.ts`, "a follower emit the leader's core
   rejected is reported to its tab and not replayed to the next leader"). `destroy()` still closes
@@ -455,10 +456,14 @@ one data directory"):
   - `emit`, `flush`, `evict` with `'revoked'`, `evictProject`, `resolveConflict`,
     `acknowledgeReject`, `retryUnanswered`, `discardUnanswered` and `inspect` are held and sent to
     the next leader, as long as the tab that made them stays open. So is a `wipe`.
+  - A revocation (`evict` with `'revoked'`, or `evictProject`) that a leader could not do is held for
+    the next leader too, although its promise has rejected. Asking again replaces it
+    (`multitab/runtime.leader-change.test.ts`, suite "a revocation a follower tab asks for").
   - Subscriptions, with their latest window, are opened again on the next leader.
   - `applyChanges` rejects, since the old leader may have applied the batch. Read it again from the
     source.
-  - `evict` with `'teardown'` is dropped, which keeps the data.
+  - `evict` with `'teardown'` is not sent: the leader skips it while another tab is attached, and the
+    promise resolves with the data kept.
   - An unanswered write is known to the old leader only. The next leader sends it again, so a
     `retryUnanswered` or `discardUnanswered` that reaches it finds nothing to do; a write that
     fails again is listed again, and the user can discard it then.
@@ -512,16 +517,25 @@ read them.
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | `evict` with `'teardown'`                                            | The intent log and the quarantine, and the synced rows if the store core keeps them. |
 | `evict` with `'revoked'`, `evictProject`                             | The data directory, with bytes of the deleted rows, intents and quarantined writes.  |
+| `evict` with `'revoked'` and `{ erase: true }`                       | Nothing of the store: its data directory is removed.                                 |
 | A takeover (`takeOver`) with no tab of the previous user attached    | The data directory, now the new user's, with bytes of the previous user's rows.      |
 | `wipe()`, or a takeover while tabs of the previous user are attached | Nothing of the previous store: its data directory is removed.                        |
 | `wipe()` that rejected                                               | Possibly the whole data directory.                                                   |
 
 After the last store is wiped, the registry's database stays, with the origin's salt and no entry.
 
-An application that must erase revoked data has to remove the whole directory: call `wipe()`, then
-boot and sync the store again. That also deletes the unsent writes. To erase the previous user's
-bytes when no tab of theirs is attached, close every store on the `dataDir`, call
-`removeDataDir(dataDir)`, then boot without `takeOver`.
+To erase the bytes of a revoked workspace, call `evict(workspaceId, 'revoked', { erase: true })`. Once
+the workspace is revoked it does what `wipe()` does: it removes the data directory and closes the store
+in every tab. If the tab closes between the two, the workspace is revoked and its bytes are still
+there: boot the store and ask again.
+
+`evictProject(projectId, { erase: true })` rejects with an `EvictError` whose `failure` is
+`'erase-unsupported'`, and deletes nothing. The directory holds the unsent writes of the other
+projects too, and there is no other copy of them. To erase one project, revoke it, `flush()` and wait
+until `syncState()` reports no pending write, call `wipe()`, then boot and sync the store again.
+
+To erase the previous user's bytes when no tab of theirs is attached, close every store on the
+`dataDir`, call `removeDataDir(dataDir)`, then boot without `takeOver`.
 
 `wipe()` needs no code of the application's for this. It covers PGlite's browser backends:
 `idb://` (an IndexedDB database), `opfs-ahp://` and `memfs2opfs://` (a directory in the origin private
@@ -867,9 +881,10 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   `wipe()` and a takeover delete it (`schema-loader.test.ts`, "survives a later discard; a takeover
   and a wipe remove it"), and so does revoking the workspace. Revoking a project deletes part of it
   (see "Offline behaviour").
-- `bootCoordinator` takes the `schema`. The boot then checks the store's owner, discards a stale
-  schema, creates or upgrades the library's tables, loads the schema and stamps the new version in
-  one transaction, then rehydrates the log and starts a `flush` of the queued writes without
+- `bootCoordinator` takes the `schema`. The boot then checks the store's owner, finishes a revocation
+  that was interrupted (see "Offline behaviour"), discards a stale schema, creates or upgrades the
+  library's tables, loads the schema and stamps the new version in one transaction, then rehydrates
+  the log and starts a `flush` of the queued writes without
   awaiting it (`schema-loader.test.ts`, "discards a stale schema and flushes the writes the log
   kept", and the suite "bootCoordinator schema upgrade is one atomic unit"). A boot that stops or
   fails inside the transaction leaves the previous schema, its rows and the log as they were, and
@@ -879,9 +894,9 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   owner check, which the boot after it makes (`schema-loader.test.ts`, suite "upgradeSchema, the
   upgrade of a caller that boots without `schema`").
 - `bootCoordinator`'s `onBootReport` receives what the boot did: the stale-schema check (whether it
-  discarded, and why) and the number of rows quarantined when the log was loaded. It is called
-  before the coordinator is built and before anything is flushed. The library logs nothing about
-  these rows.
+  discarded, and why), the number of rows quarantined when the log was loaded, and the interrupted
+  revocations it finished (`revoked`). It is called before the coordinator is built and before
+  anything is flushed. The library logs nothing about these.
 
 ### Offline behaviour
 
@@ -958,6 +973,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
     scopedTables: { notes: 'workspace_id', settings: null },
     workspaceId: req.scope.workspaceId,
   });
+  if (req.requestId !== undefined) emit({ kind: 'answered', requestId: req.requestId });
   ```
 
   One transaction deletes the workspace's intents, unsent writes included, the whole intent
@@ -975,9 +991,25 @@ so it never alters an existing table. It stamps the version and a hash of the DD
     is kept, and `wipe()` removes it with the store. List the table to account for it.
   - A UUID matches in upper case, without hyphens or in braces too.
 
-- An eviction that fails or is interrupted (a closed tab, for example) rolls back whole, so
-  everything is still readable. No boot resumes it: the host must issue the eviction again until it
-  succeeds. Repeating one that succeeded deletes nothing more.
+- **A revocation that fails or is interrupted** (a closed tab, for example) is finished by the next
+  boot. `revokeWorkspace` and `evictProject` first store a record in `statebloom_meta`: what is
+  revoked, and the table map they were given. One transaction then deletes the data and the record.
+  A boot that finds a record finishes it after the owner check, on the tables the record names, and
+  before it changes the schema, loads a write or sends one. So it also works when the new version of
+  the application has renamed the project column (`revocation.test.ts`, suite "a store stopped
+  anywhere in a revocation"). A teardown stores no record.
+  - `store.evict(id, 'revoked')` and `store.evictProject(id)` return a promise. It resolves when the
+    intents, conflicts, quarantined writes and synced rows are gone from storage. It rejects with
+    `EvictError` (`failure` `'not-deleted'`) when the deletion failed, and with `'closed'` when the
+    store closed first. The data may then still be readable until the next boot. Ask again to have it
+    done now. Repeating a revocation that succeeded deletes nothing more.
+  - A tab that closes before the record is stored leaves nothing behind. The promise did not resolve,
+    so the application asks again after the next boot.
+  - A boot that cannot finish the revocation rejects and serves nothing. A map that names a table or a
+    column the store does not have is refused before the record is stored, so it cannot cause that.
+  - A record has no time limit. A takeover and a wipe drop it. If the user gets access back after a
+    revocation failed, ask for the revocation again until it resolves, then sync: otherwise the next
+    boot deletes the new rows.
 - Revoking one project (`evict-project`): `evictProject` (`@statebloom/local-first/internal`)
   deletes, in one transaction, the project's rows and the intents for its entities, unsent writes
   included: the entities of its rows (the project itself, a `kind: 'self'` entry such as `projects`,
@@ -989,22 +1021,23 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   7 leaves alone task 7 of another project, and a comment with the id of one of its tasks
   (`evict.test.ts`, "with ids that are unique only per table"). In a column the map does not
   declare, a UUID or another string counts when it is an id of the project, and a number never does.
-  The eviction returns what it evicted, and the store core passes that on,
-  `await coordinator.evict(await evictProject(engine, projectId, tables))`, so none of those writes
-  is sent, overlays or is listed as a conflict or a reject (`evict.test.ts`, "evictProject and the
-  intent log"). In the same transaction it deletes the quarantined rows that name the project or one
+  A store core calls it with its coordinator, which drops the same writes from memory:
+  `await evictProject({ coordinator, engine, projectId, scopedTables })`, then answers a request that
+  has a `requestId` with `answered`. None of those writes is sent, overlays or is listed as a conflict
+  or a reject (`evict.test.ts`, "evictProject and the intent log").
+  In the same transaction it deletes the quarantined rows that name the project or one
   of its entities, and those it cannot attribute to any project, because they may hold the project's
   content. A quarantined row stays only when it is attributable to another project: by its entity,
   by a project column or by a pivot key (`evict.test.ts`, "evictProject and the intent quarantine").
   One with no usable `entity_table` has no entity to go by. A quarantined create of the project also
   ties logged writes to it: the edits of its entity, and the creates that depend on it (a comment on
-  a quarantined task), are evicted and returned too. A synced row whose pivot has no row here (a
+  a quarantined task), are evicted too. A synced row whose pivot has no row here (a
   comment that arrived before its task) goes when a create of the pivot, logged or quarantined, puts
   it in the project (`evict.test.ts`, "evictProject and rows on a task with no synced row"). A UUID
   matches in upper case, without hyphens or in braces too; any other id matches exactly. An edit in
   the log of an entity with no row, and no create left in the log or the quarantine, names no
   project and is not evicted, and neither is a synced row whose pivot is such an entity. A create
-  whose `emit` has not persisted it yet is not evicted either: the next flush sends it and the
+  emitted while the eviction runs is not evicted either: the next flush sends it and the
   server refuses it. Conflicts and the feed have their own rules below. Each `kind: 'direct'` and
   `kind: 'via-pivot'` entry sets `idColumn`: the column naming its rows' entities, or `null` for a
   table whose rows are not entities the intent log writes to (a link table with no single id
@@ -1019,18 +1052,19 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   (`evict.test.ts`, "evictProject and the conflicts of the project").
   - A write that was on the wire during the revocation can still be answered with a row of the
     project. It is then stored as a plain refusal without that row: `listRejects()` lists it and
-    `listConflicts()` does not. The coordinator knows this until the store closes. After a reload it
-    stores the answer to a repeated write as it comes, so the server has to check access before it
-    repeats a conflict, and must not put a row in it that the user may no longer read.
+    `listConflicts()` does not. The coordinator knows this until the store closes, and so does the one
+    of the boot that finished an interrupted revocation. The record is gone with the data, so any
+    later boot stores the answer to a repeated write as it comes. The server has to check access before
+    it repeats a conflict, and must not put a row in it that the user may no longer read.
   - What cannot be attributed: the user's own `change` that moves an entity of another project into
     the revoked one stays, since it holds the project's id and the user's words only. A late answer
     whose row names only something that is not in the store (that comment again) is stored whole.
     The other writes to a row of a `kind: 'pivot-endpoints'` table stay, since such an entry names no
     entity.
 - **Stop the project's feed first.** `evictProject` deletes what the store holds when it runs, and
-  nothing remembers that the project was revoked. A sync batch applied after it, one already queued
-  behind it included, writes the project's rows again. The host stops the project's feed, waits for
-  the batches it has sent, and then asks for the eviction.
+  once it is done nothing remembers that the project was revoked. A sync batch applied after it, one
+  already queued behind it included, writes the project's rows again. The host stops the project's
+  feed, waits for the batches it has sent, and then asks for the eviction.
 - **Tables of earlier schema versions and one project.** `evictProject` reaches the tables of the map
   it is given and no other, so the rows of a table that a new schema version no longer defines stay.
   An application that retires a project-scoped table drops it in the same version, with

@@ -44,6 +44,9 @@ export {
   createStore,
   EmitError,
   type EmitFailure,
+  EvictError,
+  type EvictFailure,
+  type EvictOptions,
   type ProjectionReader,
   type StoreAdmin,
   type StoreDiagnostics,
@@ -164,8 +167,6 @@ export {
   type SyncState,
   type WritePathCoordinator,
 } from './intent/coordinator.js';
-export type { EvictedWrites } from './evict.js';
-export type { EvictedEntity } from './evict-quarantine.js';
 
 // ── Write-path bindings (entity-agnostic; the task/comment adapters are excluded) ──
 export {
@@ -187,6 +188,7 @@ export {
   type SyncBackSinkOptions,
   type WipeStoreOptions,
 } from './intent/bindings.js';
+export type { FinishedRevocation } from './revocation.js';
 export { createBaseTableSink, type BaseTableSinkEntry } from './sync/base-table-sink.js';
 
 // ── Schema loader ────────────────────────────────────────────────────────────

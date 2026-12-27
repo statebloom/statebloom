@@ -1,8 +1,9 @@
 // The leader runtime: owns the single StoreCore and multiplexes it across every tab. Subscriptions
-// (projection and sync-state ones) and sync acks are namespaced by clientId so one core serves all
-// tabs; deltas, `syncState` events and `synced` acks route by that prefix, other events to the
-// client whose request is in flight. The main-thread client and createStoreCore need no multi-tab
-// awareness: subscriptionId and syncId are opaque strings to them.
+// (projection and sync-state ones), sync acks and request ids are namespaced by clientId so one core
+// serves all tabs; deltas, `syncState` events, `synced` acks and `answered` events route by that
+// prefix, other events to the client whose request is in flight. The main-thread client and
+// createStoreCore need no multi-tab awareness: subscriptionId, syncId and requestId are opaque strings
+// to them.
 //
 // Client liveness: a tab that dies never posts `gone`. Every LIVENESS_PROBE_MS (30 s) while any
 // client that advertised a liveness lock in its `hello` is attached, the leader runs `locks.query()`
@@ -31,9 +32,10 @@
 // in one queue, and a rejection never stops it: the tab that sent the request gets an `error` of
 // fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
 // package's own boot errors, that error's `failure`; a sync with a `syncId` gets a failed
-// ack, a follower's emit is not acknowledged as `emitted`, and the next request runs. A `dispose`
-// always reaches the core, and so does a `wipe` the leader may run (below); a rejected `wipe` is
-// followed by a `dispose`, so the engine is closed either way.
+// ack, a follower's emit is not acknowledged as `emitted`, its revocation not as `handled`, so that it
+// asks the next leader again, and the next request runs. A `dispose` always reaches the core, and so
+// does a `wipe` the leader may run (below); a rejected `wipe` is followed by a `dispose`, so the engine
+// is closed either way.
 //
 // A wipe runs only in a store that is known to be its user's: the core opened it for that user, or the
 // registry names that user as its owner, which it does without the store being opened. A follower's
@@ -85,7 +87,7 @@ import {
 } from '../store-owner.js';
 import { WasmBlockedError } from '../wasm-blocked.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
-import { clientLockName, prefixSub, splitSub } from './protocol.js';
+import { clientLockName, isRevocation, prefixSub, splitSub } from './protocol.js';
 
 /** How often the leader probes advertised client locks; also the drop bound for a dead tab. */
 export const LIVENESS_PROBE_MS = 30_000;
@@ -117,8 +119,8 @@ function bootRejectionEvent(thrown: unknown): StoreEvent {
 
 // The `error` the tab that sent `req` receives when the core rejects it with `thrown`. The text is
 // fixed: the thrown error's message may quote user data, so it never leaves this worker. A
-// subscription is named by the tab's own id, not the one the leader prefixed, so the tab can settle
-// its `query()`.
+// subscription or a request is named by the tab's own id, not the one the leader prefixed, so the tab
+// can settle the call that waits on it.
 function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
   if (req.kind === 'boot') return bootRejectionEvent(thrown);
   if (req.kind === 'wipe') {
@@ -128,6 +130,9 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
   if (req.kind === 'emit') context['intentId'] = req.spec.id;
   if (req.kind === 'subscribe' || req.kind === 'subscribeSyncState') {
     context['subscriptionId'] = splitSub(req.subscriptionId)?.localId ?? req.subscriptionId;
+  }
+  if ('requestId' in req && req.requestId !== undefined) {
+    context['requestId'] = splitSub(req.requestId)?.localId ?? req.requestId;
   }
   return { kind: 'error', message: '[store] the store core failed to handle a request', context };
 }
@@ -262,6 +267,10 @@ export function createLeader(deps: LeaderDeps): Leader {
       const split = splitSub(event.syncId);
       if (split) sendToClient(split.clientId, { ...event, syncId: split.localId });
       else sendToClient(ownId, event);
+    } else if (event.kind === 'answered') {
+      const split = splitSub(event.requestId);
+      if (split) sendToClient(split.clientId, { ...event, requestId: split.localId });
+      else sendToClient(ownId, event);
     } else {
       sendToClient(activeClientId, event); // ready / error / inspection / closed / role
     }
@@ -321,7 +330,7 @@ export function createLeader(deps: LeaderDeps): Leader {
       if (started.kind === 'emit') {
         if (handled && from !== ownId)
           channel?.postMessage({ type: 'emitted', clientId: from, intentId: started.spec.id });
-      } else if (reqId !== undefined) {
+      } else if (reqId !== undefined && (handled || !isRevocation(started))) {
         channel?.postMessage({ type: 'handled', clientId: from, reqId });
       }
     });
@@ -548,7 +557,12 @@ export function createLeader(deps: LeaderDeps): Leader {
     // `client-gone`, not evict.
     if (req.kind === 'evict' && req.reason !== 'revoked') {
       const othersConnected = [...clients].some((c) => c !== from);
-      if (othersConnected) return;
+      if (othersConnected) {
+        if (req.requestId !== undefined) {
+          sendToClient(from, { kind: 'answered', requestId: req.requestId });
+        }
+        return;
+      }
     }
     if (req.kind === 'subscribe' || req.kind === 'subscribeSyncState') {
       let s = subsByClient.get(from);
@@ -558,13 +572,15 @@ export function createLeader(deps: LeaderDeps): Leader {
       subsByClient.get(from)?.delete(req.subscriptionId);
     }
     // Namespace the subscription id by client so two tabs' `sub-1`s never collide, and a sync's
-    // `syncId` the same way so its ack finds its way back. The cast avoids the excess-property
-    // check on the spread (only sub-bearing members reach that branch).
+    // `syncId` and a `requestId` the same way so the answer finds its way back. The cast avoids the
+    // excess-property check on the spread (only sub-bearing members reach that branch).
     let prefixed: StoreRequest = req;
     if ('subscriptionId' in req) {
       prefixed = { ...req, subscriptionId: prefixSub(from, req.subscriptionId) } as StoreRequest;
     } else if (req.kind === 'sync' && req.syncId !== undefined) {
       prefixed = { ...req, syncId: prefixSub(from, req.syncId) };
+    } else if ('requestId' in req && req.requestId !== undefined) {
+      prefixed = { ...req, requestId: prefixSub(from, req.requestId) };
     }
     enqueue(from, prefixed, reqId);
   }

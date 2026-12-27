@@ -3,13 +3,14 @@
 // withdrawn, so no sibling tab may keep the data readable). An absent `reason` means teardown.
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
-import type { StoreCore, StoreRequest } from '../protocol.js';
+import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { createLeader } from './leader.js';
 import { waitFor } from './testing.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 
 function leaderWithSecondTab() {
+  const events: StoreEvent[] = [];
   const handled: StoreRequest[] = [];
   const createCore = (): StoreCore => ({
     handle: async (req) => {
@@ -21,11 +22,11 @@ function leaderWithSecondTab() {
     channel: { close() {}, onmessage: null, postMessage: () => {} },
     clientId: 'tab-a',
     createCore,
-    emitToTab: () => {},
+    emitToTab: (event) => events.push(event),
     epoch: 1,
   });
   leader.onChannelMessage({ type: 'hello', clientId: 'tab-b' });
-  return { handled, leader };
+  return { events, handled, leader };
 }
 
 describe('createLeader eviction routing', () => {
@@ -46,6 +47,13 @@ describe('createLeader eviction routing', () => {
     leader.handleTabRequest({ kind: 'evict', reason: 'revoked', scope: { workspaceId: WS } });
     await waitFor(() => handled.length === 1);
     expect(handled.map((r) => (r.kind === 'evict' ? r.reason : r.kind))).toEqual(['revoked']);
+  });
+
+  it('answers a teardown it skips', () => {
+    const { events, handled, leader } = leaderWithSecondTab();
+    leader.handleTabRequest({ kind: 'evict', requestId: 'evict-1', scope: { workspaceId: WS } });
+    expect(events).toEqual([{ kind: 'answered', requestId: 'evict-1' }]);
+    expect(handled).toEqual([]);
   });
 
   it('forwards a teardown evict when no other tab is attached', async () => {

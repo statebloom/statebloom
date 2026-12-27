@@ -160,7 +160,11 @@ describe('a later version of the `intents` table', () => {
 
     expect(await contents(engine)).toEqual(before);
     expect(reports).toEqual([
-      { quarantinedAtLoad: 0, schema: { discarded: false, priorVersion: 1, reason: null } },
+      {
+        quarantinedAtLoad: 0,
+        revoked: [],
+        schema: { discarded: false, priorVersion: 1, reason: null },
+      },
     ]);
     expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual(['write-1', 'write-2']);
     await coordinator.emit(edit(3));

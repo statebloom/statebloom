@@ -12,6 +12,7 @@ import { describeWrite, insertedBy, statusWritten, writeStatuses } from '../test
 import type { IntentPersistence } from './store.js';
 import {
   createWritePathCoordinator,
+  internalsOf,
   isSemanticAuditLabel,
   type IntentSubmitPort,
   type SyncState,
@@ -1300,18 +1301,17 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    await c.evict({
-      entities: [{ id: A, table: 'tasks' }],
-      intents: [],
-      namesProject: () => false,
+    await internalsOf(c).evict(async () => {
+      ops.push('purge');
+      return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
     });
     held.resolve({ type: 'reject' });
     await inFlight;
 
     expect(c.listRejects()).toEqual([]);
     expect(c.project('tasks', A)).toBeUndefined(); // neither the intent nor the base row is left
-    expect(ops.slice(ops.indexOf('remove:i1'))).toEqual([
-      'remove:i1',
+    expect(ops.slice(ops.indexOf('purge'))).toEqual([
+      'purge',
       'update:i2:pending:-',
       'submit:i2',
       'update:i2:confirmed:2',
@@ -1348,16 +1348,15 @@ describe('eviction while a flush is parked mid-submit', () => {
         timeout: scaledTimeout(1000),
       });
 
-      await c.evict({
-        entities: [{ id: A, table: 'tasks' }],
-        intents: [],
-        namesProject: () => false,
+      await internalsOf(c).evict(async () => {
+        ops.push('purge');
+        return { entities: [{ id: A, table: 'tasks' }], intents: [], namesProject: () => false };
       });
       held.resolve();
       await inFlight;
 
       // The eviction's delete is the last durable write: no `queued` row follows it.
-      expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'remove:i1']);
+      expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'purge']);
       expect(c.snapshot().intents).toEqual([]);
       expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
       expect(scheduled).toEqual([]);

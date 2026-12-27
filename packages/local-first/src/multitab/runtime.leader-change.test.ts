@@ -2,7 +2,7 @@
 // one leader, in the order it was made, a closing leader takes nothing more, `destroy()` on the
 // leader closes its core, and a tab that left stays gone.
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore, type WorkerLike } from '../client.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
 import { bootCoordinator } from '../intent/bindings.js';
@@ -49,7 +49,9 @@ const recordingCore =
       handled.push(req);
       if (req.kind === 'boot') emit(READY);
       else if (req.kind === 'emit') emit({ kind: 'emitted', intentId: req.spec.id });
-      else if (req.kind === 'inspect') {
+      else if ('requestId' in req && req.requestId !== undefined) {
+        emit({ kind: 'answered', requestId: req.requestId });
+      } else if (req.kind === 'inspect') {
         emit({
           kind: 'inspection',
           snapshot: { conflicts: [], intents: [], subscriptions: [], traces: [] },
@@ -334,6 +336,103 @@ describe('requests sent while no leader is listening', () => {
     await settle();
 
     expect(b.handled.filter((r) => r.kind === 'evict')).toEqual([REVOKE]);
+  });
+});
+
+describe('a revocation a follower tab asks for', () => {
+  const PROJECT = asProjectId('0b7e2c4d-1a3f-4e5b-8c6d-9e0f1a2b3c4d');
+
+  /** A leads, with a core that rejects every eviction; B follows, through its store handle. */
+  async function failingLeader() {
+    const tabs = browser();
+    const failed: StoreRequest[] = [];
+    const a = tabs.open('tab-a', (emit) => {
+      const core = recordingCore([])(emit);
+      return {
+        dispose: () => core.dispose(),
+        async handle(req) {
+          if (req.kind === 'evict' || req.kind === 'evict-project') {
+            failed.push(req);
+            throw new Error('QuotaExceededError');
+          }
+          await core.handle(req);
+        },
+      };
+    });
+    await boot(a);
+    const b = tabs.open('tab-b');
+    const store = await createStore({ ...storeOptions, worker: b.worker });
+    return { a, b, failed, store };
+  }
+
+  it('rejects when the leader failed it, and is done by the next leader', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { a, b, failed, store } = await failingLeader();
+    const notDeleted = { failure: 'not-deleted', name: 'EvictError' };
+    // Asked again, each takes the place of the one that failed.
+    for (let i = 0; i < 3; i++) {
+      await expect(store.evictProject(PROJECT)).rejects.toMatchObject(notDeleted);
+      await expect(store.evict(WS, 'revoked')).rejects.toMatchObject(notDeleted);
+    }
+    expect(failed).toHaveLength(6);
+
+    await a.runtime.dispose();
+    await waitFor(() => served(b).length === 2);
+    await settle();
+    expect(served(b)).toEqual(['evict-project', 'evict']);
+    errors.mockRestore();
+  });
+
+  it('is not repeated by the next leader once it was asked again and done', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { a, b, store } = await failingLeader();
+    await expect(store.evictProject(PROJECT)).rejects.toThrow();
+    await a.runtime.dispose();
+    await waitFor(() => b.isLeader());
+    await store.evictProject(PROJECT);
+    await settle();
+    expect(served(b)).toEqual(['evict-project', 'evict-project']);
+    errors.mockRestore();
+  });
+
+  it('waits for the next leader when the leader goes silent', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    await boot(a);
+    const b = tabs.open('tab-b');
+    const store = await createStore({ ...storeOptions, worker: b.worker });
+    a.channel.close();
+    let isDone = false;
+    const evicted = store.evictProject(PROJECT).then(() => (isDone = true));
+    await settle();
+    expect(isDone).toBe(false);
+    await a.runtime.dispose();
+    await evicted;
+    expect(served(b)).toEqual(['evict-project']);
+  });
+
+  it('is answered to the tab that asked, when two tabs use the same request id', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    const leading = await createStore({ ...storeOptions, worker: a.worker });
+    const b = tabs.open('tab-b');
+    const following = await createStore({ ...storeOptions, worker: b.worker });
+    await Promise.all([leading.evictProject(PROJECT), following.evictProject(PROJECT)]);
+    for (const { events } of [a, b]) {
+      expect(events.filter((e) => e.kind === 'answered')).toEqual([
+        { kind: 'answered', requestId: 'evict-0' },
+      ]);
+    }
+  });
+
+  it('a teardown resolves without reaching the leader, which would skip it', async () => {
+    const tabs = browser();
+    const a = tabs.open('tab-a');
+    await boot(a);
+    const store = await createStore({ ...storeOptions, worker: tabs.open('tab-b').worker });
+    await store.evict(WS);
+    await settle();
+    expect(served(a)).toEqual([]);
   });
 });
 

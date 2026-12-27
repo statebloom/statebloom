@@ -9,8 +9,9 @@ import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@stateb
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { canonicalId } from '../id-key.js';
-import { quoteIdent, type EntityTables } from '../schema-loader.js';
+import type { EntityTables } from '../schema-loader.js';
 import { StorageFlushError } from '../storage-flush-error.js';
+import { quoteIdent } from '../store-tables.js';
 import type { IntentConflict, IntentReject } from './machine.js';
 import { describeRowFailure, moveLogRowsToQuarantine, type QuarantineEntry } from './quarantine.js';
 

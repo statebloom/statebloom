@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject } from '../evict.js';
+import { evictProject } from '../revoke.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import { bootCoordinator, createSyncBackSinks } from './bindings.js';
 import type { NewIntent, ServerResult } from './machine.js';
@@ -144,12 +144,15 @@ describe('two tables with an entity of the same id', () => {
   it('revoking the project of one drops nothing of the other', async () => {
     const { c, engine, statuses, titles } = await setup();
     await c.emit(write('i1', 'tasks', 'my task'));
-    await c.evict(
-      await evictProject(engine, asProjectId('1'), {
+    await evictProject({
+      coordinator: c,
+      engine,
+      projectId: asProjectId('1'),
+      scopedTables: {
         notes: { column: 'project_id', idColumn: 'id', kind: 'direct' },
         tasks: { column: 'project_id', idColumn: 'id', kind: 'direct' },
-      })
-    );
+      },
+    });
     expect(statuses()).toEqual([]);
     expect(titles()).toEqual({ note: 'note 7', task: undefined });
   });

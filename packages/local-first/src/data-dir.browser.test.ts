@@ -210,6 +210,25 @@ describe('wipe() and what has the data directory open', () => {
     await expect.poll(() => leader.evaluate(() => harness.failures())).toEqual(['store-wiped']);
   });
 
+  it('is removed by a revocation of the workspace that erases, and by no other', async () => {
+    const leader = await suite.tab();
+    const follower = await suite.tab();
+    await leader.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.write();
+      await harness.revoke(false);
+      await harness.destroy();
+    });
+    expect(await leader.evaluate(() => harness.stored())).toMatchObject({ hasMarker: true });
+    await leader.evaluate(() => harness.open({ dataDir: 'idb://notes' }));
+    await follower.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.revoke(true);
+    });
+    expect(await follower.evaluate(() => harness.stored())).toEqual(EMPTY);
+    await expect.poll(() => leader.evaluate(() => harness.failures())).toEqual(['store-wiped']);
+  });
+
   it('reaches the leader from a tab that spells the directory differently', async () => {
     const leader = await suite.tab();
     const follower = await suite.tab();

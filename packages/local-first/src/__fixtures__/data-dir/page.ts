@@ -232,6 +232,7 @@ const harness = {
     return names;
   },
   destroy: () => opened().destroy(),
+  revoke: (erase: boolean) => opened().evict(WS, 'revoked', { erase }),
   wipe: () => opened().wipe(),
   /** What the browser stores for the origin. Call it with every store closed. */
   async stored(): Promise<Stored> {

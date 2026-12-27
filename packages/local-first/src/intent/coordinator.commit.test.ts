@@ -5,7 +5,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import { evictProject, revokeWorkspace } from '../evict.js';
+import { evictProject, revokeWorkspace } from '../revoke.js';
 import { StorageFlushError } from '../storage-flush-error.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange } from '../sync/sync-source.js';
@@ -199,7 +199,12 @@ describe('the listener of the coordinator', () => {
     expect(next()).toEqual([
       { entities: [{ id: 'c', table: 'tasks' }], tables: ['tasks'], transition: 'sync' },
     ]);
-    await c.evict(await evictProject(engine, asProjectId('project-1'), PROJECTS));
+    await evictProject({
+      coordinator: c,
+      engine,
+      projectId: asProjectId('project-1'),
+      scopedTables: PROJECTS,
+    });
     expect(next()).toEqual([
       { entities: [{ id: 'c', table: 'tasks' }], tables: 'all', transition: 'evict' },
     ]);
@@ -267,7 +272,7 @@ describe('the places that write `intents`', () => {
     const sql =
       /\b(?:INSERT INTO|UPDATE|DELETE FROM|TRUNCATE|(?:CREATE|ALTER|DROP) TABLE) "?intents\b/;
     expect(filesWith(sql)).toEqual([
-      'evict.ts', // `evictProject`, in one transaction with the rows
+      'evict.ts', // a project's revocation, in one transaction with the rows
       'intent/quarantine.ts', // a row a boot cannot read
       'intent/store.ts', // the persistence, and a boot's delete of replaced writes
       'intent/table.ts', // the library's own DDL

@@ -65,8 +65,9 @@ const evictReasonSchema = z.enum(['teardown', 'revoked']);
  *   so the leader tab of `createMultiTabRuntime` skips the request while any other tab is attached.
  * - `revoked`: access to the workspace was confirmed withdrawn. Its intent log is deleted, unsent
  *   writes included, and so are the intent quarantine, its synced rows and the tables of earlier
- *   schema versions: the data must not remain readable from any tab, so the leader honours it regardless of who else is attached. A failed or
- *   interrupted revocation is not resumed by a later boot; the host must request it again.
+ *   schema versions: the data must not remain readable from any tab, so the leader honours it
+ *   regardless of who else is attached. The next boot finishes one that failed or was interrupted once
+ *   its record was stored.
  *
  * Both delete rows logically: their bytes stay in the data directory's files. Signing out is
  * neither: `wipe` deletes every table, the intent log and the owner stamp, and removes the directory.
@@ -94,6 +95,12 @@ const traced = <Shape extends z.core.$ZodLooseShape>(shape: Shape) =>
 
 const workspaceIdSchema = z.pipe(z.string(), z.transform(asWorkspaceId));
 const projectIdSchema = z.pipe(z.string(), z.transform(asProjectId));
+
+// The id a tab gives a request it waits for. The core answers a request that has one with an `answered`
+// event of the same id once it has handled it; one the core rejected is answered with the `'request'`
+// `error`, whose `context.requestId` it is. Optional, so a sender that needs no answer omits it. The
+// multi-tab leader namespaces it per tab, as it does a `syncId`.
+const requestIdSchema = z.exactOptional(z.string());
 
 /** Parses a request the main thread posts to the worker, or a follower tab forwards to the leader. */
 export const storeRequestSchema = z.discriminatedUnion('kind', [
@@ -139,6 +146,7 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   traced({
     kind: z.literal('evict'),
     reason: z.exactOptional(evictReasonSchema),
+    requestId: requestIdSchema,
     scope: z.object({ workspaceId: workspaceIdSchema }),
   }),
   // Project-granular eviction: unlike `evict`, there is no `teardown` variant and no multi-tab
@@ -146,10 +154,10 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // who else has the workspace open. `multitab/leader.ts`'s `route()` only special-cases
   // `req.kind === 'evict'`, so this kind is unconditionally forwarded by construction. The store
   // core runs `evictProject`, which deletes the project's rows, the intents for its entities, unsent
-  // writes included, and the conflicts and quarantined intents not known to be another project's, and
-  // passes what it returns to the coordinator's `evict`.
+  // writes included, and the conflicts and quarantined intents not known to be another project's.
   traced({
     kind: z.literal('evict-project'),
+    requestId: requestIdSchema,
     scope: z.object({ projectId: projectIdSchema }),
   }),
   // Write path: credentials for the worker-hosted coordinator's submit port (and the user its
@@ -260,6 +268,11 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // `emit()` resolves on it. A write the core did not store is answered with the `'request'`
   // `error` naming the intent instead.
   traced({ intentId: z.string(), kind: z.literal('emitted') }),
+  // The store core handled the request that carried this `requestId`: for an `evict` or an
+  // `evict-project`, what it deletes is gone from storage. Sent by the core before its `handle` of that
+  // request resolves, and by the multi-tab runtime for a `teardown` it skips. A request the core
+  // rejected is answered with the `'request'` `error` naming the id instead.
+  traced({ kind: z.literal('answered'), requestId: z.string() }),
   // Leadership signal for the multi-tab runtime: the main thread gates sync ingress
   // and write-path auth on it (only the leader tab pulls sync / submits).
   traced({ isLeader: z.boolean(), kind: z.literal('role') }),
@@ -303,6 +316,11 @@ export interface StoreCore {
    * An `emit` is answered with `{ kind: 'emitted', intentId }` once the coordinator's `emit`
    * resolved, before this call resolves: the tab's `StoreHandle.emit` waits for it.
    *
+   * An `evict` or `evict-project` with a `requestId` is answered with `{ kind: 'answered', requestId }`
+   * once `revokeWorkspace`, `evictProject` or the coordinator's `evictWorkspace` resolved, before this
+   * call resolves: the tab's `StoreHandle.evict` or `evictProject` waits for it. Reject when it did, so
+   * that a follower tab asks the next leader again.
+   *
    * A `subscribeSyncState` is answered with a `syncState` event at once and after each change, until
    * the `unsubscribeSyncState` of its id: `createSyncStateFeed` (`@statebloom/local-first/internal`)
    * does both from the core's coordinator.
@@ -310,10 +328,11 @@ export interface StoreCore {
    * It may reject, for example when the coordinator's `emit` rejects because the write could not be
    * persisted. The leader then goes on with the next request, and tells the tab that sent this one
    * with an `error` event of fixed text, never the rejection's own message: `context.failure` is
-   * `'request'` and `context.request` the request's kind, with `context.intentId` for an `emit` and
-   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the tab's `emit()`,
-   * `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands requests to
-   * a core without the multi-tab runtime reports a rejection to its tab the same way. A `boot`
+   * `'request'` and `context.request` the request's kind, with `context.intentId` for an `emit`,
+   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState` and `context.requestId` for a
+   * request that carried one; the tab's `emit()`, `evict()`, `evictProject()`, `query()`, `syncState()`
+   * or `inspect()` waiting on it rejects. A worker that hands requests to a core without the multi-tab
+   * runtime reports a rejection to its tab the same way. A `boot`
    * rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError` or
    * `ClientSchemaError` is answered with that error's message and `failure`, and any other rejected
    * `boot` with `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting
