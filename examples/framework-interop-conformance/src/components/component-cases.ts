@@ -492,20 +492,19 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ items: [{ term: 'Owner', values: ['Ada'] }] }, 'Ada'],
     [{ items: [{ term: 'Owner', values: ['Grace'] }] }, 'Grace']
   ),
-  'sb-date-picker': labelledControl(
+  'sb-date-picker': field(
     () => {
       const glyph = svg`<path d="M5 12h14" />`;
       registerIcons({ ArrowLeft: glyph, ArrowRight: glyph, Calendar: glyph });
       defineDatePicker();
     },
-    { value: '2026-01-02' },
-    'onChange',
     '[data-dp-trigger]',
     valueTriggers(
       then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),
       then(click('[data-dp-trigger]'), click('[data-date="2026-01-16"]'))
     ),
-    { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') }
+    { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') },
+    { value: '2026-01-02' }
   ),
   'sb-declarative-form': {
     callback: (element) =>
@@ -732,12 +731,15 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ shape: 'block' }, 'false'],
     [{ shape: 'circle' }, 'true']
   ),
-  'sb-slider': labelledControl(
+  'sb-slider': field(
     defineSlider,
-    { max: 9, min: 0, value: 4 }, // `value` is controlled, so there is no change of the user's to keep
-    'onChange',
     '[role="slider"]',
-    valueTriggers(press('ArrowRight', '[role="slider"]'))
+    valueTriggers(press('ArrowRight', '[role="slider"]')),
+    {
+      change: press('ArrowRight', '[role="slider"]'),
+      read: attribute('aria-valuenow', '[role="slider"]'),
+    },
+    { max: 9, min: 0 }
   ),
   'sb-sparkline': shown(
     defineSparkline,

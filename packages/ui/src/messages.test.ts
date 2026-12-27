@@ -183,7 +183,7 @@ const rows: readonly Row[] = [
     tag: 'sb-resizable',
   },
   {
-    configuration: { label: 'Price', value: [1, 2] },
+    configuration: { label: 'Price', mode: 'range' },
     english: 'Minimum',
     german: 'Minimum (von)',
     own: { lower: 'From' },
@@ -327,16 +327,19 @@ describe('built-in text of a mounted element', () => {
 });
 
 describe('the date picker', () => {
-  it('formats its dates in the language of the catalog, unless it has a locale', () => {
+  it('formats its dates in the language of the catalog, unless it has a locale', async () => {
     const el = mount({ ...rows.find(({ tag }) => tag === 'sb-date-picker')! });
-    el.configuration = { label: 'Start', value: '2026-06-20' };
+    Object.assign(el, { value: '2026-06-20' });
     messageLocale.set('de');
+    await taskEnd();
     const value = (): string | null | undefined =>
       el.querySelector('[data-dp-trigger] span')?.textContent;
     expect(value()).toBe('20.06.2026');
     messageLocale.set('en-US');
+    await taskEnd();
     expect(value()).toBe('Jun 20, 2026');
-    el.configuration = { label: 'Start', locale: 'de', value: '2026-06-20' };
+    Object.assign(el, { locale: 'de' });
+    await taskEnd();
     expect(value()).toBe('20.06.2026');
   });
 });

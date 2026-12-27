@@ -34,15 +34,13 @@ const CSP = "style-src 'self'";
 const entry = `
 import { defineSlider } from ${JSON.stringify(sliderPath)};
 defineSlider();
-document.getElementById('single').configuration = { ariaLabel: 'Volume', value: 70 };
-document.getElementById('range').configuration = { ariaLabel: 'Price', value: [20, 80] };
 window.ready = true;
 `;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>slider csp fixture</title>
 <link rel="stylesheet" href="/styles.css">
-<sb-slider id="single"></sb-slider>
-<sb-slider id="range"></sb-slider>
+<sb-slider id="single" label="Volume" hide-label value="70"></sb-slider>
+<sb-slider id="range" label="Price" hide-label mode="range" value-lower="20" value-upper="80"></sb-slider>
 <script type="module" src="/bundle.js"></script>`;
 
 // Runs before any page script, so it records violations from the first render on.

@@ -6,17 +6,13 @@
 // same element the same way.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  DatePickerElement,
-  type RangeDatePickerConfiguration,
-  type SingleDatePickerConfiguration,
-} from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker')) {
-    customElements.define('sb-date-picker', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
@@ -30,17 +26,15 @@ interface Mounted {
   trigger: HTMLButtonElement;
 }
 
-function mountEntry(overrides: Partial<SingleDatePickerConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-date-picker') as DatePickerElement;
-  document.body.append(el);
+function mountEntry(overrides: PickerOptions = {}): Mounted {
   const onChange = vi.fn();
-  el.configuration = {
+  const el = mountPicker({
     label: 'Checkpoint date',
     locale: 'en-US',
     onChange,
     textEntry: true,
     ...overrides,
-  };
+  });
   const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
   const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
   if (!input) throw new Error('date-picker text-entry input not rendered');
@@ -49,19 +43,23 @@ function mountEntry(overrides: Partial<SingleDatePickerConfiguration> = {}): Mou
 }
 
 /** Type `text` into the entry field and commit it the way a keyboard user does — Enter. */
-function typeAndEnter(input: HTMLInputElement, text: string): void {
+async function typeAndEnter(input: HTMLInputElement, text: string): Promise<void> {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  await taskEnd();
   input.dispatchEvent(
     new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
   );
+  await taskEnd();
 }
 
 /** Type `text` and commit it the way a pointer user does — leave the field (native `change`). */
-function typeAndBlur(input: HTMLInputElement, text: string): void {
+async function typeAndBlur(input: HTMLInputElement, text: string): Promise<void> {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  await taskEnd();
   input.dispatchEvent(new Event('change', { bubbles: true }));
+  await taskEnd();
 }
 
 const errorNode = (el: DatePickerElement): HTMLElement | null =>
@@ -79,9 +77,9 @@ const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
 
 // ── AC1: type a complete date without opening the calendar ────────────────────────────────────────
 describe('date-picker typed entry — committing a value', () => {
-  it('commits a complete typed date on Enter without ever opening the calendar', () => {
+  it('commits a complete typed date on Enter without ever opening the calendar', async () => {
     const { el, input, onChange, trigger } = mountEntry();
-    typeAndEnter(input, '2026-06-20');
+    await typeAndEnter(input, '2026-06-20');
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('2026-06-20');
@@ -91,55 +89,61 @@ describe('date-picker typed entry — committing a value', () => {
     expect(errorNode(el)).toBeNull();
   });
 
-  it('commits a complete typed date when the field is left (native change)', () => {
+  it('commits a complete typed date when the field is left (native change)', async () => {
     const { el, input, onChange } = mountEntry();
-    typeAndBlur(input, '2026-01-02');
+    await typeAndBlur(input, '2026-01-02');
 
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('2026-01-02');
     expect(dialog(el)).toBeNull();
   });
 
-  it('does not re-fire onChange when the field is left again with nothing retyped', () => {
+  it('does not re-fire onChange when the field is left again with nothing retyped', async () => {
     const { input, onChange } = mountEntry();
-    typeAndEnter(input, '2026-06-20');
+    await typeAndEnter(input, '2026-06-20');
     expect(onChange).toHaveBeenCalledTimes(1);
 
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    await taskEnd();
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('does not commit while the user is still typing an incomplete value', () => {
+  it('does not commit while the user is still typing an incomplete value', async () => {
     const { el, input, onChange } = mountEntry();
     input.value = '2026-06-2';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
 
     expect(onChange).not.toHaveBeenCalled();
     // Calm: no error is shown mid-typing either — only on commit.
     expect(errorNode(el)).toBeNull();
   });
 
-  it('seeds the field from the controlled value and mirrors a calendar pick back into it', () => {
+  it('seeds the field from the controlled value and mirrors a calendar pick back into it', async () => {
     const { el, input, trigger } = mountEntry({ value: '2026-06-20' });
     expect(input.value).toBe('2026-06-20');
 
     trigger.click();
+    await taskEnd();
     dayCellByDate(el, '2026-06-25').click();
+    await taskEnd();
     expect(el.querySelector<HTMLInputElement>('[data-dp-input]')?.value).toBe('2026-06-25');
   });
 });
 
 // ── AC2: one canonical value/change contract shared by both routes ────────────────────────────────
 describe('date-picker typed entry — one canonical contract', () => {
-  it('typed entry and calendar selection produce byte-identical onChange arguments and rendered state', () => {
+  it('typed entry and calendar selection produce byte-identical onChange arguments and rendered state', async () => {
     // Route A — typed.
     const typed = mountEntry();
-    typeAndEnter(typed.input, '2026-06-25');
+    await typeAndEnter(typed.input, '2026-06-25');
 
     // Route B — calendar.
     const picked = mountEntry({ value: '2026-06-20' });
     picked.trigger.click();
+    await taskEnd();
     dayCellByDate(picked.el, '2026-06-25').click();
+    await taskEnd();
 
     // Identical committed argument…
     expect(typed.onChange.mock.calls).toEqual([['2026-06-25']]);
@@ -153,13 +157,15 @@ describe('date-picker typed entry — one canonical contract', () => {
     expect(errorNode(picked.el)).toBeNull();
   });
 
-  it('clearing via typed entry and via the Clear control both commit the same empty value', () => {
+  it('clearing via typed entry and via the Clear control both commit the same empty value', async () => {
     const typed = mountEntry({ value: '2026-06-20' });
-    typeAndEnter(typed.input, '');
+    await typeAndEnter(typed.input, '');
 
     const cleared = mountEntry({ value: '2026-06-20' });
     cleared.trigger.click();
+    await taskEnd();
     cleared.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    await taskEnd();
 
     expect(typed.onChange.mock.calls).toEqual([['']]);
     expect(cleared.onChange.mock.calls).toEqual([['']]);
@@ -180,15 +186,16 @@ describe('date-picker typed entry — format hint', () => {
     expect(input.getAttribute('aria-describedby') ?? '').toContain(hint?.id ?? 'missing');
   });
 
-  it('accepts a caller-supplied hint override', () => {
+  it('accepts a caller-supplied hint override', async () => {
     const { el } = mountEntry();
     el.messages = { formatHint: 'Año-Mes-Día (YYYY-MM-DD)' };
+    await el.updateComplete;
     expect(hintNode(el)?.textContent).toContain('Año-Mes-Día');
   });
 
-  it('composes hint AND error ids into aria-describedby, hint first, keeping caller describedBy', () => {
-    const { el, input } = mountEntry({ describedBy: 'outer-help' });
-    typeAndEnter(input, 'nonsense');
+  it('composes hint AND error ids into aria-describedby, hint first, keeping caller describedBy', async () => {
+    const { el, input } = mountEntry({ describedby: 'outer-help' });
+    await typeAndEnter(input, 'nonsense');
 
     const ids = (input.getAttribute('aria-describedby') ?? '').split(' ');
     const hintId = hintNode(el)?.id ?? '';
@@ -217,9 +224,9 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
   ];
 
   for (const [description, raw] of rejected) {
-    it(`rejects ${description} (${raw}) with an inline alert and commits nothing`, () => {
+    it(`rejects ${description} (${raw}) with an inline alert and commits nothing`, async () => {
       const { el, input, onChange } = mountEntry();
-      typeAndEnter(input, raw);
+      await typeAndEnter(input, raw);
 
       expect(onChange).not.toHaveBeenCalled();
       const error = errorNode(el);
@@ -231,42 +238,43 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
     });
   }
 
-  it('never rolls 2026-02-30 forward into March', () => {
+  it('never rolls 2026-02-30 forward into March', async () => {
     const { input, onChange } = mountEntry();
-    typeAndEnter(input, '2026-02-30');
+    await typeAndEnter(input, '2026-02-30');
     expect(onChange).not.toHaveBeenCalled();
     // Negative control: the day *before* the rollover boundary is accepted normally.
     const ok = mountEntry();
-    typeAndEnter(ok.input, '2026-02-28');
+    await typeAndEnter(ok.input, '2026-02-28');
     expect(ok.onChange).toHaveBeenCalledWith('2026-02-28');
   });
 
-  it('shows the caller-supplied invalid-format message when given', () => {
+  it('shows the caller-supplied invalid-format message when given', async () => {
     const { el, input } = mountEntry();
     el.messages = { invalidFormat: 'Use four-digit-year ISO order.' };
-    typeAndEnter(input, 'nope');
+    await typeAndEnter(input, 'nope');
     expect(errorNode(el)?.textContent).toContain('Use four-digit-year ISO order.');
   });
 
-  it('clears the inline error as soon as the user resumes typing (calm, not sticky)', () => {
+  it('clears the inline error as soon as the user resumes typing (calm, not sticky)', async () => {
     const { el, input } = mountEntry();
-    typeAndEnter(input, 'nope');
+    await typeAndEnter(input, 'nope');
     expect(errorNode(el)).not.toBeNull();
 
     input.value = 'nope2';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
     expect(errorNode(el)).toBeNull();
     expect(el.querySelector('[data-dp-input]')).toHaveAttribute('aria-invalid', 'false');
   });
 
-  it('recovers: a corrected value commits normally after a rejected one', () => {
+  it('recovers: a corrected value commits normally after a rejected one', async () => {
     const { el, input, onChange } = mountEntry();
-    typeAndEnter(input, '2026-02-30');
+    await typeAndEnter(input, '2026-02-30');
     expect(onChange).not.toHaveBeenCalled();
 
     const live = el.querySelector<HTMLInputElement>('[data-dp-input]');
     if (!live) throw new Error('input vanished');
-    typeAndEnter(live, '2026-03-02');
+    await typeAndEnter(live, '2026-03-02');
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('2026-03-02');
     expect(errorNode(el)).toBeNull();
@@ -289,9 +297,9 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
 // off `data-invalid` only, because `internals.ariaInvalid` reflection sets the a11y-tree semantic
 // without writing a DOM attribute, so no `aria-[…]:` styling variant would match it.
 describe('date-picker typed entry — validity styling seam (ADR-0008)', () => {
-  it('mirrors a rejected value onto the entry field as bare-presence data-invalid alongside aria-invalid', () => {
+  it('mirrors a rejected value onto the entry field as bare-presence data-invalid alongside aria-invalid', async () => {
     const { el, input } = mountEntry();
-    typeAndEnter(input, 'not a date');
+    await typeAndEnter(input, 'not a date');
     const live = el.querySelector<HTMLInputElement>('[data-dp-input]');
     expect(live).toHaveAttribute('aria-invalid', 'true');
     expect(live?.hasAttribute('data-invalid')).toBe(true);
@@ -325,55 +333,60 @@ describe('date-picker typed entry — validity styling seam (ADR-0008)', () => {
 describe('date-picker typed entry — min/max boundaries', () => {
   const bounds = { max: '2026-06-30', min: '2026-06-01' } as const;
 
-  it('accepts both inclusive boundary dates', () => {
+  it('accepts both inclusive boundary dates', async () => {
     const low = mountEntry(bounds);
-    typeAndEnter(low.input, '2026-06-01');
+    await typeAndEnter(low.input, '2026-06-01');
     expect(low.onChange).toHaveBeenCalledWith('2026-06-01');
 
     const high = mountEntry(bounds);
-    typeAndEnter(high.input, '2026-06-30');
+    await typeAndEnter(high.input, '2026-06-30');
     expect(high.onChange).toHaveBeenCalledWith('2026-06-30');
   });
 
-  it('rejects a date one day before min and one day after max, committing nothing', () => {
+  it('rejects a date one day before min and one day after max, committing nothing', async () => {
     const before = mountEntry(bounds);
-    typeAndEnter(before.input, '2026-05-31');
+    await typeAndEnter(before.input, '2026-05-31');
     expect(before.onChange).not.toHaveBeenCalled();
     expect(errorNode(before.el)?.textContent ?? '').toContain('Jun 1, 2026');
 
     const after = mountEntry(bounds);
-    typeAndEnter(after.input, '2026-07-01');
+    await typeAndEnter(after.input, '2026-07-01');
     expect(after.onChange).not.toHaveBeenCalled();
     expect(errorNode(after.el)).not.toBeNull();
   });
 
-  it('honours a min-only and a max-only bound', () => {
+  it('honours a min-only and a max-only bound', async () => {
     const minOnly = mountEntry({ min: '2026-06-01' });
-    typeAndEnter(minOnly.input, '2026-05-31');
+    await typeAndEnter(minOnly.input, '2026-05-31');
     expect(minOnly.onChange).not.toHaveBeenCalled();
-    typeAndEnter(minOnly.el.querySelector<HTMLInputElement>('[data-dp-input]')!, '2030-01-01');
+    await typeAndEnter(
+      minOnly.el.querySelector<HTMLInputElement>('[data-dp-input]')!,
+      '2030-01-01'
+    );
     expect(minOnly.onChange).toHaveBeenCalledWith('2030-01-01');
 
     const maxOnly = mountEntry({ max: '2026-06-30' });
-    typeAndEnter(maxOnly.input, '2026-07-01');
+    await typeAndEnter(maxOnly.input, '2026-07-01');
     expect(maxOnly.onChange).not.toHaveBeenCalled();
   });
 
-  it('shows a caller-supplied out-of-range message when given', () => {
+  it('shows a caller-supplied out-of-range message when given', async () => {
     const { el, input } = mountEntry(bounds);
     el.messages = { outOfRange: () => 'Outside the review window.' };
-    typeAndEnter(input, '2026-07-01');
+    await typeAndEnter(input, '2026-07-01');
     expect(errorNode(el)?.textContent).toContain('Outside the review window.');
   });
 
-  it('marks out-of-bounds calendar days aria-disabled and refuses to commit them', () => {
+  it('marks out-of-bounds calendar days aria-disabled and refuses to commit them', async () => {
     const { el, trigger, onChange } = mountEntry({ ...bounds, value: '2026-06-15' });
     trigger.click();
+    await taskEnd();
 
     const outside = dayCellByDate(el, '2026-07-01');
     expect(outside).toHaveAttribute('aria-disabled', 'true');
     expect(outside).toHaveAttribute('data-disabled');
     outside.click();
+    await taskEnd();
     expect(onChange).not.toHaveBeenCalled();
     expect(dialog(el)).not.toBeNull();
 
@@ -381,24 +394,28 @@ describe('date-picker typed entry — min/max boundaries', () => {
     const inside = dayCellByDate(el, '2026-06-16');
     expect(inside).not.toHaveAttribute('aria-disabled', 'true');
     inside.click();
+    await taskEnd();
     expect(onChange).toHaveBeenCalledWith('2026-06-16');
   });
 
-  it('refuses an out-of-bounds day selected with the keyboard too', () => {
+  it('refuses an out-of-bounds day selected with the keyboard too', async () => {
     const { el, trigger, onChange } = mountEntry({ ...bounds, value: '2026-06-30' });
     trigger.click();
+    await taskEnd();
     const focused = el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
     focused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+    await taskEnd();
     const nowFocused = el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
     expect(nowFocused).toHaveAttribute('data-date', '2026-07-01');
     nowFocused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Enter' }));
+    await taskEnd();
     expect(onChange).not.toHaveBeenCalled();
   });
 });
 
 // ── AC5: keyboard movement between entry and calendar, predictable focus return ───────────────────
 describe('date-picker typed entry — keyboard traversal and focus return', () => {
-  it('opens the calendar from the entry field with Alt+ArrowDown', () => {
+  it('opens the calendar from the entry field with Alt+ArrowDown', async () => {
     const { el, input } = mountEntry({ value: '2026-06-20' });
     input.dispatchEvent(
       new KeyboardEvent('keydown', {
@@ -408,28 +425,34 @@ describe('date-picker typed entry — keyboard traversal and focus return', () =
         key: 'ArrowDown',
       })
     );
+    await taskEnd();
     expect(dialog(el)).not.toBeNull();
   });
 
-  it('leaves a plain ArrowDown alone so caret movement inside the field still works', () => {
+  it('leaves a plain ArrowDown alone so caret movement inside the field still works', async () => {
     const { el, input } = mountEntry();
     input.dispatchEvent(
       new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowDown' })
     );
+    await taskEnd();
     expect(dialog(el)).toBeNull();
   });
 
-  it('returns focus to the calendar trigger after Escape and after a day pick', () => {
+  it('returns focus to the calendar trigger after Escape and after a day pick', async () => {
     const escaped = mountEntry({ value: '2026-06-20' });
     escaped.trigger.click();
+    await taskEnd();
     escaped.el
       .querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+    await taskEnd();
     expect(document.activeElement).toBe(escaped.el.querySelector('[data-dp-trigger]'));
 
     const picked = mountEntry({ value: '2026-06-20' });
     picked.trigger.click();
+    await taskEnd();
     dayCellByDate(picked.el, '2026-06-25').click();
+    await taskEnd();
     expect(document.activeElement).toBe(picked.el.querySelector('[data-dp-trigger]'));
   });
 
@@ -464,9 +487,7 @@ describe('date-picker typed entry — keyboard traversal and focus return', () =
 // ── Without textEntry: the trigger-only shape ─────────────────────────────────────────────────────
 describe('date-picker without textEntry — the trigger-only shape', () => {
   it('renders no entry field, no hint, and keeps the value-bearing trigger', () => {
-    const el = document.createElement('sb-date-picker') as DatePickerElement;
-    document.body.append(el);
-    el.configuration = { label: 'Checkpoint date', locale: 'en-US', value: '2026-06-20' };
+    const el = mountPicker({ label: 'Checkpoint date', locale: 'en-US', value: '2026-06-20' });
 
     expect(el.querySelector('[data-dp-input]')).toBeNull();
     expect(el.querySelector('[data-dp-hint]')).toBeNull();
@@ -476,16 +497,17 @@ describe('date-picker without textEntry — the trigger-only shape', () => {
     expect(trigger).toHaveAttribute('aria-labelledby');
   });
 
-  it('range mode without textEntry renders no entry field', () => {
+  it('range mode without textEntry renders no entry field', async () => {
     const el = document.createElement('sb-date-picker') as DatePickerElement;
     document.body.append(el);
-    const config: RangeDatePickerConfiguration = {
+    const config: PickerOptions = {
       label: 'Reporting window',
       locale: 'en-US',
       mode: 'range',
-      value: { end: '2026-06-26', start: '2026-06-20' },
+      value: ['2026-06-20', '2026-06-26'],
     };
-    el.configuration = config;
+    Object.assign(el, config);
+    await taskEnd();
     expect(el.querySelector('[data-dp-input]')).toBeNull();
   });
 });
@@ -497,7 +519,10 @@ describe('date-picker typed entry: Enter during an IME composition', () => {
     // WebKit sends the confirming Enter after `compositionend`, marked only by the key code.
     ['keyCode 229', { keyCode: 229 }],
   ];
-  const enter = (input: HTMLInputElement, init: KeyboardEventInit = {}): KeyboardEvent => {
+  const enter = async (
+    input: HTMLInputElement,
+    init: KeyboardEventInit = {}
+  ): Promise<KeyboardEvent> => {
     const event = new KeyboardEvent('keydown', {
       bubbles: true,
       cancelable: true,
@@ -505,67 +530,73 @@ describe('date-picker typed entry: Enter during an IME composition', () => {
       ...init,
     });
     input.dispatchEvent(event);
+    await taskEnd();
     return event;
   };
-  const type = (input: HTMLInputElement, text: string): void => {
+  const type = async (input: HTMLInputElement, text: string): Promise<void> => {
     input.value = text;
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
   };
   /** Mounts the picker in a form and records its submits. */
-  function mountInForm(config: SingleDatePickerConfiguration | RangeDatePickerConfiguration) {
+  function mountInForm(config: PickerOptions) {
     const form = document.createElement('form');
     const onSubmit = vi.fn((event: Event) => event.preventDefault());
     form.addEventListener('submit', onSubmit);
-    const el = document.createElement('sb-date-picker') as DatePickerElement;
-    form.append(el);
     document.body.append(form);
-    el.configuration = config;
+    const el = mountPicker(config, form);
     return { el, onSubmit };
   }
 
-  it.each(composingEnters)('single mode ignores it (%s); a plain Enter commits', (_name, init) => {
-    const onChange = vi.fn();
-    const { el, onSubmit } = mountInForm({
-      label: 'Due',
-      locale: 'en-US',
-      onChange,
-      textEntry: true,
-    });
-    const input = el.querySelector<HTMLInputElement>('[data-dp-input]')!;
-    type(input, '２０２６-０６');
-    expect(enter(input, init).defaultPrevented).toBe(false);
-    expect(errorNode(el)).toBeNull();
-    type(input, '２０２６-０６-２０');
-    enter(input, init);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onSubmit).not.toHaveBeenCalled();
+  it.each(composingEnters)(
+    'single mode ignores it (%s); a plain Enter commits',
+    async (_name, init) => {
+      const onChange = vi.fn();
+      const { el, onSubmit } = mountInForm({
+        label: 'Due',
+        locale: 'en-US',
+        onChange,
+        textEntry: true,
+      });
+      const input = el.querySelector<HTMLInputElement>('[data-dp-input]')!;
+      await type(input, '２０２６-０６');
+      expect((await enter(input, init)).defaultPrevented).toBe(false);
+      expect(errorNode(el)).toBeNull();
+      await type(input, '２０２６-０６-２０');
+      await enter(input, init);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
 
-    enter(input);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-20');
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
+      await enter(input);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-20');
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    }
+  );
 
-  it.each(composingEnters)('range mode ignores it (%s); a plain Enter commits', (_name, init) => {
-    const onChange = vi.fn();
-    const { el, onSubmit } = mountInForm({
-      label: 'Window',
-      locale: 'en-US',
-      mode: 'range',
-      onChange,
-      textEntry: true,
-    });
-    const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]')!;
-    const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]')!;
-    type(start, '２０２６-０６-０１');
-    enter(start, init);
-    expect(errorNode(el)).toBeNull();
-    type(end, '２０２６-０６-２０');
-    enter(end, init);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onSubmit).not.toHaveBeenCalled();
+  it.each(composingEnters)(
+    'range mode ignores it (%s); a plain Enter commits',
+    async (_name, init) => {
+      const onChange = vi.fn();
+      const { el, onSubmit } = mountInForm({
+        label: 'Window',
+        locale: 'en-US',
+        mode: 'range',
+        onChange,
+        textEntry: true,
+      });
+      const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]')!;
+      const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]')!;
+      await type(start, '２０２６-０６-０１');
+      await enter(start, init);
+      expect(errorNode(el)).toBeNull();
+      await type(end, '２０２６-０６-２０');
+      await enter(end, init);
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
 
-    enter(end);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-06-20', start: '2026-06-01' });
-    expect(onSubmit).toHaveBeenCalledTimes(1);
-  });
+      await enter(end);
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-01', '2026-06-20']);
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+    }
+  );
 });

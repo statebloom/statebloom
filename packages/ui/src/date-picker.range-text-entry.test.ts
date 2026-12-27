@@ -13,17 +13,13 @@
 //      other would not prove the rule is deliberate.
 import './test-setup.js';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  DatePickerElement,
-  type DateRange,
-  type RangeDatePickerConfiguration,
-} from './date-picker.js';
+import { defineDatePicker, type DatePickerElement, type DateRange } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-range-text')) {
-    customElements.define('sb-date-picker-range-text', DatePickerElement);
-  }
+  defineDatePicker();
   // The month a freshly-opened, value-less picker displays is `todayCivil()`, so the calendar
   // assertions below would silently start addressing a different grid as the wall clock moves.
   // Only `Date` is faked — nothing here depends on timers, and faking those would stall lit.
@@ -47,19 +43,16 @@ interface Mounted {
   trigger: HTMLButtonElement;
 }
 
-function mountRange(overrides: Partial<RangeDatePickerConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-date-picker-range-text') as DatePickerElement;
-  document.body.append(el);
+function mountRange(overrides: PickerOptions = {}): Mounted {
   const onChange = vi.fn();
-  const config: RangeDatePickerConfiguration = {
+  const el = mountPicker({
     label: 'Reporting window',
     locale: 'en-US',
     mode: 'range',
     onChange,
     textEntry: true,
     ...overrides,
-  };
-  el.configuration = config;
+  });
   const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
   const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]');
   const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
@@ -80,28 +73,32 @@ const endField = (el: DatePickerElement): HTMLInputElement => {
   return node;
 };
 
-function type(input: HTMLInputElement, text: string): void {
+async function type(input: HTMLInputElement, text: string): Promise<void> {
   input.value = text;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  await taskEnd();
 }
 
 /** Commit the way a keyboard user does: Enter (an explicit commit). */
-function enter(input: HTMLInputElement): void {
+async function enter(input: HTMLInputElement): Promise<void> {
   input.dispatchEvent(
     new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
   );
+  await taskEnd();
 }
 
 /** Commit the way leaving a field does: the native `change` (an implicit commit). */
-function blur(input: HTMLInputElement): void {
+async function blur(input: HTMLInputElement): Promise<void> {
   input.dispatchEvent(new Event('change', { bubbles: true }));
+  await taskEnd();
 }
 
 /** Type into both fields and commit explicitly, the common whole-range case. */
-function typeRange(m: Mounted, start: string, end: string): void {
-  type(startField(m.el), start);
-  type(endField(m.el), end);
-  enter(endField(m.el));
+async function typeRange(m: Mounted, start: string, end: string): Promise<void> {
+  await type(startField(m.el), start);
+  await type(endField(m.el), end);
+  await enter(endField(m.el));
+  await taskEnd();
 }
 
 const errorFor = (el: DatePickerElement, field: string): HTMLElement | null =>
@@ -117,7 +114,7 @@ const dayCellByDate = (el: DatePickerElement, date: string): HTMLElement => {
 
 // ── AC2: typed range entry under the one-canonical-format rule ────────────────────────────────────
 describe('date-picker range typed entry — two fields, one canonical format', () => {
-  it('renders exactly two entry fields inside a labelled group, and no separator field', () => {
+  it('renders exactly two entry fields inside a labelled group, and no separator field', async () => {
     const { el, end, start } = mountRange();
     expect(el.querySelectorAll('[data-dp-input]')).toHaveLength(2);
     const group = el.querySelector('[data-dp-group]');
@@ -129,39 +126,39 @@ describe('date-picker range typed entry — two fields, one canonical format', (
     expect(el.querySelector(`label[for="${end.id}"]`)?.textContent).toContain('End');
   });
 
-  it('commits a complete typed range on Enter without ever opening the calendar', () => {
+  it('commits a complete typed range on Enter without ever opening the calendar', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-20', '2026-06-26');
+    await typeRange(m, '2026-06-20', '2026-06-26');
 
     expect(m.onChange).toHaveBeenCalledTimes(1);
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-26', start: '2026-06-20' });
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
     expect(dialog(m.el)).toBeNull();
     expect(m.trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('commits a complete typed range when the second field is left (native change)', () => {
+  it('commits a complete typed range when the second field is left (native change)', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-01-02');
-    type(endField(m.el), '2026-01-03');
-    blur(endField(m.el));
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-01-03', start: '2026-01-02' });
+    await type(startField(m.el), '2026-01-02');
+    await type(endField(m.el), '2026-01-03');
+    await blur(endField(m.el));
+    expect(m.onChange).toHaveBeenCalledWith(['2026-01-02', '2026-01-03']);
   });
 
-  it('does not re-fire onChange when a field is left again with nothing retyped', () => {
+  it('does not re-fire onChange when a field is left again with nothing retyped', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-20', '2026-06-26');
+    await typeRange(m, '2026-06-20', '2026-06-26');
     expect(m.onChange).toHaveBeenCalledTimes(1);
-    blur(endField(m.el));
+    await blur(endField(m.el));
     expect(m.onChange).toHaveBeenCalledTimes(1);
   });
 
-  it('seeds both fields from the controlled value', () => {
-    const m = mountRange({ value: { end: '2026-06-26', start: '2026-06-20' } });
+  it('seeds both fields from the controlled value', async () => {
+    const m = mountRange({ value: ['2026-06-20', '2026-06-26'] });
     expect(m.start.value).toBe('2026-06-20');
     expect(m.end.value).toBe('2026-06-26');
   });
 
-  it('rejects a one-field range string outright — there is no separator convention to parse', () => {
+  it('rejects a one-field range string outright — there is no separator convention to parse', async () => {
     // Decision 2, asserted negatively: every candidate separator a one-field design would have had
     // to adopt is simply invalid input here, and none of them is silently split.
     for (const raw of [
@@ -171,8 +168,8 @@ describe('date-picker range typed entry — two fields, one canonical format', (
       '2026-06-20 to 2026-06-26',
     ]) {
       const m = mountRange();
-      type(startField(m.el), raw);
-      enter(startField(m.el));
+      await type(startField(m.el), raw);
+      await enter(startField(m.el));
       expect(m.onChange).not.toHaveBeenCalled();
       expect(errorFor(m.el, 'start')).not.toBeNull();
       expect(startField(m.el).value).toBe(raw);
@@ -182,13 +179,13 @@ describe('date-picker range typed entry — two fields, one canonical format', (
     }
   });
 
-  it('rejects the same unreadable and impossible values single typed entry rejects, per endpoint', () => {
+  it('rejects the same unreadable and impossible values single typed entry rejects, per endpoint', async () => {
     const rejected = ['not a date', '2026-06', '13/01/2026', 'June 20, 2026', '2026-02-30'];
     for (const raw of rejected) {
       const m = mountRange();
-      type(startField(m.el), raw);
-      type(endField(m.el), '2026-12-31');
-      enter(endField(m.el));
+      await type(startField(m.el), raw);
+      await type(endField(m.el), '2026-12-31');
+      await enter(endField(m.el));
       expect(m.onChange).not.toHaveBeenCalled();
       const error = errorFor(m.el, 'start');
       expect(error).not.toBeNull();
@@ -200,11 +197,11 @@ describe('date-picker range typed entry — two fields, one canonical format', (
     }
   });
 
-  it('flags the end field (not the start) when only the end is unparseable', () => {
+  it('flags the end field (not the start) when only the end is unparseable', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    type(endField(m.el), 'nonsense');
-    enter(endField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await type(endField(m.el), 'nonsense');
+    await enter(endField(m.el));
     expect(m.onChange).not.toHaveBeenCalled();
     expect(errorFor(m.el, 'end')).not.toBeNull();
     expect(errorFor(m.el, 'start')).toBeNull();
@@ -216,25 +213,25 @@ describe('date-picker range typed entry — two fields, one canonical format', (
   // (asserted immediately above); `data-invalid` is the bare-presence styling seam the field's
   // Tailwind utilities key off, so the invalid affordance survives `internals.ariaInvalid`
   // reflection (which writes no DOM attribute).
-  it('mirrors per-endpoint validity onto data-invalid, and onto the host when either endpoint is invalid', () => {
+  it('mirrors per-endpoint validity onto data-invalid, and onto the host when either endpoint is invalid', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    type(endField(m.el), 'nonsense');
-    enter(endField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await type(endField(m.el), 'nonsense');
+    await enter(endField(m.el));
     expect(endField(m.el).hasAttribute('data-invalid')).toBe(true);
     expect(endField(m.el).getAttribute('data-invalid')).toBe(''); // bare presence, never ="true"
     expect(startField(m.el).hasAttribute('data-invalid')).toBe(false);
     expect(m.el.hasAttribute('data-invalid')).toBe(true);
   });
 
-  it('drops data-invalid from both endpoints and the host while the range is valid', () => {
+  it('drops data-invalid from both endpoints and the host while the range is valid', async () => {
     const m = mountRange();
     expect(startField(m.el).hasAttribute('data-invalid')).toBe(false);
     expect(endField(m.el).hasAttribute('data-invalid')).toBe(false);
     expect(m.el.hasAttribute('data-invalid')).toBe(false);
   });
 
-  it('styles endpoints off data-invalid, never aria-invalid, keeping the forced-colors affordance', () => {
+  it('styles endpoints off data-invalid, never aria-invalid, keeping the forced-colors affordance', async () => {
     const m = mountRange();
     for (const cls of [startField(m.el).className, endField(m.el).className]) {
       expect(cls).toContain('data-[invalid]:border-2');
@@ -244,28 +241,28 @@ describe('date-picker range typed entry — two fields, one canonical format', (
     }
   });
 
-  it('recovers: a corrected endpoint commits normally after a rejected one', () => {
+  it('recovers: a corrected endpoint commits normally after a rejected one', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-02-30');
-    type(endField(m.el), '2026-03-05');
-    enter(endField(m.el));
+    await type(startField(m.el), '2026-02-30');
+    await type(endField(m.el), '2026-03-05');
+    await enter(endField(m.el));
     expect(m.onChange).not.toHaveBeenCalled();
 
-    type(startField(m.el), '2026-02-28');
-    enter(startField(m.el));
+    await type(startField(m.el), '2026-02-28');
+    await enter(startField(m.el));
     expect(m.onChange).toHaveBeenCalledTimes(1);
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-03-05', start: '2026-02-28' });
+    expect(m.onChange).toHaveBeenCalledWith(['2026-02-28', '2026-03-05']);
     expect(errorFor(m.el, 'start')).toBeNull();
   });
 
-  it('clears the inline error as soon as the user resumes typing (calm, not sticky)', () => {
+  it('clears the inline error as soon as the user resumes typing (calm, not sticky)', async () => {
     const m = mountRange();
-    type(startField(m.el), 'nope');
-    type(endField(m.el), '2026-06-26');
-    enter(endField(m.el));
+    await type(startField(m.el), 'nope');
+    await type(endField(m.el), '2026-06-26');
+    await enter(endField(m.el));
     expect(errorFor(m.el, 'start')).not.toBeNull();
 
-    type(startField(m.el), 'nope2');
+    await type(startField(m.el), 'nope2');
     expect(errorFor(m.el, 'start')).toBeNull();
     expect(startField(m.el)).toHaveAttribute('aria-invalid', 'false');
   });
@@ -273,16 +270,19 @@ describe('date-picker range typed entry — two fields, one canonical format', (
 
 // ── AC3: typed and calendar-selected ranges share one commit path ─────────────────────────────────
 describe('date-picker range typed entry — one canonical commit path', () => {
-  it('typed and calendar-picked ranges produce byte-identical onChange arguments and state', () => {
+  it('typed and calendar-picked ranges produce byte-identical onChange arguments and state', async () => {
     const typed = mountRange();
-    typeRange(typed, '2026-06-20', '2026-06-26');
+    await typeRange(typed, '2026-06-20', '2026-06-26');
 
     const picked = mountRange();
     picked.trigger.click();
+    await taskEnd();
     dayCellByDate(picked.el, '2026-06-20').click();
+    await taskEnd();
     dayCellByDate(picked.el, '2026-06-26').click();
+    await taskEnd();
 
-    const expected: DateRange = { end: '2026-06-26', start: '2026-06-20' };
+    const expected: DateRange = ['2026-06-20', '2026-06-26'];
     expect(typed.onChange.mock.calls).toEqual([[expected]]);
     expect(picked.onChange.mock.calls).toEqual([[expected]]);
     // Identical observable post-commit state: both fields mirror the committed range, no errors.
@@ -297,57 +297,63 @@ describe('date-picker range typed entry — one canonical commit path', () => {
     // that committed on its own (setting `#rangeValue` + calling `onChange` directly) would leave
     // the drafts standing and re-fire here; this check is what makes the shared path load-bearing.
     for (const m of [typed, picked]) {
-      blur(startField(m.el));
-      blur(endField(m.el));
+      await blur(startField(m.el));
+      await blur(endField(m.el));
       expect(m.onChange).toHaveBeenCalledTimes(1);
     }
   });
 
-  it('a preset commits through the same path and mirrors into both fields', () => {
+  it('a preset commits through the same path and mirrors into both fields', async () => {
     const m = mountRange({
-      presets: [{ label: 'Fixed window', range: { end: '2026-06-26', start: '2026-06-20' } }],
+      presets: [{ label: 'Fixed window', range: ['2026-06-20', '2026-06-26'] }],
     });
     m.trigger.click();
+    await taskEnd();
     m.el.querySelector<HTMLButtonElement>('[data-dp-preset]')?.click();
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-26', start: '2026-06-20' });
+    await taskEnd();
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
     expect(startField(m.el).value).toBe('2026-06-20');
     expect(endField(m.el).value).toBe('2026-06-26');
   });
 
-  it('clearing via emptied fields and via the Clear control both commit null', () => {
-    const seeded: DateRange = { end: '2026-06-26', start: '2026-06-20' };
+  it('clearing via emptied fields and via the Clear control both commit null', async () => {
+    const seeded: DateRange = ['2026-06-20', '2026-06-26'];
     const typed = mountRange({ value: seeded });
-    type(startField(typed.el), '');
-    type(endField(typed.el), '');
-    enter(endField(typed.el));
+    await type(startField(typed.el), '');
+    await type(endField(typed.el), '');
+    await enter(endField(typed.el));
 
     const cleared = mountRange({ value: seeded });
     cleared.trigger.click();
+    await taskEnd();
     cleared.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    await taskEnd();
 
-    expect(typed.onChange.mock.calls).toEqual([[null]]);
-    expect(cleared.onChange.mock.calls).toEqual([[null]]);
+    expect(typed.onChange.mock.calls).toEqual([[['', '']]]);
+    expect(cleared.onChange.mock.calls).toEqual([[['', '']]]);
     expect(startField(typed.el).value).toBe('');
     expect(endField(typed.el).value).toBe('');
     expect(startField(cleared.el).value).toBe('');
     expect(endField(cleared.el).value).toBe('');
   });
 
-  it('the Clear control also drops an in-flight typed draft', () => {
-    const m = mountRange({ value: { end: '2026-06-26', start: '2026-06-20' } });
-    type(startField(m.el), '2026-01-01');
+  it('the Clear control also drops an in-flight typed draft', async () => {
+    const m = mountRange({ value: ['2026-06-20', '2026-06-26'] });
+    await type(startField(m.el), '2026-01-01');
     m.trigger.click();
+    await taskEnd();
     m.el.querySelector<HTMLButtonElement>('[data-dp-clear]')?.click();
+    await taskEnd();
     expect(startField(m.el).value).toBe('');
   });
 });
 
 // ── Decision 3: partial-range commit semantics ────────────────────────────────────────────────────
 describe('date-picker range typed entry — partial ranges never commit', () => {
-  it('a valid start with an empty end commits nothing and stays silent on field-exit', () => {
+  it('a valid start with an empty end commits nothing and stays silent on field-exit', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    blur(startField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await blur(startField(m.el));
     expect(m.onChange).not.toHaveBeenCalled();
     // Calm: moving between the two fields of a half-entered range is not an error state.
     expect(m.el.querySelector('[data-dp-error]')).toBeNull();
@@ -356,10 +362,10 @@ describe('date-picker range typed entry — partial ranges never commit', () => 
     expect(startField(m.el).value).toBe('2026-06-20');
   });
 
-  it('the same half-entered range names the missing endpoint on an EXPLICIT commit', () => {
+  it('the same half-entered range names the missing endpoint on an EXPLICIT commit', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    enter(startField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await enter(startField(m.el));
     expect(m.onChange).not.toHaveBeenCalled();
     const error = errorFor(m.el, 'end');
     expect(error).not.toBeNull();
@@ -369,41 +375,41 @@ describe('date-picker range typed entry — partial ranges never commit', () => 
     expect(errorFor(m.el, 'start')).toBeNull();
   });
 
-  it('never emits an open-ended range: onChange only ever sees two dates or null', () => {
+  it('never emits an open-ended range: a listener only ever sees two dates or none', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    enter(startField(m.el));
-    type(endField(m.el), '2026-06-26');
-    enter(endField(m.el));
-    for (const [value] of m.onChange.mock.calls) {
-      expect(value === null || (typeof value.start === 'string' && typeof value.end === 'string')) //
-        .toBe(true);
-    }
-    expect(m.onChange.mock.calls).toEqual([[{ end: '2026-06-26', start: '2026-06-20' }]]);
+    await type(startField(m.el), '2026-06-20');
+    await enter(startField(m.el));
+    await type(endField(m.el), '2026-06-26');
+    await enter(endField(m.el));
+    expect(m.onChange.mock.calls).toEqual([[['2026-06-20', '2026-06-26']]]);
   });
 
-  it('an unparseable endpoint is still flagged on field-exit — only MISSING is held silent', () => {
+  it('an unparseable endpoint is still flagged on field-exit — only MISSING is held silent', async () => {
     const m = mountRange();
-    type(startField(m.el), 'nonsense');
-    blur(startField(m.el));
+    await type(startField(m.el), 'nonsense');
+    await blur(startField(m.el));
     expect(errorFor(m.el, 'start')).not.toBeNull();
   });
 
-  it('a typed start seeds the calendar anchor, so one click completes the range', () => {
+  it('a typed start seeds the calendar anchor, so one click completes the range', async () => {
     const m = mountRange();
-    type(startField(m.el), '2026-06-20');
-    blur(startField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await blur(startField(m.el));
     m.trigger.click();
+    await taskEnd();
     // The typed start shows as the in-progress endpoint, exactly like a first calendar click.
     expect(dayCellByDate(m.el, '2026-06-20')).toHaveAttribute('data-selected');
     dayCellByDate(m.el, '2026-06-26').click();
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-26', start: '2026-06-20' });
+    await taskEnd();
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
   });
 
-  it('a first calendar click fills the start field before the range is complete', () => {
+  it('a first calendar click fills the start field before the range is complete', async () => {
     const m = mountRange();
     m.trigger.click();
+    await taskEnd();
     dayCellByDate(m.el, '2026-06-20').click();
+    await taskEnd();
     expect(m.onChange).not.toHaveBeenCalled();
     expect(startField(m.el).value).toBe('2026-06-20');
     expect(endField(m.el).value).toBe('');
@@ -414,9 +420,9 @@ describe('date-picker range typed entry — partial ranges never commit', () => 
 
 // ── Decision 4: reversed order ────────────────────────────────────────────────────────────────────
 describe('date-picker range typed entry — reversed order is rejected, not swapped', () => {
-  it('rejects a typed start after a typed end, committing nothing and rewriting nothing', () => {
+  it('rejects a typed start after a typed end, committing nothing and rewriting nothing', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-26', '2026-06-20');
+    await typeRange(m, '2026-06-26', '2026-06-20');
     expect(m.onChange).not.toHaveBeenCalled();
     const error = errorFor(m.el, 'range');
     expect(error).not.toBeNull();
@@ -430,27 +436,30 @@ describe('date-picker range typed entry — reversed order is rejected, not swap
     expect(endField(m.el)).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('the CALENDAR silently swaps a reversed pick', () => {
+  it('the CALENDAR silently swaps a reversed pick', async () => {
     // The other half of decision 4: the asymmetry is deliberate, so both halves are asserted here.
     // A click supplies its endpoint with the resulting range shaded in front of the user; typed
     // text asserts an ordering in two labelled boxes.
     const m = mountRange();
     m.trigger.click();
+    await taskEnd();
     dayCellByDate(m.el, '2026-06-26').click();
+    await taskEnd();
     dayCellByDate(m.el, '2026-06-20').click();
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-26', start: '2026-06-20' });
+    await taskEnd();
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-26']);
   });
 
-  it('accepts an equal start and end (a single-day range is not reversed)', () => {
+  it('accepts an equal start and end (a single-day range is not reversed)', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-20', '2026-06-20');
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-20', start: '2026-06-20' });
+    await typeRange(m, '2026-06-20', '2026-06-20');
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-20', '2026-06-20']);
   });
 
-  it('honours a caller-supplied reversed-range message', () => {
+  it('honours a caller-supplied reversed-range message', async () => {
     const m = mountRange();
     m.el.messages = { reversedRange: 'The window runs forwards.' };
-    typeRange(m, '2026-06-26', '2026-06-20');
+    await typeRange(m, '2026-06-26', '2026-06-20');
     expect(errorFor(m.el, 'range')?.textContent).toContain('The window runs forwards.');
   });
 });
@@ -459,50 +468,55 @@ describe('date-picker range typed entry — reversed order is rejected, not swap
 describe('date-picker range typed entry — min/max apply to both endpoints', () => {
   const bounds = { max: '2026-06-30', min: '2026-06-01' } as const;
 
-  it('accepts a range sitting exactly on both inclusive boundaries', () => {
+  it('accepts a range sitting exactly on both inclusive boundaries', async () => {
     const m = mountRange(bounds);
-    typeRange(m, '2026-06-01', '2026-06-30');
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-30', start: '2026-06-01' });
+    await typeRange(m, '2026-06-01', '2026-06-30');
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-01', '2026-06-30']);
   });
 
-  it('rejects a start before min and an end after max, naming the offending endpoint', () => {
+  it('rejects a start before min and an end after max, naming the offending endpoint', async () => {
     const low = mountRange(bounds);
-    typeRange(low, '2026-05-31', '2026-06-10');
+    await typeRange(low, '2026-05-31', '2026-06-10');
     expect(low.onChange).not.toHaveBeenCalled();
     expect(errorFor(low.el, 'start')?.textContent ?? '').toContain('Jun 1, 2026');
     expect(errorFor(low.el, 'end')).toBeNull();
 
     const high = mountRange(bounds);
-    typeRange(high, '2026-06-10', '2026-07-01');
+    await typeRange(high, '2026-06-10', '2026-07-01');
     expect(high.onChange).not.toHaveBeenCalled();
     expect(errorFor(high.el, 'end')?.textContent ?? '').toContain('Jun 30, 2026');
     expect(errorFor(high.el, 'start')).toBeNull();
   });
 
-  it('marks out-of-bounds calendar days aria-disabled and refuses to commit them in range mode', () => {
+  it('marks out-of-bounds calendar days aria-disabled and refuses to commit them in range mode', async () => {
     const m = mountRange(bounds);
     m.trigger.click();
+    await taskEnd();
     const outside = dayCellByDate(m.el, '2026-07-01');
     expect(outside).toHaveAttribute('aria-disabled', 'true');
     outside.click();
+    await taskEnd();
     expect(startField(m.el).value).toBe('');
 
     // Negative control: an in-bounds sibling in the same open grid still anchors and commits.
     dayCellByDate(m.el, '2026-06-10').click();
+    await taskEnd();
     dayCellByDate(m.el, '2026-06-20').click();
-    expect(m.onChange).toHaveBeenCalledWith({ end: '2026-06-20', start: '2026-06-10' });
+    await taskEnd();
+    expect(m.onChange).toHaveBeenCalledWith(['2026-06-10', '2026-06-20']);
   });
 
-  it('leaves every day enabled when no bounds are configured (negative control)', () => {
+  it('leaves every day enabled when no bounds are configured (negative control)', async () => {
     const m = mountRange();
     m.trigger.click();
+    await taskEnd();
     expect(m.el.querySelectorAll('[data-dp-day][aria-disabled="true"]')).toHaveLength(0);
   });
 });
 
 // ── AC6: accessible hint / error relationships ────────────────────────────────────────────────────
 describe('date-picker range typed entry — hint and error associations', () => {
-  it('renders one shared visible format hint and points BOTH fields at it', () => {
+  it('renders one shared visible format hint and points BOTH fields at it', async () => {
     const m = mountRange();
     const hint = m.el.querySelector<HTMLElement>('[data-dp-hint]');
     expect(hint).not.toBeNull();
@@ -512,11 +526,11 @@ describe('date-picker range typed entry — hint and error associations', () => 
     expect((m.end.getAttribute('aria-describedby') ?? '').split(' ')).toContain(hint?.id);
   });
 
-  it('associates a per-endpoint error with only that endpoint, hint first, keeping describedBy', () => {
-    const m = mountRange({ describedBy: 'outer-help' });
-    type(startField(m.el), 'nonsense');
-    type(endField(m.el), '2026-06-26');
-    enter(endField(m.el));
+  it('associates a per-endpoint error with only that endpoint, hint first, keeping describedBy', async () => {
+    const m = mountRange({ describedby: 'outer-help' });
+    await type(startField(m.el), 'nonsense');
+    await type(endField(m.el), '2026-06-26');
+    await enter(endField(m.el));
 
     const hintId = m.el.querySelector('[data-dp-hint]')?.id ?? '';
     const startErrorId = descriptionIdOf(errorFor(m.el, 'start'));
@@ -532,9 +546,9 @@ describe('date-picker range typed entry — hint and error associations', () => 
     );
   });
 
-  it('associates the pair-level reversed-order error with BOTH fields', () => {
+  it('associates the pair-level reversed-order error with BOTH fields', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-26', '2026-06-20');
+    await typeRange(m, '2026-06-26', '2026-06-20');
     const pairErrorId = descriptionIdOf(errorFor(m.el, 'range'));
     expect(pairErrorId).not.toBe('');
     expect((startField(m.el).getAttribute('aria-describedby') ?? '').split(' ')).toContain(
@@ -545,28 +559,29 @@ describe('date-picker range typed entry — hint and error associations', () => 
     );
   });
 
-  it('renders a static caller-supplied errorMessage while invalid, without any typing', () => {
+  it('renders a static caller-supplied errorMessage while invalid, without any typing', async () => {
     const m = mountRange({ errorMessage: 'Outside the reporting period.', invalid: true });
     expect(errorFor(m.el, 'range')?.textContent).toContain('Outside the reporting period.');
     expect(m.start).toHaveAttribute('aria-invalid', 'true');
     expect(m.end).toHaveAttribute('aria-invalid', 'true');
   });
 
-  it('accepts caller-supplied endpoint labels, hint and incomplete-range copy', () => {
+  it('accepts caller-supplied endpoint labels, hint and incomplete-range copy', async () => {
     const m = mountRange({ endLabel: 'Hasta', startLabel: 'Desde' });
     m.el.messages = {
       formatHint: 'Año-Mes-Día (YYYY-MM-DD)',
       incompleteRange: 'Ambas fechas, por favor.',
     };
+    await m.el.updateComplete;
     expect(m.el.querySelector(`label[for="${m.start.id}"]`)?.textContent).toContain('Desde');
     expect(m.el.querySelector(`label[for="${m.end.id}"]`)?.textContent).toContain('Hasta');
     expect(m.el.querySelector('[data-dp-hint]')?.textContent).toContain('Año-Mes-Día');
-    type(startField(m.el), '2026-06-20');
-    enter(startField(m.el));
+    await type(startField(m.el), '2026-06-20');
+    await enter(startField(m.el));
     expect(errorFor(m.el, 'end')?.textContent).toContain('Ambas fechas, por favor.');
   });
 
-  it('keeps the group label in the accessibility tree while visually hiding it under hideLabel', () => {
+  it('keeps the group label in the accessibility tree while visually hiding it under hideLabel', async () => {
     const m = mountRange({ hideLabel: true });
     const group = m.el.querySelector('[data-dp-group]');
     const labelId = group?.getAttribute('aria-labelledby') ?? '';
@@ -575,7 +590,7 @@ describe('date-picker range typed entry — hint and error associations', () => 
     expect(label?.className ?? '').toContain('sr-only');
   });
 
-  it('disables both fields and the trigger when disabled', () => {
+  it('disables both fields and the trigger when disabled', async () => {
     const m = mountRange({ disabled: true });
     expect(m.start.disabled).toBe(true);
     expect(m.end.disabled).toBe(true);
@@ -585,23 +600,25 @@ describe('date-picker range typed entry — hint and error associations', () => 
 
 // ── AC5: the two-click flow and the live region still hold ────────────────────────────────────────
 describe('date-picker range typed entry — two-click flow and live region', () => {
-  it('keeps the aria-live range announcement after a TYPED commit', () => {
+  it('keeps the aria-live range announcement after a TYPED commit', async () => {
     const m = mountRange();
-    typeRange(m, '2026-06-20', '2026-06-26');
+    await typeRange(m, '2026-06-20', '2026-06-26');
     m.trigger.click();
+    await taskEnd();
     const announcement = m.el.querySelector<HTMLElement>('[data-dp-range-announcement]');
     expect(announcement).not.toBeNull();
     expect(announcement).toHaveAttribute('aria-live', 'polite');
     expect(announcement?.textContent).toContain('Selected range');
   });
 
-  it('Alt+ArrowDown opens the calendar from either field; plain ArrowDown does not', () => {
+  it('Alt+ArrowDown opens the calendar from either field; plain ArrowDown does not', async () => {
     for (const which of ['start', 'end'] as const) {
       const m = mountRange();
       const field = which === 'start' ? startField(m.el) : endField(m.el);
       field.dispatchEvent(
         new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'ArrowDown' })
       );
+      await taskEnd();
       expect(dialog(m.el)).toBeNull();
       field.dispatchEvent(
         new KeyboardEvent('keydown', {
@@ -611,27 +628,33 @@ describe('date-picker range typed entry — two-click flow and live region', () 
           key: 'ArrowDown',
         })
       );
+      await taskEnd();
       expect(dialog(m.el)).not.toBeNull();
       document.body.replaceChildren();
     }
   });
 
-  it('the two-click flow commits and closes, returning focus to the trigger', () => {
+  it('the two-click flow commits and closes, returning focus to the trigger', async () => {
     const m = mountRange();
     m.trigger.click();
+    await taskEnd();
     dayCellByDate(m.el, '2026-06-20').click();
+    await taskEnd();
     expect(dialog(m.el)).not.toBeNull();
     dayCellByDate(m.el, '2026-06-26').click();
+    await taskEnd();
     expect(dialog(m.el)).toBeNull();
     expect(document.activeElement).toBe(m.el.querySelector('[data-dp-trigger]'));
   });
 
-  it('inverts the grid arrows under dir=rtl in range typed-entry mode too', () => {
+  it('inverts the grid arrows under dir=rtl in range typed-entry mode too', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const m = mountRange({ value: { end: '2026-06-26', start: '2026-06-17' } });
+    const m = mountRange({ value: ['2026-06-17', '2026-06-26'] });
     m.trigger.click();
+    await taskEnd();
     const focused = m.el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]');
     focused?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowLeft' }));
+    await taskEnd();
     expect(m.el.querySelector('[data-dp-day][tabindex="0"]')).toHaveAttribute(
       'data-date',
       '2026-06-18'
@@ -640,6 +663,7 @@ describe('date-picker range typed entry — two-click flow and live region', () 
     m.el
       .querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')
       ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowDown' }));
+    await taskEnd();
     expect(m.el.querySelector('[data-dp-day][tabindex="0"]')).toHaveAttribute(
       'data-date',
       '2026-06-25'
@@ -650,14 +674,12 @@ describe('date-picker range typed entry — two-click flow and live region', () 
 // ── Range without textEntry, and single-mode entry ────────────────────────────────────────────────
 describe('date-picker range without textEntry, and single-mode entry', () => {
   it('renders no entry fields, no hint, and keeps the value-bearing trigger', () => {
-    const el = document.createElement('sb-date-picker-range-text') as DatePickerElement;
-    document.body.append(el);
-    el.configuration = {
+    const el = mountPicker({
       label: 'Reporting window',
       locale: 'en-US',
       mode: 'range',
-      value: { end: '2026-06-26', start: '2026-06-20' },
-    };
+      value: ['2026-06-20', '2026-06-26'],
+    });
     expect(el.querySelector('[data-dp-input]')).toBeNull();
     expect(el.querySelector('[data-dp-group]')).toBeNull();
     expect(el.querySelector('[data-dp-hint]')).toBeNull();
@@ -668,14 +690,12 @@ describe('date-picker range without textEntry, and single-mode entry', () => {
   });
 
   it('single mode renders one input, no start/end split', () => {
-    const el = document.createElement('sb-date-picker-range-text') as DatePickerElement;
-    document.body.append(el);
-    el.configuration = {
+    const el = mountPicker({
       label: 'Checkpoint date',
       locale: 'en-US',
       textEntry: true,
       value: '2026-06-20',
-    };
+    });
     expect(el.querySelectorAll('[data-dp-input]')).toHaveLength(1);
     expect(el.querySelector('[data-dp-input-start]')).toBeNull();
     expect(el.querySelector('[data-dp-group]')).toBeNull();

@@ -21,6 +21,12 @@
         "class": "border-accent",
         "reason": "Named as a class that compiles to nothing, because there is no plain accent token."
       }
+    ],
+    "packages/ui/README.md": [
+      {
+        "class": "text-entry",
+        "reason": "An attribute of sb-date-picker, which only looks like a text-* utility."
+      }
     ]
   }
 }

@@ -1249,6 +1249,9 @@
   .caret-transparent {
     caret-color: transparent;
   }
+  .accent-\[var\(--accent-strong\)\] {
+    accent-color: var(--accent-strong);
+  }
   .opacity-0 {
     opacity: 0%;
   }

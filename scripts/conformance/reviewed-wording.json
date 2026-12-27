@@ -105,11 +105,6 @@
     "reason": "Says what a skeleton is not for."
   },
   {
-    "file": "packages/ui/src/slider.ts",
-    "text": "Screen readers announce it after the slider's own name ( , or ), so \"Price\" and \"Minimum\" read as \"Price Minimum\".",
-    "reason": "Says in which order the two parts of the accessible name come, so that the caller can word them."
-  },
-  {
     "file": "packages/view/README.md",
     "text": "- **Accessible pending/error states**, demonstrated in : a `role= \"status\" aria-live=\"polite\" role=\"alert\"` error announcement with a retry action, and focus moved to the newly-loaded region once it is available.",
     "reason": "Names a pattern an example demonstrates."

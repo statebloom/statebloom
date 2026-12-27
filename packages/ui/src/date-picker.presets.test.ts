@@ -2,23 +2,22 @@
 // ARIA-disabled and commits nothing, and an in-bounds preset commits and closes the dialog.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DatePickerElement, type RangeDatePickerConfiguration } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-presets')) {
-    customElements.define('sb-date-picker-presets', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mountRange(overrides: Partial<RangeDatePickerConfiguration>): DatePickerElement {
-  const el = document.createElement('sb-date-picker-presets') as DatePickerElement;
-  document.body.append(el);
-  el.configuration = { label: 'Window', locale: 'en-US', mode: 'range', ...overrides };
+async function mountRange(overrides: PickerOptions): Promise<DatePickerElement> {
+  const el = mountPicker({ label: 'Window', locale: 'en-US', mode: 'range', ...overrides });
   el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  await taskEnd();
   return el;
 }
 
@@ -32,35 +31,38 @@ function preset(el: DatePickerElement, label: string): HTMLButtonElement {
 
 describe('range presets respect min/max', () => {
   const presets = [
-    { label: 'June', range: { end: '2026-06-30', start: '2026-06-01' } },
-    { label: 'Mid June', range: { end: '2026-06-18', start: '2026-06-12' } },
-  ];
+    { label: 'June', range: ['2026-06-01', '2026-06-30'] },
+    { label: 'Mid June', range: ['2026-06-12', '2026-06-18'] },
+  ] as const;
 
-  it('an out-of-bounds preset is ARIA-disabled and does not commit', () => {
+  it('an out-of-bounds preset is ARIA-disabled and does not commit', async () => {
     const onChange = vi.fn();
-    const el = mountRange({ max: '2026-06-20', min: '2026-06-10', onChange, presets });
+    const el = await mountRange({ max: '2026-06-20', min: '2026-06-10', onChange, presets });
     const june = preset(el, 'June');
     expect(june.getAttribute('aria-disabled')).toBe('true');
     june.click();
+    await taskEnd();
     expect(onChange).not.toHaveBeenCalled();
     expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
   });
 
-  it('an in-bounds preset still commits and closes the dialog', () => {
+  it('an in-bounds preset still commits and closes the dialog', async () => {
     const onChange = vi.fn();
-    const el = mountRange({ max: '2026-06-20', min: '2026-06-10', onChange, presets });
+    const el = await mountRange({ max: '2026-06-20', min: '2026-06-10', onChange, presets });
     const mid = preset(el, 'Mid June');
     expect(mid.hasAttribute('aria-disabled')).toBe(false);
     mid.click();
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-06-18', start: '2026-06-12' });
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-12', '2026-06-18']);
     expect(el.querySelector('[data-dp-dialog]')).toBeNull();
   });
 
-  it('without min/max every preset commits', () => {
+  it('without min/max every preset commits', async () => {
     const onChange = vi.fn();
-    const el = mountRange({ onChange, presets });
+    const el = await mountRange({ onChange, presets });
     expect(preset(el, 'June').hasAttribute('aria-disabled')).toBe(false);
     preset(el, 'June').click();
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-06-30', start: '2026-06-01' });
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-01', '2026-06-30']);
   });
 });

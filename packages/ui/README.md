@@ -74,10 +74,10 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | `avatar`            | element           | `defineAvatar`                                                                                                                                                    | `sb-avatar`         |
 | `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
-| `date-picker`       | element           | `defineDatePicker`                                                                                                                                                | `sb-date-picker`    |
+| `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
-| `slider`            | element           | `defineSlider`                                                                                                                                                    | `sb-slider`         |
+| `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
 | `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
@@ -194,7 +194,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-date-picker`      | none                                                 | `data-dp-dialog` `data-dp-trigger` `data-dp-input` `data-invalid` `data-dp-day` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--accent-strong` `--accent-contrast`                                                                                          | none           |
+| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-invalid` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--accent-strong` `--accent-contrast`                                                                                          | `sm` `md` `lg` |
 | `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--border` `--surface-muted`                                                                                                   | none           |
 | `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `lg` `sm`      |
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
@@ -205,7 +205,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--surface-muted` `--accent-strong` `--neutral-strong` `--info-strong` `--success-strong` `--warning-strong` `--danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                           | none           |
 | `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-disabled` `data-dragging` `data-name` `data-thumb-index`                                                                                                                                                                                                                                           | `--surface-muted` `--accent-strong`                                                                                            | none           |
+| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                           | `--surface-muted` `--accent-strong`                                                                                            | none           |
 | `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--surface-muted`                                                                                                              | none           |
 | `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
 | `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
@@ -913,12 +913,12 @@ Each day is a focusable `gridcell` (`[data-dp-day]`), as in the APG example. Tod
 `aria-selected`; `data-selected` marks the two ends and `data-in-range` the days between.
 
 An `invalid` picker-only trigger is a button, so it takes no `aria-invalid`. It renders
-`errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedBy`.
+`errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedby`.
 With no `errorMessage` it is described by the visually hidden `invalidValue` message ("Invalid").
 
 ## `date-picker`: sizes
 
-`size: 'sm' | 'md' | 'lg'` (default `'md'`) sets the height, inline padding and type size of the
+`size` (`sm`, `md` or `lg`, default `md`) sets the height, inline padding and type size of the
 trigger button, or in text-entry mode of the field(s) and the calendar button beside them. The steps
 are `input`'s: 32px, 40px and 48px, with 16px type below the `md` breakpoint (see "Text-entry
 controls are 16px below the `md` breakpoint"), so a date picker in a row of inputs lines up. The
@@ -927,7 +927,7 @@ instead of clipping; the text field keeps a fixed height. The calendar popup doe
 
 ## `date-picker`: direct text entry
 
-`date-picker` is picker-only by default. Passing **`textEntry: true`** adds a real
+`date-picker` is picker-only by default. The attribute **`text-entry`** adds a real
 `<input type="text">` beside an icon-only calendar trigger, for users who already know the date
 and should not have to navigate a calendar to enter it. This section describes single-date mode;
 range mode is described in the next section, and the parsing and rejection contract below applies
@@ -938,7 +938,7 @@ and the all-numeric date in the order `locale` writes it: `20/06/2026` for `fr-F
 `en-US`, `20.06.2026` for `de-DE`. The separator can be any punctuation or space, the year needs four
 digits, and the day must exist in the month. Any Unicode decimal digits count as their ASCII digits
 (Arabic-Indic, Devanagari, full-width), so `٢٠٢٦-٠٦-٢٠` and `٢٠/٠٦/٢٠٢٦` (`ar-EG`) are read. With no
-`locale` configured, `messageLocale` of the message catalog, or the runtime default locale
+`locale`, `messageLocale` of the message catalog, or the runtime default locale
 (`new Intl.DateTimeFormat().resolvedOptions().locale`, resolved once) while that is not set, is used
 for the typed order, the month and day names and the first day of the week alike. A locale whose
 default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
@@ -949,7 +949,7 @@ error id, through [`composeDescribedBy`](./src/aria.ts), so a hint and an error 
 together and neither silently replaces the other.
 
 **The order comes from the locale, never from a guess.** `03/04/2026` is March 4 in `en-US` and 4
-March in `en-GB`. The field reads it the way the configured `locale` writes it, taken from the
+March in `en-GB`. The field reads it the way its `locale` writes it, taken from the
 `Intl.DateTimeFormat` parts for that locale, so no per-locale table is kept in the package. A date
 that does not exist in that order (`06/20/2026` in `fr-FR`) is rejected like any other bad input
 rather than read the other way round. Text with letters (`20 juin 2026`), a two-digit year and
@@ -957,7 +957,7 @@ anything with a missing part are rejected. `new Date(someString)` is never calle
 primitive: its handling of non-ISO strings is implementation-defined, so it produces silent wrong
 dates.
 
-**`parse` reads any other format.** Pass `parse: (text) => Date | null` to read the text yourself.
+**`parse` reads any other format.** Set the property `parse`, a `(text) => Date | null`, to read the text yourself.
 It replaces the built-in reading, so `YYYY-MM-DD` is accepted only if the hook accepts it. It
 receives the trimmed text; return `null` to reject. The `Date` is read in the local time zone, as
 `new Date(2026, 5, 20)` is, so do not return `new Date('2026-06-20')`, which is UTC midnight and
@@ -980,15 +980,14 @@ once the text is accepted (or the field is empty or unchanged), submits the form
 `requestSubmit()`, as Enter does in any other text field; a rejected entry keeps the form from
 submitting. The range fields do the same.
 
-**Typed text survives a re-render that did not change the value.** Re-assigning `configuration` with
-the same committed `value` (a store tick, a sibling field's edit, a locale refresh) keeps the
-in-flight typed text, and any rejection and its message, so the next blur or Enter still commits what
-the field shows. Only a _different_ `value` (the controlled round-trip) or a `mode` switch replaces
-the draft.
+**Typed text survives a render that did not change the value.** Writing the `value` the picker already
+has, as `datePicker()` does on every render, keeps unfinished text, and any rejection and its message,
+so the next blur or Enter still commits what the field shows. A _different_ `value`, a form reset or
+another `mode` replaces it.
 
 **One value contract.** Typed entry and calendar selection funnel through the same internal commit,
-so `onChange` receives an identical `YYYY-MM-DD` string (or `''` on clear) and cannot tell the two
-routes apart.
+so `value` is the same `YYYY-MM-DD` text (or `''` on clear) and a `change` listener cannot tell the two
+routes apart. The calendar is closed and focus is back on the button when `input` and `change` fire.
 
 **Optional bounds.** `min`/`max` (both inclusive, both `YYYY-MM-DD`) are enforced on _both_ routes:
 typed entry rejects an out-of-window date inline, and out-of-window calendar days render
@@ -996,26 +995,25 @@ typed entry rejects an out-of-window date inline, and out-of-window calendar day
 primitive imposes no window of its own. They apply in **range mode too** (decision 5, below):
 both endpoints must be in the window.
 
-**Opt-in.** `textEntry` is opt-in and every related field is optional; without it only the calendar
-trigger renders. Two things differ _only_ inside `textEntry: true`, because the trigger is not
-the value-bearing control there: `config.id` lands on the `<input>` (the control an error-summary anchor
-should focus) rather than on the trigger button, and `aria-invalid` is set on the field.
+**Opt-in.** Without `text-entry` only the calendar trigger renders. With it, `focus()` and a click on
+the label go to the `<input>` and not to the trigger, and `aria-invalid` is set on the field.
 
 ## `date-picker`: typed entry in range mode
 
-`textEntry` lives on the **shared** configuration, so `mode: 'range'` honours it. Everything above
+`mode="range"` takes `text-entry` too. Its `value` is the pair `[start, end]`, in order, or `['', '']` for
+none; the attributes `value-start` and `value-end` set its default. Everything above
 holds: the same accepted formats and `parse` hook, no locale guessing, no `new Date(nonIsoString)`,
 calm rejection that never rewrites what the user typed. What follows is what range mode decides on
 top.
 
 **Decision 1: two fields.** A single field needs a separator, and a separator is a
 _parsing_ rule: a second ambiguity stacked on the date format, which one unambiguous reading per
-field avoids. Two `<input>`s (`startLabel` / `endLabel`, default "Start" / "End")
+field avoids. Two `<input>`s (`start-label` / `end-label`, default "Start" / "End")
 reuse the same parser per endpoint and add **no** new parsing surface. They also give each endpoint
 its own `aria-describedby` and error slot, so a rejection names the endpoint at fault instead of
 leaving the user to work out which half of one string was wrong. The costs are accepted: two
 controls instead of one, and a "clear" that means both fields empty. The pair sits in a `role="group"`
-labelled by `config.label`, with one shared format hint (both endpoints take the same format).
+with the name of the picker, with one shared format hint (both endpoints take the same format).
 
 **Decision 2: no separator, by construction.** Each candidate fails on its own terms: `-` is already
 the intra-date separator, so `2026-06-20-2026-06-26` is ambiguous at the character level; `–` is
@@ -1024,8 +1022,8 @@ enough to need teaching; `to` is readable but locale-shaped, and a **parsing** t
 localized is worse than a display string that must be: get the translation wrong and input silently
 stops parsing.
 
-**Decision 3: a partial range never commits.** `onChange` keeps its `DateRange | null` shape: two
-dates or nothing, never an open-ended range. The two-click calendar flow cannot express an
+**Decision 3: a partial range never commits.** `value` is two
+dates or none, never an open-ended range. The two-click calendar flow cannot express an
 open-ended range at all, so a value shape only _one_ route can produce would break the shared commit
 path. A half-entered range gets no error: leaving the start field with the end still empty commits
 nothing **and says nothing**; an explicit commit (Enter) names the missing endpoint
@@ -1047,8 +1045,7 @@ because a click is a click. Accept-and-normalize with a live announcement is not
 rewrites the user's text, and spends an interruption on a one-keystroke fix.
 
 **Decision 5: `min`/`max` apply in range mode.** Both endpoints must be in bounds, on both routes,
-and the calendar's `aria-disabled` day rendering applies as in single mode. A range config that sets
-neither is unaffected. Presets follow the same rule: a preset whose start or end is outside
+and the calendar's `aria-disabled` day rendering applies as in single mode. Presets follow the same rule: a preset whose start or end is outside
 `min`/`max` renders `aria-disabled="true"` + `data-disabled` and commits nothing.
 
 **A cancelled re-pick changes nothing.** The first calendar click of a new range only sets the
@@ -1056,10 +1053,6 @@ pending anchor; the committed range stays on the trigger, in the typed fields an
 until the second click replaces it. Escape or an outside click discards the anchor and the committed
 range is exactly as it was. While the anchor is pending the start field shows it and the end field
 is empty.
-
-**Opt-in.** A `mode: 'range'` config without `textEntry` renders only the calendar trigger. Inside
-`textEntry: true`, `config.id` lands on the **start** field (the control an error-summary anchor
-should focus). Form naming belongs to the picker itself; see the next section.
 
 **A committed range is announced.** Every route that commits a range (two calendar clicks, a preset,
 typed entry) speaks "Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026" through
@@ -1086,7 +1079,7 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
 - **The default shows until something changes the value.** Set `defaultValue` or `defaultChecked` for
   a starting value that a reset returns to.
 - **`value` has the control's own type.** It is a number for `sb-slider`, or `[lower, upper]` for a
-  range; `YYYY-MM-DD` for `sb-date-picker`, or `{ start, end }` or `null` for a range; the array of the
+  range; `YYYY-MM-DD` for `sb-date-picker`, or `[start, end]` for a range; the array of the
   checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
 - **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
   has one. In a `sb-declarative-form`, `parse` decides.
@@ -1107,57 +1100,47 @@ control's value through `ElementInternals`, so it reaches `new FormData(form)` a
 `<form method=post>` submission, like `checkbox` and `input`. The value is the raw string
 the native counterpart submits (`<input type="date">`, `<input type="range">`), never JSON.
 
-- **The name.** A non-empty `name` attribute on the host (`<sb-slider name="volume">`) names the
-  entries. Without one, `configuration.name` does, and is reflected onto the host as its `name`.
-  With both set, the host's `name` wins and `configuration.name` is not submitted, so a form never
-  holds the value twice. An empty `name=""` counts as no host name. Adding, changing or removing the
-  host's `name` later renames the entries at once. With neither, the control contributes nothing.
+- **The name.** The entries take the `name` of the element. Changing it renames them at once. Without a
+  name the control contributes nothing.
 - **A range** has no single native counterpart, so it submits two entries, as two native fields
   would: `{name}-start` and `{name}-end` for a date range, `{name}-lower` and `{name}-upper` for a
   range slider.
 
-What each control submits. For `date-picker` and `slider`, `name` is resolved as above; `select` and
-`radio-group` have no configuration object, so it is the host's `name`; the text controls follow the
-same host-first rule (see below). A control disabled through `configuration.disabled`, its
-`disabled` attribute or a `<fieldset disabled>` submits nothing. The `disabled` property reads and
-writes that attribute, and leaves `configuration.disabled` out. `select` and `radio-group` also
-submit a value only while an enabled item carries it, as native options and radios do; `value` and
-`values` keep what was written.
+What each control submits. One that is disabled, by its `disabled` attribute or a
+`<fieldset disabled>`, submits nothing. `select` and `radio-group` also submit a value only while an
+enabled item carries it, as native options and radios do; `value` and `values` keep what was written.
 
-| Control                                | Configuration           | Entries in `new FormData(form)`                                   |
-| -------------------------------------- | ----------------------- | ----------------------------------------------------------------- |
-| `date-picker`                          | single                  | `name` = the committed `YYYY-MM-DD`, or `''` while empty          |
-| `date-picker`                          | `mode: 'range'`         | `name-start` and `name-end` = `YYYY-MM-DD`, each `''` while unset |
-| `slider`                               | single                  | `name` = the value as a number string (`20`, `0.5`)               |
-| `slider`                               | `value: [lower, upper]` | `name-lower` and `name-upper` = number strings                    |
-| `select` (`@statebloom/view/overlays`) | single                  | `name` = the selected value; none while nothing is selected       |
-| `select` (`@statebloom/view/overlays`) | `multiple`              | one `name` entry per selected value; none when `name` is empty    |
-| `radio-group` (`@statebloom/view`)     | (none)                  | `name` = the checked radio's value; none while nothing is checked |
-| `input`, `textarea`, `input-otp`       | (any)                   | `name` = the typed string, `''` when empty (see below)            |
+| Control                                | Options        | Entries in `new FormData(form)`                                   |
+| -------------------------------------- | -------------- | ----------------------------------------------------------------- |
+| `date-picker`                          | single         | `name` = the committed `YYYY-MM-DD`, or `''` while empty          |
+| `date-picker`                          | `mode="range"` | `name-start` and `name-end` = `YYYY-MM-DD`, each `''` while unset |
+| `slider`                               | single         | `name` = the value as a number string (`20`, `0.5`)               |
+| `slider`                               | `mode="range"` | `name-lower` and `name-upper` = number strings                    |
+| `select` (`@statebloom/view/overlays`) | single         | `name` = the selected value; none while nothing is selected       |
+| `select` (`@statebloom/view/overlays`) | `multiple`     | one `name` entry per selected value; none when `name` is empty    |
+| `radio-group` (`@statebloom/view`)     | (none)         | `name` = the checked radio's value; none while nothing is checked |
+| `input`, `textarea`, `input-otp`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
 
 - **A `multiple` select needs a name.** It submits nothing when its `name` is absent or empty, as the
   platform does for every control. Renaming or removing its `name`, or toggling `multiple`, rebuilds
   its submitted entries at once.
-- **Committed value only.** With `textEntry: true` the typed fields carry no `name`; the host
+- **Committed value only.** With `text-entry` the typed fields carry no `name`; the host
   submits the committed value, so text the picker rejected (`2026-02-30`) is never posted. A rejected
   entry also marks the element invalid through `setValidity` (a custom error carrying the same inline
   message, anchored on the field), so native constraint validation blocks the submit until the field is
   corrected.
-- **Current inside `onChange`.** When `date-picker` calls `onChange`, the form already holds the
-  reported value, restore state and validity, so saving or submitting the form from the callback
-  sends what it reports. A `configuration` set from the callback wins over the edit that raised it.
-- **Reset.** `form.reset()` restores `defaultValue`, which is the value the control was **first
-  configured with** unless you set it: the committed value, any typed draft and its error, a pending range anchor and an open calendar. A
-  reset is not a user's change, so no event fires and no `onChange` runs. A host that keeps its own copy
-  of the value listens for the form's `reset` event.
+- **Current in the listener.** When `input` or `change` fires, the form already holds the reported value
+  and validity, so saving or submitting the form from the listener sends what it reports. A `value` written
+  there wins over the edit that raised it.
+- **Reset.** `form.reset()` restores `defaultValue` and drops a typed draft and its error, a pending range
+  anchor and an open calendar. No event fires. A host that keeps its own copy of the value listens for the
+  form's `reset` event.
 - **Restore.** When the browser restores a page's form state (Back/Forward, session restore),
-  `date-picker`, `slider` and `select` take back the value they held, including while disabled or
-  unnamed. No event fires and no `onChange` runs. A malformed value, one of the other mode, or a date outside `min`/`max`
-  is ignored; a slider value is clamped to them. A state restored before `configuration` is set is
-  applied once it is. Reset still returns the first configured value. A restored `select` value that
+  `date-picker`, `slider` and `select` take back the value they held, including while disabled. No event fires. A malformed value, one of the other mode, or a date outside `min`/`max`
+  is ignored; a slider value is moved into them. A reset still returns to the default. A restored `select` value that
   no enabled item carries is kept but not submitted.
 - **Disabled.** A `<fieldset disabled>` ancestor disables the control exactly like
-  `configuration.disabled` (the calendar closes, a drag ends), and it submits nothing.
+  its own `disabled` (the calendar closes, a drag ends), and it submits nothing.
 
 ## `autocomplete`: the purpose of a field
 
@@ -1167,14 +1150,10 @@ attribute. Set it on every field that asks for information about the user, so th
 it and assistive technology can identify it (WCAG 2.2 SC 1.3.5). The type, `AutocompleteToken`, is
 the whole WHATWG autofill grammar:
 
-```ts
-street.configuration = { autocomplete: 'shipping address-line1', label: 'Street' };
-birthday.configuration = { autocomplete: 'bday', label: 'Date of birth', textEntry: true };
-phone.configuration = {
-  autocomplete: 'section-gift billing work tel',
-  label: 'Phone',
-  type: 'tel',
-};
+```html
+<sb-input label="Street" autocomplete="shipping address-line1"></sb-input>
+<sb-date-picker label="Date of birth" autocomplete="bday" text-entry></sb-date-picker>
+<sb-input label="Phone" type="tel" autocomplete="section-gift billing work tel"></sb-input>
 ```
 
 `date-picker` defaults to `'off'`; the others omit the attribute.
@@ -1213,7 +1192,7 @@ errors that explain the form (WCAG 3.2.1). Calling `focus()` after a failed subm
 change is the better moment.
 
 `focus()` works the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
-`sb-date-picker` (the text-entry input, or the trigger button without `textEntry`) and
+`sb-date-picker` (the text field, or the trigger button without `text-entry`) and
 `sb-declarative-form` (the first enabled control). Clicking a slider's label, or a picker-only date
 picker's label, focuses that same target; a click on the label of a text-entry date picker already
 did, through `for`.

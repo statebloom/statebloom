@@ -50,10 +50,6 @@ window.submits = 0;
 const form = document.getElementById('form');
 form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
 document.getElementById('input').label = 'Name';
-document.getElementById('slider').configuration = { label: 'Volume', value: 5 };
-document.getElementById('range').configuration = { label: 'Price', value: [2, 8] };
-document.getElementById('dp-entry').configuration = { label: 'Start date', textEntry: true };
-document.getElementById('dp-trigger').configuration = { label: 'End date' };
 document.getElementById('decl').configuration = {
   cancelLabel: 'Cancel',
   fields: [
@@ -72,10 +68,10 @@ window.ready = true;
 const fixture = `<!doctype html><meta charset="utf-8"><title>focus fixture</title>
 <form id="form">
   <sb-input id="input"></sb-input>
-  <sb-slider id="slider"></sb-slider>
-  <sb-slider id="range"></sb-slider>
-  <sb-date-picker id="dp-entry"></sb-date-picker>
-  <sb-date-picker id="dp-trigger"></sb-date-picker>
+  <sb-slider id="slider" label="Volume" value="5"></sb-slider>
+  <sb-slider id="range" label="Price" mode="range"></sb-slider>
+  <sb-date-picker id="dp-entry" label="Start date" text-entry></sb-date-picker>
+  <sb-date-picker id="dp-trigger" label="End date"></sb-date-picker>
 </form>
 <sb-declarative-form id="decl"></sb-declarative-form>
 <script type="module" src="/bundle.js"></script>`;

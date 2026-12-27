@@ -13,7 +13,7 @@ type Controls = Readonly<Record<string, number>>;
 /** Controls that `src/native-control-font.test.ts` shows in the parent's font, by file and tag. */
 const COVERED: Controls = {
   'ui/button.ts button': 1,
-  'ui/date-picker.ts button': 7,
+  'ui/date-picker.ts button': 6,
   'ui/date-picker.ts input': 2,
   'ui/forms/declarative-form-element.ts button': 2,
   'ui/forms/declarative-form-element.ts input': 1,

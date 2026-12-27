@@ -150,13 +150,13 @@ describe('<sb-input-otp>', () => {
 
 describe('<sb-slider>', () => {
   it.each([
-    ['one thumb', 0],
-    ['a range', [0, 100]],
+    ['one thumb', 'single'],
+    ['a range', 'range'],
   ])(
     'with %s, reports input while it is dragged and one change on release',
-    async (_name, value) => {
+    async (_name, mode) => {
       const { el, heard } = mount('sb-slider', (slider: Configured) => {
-        setOptions(slider, { label: 'Level', value });
+        setOptions(slider, { label: 'Level', mode });
       });
       const track = inside(el, '[data-slider-track]');
       // No stylesheet in a test: the track has no box of its own.
@@ -221,7 +221,7 @@ describe('<sb-date-picker> with typed entry', () => {
     await userEvent.click(field(el, '-end'));
     expect(heard).toEqual([]);
     await userEvent.keyboard('2026-06-12{Enter}');
-    const range = { end: '2026-06-12', start: '2026-06-10' };
+    const range = ['2026-06-10', '2026-06-12'];
     expect(heard).toEqual([
       ['input', range],
       ['change', range],
@@ -231,8 +231,8 @@ describe('<sb-date-picker> with typed entry', () => {
     await userEvent.fill(field(el, '-end'), '');
     await userEvent.tab();
     expect(heard).toEqual([
-      ['input', null],
-      ['change', null],
+      ['input', ['', '']],
+      ['change', ['', '']],
     ]);
   });
 });

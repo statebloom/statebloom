@@ -6,7 +6,7 @@ import type {} from '@vitest/browser-playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page, server } from 'vitest/browser';
 import { defineCheckbox } from './checkbox.js';
-import { defineSlider, type SliderElement } from './slider.js';
+import { defineSlider } from './slider.js';
 
 const emulate = (value: 'active' | ''): Promise<unknown> =>
   cdp().send('Emulation.setEmulatedMedia', { features: [{ name: 'forced-colors', value }] });
@@ -69,17 +69,10 @@ describe.skipIf(server.browser !== 'chromium')('forced colors', () => {
   });
 
   it('outlines the slider track and paints its filled range', async () => {
-    const element = document.createElement('sb-slider') as SliderElement;
+    const element = Object.assign(document.createElement('sb-slider'), { defaultValue: 60 });
     element.style.display = 'block';
     element.style.width = '200px';
     element.style.padding = '16px';
-    element.configuration = {
-      ariaLabel: 'Volume',
-      min: 0,
-      max: 100,
-      value: 60,
-      onChange: () => {},
-    };
     document.body.append(element);
     const track = element.querySelector<HTMLElement>('[data-slider-track]')!;
 

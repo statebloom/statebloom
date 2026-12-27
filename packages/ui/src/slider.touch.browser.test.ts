@@ -35,9 +35,6 @@ import { defineSlider } from ${JSON.stringify(sliderPath)};
 defineSlider();
 window.cancelled = 0;
 document.addEventListener('pointercancel', () => { window.cancelled += 1; }, true);
-const single = document.getElementById('single');
-single.configuration = { ariaLabel: 'Volume', max: 100, min: 0, onChange: () => {}, step: 1, value: 20 };
-document.getElementById('range').configuration = { ariaLabel: 'Price', max: 100, min: 0, step: 1, value: [20, 80] };
 window.ready = true;
 `;
 
@@ -47,9 +44,9 @@ const fixture = `<!doctype html><meta charset="utf-8"><meta name="viewport" cont
 <link rel="stylesheet" href="/styles.css">
 <body style="margin:0">
 <div style="width:2400px;height:2400px;padding:80px 40px">
-<sb-slider id="single" style="width:400px"></sb-slider>
+<sb-slider id="single" label="Volume" hide-label value="20" style="width:400px"></sb-slider>
 <div style="height:80px"></div>
-<sb-slider id="range" style="width:400px"></sb-slider>
+<sb-slider id="range" label="Price" hide-label mode="range" value-lower="20" value-upper="80" style="width:400px"></sb-slider>
 </div>
 <script type="module" src="/bundle.js"></script>`;
 

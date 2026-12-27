@@ -147,8 +147,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/date-picker': [
         'defineDatePicker',
-        'SingleDatePickerConfiguration',
-        'RangeDatePickerConfiguration',
+        'datePicker',
         'DateRange',
         'DatePickerPreset',
       ],
@@ -370,8 +369,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/slider': [
         'defineSlider',
-        'SingleSliderConfiguration',
-        'RangeSliderConfiguration',
+        'slider',
         'SliderMark',
       ],
     },

@@ -206,7 +206,7 @@ const rows: readonly Row[] = [
   },
   {
     act: press('[role="slider"]', '{ArrowUp}'),
-    configure: configured({ value: 0 }),
+    configure: configured(),
     default: 20,
     entries: (value: number) => [['field', String(value)]],
     name: 'sb-slider',
@@ -215,8 +215,19 @@ const rows: readonly Row[] = [
     type: 'range',
   },
   {
+    act: press('input', '{ArrowUp}'),
+    default: 20,
+    entries: (value: number) => [['field', String(value)]],
+    html: `<label>${LABEL} <input type="range"></label>`,
+    name: 'sb-slider around a range input',
+    next: 21,
+    restores: false,
+    tag: 'sb-slider',
+    type: 'range',
+  },
+  {
     act: press('[data-thumb-index="1"]', '{ArrowUp}'),
-    configure: configured({ value: [0, 100] }),
+    configure: configured({ mode: 'range' }),
     default: [20, 60],
     entries: ([lower, upper]: readonly [number, number]) => [
       ['field-lower', String(lower)],
@@ -248,14 +259,14 @@ const rows: readonly Row[] = [
       await userEvent.click(inside(el, '[data-date="2026-06-20"]'));
     },
     configure: configured({ locale: 'en-US', mode: 'range' }),
-    default: { end: '2026-06-12', start: '2026-06-10' },
-    empty: null,
-    entries: (value: { end: string; start: string } | null) => [
-      ['field-start', value?.start ?? ''],
-      ['field-end', value?.end ?? ''],
+    default: ['2026-06-10', '2026-06-12'],
+    empty: ['', ''],
+    entries: ([start, end]: readonly [string, string]) => [
+      ['field-start', start],
+      ['field-end', end],
     ],
     name: 'sb-date-picker with a range',
-    next: { end: '2026-06-20', start: '2026-06-15' },
+    next: ['2026-06-15', '2026-06-20'],
     tag: 'sb-date-picker',
     type: 'date',
   },
@@ -434,8 +445,9 @@ describe.each(rows)('$name', (row) => {
         ['input', 'change'].map((type) => ({
           entries: expected(value),
           from: true,
-          // A native checkbox fires a plain `Event` for `input`.
-          inputEvent: type === 'input' && (source === el || row.property === undefined),
+          // A native checkbox or range input fires a plain `Event` for `input`.
+          inputEvent:
+            type === 'input' && (source === el || !['checkbox', 'range'].includes(row.type ?? '')),
           type,
           valid: true,
           value,

@@ -1,7 +1,9 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { DatePickerElement, type SingleDatePickerConfiguration } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 // The calendar's three coupled direction-sensitive behaviours, asserted as a unit:
 //   1. the day grid is a `<table role="grid">` whose columns mirror on their own under `dir=rtl`;
@@ -17,9 +19,7 @@ import { DatePickerElement, type SingleDatePickerConfiguration } from './date-pi
 // that only asserted the inversion would pass even if every key had been inverted.
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-rtl')) {
-    customElements.define('sb-date-picker-rtl', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
@@ -34,26 +34,25 @@ interface Mounted {
   trigger: HTMLButtonElement;
 }
 
-function mount(overrides: Partial<SingleDatePickerConfiguration> = {}): Mounted {
-  const el = document.createElement('sb-date-picker-rtl') as DatePickerElement;
-  document.body.append(el);
+function mount(overrides: PickerOptions = {}): Mounted {
   const onChange = vi.fn();
-  el.configuration = {
+  const el = mountPicker({
     label: 'Checkpoint date',
     locale: 'en-US',
     onChange,
     value: '2026-06-17',
     ...overrides,
-  };
+  });
   const trigger = el.querySelector<HTMLButtonElement>('[data-dp-trigger]');
   if (!trigger) throw new Error('date-picker trigger not rendered');
   return { el, onChange, trigger };
 }
 
 /** Mount, open the calendar, and return the element with the dialog rendered. */
-function open(overrides: Partial<SingleDatePickerConfiguration> = {}): Mounted {
+async function open(overrides: PickerOptions = {}): Promise<Mounted> {
   const mounted = mount(overrides);
   mounted.trigger.click();
+  await taskEnd();
   if (!mounted.el.querySelector('[data-dp-dialog]')) throw new Error('dialog did not open');
   return mounted;
 }
@@ -61,11 +60,16 @@ function open(overrides: Partial<SingleDatePickerConfiguration> = {}): Mounted {
 const focusedDate = (el: DatePickerElement): string | null =>
   el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.dataset.date ?? null;
 
-const gridKey = (el: DatePickerElement, key: string, init: KeyboardEventInit = {}): void => {
+const gridKey = async (
+  el: DatePickerElement,
+  key: string,
+  init: KeyboardEventInit = {}
+): Promise<void> => {
   const target =
     el.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]') ??
     el.querySelector<HTMLElement>('[data-dp-dialog] tbody');
   target?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key, ...init }));
+  await taskEnd();
 };
 
 /** The fixture catalog in `test-setup.ts` gives ArrowLeft/ArrowRight distinct `d` path data, which
@@ -74,90 +78,92 @@ const glyph = (el: DatePickerElement, selector: string): string | null =>
   el.querySelector(`${selector} svg path`)?.getAttribute('d') ?? null;
 
 describe('date-picker day-grid horizontal arrows under dir=rtl', () => {
-  it('ArrowLeft moves focus to the NEXT day (the visually-left cell in a mirrored grid)', () => {
+  it('ArrowLeft moves focus to the NEXT day (the visually-left cell in a mirrored grid)', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
-    gridKey(el, 'ArrowLeft');
+    const { el } = await open();
+    await gridKey(el, 'ArrowLeft');
     expect(focusedDate(el)).toBe('2026-06-18');
   });
 
-  it('ArrowRight moves focus to the PREVIOUS day', () => {
+  it('ArrowRight moves focus to the PREVIOUS day', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
-    gridKey(el, 'ArrowRight');
+    const { el } = await open();
+    await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-16');
   });
 
-  it('keeps the ltr mapping when the document has no direction (the default)', () => {
-    const { el } = open();
-    gridKey(el, 'ArrowRight');
+  it('keeps the ltr mapping when the document has no direction (the default)', async () => {
+    const { el } = await open();
+    await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-18');
-    gridKey(el, 'ArrowLeft');
+    await gridKey(el, 'ArrowLeft');
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 
-  it('resolves direction per-element, so a `dir="ltr"` island inside an rtl document is not inverted', () => {
+  it('resolves direction per-element, so a `dir="ltr"` island inside an rtl document is not inverted', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
     const island = document.createElement('div');
     island.setAttribute('dir', 'ltr');
     document.body.append(island);
-    const el = document.createElement('sb-date-picker-rtl') as DatePickerElement;
-    island.append(el);
-    el.configuration = { label: 'Checkpoint date', locale: 'en-US', value: '2026-06-17' };
+    const el = mountPicker(
+      { label: 'Checkpoint date', locale: 'en-US', value: '2026-06-17' },
+      island
+    );
     el.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
-    gridKey(el, 'ArrowRight');
+    await taskEnd();
+    await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-18');
   });
 
-  it('re-reads direction on every keystroke, so a runtime direction flip takes effect immediately', () => {
-    const { el } = open();
-    gridKey(el, 'ArrowRight');
+  it('re-reads direction on every keystroke, so a runtime direction flip takes effect immediately', async () => {
+    const { el } = await open();
+    await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-18');
     document.documentElement.setAttribute('dir', 'rtl');
-    gridKey(el, 'ArrowRight');
+    await gridKey(el, 'ArrowRight');
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 });
 
 describe('date-picker BLOCK-axis and reading-order keys are NOT inverted by rtl', () => {
-  it('ArrowDown is still +7 days and ArrowUp still −7 under rtl', () => {
+  it('ArrowDown is still +7 days and ArrowUp still −7 under rtl', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
-    gridKey(el, 'ArrowDown');
+    const { el } = await open();
+    await gridKey(el, 'ArrowDown');
     expect(focusedDate(el)).toBe('2026-06-24');
-    gridKey(el, 'ArrowUp');
+    await gridKey(el, 'ArrowUp');
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 
-  it('Home/End still mean first/last day of the week under rtl (reading order, not left/right)', () => {
+  it('Home/End still mean first/last day of the week under rtl (reading order, not left/right)', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
+    const { el } = await open();
     // 2026-06-17 is a Wednesday; en-US weeks start on Sunday.
-    gridKey(el, 'Home');
+    await gridKey(el, 'Home');
     expect(focusedDate(el)).toBe('2026-06-14');
-    gridKey(el, 'End');
+    await gridKey(el, 'End');
     expect(focusedDate(el)).toBe('2026-06-20');
   });
 
-  it('PageUp/PageDown still mean previous/next month under rtl', () => {
+  it('PageUp/PageDown still mean previous/next month under rtl', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
-    gridKey(el, 'PageDown');
+    const { el } = await open();
+    await gridKey(el, 'PageDown');
     expect(focusedDate(el)).toBe('2026-07-17');
-    gridKey(el, 'PageUp');
+    await gridKey(el, 'PageUp');
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 
-  it('Ctrl+PageUp/PageDown still mean previous/next YEAR under rtl', () => {
+  it('Ctrl+PageUp/PageDown still mean previous/next YEAR under rtl', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
-    gridKey(el, 'PageDown', { ctrlKey: true });
+    const { el } = await open();
+    await gridKey(el, 'PageDown', { ctrlKey: true });
     expect(focusedDate(el)).toBe('2027-06-17');
-    gridKey(el, 'PageUp', { ctrlKey: true });
+    await gridKey(el, 'PageUp', { ctrlKey: true });
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 
-  it('Alt+ArrowDown on the typed-entry field still OPENS the calendar under rtl', () => {
+  it('Alt+ArrowDown on the typed-entry field still OPENS the calendar under rtl', async () => {
     // A combobox-open affordance on the block axis — not a grid-navigation key, so it never inverts.
     document.documentElement.setAttribute('dir', 'rtl');
     const { el } = mount({ textEntry: true });
@@ -166,20 +172,21 @@ describe('date-picker BLOCK-axis and reading-order keys are NOT inverted by rtl'
     input!.dispatchEvent(
       new KeyboardEvent('keydown', { altKey: true, bubbles: true, key: 'ArrowDown' })
     );
+    await taskEnd();
     expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
   });
 });
 
 describe('date-picker month-nav chevrons mirror through directional icons under rtl', () => {
-  it('renders the SAME glyph names in both directions, each carrying the mirror hook', () => {
-    const { el: ltrEl } = open();
+  it('renders the SAME glyph names in both directions, each carrying the mirror hook', async () => {
+    const { el: ltrEl } = await open();
     const ltrPrev = glyph(ltrEl, '[data-dp-prev-month]');
     const ltrNext = glyph(ltrEl, '[data-dp-next-month]');
     expect(ltrPrev).not.toBeNull();
     expect(ltrPrev).not.toBe(ltrNext);
 
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el: rtlEl } = open();
+    const { el: rtlEl } = await open();
     // The names do not swap: a swapped directional glyph would be mirrored a second time and point
     // back the way it came (see date-picker.ts's file header).
     expect(glyph(rtlEl, '[data-dp-prev-month]')).toBe(ltrPrev);
@@ -195,12 +202,14 @@ describe('date-picker month-nav chevrons mirror through directional icons under 
     expect(rtlEl.querySelector('[data-dp-next-month]')).toHaveAttribute('aria-label', 'Next month');
   });
 
-  it('the mirrored chevrons still shift the month in the direction their label promises', () => {
+  it('the mirrored chevrons still shift the month in the direction their label promises', async () => {
     document.documentElement.setAttribute('dir', 'rtl');
-    const { el } = open();
+    const { el } = await open();
     el.querySelector<HTMLButtonElement>('[data-dp-prev-month]')!.click();
+    await taskEnd();
     expect(focusedDate(el)).toBe('2026-05-17');
     el.querySelector<HTMLButtonElement>('[data-dp-next-month]')!.click();
+    await taskEnd();
     expect(focusedDate(el)).toBe('2026-06-17');
   });
 });

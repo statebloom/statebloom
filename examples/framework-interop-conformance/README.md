@@ -91,8 +91,6 @@ These cases need a real browser: happy-dom has no popovers or form internals.
   `sb-select` and `sb-toggle-group` is therefore always the host's: keep it in state from `change`, or omit the
   prop to leave the choice to the element. The other hosts write a property only when the host's own
   value changed. The four entries declare this (`overwrites`), and their cases expect it.
-- **`sb-slider`** shows the `value` of every configuration it gets, in every host. Store the value that
-  `onChange` reports.
 - **`sb-overlay`** opens when it gets a `configuration`. Render it while it should be open, and stop
   rendering it on `overlay-close`.
 - **Solid** writes any prop on a hyphenated tag as a DOM property. Write an attribute as `attr:name`.

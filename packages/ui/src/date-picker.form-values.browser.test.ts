@@ -41,6 +41,17 @@ defineDatePicker();
 window.mount = (mode) => {
   const form = document.createElement('form');
   const el = document.createElement('sb-date-picker');
+  Object.assign(el, { label: 'Date', locale: 'en-US', name: 'due', textEntry: true });
+  Object.assign(
+    el,
+    mode === 'single'
+      ? { defaultValue: '2026-06-10' }
+      : {
+          defaultValue: ['2026-06-10', '2026-06-20'],
+          mode: 'range',
+          presets: [{ label: 'First week', range: ['2026-06-01', '2026-06-07'] }],
+        }
+  );
   form.append(el);
   document.body.replaceChildren(form);
   const read = () => [...new FormData(form)].map(([k, v]) => [k, String(v)]);
@@ -50,23 +61,13 @@ window.mount = (mode) => {
     submitted = read();
   });
   window.seen = [];
-  const onChange = (arg) => {
+  el.addEventListener('change', () => {
     const posted = read();
     const valid = form.checkValidity();
     submitted = null;
     form.requestSubmit();
-    window.seen.push({ arg, posted, valid, submitted });
-  };
-  const shared = { label: 'Date', locale: 'en-US', name: 'due', onChange, textEntry: true };
-  el.configuration =
-    mode === 'single'
-      ? { ...shared, value: '2026-06-10' }
-      : {
-          ...shared,
-          mode: 'range',
-          presets: [{ label: 'First week', range: { end: '2026-06-07', start: '2026-06-01' } }],
-          value: { end: '2026-06-20', start: '2026-06-10' },
-        };
+    window.seen.push({ arg: el.value, posted, valid, submitted });
+  });
 };
 window.ready = true;
 `;
@@ -193,8 +194,8 @@ const routes: readonly Route[] = [
   },
 ];
 
-/** The one `onChange` a route makes: the form already posts the reported value, is valid, and a
- * submit from inside the callback sends it. */
+/** The one `change` a route makes: the form already posts the reported value, is valid, and a
+ * submit from inside the listener sends it. */
 function expected({ end = '', mode, value }: Route): unknown[] {
   const posted =
     mode === 'single'
@@ -203,7 +204,7 @@ function expected({ end = '', mode, value }: Route): unknown[] {
           ['due-start', value],
           ['due-end', end],
         ];
-  const arg = mode === 'single' ? value : value === '' ? null : { end, start: value };
+  const arg = mode === 'single' ? value : [value, end];
   return [{ arg, posted, submitted: posted, valid: true }];
 }
 
@@ -229,33 +230,36 @@ afterAll(() => {
   server?.close();
 });
 
-describe.each(engines)('sb-date-picker form state inside onChange in %s', (_name, type) => {
-  let browser: Browser | undefined;
-  let page: Page;
+describe.each(engines)(
+  'sb-date-picker form state inside a change listener in %s',
+  (_name, type) => {
+    let browser: Browser | undefined;
+    let page: Page;
 
-  beforeAll(async () => {
-    browser = await type.launch();
-    page = await browser.newPage();
-    const { port } = server.address() as AddressInfo;
-    await page.goto(`http://127.0.0.1:${port}/`);
-    await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-  }, scaled(60_000));
+    beforeAll(async () => {
+      browser = await type.launch();
+      page = await browser.newPage();
+      const { port } = server.address() as AddressInfo;
+      await page.goto(`http://127.0.0.1:${port}/`);
+      await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+    }, scaled(60_000));
 
-  afterAll(async () => {
-    await browser?.close().catch(() => undefined);
-  }, scaled(30_000));
+    afterAll(async () => {
+      await browser?.close().catch(() => undefined);
+    }, scaled(30_000));
 
-  // The deadline is generous because the routes share a page: a test that ran out of time on a slow
-  // machine would leave its last click pending, to land in the next one.
-  it.each(routes)('$mode: $name', { timeout: scaled(30_000) }, async (route) => {
-    await page.evaluate(`window.mount(${JSON.stringify(route.mode)})`);
-    // A refused entry first, so the commit also has a validity verdict to retract. It is not a
-    // commit: nothing is reported.
-    const field = route.mode === 'single' ? '[data-dp-input]' : '[data-dp-input-start]';
-    await page.fill(field, '2026-02-31');
-    await page.press(field, 'Enter');
-    expect(await page.evaluate('window.seen')).toEqual([]);
-    await route.act(page);
-    expect(await page.evaluate('window.seen')).toEqual(expected(route));
-  });
-});
+    // The deadline is generous because the routes share a page: a test that ran out of time on a slow
+    // machine would leave its last click pending, to land in the next one.
+    it.each(routes)('$mode: $name', { timeout: scaled(30_000) }, async (route) => {
+      await page.evaluate(`window.mount(${JSON.stringify(route.mode)})`);
+      // A refused entry first, so the commit also has a validity verdict to retract. It is not a
+      // commit: nothing is reported.
+      const field = route.mode === 'single' ? '[data-dp-input]' : '[data-dp-input-start]';
+      await page.fill(field, '2026-02-31');
+      await page.press(field, 'Enter');
+      expect(await page.evaluate('window.seen')).toEqual([]);
+      await route.act(page);
+      expect(await page.evaluate('window.seen')).toEqual(expected(route));
+    });
+  }
+);

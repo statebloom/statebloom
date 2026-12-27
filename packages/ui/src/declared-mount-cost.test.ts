@@ -6,6 +6,8 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { defineButton } from './button.js';
 import { defineCheckbox } from './checkbox.js';
 import { taskEnd } from './declared.test.support.js';
+import { defineSlider } from './slider.js';
+import { defineDatePicker } from './date-picker.js';
 import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
 
@@ -14,7 +16,9 @@ const ELEMENTS = 100;
 beforeAll(() => {
   defineButton();
   defineCheckbox();
+  defineDatePicker();
   defineInput();
+  defineSlider();
   defineSwitch();
 });
 afterEach(() => {
@@ -83,6 +87,16 @@ it.each([
     'a rendered text field',
     '<sb-input name="a" label="Name" hint="Help"></sb-input>',
     { attributeWrites: 9, elements: 5, internals: 1, listeners: 5, observers: 1 },
+  ],
+  [
+    'a slider',
+    '<sb-slider name="a" label="Level"></sb-slider>',
+    { attributeWrites: 13, elements: 5, internals: 1, listeners: 8, observers: 1 },
+  ],
+  [
+    'a date picker',
+    '<sb-date-picker name="a" label="Due"></sb-date-picker>',
+    { attributeWrites: 12, elements: 6, internals: 1, listeners: 5, observers: 0 },
   ],
 ])('mounts %s', async (_name, markup, expected) => {
   expect(await costOf(markup)).toEqual(expected);

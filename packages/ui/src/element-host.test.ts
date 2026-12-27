@@ -37,8 +37,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineDatePicker,
-    first: [{ label: 'Start', onChange: noop, value: '2026-01-02' }, 'Start'],
-    second: [{ label: 'End', onChange: noop, value: '2026-01-02' }, 'End'],
+    first: [{ label: 'Start', value: '2026-01-02' }, 'Start'],
+    second: [{ label: 'End', value: '2026-01-02' }, 'End'],
     tag: 'sb-date-picker',
   },
   {
@@ -61,8 +61,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineSlider,
-    first: [{ label: 'Volume', max: 9, min: 0, onChange: noop, value: 4 }, 'Volume'],
-    second: [{ label: 'Speed', max: 9, min: 0, onChange: noop, value: 4 }, 'Speed'],
+    first: [{ label: 'Volume', max: 9, min: 0, value: 4 }, 'Volume'],
+    second: [{ label: 'Speed', max: 9, min: 0, value: 4 }, 'Speed'],
     tag: 'sb-slider',
   },
   {

@@ -1148,23 +1148,110 @@
           "tagName": "sb-date-picker",
           "description": "Default tag registered by `defineDatePicker()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "HTMLElementBase"
+            "name": "DeclaredElement"
           },
           "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible label of the picker, and its name. In range text entry it names the group of the two fields.",
+              "fieldName": "label"
+            },
+            {
+              "name": "hide-label",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false",
+              "fieldName": "hideLabel"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the picker, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the picker.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "hint",
+              "type": {
+                "text": "string"
+              },
+              "description": "Help that is always there, under the picker and in its description.",
+              "fieldName": "hint"
+            },
+            {
+              "name": "error-message",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown while `invalid` is set and the picker has nothing to say about typed text itself.",
+              "fieldName": "errorMessage"
+            },
+            {
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the picker as invalid. The page decides when. The trigger is a button, which takes no `aria-invalid`, so its description carries `errorMessage` or the `invalidValue` message.",
+              "default": "false",
+              "fieldName": "invalid"
+            },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form submits the date under. A range submits `{name}-start` and `{name}-end`.",
+              "default": "''",
               "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "value-start",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "value-end",
+              "type": {
+                "text": "string"
+              },
+              "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
             },
             {
               "name": "required",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "description": "The form needs a date here. Shows a ` *` after the label.",
+              "default": "false",
               "fieldName": "required"
             },
             {
@@ -1172,26 +1259,202 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "default": "false",
               "fieldName": "disabled"
+            },
+            {
+              "name": "mode",
+              "type": {
+                "text": "'range' | 'single'"
+              },
+              "description": "One date, or a range with a start and an end.",
+              "default": "'single'",
+              "fieldName": "mode"
+            },
+            {
+              "name": "min",
+              "type": {
+                "text": "string"
+              },
+              "description": "The first date that can be chosen, as `YYYY-MM-DD`. Earlier days cannot be picked, and typed ones are refused. A `value` before it is kept and makes the form invalid.",
+              "fieldName": "min"
+            },
+            {
+              "name": "max",
+              "type": {
+                "text": "string"
+              },
+              "description": "The last date that can be chosen; see `min`.",
+              "fieldName": "max"
+            },
+            {
+              "name": "locale",
+              "type": {
+                "text": "string"
+              },
+              "description": "The language of month and day names, the first day of the week and the order typed dates are read in. Default: `messageLocale` of the message catalog, else the browser's.",
+              "fieldName": "locale"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high.",
+              "default": "'md'",
+              "fieldName": "size"
+            },
+            {
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in the text under the field, because a placeholder goes as soon as typing starts.",
+              "fieldName": "placeholder"
+            },
+            {
+              "name": "autocomplete",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also keeps the date out of the browser's stored form state.",
+              "fieldName": "autocomplete"
+            },
+            {
+              "name": "text-entry",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits.",
+              "default": "false",
+              "fieldName": "textEntry"
+            },
+            {
+              "name": "start-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The label of the start field of a range. Default: the `start` message.",
+              "fieldName": "startLabel"
+            },
+            {
+              "name": "end-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The label of the end field of a range. Default: the `end` message.",
+              "fieldName": "endLabel"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible label of the picker, and its name. In range text entry it names the group of the two fields."
+            },
+            {
+              "kind": "field",
+              "name": "hideLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the picker, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the picker."
+            },
+            {
+              "kind": "field",
+              "name": "hint",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Help that is always there, under the picker and in its description."
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown while `invalid` is set and the picker has nothing to say about typed text itself."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the picker as invalid. The page decides when. The trigger is a button, which takes no `aria-invalid`, so its description carries `errorMessage` or the `invalidValue` message.",
+              "default": "false"
+            },
             {
               "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form submits the date under. A range submits `{name}-start` and `{name}-end`.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "string | readonly [string, string]"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "description": "The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range, sets `defaultValue`, which a form reset restores.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string | readonly [string, string]"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
             },
             {
               "kind": "field",
@@ -1199,7 +1462,150 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+              "description": "The form needs a date here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "mode",
+              "type": {
+                "text": "'range' | 'single'"
+              },
+              "description": "One date, or a range with a start and an end.",
+              "default": "'single'"
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The first date that can be chosen, as `YYYY-MM-DD`. Earlier days cannot be picked, and typed ones are refused. A `value` before it is kept and makes the form invalid."
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The last date that can be chosen; see `min`."
+            },
+            {
+              "kind": "field",
+              "name": "locale",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The language of month and day names, the first day of the week and the order typed dates are read in. Default: `messageLocale` of the message catalog, else the browser's."
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high.",
+              "default": "'md'"
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in the text under the field, because a placeholder goes as soon as typing starts."
+            },
+            {
+              "kind": "field",
+              "name": "autocomplete",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also keeps the date out of the browser's stored form state."
+            },
+            {
+              "kind": "field",
+              "name": "textEntry",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "startLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The label of the start field of a range. Default: the `start` message."
+            },
+            {
+              "kind": "field",
+              "name": "endLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The label of the end field of a range. Default: the `end` message."
+            },
+            {
+              "kind": "field",
+              "name": "presets",
+              "type": {
+                "text": "readonly DatePickerPreset[] | undefined"
+              },
+              "description": "The buttons under a range calendar. Default: today, the last 7 and 30 days and this month. `[]` shows none."
+            },
+            {
+              "kind": "field",
+              "name": "parse",
+              "type": {
+                "text": "((text: string) => Date | null) | undefined"
+              },
+              "description": "Reads typed text in place of the picker: returns the date it means, or `null` to refuse it. The `Date` is read in the local time zone, so build it from its parts (`new Date(2026, 5, 20)`): `new Date('2026-06-20')` is the day before west of Greenwich. `min` and `max` still apply."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<DatePickerMessages & ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -1248,44 +1654,12 @@
             },
             {
               "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<DatePickerMessages & ControlMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'date'"
               },
               "description": "`'date'`, as on the native control.",
               "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "DatePickerValue"
-              },
-              "description": "The committed value: `YYYY-MM-DD` or `''`, and for a range `{ start, end }` or `null`. Writing it replaces text the user was typing and leaves `defaultValue` alone. A date outside `min` and `max` is kept and reported through `validity`."
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "DatePickerValue"
-              },
-              "description": "What a form reset restores, and what shows until something changes the value."
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "DatePickerConfiguration | null"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
             }
           ],
           "events": [
@@ -1294,14 +1668,14 @@
               "type": {
                 "text": "InputEvent"
               },
-              "description": "The value changes."
+              "description": "The native event."
             },
             {
               "name": "change",
               "type": {
                 "text": "Event"
               },
-              "description": "The value is committed."
+              "description": "The native event."
             }
           ],
           "slots": [],
@@ -2552,50 +2926,238 @@
           "tagName": "sb-slider",
           "description": "Default tag registered by `defineSlider()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "HTMLElementBase"
+            "name": "DeclaredElement"
           },
           "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible label of the slider, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "hide-label",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false",
+              "fieldName": "hideLabel"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the slider, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the slider.",
+              "fieldName": "describedby"
+            },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form submits the value under. A range submits `{name}-lower` and `{name}-upper`.",
+              "default": "''",
               "fieldName": "name"
             },
             {
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "number"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
-              "fieldName": "disabled"
+              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range.",
+              "default": "0",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "value-lower",
+              "type": {
+                "text": "number"
+              },
+              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range.",
+              "default": "0",
+              "fieldName": "defaultValue"
+            },
+            {
+              "name": "value-upper",
+              "type": {
+                "text": "number"
+              },
+              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range.",
+              "default": "0",
+              "fieldName": "defaultValue"
             },
             {
               "name": "required",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "description": "A slider always has a value, so this never makes a form invalid.",
+              "default": "false",
               "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "mode",
+              "type": {
+                "text": "'range' | 'single'"
+              },
+              "description": "One thumb, or two that hold a lower and an upper value.",
+              "default": "'single'",
+              "fieldName": "mode"
+            },
+            {
+              "name": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0",
+              "fieldName": "min"
+            },
+            {
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100",
+              "fieldName": "max"
+            },
+            {
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "description": "How far an arrow key moves a thumb.",
+              "default": "1",
+              "fieldName": "step"
+            },
+            {
+              "name": "large-step",
+              "type": {
+                "text": "number"
+              },
+              "description": "How far Page Up, Page Down and Shift with an arrow key move a thumb. Default: ten steps.",
+              "fieldName": "largeStep"
+            },
+            {
+              "name": "lower-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name of the lower thumb of a range, which screen readers say after the name of the slider: \"Price Minimum\". Default: the `lower` message.",
+              "fieldName": "lowerLabel"
+            },
+            {
+              "name": "upper-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name of the upper thumb; see `lowerLabel`.",
+              "fieldName": "upperLabel"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             }
           ],
           "members": [
             {
               "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible label of the slider, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "hideLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the slider, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the slider."
+            },
+            {
+              "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form submits the value under. A range submits `{name}-lower` and `{name}-upper`.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "number | readonly [number, number]"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`. The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form reset restores. The default is `min`, or the whole range.",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "number | readonly [number, number]"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "0"
             },
             {
               "kind": "field",
@@ -2603,7 +3165,125 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+              "description": "A slider always has a value, so this never makes a form invalid.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "mode",
+              "type": {
+                "text": "'range' | 'single'"
+              },
+              "description": "One thumb, or two that hold a lower and an upper value.",
+              "default": "'single'"
+            },
+            {
+              "kind": "field",
+              "name": "min",
+              "type": {
+                "text": "number"
+              },
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "max",
+              "type": {
+                "text": "number"
+              },
+              "default": "100"
+            },
+            {
+              "kind": "field",
+              "name": "step",
+              "type": {
+                "text": "number"
+              },
+              "description": "How far an arrow key moves a thumb.",
+              "default": "1"
+            },
+            {
+              "kind": "field",
+              "name": "largeStep",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How far Page Up, Page Down and Shift with an arrow key move a thumb. Default: ten steps."
+            },
+            {
+              "kind": "field",
+              "name": "lowerLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the lower thumb of a range, which screen readers say after the name of the slider: \"Price Minimum\". Default: the `lower` message."
+            },
+            {
+              "kind": "field",
+              "name": "upperLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the upper thumb; see `lowerLabel`."
+            },
+            {
+              "kind": "field",
+              "name": "marks",
+              "type": {
+                "text": "readonly SliderMark[] | undefined"
+              },
+              "description": "Tick marks along the track, for the eye only."
+            },
+            {
+              "kind": "field",
+              "name": "valueText",
+              "type": {
+                "text": "string | ((value: number, index: 0 | 1) => string) | undefined"
+              },
+              "description": "What a screen reader says in place of the number: a text, or a function of the value and, for a range, of the thumb (`0` lower, `1` upper). A range takes the function only, because one text would be said for both thumbs."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<SliderMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -2652,44 +3332,12 @@
             },
             {
               "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<SliderMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'range'"
               },
               "description": "`'range'`, as on the native control.",
               "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "SliderValue"
-              },
-              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies within `min` and `max`, and is what the form submits. Writing it leaves `defaultValue` alone."
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "SliderValue"
-              },
-              "description": "What a form reset restores, and what shows until something changes the value."
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "SliderConfiguration | null"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
             }
           ],
           "events": [
@@ -2698,14 +3346,14 @@
               "type": {
                 "text": "InputEvent"
               },
-              "description": "The value changes."
+              "description": "The native event."
             },
             {
               "name": "change",
               "type": {
                 "text": "Event"
               },
-              "description": "The value is committed."
+              "description": "The native event."
             }
           ],
           "slots": [],

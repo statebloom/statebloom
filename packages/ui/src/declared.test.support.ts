@@ -21,11 +21,9 @@ const CONFIGURED = new Set([
   'sb-avatar',
   'sb-combobox',
   'sb-command',
-  'sb-date-picker',
   'sb-declarative-form',
   'sb-input-otp',
   'sb-overlay',
-  'sb-slider',
   'sb-tabs',
 ]);
 

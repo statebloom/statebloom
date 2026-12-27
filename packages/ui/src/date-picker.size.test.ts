@@ -2,22 +2,19 @@
 // and the icon-only calendar button on the same `sm | md | lg` scale as `input`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { DatePickerElement, type DatePickerConfiguration } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-size')) {
-    customElements.define('sb-date-picker-size', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(configuration: DatePickerConfiguration): DatePickerElement {
-  const el = document.createElement('sb-date-picker-size') as DatePickerElement;
-  document.body.append(el);
-  el.configuration = configuration;
+function mount(configuration: PickerOptions): DatePickerElement {
+  const el = mountPicker(configuration);
   return el;
 }
 

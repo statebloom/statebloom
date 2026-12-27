@@ -254,8 +254,10 @@ describe('a popover longer than the screen', () => {
 
 describe('a date picker calendar', () => {
   it('scrolls to the focused day', async () => {
-    const host = mount<DatePickerElement>('<sb-date-picker></sb-date-picker>', 100);
-    host.configuration = { label: 'Start', value: '2026-01-31' };
+    const host = mount<DatePickerElement>(
+      '<sb-date-picker label="Start" value="2026-01-31"></sb-date-picker>',
+      100
+    );
     host.querySelector<HTMLElement>('[data-dp-trigger]')!.focus();
     await userEvent.keyboard('{Enter}');
     await expect.poll(() => host.querySelector('[data-dp-dialog]')).not.toBeNull();

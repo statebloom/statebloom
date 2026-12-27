@@ -4,7 +4,9 @@
 // its own file: the resolved default is kept for the life of the module.
 import './test-setup.js';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DatePickerElement } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker } from './date-picker.test.support.js';
 
 beforeAll(() => {
   const real = Intl.DateTimeFormat.prototype.resolvedOptions;
@@ -13,7 +15,7 @@ beforeAll(() => {
   ) {
     return { ...real.call(this), locale: 'de-DE' };
   });
-  customElements.define('sb-date-picker-default-locale', DatePickerElement);
+  defineDatePicker();
 });
 
 afterAll(() => {
@@ -22,17 +24,16 @@ afterAll(() => {
 });
 
 function mount(): { el: DatePickerElement; onChange: ReturnType<typeof vi.fn> } {
-  const el = document.createElement('sb-date-picker-default-locale') as DatePickerElement;
-  document.body.append(el);
   const onChange = vi.fn();
-  el.configuration = { label: 'Lieferdatum', onChange, textEntry: true, value: '2026-06-17' };
+  const el = mountPicker({ label: 'Lieferdatum', onChange, textEntry: true, value: '2026-06-17' });
   return { el, onChange };
 }
 
 describe('default locale', () => {
-  it('names the month and starts the week on Monday, as de-DE does', () => {
+  it('names the month and starts the week on Monday, as de-DE does', async () => {
     const { el } = mount();
     el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+    await taskEnd();
     expect(el.querySelector('h2')?.textContent?.trim()).toBe('Juni 2026');
     expect(el.querySelector('thead th span:not([aria-hidden])')?.textContent?.trim()).toBe(
       'Montag'
@@ -41,13 +42,15 @@ describe('default locale', () => {
     expect(el.querySelector<HTMLElement>('[data-dp-day]')?.dataset['date']).toBe('2026-06-01');
   });
 
-  it('reads typed dates in the default locale order', () => {
+  it('reads typed dates in the default locale order', async () => {
     const { el, onChange } = mount();
     const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
     if (!input) throw new Error('text-entry input not rendered');
     input.value = '20.06.2026';
     input.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
     input.dispatchEvent(new Event('change', { bubbles: true }));
+    await taskEnd();
     expect(onChange).toHaveBeenCalledWith('2026-06-20');
   });
 });

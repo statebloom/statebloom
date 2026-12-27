@@ -5,7 +5,9 @@
 import './test-setup.js';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Announcer from '@statebloom/view/announcer';
-import { DatePickerElement, type RangeDatePickerConfiguration } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 const { announce } = vi.hoisted(() => ({ announce: vi.fn() }));
 vi.mock('@statebloom/view/announcer', async (importOriginal) => ({
@@ -14,9 +16,7 @@ vi.mock('@statebloom/view/announcer', async (importOriginal) => ({
 }));
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-range-announce')) {
-    customElements.define('sb-date-picker-range-announce', DatePickerElement);
-  }
+  defineDatePicker();
   // The month a value-less picker opens on is today's; pin it so the day cells below stay addressable.
   vi.useFakeTimers({ now: new Date('2026-06-15T12:00:00Z'), toFake: ['Date'] });
 });
@@ -33,16 +33,14 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mountRange(overrides: Partial<RangeDatePickerConfiguration> = {}): DatePickerElement {
-  const el = document.createElement('sb-date-picker-range-announce') as DatePickerElement;
-  document.body.append(el);
-  el.configuration = {
+function mountRange(overrides: PickerOptions = {}): DatePickerElement {
+  const el = mountPicker({
     label: 'Reporting window',
     locale: 'en-US',
     mode: 'range',
-    value: null,
+    value: ['', ''],
     ...overrides,
-  };
+  });
   return el;
 }
 
@@ -52,8 +50,11 @@ const day = (el: DatePickerElement, date: string): HTMLElement => {
   return cell;
 };
 
-const open = (el: DatePickerElement): void =>
+const open = async (el: DatePickerElement): Promise<Promise<void>> => {
   el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  await taskEnd();
+  return taskEnd();
+};
 
 /** The one announcement of a commit that closed the dialog. */
 const spoken = (): Promise<void> => expect.poll(() => announce.mock.calls.length).toBe(1);
@@ -62,9 +63,11 @@ describe('range commit announcement', () => {
   // Announced in the same moment as focus returns to the trigger, VoiceOver drops it (#456).
   it('announces a calendar range half a second after focus is back on the trigger', async () => {
     const el = mountRange();
-    open(el);
+    await open(el);
     day(el, '2026-06-20').click();
+    await taskEnd();
     day(el, '2026-06-24').click();
+    await taskEnd();
     const trigger = el.querySelector('[data-dp-trigger]');
     expect(document.activeElement).toBe(trigger);
     const from = performance.now();
@@ -75,10 +78,12 @@ describe('range commit announcement', () => {
 
   it('announces the range once when the second calendar day is picked', async () => {
     const el = mountRange();
-    open(el);
+    await open(el);
     day(el, '2026-06-20').click();
+    await taskEnd();
     expect(announce).not.toHaveBeenCalled(); // one endpoint is not a range yet
     day(el, '2026-06-24').click();
+    await taskEnd();
 
     await spoken();
     expect(announce).toHaveBeenCalledWith(
@@ -89,9 +94,11 @@ describe('range commit announcement', () => {
 
   it('announces the swapped, ascending range for a reversed pick', async () => {
     const el = mountRange();
-    open(el);
+    await open(el);
     day(el, '2026-06-24').click();
+    await taskEnd();
     day(el, '2026-06-20').click();
+    await taskEnd();
     await spoken();
     expect(announce).toHaveBeenCalledWith(
       'Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026'
@@ -100,13 +107,14 @@ describe('range commit announcement', () => {
 
   it('announces a preset', async () => {
     const el = mountRange();
-    open(el);
+    await open(el);
     el.querySelector<HTMLButtonElement>('[data-dp-preset]')?.click();
+    await taskEnd();
     await spoken();
     expect(announce.mock.calls[0]?.[0]).toMatch(/^Selected range: /);
   });
 
-  it('announces a typed range, which never opens the dialog', () => {
+  it('announces a typed range, which never opens the dialog', async () => {
     const el = mountRange({ textEntry: true });
     const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]')!;
     const end = el.querySelector<HTMLInputElement>('[data-dp-input-end]')!;
@@ -116,10 +124,12 @@ describe('range commit announcement', () => {
     ] as const) {
       input.value = text;
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      await taskEnd();
     }
     end.dispatchEvent(
       new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
     );
+    await taskEnd();
     expect(announce).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledWith(
       'Selected range: Saturday, June 20, 2026 to Friday, June 26, 2026'
@@ -129,9 +139,11 @@ describe('range commit announcement', () => {
   it('uses the rangeSelected message with the locale-formatted endpoints', async () => {
     const el = mountRange({ locale: 'de-DE' });
     el.messages = { rangeSelected: (start, end) => `Zeitraum ${start} bis ${end}` };
-    open(el);
+    await open(el);
     day(el, '2026-06-20').click();
+    await taskEnd();
     day(el, '2026-06-24').click();
+    await taskEnd();
     await spoken();
     expect(announce).toHaveBeenCalledWith(
       'Zeitraum Samstag, 20. Juni 2026 bis Mittwoch, 24. Juni 2026'

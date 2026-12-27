@@ -826,16 +826,15 @@ from `target-size.ts`. Only the chevron's `rotate` and `translate` transition, a
 
 ## slider.ts
 
-The slider is a custom element because it holds real state: dragging, and a local copy of the value
-that follows the controlled `configuration.value` and also updates live during a drag, before the
-consumer's next render (D2). It carries no domain concept.
+The slider is a custom element because it holds real state: the value and a drag (D2). It carries no
+domain concept.
 
-It is a custom ARIA slider rather than a styled `<input type="range">` because the native element's
-keyboard and pointer model is entirely browser-owned and cannot expose the ADR-0008 `data-*` seam
-(such as `data-dragging`) a consumer needs to style a custom thumb and track. `aria-label` and
-`aria-labelledby` pass through so a caller can wire an external label, such as a composite header
-with a badge and a reset button; the optional `label` matches `input`'s and `combobox`'s for
-standalone use.
+It renders a custom ARIA slider and also styles an `<input type="range">` the author wrote. The rendered
+one has the range mode, the marks and the ADR-0008 `data-*` seam (such as `data-dragging`) that a
+consumer needs to style thumb and track, none of which a native range input can have. The authored one
+works before scripts load. It keeps the browser's own track and thumb and only takes the accent color,
+the ring and a 24px height: Chromium and WebKit have no selector for the filled part of the track, and a
+drawn track without a fill would say less than the browser's.
 
 Range mode follows the APG multi-thumb reading: each thumb's movement is clamped to the other thumb's
 value, and that bound is also reflected in the moving thumb's own `aria-valuemin`/`aria-valuemax`
@@ -845,16 +844,15 @@ assistive technology. `largeStep` defaults to `step * 10`, as in Base UI.
 
 The two thumbs are named apart, as the APG example does: `lowerLabel` and `upperLabel` (default
 `Minimum` and `Maximum`, from the message catalog) follow the slider's own name,
-giving "Price Minimum" and "Price Maximum". With `ariaLabel` the two are joined in each thumb's
-`aria-label`. With a name from `ariaLabelledby` or `label`, a thumb is `aria-labelledby="<name id>
-<own id>"` with its own `aria-label` set to the thumb label, so the visible label stays the source of
-the first half. `valueText` takes `(value, index)` in range mode and has no string form there: one
-fixed string would be announced on both thumbs.
+giving "Price Minimum" and "Price Maximum". With a name from `label` or `labelledby`, a thumb is
+`aria-labelledby="<name id> <own id>"` with its own `aria-label` set to the thumb label, so the visible
+label stays the source of the first half. With an outside `<label>` that has no id the two are joined in
+each thumb's `aria-label`. `valueText` takes `(value, index)`, and its string form is not used for a
+range: one fixed string would be announced on both thumbs.
 
 All parts of the geometry have to mirror together under right-to-left
 (`design_system_authoring.md` §5j). Positions use the logical `inset-inline-start`, so the markup is
-identical in both directions (`slider.rtl.test.ts` compares the rendered HTML), and the single-thumb
-fill needs no inset because an absolute box with both insets `auto` sits at the inline start.
+identical in both directions (`slider.rtl.test.ts` compares the rendered HTML).
 `clientX` is a physical coordinate, so the pointer math is the one place a direction read is
 unavoidable. `ArrowRight` means "toward the visual right", the minimum under RTL, so the horizontal
 pair inverts, while the block-axis arrows and Home/End (reading order) do not. Centring is the easily
@@ -896,8 +894,8 @@ A checkbox the author wrote becomes a switch through CSS and `role="switch"` alo
 so the thumb is its `::before`, which Chromium, Firefox and WebKit draw once `appearance` is `none`. The
 track takes the rendered control's classes with `:checked` in place of `data-state`, because the browser
 changes a checkbox without telling the element. Enter does not toggle it: the browser owns its keys.
-The first time the element styles it, the colours fade in from the browser's own, as any class change
-does under `transition-colors`.
+The transition is only there while the switch's surroundings are hovered or hold focus
+(`transition.ts`), so its colors do not fade in from the browser's own when the element first styles it.
 
 The rendered control stores `'on'` or `'off'` as its restorable state and not the submitted value, so a
 switch that is on by default and was turned off comes back off.

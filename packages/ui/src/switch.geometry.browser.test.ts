@@ -29,7 +29,6 @@ defineCheckbox();
 defineDatePicker();
 defineSwitch();
 Object.assign(document.getElementById('mixed'), { indeterminate: true, label: 'Mixed' });
-document.getElementById('date').configuration = { label: 'Date', value: '2026-01-15' };
 `;
 
 async function bundle(): Promise<{ code: string; css: string }> {
@@ -78,7 +77,7 @@ async function load(dir: Dir, ...wrappers: Dir[]): Promise<void> {
     `<!doctype html><html lang="en" dir="${dir}" data-theme="light"><head></head><body>` +
       wrappers.map((wrapper) => `<div dir="${wrapper}">`).join('') +
       '<sb-switch id="off" label="Off"></sb-switch><sb-switch id="on" label="On" checked></sb-switch>' +
-      '<sb-checkbox id="mixed"></sb-checkbox><sb-date-picker id="date"></sb-date-picker>' +
+      '<sb-checkbox id="mixed"></sb-checkbox><sb-date-picker id="date" label="Date" value="2026-01-15"></sb-date-picker>' +
       '</div>'.repeat(wrappers.length) +
       '</body></html>'
   );

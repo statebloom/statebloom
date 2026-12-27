@@ -3,34 +3,33 @@
 // submitted, while the start field still shows the anchor during the pending pick.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DatePickerElement, type RangeDatePickerConfiguration } from './date-picker.js';
+import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { taskEnd } from './declared.test.support.js';
+import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
 beforeAll(() => {
-  if (!customElements.get('sb-date-picker-range-cancel')) {
-    customElements.define('sb-date-picker-range-cancel', DatePickerElement);
-  }
+  defineDatePicker();
 });
 
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mountRange(overrides: Partial<RangeDatePickerConfiguration> = {}): DatePickerElement {
-  const el = document.createElement('sb-date-picker-range-cancel') as DatePickerElement;
-  document.body.append(el);
-  el.configuration = {
+function mountRange(overrides: PickerOptions = {}): DatePickerElement {
+  const el = mountPicker({
     label: 'Window',
     locale: 'en-US',
     mode: 'range',
     textEntry: true,
-    value: { end: '2026-06-20', start: '2026-06-10' },
+    value: ['2026-06-10', '2026-06-20'],
     ...overrides,
-  };
+  });
   return el;
 }
 
-function keydown(target: Element, key: string): void {
+async function keydown(target: Element, key: string): Promise<void> {
   target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }));
+  await taskEnd();
 }
 
 function day(el: DatePickerElement, iso: string): HTMLElement {
@@ -46,26 +45,30 @@ function fields(el: DatePickerElement): [string, string] {
   return [start.value, end.value];
 }
 
-function openCalendar(el: DatePickerElement): void {
+async function openCalendar(el: DatePickerElement): Promise<void> {
   el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
+  await taskEnd();
 }
 
 describe('cancelled range re-pick keeps the committed range', () => {
-  it('Escape after a first pick keeps the trigger text and both typed fields', () => {
+  it('Escape after a first pick keeps the trigger text and both typed fields', async () => {
     const onChange = vi.fn();
     const el = mountRange({ onChange });
-    openCalendar(el);
+    await openCalendar(el);
     day(el, '2026-06-15').click();
-    keydown(el.querySelector('tbody') as Element, 'Escape');
+    await taskEnd();
+    await keydown(el.querySelector('tbody') as Element, 'Escape');
     expect(onChange).not.toHaveBeenCalled();
     expect(fields(el)).toEqual(['2026-06-10', '2026-06-20']);
   });
 
-  it('outside click after a first pick keeps the picker-only trigger text', () => {
+  it('outside click after a first pick keeps the picker-only trigger text', async () => {
     const el = mountRange({ textEntry: false });
-    openCalendar(el);
+    await openCalendar(el);
     day(el, '2026-06-15').click();
+    await taskEnd();
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await taskEnd();
     const text = (el.querySelector('[data-dp-trigger]')?.textContent ?? '')
       .replaceAll(/\s+/gu, ' ')
       .trim();
@@ -73,22 +76,24 @@ describe('cancelled range re-pick keeps the committed range', () => {
     expect(text).toContain('Jun 20, 2026');
   });
 
-  it('a cancelled re-pick keeps the committed range in the form data', () => {
+  it('a cancelled re-pick keeps the committed range in the form data', async () => {
     const form = document.createElement('form');
     document.body.append(form);
-    const el = document.createElement('sb-date-picker-range-cancel') as DatePickerElement;
-    form.append(el);
-    el.configuration = {
-      label: 'Window',
-      locale: 'en-US',
-      mode: 'range',
-      name: 'window',
-      textEntry: true,
-      value: { end: '2026-06-20', start: '2026-06-10' },
-    };
-    openCalendar(el);
+    const el = mountPicker(
+      {
+        label: 'Window',
+        locale: 'en-US',
+        mode: 'range',
+        name: 'window',
+        textEntry: true,
+        value: ['2026-06-10', '2026-06-20'],
+      },
+      form
+    );
+    await openCalendar(el);
     day(el, '2026-06-15').click();
-    keydown(el.querySelector('tbody') as Element, 'Escape');
+    await taskEnd();
+    await keydown(el.querySelector('tbody') as Element, 'Escape');
     // The typed fields carry the committed range; whichever element owns `name`, nothing is emptied.
     expect(fields(el)).toEqual(['2026-06-10', '2026-06-20']);
     for (const input of form.querySelectorAll<HTMLInputElement>('input[name]')) {
@@ -96,20 +101,23 @@ describe('cancelled range re-pick keeps the committed range', () => {
     }
   });
 
-  it('a first pick then a second pick commits the new range', () => {
+  it('a first pick then a second pick commits the new range', async () => {
     const onChange = vi.fn();
     const el = mountRange({ onChange });
-    openCalendar(el);
+    await openCalendar(el);
     day(el, '2026-06-15').click();
+    await taskEnd();
     day(el, '2026-06-18').click();
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-06-18', start: '2026-06-15' });
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-15', '2026-06-18']);
     expect(fields(el)).toEqual(['2026-06-15', '2026-06-18']);
   });
 
-  it('while an anchor is pending the start field shows the anchor', () => {
+  it('while an anchor is pending the start field shows the anchor', async () => {
     const el = mountRange();
-    openCalendar(el);
+    await openCalendar(el);
     day(el, '2026-06-15').click();
+    await taskEnd();
     expect(fields(el)[0]).toBe('2026-06-15');
     expect(day(el, '2026-06-10').hasAttribute('data-selected')).toBe(false);
     expect(day(el, '2026-06-15').hasAttribute('data-selected')).toBe(true);

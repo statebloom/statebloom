@@ -1,6 +1,8 @@
 // Date picker: a themed calendar-grid picker, a custom element because it holds state (open/closed,
 // the focused day, the displayed month). Single mode commits a `YYYY-MM-DD` string (`''` when
-// cleared); range mode commits `{ start, end }` (`null` when cleared). Rationale: packages/ui/
+// cleared); range mode commits the pair `[start, end]` (`['', '']` when cleared). It declares its options
+// with `declareElement()` (ADR-0041) and has the attribute form only: an authored date input submits an ISO
+// date, and turning it into this picker would change what the author wrote. Rationale: packages/ui/
 // DESIGN.md and the `date-picker` sections of packages/ui/README.md.
 //
 // Pattern: WAI-ARIA APG "Date Picker Dialog"
@@ -39,11 +41,11 @@
 //   2. `ArrowLeft`/`ArrowRight` invert to follow the mirrored grid. No other key inverts.
 //   3. The month chevrons always render `ArrowLeft` and `ArrowRight`, registered as directional so
 //      `icon()` mirrors them. Do not also swap the names under RTL: they would be mirrored twice.
-// Range mode. `mode: 'range'` selects it. The first pick sets the start, the second commits. Preset
+// Range mode. `mode="range"` selects it. The first pick sets the start, the second commits. Preset
 // buttons are retrospective or relative shortcuts, never deadlines.
 // Timezone safety. Values never pass through a local `Date`: arithmetic runs on a UTC epoch and
 // formatting pins `timeZone: 'UTC'`. `new Date(string)` is never called.
-// Text entry (`textEntry: true`) accepts `YYYY-MM-DD` and the all-numeric date in the order the
+// Text entry (`text-entry`) accepts `YYYY-MM-DD` and the all-numeric date in the order the
 // locale writes it (`20/06/2026` for `fr-FR`, `6/20/2026` for `en-US`), in any Unicode decimal
 // digits, and rejects anything else inline; a `parse` hook replaces both. In
 // range mode: [D1] two fields, one per endpoint; [D2] no separator is parsed; [D3] a partial range
@@ -54,41 +56,40 @@
 import { AnchorController } from '@statebloom/view/anchor';
 import { announce } from '@statebloom/view/announcer';
 import {
-  type ConfiguredControl,
+  declaredElement,
+  declareElement,
+  elementFactory,
+  type ElementOptions,
+  type TextOption,
+} from '@statebloom/view/element';
+import {
   type ConstraintViolation,
   formControl,
   formMessageSource,
   type FormSubmission,
-  reportChoice,
 } from '@statebloom/view/forms';
 import {
   type ControlMessages,
-  InstanceMessages,
   messageLocale,
   messageSource,
   type MessageSource,
 } from '@statebloom/view/messages';
 import {
-  cx,
   defineElement,
   html,
   icon,
   ifDefined,
   nothing,
-  render,
   resolveTextDirection,
-  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
-  upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
-import { errorDescription, requiredMarker } from './field-label.js';
-import { HTMLElementBase } from './html-element-base.js';
+import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -104,13 +105,12 @@ const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
  * returned to is read out. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
 const RANGE_ANNOUNCE_DELAY_MS = 500;
 
-/** An inclusive civil-date range as `YYYY-MM-DD` strings. Every commit enforces `start <= end`
- * before this shape reaches a caller: a reversed calendar pick is swapped, a reversed typed range is
- * rejected, so a caller never sees `start > end`. */
-export interface DateRange {
-  readonly end: string;
-  readonly start: string;
-}
+/** An inclusive range of dates as `YYYY-MM-DD` texts, or `['', '']` for none. What the element holds is
+ * always in order: a reversed calendar pick is swapped and a reversed typed range is refused. */
+export type DateRange = readonly [start: string, end: string];
+
+/** What a date picker holds: a `YYYY-MM-DD` text or `''`, and in range mode a {@link DateRange}. */
+export type DatePickerValue = DateRange | string;
 
 /** A neutral, non-coercive named range shortcut rendered as a button in the range dialog. Labels
  * must stay retrospective/relative (see "Range mode" in the file header), never deadline or urgency
@@ -118,161 +118,6 @@ export interface DateRange {
 export interface DatePickerPreset {
   readonly label: string;
   readonly range: DateRange;
-}
-
-/** The control sizes of the date picker's trigger and text-entry fields: the `sm | md | lg` scale
- * every sized control uses. */
-export type DatePickerSize = 'lg' | 'md' | 'sm';
-
-/** Fields shared by both the single-date and range configurations. */
-interface DatePickerSharedConfiguration {
-  /**
-   * The native `autocomplete` attribute of the typed field(s), for example `'bday'`; see
-   * {@link AutocompleteToken}. Default `'off'`. Range mode applies it to both endpoint fields. A
-   * password, one-time code or payment-card token also keeps the value out of the browser's
-   * restorable form state. Ignored unless `textEntry` is true.
-   */
-  readonly autocomplete?: AutocompleteToken;
-  /**
-   * Escape-hatch extra classes on the trigger `<button>`: the override contract (§2/§9). Merged last
-   * through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
-   * deterministically beats the primitive's own default (`class: 'min-h-12'` drops `min-h-10`).
-   */
-  readonly class?: string;
-  /** `aria-describedby` for the trigger button. Chain help/error message ids so the picker
-   * participates in the same `field()` / `formErrorSummary()` contract the other controls use. */
-  readonly describedBy?: string;
-  readonly disabled?: boolean;
-  /**
-   * Inline message shown when `invalid` is true: the static, consumer-owned counterpart of the
-   * picker's own parse/bounds messages. It is wired into the `aria-describedby` of the entry
-   * field(s), or of the trigger button without `textEntry`. In range text-entry mode it renders in
-   * the pair-level slot and describes both endpoints.
-   */
-  readonly errorMessage?: string;
-  /** Visually hides the label (`sr-only`) while keeping it in the accessibility tree, for dense
-   * inline/toolbar layouts (matches `combobox`'s `hideLabel` and the `class="sr-only"` native-label
-   * convention). */
-  readonly hideLabel?: boolean;
-  /** The `id` placed on the trigger `<button>` (defaults to an internal generated id). Set it so a
-   * `formErrorSummary()` anchor (`<a href="#id">`) can focus this control, like the `id` `field()`
-   * assigns a native input. In text-entry mode it lands on the (start) entry field instead. */
-  readonly id?: string; // parse-once-exempt: DOM element id (aria/anchor target), not a domain identifier.
-  /** Marks the control invalid: the bare-presence `data-invalid` attribute (ADR-0008's single
-   * authored styling seam) on the state-bearing node (the trigger, or the entry field in text-entry
-   * mode), mirrored onto the host. The destructive/dashed border keys off `data-invalid` only.
-   * For assistive technology an entry field gets `aria-invalid="true"`. The picker-only trigger is a
-   * button, which does not take `aria-invalid`: its description carries {@link errorMessage}, or the
-   * `invalidValue` message when there is none. */
-  readonly invalid?: boolean;
-  /** Required accessible label — rendered as an associated `<label>` and folded into the trigger's
-   * accessible name alongside the current value. In range text-entry mode it labels the `role="group"`
-   * wrapping the two endpoint fields (each of which carries its own `startLabel`/`endLabel`). */
-  readonly label: string;
-  /** BCP-47 locale for all `Intl` formatting, the first day of the week and the order typed dates are
-   * read in. Default: `messageLocale` of the message catalog, else the runtime's default locale
-   * (`new Intl.DateTimeFormat().resolvedOptions().locale`, resolved once). One locale is used for all of
-   * them, so month and day names and the week start never disagree. */
-  readonly locale?: string;
-  /**
-   * Inclusive latest selectable date as `YYYY-MM-DD`. Optional and absent by default. Enforced on
-   * both commit routes: typed entry rejects a later date inline, and later calendar days render
-   * `aria-disabled="true"`/`data-disabled` and refuse to commit. An unparseable value is ignored (no
-   * bound), never treated as "nothing is selectable". In range mode both endpoints must be in
-   * bounds.
-   */
-  readonly max?: string;
-  /** Inclusive earliest selectable date as `YYYY-MM-DD`. See {@link max}. */
-  readonly min?: string;
-  /** Form field name. The picker is form-associated: a named picker contributes its committed
-   * value to the enclosing form (single mode: `name`; range mode: `{name}-start` and `{name}-end`),
-   * never text a typed-entry field is showing but the picker rejected. Unnamed pickers contribute
-   * nothing. A non-empty `name` attribute on the host takes precedence; this one is then not
-   * submitted. */
-  readonly name?: string;
-  /**
-   * Replaces the default reading of typed text. It receives the trimmed text and returns the date it
-   * means, or `null` to reject it. The `Date` is read in the local time zone (`getFullYear()`,
-   * `getMonth()`, `getDate()`), as `new Date(2026, 5, 20)` is, so build it from local parts rather
-   * than from `new Date('2026-06-20')`, which is UTC midnight and reads as the day before west of
-   * Greenwich. An invalid `Date` rejects. `min` and `max` still apply to the result. When set,
-   * `YYYY-MM-DD` is accepted only if the hook accepts it. By default the text is read as
-   * `YYYY-MM-DD` or as the all-numeric date in the order `locale` writes it (see {@link textEntry}).
-   * Ignored unless `textEntry` is true.
-   */
-  readonly parse?: (text: string) => Date | null;
-  /**
-   * The entry field's placeholder. Default: the `placeholder` message, "YYYY-MM-DD". The placeholder is
-   * a redundant convenience only. The accepted format is stated in the always-visible hint (the
-   * `formatHint` message), because a placeholder disappears the moment typing starts and is not a
-   * substitute for a hint.
-   */
-  readonly placeholder?: string;
-  /**
-   * Height, inline padding and type size of the trigger button, and of the text-entry field and its
-   * calendar button: `sm` is 32px tall, `md` (the default) 40px, `lg` 48px with `text-base`. The
-   * same steps as `size` on `input`, so the controls in a row line up. The calendar
-   * popup is not resized.
-   */
-  readonly size?: DatePickerSize;
-  readonly testId?: string;
-  /**
-   * Opt-in direct text entry. Renders `<input type="text">` field(s) beside an icon-only calendar
-   * trigger. By default a field accepts `YYYY-MM-DD` or an all-numeric date in the order `locale`
-   * writes it (`20/06/2026` for `fr-FR`), in any Unicode decimal digits; see {@link parse} to read
-   * other formats. Typed and calendar-selected values flow through the same commit path, so
-   * `onChange` cannot tell them
-   * apart. When absent or false, only the calendar trigger renders. Range mode renders two fields,
-   * one per endpoint, and never a separator (D1/D2 in the file header).
-   */
-  readonly textEntry?: boolean;
-}
-
-/** Single-date configuration: `value`/`onChange` carry a `YYYY-MM-DD` string. A config without
- * `mode` is single mode. */
-export interface SingleDatePickerConfiguration extends DatePickerSharedConfiguration {
-  /** Discriminant: always absent/undefined in single-date mode (contrast
-   * `RangeDatePickerConfiguration`'s required `mode: 'range'`). Declared rather than omitted so
-   * `config.mode === 'range'` type-narrows the union with no cast, the same technique `slider.ts`'s
-   * `isRangeConfig` documents for its own `Array.isArray(config.value)` split. */
-  readonly mode?: undefined;
-  /** Called with the committed `YYYY-MM-DD` string on day-select, or `''` when cleared. */
-  readonly onChange?: (value: string) => void;
-  /** The currently-selected date as `YYYY-MM-DD`, or `''`/absent for no selection (controlled). A
-   * date that does not exist, such as `2026-02-31`, reads as no selection. */
-  readonly value?: string;
-}
-
-/** Two-date range configuration. `value`/`onChange` carry a `{ start, end }` pair instead of a
- * string; the discriminant is the required `mode: 'range'` field. */
-export interface RangeDatePickerConfiguration extends DatePickerSharedConfiguration {
-  /** Visible label for the end endpoint's typed field. Default: the `end` message, "End". Ignored
-   * unless `textEntry` is true (two labelled fields, never one field plus a separator; D1 in the file
-   * header). */
-  readonly endLabel?: string;
-  readonly mode: 'range';
-  /** Called with the committed range (always `start <= end`) once both dates are chosen, or `null`
-   * when cleared. */
-  readonly onChange?: (value: DateRange | null) => void;
-  /** Neutral preset shortcuts rendered as a button column in the dialog. Defaults to four presets
-   * ("Today" / "Last 7 days" / "Last 30 days" / "This month", from the messages) when omitted; see
-   * `defaultDateRangePresets`. Pass `[]` to render no presets. */
-  readonly presets?: ReadonlyArray<DatePickerPreset>;
-  /** Visible label for the start endpoint's typed field. Default: the `start` message, "Start". See
-   * {@link endLabel}. */
-  readonly startLabel?: string;
-  /** The current range (controlled), or `null`/absent for no selection. */
-  readonly value?: DateRange | null;
-}
-
-/** What a date picker holds: a `YYYY-MM-DD` string or `''`, and in range mode a range or `null`. */
-export type DatePickerValue = DateRange | string | null;
-
-/** Configuration for `<sb-date-picker>`, single or range mode. */
-export type DatePickerConfiguration = SingleDatePickerConfiguration | RangeDatePickerConfiguration;
-
-function isRangeConfig(config: DatePickerConfiguration): config is RangeDatePickerConfiguration {
-  return config.mode === 'range';
 }
 
 /** A civil (calendar) date as plain integers. `month` is 0-indexed (matching `Date`'s month). This is
@@ -284,8 +129,8 @@ interface CalendarDate {
   readonly year: number;
 }
 
-/** A committed range as two `CalendarDate`s, the internal counterpart of the public, ISO-string
- * `DateRange`. Always `start <= end` by construction (every site that builds one enforces it). */
+/** A range as two `CalendarDate`s, the internal counterpart of {@link DateRange}. Always `start <= end`
+ * by construction (every site that builds one enforces it). */
 interface CivilRange {
   readonly end: CalendarDate;
   readonly start: CalendarDate;
@@ -295,7 +140,7 @@ interface CivilRange {
 const ISO_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /**
- * Parse `YYYY-MM-DD`, for configured values, the `min`/`max` bounds and the first step of
+ * Parse `YYYY-MM-DD`, for a written value, the `min`/`max` bounds and the first step of
  * {@link parseEntryText}. `null` for anything else, never a guess. The day is checked against the real
  * days in the month: `utcInstant` would roll `2026-02-30` forward to March 2, a different date.
  *
@@ -367,14 +212,6 @@ function sameDate(a: CalendarDate, b: CalendarDate): boolean {
   return a.year === b.year && a.month === b.month && a.day === b.day;
 }
 
-function sameOptionalDate(a: CalendarDate | null, b: CalendarDate | null): boolean {
-  return a === null || b === null ? a === b : sameDate(a, b);
-}
-
-function sameRange(a: CivilRange | null, b: CivilRange | null): boolean {
-  return a === null || b === null ? a === b : sameDate(a.start, b.start) && sameDate(a.end, b.end);
-}
-
 function todayCivil(): CalendarDate {
   // "Today" in the user's own local calendar: the civil date they would name looking at a wall clock.
   const now = new Date();
@@ -389,15 +226,12 @@ function compareDate(a: CalendarDate, b: CalendarDate): number {
   return utcInstant(a).getTime() - utcInstant(b).getTime();
 }
 
-const toRange = (range: CivilRange | null): DateRange | null =>
-  range && { end: toISO(range.end), start: toISO(range.start) };
+const NO_RANGE: DateRange = ['', ''];
 
-/** Parses a public `DateRange` into a `CivilRange`, defensively re-sorting to `start <= end` even if a
- * caller-supplied `value` arrived reversed. `null` for an absent/unparseable range. */
-function parseRange(value: DateRange | null | undefined): CivilRange | null {
-  if (!value) return null;
-  const start = parseISO(value.start);
-  const end = parseISO(value.end);
+/** Parses a public range, sorted to `start <= end`. `null` for anything else, an open end too. */
+function parseRange(value: unknown): CivilRange | null {
+  if (!Array.isArray(value) || value.length !== 2) return null;
+  const [start, end] = value.map((text) => (typeof text === 'string' ? parseISO(text) : null));
   if (!start || !end) return null;
   return compareDate(start, end) <= 0 ? { end, start } : { end: start, start: end };
 }
@@ -482,14 +316,8 @@ interface DateBounds {
   readonly min: CalendarDate | null;
 }
 
-/** The optional `min`/`max` window. Both live on the shared configuration, so single and range mode
- * resolve the same window through this helper. */
-function resolveBounds(config: DatePickerConfiguration): DateBounds {
-  return {
-    max: config.max ? parseISO(config.max.trim()) : null,
-    min: config.min ? parseISO(config.min.trim()) : null,
-  };
-}
+const parseBound = (text: string | undefined): CalendarDate | null =>
+  text ? parseISO(text.trim()) : null;
 
 /** True when `date` falls outside the (inclusive) bounds. An absent bound never excludes anything. */
 function outOfBounds(date: CalendarDate, bounds: DateBounds): boolean {
@@ -511,10 +339,10 @@ function defaultDateRangePresets(text: DatePickerMessages): ReadonlyArray<DatePi
   const today = todayCivil();
   const monthStart: CalendarDate = { day: 1, month: today.month, year: today.year };
   return [
-    { label: text.today, range: { end: toISO(today), start: toISO(today) } },
-    { label: text.lastDays(7), range: { end: toISO(today), start: toISO(addDays(today, -6)) } },
-    { label: text.lastDays(30), range: { end: toISO(today), start: toISO(addDays(today, -29)) } },
-    { label: text.thisMonth, range: { end: toISO(today), start: toISO(monthStart) } },
+    { label: text.today, range: [toISO(today), toISO(today)] },
+    { label: text.lastDays(7), range: [toISO(addDays(today, -6)), toISO(today)] },
+    { label: text.lastDays(30), range: [toISO(addDays(today, -29)), toISO(today)] },
+    { label: text.thisMonth, range: [toISO(monthStart), toISO(today)] },
   ];
 }
 
@@ -848,6 +676,87 @@ const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =
     formMessageSource
   );
 
+/** What `<sb-date-picker>` and `datePicker()` take. */
+export const datePickerDeclaration = /* @__PURE__ */ declareElement({
+  display: 'block',
+  props: {
+    /** The visible label of the picker, and its name. In range text entry it names the group of the two
+     * fields. */
+    label: { type: 'string' },
+    /** Hides `label` visually and keeps it as the accessible name. */
+    hideLabel: false,
+    /** Ids of the elements that name the picker, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the picker. */
+    describedby: { type: 'string' },
+    /** Help that is always there, under the picker and in its description. */
+    hint: { type: 'string' },
+    /** Shown while `invalid` is set and the picker has nothing to say about typed text itself. */
+    errorMessage: { type: 'string' },
+    /** Marks the picker as invalid. The page decides when. The trigger is a button, which takes no
+     * `aria-invalid`, so its description carries `errorMessage` or the `invalidValue` message. */
+    invalid: false,
+    /** The name the form submits the date under. A range submits `{name}-start` and `{name}-end`. */
+    name: { default: '', reflect: true },
+    /** The date as `YYYY-MM-DD` or `''`, and `[start, end]` or `['', '']` for a range. One that does not
+     * exist, such as `2026-02-31`, is none. The attribute, or `value-start` and `value-end` for a range,
+     * sets `defaultValue`, which a form reset restores. */
+    value: {
+      default: '',
+      defaultProperty: 'defaultValue',
+      pairAttributes: ['value-start', 'value-end'],
+    },
+    /** The form needs a date here. Shows a ` *` after the label. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    /** One date, or a range with a start and an end. */
+    mode: { type: ['range', 'single'], default: 'single' },
+    /** The first date that can be chosen, as `YYYY-MM-DD`. Earlier days cannot be picked, and typed ones
+     * are refused. A `value` before it is kept and makes the form invalid. */
+    min: { type: 'string' },
+    /** The last date that can be chosen; see `min`. */
+    max: { type: 'string' },
+    /** The language of month and day names, the first day of the week and the order typed dates are read
+     * in. Default: `messageLocale` of the message catalog, else the browser's. */
+    locale: { type: 'string' },
+    /** Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high. */
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    /** Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in
+     * the text under the field, because a placeholder goes as soon as typing starts. */
+    placeholder: { type: 'string' },
+    /** What the browser may fill in to the text fields, such as `bday`. A password, one-time code or
+     * payment card token also keeps the date out of the browser's stored form state. */
+    autocomplete: { type: 'string' } as TextOption<AutocompleteToken>,
+    /** Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the
+     * numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits. */
+    textEntry: false,
+    /** The label of the start field of a range. Default: the `start` message. */
+    startLabel: { type: 'string' },
+    /** The label of the end field of a range. Default: the `end` message. */
+    endLabel: { type: 'string' },
+  },
+  properties: {
+    /** The buttons under a range calendar. Default: today, the last 7 and 30 days and this month. `[]`
+     * shows none. */
+    presets: undefined as readonly DatePickerPreset[] | undefined,
+    /** Reads typed text in place of the picker: returns the date it means, or `null` to refuse it. The
+     * `Date` is read in the local time zone, so build it from its parts (`new Date(2026, 5, 20)`):
+     * `new Date('2026-06-20')` is the day before west of Greenwich. `min` and `max` still
+     * apply. */
+    parse: undefined as ((text: string) => Date | null) | undefined,
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  messages: datePickerText,
+  rootClass: true,
+  // The first one is the field in text entry. A click on the trigger would open the calendar.
+  control: { labelClick: 'focus', rendered: '[data-dp-input], [data-dp-trigger]' },
+});
+
+/** The control sizes of the date picker's trigger and text-entry fields: the `sm | md | lg` scale
+ * every sized control uses. */
+export type DatePickerSize = ElementOptions<typeof datePickerDeclaration>['size'];
+
 /** Which endpoint of a typed range a state refers to. */
 type RangeEndpoint = 'end' | 'start';
 
@@ -866,23 +775,34 @@ interface RangeEntryError {
 
 let datePickerSeq = 0;
 
+/** The name of the picker, as `aria-label` and `aria-labelledby` carry it. */
+interface PickerName {
+  readonly label: string | undefined;
+  readonly labelledby: string | undefined;
+}
+
 /**
- * The date-picker element; the file header documents its behaviour and contracts. The
- * `@customElement` annotation names the tag the class ships with (`DATE_PICKER_DEFAULT_TAG`); a
- * consumer may register it under any tag with {@link defineDatePicker}.
- * @customElement sb-date-picker
+ * `<sb-date-picker>`: a button that opens a calendar, with text fields beside it when `text-entry` is
+ * set. The file header has its keys.
+ *
+ * ```html
+ * <sb-date-picker label="Due" name="due" value="2026-06-20" text-entry></sb-date-picker>
+ * <sb-date-picker label="Stay" name="stay" mode="range"></sb-date-picker>
+ * ```
+ *
+ * It submits the date under `name` (a range as `{name}-start` and `{name}-end`) and fires `input` and
+ * `change` when a date was picked, typed or cleared. Writing the `value` it already has keeps text the
+ * user has not finished; any other `value` replaces it.
  */
-export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
+export class DatePickerElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(datePickerDeclaration))
+{
   readonly #baseId = `sb-date-picker-${(datePickerSeq += 1)}`;
-  readonly #messages = new InstanceMessages(datePickerText, () => {
-    if (this.#config !== null) this.#renderView();
-  });
-  #config: DatePickerConfiguration | null = null;
+  /** The picker's name, for the validity message. */
+  #name = '';
   #open = false;
-  /** Committed value as a civil date, or null for no selection. Single-date mode only. */
-  #value: CalendarDate | null = null;
-  /** Committed range, or null for no selection. Range mode only. */
-  #rangeValue: CivilRange | null = null;
+  /** The value the texts below belong to. Another one, from the host or a reset, replaces them. */
+  #held = '';
   /** The first-picked day of an in-progress two-click range selection; null when no pick is pending.
    * Range mode only. */
   #rangeAnchor: CalendarDate | null = null;
@@ -902,13 +822,6 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   #rangeEndDraft: string | null = null;
   /** The refusal state of the last typed-range commit attempt, or `null` when there is none. */
   #rangeEntryError: RangeEntryError | null = null;
-  /** What a form reset restores: the first configured value of the mode, until a host writes a
-   * default. */
-  #default: DatePickerValue | undefined;
-  /** A value written before the first `configuration`, which says the mode. */
-  #early: DatePickerValue | undefined;
-  /** Whether the value was written, picked or restored since it last showed the default. */
-  #changed = false;
   /** The range announcement that waits for focus to be back on the trigger. */
   #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
@@ -919,13 +832,12 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     reference: () => this.querySelector<HTMLElement>('[data-dp-trigger]'),
   });
 
-  /** Overrides the built-in text for this element. */
-  public get messages(): Partial<DatePickerMessages & ControlMessages> | undefined {
-    return this.#messages.override;
-  }
+  /** The anchor watches the dialog from the render that shows it until it closes. */
+  #anchored = false;
 
-  public set messages(messages: Partial<DatePickerMessages & ControlMessages> | undefined) {
-    this.#messages.override = messages;
+  public constructor() {
+    super();
+    this.addEventListener('focusout', this.#onFocusout);
   }
 
   /** `'date'`, as on the native control. */
@@ -933,159 +845,77 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     return 'date';
   }
 
-  /** The committed value: `YYYY-MM-DD` or `''`, and for a range `{ start, end }` or `null`. Writing it
-   * replaces text the user was typing and leaves {@link defaultValue} alone. A date outside `min` and
-   * `max` is kept and reported through `validity`. */
-  public get value(): DatePickerValue {
-    const config = this.#config;
-    if (config === null) return this.#early ?? this.#default ?? '';
-    return isRangeConfig(config)
-      ? toRange(this.#rangeValue)
-      : this.#value
-        ? toISO(this.#value)
-        : '';
+  get #isRange(): boolean {
+    return this.mode === 'range';
   }
 
-  public set value(value: DatePickerValue) {
-    this.#changed = true;
-    if (this.#config === null) this.#early = value;
-    else this.#show(value);
+  /** The chosen date, or `null` for none and in range mode. */
+  get #date(): CalendarDate | null {
+    const { value } = this;
+    return typeof value === 'string' ? parseISO(value) : null;
   }
 
-  /** What a form reset restores, and what shows until something changes the value. */
-  public get defaultValue(): DatePickerValue {
-    const config = this.#config;
-    if (config === null) return this.#default ?? '';
-    if (isRangeConfig(config)) return toRange(this.#read(this.#default).range);
-    const { date } = this.#read(this.#default);
-    return date ? toISO(date) : '';
+  /** The chosen range, or `null` for none and in single mode. */
+  get #range(): CivilRange | null {
+    return parseRange(this.value);
   }
 
-  public set defaultValue(value: DatePickerValue) {
-    this.#default = value;
-    if (this.#config !== null && !this.#changed) this.#show(value);
+  get #bounds(): DateBounds {
+    return { max: parseBound(this.max), min: parseBound(this.min) };
   }
 
-  /** `value` as the mode reads it. One of the other mode, or no date, is no selection. */
-  #read(value: DatePickerValue | undefined): {
-    date: CalendarDate | null;
-    range: CivilRange | null;
-  } {
-    const range = this.#config !== null && isRangeConfig(this.#config);
-    return {
-      date: !range && typeof value === 'string' ? parseISO(value) : null,
-      range: range && typeof value === 'object' ? parseRange(value) : null,
-    };
-  }
-
-  /** Commit `value` outside a user gesture: typed drafts and their errors, a pending range anchor and
-   * an open calendar are all dropped. A native `form.reset()` has already blanked the light-DOM text
-   * fields by now, and lit would skip rewriting a field whose bound value did not change, so the text
-   * is written back explicitly. */
-  #show(value: DatePickerValue | undefined): void {
-    let next = this.#read(value);
-    const range = this.#config !== null && isRangeConfig(this.#config);
-    // A value that does not fit the mode gives the default.
-    if (typeof value === 'string' ? range && value !== '' : !range && value) {
-      next = this.#read(this.#default);
+  /** The value as the mode reads it. One of the other mode gives the default. */
+  protected override constrainOption(name: string, value: unknown): unknown {
+    if (name !== 'value' && name !== 'defaultValue') return value;
+    const range = this.#isRange;
+    if (range && Array.isArray(value)) {
+      const civil = parseRange(value);
+      return civil === null ? NO_RANGE : [toISO(civil.start), toISO(civil.end)];
     }
-    this.#value = next.date;
-    this.#rangeValue = next.range;
+    if (!range && typeof value === 'string') return parseISO(value) === null ? '' : value;
+    if (name === 'value') return this.defaultValue;
+    return range ? NO_RANGE : '';
+  }
+
+  protected override optionChanged(name: string): void {
+    const held = String(this.value);
+    if (held !== this.#held || name === 'mode' || name === 'textEntry') {
+      this.#held = held;
+      this.#dropEntry();
+      this.#closeDialog(false);
+    }
+    if (this.isActive) this.syncForm();
+  }
+
+  protected override updated(): void {
+    this.#held = String(this.value);
+    this.#restoreEntryText();
+    this.syncForm();
+    if (this.#open && !this.#anchored) {
+      this.#anchored = true;
+      this.#anchor.start();
+    }
+    if (this.#focusGridPending) {
+      this.#focusGridPending = false;
+      this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.focus();
+    }
+  }
+
+  /** Forget what the user has not finished: typed text and its errors, and a first pick of a range. */
+  #dropEntry(): void {
     this.#rangeAnchor = null;
     this.#entryDraft = null;
     this.#entryError = null;
     this.#rangeStartDraft = null;
     this.#rangeEndDraft = null;
     this.#rangeEntryError = null;
+  }
+
+  public override disconnectedCallback(): void {
+    // A move/reconnect ends the gesture (as for menu/popover): close without focus restore, so the
+    // reconnect renders closed rather than open with no outside-click listener or anchor.
     this.#closeDialog(false);
-    this.#renderView();
-    this.#restoreEntryText();
-  }
-
-  public set configuration(config: DatePickerConfiguration) {
-    const previous = this.#config;
-    this.#config = config;
-    // The value reset restores: what the picker was first configured with (per mode).
-    const firstOfMode = previous === null || isRangeConfig(previous) !== isRangeConfig(config);
-    // A re-push that carries the same committed value (a parent re-render, a store tick, a sibling
-    // field's edit) is not a new authoritative value, so it must not discard in-flight typed text or
-    // its error. Only a changed value (the controlled path: onChange, new config, the field
-    // re-mirrors) or a mode switch replaces the drafts.
-    let valueChanged: boolean;
-    if (isRangeConfig(config)) {
-      const next = parseRange(config.value);
-      valueChanged =
-        previous === null || !isRangeConfig(previous) || !sameRange(this.#rangeValue, next);
-      this.#rangeValue = next;
-      this.#value = null;
-    } else {
-      const next = config.value ? parseISO(config.value) : null;
-      valueChanged =
-        previous === null || isRangeConfig(previous) || !sameOptionalDate(this.#value, next);
-      this.#value = next;
-      this.#rangeValue = null;
-    }
-    if (firstOfMode) {
-      this.#changed = false;
-      // A default of the other mode does not count.
-      if (
-        this.#default === undefined ||
-        (typeof this.#default === 'object') !== isRangeConfig(config)
-      ) {
-        this.#default = config.value ?? (isRangeConfig(config) ? null : '');
-      }
-    } else {
-      this.#changed ||= valueChanged;
-    }
-    if (valueChanged) {
-      this.#rangeAnchor = null;
-      this.#entryDraft = null;
-      this.#entryError = null;
-      this.#rangeStartDraft = null;
-      this.#rangeEndDraft = null;
-      this.#rangeEntryError = null;
-    }
-    // Disabling while the calendar is open ends the gesture: the dialog closes rather than staying
-    // live behind a frozen field.
-    if (this.#open && this.#isDisabled()) this.#closeDialog(false);
-    else this.#renderView();
-    const pending = this.takePendingState();
-    if (pending !== null) this.restoreFormState(pending.state);
-  }
-
-  public get configuration(): DatePickerConfiguration | null {
-    return this.#config;
-  }
-
-  /** Observed so a host `name` added, changed or removed later renames the submitted entries. */
-  public static readonly observedAttributes: readonly string[] = ['name', 'required'];
-
-  public attributeChangedCallback(name: string): void {
-    if ((name !== 'name' || this.hostWroteName()) && this.#config) this.#renderView();
-  }
-
-  public connectedCallback(): void {
-    setDefaultDisplay(this, 'block');
-    this.#messages.connect();
-    upgradeProperties(this, ['messages', 'configuration']);
-    this.upgradeFormProperties();
-    this.addEventListener('focusout', this.#onFocusout);
-    if (this.#config) this.#renderView();
-  }
-
-  /**
-   * Focus the control a user types into: the text-entry input (the start input in range entry), or
-   * the trigger button in picker-only mode. This host is a light-DOM custom element with no
-   * `tabindex`, so the inherited `focus()` does nothing. The picker-only label's click goes to the
-   * same trigger.
-   */
-  public override focus(options?: FocusOptions): void {
-    const target = this.querySelector<HTMLElement>('[data-dp-input], [data-dp-trigger]');
-    if (target === null) {
-      super.focus(options);
-      return;
-    }
-    target.focus(options);
+    super.disconnectedCallback();
   }
 
   /**
@@ -1099,123 +929,96 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     if (accepted) this.form?.requestSubmit();
   }
 
-  public disconnectedCallback(): void {
-    this.#messages.disconnect();
-    // A move/reconnect ends the gesture (as for menu/popover): close without focus restore, so the
-    // reconnect renders closed rather than open with no outside-click listener or anchor.
-    this.#closeDialog(false);
-    this.removeEventListener('focusout', this.#onFocusout);
-    document.removeEventListener('pointerdown', this.#onOutsidePointer, true);
-    document.removeEventListener('keydown', this.#onDocumentKeydown);
-    this.#anchor.stop();
-  }
-
   #locale(): string {
-    return this.#config?.locale ?? messageLocale.peek() ?? defaultLocale();
+    return this.locale ?? messageLocale.peek() ?? defaultLocale();
   }
 
-  /** A typed date's meaning: the `parse` hook's answer when one is configured (its `Date` read in the
-   * local time zone), else `YYYY-MM-DD` or the numeric date in the configured locale's order. */
+  /** A typed date's meaning: the `parse` hook's answer when there is one (its `Date` read in the
+   * local time zone), else `YYYY-MM-DD` or the numeric date in the locale's order. */
   #parseEntry(raw: string): CalendarDate | null {
-    const hook = this.#config?.parse;
-    if (hook) {
-      const date = hook(raw.trim());
+    const { parse } = this;
+    if (parse) {
+      const date = parse(raw.trim());
       return date ? civilOfLocalDate(date) : null;
     }
     return parseEntryText(raw, this.#locale());
   }
 
-  #isDisabled(): boolean {
-    return this.#config?.disabled === true || this.isDisabled();
-  }
-
   #openDialog(): void {
-    if (this.#open || this.#isDisabled()) return;
-    const config = this.#config;
+    if (this.#open || this.isDisabled()) return;
     this.#open = true;
     this.#seedRangeAnchorFromTypedStart();
-    this.#focused =
-      config && isRangeConfig(config)
-        ? (this.#rangeAnchor ?? this.#rangeValue?.start ?? todayCivil())
-        : (this.#value ?? todayCivil());
+    this.#focused = this.#rangeAnchor ?? this.#range?.start ?? this.#date ?? todayCivil();
     document.addEventListener('pointerdown', this.#onOutsidePointer, true);
     document.addEventListener('keydown', this.#onDocumentKeydown);
     this.#focusGridPending = true;
-    this.#renderView();
-    this.#anchor.start();
+    this.requestUpdate();
   }
 
   #closeDialog(restoreFocus: boolean): void {
     if (!this.#open) return;
     this.#open = false;
     this.#focused = null;
+    this.#focusGridPending = false;
     // A pending (anchor-only) range pick does not survive a close: Escape/outside-click cancels it,
     // as single mode discards an uncommitted focus move. The next open always starts fresh.
     this.#rangeAnchor = null;
     document.removeEventListener('pointerdown', this.#onOutsidePointer, true);
     document.removeEventListener('keydown', this.#onDocumentKeydown);
+    this.#anchored = false;
     this.#anchor.stop();
-    this.#renderView();
+    this.requestUpdate();
     if (restoreFocus) this.querySelector<HTMLElement>('[data-dp-trigger]')?.focus();
   }
 
-  /** Dispatches to the single- or range-mode selection handler; the caller (click handler, grid
-   * Enter/Space) does not need to know which mode is active. */
+  /** A picked day (a click, or Enter and Space in the grid): the date, or one end of a range. */
   #selectDay(date: CalendarDate): void {
-    const config = this.#config;
     // A disabled picker commits nothing, even from a dialog that was open when it was disabled.
-    if (!config || this.#isDisabled()) return;
+    if (this.isDisabled()) return;
     // An out-of-bounds day is inert: the dialog stays open so the user can pick again, as if they
     // had clicked the gap between cells. Nothing is committed and nothing is clamped to the nearest
-    // in-bounds date (that would be a different date than the one they clicked). The check runs
-    // before the mode split, so a bounded range refuses the same days a bounded single date does;
-    // with neither `min` nor `max` set, `outOfBounds` is always false.
-    if (outOfBounds(date, resolveBounds(config))) return;
-    if (isRangeConfig(config)) {
-      this.#selectRangeDay(config, date);
-      return;
-    }
-    this.#commitSingle(config, date);
-    this.#closeDialog(true);
+    // in-bounds date (that would be a different date than the one they clicked).
+    if (outOfBounds(date, this.#bounds)) return;
+    if (this.#isRange) this.#selectRangeDay(date);
+    else this.#commit(toISO(date));
   }
 
   /**
-   * The single commit path for single-date mode. Both routes (a calendar day pick and a typed
-   * entry) go through here, so `onChange` receives the same `YYYY-MM-DD` string and the element ends
-   * in the same state either way; a consumer cannot tell which route produced a value, because there
-   * is only one.
+   * The one path of every choice: a picked day, a preset, typed text and Clear. It closes the calendar
+   * and gives focus back first, so that a listener finds the picker settled, and reports `input` and
+   * `change` unless this is the value already held. A consumer cannot tell which route a value took.
    */
-  #commitSingle(config: SingleDatePickerConfiguration, date: CalendarDate): void {
-    const changed = !sameOptionalDate(this.#value, date);
-    this.#value = date;
-    this.#entryDraft = null;
-    this.#entryError = null;
-    this.#changed = true;
-    this.syncForm();
-    this.#report(changed, () => config.onChange?.(toISO(date)));
-  }
-
-  /** A committed value is one step: `input` and `change`, unless it is the value already held. */
-  #report(changed: boolean, callback: () => void): void {
-    if (changed) reportChoice(this, callback);
-    else callback();
-  }
-
-  /** The single-date config, or `null` in range mode — the narrowing the typed-entry paths need. */
-  #singleConfig(): SingleDatePickerConfiguration | null {
-    const config = this.#config;
-    if (!config || isRangeConfig(config)) return null;
-    return config;
-  }
-
-  #textEntryConfig(): SingleDatePickerConfiguration | null {
-    const config = this.#singleConfig();
-    return config?.textEntry === true ? config : null;
+  #commit(next: DatePickerValue): void {
+    const changed = String(next) !== this.#held;
+    const wasOpen = this.#open;
+    // Before the write, which would take it for the host's.
+    this.#held = String(next);
+    this.#dropEntry();
+    this.value = next;
+    this.requestUpdate();
+    this.#closeDialog(true);
+    if (changed) {
+      this.emit('input');
+      this.emit('change');
+    }
+    clearTimeout(this.#rangeAnnouncement);
+    // What is spoken is the range now held: a listener may have written another one, or none. The
+    // dialog's own live region leaves with it, so the commit is spoken here (#49). Focus goes back to the
+    // trigger when it closes, and what a screen reader says about that drops an announcement made in the
+    // same moment (#456).
+    const range = this.#range;
+    if (range === null) return;
+    const message = this.#rangeMessage(range);
+    if (wasOpen) {
+      this.#rangeAnnouncement = setTimeout(() => announce(message), RANGE_ANNOUNCE_DELAY_MS);
+    } else {
+      announce(message);
+    }
   }
 
   /** The text the entry field shows: the user's in-flight draft, else the committed value. */
   #entryValue(): string {
-    return this.#entryDraft ?? (this.#value ? toISO(this.#value) : '');
+    return this.#entryDraft ?? String(this.value);
   }
 
   readonly #onEntryInput = (event: Event): void => {
@@ -1225,7 +1028,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     // typing, never raised keystroke by keystroke while a value is still half-entered.
     if (this.#entryError !== null) {
       this.#entryError = null;
-      this.#renderView();
+      this.syncForm();
+      this.requestUpdate();
     }
   };
 
@@ -1257,178 +1061,91 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   /**
    * Parse and commit the typed draft. Called on Enter and on the field's native `change`
    * (i.e. leaving the field after editing). A no-op when nothing has been typed since the last
-   * commit, so re-blurring an untouched field never re-fires `onChange`. Returns whether the field
-   * now holds an accepted value (or none): `false` when the typed text was rejected.
+   * commit. Returns whether the field now holds an accepted value (or none): `false` when the typed
+   * text was rejected.
    */
   #commitEntry(): boolean {
-    const config = this.#textEntryConfig();
     const draft = this.#entryDraft;
-    if (!config) return false;
     if (draft === null) return this.#entryError === null;
     const raw = draft.trim();
-
     if (raw === '') {
-      // An emptied field is a clear: the same `''` the Clear control commits.
-      this.#entryDraft = null;
-      this.#entryError = null;
-      const hadValue = this.#value !== null;
-      this.#value = null;
-      this.#changed = true;
-      this.syncForm();
-      if (hadValue) reportChoice(this, () => config.onChange?.(''));
-      this.#renderAfterEntry(config);
+      this.#commit('');
       return true;
     }
-
     const parsed = this.#parseEntry(raw);
-    if (!parsed) {
-      this.#entryError = 'format';
-      this.#renderView();
-      return false;
+    if (parsed && !outOfBounds(parsed, this.#bounds)) {
+      this.#commit(toISO(parsed));
+      return true;
     }
-    if (outOfBounds(parsed, resolveBounds(config))) {
-      this.#entryError = 'range';
-      this.#renderView();
-      return false;
-    }
-    this.#commitSingle(config, parsed);
-    this.#renderAfterEntry(config);
-    return true;
+    this.#entryError = parsed ? 'range' : 'format';
+    if (this.isActive) this.syncForm();
+    this.requestUpdate();
+    return false;
   }
 
-  /** Render after a typed commit. lit rewrites a field only when its bound value differs from the
-   * last render, so a configuration pushed by `onChange` with the previous value would leave the
-   * typed text on screen: write the text back explicitly. */
-  #renderAfterEntry(committed: DatePickerConfiguration): void {
-    this.#renderView();
-    if (this.#config !== committed) this.#restoreEntryText();
-  }
-
-  /** The inline message to show below the entry field, or `null` when there is nothing to say. */
-  #entryMessage(config: SingleDatePickerConfiguration): string | null {
-    const rejection = this.#rejectionMessage();
-    if (rejection !== null) return rejection;
-    // Consumer-owned invalidity (a form-level verdict), shown when the picker itself has no verdict
-    // of its own to report.
-    return config.invalid === true && config.errorMessage ? config.errorMessage : null;
+  /** The page's own message, shown while the picker has no verdict of its own. */
+  #pageMessage(): string | null {
+    return this.invalid && this.errorMessage ? this.errorMessage : null;
   }
 
   /** The message for the picker's own refusal of typed text (single or range), or `null` when the last
    * typed commit was accepted or nothing was typed. Shared by the inline message and form validity. */
   #rejectionMessage(): string | null {
-    const single = this.#textEntryConfig();
-    if (single) {
-      if (this.#entryError === 'format') {
-        return this.#messages.text.invalidFormat;
-      }
-      if (this.#entryError === 'range') {
-        return this.#outOfRangeMessage(single);
-      }
-      return null;
-    }
-    const range = this.#rangeEntryConfig();
     const error = this.#rangeEntryError;
-    if (!range || !error) return null;
-    if (error.reversed) return this.#messages.text.reversedRange;
-    return this.#rangeFieldMessage(range, error.start) ?? this.#rangeFieldMessage(range, error.end);
+    if (error === null) return this.#errorMessage(this.#entryError);
+    if (error.reversed) return this.text.reversedRange;
+    return this.#errorMessage(error.start) ?? this.#errorMessage(error.end);
   }
 
   /** The out-of-window message, with the locale-formatted bounds. */
-  #outOfRangeMessage(config: DatePickerConfiguration): string {
-    const { max, min } = resolveBounds(config);
-    // A new configuration can take the limits away from under a refused date.
-    if (max === null && min === null) return this.#messages.text.invalidFormat;
+  #outOfRangeMessage(): string {
+    const { max, min } = this.#bounds;
+    // The page can take the limits away from under a refused date.
+    if (max === null && min === null) return this.text.invalidFormat;
     const locale = this.#locale();
-    return this.#messages.text.outOfRange({
+    return this.text.outOfRange({
       max: max && formatMedium(max, locale),
       min: min && formatMedium(min, locale),
     });
   }
 
   /** The two-click range flow: the first pick sets `#rangeAnchor` and leaves the dialog open; the
-   * second pick commits `{ start, end }` (swapped into order if picked in reverse) and closes, the
-   * same commit-and-close shape single mode uses. A pick after a completed range (the dialog
-   * necessarily reopened, since `#rangeAnchor` is cleared on close) always starts a new range. */
-  #selectRangeDay(config: RangeDatePickerConfiguration, date: CalendarDate): void {
+   * second pick commits the range (swapped into order if picked in reverse). A pick after a completed
+   * range (the dialog necessarily reopened, since `#rangeAnchor` is cleared on close) always starts a
+   * new range. */
+  #selectRangeDay(date: CalendarDate): void {
     const anchor = this.#rangeAnchor;
     if (!anchor) {
-      this.#rangeAnchor = date;
       // The committed range stays in place until a second pick replaces it: cancelling (Escape /
       // outside click) must leave the displayed and submitted range untouched.
       // In typed-entry mode a first pick also settles the start field's text, so the two routes
       // stay visibly in step: the pending anchor and a typed-but-uncommitted start are the same
       // state, reached from different directions. Stale drafts are dropped so the fields mirror what
       // the calendar shows rather than text the user abandoned.
-      this.#rangeStartDraft = null;
-      this.#rangeEndDraft = null;
-      this.#rangeEntryError = null;
+      this.#dropEntry();
+      this.#rangeAnchor = date;
       this.#focused = date;
-      this.#renderView();
+      this.syncForm();
+      this.requestUpdate();
       return;
     }
     // D4: the calendar swaps a reversed pick, unlike typed text. "The swap follows the gesture that
     // supplies the second endpoint": a click carries no ordering intent and rewrites no text the
     // user authored.
-    const reversed = compareDate(anchor, date) > 0;
-    const start = reversed ? date : anchor;
-    const end = reversed ? anchor : date;
-    this.#commitRange(config, start, end);
-    this.#closeDialog(true);
+    const [start, end] = compareDate(anchor, date) > 0 ? [date, anchor] : [anchor, date];
+    this.#commit([toISO(start), toISO(end)]);
   }
 
-  /**
-   * The single commit path for range mode, the counterpart of `#commitSingle`. All three routes
-   * (the two-click calendar flow, a preset button, and typed entry) go through here, so `onChange`
-   * receives the same `{ start, end }` and the element ends in the same state; a consumer cannot
-   * tell which route produced a range, because there is only one. Callers own closing the dialog
-   * (the typed route has none open).
-   */
-  #commitRange(config: RangeDatePickerConfiguration, start: CalendarDate, end: CalendarDate): void {
-    const changed = !sameRange(this.#rangeValue, { end, start });
-    this.#rangeValue = { end, start };
-    this.#rangeAnchor = null;
-    this.#rangeStartDraft = null;
-    this.#rangeEndDraft = null;
-    this.#rangeEntryError = null;
-    this.#changed = true;
-    this.syncForm();
-    this.#report(changed, () => config.onChange?.({ end: toISO(end), start: toISO(start) }));
-    // The dialog closes on every route but typed entry, and its own live region leaves with it, so
-    // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
-    // screen reader says about that drops an announcement made in the same moment (#456).
-    // What is spoken is the range now held: `onChange` may have pushed another one, or none.
-    clearTimeout(this.#rangeAnnouncement);
-    if (!this.#rangeValue) return;
-    const message = this.#rangeMessage(this.#rangeValue);
-    if (this.#open) {
-      this.#rangeAnnouncement = setTimeout(() => announce(message), RANGE_ANNOUNCE_DELAY_MS);
-    } else {
-      announce(message);
-    }
-  }
-
-  /** The "Selected range" sentence for a committed range, in the configured locale. */
+  /** The "Selected range" sentence for a committed range, in the picker's locale. */
   #rangeMessage(range: { readonly end: CalendarDate; readonly start: CalendarDate }): string {
     const locale = this.#locale();
-    return this.#messages.text.rangeSelected(
-      formatFull(range.start, locale),
-      formatFull(range.end, locale)
-    );
+    return this.text.rangeSelected(formatFull(range.start, locale), formatFull(range.end, locale));
   }
 
-  #selectPreset(config: RangeDatePickerConfiguration, preset: DatePickerPreset): void {
-    if (this.#isDisabled()) return;
+  #selectPreset(preset: DatePickerPreset): void {
     const range = parseRange(preset.range);
-    if (!range || rangeOutOfBounds(range, resolveBounds(config))) return;
-    this.#commitRange(config, range.start, range.end);
-    this.#closeDialog(true);
-  }
-
-  /** The range config, or `null` unless both range mode and `textEntry` are active. */
-  #rangeEntryConfig(): RangeDatePickerConfiguration | null {
-    const config = this.#config;
-    if (!config || !isRangeConfig(config) || config.textEntry !== true) return null;
-    return config;
+    if (this.isDisabled() || !range || rangeOutOfBounds(range, this.#bounds)) return;
+    this.#commit([toISO(range.start), toISO(range.end)]);
   }
 
   /** The text a range endpoint's field shows: the user's in-flight draft, else a pending calendar
@@ -1439,8 +1156,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     // A pending calendar anchor outranks the committed range it is about to replace: the start field
     // shows the anchor and the end field waits for the second pick.
     if (this.#rangeAnchor) return endpoint === 'start' ? toISO(this.#rangeAnchor) : '';
-    const range = this.#rangeValue;
-    return range ? toISO(endpoint === 'start' ? range.start : range.end) : '';
+    const [start, end] = this.value as DateRange;
+    return endpoint === 'start' ? start : end;
   }
 
   /**
@@ -1451,10 +1168,9 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * typed start is unparseable or out of bounds.
    */
   #seedRangeAnchorFromTypedStart(): void {
-    const config = this.#rangeEntryConfig();
-    if (!config || this.#rangeAnchor || this.#rangeValue) return;
+    if (!this.#isRange || !this.textEntry || this.#range !== null) return;
     const start = this.#parseEntry(this.#rangeEntryValue('start').trim());
-    if (!start || outOfBounds(start, resolveBounds(config))) return;
+    if (!start || outOfBounds(start, this.#bounds)) return;
     if (this.#rangeEntryValue('end').trim() !== '') return;
     this.#rangeAnchor = start;
   }
@@ -1468,7 +1184,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     // moment the user resumes typing, in either field, since a pair-level fault belongs to both.
     if (this.#rangeEntryError !== null) {
       this.#rangeEntryError = null;
-      this.#renderView();
+      this.syncForm();
+      this.requestUpdate();
     }
   }
 
@@ -1508,13 +1225,10 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * between the two fields of a half-entered range has not finished, and flagging them would be
    * keystroke-by-keystroke feedback. Everything else (unparseable text, an out-of-bounds endpoint, a
    * reversed pair) is reported either way, since those are wrong regardless of what the other field
-   * holds. A no-op when nothing has been typed since the last commit, so re-blurring an untouched
-   * field never re-fires `onChange`. Returns whether the fields now hold an accepted range (or
+   * holds. A no-op when nothing has been typed since the last commit. Returns whether the fields now hold an accepted range (or
    * none): `false` when the typed text was rejected or is still incomplete.
    */
   #commitRangeEntry(explicit: boolean): boolean {
-    const config = this.#rangeEntryConfig();
-    if (!config) return false;
     if (this.#rangeStartDraft === null && this.#rangeEndDraft === null) {
       return this.#rangeEntryError === null;
     }
@@ -1522,22 +1236,19 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     const rawEnd = this.#rangeEntryValue('end').trim();
 
     if (rawStart === '' && rawEnd === '') {
-      // Both fields emptied is a clear: the same `null` the Clear control commits. One field
-      // emptied is not; that is a half-entered range, handled below.
-      const hadValue = this.#rangeValue !== null;
-      this.#rangeStartDraft = null;
-      this.#rangeEndDraft = null;
-      this.#rangeEntryError = null;
-      this.#rangeValue = null;
-      this.#rangeAnchor = null;
-      this.#changed = true;
-      this.syncForm();
-      if (hadValue) reportChoice(this, () => config.onChange?.(null));
-      this.#renderAfterEntry(config);
+      // Both fields emptied is a clear. One field emptied is not; that is a half-entered range,
+      // handled below.
+      this.#commit(NO_RANGE);
       return true;
     }
 
-    const bounds = resolveBounds(config);
+    const bounds = this.#bounds;
+    const refuse = (error: RangeEntryError | null): false => {
+      this.#rangeEntryError = error;
+      this.syncForm();
+      this.requestUpdate();
+      return false;
+    };
     const evaluate = (raw: string): { date: CalendarDate | null; kind: EntryErrorKind | null } => {
       if (raw === '') return { date: null, kind: explicit ? 'missing' : null };
       const parsed = this.#parseEntry(raw);
@@ -1550,90 +1261,47 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
 
     if (!start.date || !end.date) {
       const hasFault = start.kind !== null || end.kind !== null;
-      this.#rangeEntryError = hasFault
-        ? { end: end.kind, reversed: false, start: start.kind }
-        : null;
-      this.#renderView();
-      return false;
+      return refuse(hasFault ? { end: end.kind, reversed: false, start: start.kind } : null);
     }
+    // D4: rejected, never reordered. Both typed strings stay exactly as the user wrote them.
     if (compareDate(start.date, end.date) > 0) {
-      // D4: rejected, never reordered. Both typed strings stay exactly as the user wrote them.
-      this.#rangeEntryError = { end: null, reversed: true, start: null };
-      this.#renderView();
-      return false;
+      return refuse({ end: null, reversed: true, start: null });
     }
-    this.#commitRange(config, start.date, end.date);
-    this.#renderAfterEntry(config);
+    this.#commit([toISO(start.date), toISO(end.date)]);
     return true;
   }
 
-  /** The inline message for one typed range endpoint, or `null` when that endpoint is fine. */
-  #rangeFieldMessage(
-    config: RangeDatePickerConfiguration,
-    kind: EntryErrorKind | null
-  ): string | null {
+  /** The inline message for a refused text, or `null` when it is fine. */
+  #errorMessage(kind: EntryErrorKind | null): string | null {
     switch (kind) {
       case 'format':
-        return this.#messages.text.invalidFormat;
+        return this.text.invalidFormat;
       case 'missing':
-        return this.#messages.text.incompleteRange;
+        return this.text.incompleteRange;
       case 'range':
-        return this.#outOfRangeMessage(config);
+        return this.#outOfRangeMessage();
       default:
         return null;
     }
   }
 
-  /** The pair-level message: a reversed order, else the consumer's own static verdict (shown when
-   * the picker has no verdict of its own to report, mirroring `#entryMessage`'s last branch). */
-  #rangePairMessage(config: RangeDatePickerConfiguration): string | null {
-    if (this.#rangeEntryError?.reversed === true) {
-      return this.#messages.text.reversedRange;
-    }
-    return config.invalid === true && config.errorMessage ? config.errorMessage : null;
-  }
-
-  #clear(): void {
-    const config = this.#config;
-    if (!config || this.#isDisabled()) return;
-    this.#changed = true;
-    if (isRangeConfig(config)) {
-      const hadValue = this.#rangeValue !== null;
-      this.#rangeValue = null;
-      this.#rangeAnchor = null;
-      // Clear also drops any in-flight typed drafts/errors, so the fields reflect the cleared value
-      // rather than stale text the user never committed.
-      this.#rangeStartDraft = null;
-      this.#rangeEndDraft = null;
-      this.#rangeEntryError = null;
-      this.syncForm();
-      this.#report(hadValue, () => config.onChange?.(null));
-    } else {
-      const hadValue = this.#value !== null;
-      this.#value = null;
-      // Clear also drops any in-flight typed draft/error, so the field reflects the cleared value
-      // rather than stale text the user never committed.
-      this.#entryDraft = null;
-      this.#entryError = null;
-      this.syncForm();
-      this.#report(hadValue, () => config.onChange?.(''));
-    }
-    this.#closeDialog(true);
-  }
+  readonly #clear = (): void => {
+    if (!this.isDisabled()) this.#commit(this.#isRange ? NO_RANGE : '');
+  };
 
   /** Change the displayed month without moving DOM focus off the nav button (roving day clamps into
    * the new month). lit patches the stable grid in place, so nav-button focus survives the re-render. */
   #shiftMonth(delta: number): void {
     if (!this.#focused) return;
     this.#focused = addMonths(this.#focused, delta);
-    this.#renderView();
+    this.requestUpdate();
   }
 
   /** Move the roving focus by `delta` days (or to an explicit target), then focus the new day. */
   #moveFocus(next: CalendarDate): void {
     this.#focused = next;
     this.#focusGridPending = true;
-    this.#renderView();
+    this.requestUpdate();
   }
 
   readonly #onOutsidePointer = (event: Event): void => {
@@ -1737,7 +1405,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     if (!yearChord && hasCommandModifier(event)) return;
     const firstDay = firstDayOfWeek(this.#locale());
     // The grid's columns mirror under `dir=rtl`, so the horizontal pair inverts too: the
-    // visually-left cell is the next day. Read per keystroke (never cached, never a config flag) so a
+    // visually-left cell is the next day. Read per keystroke (never cached, never an option) so a
     // runtime direction change takes effect immediately, as in `tabs.ts`. Every other key below is
     // block-axis or reading-order and does not invert.
     const inlineStep = resolveTextDirection(this) === 'rtl' ? -1 : 1;
@@ -1798,136 +1466,162 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     this.toggleAttribute('data-invalid', invalid);
   }
 
-  #renderView(): void {
-    render(this.#template(), this);
-    this.syncForm();
-    if (this.#focusGridPending) {
-      this.#focusGridPending = false;
-      this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.focus();
-    }
-  }
-
-  protected override configuredControl(): ConfiguredControl {
-    return this.#config ?? {};
-  }
-
-  protected override get formReady(): boolean {
-    return this.#config !== null;
-  }
-
   protected override get formAnchor(): HTMLElement | null {
-    return this.querySelector<HTMLElement>('[data-dp-input], [data-dp-trigger]');
+    return this.focusTarget;
   }
 
   /**
    * This picker's committed value, never the text a field is showing. A single date is the `name`
    * entry (`''` while empty); a range is the two entries `{name}-start` / `{name}-end` (each `''`
-   * while unset). An unnamed picker contributes nothing. The restorable state is kept even while
-   * nothing is submitted (disabled or unnamed), except for a secret.
+   * while unset). The restorable state is kept except for a secret.
    */
   protected override formSubmission(): FormSubmission {
-    const config = this.#config;
-    if (config === null) return { state: null, value: null };
-    const name = this.submitName();
-    const submits = name !== '' && !this.#isDisabled();
-    let state: string;
-    let value: FormData | string | null = null;
-    if (isRangeConfig(config)) {
-      const { end, start } = toRange(this.#rangeValue) ?? { end: '', start: '' };
-      state = JSON.stringify(this.#rangeValue ? [start, end] : []);
-      if (submits) {
-        value = new FormData();
-        value.set(`${name}-start`, start);
-        value.set(`${name}-end`, end);
-      }
-    } else {
-      state = this.#value ? toISO(this.#value) : '';
-      if (submits) value = state;
+    const { name, value } = this;
+    const state = typeof value === 'string' ? value : JSON.stringify(value);
+    let submitted: FormData | string | null = null;
+    if (typeof value === 'string') {
+      submitted = value;
+    } else if (name !== '') {
+      // These entries name themselves, so the browser does not leave them out for want of a name.
+      submitted = new FormData();
+      submitted.set(`${name}-start`, value[0]);
+      submitted.set(`${name}-end`, value[1]);
     }
-    return { state: isSecretAutocomplete(config.autocomplete) ? null : state, value };
+    return { state: isSecretAutocomplete(this.autocomplete) ? null : state, value: submitted };
   }
 
   /** A rejected typed entry makes the field invalid, so a form cannot be submitted silently while the
    * field visibly disagrees with the value it would post. A committed date outside `min` and `max` is
    * reported as a native date field does. */
   protected override formViolation(): ConstraintViolation | null {
-    const config = this.#config;
-    if (config === null) return null;
     const message = this.#rejectionMessage();
     if (message !== null) return { flags: { customError: true }, message };
-    const dates = this.#rangeValue
-      ? [this.#rangeValue.start, this.#rangeValue.end]
-      : this.#value
-        ? [this.#value]
-        : [];
-    if (dates.length === 0) return this.missingValue(config.label, this.#messages.text);
-    const { max, min } = resolveBounds(config);
-    const rangeUnderflow = min !== null && dates.some((date) => compareDate(date, min) < 0);
-    const rangeOverflow = max !== null && dates.some((date) => compareDate(date, max) > 0);
+    const date = this.#date;
+    const range = this.#range;
+    const dates = range ? [range.start, range.end] : date ? [date] : [];
+    if (dates.length === 0) return this.missingValue(this.#name, this.text);
+    const { max, min } = this.#bounds;
+    const rangeUnderflow = min !== null && dates.some((day) => compareDate(day, min) < 0);
+    const rangeOverflow = max !== null && dates.some((day) => compareDate(day, max) > 0);
     return rangeUnderflow || rangeOverflow
-      ? { flags: { rangeOverflow, rangeUnderflow }, message: this.#outOfRangeMessage(config) }
+      ? { flags: { rangeOverflow, rangeUnderflow }, message: this.#outOfRangeMessage() }
       : null;
   }
 
-  /** A state is a `YYYY-MM-DD` or `''` in single mode and a JSON `[start, end]` or `[]` in range mode.
-   * Malformed, out-of-bounds or other-mode state is ignored. */
+  /** A state is a `YYYY-MM-DD` or `''`, and for a range a JSON `[start, end]`. A malformed or
+   * out-of-bounds one is ignored. The mode may come later, from a script, and says then whether it fits. */
   protected override restoreFormState(state: string | null): void {
-    const config = this.#config;
-    if (!config || state === null || isSecretAutocomplete(config.autocomplete)) return;
-    const bounds = resolveBounds(config);
-    if (!isRangeConfig(config)) {
-      const date = parseISO(state);
-      if (state !== '' && (!date || outOfBounds(date, bounds))) return;
-      this.#changed = true;
-      this.#show(state);
-      return;
+    if (state === null || isSecretAutocomplete(this.autocomplete)) return;
+    let next: unknown = state;
+    if (state.startsWith('[')) {
+      try {
+        next = JSON.parse(state);
+      } catch {
+        return;
+      }
     }
-    let pair: unknown;
-    try {
-      pair = JSON.parse(state);
-    } catch {
-      return;
-    }
-    if (!Array.isArray(pair)) return;
-    let range: DateRange | null = null;
-    if (pair.length !== 0) {
-      const [start, end] = pair as unknown[];
-      if (pair.length !== 2 || typeof start !== 'string' || typeof end !== 'string') return;
-      range = { end, start };
-      const civil = parseRange(range);
-      if (!civil || rangeOutOfBounds(civil, bounds)) return;
-    }
-    this.#changed = true;
-    this.#show(range);
+    const date = typeof next === 'string' ? parseISO(next) : null;
+    const range = parseRange(next) ?? (date && { end: date, start: date });
+    const empty = next === '' || String(next) === String(NO_RANGE);
+    if (range ? !rangeOutOfBounds(range, this.#bounds) : empty)
+      this.value = next as DatePickerValue;
   }
 
   /** Text the browser fills in counts as typed, also in a field whose value is never restored. */
   protected override autofillFormValue(text: string): void {
     const date = this.#parseEntry(text);
-    if (this.#singleConfig() && date) this.value = toISO(date);
+    if (!this.#isRange && date) this.value = toISO(date);
   }
 
+  // The browser empties the inner fields before it tells the element, so their text is written again
+  // even when the value did not change.
   protected override resetFormValue(): void {
-    this.#changed = false;
-    this.#show(this.defaultValue);
+    this.#dropEntry();
+    this.#closeDialog(false);
+    this.resetValues();
+    this.#restoreEntryText();
+    this.syncForm();
+    this.requestUpdate();
   }
 
-  /** Form-level disabling (`<fieldset disabled>`): the same effect as `configuration.disabled`. */
   protected override formDisabledChanged(): void {
-    if (this.#isDisabled()) this.#closeDialog(false);
-    this.#renderView();
+    // Disabling while the calendar is open ends the gesture: the dialog closes rather than staying
+    // live behind a frozen field.
+    if (this.isDisabled()) this.#closeDialog(false);
+    if (this.isActive) this.syncForm();
+    this.requestUpdate();
   }
 
+  /** Lit rewrites a field only when its bound value differs from the last render, so a value the host put
+   * back would leave the typed text on screen. */
   #restoreEntryText(): void {
-    const fields: ReadonlyArray<[string, string]> = [
-      ['[data-dp-input]:not([data-dp-input-start]):not([data-dp-input-end])', this.#entryValue()],
-      ['[data-dp-input-start]', this.#rangeEntryValue('start')],
-      ['[data-dp-input-end]', this.#rangeEntryValue('end')],
-    ];
-    for (const [selector, text] of fields) {
-      const input = this.querySelector<HTMLInputElement>(selector);
-      if (input && input.value !== text) input.value = text;
+    for (const input of this.querySelectorAll<HTMLInputElement>('[data-dp-input]')) {
+      const text = input.hasAttribute('data-dp-input-start')
+        ? this.#rangeEntryValue('start')
+        : input.hasAttribute('data-dp-input-end')
+          ? this.#rangeEntryValue('end')
+          : this.#entryValue();
+      if (input.value !== text) input.value = text;
     }
+  }
+
+  /** The classes of the visible label. */
+  get #labelClass(): string {
+    return this.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg';
+  }
+
+  /** The visible label for the control `id`, when the picker has one of its own. */
+  #ownLabel(id: string): TemplateResult | typeof nothing {
+    return this.label === undefined
+      ? nothing
+      : html`<label class=${this.#labelClass} for=${id} id=${`${this.#baseId}-label`}
+          >${this.label}${requiredMarker(this.required)}</label
+        >`;
+  }
+
+  /** The page's `hint`, and the ids of what describes the control before its error: help comes first. */
+  #helpTemplate(): TemplateResult {
+    return fieldNotes(this.#baseId, {
+      errorMessage: undefined,
+      hint: this.hint,
+      invalid: false,
+    }).content;
+  }
+
+  /** The `aria-describedby` of a control: the page's ids, the help, then its errors. */
+  #describedBy(...ids: Array<string | undefined>): string | undefined {
+    return composeDescribedBy(
+      this.describedby,
+      this.hint ? `${this.#baseId}-hint` : undefined,
+      ...ids
+    );
+  }
+
+  /** The button beside the text fields that opens the calendar. */
+  #entryTriggerTemplate(): TemplateResult {
+    return html`<button
+      aria-controls=${ifDefined(this.#open ? `${this.#baseId}-dialog` : undefined)}
+      aria-expanded=${this.#open ? 'true' : 'false'}
+      aria-haspopup="dialog"
+      aria-label=${this.text.chooseDate}
+      class=${cn(entryTriggerBase, entryTriggerSizes[this.size], this.rootClass)}
+      data-dp-trigger
+      data-testid=${ifDefined(this.testId)}
+      ?disabled=${this.isDisabled()}
+      id=${`${this.#baseId}-trigger`}
+      type="button"
+      @click=${this.#onTriggerClick}
+      @keydown=${this.#onTriggerKeydown}
+    >
+      ${icon('Calendar', { size: 'sm' })}
+    </button>`;
+  }
+
+  /** The always-visible format under the text fields. */
+  #formatTemplate(id: string): TemplateResult {
+    return html`<p class="mt-1 text-xs text-text-muted" data-dp-hint id=${id}>
+      ${this.text.formatHint}
+    </p>`;
   }
 
   /**
@@ -1935,51 +1629,33 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * trigger, an always-visible format hint, and an optional inline error. Replaces
    * `#triggerTemplate` when `textEntry` is true.
    */
-  #entryTemplate(config: SingleDatePickerConfiguration): TemplateResult {
-    const labelId = `${this.#baseId}-label`;
-    // In this mode `config.id` lands on the input, not the trigger: the input is the control a
-    // `formErrorSummary()` anchor (`<a href="#id">`) should focus, since it is where the user fixes
-    // the value. Picker-only mode puts `config.id` on the trigger.
-    const inputId = config.id ?? `${this.#baseId}-input`;
-    const hintId = `${this.#baseId}-hint`;
+  #entryTemplate(name: PickerName): TemplateResult {
+    const inputId = `${this.#baseId}-input`;
+    const formatId = `${this.#baseId}-format`;
     const errorId = `${this.#baseId}-error`;
-    const dialogId = `${this.#baseId}-dialog`;
-    const disabled = this.#isDisabled();
-    const message = this.#entryMessage(config);
-    const invalid = message !== null || config.invalid === true;
+    const message = this.#rejectionMessage() ?? this.#pageMessage();
+    const invalid = message !== null || this.invalid;
     this.#syncHostInvalid(invalid);
-    // `composeDescribedBy`: hint id before error id (the "help before error" ordering of
-    // `field.ts`'s `fieldA11y()`, which `input.ts` follows), with the caller's own `describedBy`
-    // kept ahead of both rather than replaced by them; the helper exists so that no source silently
-    // drops another.
-    const describedBy = composeDescribedBy(
-      config.describedBy,
-      hintId,
-      message !== null ? errorId : undefined
-    );
+    const describedBy = this.#describedBy(formatId, message !== null ? errorId : undefined);
+    const autocomplete: AutocompleteToken = this.autocomplete ?? 'off';
     return html`
-      <label
-        class=${cx(
-          config.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'
-        )}
-        for=${inputId}
-        id=${labelId}
-      >
-        ${config.label}${requiredMarker(this.required)}
-      </label>
+      ${this.#ownLabel(inputId)}
       <div class="flex items-center gap-2">
         <input
-          aria-describedby=${describedBy ?? nothing}
+          aria-describedby=${ifDefined(describedBy)}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-label=${ifDefined(name.label)}
+          aria-labelledby=${ifDefined(name.labelledby)}
           aria-required=${ifDefined(this.required ? 'true' : undefined)}
-          autocomplete=${config.autocomplete ?? 'off'}
-          class=${cn(entryInputBase, entryInputSizes[config.size ?? 'md'])}
+          autocomplete=${autocomplete}
+          ?autofocus=${this.autofocus}
+          class=${cn(entryInputBase, entryInputSizes[this.size])}
           data-dp-input
           ?data-invalid=${invalid}
-          data-testid=${config.testId ? `${config.testId}-input` : nothing}
-          ?disabled=${disabled}
+          data-testid=${ifDefined(this.testId && `${this.testId}-input`)}
+          ?disabled=${this.isDisabled()}
           id=${inputId}
-          placeholder=${config.placeholder ?? this.#messages.text.placeholder}
+          placeholder=${this.placeholder ?? this.text.placeholder}
           spellcheck="false"
           type="text"
           .value=${this.#entryValue()}
@@ -1987,26 +1663,9 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
           @input=${this.#onEntryInput}
           @keydown=${this.#onEntryKeydown}
         />
-        <button
-          aria-controls=${this.#open ? dialogId : nothing}
-          aria-expanded=${this.#open ? 'true' : 'false'}
-          aria-haspopup="dialog"
-          aria-label=${this.#messages.text.chooseDate}
-          class=${cn(entryTriggerBase, entryTriggerSizes[config.size ?? 'md'], config.class)}
-          data-dp-trigger
-          data-testid=${config.testId ?? nothing}
-          ?disabled=${disabled}
-          id=${`${this.#baseId}-trigger`}
-          type="button"
-          @click=${(): void => this.#openDialog()}
-          @keydown=${this.#onTriggerKeydown}
-        >
-          ${icon('Calendar', { size: 'sm' })}
-        </button>
+        ${this.#entryTriggerTemplate()}
       </div>
-      <p class="mt-1 text-xs text-text-muted" data-dp-hint id=${hintId}>
-        ${this.#messages.text.formatHint}
-      </p>
+      ${this.#helpTemplate()}${this.#formatTemplate(formatId)}
       ${
         message !== null
           ? html`${errorDescription(errorId, message)}
@@ -2023,39 +1682,33 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   }
 
   /**
-   * Range text-entry mode: a `role="group"` labelled by `config.label`, holding two
+   * Range text-entry mode: a `role="group"` with the name of the picker, holding two
    * `<label for>` + `<input>` endpoint fields (never one field plus a separator; D1/D2) beside the
    * same icon-only calendar trigger single mode uses, then one shared format hint (both endpoints
    * take the same format) and up to three inline messages: one per endpoint, plus a pair-level slot
-   * for the reversed-order verdict and the consumer's own static `errorMessage`. Each field is
+   * for the reversed-order verdict and the page's own `errorMessage`. Each field is
    * described by the hint, its own error, and the pair error, never the other endpoint's.
    */
-  #rangeEntryTemplate(config: RangeDatePickerConfiguration): TemplateResult {
+  #rangeEntryTemplate(name: PickerName): TemplateResult {
     const labelId = `${this.#baseId}-label`;
-    // As in single text-entry mode, `config.id` lands on the control an error-summary anchor should
-    // focus — here the START field, the first place a user fixes a range.
-    const startId = config.id ?? `${this.#baseId}-start`;
+    const startId = `${this.#baseId}-start`;
     const endId = `${this.#baseId}-end`;
-    const hintId = `${this.#baseId}-hint`;
+    const formatId = `${this.#baseId}-format`;
     const startErrorId = `${this.#baseId}-error-start`;
     const endErrorId = `${this.#baseId}-error-end`;
     const pairErrorId = `${this.#baseId}-error-range`;
-    const dialogId = `${this.#baseId}-dialog`;
-    const disabled = this.#isDisabled();
+    const disabled = this.isDisabled();
     const error = this.#rangeEntryError;
-    const startMessage = this.#rangeFieldMessage(config, error?.start ?? null);
-    const endMessage = this.#rangeFieldMessage(config, error?.end ?? null);
-    const pairMessage = this.#rangePairMessage(config);
+    const startMessage = this.#errorMessage(error?.start ?? null);
+    const endMessage = this.#errorMessage(error?.end ?? null);
+    // A reversed order belongs to the pair; the page's message shows when the picker has none for it.
+    const pairMessage = error?.reversed === true ? this.text.reversedRange : this.#pageMessage();
     const startInvalid = startMessage !== null || pairMessage !== null;
     const endInvalid = endMessage !== null || pairMessage !== null;
     this.#syncHostInvalid(startInvalid || endInvalid);
     const describedBy = (own: string | undefined): string | undefined =>
-      composeDescribedBy(
-        config.describedBy,
-        hintId,
-        own,
-        pairMessage !== null ? pairErrorId : undefined
-      );
+      this.#describedBy(formatId, own, pairMessage !== null ? pairErrorId : undefined);
+    const autocomplete: AutocompleteToken = this.autocomplete ?? 'off';
     const field = (
       endpoint: RangeEndpoint,
       id: string,
@@ -2067,19 +1720,20 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       <div class=${rangeEntryFieldBase}>
         <label class="mb-1 block text-xs font-medium text-text-muted" for=${id}>${label}</label>
         <input
-          aria-describedby=${describedBy(own) ?? nothing}
+          aria-describedby=${ifDefined(describedBy(own))}
           aria-invalid=${invalid ? 'true' : 'false'}
           aria-required=${ifDefined(this.required ? 'true' : undefined)}
-          autocomplete=${config.autocomplete ?? 'off'}
-          class=${cn(rangeEntryInputBase, entryInputSizes[config.size ?? 'md'])}
+          autocomplete=${autocomplete}
+          ?autofocus=${this.autofocus && endpoint === 'start'}
+          class=${cn(rangeEntryInputBase, entryInputSizes[this.size])}
           data-dp-input
           ?data-invalid=${invalid}
-          data-testid=${config.testId ? `${config.testId}-${endpoint}-input` : nothing}
+          data-testid=${ifDefined(this.testId && `${this.testId}-${endpoint}-input`)}
           ?data-dp-input-end=${endpoint === 'end'}
           ?data-dp-input-start=${endpoint === 'start'}
           ?disabled=${disabled}
           id=${id}
-          placeholder=${config.placeholder ?? this.#messages.text.placeholder}
+          placeholder=${this.placeholder ?? this.text.placeholder}
           spellcheck="false"
           type="text"
           .value=${this.#rangeEntryValue(endpoint)}
@@ -2100,21 +1754,26 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
           ${text}
         </p>`;
     return html`
-      <div aria-labelledby=${labelId} data-dp-group role="group">
-        <span
-          class=${cx(
-            config.hideLabel
-              ? visuallyHiddenClass()
-              : 'mb-2 block text-sm font-semibold text-app-fg'
-          )}
-          id=${labelId}
-          >${config.label}${requiredMarker(this.required)}</span
-        >
+      <div
+        aria-label=${ifDefined(name.label)}
+        aria-labelledby=${ifDefined(
+          name.labelledby ?? (this.label === undefined ? undefined : labelId)
+        )}
+        data-dp-group
+        role="group"
+      >
+        ${
+          this.label === undefined
+            ? nothing
+            : html`<span class=${this.#labelClass} id=${labelId}
+                >${this.label}${requiredMarker(this.required)}</span
+              >`
+        }
         <div class="flex flex-wrap items-end gap-2">
           ${field(
             'start',
             startId,
-            config.startLabel ?? this.#messages.text.start,
+            this.startLabel ?? this.text.start,
             startInvalid,
             startMessage !== null ? startErrorId : undefined,
             this.#onRangeStartInput
@@ -2122,31 +1781,14 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
           ${field(
             'end',
             endId,
-            config.endLabel ?? this.#messages.text.end,
+            this.endLabel ?? this.text.end,
             endInvalid,
             endMessage !== null ? endErrorId : undefined,
             this.#onRangeEndInput
           )}
-          <button
-            aria-controls=${this.#open ? dialogId : nothing}
-            aria-expanded=${this.#open ? 'true' : 'false'}
-            aria-haspopup="dialog"
-            aria-label=${this.#messages.text.chooseDate}
-            class=${cn(entryTriggerBase, entryTriggerSizes[config.size ?? 'md'], config.class)}
-            data-dp-trigger
-            data-testid=${config.testId ?? nothing}
-            ?disabled=${disabled}
-            id=${`${this.#baseId}-trigger`}
-            type="button"
-            @click=${(): void => this.#openDialog()}
-            @keydown=${this.#onTriggerKeydown}
-          >
-            ${icon('Calendar', { size: 'sm' })}
-          </button>
+          ${this.#entryTriggerTemplate()}
         </div>
-        <p class="mt-1 text-xs text-text-muted" data-dp-hint id=${hintId}>
-          ${this.#messages.text.formatHint}
-        </p>
+        ${this.#helpTemplate()}${this.#formatTemplate(formatId)}
         ${startMessage !== null ? message(startErrorId, 'start', startMessage) : nothing}
         ${endMessage !== null ? message(endErrorId, 'end', endMessage) : nothing}
         ${pairMessage !== null ? message(pairErrorId, 'range', pairMessage) : nothing}
@@ -2161,77 +1803,82 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     this.focus();
   };
 
-  #triggerTemplate(config: DatePickerConfiguration): TemplateResult {
+  readonly #onTriggerClick = (): void => this.#openDialog();
+
+  #triggerTemplate(name: PickerName): TemplateResult {
     const labelId = `${this.#baseId}-label`;
     const valueId = `${this.#baseId}-value`;
-    const triggerId = config.id ?? this.#baseId;
-    const dialogId = `${this.#baseId}-dialog`;
-    const disabled = this.#isDisabled();
-    const { text } = this.#messages;
-    const invalid = config.invalid === true;
+    const triggerId = `${this.#baseId}-trigger`;
+    const { invalid, text } = this;
     this.#syncHostInvalid(invalid);
     // A button does not take `aria-invalid` (ARIA 1.2), so the description carries the verdict.
     const errorId = `${this.#baseId}-error`;
-    const describedBy = composeDescribedBy(config.describedBy, invalid ? errorId : undefined);
-    const isRange = isRangeConfig(config);
-    const hasValue = isRange ? this.#rangeValue !== null : this.#value !== null;
-    const display = isRange
-      ? this.#rangeValue
-        ? formatRangeDisplay(this.#rangeValue, this.#locale())
-        : text.chooseDate
-      : this.#value
-        ? formatMedium(this.#value, this.#locale())
+    const describedBy = this.#describedBy(invalid ? errorId : undefined);
+    const date = this.#date;
+    const range = this.#range;
+    const display = range
+      ? formatRangeDisplay(range, this.#locale())
+      : date
+        ? formatMedium(date, this.#locale())
         : text.chooseDate;
+    // The name and then the date. A name from an `aria-label` is the trigger's own.
+    const named =
+      name.labelledby ??
+      (this.label !== undefined ? labelId : name.label === undefined ? undefined : triggerId);
     // `aria-labelledby` names the trigger, and `for` ties the label to it as well: without it VoiceOver
     // says only the value once that has changed (#455).
     return html`
-      <label
-        class=${cx(
-          config.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'
-        )}
-        for=${triggerId}
-        id=${labelId}
-        @click=${this.#onLabelClick}
-      >
-        ${config.label}${requiredMarker(this.required)}
-      </label>
+      ${
+        this.label === undefined
+          ? nothing
+          : html`<label
+              class=${this.#labelClass}
+              for=${triggerId}
+              id=${labelId}
+              @click=${this.#onLabelClick}
+              >${this.label}${requiredMarker(this.required)}</label
+            >`
+      }
       <button
-        aria-controls=${this.#open ? dialogId : nothing}
-        aria-describedby=${describedBy ?? nothing}
+        aria-controls=${ifDefined(this.#open ? `${this.#baseId}-dialog` : undefined)}
+        aria-describedby=${ifDefined(describedBy)}
         aria-expanded=${this.#open ? 'true' : 'false'}
         aria-haspopup="dialog"
-        aria-labelledby=${`${labelId} ${valueId}`}
-        class=${cn(triggerBase, triggerSizes[config.size ?? 'md'], config.class)}
+        aria-label=${ifDefined(name.label)}
+        aria-labelledby=${named === undefined ? valueId : `${named} ${valueId}`}
+        ?autofocus=${this.autofocus}
+        class=${cn(triggerBase, triggerSizes[this.size], this.rootClass)}
         data-dp-trigger
         ?data-invalid=${invalid}
-        data-testid=${config.testId ?? nothing}
-        ?disabled=${disabled}
+        data-testid=${ifDefined(this.testId)}
+        ?disabled=${this.isDisabled()}
         id=${triggerId}
         type="button"
-        @click=${(): void => this.#openDialog()}
+        @click=${this.#onTriggerClick}
         @keydown=${this.#onTriggerKeydown}
       >
-        <span class=${hasValue ? '' : 'text-text-soft'} id=${valueId}>${display}</span>
+        <span class=${range || date ? '' : 'text-text-soft'} id=${valueId}>${display}</span>
         ${icon('Calendar', { size: 'sm' })}
       </button>
+      ${this.#helpTemplate()}
       ${
         !invalid
           ? nothing
-          : config.errorMessage
-            ? html`${errorDescription(errorId, config.errorMessage)}
+          : this.errorMessage
+            ? html`${errorDescription(errorId, this.errorMessage)}
                 <p
                   class="mt-1 text-xs font-medium text-destructive-soft-text"
                   data-dp-error
                   role="alert"
                 >
-                  ${config.errorMessage}
+                  ${this.errorMessage}
                 </p>`
             : html`<span class=${visuallyHiddenClass()} id=${errorId}>${text.invalidValue}</span>`
       }
     `;
   }
 
-  #dialogTemplate(config: DatePickerConfiguration): TemplateResult {
+  #dialogTemplate(name: PickerName): TemplateResult {
     const focused = this.#focused;
     if (!focused) return html`${nothing}`;
     const locale = this.#locale();
@@ -2242,17 +1889,16 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     const headers = weekdayHeaders(locale, firstDay);
     const cells = monthGrid(focused.year, focused.month, firstDay);
     const today = todayCivil();
-    const isRange = isRangeConfig(config);
+    const isRange = this.#isRange;
+    const chosen = this.#date;
     // Range mode: every day from start to end is `aria-selected`. Visually an endpoint carries
     // `data-selected` like single mode's chosen day, and a strictly-between day the distinct
     // `data-in-range` hook instead (never both; see `dayBase`'s comment). The in-progress anchor (first pick, awaiting the second) is shown as selected too, so the user sees
     // which day they have already picked.
     const pendingAnchor = isRange ? this.#rangeAnchor : null;
     // While a first pick is pending, the range it is replacing is not drawn as selected.
-    const committedRange = isRange && pendingAnchor === null ? this.#rangeValue : null;
-    // Optional bounds. `min`/`max` live on the shared configuration, so one call serves both modes
-    // (a config setting neither resolves to no window).
-    const bounds: DateBounds = resolveBounds(config);
+    const committedRange = pendingAnchor === null ? this.#range : null;
+    const bounds = this.#bounds;
     // RTL (item 3 of the file header's RTL note): the month-nav chevrons below always render
     // `ArrowLeft` (previous) and `ArrowRight` (next); the host catalog's directional entries mirror
     // them under RTL. Never swap the names by direction here: a swapped directional glyph mirrors
@@ -2265,7 +1911,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
 
     return html`
       <div
-        aria-label=${config.label}
+        aria-label=${ifDefined(name.labelledby === undefined ? (this.label ?? name.label) : undefined)}
+        aria-labelledby=${ifDefined(name.labelledby)}
         aria-modal="true"
         class=${dialogBase}
         data-dp-dialog
@@ -2276,7 +1923,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       >
         <div class="mb-2 flex items-center justify-between">
           <button
-            aria-label=${this.#messages.text.previousMonth}
+            aria-label=${this.text.previousMonth}
             class=${navButtonBase}
             data-dp-prev-month
             type="button"
@@ -2288,7 +1935,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
             ${caption}
           </h2>
           <button
-            aria-label=${this.#messages.text.nextMonth}
+            aria-label=${this.text.nextMonth}
             class=${navButtonBase}
             data-dp-next-month
             type="button"
@@ -2329,8 +1976,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
                           sameDate(date, committedRange.end))) ||
                       (pendingAnchor !== null && sameDate(date, pendingAnchor));
                     const isSelected =
-                      (!isRange && this.#value !== null && sameDate(date, this.#value)) ||
-                      isRangeEndpoint;
+                      (chosen !== null && sameDate(date, chosen)) || isRangeEndpoint;
                     const isInRange =
                       committedRange !== null &&
                       compareDate(date, committedRange.start) > 0 &&
@@ -2367,7 +2013,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
           </tbody>
         </table>
         ${isRange ? this.#rangeAnnouncementTemplate() : nothing}
-        ${isRange ? this.#presetsTemplate(config) : nothing}
+        ${isRange ? this.#presetsTemplate() : nothing}
         <div class="mt-2 flex justify-end border-t border-border pt-2">
           <!-- Clear has no height of its own: py-1 plus text-xs's 16px line box lands it on exactly
                24px at the default --spacing and 22.38px if a consumer rescales it by 0.8. A px
@@ -2381,9 +2027,9 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
             class="inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center rounded-control bg-transparent px-2 py-1 font-[family-name:inherit] text-xs text-text-muted hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring"
             data-dp-clear
             type="button"
-            @click=${(): void => this.#clear()}
+            @click=${this.#clear}
           >
-            ${this.#messages.text.clear}
+            ${this.text.clear}
           </button>
         </div>
       </div>
@@ -2394,7 +2040,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * an explicit "Selected range: X to Y" statement rather than having to infer it from the run of
    * `aria-selected` gridcells. Renders nothing until both endpoints are chosen. */
   #rangeAnnouncementTemplate(): TemplateResult {
-    const range = this.#rangeAnchor ? null : this.#rangeValue;
+    const range = this.#rangeAnchor ? null : this.#range;
     if (!range) return html`${nothing}`;
     return html`<div aria-live="polite" class=${visuallyHiddenClass()} data-dp-range-announcement>
       ${this.#rangeMessage(range)}
@@ -2404,10 +2050,10 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   /** The neutral preset column: native `<button type="button">`s (built-in keyboard/focus
    * semantics), rendered below the grid. Defaults to `defaultDateRangePresets()`; a caller passing
    * `presets: []` gets no column at all. */
-  #presetsTemplate(config: RangeDatePickerConfiguration): TemplateResult {
-    const presets = config.presets ?? defaultDateRangePresets(this.#messages.text);
+  #presetsTemplate(): TemplateResult {
+    const presets = this.presets ?? defaultDateRangePresets(this.text);
     if (presets.length === 0) return html`${nothing}`;
-    const bounds = resolveBounds(config);
+    const bounds = this.#bounds;
     return html`
       <div class="mt-2 flex flex-col gap-1 border-t border-border pt-2" data-dp-presets>
         ${presets.map((preset) => {
@@ -2419,7 +2065,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
             data-dp-preset
             ?data-disabled=${isDisabled}
             type="button"
-            @click=${(): void => this.#selectPreset(config, preset)}
+            @click=${(): void => this.#selectPreset(preset)}
           >
             ${preset.label}
           </button>`;
@@ -2428,19 +2074,32 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     `;
   }
 
-  #template(): TemplateResult {
-    const config = this.#config;
-    if (!config) return html`${nothing}`;
-    const single = this.#textEntryConfig();
-    const range = this.#rangeEntryConfig();
-    const head = single
-      ? this.#entryTemplate(single)
-      : range
-        ? this.#rangeEntryTemplate(range)
-        : this.#triggerTemplate(config);
-    return html`${head}${this.#open ? this.#dialogTemplate(config) : nothing}`;
+  protected override template(): TemplateResult {
+    const { label, labelledby } = this;
+    const outside =
+      label === undefined && labelledby === undefined ? this.outsideLabel() : undefined;
+    this.#name = label ?? outside?.text ?? '';
+    const name: PickerName = {
+      label: outside?.ids === undefined ? outside?.text : undefined,
+      labelledby: labelledby ?? outside?.ids,
+    };
+    const head = !this.textEntry
+      ? this.#triggerTemplate(name)
+      : this.#isRange
+        ? this.#rangeEntryTemplate(name)
+        : this.#entryTemplate(name);
+    return html`${head}${this.#open ? this.#dialogTemplate(name) : nothing}`;
   }
 }
+
+/**
+ * `<sb-date-picker>` for a lit template. `onChange` receives the date, or the pair of a range:
+ *
+ * ```ts
+ * datePicker({ label: 'Due', value: due(), onChange: (date) => due.set(date) });
+ * ```
+ */
+export const datePicker = /* @__PURE__ */ elementFactory(DatePickerElement, 'date-picker');
 
 /** StateBloom's default tag for the date picker (the `sb-*` prefix, ADR-0006 §2). Pass an explicit
  * tag to {@link defineDatePicker} to register under another. */

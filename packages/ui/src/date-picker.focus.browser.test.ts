@@ -50,13 +50,12 @@ registerIcons({
   Calendar: html\`<rect x="3" y="4" width="18" height="18" rx="2" />\`,
 });
 defineDatePicker();
-document.getElementById('picker').configuration = { label: 'Report period', mode: 'range' };
 window.ready = true;
 `;
 
 const fixture = `<!doctype html><meta charset="utf-8"><title>date-picker focus fixture</title>
 <button id="before">Before</button>
-<sb-date-picker id="picker"></sb-date-picker>
+<sb-date-picker id="picker" label="Report period" mode="range"></sb-date-picker>
 <button id="after">After</button>
 <script type="module" src="/bundle.js"></script>`;
 
@@ -298,17 +297,14 @@ describe.each([...engines, ['webkit', webkit] as const])(
       await page.goto(`http://127.0.0.1:${port}/`);
       await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
       await page.evaluate(() => {
-        const picker = document.getElementById('picker') as HTMLElement & {
-          configuration: unknown;
-        };
-        picker.configuration = {
+        Object.assign(document.getElementById('picker')!, {
           errorMessage: 'Pick a later period.',
           invalid: true,
           label: 'Report period',
           locale: 'en-US',
           mode: 'range',
-          value: { end: '2026-06-24', start: '2026-06-20' },
-        };
+          value: ['2026-06-20', '2026-06-24'],
+        });
       });
       await page.focus('#picker [data-dp-trigger]');
       await page.keyboard.press('Enter');

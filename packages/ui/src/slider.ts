@@ -1,13 +1,13 @@
-// Slider primitive: a custom element for a single-thumb or two-thumb (range) slider with keyboard
-// support and optional marks. It commits a `number`, or `[number, number]` in range mode
-// (`Array.isArray(config.value)` selects the mode). Design reasoning: packages/ui/DESIGN.md,
-// "slider.ts". Form participation: packages/ui/README.md, "`date-picker` and `slider`: native form
-// participation".
+// Slider primitive: one thumb that holds a number, or two that hold a range, `<sb-slider>`. It styles an
+// `<input type="range">` the author wrote, or renders its own track and thumbs and submits through
+// `ElementInternals` (ADR-0041 §4). A native range input has one thumb, so `mode="range"` is always
+// rendered. Design reasoning: packages/ui/DESIGN.md, "slider.ts". Form participation:
+// packages/ui/README.md, "`date-picker` and `slider`: native form participation".
 //
 // Pattern: WAI-ARIA APG "Slider" (https://www.w3.org/WAI/ARIA/apg/patterns/slider/) and its
 // multi-thumb example. Each thumb is a focusable `role="slider"` with `aria-valuemin`/
 // `aria-valuemax`/`aria-valuenow`; in range mode a thumb's bounds are the other thumb's value, so
-// thumbs never cross. `aria-label`/`aria-labelledby` pass through; `label` is optional.
+// thumbs never cross.
 //
 // Keyboard (stated for LTR). The same interaction shape as the MIT-licensed Base UI Slider
 // (https://base-ui.com/react/components/slider) and the Zag.js / Ark UI slider state machines, with
@@ -28,34 +28,31 @@
 // Rules:
 //   - Pressing the track jumps to that value and captures the pointer; in range mode the nearest
 //     thumb moves.
-//   - `data-*` state: `data-dragging` and `data-disabled` only; `data-thumb-index` is a test seam.
+//   - `data-*` state: `data-dragging` and `data-disabled` only;
+//     `data-thumb-index` tells the thumbs of a range apart.
 //   - `marks`: decorative, `aria-hidden="true"` and `pointer-events-none`.
 //   - No `AnchorController`: this is an inline control, not an overlay.
 import {
-  cx,
+  type ControlAdditions,
+  declaredElement,
+  declareElement,
+  elementFactory,
+} from '@statebloom/view/element';
+import { formControl, type FormSubmission } from '@statebloom/view/forms';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
+import {
   defineElement,
   html,
   ifDefined,
   nothing,
-  render,
   resolveTextDirection,
-  setDefaultDisplay,
   styleProperties,
   tag as resolveTag,
   type TemplateResult,
-  upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
-import {
-  type ConfiguredControl,
-  formControl,
-  type FormSubmission,
-  reportChange,
-  reportInput,
-} from '@statebloom/view/forms';
-import { InstanceMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
+import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { HTMLElementBase } from './html-element-base.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_MIN_CLASS } from './target-size.js';
@@ -67,91 +64,74 @@ export interface SliderMark {
   readonly value: number;
 }
 
-/** Fields shared by both single-thumb and range configurations. */
-interface SliderSharedConfiguration {
-  /** Passthrough accessible name, for a caller supplying a plain string label. */
-  readonly ariaLabel?: string;
-  /** Id of the element that names the slider, such as a visible label the caller renders
-   * (preferred when one exists). A `<label for>` cannot name the thumb; see `id`. */
-  readonly ariaLabelledby?: string;
-  /**
-   * Escape-hatch extra classes on the track: the override contract (§2/§9). Merged last through
-   * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
-   * beats the primitive's own default (`class: 'h-3'` drops `h-2`).
-   */
-  readonly class?: string;
-  readonly disabled?: boolean;
-  /** Visually hides the self-owned `label` (`sr-only`); see `combobox`'s `hideLabel`. Only
-   * meaningful together with `label`. */
-  readonly hideLabel?: boolean;
-  /** Element id applied to the focusable thumb (`role="slider"`), for references such as a test
-   * selector. It does not let a `<label for>` name the thumb: a `div` is not labelable, so name the
-   * slider with `label`, `ariaLabelledby` or `ariaLabel`. In range mode, suffixed `-lower`/`-upper`
-   * for the two thumbs. */
-  readonly id?: string;
-  /** Optional self-owned label (rendered like `input`/`combobox`'s own `label`). Omit when the caller
-   * supplies its own external label and wires `ariaLabelledby` instead. */
-  readonly label?: string;
-  /** Large-step size for Shift+Arrow / Page Up / Page Down. Defaults to `step * 10`. */
-  readonly largeStep?: number;
-  /** Optional decorative tick marks + labels along the track; see the file header's `marks` note. */
-  readonly marks?: ReadonlyArray<SliderMark>;
-  readonly max?: number;
-  readonly min?: number;
-  /** Form field name. The slider is form-associated: a named single slider contributes its
-   * value as `name`; a named range slider contributes `{name}-lower` and `{name}-upper`. Unnamed
-   * sliders contribute nothing. A non-empty `name` attribute on the host takes precedence; this one
-   * is then not submitted. The name actually submitted
-   * (the host's, when it has one) is mirrored onto each thumb as `data-name`. */
-  readonly name?: string;
-  readonly step?: number;
-  readonly testId?: string;
-}
+const sliderText: MessageSource<SliderMessages> = /* @__PURE__ */ messageSource({
+  slider: { lower: 'Minimum', upper: 'Maximum' },
+});
 
-/** Single-thumb configuration: `value`/`onChange` carry a number. A config whose `value` is not an
- * array is single-thumb mode. */
-export interface SingleSliderConfiguration extends SliderSharedConfiguration {
-  /** Called with the new value on every committed change (keyboard step, click-to-position, or drag). */
-  readonly onChange?: (value: number) => void;
-  /** The current value (controlled). */
-  readonly value: number;
-  /** Optional `aria-valuetext` for when the plain numeric value is not a useful announcement: a
-   * fixed string, or a function of the current value. */
-  readonly valueText?: string | ((value: number) => string);
-}
-
-/** Two-thumb range configuration. `value`/`onChange` carry a `[lower, upper]` tuple instead of a bare
- * number; the element picks this mode at runtime via `Array.isArray(config.value)`. */
-export interface RangeSliderConfiguration extends SliderSharedConfiguration {
-  /** Name of the lower thumb, in the caller's language. Screen readers announce it after the
-   * slider's own name (`ariaLabel`, `ariaLabelledby` or `label`), so "Price" and "Minimum" read as
-   * "Price Minimum". Default: the `lower` message, "Minimum". */
-  readonly lowerLabel?: string;
-  /** Called with the new `[lower, upper]` tuple on every committed change, always sorted ascending,
-   * never a crossed pair (no-crossover is enforced before `onChange` fires). */
-  readonly onChange?: (value: [number, number]) => void;
-  /** Name of the upper thumb; see `lowerLabel`. Default: the `upper` message, "Maximum". */
-  readonly upperLabel?: string;
-  /** The current `[lower, upper]` value (controlled). */
-  readonly value: readonly [number, number];
-  /** Optional `aria-valuetext` for a thumb, called with that thumb's value and its index (`0` lower,
-   * `1` upper). A single fixed string would announce the same text on both thumbs, so range mode
-   * takes a function only. */
-  readonly valueText?: (value: number, index: 0 | 1) => string;
-}
-
-/** Configuration for `<sb-slider>`, single or range mode. */
-export type SliderConfiguration = SingleSliderConfiguration | RangeSliderConfiguration;
-
-function isRangeConfig(config: SliderConfiguration): config is RangeSliderConfiguration {
-  return Array.isArray(config.value);
-}
+/** What `<sb-slider>` and `slider()` take. */
+export const sliderDeclaration = /* @__PURE__ */ declareElement({
+  display: 'block',
+  props: {
+    /** The visible label of the slider, and its name. */
+    label: { type: 'string' },
+    /** Hides `label` visually and keeps it as the accessible name. */
+    hideLabel: false,
+    /** Ids of the elements that name the slider, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the slider. */
+    describedby: { type: 'string' },
+    /** The name the form submits the value under. A range submits `{name}-lower` and `{name}-upper`. */
+    name: { default: '', reflect: true },
+    /** The value: a number, or `[lower, upper]` for a range. What is read lies between `min` and `max`.
+     * The attribute, or `value-lower` and `value-upper` for a range, sets `defaultValue`, which a form
+     * reset restores. The default is `min`, or the whole range. */
+    value: {
+      default: 0,
+      defaultProperty: 'defaultValue',
+      pairAttributes: ['value-lower', 'value-upper'],
+    },
+    /** A slider always has a value, so this never makes a form invalid. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    /** One thumb, or two that hold a lower and an upper value. */
+    mode: { type: ['range', 'single'], default: 'single' },
+    min: 0,
+    max: 100,
+    /** How far an arrow key moves a thumb. */
+    step: 1,
+    /** How far Page Up, Page Down and Shift with an arrow key move a thumb. Default: ten steps. */
+    largeStep: { type: 'number' },
+    /** The name of the lower thumb of a range, which screen readers say after the name of the slider:
+     * "Price Minimum". Default: the `lower` message. */
+    lowerLabel: { type: 'string' },
+    /** The name of the upper thumb; see `lowerLabel`. */
+    upperLabel: { type: 'string' },
+  },
+  properties: {
+    /** Tick marks along the track, for the eye only. */
+    marks: undefined as readonly SliderMark[] | undefined,
+    /** What a screen reader says in place of the number: a text, or a function of the value and, for a
+     * range, of the thumb (`0` lower, `1` upper). A range takes the function only, because one text
+     * would be said for both thumbs. */
+    valueText: undefined as string | ((value: number, index: 0 | 1) => string) | undefined,
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  messages: sliderText,
+  rootClass: true,
+  control: {
+    authored: 'input[type="range"]',
+    labelClick: 'focus',
+    markup: '<label>… <input type="range"></label>',
+    native: ['name', 'value', 'required', 'disabled', 'min', 'max', 'step'],
+    rendered: '[data-slider-thumb]',
+  },
+});
 
 /** What a slider holds: a number, or the lower and upper value of a range. */
 export type SliderValue = number | readonly [lower: number, upper: number];
 
-const sameValue = (a: SliderValue, b: SliderValue): boolean =>
-  typeof a === 'number' || typeof b === 'number' ? a === b : a[0] === b[0] && a[1] === b[1];
+const sameValue = (a: SliderValue, b: SliderValue): boolean => String(a) === String(b);
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
@@ -235,52 +215,53 @@ const markBase =
 const markLabelBase =
   'absolute top-4 start-1/2 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 whitespace-nowrap text-xs text-text-muted';
 
-const sliderText: MessageSource<SliderMessages> = /* @__PURE__ */ messageSource({
-  slider: { lower: 'Minimum', upper: 'Maximum' },
-});
+// A range input the author wrote keeps the browser's own track and thumb, in the accent color: CSS has no
+// selector for the filled part of the track in Chromium and WebKit.
+const authoredSliderClass =
+  'm-0 block h-6 w-full cursor-pointer rounded-full accent-[var(--accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+
+/** One thumb, as the template needs it. */
+interface Thumb {
+  readonly ariaLabel: string | undefined;
+  readonly ariaLabelledby: string | undefined;
+  readonly id: string; // parse-once-exempt: the id of a DOM element
+  readonly testId: string | undefined; // parse-once-exempt: the text of a DOM attribute
+}
 
 let sliderSeq = 0;
 
-// No `@customElement` JSDoc tag here: this class is framework-neutral (the host supplies the tag
-// string at runtime via `defineSlider(tag)`, and a consumer can register it under any tag). A host
-// that wants lit-analyzer recognition annotates its own registration.
 /**
- * The slider custom element (`<sb-slider>`): one focusable thumb with a numeric `value`, or two
- * thumbs with a `[lower, upper]` range. It takes a {@link SliderConfiguration} through its
- * `configuration` property, is form-associated, and handles arrow, Page Up/Down, Home and End keys
- * and pointer dragging.
+ * `<sb-slider>`: a slider for a form, in one of two forms.
+ *
+ * ```html
+ * <sb-slider><label>Volume <input type="range" name="volume" value="40"></label></sb-slider>
+ * <sb-slider label="Volume" name="volume" value="40"></sb-slider>
+ * <sb-slider label="Price" name="price" mode="range" value-lower="20" value-upper="80"></sb-slider>
+ * ```
+ *
+ * In the first the author writes a native range input, which owns its value, its events and its form
+ * value; the element styles it and adds `aria-valuetext` from `valueText`. In the others the element
+ * renders the track and the thumbs, submits the value under `name`, and fires `input` while a thumb
+ * moves and `change` when it is let go or a key moved it. `value` reads and writes the value in each.
  */
-export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
-  readonly #baseId = `sb-slider-${(sliderSeq += 1)}`;
-  readonly #messages = new InstanceMessages(sliderText, () => {
-    if (this.#config !== null) this.#renderView();
-  });
-  #config: SliderConfiguration | null = null;
-  /** The value as it was written: {@link value} reads it for the mode and moves it into the range, so
-   * the order in which a host writes the value and its limits does not matter. */
-  #written: SliderValue | undefined;
-  /** What a form reset restores, as written: the first configured value of the mode until a host
-   * writes a default. */
-  #default: SliderValue | undefined;
-  /** Whether the value was written, moved or restored since it last showed the default. */
-  #changed = false;
-  #dragging = false;
+export class SliderElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(sliderDeclaration))
+{
+  readonly #baseId = `sb-slider-${(sliderSeq += 1)}-thumb`;
+  /** The thumb a pointer drags. */
+  #dragging: 0 | 1 | null = null;
   /** The value when the pointer gesture began. */
   #gestureStart: SliderValue | null = null;
-  #rangeDraggingIndex: 0 | 1 | null = null;
   /** Value of a collapsed pair that a gesture began exactly on; the thumb to drag is chosen by
    * the first movement's value-space direction. `null` when no such gesture is in flight. */
-  #rangePendingAt: number | null = null;
-  /** The name the host submits under, resolved at the start of each render; also on each thumb. */
-  #submitName = '';
+  #pendingAt: number | null = null;
 
-  /** Overrides the built-in text for this element. */
-  public get messages(): Partial<SliderMessages> | undefined {
-    return this.#messages.override;
-  }
-
-  public set messages(messages: Partial<SliderMessages> | undefined) {
-    this.#messages.override = messages;
+  public constructor() {
+    super();
+    // An authored control fires its own events; `aria-valuetext` follows them.
+    this.addEventListener('input', () => {
+      if (this.control !== null && this.valueText !== undefined) this.requestUpdate();
+    });
   }
 
   /** `'range'`, as on the native control. */
@@ -288,181 +269,140 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     return 'range';
   }
 
-  /** The value: a number, or `[lower, upper]` for a range. What is read lies within `min` and `max`,
-   * and is what the form submits. Writing it leaves {@link defaultValue} alone. */
-  public get value(): SliderValue {
-    return this.#read(this.#written);
+  /** The range input an author wrote owns its value, validity and submission. */
+  protected override get authoredControl(): HTMLInputElement | null {
+    return this.control as HTMLInputElement | null;
   }
 
-  public set value(value: SliderValue) {
-    this.#changed = true;
-    this.#show(value);
+  protected override get formAnchor(): HTMLElement | null {
+    return this.focusTarget;
   }
 
-  /** What a form reset restores, and what shows until something changes the value. */
-  public get defaultValue(): SliderValue {
-    return this.#read(this.#default);
+  protected override formDisabledChanged(): void {
+    if (this.isDisabled()) this.#endDrag();
+    if (this.isActive) this.syncForm();
+    this.requestUpdate();
   }
 
-  public set defaultValue(value: SliderValue) {
-    this.#default = value;
-    if (!this.#changed) this.#show(value);
+  protected override resetFormValue(): void {
+    this.#endDrag();
+    this.resetValues();
+    this.requestUpdate();
   }
 
-  /** `written` as the mode and the limits read it. One that does not fit the mode gives the default. */
-  #read(written: SliderValue | undefined): SliderValue {
-    const { max, min } = this.#bounds();
-    const range = this.#config !== null && isRangeConfig(this.#config);
-    for (const candidate of [written, this.#default]) {
-      if (Array.isArray(candidate) !== range || candidate === undefined) continue;
-      const [lower, upper] = (range ? candidate : [candidate, candidate]) as [number, number];
-      if (!Number.isFinite(Number(lower)) || !Number.isFinite(Number(upper))) continue;
-      const low = clamp(Number(lower), min, max);
-      return range ? [low, clamp(Number(upper), low, max)] : low;
-    }
-    return range ? [min, max] : min;
-  }
-
-  /** The value in single mode, and the pair in range mode. */
-  get #single(): number {
-    const { value } = this;
-    return typeof value === 'number' ? value : value[0];
-  }
-
-  get #pair(): readonly [number, number] {
-    const { value } = this;
-    return typeof value === 'number' ? [value, value] : value;
-  }
-
-  #show(value: SliderValue): void {
-    this.#written = value;
-    if (this.#config !== null) this.#renderView();
-  }
-
-  public set configuration(config: SliderConfiguration) {
-    const previous = this.#config;
-    const newMode = previous === null || isRangeConfig(previous) !== isRangeConfig(config);
-    this.#config = config;
-    this.#changed = !newMode && (this.#changed || !sameValue(config.value, previous.value));
-    this.#written = config.value;
-    // The value reset restores: what the slider was first configured with (per mode).
-    if (this.#default === undefined || Array.isArray(this.#default) !== isRangeConfig(config)) {
-      this.#default = config.value;
-    }
-    if (this.#isDisabled()) this.#endDrag();
-    this.#renderView();
-    const pending = this.takePendingState();
-    if (pending !== null) this.restoreFormState(pending.state);
-  }
-
-  #isDisabled(): boolean {
-    return this.#config?.disabled === true || this.isDisabled();
-  }
-
-  /** Drop any in-flight gesture. Disabling a slider mid-drag must stop its pointer handlers from
-   * committing: they are gated on this state, and the disabled check otherwise only runs at gesture
-   * start. Pointer capture is released by the browser on the pointer's own `pointerup`. */
-  #endDrag(): void {
-    this.#dragging = false;
-    this.#rangeDraggingIndex = null;
-    this.#rangePendingAt = null;
-  }
-
-  public get configuration(): SliderConfiguration | null {
-    return this.#config;
-  }
-
-  /** Observed so a host `name` added, changed or removed later renames the submitted entries. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
-
-  public attributeChangedCallback(): void {
-    if (this.hostWroteName() && this.#config) this.#renderView();
-  }
-
-  public connectedCallback(): void {
-    // Light-DOM custom elements are inline by default; a block host makes the track size to its
-    // container (same imperative-style idiom as `combobox`/`input`, no shared stylesheet edit).
-    setDefaultDisplay(this, 'block');
-    this.#messages.connect();
-    upgradeProperties(this, ['messages', 'configuration']);
-    this.upgradeFormProperties();
-    if (this.#config) this.#renderView();
-  }
-
-  public disconnectedCallback(): void {
-    this.#messages.disconnect();
-  }
-
-  /**
-   * Focus the first thumb. This host is a light-DOM custom element with no `tabindex`, so the
-   * inherited `focus()` does nothing; a "focus the first invalid field" routine or a step change
-   * can call it like it calls `focus()` on `sb-input`. The label's click goes to the same thumb.
-   */
-  public override focus(options?: FocusOptions): void {
-    const thumb = this.#thumb();
-    if (thumb === null) {
-      super.focus(options);
+  /** A state is a finite number, or for a range a JSON `[lower, upper]` pair with `lower <= upper`.
+   * Anything else is ignored. The mode may come later, from a script, and says then whether it fits. */
+  protected override restoreFormState(state: string | null): void {
+    if (state === null || state.trim() === '') return;
+    let next: unknown;
+    try {
+      next = JSON.parse(state);
+    } catch {
       return;
     }
-    thumb.focus(options);
+    const pair: unknown[] = Array.isArray(next) ? next : [next, next];
+    if (pair.length !== 2 || !pair.every(Number.isFinite)) return;
+    if ((pair[0] as number) > (pair[1] as number)) return;
+    this.#endDrag();
+    this.value = next as SliderValue;
   }
 
-  #thumb(): HTMLElement | null {
-    return this.querySelector<HTMLElement>('[data-slider-thumb]');
+  protected override formSubmission(): FormSubmission {
+    if (this.control !== null) return { state: null, value: null };
+    const { name, value } = this;
+    const state = JSON.stringify(value);
+    if (typeof value === 'number') return { state, value: state };
+    // These entries name themselves, so the browser does not leave them out for want of a name.
+    if (name === '') return { state, value: null };
+    const entries = new FormData();
+    entries.set(`${name}-lower`, String(value[0]));
+    entries.set(`${name}-upper`, String(value[1]));
+    return { state, value: entries };
   }
 
-  #thumbAt(index: 0 | 1): HTMLElement | null {
-    return this.querySelectorAll<HTMLElement>('[data-slider-thumb]')[index] ?? null;
+  /** The value as the mode and the limits read it. One that does not fit the mode gives the default. */
+  protected override constrainOption(name: string, value: unknown): unknown {
+    if (name !== 'value' && name !== 'defaultValue') return value;
+    const { max, min } = this;
+    const range = this.#isRange;
+    if (Array.isArray(value) === range && value !== undefined) {
+      const [lower, upper] = ((range ? value : [value, value]) as unknown[]).map(Number);
+      if (Number.isFinite(lower) && Number.isFinite(upper)) {
+        const low = clamp(lower!, min, max);
+        return range ? [low, clamp(upper!, low, max)] : low;
+      }
+    }
+    if (name === 'value') return this.defaultValue;
+    return range ? [min, Math.max(min, max)] : min;
   }
 
-  #track(): HTMLElement | null {
-    return this.querySelector<HTMLElement>('[data-slider-track]');
+  protected override optionChanged(): void {
+    if (this.isActive) this.syncForm();
   }
 
-  #bounds(): { largeStep: number; max: number; min: number; step: number } {
-    const config = this.#config;
-    const min = config?.min ?? 0;
-    const max = config?.max ?? 100;
-    const step = config?.step ?? 1;
-    const largeStep = config?.largeStep ?? step * 10;
-    return { largeStep, max, min, step };
+  protected override updated(): void {
+    this.syncForm();
   }
 
-  #commit(next: number): void {
-    const config = this.#config;
-    if (!config || isRangeConfig(config)) return;
-    const { largeStep, max, min, step } = this.#bounds();
-    const value = this.#single;
-    const clamped = clamp(denoise(next, value, step, largeStep, min), min, max);
-    if (clamped === value) return;
-    this.#written = clamped;
-    this.#changed = true;
-    this.#renderView();
-    reportInput(this, undefined, () => config.onChange?.(clamped));
+  protected override decorate(): ControlAdditions {
+    const [value] = this.#values;
+    return {
+      attributes: { 'aria-valuetext': this.#textOf(value!, 0) },
+      class: cn(authoredSliderClass, this.rootClass),
+      describedBy: [this.describedby],
+      labelClass: 'block text-sm font-semibold text-app-fg',
+    };
   }
 
-  #commitRange(index: 0 | 1, next: number): void {
-    const config = this.#config;
-    if (!config || !isRangeConfig(config)) return;
-    const { largeStep, max, min, step } = this.#bounds();
-    const [lower, upper] = this.#pair;
-    const effectiveMin = index === 0 ? min : lower;
-    const effectiveMax = index === 0 ? upper : max;
-    const clamped = clamp(
-      denoise(next, index === 0 ? lower : upper, step, largeStep, min),
-      effectiveMin,
-      effectiveMax
+  get #isRange(): boolean {
+    return this.mode === 'range' && this.control === null;
+  }
+
+  /** The value of each thumb. */
+  get #values(): readonly number[] {
+    const { value } = this;
+    return typeof value === 'number' ? [value] : value;
+  }
+
+  /** Where the thumb `index` can go: up to the other thumb of a range. */
+  #limits(index: number): readonly [min: number, max: number] {
+    const values = this.#values;
+    return [values[index - 1] ?? this.min, values[index + 1] ?? this.max];
+  }
+
+  get #largeStep(): number {
+    return this.largeStep ?? this.step * 10;
+  }
+
+  #thumbs(): HTMLElement[] {
+    return [...this.querySelectorAll<HTMLElement>('[data-slider-thumb]')];
+  }
+
+  /** Drop any gesture in flight. Disabling a slider mid-drag must stop its pointer handlers from
+   * moving it: the disabled check otherwise only runs at the start of a gesture. Pointer capture is
+   * released by the browser on the pointer's own `pointerup`. */
+  #endDrag(): void {
+    this.#dragging = null;
+    this.#pendingAt = null;
+    this.#gestureStart = null;
+  }
+
+  /** Move a thumb and report `input`, unless it stays where it is. */
+  #move(index: 0 | 1, to: number): void {
+    const values = this.#values;
+    const from = values[index]!;
+    const next = clamp(
+      denoise(to, from, this.step, this.#largeStep, this.min),
+      ...this.#limits(index)
     );
-    const nextPair: [number, number] = index === 0 ? [clamped, upper] : [lower, clamped];
-    if (nextPair[0] === lower && nextPair[1] === upper) return;
-    this.#written = nextPair;
-    this.#changed = true;
-    this.#renderView();
-    reportInput(this, undefined, () => config.onChange?.([...nextPair]));
+    if (next === from) return;
+    if (values.length === 1) this.value = next;
+    else this.value = index === 0 ? [next, values[1]!] : [values[0]!, next];
+    this.emit('input');
   }
 
   /** `'rtl'` when this slider is rendered in a right-to-left context. Read per interaction (never
-   * cached, never a config flag) so a runtime direction flip takes effect on the next keystroke or
+   * cached, never an option) so a runtime direction flip takes effect on the next keystroke or
    * pointer event, as in `tabs.ts`. */
   #direction(): 'ltr' | 'rtl' {
     return resolveTextDirection(this);
@@ -478,8 +418,8 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
    * primitive renders a single, hardcoded `aria-orientation="horizontal"` slider.
    */
   #valueFromClientX(clientX: number): number {
-    const { max, min, step } = this.#bounds();
-    const rect = this.#track()?.getBoundingClientRect();
+    const { max, min, step } = this;
+    const rect = this.querySelector('[data-slider-track]')?.getBoundingClientRect();
     const width = rect?.width ?? 0;
     // Distance from the inline-start edge: the left edge under LTR, the right edge under RTL.
     const fromInlineStart =
@@ -490,13 +430,15 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
   }
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
-    if (this.#isDisabled() || hasCommandModifier(event)) return;
-    const { largeStep, max, min, step } = this.#bounds();
-    const delta = event.shiftKey ? largeStep : step;
+    if (this.isDisabled() || hasCommandModifier(event)) return;
+    const index = this.#thumbs().indexOf(event.currentTarget as HTMLElement) as 0 | 1;
+    const value = this.#values[index]!;
+    const [min, max] = this.#limits(index);
+    const largeStep = this.#largeStep;
+    const delta = event.shiftKey ? largeStep : this.step;
     // The horizontal pair follows the visual axis, so it inverts under RTL. `ArrowUp`/
     // `ArrowDown` (block axis) and `Home`/`End` (first/last in reading order) never do.
     const inlineDelta = this.#direction() === 'rtl' ? -delta : delta;
-    const value = this.#single;
     let next: number;
     switch (event.key) {
       case 'ArrowRight':
@@ -527,215 +469,100 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
         return;
     }
     event.preventDefault();
-    this.#step(() => this.#commit(next));
+    // A key press is a whole gesture: the platform commits it at once.
+    const before = this.value;
+    this.#move(index, next);
+    if (!sameValue(before, this.value)) this.emit('change');
   };
 
-  #handleRangeKeydown(event: KeyboardEvent, index: 0 | 1): void {
-    if (this.#isDisabled() || hasCommandModifier(event)) return;
-    const { largeStep, max, min, step } = this.#bounds();
-    const [lower, upper] = this.#pair;
-    const value = index === 0 ? lower : upper;
-    const effectiveMin = index === 0 ? min : lower;
-    const effectiveMax = index === 0 ? upper : max;
-    const delta = event.shiftKey ? largeStep : step;
-    // Same inline-axis inversion as `#onKeydown` for both thumbs, so a range slider mirrors fully.
-    const inlineDelta = this.#direction() === 'rtl' ? -delta : delta;
-    let next: number;
-    switch (event.key) {
-      case 'ArrowRight':
-        next = value + inlineDelta;
-        break;
-      case 'ArrowLeft':
-        next = value - inlineDelta;
-        break;
-      case 'ArrowUp':
-        next = value + delta;
-        break;
-      case 'ArrowDown':
-        next = value - delta;
-        break;
-      case 'PageUp':
-        next = value + largeStep;
-        break;
-      case 'PageDown':
-        next = value - largeStep;
-        break;
-      case 'Home':
-        next = effectiveMin;
-        break;
-      case 'End':
-        next = effectiveMax;
-        break;
-      default:
-        return;
-    }
-    event.preventDefault();
-    this.#step(() => this.#commitRange(index, next));
+  /** Drag the thumb `index` from here on, starting with a jump to `to`. */
+  #drag(index: 0 | 1, to: number): void {
+    this.#dragging = index;
+    this.#move(index, to);
+    // `data-dragging` shows even when the press landed exactly on the value.
+    this.requestUpdate();
+    this.#thumbs()[index]?.focus({ preventScroll: true });
   }
-
-  /** A key press is a whole gesture: the platform commits it at once. */
-  #step(move: () => void): void {
-    const before = this.value;
-    move();
-    if (!sameValue(before, this.value)) reportChange(this);
-  }
-
-  /** The end of a pointer gesture commits what its moves set. */
-  #commitGesture(): void {
-    const start = this.#gestureStart;
-    this.#gestureStart = null;
-    if (start !== null && !sameValue(start, this.value)) reportChange(this);
-  }
-
-  readonly #onRangeLowerKeydown = (event: KeyboardEvent): void =>
-    this.#handleRangeKeydown(event, 0);
-
-  readonly #onRangeUpperKeydown = (event: KeyboardEvent): void =>
-    this.#handleRangeKeydown(event, 1);
 
   readonly #onPointerDown = (event: PointerEvent): void => {
-    if (this.#isDisabled() || event.button !== 0) return;
+    if (this.isDisabled() || event.button !== 0) return;
     event.preventDefault();
-    const track = event.currentTarget as HTMLElement;
     try {
-      track.setPointerCapture(event.pointerId);
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     } catch {
       // jsdom and some older browsers lack pointer capture; drag-continue then degrades to nothing
       // once the pointer leaves the track's box, but the click-to-position jump below (the
       // native-`<input type="range">` parity behaviour) still works either way.
     }
-    this.#dragging = true;
-    this.#gestureStart = this.value;
-    this.#commit(this.#valueFromClientX(event.clientX));
-    // Ensure `data-dragging` is visible even when the click landed exactly on the current value
-    // (`#commit` is a no-op re-render in that case).
-    this.#renderView();
-    this.#thumb()?.focus({ preventScroll: true });
-  };
-
-  readonly #onPointerMove = (event: PointerEvent): void => {
-    if (!this.#dragging) return;
-    this.#commit(this.#valueFromClientX(event.clientX));
-  };
-
-  readonly #onPointerUp = (event: PointerEvent): void => {
-    if (!this.#dragging) return;
-    this.#dragging = false;
-    const track = event.currentTarget as HTMLElement;
-    try {
-      track.releasePointerCapture(event.pointerId);
-    } catch {
-      // See `#onPointerDown`.
-    }
-    this.#renderView();
-    this.#commitGesture();
-  };
-
-  readonly #onRangePointerDown = (event: PointerEvent): void => {
-    if (this.#isDisabled() || event.button !== 0) return;
-    event.preventDefault();
-    const track = event.currentTarget as HTMLElement;
     this.#gestureStart = this.value;
     const raw = this.#valueFromClientX(event.clientX);
-    const [lower, upper] = this.#pair;
+    const [lower, upper = lower] = this.#values as [number, number?];
+    if (!this.#isRange) {
+      this.#drag(0, raw);
+      return;
+    }
     // Nearest thumb by value-space distance, per the APG multi-thumb example; ties favor the lower
     // thumb (a tie only happens at the pair's midpoint). A coincident pair ties at every position, so
     // there the value-space direction of the pointer from the pair decides (physical left/right
     // would break RTL); a gesture starting exactly on the pair waits for its first move.
-    const collapsed = lower === upper;
-    const pending = collapsed && raw === lower;
-    const index: 0 | 1 = collapsed
-      ? raw < lower
-        ? 0
-        : 1
-      : Math.abs(raw - lower) <= Math.abs(raw - upper)
-        ? 0
-        : 1;
-    try {
-      track.setPointerCapture(event.pointerId);
-    } catch {
-      // See `#onPointerDown`.
+    if (lower === upper && raw === lower) {
+      this.#pendingAt = raw;
+      this.#thumbs()[1]?.focus({ preventScroll: true });
+    } else if (lower === upper) {
+      this.#drag(raw < lower ? 0 : 1, raw);
+    } else {
+      this.#drag(Math.abs(raw - lower) <= Math.abs(raw - upper) ? 0 : 1, raw);
     }
-    if (pending) {
-      this.#rangePendingAt = raw;
-      this.#thumbAt(1)?.focus({ preventScroll: true });
-      return;
-    }
-    this.#rangeDraggingIndex = index;
-    this.#commitRange(index, raw);
-    // Ensure `data-dragging` is visible even when the click landed exactly on the current value
-    // (`#commitRange` is a no-op re-render in that case); see `#onPointerDown`.
-    this.#renderView();
-    this.#thumbAt(index)?.focus({ preventScroll: true });
   };
 
-  readonly #onRangePointerMove = (event: PointerEvent): void => {
+  readonly #onPointerMove = (event: PointerEvent): void => {
     // A hover move with no gesture must not force a layout read.
-    if (this.#rangeDraggingIndex === null && this.#rangePendingAt === null) return;
+    if (this.#dragging === null && this.#pendingAt === null) return;
     const raw = this.#valueFromClientX(event.clientX);
-    const pendingAt = this.#rangePendingAt;
-    if (pendingAt !== null) {
-      if (raw === pendingAt) return;
-      const index: 0 | 1 = raw < pendingAt ? 0 : 1;
-      this.#rangePendingAt = null;
-      this.#rangeDraggingIndex = index;
-      this.#commitRange(index, raw);
-      this.#renderView();
-      this.#thumbAt(index)?.focus({ preventScroll: true });
-      return;
+    if (this.#dragging !== null) {
+      this.#move(this.#dragging, raw);
+    } else if (raw !== this.#pendingAt) {
+      const index = raw < this.#pendingAt! ? 0 : 1;
+      this.#pendingAt = null;
+      this.#drag(index, raw);
     }
-    if (this.#rangeDraggingIndex === null) return;
-    this.#commitRange(this.#rangeDraggingIndex, raw);
   };
 
-  readonly #onRangePointerUp = (event: PointerEvent): void => {
-    if (this.#rangeDraggingIndex === null && this.#rangePendingAt === null) return;
-    this.#rangeDraggingIndex = null;
-    this.#rangePendingAt = null;
-    const track = event.currentTarget as HTMLElement;
+  /** The end of a pointer gesture commits what its moves set. */
+  readonly #onPointerUp = (event: PointerEvent): void => {
+    if (this.#dragging === null && this.#pendingAt === null) return;
+    const start = this.#gestureStart;
+    this.#endDrag();
     try {
-      track.releasePointerCapture(event.pointerId);
+      (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
     } catch {
       // See `#onPointerDown`.
     }
-    this.#renderView();
-    this.#commitGesture();
+    this.requestUpdate();
+    if (start !== null && !sameValue(start, this.value)) this.emit('change');
   };
 
-  // No `for` attribute. The thumb is a `div[role="slider"]`, which is not a labelable form control,
-  // so `<label for>` pointing at it would be invalid HTML (`valid-for`) and inert: browsers apply
-  // `for` only to labelable elements. The accessible name comes from `aria-labelledby` on the thumb,
-  // pointing back at this label's `id`. Without a `for` the label cannot forward a click, so the
-  // click handler focuses the first thumb, the same target as `focus()`.
-  #labelTemplate(
-    config: SliderSharedConfiguration,
-    labelId: string | undefined // parse-once-exempt: DOM element id for aria wiring, not a branded domain entity id
-  ): TemplateResult {
-    if (!config.label) return html`${nothing}`;
-    return html`<label
-      class=${cx(
-        config.hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'
-      )}
-      id=${ifDefined(labelId)}
-      @click=${(): void => this.focus()}
-    >
-      ${config.label}
-    </label>`;
+  readonly #onLabelClick = (): void => this.focus();
+
+  /** The `aria-valuetext` of a thumb. */
+  #textOf(value: number, index: 0 | 1): string | undefined {
+    const { valueText } = this;
+    if (typeof valueText === 'function') return valueText(value, index);
+    return this.#isRange ? undefined : valueText;
   }
 
-  #marksTemplate(config: SliderSharedConfiguration, min: number, max: number): TemplateResult {
-    const marks = config.marks;
-    if (!marks || marks.length === 0) return html`${nothing}`;
+  #marksTemplate(): TemplateResult | typeof nothing {
+    const { marks, max, min } = this;
+    if (!marks || marks.length === 0) return nothing;
     return html`
       <div aria-hidden="true" class="pointer-events-none absolute inset-0" data-slider-marks>
-        ${marks.map((mark) => {
-          const percent = percentOf(mark.value, min, max);
-          return html`
+        ${marks.map(
+          (mark) => html`
             <div
               class=${markBase}
               data-slider-mark
               data-value=${mark.value}
-              ${styleProperties({ 'inset-inline-start': `${percent}%` })}
+              ${styleProperties({ 'inset-inline-start': `${percentOf(mark.value, min, max)}%` })}
             >
               ${
                 mark.label
@@ -743,250 +570,109 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
                   : nothing
               }
             </div>
-          `;
-        })}
+          `
+        )}
       </div>
     `;
   }
 
-  #singleTemplate(config: SingleSliderConfiguration): TemplateResult {
-    const { max, min } = this.#bounds();
-    const disabled = this.#isDisabled();
-    const value = this.#single;
-    const percent = percentOf(value, min, max);
-    const thumbId = config.id ?? `${this.#baseId}-thumb`;
-    // A `<label for>` pointing at a non-native `role="slider"` element does not contribute to
-    // accessible-name computation (HTML's `label.control` association is defined only for
-    // "labelable" elements, and a `div` is not one; axe-core's `aria-label`/`aria-labelledby` rule
-    // confirms it). So the self-owned label gets an id and is wired via `aria-labelledby`, its only
-    // channel (see `#labelTemplate`).
-    const labelId = config.label ? `${thumbId}-label` : undefined;
-    const ariaLabelledby = config.ariaLabelledby ?? labelId;
+  #thumbTemplate(thumb: Thumb, value: number, index: 0 | 1): TemplateResult {
+    const disabled = this.isDisabled();
+    const [min, max] = this.#limits(index);
+    return html`<div
+      aria-describedby=${ifDefined(composeDescribedBy(this.describedby))}
+      aria-disabled=${ifDefined(disabled ? 'true' : undefined)}
+      aria-label=${ifDefined(thumb.ariaLabel)}
+      aria-labelledby=${ifDefined(thumb.ariaLabelledby)}
+      aria-orientation="horizontal"
+      aria-valuemax=${max}
+      aria-valuemin=${min}
+      aria-valuenow=${value}
+      aria-valuetext=${ifDefined(this.#textOf(value, index))}
+      .autofocus=${this.autofocus && index === 0}
+      class=${thumbBase}
+      data-slider-thumb
+      data-testid=${ifDefined(thumb.testId)}
+      data-thumb-index=${ifDefined(this.#isRange ? index : undefined)}
+      ?data-disabled=${disabled}
+      ?data-dragging=${this.#dragging === index}
+      id=${thumb.id}
+      data-name=${ifDefined(this.name || undefined)}
+      role="slider"
+      ${styleProperties({ 'inset-inline-start': `${percentOf(value, this.min, this.max)}%` })}
+      tabindex=${disabled ? '-1' : '0'}
+      @keydown=${this.#onKeydown}
+    ></div>`;
+  }
 
+  // The label has no `for`. The thumb is a `div[role="slider"]`, which is not a labelable form control,
+  // so `<label for>` pointing at it would be invalid HTML (`valid-for`) and inert: browsers apply
+  // `for` only to labelable elements. The accessible name comes from `aria-labelledby` on the thumb,
+  // pointing back at this label's `id`. Without a `for` the label cannot forward a click, so the
+  // click handler focuses the first thumb, the same target as `focus()`.
+  protected override template(): TemplateResult {
+    const { hideLabel, label, labelledby, max, min, testId } = this;
+    const outside =
+      label === undefined && labelledby === undefined ? this.outsideLabel() : undefined;
+    const id = this.#baseId;
+    const labelId = label ? `${id}-label` : undefined;
+    const ariaLabelledby = labelledby ?? labelId ?? outside?.ids;
+    const ariaLabel = ariaLabelledby === undefined ? outside?.text : undefined;
+    const values = this.#values;
+    const range = this.#isRange;
+    const rangeThumb = (end: string, name: string): Thumb => ({
+      ...rangeThumbName(ariaLabel, ariaLabelledby, `${id}-${end}`, name),
+      id: `${id}-${end}`,
+      testId: testId ? `${testId}-${end}` : undefined,
+    });
+    const thumbs: readonly Thumb[] = range
+      ? [
+          rangeThumb('lower', this.lowerLabel ?? this.text.lower),
+          rangeThumb('upper', this.upperLabel ?? this.text.upper),
+        ]
+      : [{ ariaLabel, ariaLabelledby, id, testId }];
+    const start = range ? percentOf(values[0]!, min, max) : 0;
+    const end = percentOf(values.at(-1)!, min, max);
     return html`
-      ${this.#labelTemplate(config, labelId)}
+      ${
+        labelId === undefined
+          ? nothing
+          : html`<label
+              class=${hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'}
+              id=${labelId}
+              @click=${this.#onLabelClick}
+              >${label}</label
+            >`
+      }
       <div
-        class=${cn(trackBase, config.class)}
+        class=${cn(trackBase, this.rootClass)}
         data-slider-track
-        ?data-disabled=${disabled}
+        ?data-disabled=${this.isDisabled()}
         @pointercancel=${this.#onPointerUp}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}
         @pointerup=${this.#onPointerUp}
       >
-        <div class=${rangeBase} ${styleProperties({ width: `${percent}%` })}></div>
-        <div
-          aria-disabled=${ifDefined(disabled ? 'true' : undefined)}
-          aria-label=${config.ariaLabel ?? nothing}
-          aria-labelledby=${ariaLabelledby ?? nothing}
-          aria-orientation="horizontal"
-          aria-valuemax=${max}
-          aria-valuemin=${min}
-          aria-valuenow=${value}
-          aria-valuetext=${
-            (typeof config.valueText === 'function' ? config.valueText(value) : config.valueText) ??
-            nothing
-          }
-          class=${thumbBase}
-          data-slider-thumb
-          data-testid=${config.testId ?? nothing}
-          ?data-disabled=${disabled}
-          ?data-dragging=${this.#dragging}
-          id=${thumbId}
-          data-name=${ifDefined(this.#submitName || undefined)}
-          role="slider"
-          ${styleProperties({ 'inset-inline-start': `${percent}%` })}
-          tabindex=${disabled ? '-1' : '0'}
-          @keydown=${this.#onKeydown}
-        ></div>
-        ${this.#marksTemplate(config, min, max)}
-      </div>
-    `;
-  }
-
-  #rangeTemplate(config: RangeSliderConfiguration): TemplateResult {
-    const { max, min } = this.#bounds();
-    const disabled = this.#isDisabled();
-    const [lower, upper] = this.#pair;
-    const thumbId = config.id ?? `${this.#baseId}-thumb`;
-    const lowerId = `${thumbId}-lower`;
-    const upperId = `${thumbId}-upper`;
-    const labelId = config.label ? `${thumbId}-label` : undefined;
-    const ariaLabelledby = config.ariaLabelledby ?? labelId;
-    const lowerPercent = percentOf(lower, min, max);
-    const upperPercent = percentOf(upper, min, max);
-    const lowerTestId = config.testId ? `${config.testId}-lower` : undefined;
-    const upperTestId = config.testId ? `${config.testId}-upper` : undefined;
-    const lowerName = rangeThumbName(
-      config.ariaLabel,
-      ariaLabelledby,
-      lowerId,
-      config.lowerLabel ?? this.#messages.text.lower
-    );
-    const upperName = rangeThumbName(
-      config.ariaLabel,
-      ariaLabelledby,
-      upperId,
-      config.upperLabel ?? this.#messages.text.upper
-    );
-
-    return html`
-      ${this.#labelTemplate(config, labelId)}
-      <div
-        class=${cn(trackBase, config.class)}
-        data-slider-track
-        ?data-disabled=${disabled}
-        @pointercancel=${this.#onRangePointerUp}
-        @pointerdown=${this.#onRangePointerDown}
-        @pointermove=${this.#onRangePointerMove}
-        @pointerup=${this.#onRangePointerUp}
-      >
         <div
           class=${rangeBase}
-          ${styleProperties({
-            'inset-inline-start': `${lowerPercent}%`,
-            width: `${upperPercent - lowerPercent}%`,
-          })}
+          ${styleProperties({ 'inset-inline-start': `${start}%`, width: `${end - start}%` })}
         ></div>
-        <div
-          aria-disabled=${ifDefined(disabled ? 'true' : undefined)}
-          aria-label=${lowerName.ariaLabel}
-          aria-labelledby=${lowerName.ariaLabelledby ?? nothing}
-          aria-orientation="horizontal"
-          aria-valuemax=${upper}
-          aria-valuemin=${min}
-          aria-valuenow=${lower}
-          aria-valuetext=${config.valueText?.(lower, 0) ?? nothing}
-          class=${thumbBase}
-          data-slider-thumb
-          data-testid=${lowerTestId ?? nothing}
-          data-thumb-index="0"
-          ?data-disabled=${disabled}
-          ?data-dragging=${this.#rangeDraggingIndex === 0}
-          id=${lowerId}
-          data-name=${ifDefined(this.#submitName || undefined)}
-          role="slider"
-          ${styleProperties({ 'inset-inline-start': `${lowerPercent}%` })}
-          tabindex=${disabled ? '-1' : '0'}
-          @keydown=${this.#onRangeLowerKeydown}
-        ></div>
-        <div
-          aria-disabled=${ifDefined(disabled ? 'true' : undefined)}
-          aria-label=${upperName.ariaLabel}
-          aria-labelledby=${upperName.ariaLabelledby ?? nothing}
-          aria-orientation="horizontal"
-          aria-valuemax=${max}
-          aria-valuemin=${lower}
-          aria-valuenow=${upper}
-          aria-valuetext=${config.valueText?.(upper, 1) ?? nothing}
-          class=${thumbBase}
-          data-slider-thumb
-          data-testid=${upperTestId ?? nothing}
-          data-thumb-index="1"
-          ?data-disabled=${disabled}
-          ?data-dragging=${this.#rangeDraggingIndex === 1}
-          id=${upperId}
-          data-name=${ifDefined(this.#submitName || undefined)}
-          role="slider"
-          ${styleProperties({ 'inset-inline-start': `${upperPercent}%` })}
-          tabindex=${disabled ? '-1' : '0'}
-          @keydown=${this.#onRangeUpperKeydown}
-        ></div>
-        ${this.#marksTemplate(config, min, max)}
+        ${thumbs.map((thumb, index) => this.#thumbTemplate(thumb, values[index]!, index as 0 | 1))}
+        ${this.#marksTemplate()}
       </div>
     `;
   }
-
-  #template(): TemplateResult {
-    const config = this.#config;
-    if (!config) return html`${nothing}`;
-    return isRangeConfig(config) ? this.#rangeTemplate(config) : this.#singleTemplate(config);
-  }
-
-  #renderView(): void {
-    this.#submitName = this.submitName();
-    render(this.#template(), this);
-    this.syncForm();
-  }
-
-  protected override configuredControl(): ConfiguredControl {
-    return this.#config ?? {};
-  }
-
-  protected override get formReady(): boolean {
-    return this.#config !== null;
-  }
-
-  protected override get formAnchor(): HTMLElement | null {
-    return this.#thumb();
-  }
-
-  /**
-   * The slider's current value: a single thumb is the `name` entry (its number as a string); a range
-   * is the two entries `{name}-lower` / `{name}-upper`. An unnamed slider contributes nothing. The
-   * restorable state is kept even while nothing is submitted (disabled or unnamed).
-   */
-  protected override formSubmission(): FormSubmission {
-    if (this.#config === null) return { state: null, value: null };
-    const { value } = this;
-    const name = this.#submitName;
-    const submits = name !== '' && !this.#isDisabled();
-    if (typeof value === 'number') {
-      const state = String(value);
-      return { state, value: submits ? state : null };
-    }
-    const state = JSON.stringify(value);
-    if (!submits) return { state, value: null };
-    const entries = new FormData();
-    entries.set(`${name}-lower`, String(value[0]));
-    entries.set(`${name}-upper`, String(value[1]));
-    return { state, value: entries };
-  }
-
-  /** Replace the value outside a user gesture (reset, restore). A value of the other mode is
-   * ignored. */
-  #replaceValue(next: SliderValue): void {
-    const config = this.#config;
-    if (!config || Array.isArray(next) !== isRangeConfig(config)) return;
-    this.#gestureStart = null;
-    this.#endDrag();
-    this.#show(next);
-  }
-
-  /** A state is a finite number, or for a range a JSON `[lower, upper]` pair with `lower <= upper`.
-   * Anything else is ignored. */
-  protected override restoreFormState(state: string | null): void {
-    const config = this.#config;
-    if (!config || state === null || state.trim() === '') return;
-    let next: unknown;
-    try {
-      next = isRangeConfig(config) ? JSON.parse(state) : Number(state);
-    } catch {
-      return;
-    }
-    const pair: unknown[] = isRangeConfig(config)
-      ? Array.isArray(next)
-        ? next
-        : []
-      : [next, next];
-    if (pair.length !== 2 || !pair.every(Number.isFinite)) return;
-    if ((pair[0] as number) > (pair[1] as number)) return;
-    this.#changed = true;
-    this.#replaceValue(next as SliderValue);
-  }
-
-  /** Form reset restores the default. */
-  protected override resetFormValue(): void {
-    this.#changed = false;
-    this.#replaceValue(this.defaultValue);
-  }
-
-  /** Form-level disabling (`<fieldset disabled>`): the same effect as `configuration.disabled`. */
-  protected override formDisabledChanged(): void {
-    if (this.#isDisabled()) this.#endDrag();
-    this.#renderView();
-  }
 }
+
+/**
+ * `<sb-slider>` for a lit template. `onInput` receives the value while a thumb moves, `onChange` when it
+ * is let go:
+ *
+ * ```ts
+ * slider({ label: 'Volume', value: volume(), onInput: (value) => volume.set(value) });
+ * ```
+ */
+export const slider = /* @__PURE__ */ elementFactory(SliderElement, 'slider');
 
 /** StateBloom's default tag for the slider (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineSlider} to register under another. */

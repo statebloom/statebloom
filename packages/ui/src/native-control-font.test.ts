@@ -9,7 +9,7 @@ import { html, render } from '@statebloom/view/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
-import { setOptions } from './declared.test.support.js';
+import { setOptions, taskEnd } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
@@ -121,14 +121,15 @@ describe('native controls take the parent font', () => {
     );
   });
 
-  it('the date picker trigger, popup, presets and clear button', () => {
+  it('the date picker trigger, popup, presets and clear button', async () => {
     const host = mount(html``);
     configured(host, 'sb-date-picker', {
       label: 'Stay',
       mode: 'range',
-      value: { end: '2026-03-12', start: '2026-03-10' },
+      value: ['2026-03-10', '2026-03-12'],
     });
     host.querySelector<HTMLButtonElement>('[data-dp-trigger]')!.click();
+    await taskEnd();
     expectParentFont(
       host,
       '[data-dp-trigger]',
