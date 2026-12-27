@@ -303,7 +303,8 @@ holds one user's copy of one workspace: name it after both.
   `takeOver` to `bootCoordinator`.
 - **Tables of earlier schema versions.** An upgrade keeps a table the new schema no longer defines,
   since it may hold data only this store has. `statebloom_meta` records the name of every table any
-  version defined, and a takeover or a wipe drops them all. A table the application created outside
+  version defined. A takeover or a wipe drops them all, and revoking the workspace drops the
+  ones the current schema no longer defines (see "Offline behaviour"). A table the application created outside
   its `ClientSchema` is not recorded and not dropped: clear it yourself. A store written before that
   record existed, holding a table the current schema does not define, cannot be accounted for: a
   takeover is refused with `StoreOwnerError` and deletes nothing, and `wipeStore` keeps that table
@@ -839,21 +840,42 @@ so it never alters an existing table. It stamps the version and a hash of the DD
 - The package does not detect connectivity. The application calls `flush` on reconnect and at boot
   (`intent/coordinator.ts`, retry notes on `IntentRetrying`).
 - Leaving a workspace (an `evict` request with `reason` `'teardown'`, the default; the
-  coordinator's `evictWorkspace(workspaceId, 'teardown')`) keeps its intent log, unsent writes
+  coordinator's `evictWorkspace(workspaceId)`) keeps its intent log, unsent writes
   included, and the intent quarantine: the coordinator stops serving the workspace in memory, and
   the next boot of the workspace sends those writes. Whether its synced tables are deleted is the
   store core's choice (`intent/coordinator.test.ts`, "teardown drops the log in memory and keeps
   every durable row, unsent writes included"; `examples/reference-consumer`, "a teardown keeps the
   unsent write, and the next boot of the workspace sends it").
-- A confirmed access withdrawal (`reason` `'revoked'`) deletes the workspace's intents, unsent
-  writes included, the whole intent quarantine, and its synced rows (`intent/coordinator.test.ts`,
-  `coordinator.evictWorkspace`; `evict.test.ts`, "workspace revocation and the intent quarantine").
-  The coordinator's `evictWorkspace` deletes the intents and the quarantine in one transaction, and
-  `evictWorkspace` (`@statebloom/local-first/internal`) the synced rows of every table in another.
-  Both, like `evictProject` below, delete logically: see "What stays on disk".
-- An eviction that fails or is interrupted (a closed tab, for example) rolls back the transaction it
-  was in, so that transaction's rows are all still readable. No boot resumes it: the host must issue
-  the eviction again until it succeeds. Repeating one that succeeded deletes nothing more.
+- A confirmed access withdrawal (`reason` `'revoked'`) is `revokeWorkspace`
+  (`@statebloom/local-first/internal`), which a store core calls instead of `evictWorkspace`:
+
+  ```ts
+  await revokeWorkspace({
+    coordinator,
+    engine,
+    schema: SCHEMA,
+    scopedTables: { notes: 'workspace_id', settings: null },
+    workspaceId: req.scope.workspaceId,
+  });
+  ```
+
+  One transaction deletes the workspace's intents, unsent writes included, the whole intent
+  quarantine, its rows in the tables listed with a column, and every table that an earlier schema
+  version defined and `schema` does not. The coordinator drops the workspace from memory once that
+  has committed (`revoke-workspace.test.ts`). It deletes logically, as `evictProject` below does: see
+  "What stays on disk".
+  - `scopedTables` lists every table of the schema except `intents`: the column with the workspace id,
+    or `null` for a table that is not scoped to the workspace, whose rows stay.
+  - It rejects with `RevokeWorkspaceError`, whose `failure` says why. `'unlisted-table'` (the list
+    leaves out a table the schema defines) and `'other-workspace'` (the id is not that of the store's
+    workspace) delete nothing. `'unknown-table'` means that the store was written before the record
+    of its tables existed and holds a table nothing accounts for: all the rest is deleted, that table
+    is kept, and `wipe()` removes it with the store. List the table to account for it.
+  - A UUID matches in upper case, without hyphens or in braces too.
+
+- An eviction that fails or is interrupted (a closed tab, for example) rolls back whole, so
+  everything is still readable. No boot resumes it: the host must issue the eviction again until it
+  succeeds. Repeating one that succeeded deletes nothing more.
 - Revoking one project (`evict-project`): `evictProject` (`@statebloom/local-first/internal`)
   deletes, in one transaction, the project's rows and the intents for its entities, unsent writes
   included: the entities of its rows (the project itself, a `kind: 'self'` entry such as
@@ -905,6 +927,10 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   nothing remembers that the project was revoked. A sync batch applied after it, one already queued
   behind it included, writes the project's rows again. The host stops the project's feed, waits for
   the batches it has sent, and then asks for the eviction.
+- **Tables of earlier schema versions and one project.** `evictProject` reaches the tables of the map
+  it is given and no other, so the rows of a table that a new schema version no longer defines stay.
+  An application that retires a project-scoped table drops it in the same version, with
+  `DROP TABLE IF EXISTS` on its engine after the boot.
 - Signing out (`wipe()`) deletes the store's tables and intents, including unsent writes, the
   intent quarantine and its owner, and removes the data directory, so the next user starts empty
   (`schema-loader.test.ts`, suite "wipeStore"; `data-dir.browser.test.ts`).
@@ -1059,10 +1085,10 @@ path behaves as described in "Sync and conflict policy":
   both expected the same revision and the ack proves the new one (`readAck` with
   `rebaseSiblings: true`). Both rules decide which writes reach the
   server, whether or not the log survives a reload.
-- **Project and workspace eviction.** `evictWorkspace` with `'revoked'` and `evictProject` delete
+- **Project and workspace eviction.** `revokeWorkspace` and `evictProject` delete
   rows and drop writes, quarantined ones included, in the engine and in the coordinator, so a
   revoked workspace or project stops showing in projections and none of its writes is sent
-  (`evict.test.ts` opens its engine on `memory://`). Revocation applies to whatever the page can
+  (`evict.test.ts` and `revoke-workspace.test.ts` open their engines on `memory://`). Revocation applies to whatever the page can
   still read, and an in-memory engine holds that data until it closes.
 - **The outbox does not block on one write.** A `submit` that throws returns its intent to `queued`
   and the flush goes on with other entities' writes; later writes to the same entity wait behind it

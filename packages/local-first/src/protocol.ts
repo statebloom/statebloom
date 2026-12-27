@@ -51,7 +51,8 @@ export type WireNewIntent = z.infer<typeof wireNewIntentSchema>;
 const evictReasonSchema = z.enum(['teardown', 'revoked']);
 
 /**
- * Why an eviction was requested. The store core passes it to the coordinator's `evictWorkspace`.
+ * Why an eviction was requested. The store core runs the coordinator's `evictWorkspace` for a
+ * `teardown` and `revokeWorkspace` for `revoked`.
  *
  * - `teardown`: the host is releasing this workspace (workspace switch, app dispose). The data is
  *   still the user's: the intent log is kept, unsent writes included, and the next boot of the
@@ -59,8 +60,8 @@ const evictReasonSchema = z.enum(['teardown', 'revoked']);
  *   is the store core's choice. A sibling tab that still has the workspace open must keep its data,
  *   so the leader tab of `createMultiTabRuntime` skips the request while any other tab is attached.
  * - `revoked`: access to the workspace was confirmed withdrawn. Its intent log is deleted, unsent
- *   writes included, and so are the intent quarantine and its synced rows: the data must not remain
- *   readable from any tab, so the leader honours it regardless of who else is attached. A failed or
+ *   writes included, and so are the intent quarantine, its synced rows and the tables of earlier
+ *   schema versions: the data must not remain readable from any tab, so the leader honours it regardless of who else is attached. A failed or
  *   interrupted revocation is not resumed by a later boot; the host must request it again.
  *
  * Both delete rows logically: their bytes stay in the data directory's files. Signing out is

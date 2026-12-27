@@ -23,12 +23,15 @@ export { createQueryBuilder } from './client-db.js';
 export { diffWindows } from './delta.js';
 export {
   evictProject,
-  evictWorkspace,
   projectEvictionOrder,
+  revokeWorkspace,
+  RevokeWorkspaceError,
   type EvictProjectScopedTables,
   type EvictScopedTables,
   type ProjectPivot,
   type ProjectScopedResolution,
+  type RevokeWorkspaceFailure,
+  type RevokeWorkspaceOptions,
 } from './evict.js';
 
 // Boot timer (the `BootTiming` type is public via ./index).

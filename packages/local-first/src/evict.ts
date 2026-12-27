@@ -1,5 +1,5 @@
 // Permission/eviction: on access change, scoped rows are deleted so a revoked workspace's data can
-// never surface in a projection. The workspace id is always a bound param.
+// never surface in a projection. Ids are always bound params.
 import {
   asEntityId,
   asIntentId,
@@ -11,38 +11,19 @@ import {
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
 import { evictHeldWrites, projectNamer } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
-
-/**
- * The eviction allowlist: each workspace-scoped table mapped to the column holding its workspace
- * id. Injected by the consumer so this generic kernel routine carries no app-specific table names.
- */
-export type EvictScopedTables = Record<string, string>;
-
-/**
- * Delete a workspace's rows from every table in `scopedTables`, in one transaction. The intent log
- * and the intent quarantine are not its concern: the write-path coordinator's `evictWorkspace` with
- * `'revoked'` deletes both.
- *
- * A failure or an interruption (a closed tab, a killed worker) rolls the whole eviction back, so
- * every row is still there and readable. Nothing records that it was under way and no boot resumes
- * it: the host must issue the eviction again until it resolves. Idempotent, so repeating it is safe.
- */
-export async function evictWorkspace(
-  engine: PgliteEngine,
-  workspaceId: WorkspaceId,
-  scopedTables: EvictScopedTables
-): Promise<void> {
-  await engine.transaction(async (tx) => {
-    for (const [table, column] of Object.entries(scopedTables)) {
-      await tx.query(`DELETE FROM "${table}" WHERE "${column}" = $1`, [workspaceId]);
-    }
-  });
-}
+import { workspaceOf, type WritePathCoordinator } from './intent/coordinator.js';
+import { clearQuarantine } from './intent/quarantine.js';
+import {
+  definedTables,
+  dropRetiredTables,
+  quoteIdent,
+  type ClientSchema,
+} from './schema-loader.js';
 
 /**
  * Project-granular eviction.
  *
- * `evictWorkspace`'s `Record<table, column>` does not generalise to project scope, for a structural
+ * {@link EvictScopedTables}, a column per table, does not generalise to project scope, for a structural
  * reason: in a project-scoped map, one table is the project itself (`id`), some tables carry a
  * project column, and others reach one only through another table (a comment through its task, for
  * example). So a project-scoped entry has to declare a resolution strategy; a column name is insufficient.
@@ -204,7 +185,7 @@ interface EvictedKeys {
  * resolves through the project's pivot rows, and its pivots that are only an unsynced create.
  *
  * Table and column identifiers come from the compile-time constant map, never from user input; ids
- * are always bound params, as in `evictWorkspace`.
+ * are always bound params.
  */
 function inProject(
   resolution: ProjectScopedResolution,
@@ -373,7 +354,7 @@ export interface EvictedWrites {
  * Delete every row belonging to one project, every intent for its entities, and every conflict and
  * quarantined intent not known to be another project's, leaving the rest of the workspace in place.
  *
- * The narrow sibling of `evictWorkspace`: the primitive a host calls when the application's server
+ * The narrow sibling of `revokeWorkspace`: the primitive a host calls when the application's server
  * withdraws the user's access to one project. In one transaction it reads the project's entities
  * (see {@link ProjectScopedResolution}): with a map of `projects`, `tasks` and `comments`, the
  * project itself, its tasks and the comments on them. It deletes their rows in the store's `intents`
@@ -410,7 +391,11 @@ export interface EvictedWrites {
  * which project it is for. The next flush sends it and the server refuses it. Issuing the eviction
  * again once that `emit` has resolved drops the create if it is still in the log.
  *
- * Idempotent, like `evictWorkspace`, and like it a failure or an interruption rolls back the whole
+ * It reaches the tables of `scopedTables` only, so not one that an earlier schema version defined and
+ * the current one does not: an application that retires a project-scoped table drops it in the same
+ * version.
+ *
+ * Idempotent, like `revokeWorkspace`, and like it a failure or an interruption rolls back the whole
  * eviction and the host must issue it again.
  */
 export async function evictProject(
@@ -467,4 +452,125 @@ export async function evictProject(
     }
     return { entities: [...entities], intents, namesProject };
   });
+}
+
+/**
+ * What a workspace revocation deletes from each table of the application's schema: the column that
+ * holds a row's workspace id, or `null` for a table that is not scoped to the workspace, whose rows
+ * stay. Supplied by the consumer, so this kernel routine names no app table.
+ */
+export type EvictScopedTables = Readonly<Record<string, string | null>>;
+
+/**
+ * Why {@link revokeWorkspace} rejected:
+ * - `'other-workspace'`: the id is not that of the workspace the coordinator serves. Nothing was
+ *   deleted.
+ * - `'unlisted-table'`: the schema defines a table that `scopedTables` does not list, so its rows
+ *   would have stayed unnoticed. Nothing was deleted.
+ * - `'unknown-table'`: everything known was deleted, but the store predates the table inventory and
+ *   holds a table nothing accounts for, which was kept. Only `wipe()` is sure to remove it.
+ */
+export type RevokeWorkspaceFailure = 'other-workspace' | 'unknown-table' | 'unlisted-table';
+
+/** The rejection of {@link revokeWorkspace}; `failure` tells what was deleted. */
+export class RevokeWorkspaceError extends Error {
+  readonly failure: RevokeWorkspaceFailure;
+
+  constructor(failure: RevokeWorkspaceFailure, message: string) {
+    super(message);
+    this.name = 'RevokeWorkspaceError';
+    this.failure = failure;
+  }
+}
+
+export interface RevokeWorkspaceOptions<V extends object> {
+  /** The coordinator `bootCoordinator` returned for this store. */
+  coordinator: WritePathCoordinator<V>;
+  engine: PgliteEngine;
+  /** The schema the store was booted with. */
+  schema: ClientSchema;
+  /**
+   * Every table `schema` defines, `intents` aside. One it does not define may be listed too: its rows
+   * are deleted as well, and it is skipped where the store does not have it.
+   */
+  scopedTables: EvictScopedTables;
+  /** The workspace the user lost access to, in any spelling Postgres reads when it is a UUID. */
+  workspaceId: WorkspaceId;
+}
+
+/**
+ * Delete a workspace the user lost access to: what a store core runs for an `evict` request with
+ * `reason` `'revoked'`. One transaction deletes its intents, unsent writes included, the whole intent
+ * quarantine and its rows in every table `scopedTables` gives a column for, and drops every table an
+ * earlier schema version defined and `schema` does not. Once it has committed, the coordinator drops
+ * all it holds in memory, so nothing of the workspace overlays, is listed or is sent any more, and
+ * the answer to a write on the wire is dropped.
+ *
+ * A failure or an interruption (a closed tab, a killed worker) before the commit leaves everything as
+ * it was, in the store and in memory. Nothing records that it was under way and no boot resumes it:
+ * the host must ask again until it resolves. Idempotent, so repeating it is safe. Rejects with
+ * {@link RevokeWorkspaceError} for a mistake in the options and for a table it cannot account for.
+ *
+ * The engine stays open, and the deleted rows' bytes stay in its data directory.
+ */
+export async function revokeWorkspace<V extends object>(
+  options: RevokeWorkspaceOptions<V>
+): Promise<void> {
+  const { coordinator, engine, schema, scopedTables, workspaceId } = options;
+  const served = workspaceOf(coordinator);
+  if (idKey(served.workspaceId) !== idKey(workspaceId)) {
+    throw new RevokeWorkspaceError(
+      'other-workspace',
+      '[store] the store does not hold the workspace to revoke'
+    );
+  }
+  const unlisted = definedTables(schema).filter(
+    (table) => table !== 'intents' && !Object.hasOwn(scopedTables, table)
+  );
+  if (unlisted.length > 0) {
+    throw new RevokeWorkspaceError(
+      'unlisted-table',
+      `[store] scopedTables does not list ${unlisted.join(', ')}: name the column with the ` +
+        'workspace id, or null for a table that is not scoped to the workspace'
+    );
+  }
+  const complete = await served.discard(() =>
+    engine.transaction((tx) => deleteWorkspace(tx, workspaceId, schema, scopedTables))
+  );
+  if (!complete) {
+    throw new RevokeWorkspaceError(
+      'unknown-table',
+      '[store] the workspace was revoked, but the store holds a table that no known schema version ' +
+        'defines and that may have data of it: call wipe()'
+    );
+  }
+}
+
+/**
+ * The part of a workspace revocation that is on disk, which needs no coordinator. False when it left
+ * a table that nothing accounts for.
+ */
+async function deleteWorkspace(
+  tx: PgliteTransaction,
+  workspaceId: WorkspaceId,
+  schema: ClientSchema,
+  scopedTables: EvictScopedTables
+): Promise<boolean> {
+  const complete = await dropRetiredTables(tx, schema, Object.keys(scopedTables));
+  await clearQuarantine(tx);
+  const scoped = Object.entries({ ...scopedTables, intents: 'workspace_id' }).filter(
+    (entry): entry is [string, string] => entry[1] !== null
+  );
+  const present = await tx.query<{ name: string }>(
+    'SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(quote_ident(name)) IS NOT NULL',
+    [scoped.map(([table]) => table)]
+  );
+  const names = new Set(present.rows.map((row) => row.name));
+  for (const [table, column] of scoped) {
+    if (!names.has(table)) continue;
+    const params = new Params();
+    const ofWorkspace = params.isAnyOf(`${quoteIdent(column)}::text`, [idKey(workspaceId)]);
+    await tx.query(`DELETE FROM ${quoteIdent(table)} WHERE ${ofWorkspace}`, params.values);
+  }
+  return complete;
 }

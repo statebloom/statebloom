@@ -37,6 +37,7 @@ import {
   createWritePathCoordinator,
   removeSyncedRows,
   seededRowEntities,
+  workspaceOf,
   type IntentSubmitPort,
   type WritePathCoordinator,
 } from './coordinator.js';
@@ -666,7 +667,7 @@ export interface BootCoordinatorOptions<V extends object> {
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** The workspace this store was booted for. Scopes the rehydrate, stamps every insert,
-   * and is what `evictWorkspace` matches. See {@link CoordinatorOptions.workspaceId}. */
+   * and is what an eviction matches. See {@link CoordinatorOptions.workspaceId}. */
   workspaceId: WorkspaceId;
 }
 
@@ -762,25 +763,22 @@ export interface WipeStoreOptions<V extends object> {
   engine: PgliteEngine;
   /** The schema the store was booted with: its tables are the ones dropped. */
   schema: ClientSchema;
-  /** The workspace the store was booted for. */
-  workspaceId: WorkspaceId;
 }
 
 /**
- * Delete a store's data, for sign-out: what a store core runs for a `wipe` request. The
- * coordinator's log is emptied first, in memory and durably, and a flush parked on a submit
- * abandons its batch when the submit settles (the eviction path, `evictWorkspace`), so no write is
- * sent or persisted again after this starts. Then one transaction drops every table of `schema` and
- * of the store's earlier schema versions, `intents` among them, the intent quarantine and the owner
- * stamp, so the next boot adopts its user (`wipeSchema` has the one case where the owner stays). A
- * write already on the wire may still reach the server; its result is dropped.
+ * Delete a store's data, for sign-out: what a store core runs for a `wipe` request. One transaction
+ * drops every table of `schema` and of the store's earlier schema versions, `intents` among them, the
+ * intent quarantine and the owner stamp, so the next boot adopts its user (`wipeSchema` has the one
+ * case where the owner stays). It runs behind every durable write already under way, and no write is
+ * sent or stored while it does. The coordinator then drops its log, and a flush parked on a submit
+ * abandons its batch when the submit settles. A write already on the wire may still reach the server;
+ * its result is dropped. If the transaction fails nothing is deleted, in the store or in memory.
  *
  * The engine stays open, and the dropped rows' bytes stay in its data directory. A store core closes
  * the engine next, and `StoreHandle.wipe` then removes the directory. A host that calls this without
  * `createStore` closes the engine and calls `removeDataDir` itself.
  */
 export async function wipeStore<V extends object>(options: WipeStoreOptions<V>): Promise<void> {
-  const { coordinator, engine, schema, workspaceId } = options;
-  await coordinator.evictWorkspace(workspaceId, 'revoked');
-  await wipeSchema(engine, schema);
+  const { coordinator, engine, schema } = options;
+  await workspaceOf(coordinator).discard(() => wipeSchema(engine, schema));
 }

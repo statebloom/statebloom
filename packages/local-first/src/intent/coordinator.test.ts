@@ -49,9 +49,6 @@ function fakePersistence(): { ops: string[]; persistence: IntentPersistence<Task
       async remove(ids) {
         ops.push(`remove:${[...ids].join(',')}`);
       },
-      async removeByWorkspace(workspaceId) {
-        ops.push(`removeByWorkspace:${workspaceId}`);
-      },
     },
   };
 }
@@ -1017,11 +1014,10 @@ describe('emit after the entity own acked write while the stream lags', () => {
   });
 });
 
-// evictWorkspace() invalidates a revoked workspace: it discards every intent, every surfaced
-// conflict/reject, and every in-memory base row from the log, plus every durable `intents` row via
-// a workspace-column DELETE. So a create-intent can no longer re-materialize a "deleted" row via
-// the overlay, a queued intent is never re-submitted, and last-synced field values do not linger in
-// memory.
+// evictWorkspace() stops serving a workspace: it discards every intent, every surfaced
+// conflict/reject, and every in-memory base row from the log, and no durable row. So a queued intent
+// is not submitted by this coordinator any more, and last-synced field values do not linger in
+// memory. `revokeWorkspace` (revoke-workspace.test.ts) drops the same state with the durable rows.
 describe('coordinator.evictWorkspace', () => {
   // A change type carrying the scope column the overlay's create-insert branch reads. Eviction does
   // not match on it; it matches on the coordinator's own workspace.
@@ -1057,26 +1053,6 @@ describe('coordinator.evictWorkspace', () => {
     ts: 2,
   });
 
-  it('discards every intent in the log and deletes them durably by workspace column', async () => {
-    const { ops, persistence } = fakePersistence();
-    const c = createWritePathCoordinator<Scoped>({
-      persistence,
-      submit: rejectPort(),
-      workspaceId: WS_A,
-    });
-
-    await c.emit(createSpec('i1', E1, WS_A));
-    await c.emit(createSpec('i2', E2, WS_A));
-    expect(c.snapshot().intents).toHaveLength(2);
-
-    await c.evictWorkspace(WS_A, 'revoked');
-
-    expect(c.snapshot().intents).toHaveLength(0);
-    // By column, not by an id set gathered from the log — see IntentPersistence.removeByWorkspace.
-    expect(ops).toContain(`removeByWorkspace:${WS_A}`);
-    expect(ops.filter((op) => op.startsWith('remove:'))).toHaveLength(0);
-  });
-
   it('teardown drops the log in memory and keeps every durable row, unsent writes included', async () => {
     const { ops, persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped>({
@@ -1090,38 +1066,14 @@ describe('coordinator.evictWorkspace', () => {
     await c.emit(updateSpec('i3', E1)); // unsent
     const before = [...ops];
 
-    await c.evictWorkspace(WS_A, 'teardown');
+    await c.evictWorkspace(WS_A);
 
     expect(c.snapshot().intents).toEqual([]);
     expect(c.listRejects()).toEqual([]);
     expect(ops).toEqual(before); // nothing deleted or rewritten
   });
 
-  it('revoked deletes by column after an emit whose insert was still being written', async () => {
-    const { ops, persistence: inner } = fakePersistence();
-    const parked = deferred<void>();
-    const persistence: IntentPersistence<Scoped> = {
-      ...inner,
-      async insert(intent) {
-        await parked.promise;
-        return inner.insert(intent);
-      },
-    };
-    const c = createWritePathCoordinator<Scoped>({
-      persistence,
-      submit: rejectPort(),
-      workspaceId: WS_A,
-    });
-
-    const emitted = c.emit(createSpec('i1', E1, WS_A));
-    const evicted = c.evictWorkspace(WS_A, 'revoked');
-    parked.resolve();
-    await Promise.all([emitted, evicted]);
-
-    expect(ops).toEqual(['insert:i1:queued', `removeByWorkspace:${WS_A}`]);
-  });
-
-  it('is a no-op when the revoked workspace is not the one this coordinator serves', async () => {
+  it('is a no-op when the evicted workspace is not the one this coordinator serves', async () => {
     const { ops, persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped>({
       persistence,
@@ -1133,10 +1085,13 @@ describe('coordinator.evictWorkspace', () => {
 
     // A store holds exactly one workspace, so nothing here can belong to WS_B. Evicting it must not
     // collaterally discard WS_A's live intents — the wholesale clear is scoped by this guard alone.
-    await c.evictWorkspace(WS_B, 'revoked');
+    await c.evictWorkspace(WS_B);
 
     expect(c.snapshot().intents).toHaveLength(1);
-    expect(ops).toHaveLength(opsBefore); // no DELETE issued at all
+    expect(ops).toHaveLength(opsBefore);
+
+    await c.evictWorkspace(asWorkspaceId(WS_A.toUpperCase())); // another spelling of its own
+    expect(c.snapshot().intents).toEqual([]);
   });
 
   it('also drops a surfaced conflict for an evicted intent', async () => {
@@ -1157,7 +1112,7 @@ describe('coordinator.evictWorkspace', () => {
     await c.flush(); // rejected + a conflict surfaced for i1
     expect(c.snapshot().conflicts).toHaveLength(1);
 
-    await c.evictWorkspace(WS_A, 'revoked');
+    await c.evictWorkspace(WS_A);
 
     expect(c.snapshot().intents).toHaveLength(0);
     expect(c.snapshot().conflicts).toHaveLength(0); // the surfaced conflict is dropped too
@@ -1169,7 +1124,7 @@ describe('coordinator.evictWorkspace', () => {
   // and having the create rejected and acknowledged before the edit flushes. It carries the revoked
   // workspace's field content. Eviction infers nothing, so it cannot survive.
   it('evicts an update-intent whose target never synced and whose create-intent is gone', async () => {
-    const { ops, persistence } = fakePersistence();
+    const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped>({
       persistence,
       submit: rejectPort(),
@@ -1187,16 +1142,15 @@ describe('coordinator.evictWorkspace', () => {
     const payload = orphan?.change as { workspace_id?: unknown } | undefined;
     expect(payload?.workspace_id).toBeUndefined();
 
-    await c.evictWorkspace(WS_A, 'revoked');
+    await c.evictWorkspace(WS_A);
 
     expect(c.snapshot().intents).toHaveLength(0);
-    expect(ops).toContain(`removeByWorkspace:${WS_A}`);
   });
 
   // `base` holds last-synced field values (title, description, every synced column) for every
   // entity the session touched. Eviction must purge it rather than rely on a store teardown that
   // may or may not follow, or the revoked workspace's content stays readable in memory.
-  it('purges the in-memory base map so no synced field values survive the revocation', async () => {
+  it('purges the in-memory base map so no synced field values survive the eviction', async () => {
     const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Scoped>({
       persistence,
@@ -1207,7 +1161,7 @@ describe('coordinator.evictWorkspace', () => {
     await c.applySync(E1, { status: 'active', workspace_id: WS_A }, 3);
     expect(c.snapshot().base.get(E1)?.value).toMatchObject({ status: 'active' });
 
-    await c.evictWorkspace(WS_A, 'revoked');
+    await c.evictWorkspace(WS_A);
 
     expect(c.snapshot().base.size).toBe(0);
     expect(c.project(E1)).toBeUndefined(); // nothing left to project the entity from
@@ -1249,8 +1203,9 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    // Revocation lands while the write is on the wire.
-    await c.evictWorkspace(TEST_WS, 'revoked');
+    // The eviction lands while the write is on the wire.
+    await c.evictWorkspace(TEST_WS);
+    const beforeAnswer = [...ops];
     expect(c.snapshot().intents).toHaveLength(0);
 
     // The server answers `retry` — the one verdict that writes to `retrying`/`retryAttempts` rather
@@ -1260,10 +1215,9 @@ describe('eviction while a flush is parked mid-submit', () => {
 
     expect(c.hasRetrying()).toBe(false);
     expect(c.listRetrying()).toEqual([]);
-    // AC4: nothing durable is resurrected after removeByWorkspace already deleted the row, and the
-    // auto-replay timer is not armed for a workspace that no longer exists.
-    const afterEvict = ops.slice(ops.indexOf(`removeByWorkspace:${TEST_WS}`) + 1);
-    expect(afterEvict).toEqual([]);
+    // Nothing durable is written after the eviction, and the auto-replay timer is not armed for a
+    // workspace that is no longer served.
+    expect(ops).toEqual(beforeAnswer);
     expect(scheduled).toHaveLength(0);
   });
 
@@ -1362,7 +1316,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     await vi.waitFor(() => expect(statusOf(c, I1)).toBe('pending'), {
       timeout: scaledTimeout(1000),
     });
-    await c.evictWorkspace(TEST_WS, 'teardown');
+    await c.evictWorkspace(TEST_WS);
     held.resolve({ type: 'ack', serverRevision: 2, rebaseSiblings: true });
     await inFlight;
     await c.flush();
@@ -1395,15 +1349,13 @@ describe('eviction while a flush is parked mid-submit', () => {
       timeout: scaledTimeout(1000),
     });
 
-    await c.evictWorkspace(TEST_WS, 'revoked');
+    await c.evictWorkspace(TEST_WS);
+    const beforeAnswer = [...ops];
     held.resolve({ type: 'reject' }); // value unused; unparks the throw
     await inFlight;
 
-    // The catch path's `persistence.update(id, 'queued')` would write a durable row for a revoked
-    // workspace whose rows were just deleted by column — a row nothing in memory remembers, and so
-    // exactly the residue `removeByWorkspace` exists to prevent.
-    const afterEvict = ops.slice(ops.indexOf(`removeByWorkspace:${TEST_WS}`) + 1);
-    expect(afterEvict).toEqual([]);
+    // The row keeps the `pending` it was claimed with, which marks it sent for the next boot.
+    expect(ops).toEqual(beforeAnswer);
     expect(c.snapshot().intents).toHaveLength(0);
   });
 });
@@ -2103,7 +2055,6 @@ describe('queued intents that write different fields', () => {
         ops.push(`update:${id}:${status}`);
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     const submit: IntentSubmitPort<BulkTask> = {
       async submit(intent) {
@@ -2246,7 +2197,6 @@ describe('overlapping emits', () => {
         if (rows.has(id)) rows.set(id, status);
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     return {
       ops,
@@ -2389,7 +2339,6 @@ describe('an emit whose persistence fails', () => {
         if (rows.has(id)) rows.set(id, status);
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     return { persistence, rows };
   }
@@ -2480,7 +2429,6 @@ describe('an emit whose persistence fails', () => {
         if (rows.has(id)) rows.set(id, status);
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     const z1Verdict = deferred<ServerResult<Task>>();
     const ops: string[] = [];
@@ -3104,7 +3052,6 @@ describe('a settle while a later emit is still being written', () => {
         );
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     const held = deferred<ServerResult<Task>>();
     const c = createWritePathCoordinator<Task>({
@@ -3306,7 +3253,6 @@ describe('an emit of an intent already in the log', () => {
         if (rows.has(id)) rows.set(id, status);
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     const ops: string[] = [];
     const c = createWritePathCoordinator<Task>({
@@ -3362,7 +3308,6 @@ describe('overlapping flushes settling different entities', () => {
         if (id === 'a1' && status === 'confirmed') await a1Write.promise;
       },
       async remove() {},
-      async removeByWorkspace() {},
     };
     const port: IntentSubmitPort<Task> = {
       async submit(intent) {

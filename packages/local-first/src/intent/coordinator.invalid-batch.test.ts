@@ -24,7 +24,6 @@ async function setup() {
       async remove(ids) {
         removed.push(...ids);
       },
-      async removeByWorkspace() {},
     },
     submit: { submit: async () => ({ type: 'ack', serverRevision: 2, rebaseSiblings: true }) },
   });

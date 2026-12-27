@@ -537,7 +537,6 @@ describe('the write path', () => {
         },
         async update() {},
         async remove() {},
-        async removeByWorkspace() {},
       },
       submit,
       trace,
@@ -578,7 +577,6 @@ describe('the write path', () => {
         async insert() {},
         async update() {},
         async remove() {},
-        async removeByWorkspace() {},
       },
       submit: {
         submit: async () => {
@@ -637,7 +635,6 @@ describe('the write path', () => {
         async insert() {},
         async update() {},
         async remove() {},
-        async removeByWorkspace() {},
       },
       submit: {
         submit: async () => {
@@ -716,7 +713,6 @@ describe('the write path', () => {
         },
         async update() {},
         async remove() {},
-        async removeByWorkspace() {},
       },
       submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       trace: { sink: buffer.sink, clock: () => now, now: () => now },

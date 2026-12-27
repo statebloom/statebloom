@@ -9,12 +9,7 @@ import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@stateb
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
 import type { IntentConflict, IntentReject } from './machine.js';
-import {
-  clearQuarantine,
-  describeRowFailure,
-  moveLogRowsToQuarantine,
-  type QuarantineEntry,
-} from './quarantine.js';
+import { describeRowFailure, moveLogRowsToQuarantine, type QuarantineEntry } from './quarantine.js';
 
 /**
  * Kernel-owned Zod contract for a durable `intents` row. The intent log is a kernel concept, so its
@@ -62,19 +57,6 @@ export interface IntentPersistence<V extends object> {
    */
   insert(intent: Intent<Partial<V>>, superseded?: ReadonlyArray<IntentId>): Promise<void>;
   remove(ids: ReadonlyArray<IntentId>): Promise<void>;
-  /**
-   * Access-revocation invalidation: delete every durable intent row belonging to `workspaceId`, by
-   * column rather than by a set of ids collected from the in-memory log. An id-set delete can only
-   * remove what the log still remembers, so a row the log never rehydrated (e.g. from an earlier
-   * session or a log rebuilt mid-session) would survive with the revoked workspace's field content
-   * on disk. A `WHERE` clause cannot miss one.
-   *
-   * The PGlite persistence also empties the intent quarantine, in the same transaction: a store
-   * holds one workspace, so every quarantined row is that workspace's, whether or not the row still
-   * says so. If it fails or is interrupted, both are left as they were and the host must issue the
-   * eviction again. Idempotent.
-   */
-  removeByWorkspace(workspaceId: WorkspaceId): Promise<void>;
   /**
    * Persist a status transition. `conflict` is set only on the terminal conflict transition (the
    * intent becomes `rejected` and its authoritative snapshot must survive reload); every
@@ -168,12 +150,6 @@ export function createPgliteIntentPersistence<V extends object>(
     async remove(ids) {
       if (ids.length === 0) return;
       await engine.query('DELETE FROM intents WHERE id = ANY($1)', [ids]);
-    },
-    async removeByWorkspace(revoked) {
-      await engine.transaction(async (tx) => {
-        await tx.query('DELETE FROM intents WHERE workspace_id = $1', [revoked]);
-        await clearQuarantine(tx);
-      });
     },
   };
 }

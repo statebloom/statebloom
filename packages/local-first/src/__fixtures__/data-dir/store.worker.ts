@@ -54,10 +54,8 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
   let engine: PgliteEngine | undefined;
   let coordinator: WritePathCoordinator<{ title: string }> | undefined;
   let sink: SyncSink | undefined;
-  let workspaceId: Extract<StoreRequest, { kind: 'boot' }>['workspaceId'] | undefined;
 
   const boot = async (req: Extract<StoreRequest, { kind: 'boot' }>): Promise<void> => {
-    workspaceId = req.workspaceId;
     engine = await openEngine({ dataDir: req.dataDir });
     coordinator = await bootCoordinator<{ title: string }>({
       engine,
@@ -74,7 +72,7 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
         },
       },
       userId: req.userId,
-      workspaceId,
+      workspaceId: req.workspaceId,
       ...(req.takeOver === undefined ? {} : { takeOver: req.takeOver }),
     });
     sink = createBaseTableSink(engine, [{ table: 'notes', columns: ['title'] }]);
@@ -94,8 +92,8 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
       } else if (req.kind === 'sync' && req.syncId !== undefined) {
         await sink?.applyChanges(req.table, req.changes);
         emit({ kind: 'synced', syncId: req.syncId });
-      } else if (req.kind === 'wipe' && engine && coordinator && workspaceId) {
-        await wipeStore({ coordinator, engine, schema: SCHEMA, workspaceId });
+      } else if (req.kind === 'wipe' && engine && coordinator) {
+        await wipeStore({ coordinator, engine, schema: SCHEMA });
         await engine.close();
         emit({ kind: 'closed' });
       } else if (req.kind === 'dispose') {

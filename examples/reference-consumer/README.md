@@ -36,8 +36,9 @@ with `StoreOwnerError`, and a store a newer version of the app wrote refuses it 
 `onBootReport` says how many stored changes could not be restored and went to the kernel's intent
 quarantine (`unrestoredNotice`). The facade's `wipe()` (`wipeStore`) clears the store on sign-out
 so the next user starts empty. The facade's
-`evict(reason)` passes the eviction reason to the coordinator: `'teardown'` keeps the unsent writes
-for the next boot, `'revoked'` deletes them with the workspace's bookmarks.
+`evict(reason)` handles both reasons to leave a workspace: `'teardown'` (the coordinator's
+`evictWorkspace`) keeps the unsent writes for the next boot, `'revoked'` (`revokeWorkspace`) deletes
+them with the workspace's bookmarks.
 
 ## The two boundaries
 

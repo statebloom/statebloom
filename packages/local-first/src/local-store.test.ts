@@ -57,7 +57,6 @@ function inMemoryPersistence<V extends object>(): IntentPersistence<V> {
     async insert() {},
     async update() {},
     async remove() {},
-    async removeByWorkspace() {},
   };
 }
 
@@ -487,7 +486,6 @@ describe('growth path into the synced tier', () => {
     async insert() {},
     async update() {},
     async remove() {},
-    async removeByWorkspace() {},
   };
 
   it('a non-semantic auditLabel throws the coordinator message at the first tier', () => {

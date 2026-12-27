@@ -1,4 +1,4 @@
-// `evictProject`, the project-granular sibling of `evictWorkspace`.
+// `evictProject`, the project-granular sibling of `revokeWorkspace`.
 //
 // The property under test is confidentiality, so the assertions are per-table row counts before and
 // after, with a second project seeded in every one of the same tables that must survive untouched.
@@ -26,7 +26,6 @@ import {
 import { createPgliteIntentPersistence, loadIntents } from './intent/store.js';
 import {
   evictProject,
-  evictWorkspace,
   projectEvictionOrder,
   type EvictProjectScopedTables,
   type ProjectPivot,
@@ -1243,76 +1242,6 @@ describe('evictProject and the conflicts of the project', () => {
 
     expect(coordinator.listConflicts()).toHaveLength(1);
     expect((await stored(engine))[0]?.snapshot).toMatchObject({ value: { title: 'theirs' } });
-    await engine.close();
-  });
-});
-
-describe('workspace revocation and the intent quarantine', () => {
-  const coordinatorOf = (engine: PgliteEngine) =>
-    createWritePathCoordinator<{ title?: string }>({
-      workspaceId: asWorkspaceId(WS),
-      persistence: createPgliteIntentPersistence(engine, asWorkspaceId(WS)),
-      submit: { submit: async () => ({ type: 'reject' }) },
-    });
-  const ROWS = [
-    { entity_id: T1A, workspace_id: WS, change: { title: 'secret' } },
-    { change: 'no workspace at all' },
-  ];
-
-  it('a revocation deletes every quarantined row, those naming no workspace included', async () => {
-    const engine = await seed();
-    await quarantine(engine, ROWS);
-    await coordinatorOf(engine).evictWorkspace(asWorkspaceId(WS), 'revoked');
-    expect(await readQuarantinedIntents(engine)).toEqual([]);
-    await engine.close();
-  });
-
-  it('a teardown keeps the quarantine', async () => {
-    const engine = await seed();
-    await quarantine(engine, ROWS);
-    await coordinatorOf(engine).evictWorkspace(asWorkspaceId(WS), 'teardown');
-    expect((await readQuarantinedIntents(engine)).map((entry) => entry.intent)).toEqual(ROWS);
-    await engine.close();
-  });
-
-  it('a revocation succeeds on a store that never quarantined anything', async () => {
-    const engine = await seed();
-    const coordinator = coordinatorOf(engine);
-    await coordinator.emit({
-      id: asIntentId('a0000000-0000-4000-8000-000000000007'),
-      entityId: asEntityId(T1A),
-      change: { title: 'secret' },
-      expectedRevision: 1,
-      auditLabel: 'task.title.update',
-      ts: 1,
-    });
-    await coordinator.evictWorkspace(asWorkspaceId(WS), 'revoked');
-    expect(await countRows(engine, 'intents')).toBe(0);
-    await engine.close();
-  });
-});
-
-describe('evictWorkspace', () => {
-  it('deletes the workspace rows of every table', async () => {
-    const engine = await seed();
-    await evictWorkspace(engine, asWorkspaceId(WS), {
-      projects: 'workspace_id',
-      tasks: 'workspace_id',
-    });
-    expect(await countRows(engine, 'projects')).toBe(0);
-    expect(await countRows(engine, 'tasks')).toBe(0);
-    await engine.close();
-  });
-
-  it('a failing second DELETE leaves the first table intact', async () => {
-    const engine = await seed();
-    await expect(
-      evictWorkspace(engine, asWorkspaceId(WS), {
-        projects: 'workspace_id',
-        tasks: 'no_such_column',
-      })
-    ).rejects.toThrow(/no_such_column/);
-    expect(await countRows(engine, 'projects')).toBe(2);
     await engine.close();
   });
 });

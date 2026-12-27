@@ -101,7 +101,7 @@ export function parseTableName(block: string): string | null {
 }
 
 /** `name` as a double-quoted Postgres identifier. */
-function quoteIdent(name: string): string {
+export function quoteIdent(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;
 }
 
@@ -146,7 +146,7 @@ export function hashDdl(sql: string): string {
 }
 
 /** The names of the tables `schema` defines. */
-function definedTables(schema: ClientSchema): string[] {
+export function definedTables(schema: ClientSchema): string[] {
   return [...buildTableBlocks(guardDdl(schema.sql)).keys()];
 }
 
@@ -375,12 +375,13 @@ export async function claimStoreOwner(
 
 /**
  * The tables `schema` defines plus those in the store's inventory. `complete` is false when the
- * store has no inventory and holds a table `schema` does not define, which may be one an earlier
- * version of the application left behind.
+ * store has no inventory and holds a table that neither `schema` nor `accounted` names, which may be
+ * one an earlier version of the application left behind.
  */
 async function managedTables(
   engine: Pick<PgliteEngine, 'query'>,
-  schema: ClientSchema
+  schema: ClientSchema,
+  accounted: ReadonlyArray<string> = []
 ): Promise<{ complete: boolean; tables: ReadonlyArray<string> }> {
   const defined = definedTables(schema);
   if (
@@ -395,7 +396,7 @@ async function managedTables(
     return { complete: true, tables: [...tables] };
   }
   const res = await engine.query<{ unknown: boolean }>(
-    `SELECT ${holdsUnknownTable(defined)} AS unknown`
+    `SELECT ${holdsUnknownTable([...defined, ...accounted])} AS unknown`
   );
   return { complete: res.rows[0]?.unknown === false, tables: defined };
 }
@@ -410,6 +411,30 @@ async function dropTables(
   for (const name of tables) {
     await engine.exec(`DROP TABLE IF EXISTS ${quoteIdent(name)} CASCADE;`);
   }
+}
+
+/**
+ * Drop the tables an earlier schema version of the store defined and `schema` does not, and take
+ * their names out of the inventory, for a workspace revocation: a store holds one workspace, so all
+ * their rows are its rows. False when a table is left that nothing accounts for (see
+ * `managedTables`); `accounted` are the ones the host does.
+ */
+export async function dropRetiredTables(
+  tx: PgliteTransaction,
+  schema: ClientSchema,
+  accounted: ReadonlyArray<string>
+): Promise<boolean> {
+  const { complete, tables } = await managedTables(tx, schema, accounted);
+  const defined = definedTables(schema);
+  const retired = tables.filter((name) => !defined.includes(name));
+  if (retired.length > 0) {
+    await dropTables(tx, retired);
+    await tx.query('UPDATE statebloom_meta SET value = $1 WHERE key = $2', [
+      JSON.stringify(defined),
+      SCHEMA_TABLES_KEY,
+    ]);
+  }
+  return complete;
 }
 
 /**

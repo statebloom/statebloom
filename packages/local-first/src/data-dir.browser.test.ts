@@ -119,7 +119,7 @@ const FOUND = {
   applyChanges: { intents: 1, notes: ['synced'] },
   boot: { intents: 0, notes: [] },
   evictProject: { intents: 0, notes: [] },
-  evictWorkspace: { intents: 1, notes: [] },
+  revokeWorkspace: { intents: 0, notes: [] },
 } as const;
 
 // `memfs2opfs://` is left out where the test browser has no origin private file system to give it.

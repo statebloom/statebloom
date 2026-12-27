@@ -1732,7 +1732,6 @@ describe('createSyncBackSink reset handling against a real coordinator', () => {
       insert: async () => {},
       update: async () => {},
       remove: async () => {},
-      removeByWorkspace: async () => {},
     };
     const coordinator = createWritePathCoordinator<Task>({
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),
@@ -2163,7 +2162,6 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       insert: async () => {},
       update: async () => {},
       remove: async () => {},
-      removeByWorkspace: async () => {},
     };
     return createWritePathCoordinator<Task>({
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),

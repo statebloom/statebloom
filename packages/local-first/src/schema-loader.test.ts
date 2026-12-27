@@ -964,7 +964,7 @@ describe('wipeStore', () => {
     });
     await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
 
-    await wipeStore({ coordinator, engine, schema: V1, workspaceId: WS });
+    await wipeStore({ coordinator, engine, schema: V1 });
 
     expect(coordinator.snapshot().intents).toEqual([]);
     for (const table of ['intents', 'notes', 'statebloom_meta']) {
@@ -978,7 +978,6 @@ describe('wipeStore', () => {
       coordinator: await boot(engine, 'user-1', offline),
       engine,
       schema: V1,
-      workspaceId: WS,
     });
     expect((await boot(engine, 'user-2', offline)).snapshot().intents).toEqual([]);
     await engine.close();
@@ -1006,7 +1005,7 @@ describe('wipeStore', () => {
     const flushed = coordinator.flush();
     await vi.waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
 
-    await wipeStore({ coordinator, engine, schema: V1, workspaceId: WS });
+    await wipeStore({ coordinator, engine, schema: V1 });
     answer({ type: 'ack', serverRevision: 4, rebaseSiblings: true });
     await flushed;
 
@@ -1178,7 +1177,7 @@ describe('the intent quarantine', () => {
     const wiped = await seed();
     const coordinator = await boot(wiped, V1);
     expect(await countQuarantinedIntents(wiped)).toBe(1);
-    await wipeStore({ coordinator, engine: wiped, schema: V1, workspaceId: WS });
+    await wipeStore({ coordinator, engine: wiped, schema: V1 });
     expect(await countQuarantinedIntents(wiped)).toBe(0);
     expect(await readQuarantinedIntents(wiped)).toEqual([]);
     await wiped.close();

@@ -31,8 +31,8 @@ import {
 } from '@statebloom/local-first';
 import {
   createQueryBuilder,
-  evictWorkspace,
   openEngine,
+  revokeWorkspace,
   type PgliteEngine,
 } from '@statebloom/local-first/internal';
 import {
@@ -140,10 +140,10 @@ export interface ReferenceConsumer {
   /** Simulate the sync layer delivering authoritative bookmark rows (base upsert + confirm→sync handoff). */
   deliverBookmarks(rows: ReadonlyArray<Record<string, unknown>>): Promise<void>;
   /**
-   * Leave the workspace, as a store core handles an `evict` request: the reason goes to the
-   * coordinator. `'teardown'` stops the write path serving the workspace and keeps its intents,
-   * unsent writes included, and its bookmarks, so the next boot sends those writes. `'revoked'`
-   * deletes its intents, unsent writes included, and its bookmarks.
+   * Leave the workspace, as a store core handles an `evict` request. `'teardown'` stops the write
+   * path serving the workspace and keeps its intents, unsent writes included, and its bookmarks, so
+   * the next boot sends those writes. `'revoked'` deletes its intents, unsent writes included, and
+   * its bookmarks.
    */
   evict(reason: EvictReason): Promise<void>;
   /** Run the overlay projection for a folder window. */
@@ -242,10 +242,17 @@ export async function createReferenceConsumer(
     },
     async evict(reason) {
       const workspaceId = asWorkspaceId(options.workspaceId);
-      await coordinator.evictWorkspace(workspaceId, reason);
-      // The synced rows on a teardown are this host's choice: it keeps them for the next boot.
       if (reason === 'revoked') {
-        await evictWorkspace(engine, workspaceId, { bookmarks: 'workspace_id' });
+        await revokeWorkspace({
+          coordinator,
+          engine,
+          schema: REFERENCE_SCHEMA,
+          scopedTables: { bookmarks: 'workspace_id' },
+          workspaceId,
+        });
+      } else {
+        // The synced rows on a teardown are this host's choice: it keeps them for the next boot.
+        await coordinator.evictWorkspace(workspaceId);
       }
     },
     async wipe() {
@@ -253,7 +260,6 @@ export async function createReferenceConsumer(
         coordinator,
         engine,
         schema: REFERENCE_SCHEMA,
-        workspaceId: asWorkspaceId(options.workspaceId),
       });
       await engine.close();
     },

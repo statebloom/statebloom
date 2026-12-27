@@ -4,8 +4,10 @@ import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import {
   createBaseTableSink,
   evictProject,
-  evictWorkspace,
+  createPgliteIntentPersistence,
+  createWritePathCoordinator,
   openEngine,
+  revokeWorkspace,
   type PgliteEngine,
 } from '../../internal.js';
 import { bootSchema } from '../../schema-loader.js';
@@ -77,9 +79,21 @@ const COMMITS = {
       notes: { kind: 'direct', column: 'project_id', idColumn: 'id' },
     });
   },
-  evictWorkspace: async (engine: PgliteEngine) => {
+  revokeWorkspace: async (engine: PgliteEngine) => {
     await seeded(engine);
-    await evictWorkspace(engine, asWorkspaceId(WORKSPACE), { notes: 'workspace_id' });
+    const workspaceId = asWorkspaceId(WORKSPACE);
+    const coordinator = createWritePathCoordinator({
+      persistence: createPgliteIntentPersistence(engine, workspaceId),
+      submit: { submit: () => new Promise(() => {}) },
+      workspaceId,
+    });
+    await revokeWorkspace({
+      coordinator,
+      engine,
+      schema: SCHEMA,
+      scopedTables: { notes: 'workspace_id' },
+      workspaceId,
+    });
   },
 };
 

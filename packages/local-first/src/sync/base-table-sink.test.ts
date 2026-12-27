@@ -161,7 +161,6 @@ describe('createBaseTableSink under createSyncBackSink', () => {
       insert: async () => {},
       update: async () => {},
       remove: async () => {},
-      removeByWorkspace: async () => {},
     };
     const coordinator = createWritePathCoordinator<Note>({
       workspaceId: asWorkspaceId('11111111-1111-1111-1111-111111111111'),

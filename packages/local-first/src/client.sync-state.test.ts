@@ -124,7 +124,7 @@ function harness() {
             feed.handle(req);
           } else if (req.kind === 'wipe') {
             feed.close();
-            await wipeStore({ coordinator, engine, schema: SCHEMA, workspaceId: WS });
+            await wipeStore({ coordinator, engine, schema: SCHEMA });
             emit({ kind: 'closed' });
           } else if (req.kind === 'dispose') {
             feed.close();

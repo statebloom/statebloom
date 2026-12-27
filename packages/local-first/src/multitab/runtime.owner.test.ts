@@ -404,7 +404,7 @@ function storeCore(engine: PgliteEngine, handled: string[], sent: string[], sche
           });
           emit({ kind: 'emitted', intentId: req.spec.id });
         } else if (req.kind === 'wipe' && coordinator) {
-          await wipeStore({ coordinator, engine, schema, workspaceId: WS });
+          await wipeStore({ coordinator, engine, schema });
           emit({ kind: 'closed' });
         } else if (req.kind === 'dispose') {
           emit({ kind: 'closed' }); // the engine is shared by every tab here, so it stays open
