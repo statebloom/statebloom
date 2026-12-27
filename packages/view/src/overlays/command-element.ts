@@ -184,7 +184,7 @@ let commandSeq = 0;
 
 // The bordered box around the results grid, and around the empty message that replaces it.
 const resultsBoxClass =
-  'max-h-64 overflow-y-auto rounded-control border border-[color:var(--border)] bg-[color:var(--surface-muted)]';
+  'max-h-64 overflow-y-auto rounded-control border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)]';
 
 /** What a {@link CommandView} needs from whoever shows it. */
 interface CommandViewHost {
@@ -385,7 +385,7 @@ class CommandView {
           aria-haspopup="grid"
           aria-label=${label}
           autocomplete="off"
-          class="w-full rounded-control font-[family-name:inherit] border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
+          class="w-full rounded-control font-[family-name:inherit] border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)]"
           data-testid=${testId ?? nothing}
           placeholder=${ifDefined(placeholder)}
           role="combobox"
@@ -412,7 +412,10 @@ class CommandView {
           // Beside the grid, not in it, for the same reason as the empty message below: a
           // `role="grid"` may own only rows. The live region and `aria-rowcount` carry the full count.
           rows.length < filtered.length
-            ? html`<div class="px-4 py-2 text-xs text-[color:var(--text-soft)]" data-command-more>
+            ? html`<div
+                class="px-4 py-2 text-xs text-[color:var(--sb-text-soft)]"
+                data-command-more
+              >
                 ${text.more(filtered.length - rows.length)}
               </div>`
             : nothing
@@ -421,7 +424,9 @@ class CommandView {
           // The empty message sits beside the hidden grid, not in it: a `role="grid"` may own only
           // rows, and the live region above already announces the zero count.
           filtered.length === 0
-            ? html`<div class="${resultsBoxClass} px-4 py-6 text-sm text-[color:var(--text-muted)]">
+            ? html`<div
+                class="${resultsBoxClass} px-4 py-6 text-sm text-[color:var(--sb-text-muted)]"
+              >
                 ${emptyLabel ?? text.empty}
               </div>`
             : nothing
@@ -442,19 +447,19 @@ class CommandView {
     // the background and text colour, and the outline is a 2px `Highlight` one. The look hangs on the
     // `data-highlighted` hook (ADR-0008); the rest colours are only on the other rows, so they cannot
     // compete with it.
-    const stateClass = `data-[highlighted]:bg-[color:var(--accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
-      isActive ? '' : 'bg-transparent hover:bg-[color:var(--surface)]'
+    const stateClass = `data-[highlighted]:bg-[color:var(--sb-accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--sb-focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
+      isActive ? '' : 'bg-transparent hover:bg-[color:var(--sb-surface)]'
     }`;
     // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
     const textClass = disabled
-      ? 'cursor-not-allowed text-[color:var(--text-muted)] forced-colors:text-[GrayText] forced-colors:line-through'
+      ? 'cursor-not-allowed text-[color:var(--sb-text-muted)] forced-colors:text-[GrayText] forced-colors:line-through'
       : isActive
-        ? 'text-[color:var(--accent-soft-text)]'
-        : 'text-[color:var(--app-fg)]';
+        ? 'text-[color:var(--sb-accent-soft-text)]'
+        : 'text-[color:var(--sb-app-fg)]';
     return html`
       <div
         aria-rowindex=${index + 1}
-        class="border-b border-[color:var(--border)] last:border-0"
+        class="border-b border-[color:var(--sb-border)] last:border-0"
         role="row"
       >
         <button
@@ -471,12 +476,12 @@ class CommandView {
         >
           <span>${item.label}</span>
           <span
-            class="flex items-center gap-2 text-xs ${disabled ? '' : 'text-[color:var(--text-soft)]'}"
+            class="flex items-center gap-2 text-xs ${disabled ? '' : 'text-[color:var(--sb-text-soft)]'}"
           >
             ${
               item.shortcut
                 ? html`<kbd
-                    class="rounded border border-[color:var(--border)] px-1.5 py-0.5 font-mono"
+                    class="rounded border border-[color:var(--sb-border)] px-1.5 py-0.5 font-mono"
                   >
                     ${item.shortcut}
                   </kbd>`

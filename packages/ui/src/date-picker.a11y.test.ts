@@ -392,10 +392,10 @@ describe('DatePickerElement a11y', () => {
       const anyCell = dayCell(el, '2020-03-15');
       expect(anyCell.className).toContain('data-[today]:border');
       expect(anyCell.className).toContain('data-[today]:border-border-control');
-      expect(anyCell.className).toContain('data-[selected]:bg-[color:var(--accent-strong)]');
+      expect(anyCell.className).toContain('data-[selected]:bg-[color:var(--sb-accent-strong)]');
     });
 
-    // `data-[selected]`'s only signal is `bg-[color:var(--accent-strong)]`, which
+    // `data-[selected]`'s only signal is `bg-[color:var(--sb-accent-strong)]`, which
     // collapses under forced-colors identically to `data-[today]`'s own (already-neutral) border.
     // The forced-colors outline treatment must be present, keyed to `data-[selected]` specifically
     // (not `data-[today]`), and must never carry `forced-color-adjust` (AC5: no opt-out here).

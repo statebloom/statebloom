@@ -262,7 +262,7 @@ export const Slider = () => (
 
 export const Sparkline = () => (
   // docgen-example:start sparkline
-  <sb-sparkline color="var(--accent-strong)" data={series} label="Tasks, last 30 days" />
+  <sb-sparkline color="var(--sb-accent-strong)" data={series} label="Tasks, last 30 days" />
   // docgen-example:end sparkline
 );
 

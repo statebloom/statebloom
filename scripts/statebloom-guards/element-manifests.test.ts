@@ -42,7 +42,7 @@ export class BoxElement extends PartBase {
     this.dispatchEvent(new CustomEvent<BoxDetail>('box-change', { bubbles: true, composed: true }));
   }
 }
-const CSS = \`color: var(--accent-strong); \${'x'} background: var(--surface)\`;
+const CSS = \`color: var(--sb-accent-strong); \${'x'} background: var(--sb-surface)\`;
 const MARKUP = '<i data-box-lid data-testid="x"></i>';
 
 class BoxItemElement extends PartBase {
@@ -97,7 +97,7 @@ describe('scanElements', () => {
   });
 
   it('reads custom properties and data hooks from the module', () => {
-    expect(byTag['sb-box'].cssProperties).toEqual(['--accent-strong', '--surface']);
+    expect(byTag['sb-box'].cssProperties).toEqual(['--sb-accent-strong', '--sb-surface']);
     expect(byTag['sb-box'].dataHooks).toEqual(['data-box-lid']);
   });
 
@@ -367,7 +367,7 @@ describe('outputs', () => {
     const box = manifest.modules[0].declarations[0];
     expect(box.attributes).toEqual([{ name: 'disabled', type: { text: 'string' } }]);
     expect(box.cssStates).toEqual([{ name: 'open' }]);
-    expect(box.cssProperties).toEqual([{ name: '--accent-strong' }, { name: '--surface' }]);
+    expect(box.cssProperties).toEqual([{ name: '--sb-accent-strong' }, { name: '--sb-surface' }]);
     expect(box.events).toHaveLength(1);
   });
 

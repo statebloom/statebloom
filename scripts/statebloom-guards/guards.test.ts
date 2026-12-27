@@ -102,6 +102,44 @@ describe('design-tokens', () => {
     expect(result.out).toContain(`: ${cls}\n`);
   });
 
+  // Spliced in, so that this file holds no old name a rename over the repository would rewrite.
+  const surface = 'surface';
+  const accent = 'accent-strong';
+
+  it.each([
+    [
+      'design-token-old-name',
+      'site/src/pages/x.astro',
+      `<style>a { color: var(--${surface}) }</style>`,
+    ],
+    ['design-token-old-name', 'examples/x/index.html', `<style>:root { --${accent}: red }</style>`],
+    [
+      'design-token-undefined',
+      'packages/view/src/x.ts',
+      "export const c = 'bg-[var(--sb-surfce)]';",
+    ],
+    ['design-token-undefined', 'packages/ui/src/x.ts', "export const c = 'bg-(--sb-surfce)';"],
+    ['design-token-undefined', 'examples/x/src/a.ts', "style.getPropertyValue('--sb-surfce');"],
+  ])('fails on %s in %s', (id, rel, content) => {
+    const result = guard('design-tokens', ['--root', fixture({ ...ok, [rel]: `${content}\n` })]);
+    expect(result.status).toBe(1);
+    expect(result.out).toContain(`[${id}] ${rel}:1`);
+  });
+
+  it('passes reads of declared tokens, Tailwind keys, templates and build output', () => {
+    const root = fixture({
+      ...ok,
+      'site/src/pages/x.astro': [
+        '<style>:root { --sb-own: 1px } a { width: var(--sb-own); color: var(--color-surface) }',
+        'b { border-radius: var(--sb-radius-md); margin: var(--radius-sm) }</style>',
+        '<!-- var(--sb-radius-*) and var(--sb-${name}) -->',
+        '',
+      ].join('\n'),
+      'examples/x/dist/a.css': 'a { color: var(--sb-surfce) }\n',
+    });
+    expect(guard('design-tokens', ['--root', root]).status).toBe(0);
+  });
+
   it('refuses to report green with no tokens.css to compile a named z-*/shadow-* utility against', () => {
     const root = fixture({ 'packages/ui/src/a.ts': "export const c = 'z-overlay';\n" });
     expect(guard('design-tokens', ['--root', root]).status).toBe(2);
@@ -111,7 +149,7 @@ describe('design-tokens', () => {
     const root = fixture({
       ...ok,
       'packages/view/src/b.ts':
-        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--focus-ring)] " +
+        "export const c = 'focus-visible:ring-focus focus:ring-[color:var(--sb-focus-ring)] " +
         'ring-offset-2 group-focus-within:outline-focus ' +
         "forced-colors:aria-expanded:outline-2 bg-overlay';\n",
     });

@@ -595,7 +595,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 //
 // `data-[today]`: weight alone (`font-semibold`) is hard to read at a glance and invisible once a day
 // is also `data-[selected]`, since bold digits sit on the same accent fill either way. Today therefore
-// also gets a neutral boundary in `--border-control` (the ≥3:1 interactive-boundary gray, used the same
+// also gets a neutral boundary in `--sb-border-control` (the ≥3:1 interactive-boundary gray, used the same
 // way by `button.ts`'s `subtle` variant and the `input.ts`/`slider.ts` borders). It is
 // `border`/`border-border-control`, not a `ring-*` utility: `ring-1`'s
 // `--tw-ring-shadow`/`--tw-ring-color` custom properties are the same slot
@@ -607,7 +607,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // `focus:outline-hidden`'s `outline-style`, so it cannot contend with either regardless of
 // generated-CSS order, and no `!important` is needed (the house style recorded in the sibling
 // `override-contract.node.test.ts`: "no `!important`, no reliance on fragile generated-CSS source order").
-// It is also a separate property from `data-[selected]`'s `bg-[color:var(--accent-strong)]` fill, so a
+// It is also a separate property from `data-[selected]`'s `bg-[color:var(--sb-accent-strong)]` fill, so a
 // day that is both today and selected shows the fill with the neutral border around it.
 //
 // `data-[in-range]`: the in-between days of a committed range use the accent-soft token pair `dayBase`
@@ -617,7 +617,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // for the same cell.
 //
 // `forced-colors:data-[selected]:…` / `data-[in-range]:…`: `data-[selected]`'s only signal is
-// `bg-[color:var(--accent-strong)]`, a raw color that forced-colors mode overrides like every other
+// `bg-[color:var(--sb-accent-strong)]`, a raw color that forced-colors mode overrides like every other
 // author background. `data-[today]`'s `border-border-control` collapses to the same system border, so
 // without more the two states would be indistinguishable from each other and from a plain day.
 // `outline` + `Highlight` (a SystemColor keyword the UA leaves alone) is layered on `data-[selected]`
@@ -640,7 +640,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // unused by every other day state here (`data-[in-range]`'s `underline` is the only other decoration,
 // and an in-range day is inside the window by definition, so the two never co-occur).
 const dayBase =
-  'h-8 w-8 rounded-control p-0 text-center text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[outside]:text-text-soft data-[today]:font-semibold data-[today]:border data-[today]:border-border-control data-[selected]:bg-[color:var(--accent-strong)] data-[selected]:text-[color:var(--accent-contrast)] data-[in-range]:bg-accent-soft data-[in-range]:text-accent-soft-text data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-transparent forced-colors:data-[selected]:outline forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:[outline-color:Highlight] forced-colors:data-[in-range]:underline forced-colors:data-[disabled]:line-through';
+  'h-8 w-8 rounded-control p-0 text-center text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[outside]:text-text-soft data-[today]:font-semibold data-[today]:border data-[today]:border-border-control data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[in-range]:bg-accent-soft data-[in-range]:text-accent-soft-text data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-transparent forced-colors:data-[selected]:outline forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:[outline-color:Highlight] forced-colors:data-[in-range]:underline forced-colors:data-[disabled]:line-through';
 
 // The messages about a refused entry are factual and free of "must", deadline or urgency framing.
 const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =

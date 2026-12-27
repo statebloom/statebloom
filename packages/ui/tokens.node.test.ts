@@ -37,20 +37,31 @@ describe('tokens.css generation', () => {
     expect(tokensCss).toBe(renderTokensCss(JSON.parse(tokensJson)));
   });
 
-  it('refuses a colour token with no dark value, so dark cannot show a light colour', () => {
+  it('refuses a :root token without the sb- prefix', () => {
+    // A page's own property of that name must not be able to restyle the components.
     const tokens = JSON.parse(tokensJson);
-    delete tokens.success.soft.$extensions['app.statebloom.themes'].dark;
-    expect(() => renderTokensCss(tokens)).toThrow(/success\.soft: no "dark" value/);
+    const name = 'surface';
+    tokens.structural[name] = tokens.structural[`sb-${name}`];
+    delete tokens.structural[`sb-${name}`];
+    expect(() => renderTokensCss(tokens)).toThrow(
+      `structural.${name}: --${name} goes on :root, so its name must start with "sb-"`
+    );
   });
 
-  it('points --focus-ring at --accent-strong in every block that sets the accent', () => {
-    // A brand override of --accent-strong, in any theme, moves the focus ring with it. A literal
+  it('refuses a colour token with no dark value, so dark cannot show a light colour', () => {
+    const tokens = JSON.parse(tokensJson);
+    delete tokens['sb-success'].soft.$extensions['app.statebloom.themes'].dark;
+    expect(() => renderTokensCss(tokens)).toThrow(/sb-success\.soft: no "dark" value/);
+  });
+
+  it('points --sb-focus-ring at --sb-accent-strong in every block that sets the accent', () => {
+    // A brand override of --sb-accent-strong, in any theme, moves the focus ring with it. A literal
     // here would leave the ring at the shipped accent while buttons and checkboxes take the brand.
     const blocks = [...tokensCss.matchAll(/\{([^{}]*)\}/g)].map(([, body = '']) => body);
-    const accentBlocks = blocks.filter((body) => body.includes('--accent-strong:'));
+    const accentBlocks = blocks.filter((body) => body.includes('--sb-accent-strong:'));
     expect(accentBlocks).toHaveLength(2 + 2 * THEMES.length); // light, print, each theme twice
     for (const body of accentBlocks) {
-      expect(body).toContain('--focus-ring: var(--accent-strong);');
+      expect(body).toContain('--sb-focus-ring: var(--sb-accent-strong);');
     }
   });
 
@@ -66,9 +77,9 @@ describe('tokens.css generation', () => {
 
   it('refuses follow: true on a token that is not an alias', () => {
     const tokens = JSON.parse(tokensJson);
-    tokens.structural['text-soft'].$extensions['app.statebloom.tailwind'] = { follow: true };
+    tokens.structural['sb-text-soft'].$extensions['app.statebloom.tailwind'] = { follow: true };
     expect(() => renderTokensCss(tokens)).toThrow(
-      /structural\.text-soft: follow: true needs an alias/
+      /structural\.sb-text-soft: follow: true needs an alias/
     );
   });
 });
@@ -76,8 +87,8 @@ describe('tokens.css generation', () => {
 describe.each(['light', ...THEMES.map(({ name }) => name)])('%s theme: tone ladder', (theme) => {
   const colours = themeColours(JSON.parse(tokensJson), theme);
   const colour = (name: string): [number, number, number] => {
-    const found = colours.get(name);
-    if (found === undefined) throw new Error(`no --${name} in ${theme}`);
+    const found = colours.get(`sb-${name}`);
+    if (found === undefined) throw new Error(`no --sb-${name} in ${theme}`);
     return found;
   };
   const surface = colour('surface');
@@ -96,7 +107,7 @@ describe.each(['light', ...THEMES.map(({ name }) => name)])('%s theme: tone ladd
     expect(contrastRatio(colour('border-control'), colour(name))).toBeGreaterThanOrEqual(3);
   });
 
-  // SC 1.4.11: the ring is var(--accent-strong), so this is the shipped accent against each surface.
+  // SC 1.4.11: the ring is var(--sb-accent-strong), so this is the shipped accent against each surface.
   it.each(FOCUS_RING_SURFACES)('the focus ring reaches 3:1 on %s', (name) => {
     expect(contrastRatio(colour('focus-ring'), colour(name))).toBeGreaterThanOrEqual(3);
   });
@@ -113,8 +124,8 @@ const TEXT_SURFACES = ['app-bg', 'surface', 'surface-muted'];
 function structuralTextShortfalls(tokens: unknown, theme: string): string[] {
   const colours = themeColours(tokens, theme);
   const colour = (name: string): [number, number, number] => {
-    const found = colours.get(name);
-    if (found === undefined) throw new Error(`no opaque --${name} in ${theme}`);
+    const found = colours.get(`sb-${name}`);
+    if (found === undefined) throw new Error(`no opaque --sb-${name} in ${theme}`);
     return found;
   };
   return STRUCTURAL_TEXT.flatMap((fg) =>
@@ -124,10 +135,10 @@ function structuralTextShortfalls(tokens: unknown, theme: string): string[] {
   );
 }
 
-/** A copy of tokens.json with `structural.<name>` set to `components` in `theme`. */
+/** A copy of tokens.json with `structural.sb-<name>` set to `components` in `theme`. */
 function plantStructural(name: string, theme: string, components: number[]): unknown {
   const tokens = JSON.parse(tokensJson);
-  const token = tokens.structural[name];
+  const token = tokens.structural[`sb-${name}`];
   const value = { colorSpace: 'oklch', components };
   if (theme === 'light') token.$value = value;
   else token.$extensions['app.statebloom.themes'][theme] = value;
@@ -145,8 +156,8 @@ describe('structural text contrast', () => {
   it.each(THEME_NAMES.flatMap((theme) => ['text-muted', 'text-soft'].map((name) => [theme, name])))(
     '%s: reports %s planted at the surface colour, on every surface',
     (theme, name) => {
-      const surface = themeColours(JSON.parse(tokensJson), theme).get('surface');
-      if (surface === undefined) throw new Error(`no opaque --surface in ${theme}`);
+      const surface = themeColours(JSON.parse(tokensJson), theme).get('sb-surface');
+      if (surface === undefined) throw new Error(`no opaque --sb-surface in ${theme}`);
       const tokens = plantStructural(name, theme, surface);
       expect(structuralTextShortfalls(tokens, theme)).toEqual(
         TEXT_SURFACES.map((bg) => `${name} on ${bg}`)

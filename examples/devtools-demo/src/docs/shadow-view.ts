@@ -6,12 +6,12 @@ import { defineView, html, signal } from '@statebloom/view';
 import { shadowRoot } from '@statebloom/view/shadow';
 
 const styles = `
-  :host { display: block; padding: 1rem; border: 1px solid var(--border); }
+  :host { display: block; padding: 1rem; border: 1px solid var(--sb-border); }
   :host(:state(closed)) { border-style: dashed; }
   header { display: flex; gap: 1rem; }
   ::slotted([slot='heading']) { flex: 1; margin: 0; }
   button { font: inherit; color: inherit; background: none; border: 1px solid; }
-  button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--sb-focus-ring); outline-offset: 2px; }
   @media (forced-colors: active) {
     button:focus-visible { outline-color: Highlight; }
   }

@@ -49,7 +49,7 @@ document.body.dataset.ready = 'true';
 `;
 
 const css = `
-body { background: var(--app-bg); color: var(--app-fg); }
+body { background: var(--sb-app-bg); color: var(--sb-app-fg); }
 #fields { padding: 24px; display: grid; gap: 16px; width: 320px; }
 `;
 
@@ -142,10 +142,10 @@ const paint = (page: Page, selectors: Record<Control, string>): Promise<Painted>
       borderWidths[name] = Number.parseFloat(style.borderTopWidth);
     }
     return {
-      appBg: probe('var(--app-bg)'),
+      appBg: probe('var(--sb-app-bg)'),
       borders,
       borderWidths,
-      surface: probe('var(--surface)'),
+      surface: probe('var(--sb-surface)'),
     } as Painted;
   }, selectors);
 

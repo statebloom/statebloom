@@ -190,14 +190,14 @@ const rangeThumbName = (
 // Forced colors replace backgrounds, so the track and range take SystemColors as `progress()` does:
 // an outline for the track's extent (a border would eat into the 8px track), `Highlight` for the range.
 const trackBase =
-  "relative flex h-2 w-full cursor-pointer touch-pan-y items-center rounded-full bg-[color:var(--surface-muted)] before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]";
+  "relative flex h-2 w-full cursor-pointer touch-pan-y items-center rounded-full bg-[color:var(--sb-surface-muted)] before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]";
 const rangeBase =
-  'absolute h-full rounded-full bg-[color:var(--accent-strong)] forced-colors:bg-[Highlight]';
+  'absolute h-full rounded-full bg-[color:var(--sb-accent-strong)] forced-colors:bg-[Highlight]';
 // `forced-colors:data-[dragging]:…`: `data-dragging`'s other visual signal is `cursor-grabbing`, a
 // real channel (cursor shape is never color-adjusted), but a mid-drag pointer is often occluded by
 // the pointer itself, and it conveys nothing to a user who checks the thumb after releasing focus, or
 // via a screenshot. `outline` + an explicit `Highlight` (a SystemColor keyword; the UA is required to
-// leave an author-specified SystemColor alone, unlike `--focus-ring`'s themed value) gives a second,
+// leave an author-specified SystemColor alone, unlike `--sb-focus-ring`'s themed value) gives a second,
 // glanceable signal that survives forced colors without depending on the shadow-based
 // `focus-visible:ring-*` above, which forced colors suppresses entirely (`box-shadow` is one of the
 // color-adjusted properties). Focus is covered by `focus:outline-hidden`, whose transparent outline
@@ -218,7 +218,7 @@ const markLabelBase =
 // A range input the author wrote keeps the browser's own track and thumb, in the accent color: CSS has no
 // selector for the filled part of the track in Chromium and WebKit.
 const authoredSliderClass =
-  'm-0 block h-6 w-full cursor-pointer rounded-full accent-[var(--accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'm-0 block h-6 w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 /** One thumb, as the template needs it. */
 interface Thumb {

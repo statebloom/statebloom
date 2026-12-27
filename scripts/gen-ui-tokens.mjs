@@ -11,17 +11,21 @@
 //   - the light block on `:where(:root, [data-theme='light'], [data-theme='system'])`: every token
 //     with `rootVar !== false` and no `theme: true`, aliases resolved to literals, except a token
 //     marked `follow: true`, which is `var(--<target>)` in every block so it moves when the
-//     target is overridden (`--focus-ring: var(--accent-strong)`);
+//     target is overridden (`--sb-focus-ring: var(--sb-accent-strong)`);
 //   - each other theme (`THEMES` below) twice, pinned by `data-theme` and inside its `prefers-*`
 //     media query for an element with no theme pinned: the colour tokens only, with the value from
 //     the token's `$extensions["app.statebloom.themes"][theme]`;
-//   - `@theme inline`, the Tailwind bridge: `--color-<name>: var(--<name>)` for every colour token
-//     with `bridge !== false` (a `rootVar: false` alias points at its target's custom property),
+//   - `@theme inline`, the Tailwind bridge: `--color-<name>: var(--sb-<name>)` for every colour
+//     token with `bridge !== false` (a `rootVar: false` alias points at its target's custom property),
 //     and `--<name>: var(--<target>)` for a bridged `rootVar: false` alias of another type, whose
 //     name is already a Tailwind key (`radius.control` → `--radius-control: var(--sb-radius-md)`);
 //   - `@theme`: the tokens with `theme: true`, as literals (Tailwind theme keys such as
 //     `--text-2xs`, `--shadow-raised`, `--z-index-toast`);
 //   - `@media print`: the light colour values for every element, whatever the theme.
+//
+// Every custom property on `:root` starts with `--sb-`, so it cannot collide with a property of the
+// page. tokens.json spells that name out and a `:root` token without the prefix fails here. The
+// Tailwind colour keys and utility classes drop it (`--sb-surface` → `--color-surface`, `bg-surface`).
 //
 // It also stamps the WCAG 2 contrast of the pairs `button()` and `badge()` paint with, per theme,
 // into the `<!-- generated:ui-token-contrast -->` region of guides/design_system_tokens.md, so the
@@ -78,7 +82,7 @@ const BANNER = `/*
  * the OS preference decides: prefers-contrast: more with prefers-color-scheme: dark gives
  * dark-high-contrast, prefers-contrast: more alone high-contrast, prefers-color-scheme: dark
  * alone dark, else light. Every selector is zero-specificity, so your own :root overrides
- * always win. --focus-ring is var(--accent-strong) in every theme, so it follows an accent
+ * always win. --sb-focus-ring is var(--sb-accent-strong) in every theme, so it follows an accent
  * override.
  * Print always uses the light tokens, whatever data-theme or the OS says.
  */
@@ -127,6 +131,9 @@ export function flattenTokens(tokens) {
         }
       }
       const follow = tokenFlags.follow === true;
+      if (flags.rootVar && !flags.theme && !name.startsWith('sb-')) {
+        throw new Error(`${path}: --${name} goes on :root, so its name must start with "sb-"`);
+      }
       list.push({ path, name, type, token, flags, follow, groupDescription });
       groupDescription = undefined;
     }
@@ -285,7 +292,7 @@ export function renderTokensCss(tokens) {
         throw new Error(`${entry.path}: rootVar: false needs an alias to a token that has one`);
       }
     }
-    const key = type === 'color' ? `color-${entry.name}` : entry.name;
+    const key = type === 'color' ? `color-${entry.name.replace(/^sb-/, '')}` : entry.name;
     bridge.push(`--${key}: var(--${source.name});`);
   }
 
@@ -389,9 +396,11 @@ export const FOCUS_RING_SURFACES = ['app-bg', 'surface', 'surface-muted'];
 function eachTheme(tokens) {
   return ['light', ...THEMES.map(({ name }) => name)].map((theme) => {
     const colours = themeColours(tokens, theme);
+    // The pairs are written with the short names the utility classes use.
     const colour = (name) => {
-      const found = colours.get(name);
-      if (found === undefined) throw new Error(`contrast table: no opaque --${name} in ${theme}`);
+      const found = colours.get(`sb-${name}`);
+      if (found === undefined)
+        throw new Error(`contrast table: no opaque --sb-${name} in ${theme}`);
       return found;
     };
     return [theme, colour];
@@ -422,7 +431,7 @@ export function renderContrastTable(tokens) {
   ]);
   return [
     markdownTable(['Theme', 'Tone', ...CONTRAST_COLUMNS.map(([heading]) => heading)], rows),
-    'The focus ring (`--focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).',
+    'The focus ring (`--sb-focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).',
     markdownTable(
       ['Theme', ...FOCUS_RING_SURFACES.map((surface) => `Focus ring on \`${surface}\``)],
       ringRows
@@ -436,7 +445,7 @@ export const THEME_NAMES = ['light', ...THEMES.map(({ name }) => name)];
 /**
  * Every colour token with its CSS colour in each theme, for the swatch page:
  * `[{ name, group, values: { [theme]: 'oklch(…)' } }]` in file order, `name` being the CSS name
- * without `--`. Values go through the same conversion as `tokens.css`, so a swatch is the colour
+ * without `--` and `group` the group key without `sb-`. Values go through the same conversion as `tokens.css`, so a swatch is the colour
  * the stylesheet paints. A `rootVar: false` alias (`destructive-*`) is listed too, resolved to its
  * target's value.
  */
@@ -447,7 +456,7 @@ export function colourMatrix(tokens) {
     .filter((entry) => entry.type === 'color')
     .map((entry) => ({
       name: entry.name,
-      group: entry.path.split('.')[0],
+      group: entry.path.split('.')[0].replace(/^sb-/, ''),
       values: Object.fromEntries(
         THEME_NAMES.map((theme) => [theme, cssColor(rawValue(entry, theme, byPath), entry.path)])
       ),

@@ -276,7 +276,7 @@ rule and silently does nothing. Do not add `style` attributes either: the page w
 
 They combine: `<div class="gallery-stack gallery-narrow">`. If a demo needs a layout these do not
 cover, add a `gallery-*` class to `src/gallery.css` and to this table; colour it only from the
-tokens (`var(--app-fg)`, `var(--border)`, `var(--surface)`…) so it follows every theme.
+tokens (`var(--sb-app-fg)`, `var(--sb-border)`, `var(--sb-surface)`…) so it follows every theme.
 
 ### Icons
 

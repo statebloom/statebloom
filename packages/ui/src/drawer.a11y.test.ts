@@ -136,7 +136,7 @@ describe('drawer() a11y', () => {
     it('dialog() — the sibling primitive that never sets placement — renders the centered class string and height cap', () => {
       dialog({ onClose: () => {}, heading: 'Untouched' });
       expect(dialogOf().className).toBe(
-        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS.md} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS.md} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
       );
       expectCenterHeightCap(dialogOf());
     });
@@ -149,7 +149,7 @@ describe('drawer() a11y', () => {
       document.body.append(element);
       const rendered = element.querySelector('dialog')!;
       expect(rendered.className).toBe(
-        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
       );
       expectCenterHeightCap(rendered);
     });

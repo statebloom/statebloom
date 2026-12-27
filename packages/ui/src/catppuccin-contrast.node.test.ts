@@ -72,12 +72,12 @@ const COLOUR_TOKENS = [
 type Oklch = readonly [l: number, c: number, h: number];
 
 function oklch(tokens: Declarations, token: string): Oklch {
-  const value = tokens.get(`--${token}`);
-  // `--focus-ring: var(--accent-strong)` in tokens.css: the colour of the property it points at.
-  const alias = value === undefined ? null : /^var\(--([\w-]+)\)$/.exec(value);
+  const value = tokens.get(`--sb-${token}`);
+  // `--sb-focus-ring: var(--sb-accent-strong)` in tokens.css: the colour of the property it points at.
+  const alias = value === undefined ? null : /^var\(--sb-([\w-]+)\)$/.exec(value);
   if (alias?.[1] !== undefined) return oklch(tokens, alias[1]);
   const match = value === undefined ? null : /^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/.exec(value);
-  if (match === null) throw new Error(`--${token} is not an opaque oklch() colour: ${value}`);
+  if (match === null) throw new Error(`--sb-${token} is not an opaque oklch() colour: ${value}`);
   return [Number(match[1]), Number(match[2]), Number(match[3])];
 }
 
@@ -162,8 +162,8 @@ describe('themes/catppuccin.css', () => {
 
   it.each(FLAVORS)('%s keeps every opaque colour inside sRGB', (flavor) => {
     const tokens = flavorBlock(flavor);
-    for (const name of COLOUR_TOKENS.filter((token) => token !== '--overlay')) {
-      for (const channel of linearSrgb(oklch(tokens, name.slice(2)))) {
+    for (const name of COLOUR_TOKENS.filter((token) => token !== '--sb-overlay')) {
+      for (const channel of linearSrgb(oklch(tokens, name.slice('--sb-'.length)))) {
         expect(channel, name).toBeGreaterThanOrEqual(-1e-4);
         expect(channel, name).toBeLessThanOrEqual(1 + 1e-4);
       }
@@ -185,7 +185,7 @@ describe.each(FLAVORS)('%s: planted structural text', (flavor) => {
     '%s at the surface colour fails on every surface',
     (name) => {
       const tokens = new Map(flavorBlock(flavor));
-      tokens.set(`--${name}`, tokens.get('--surface') ?? '');
+      tokens.set(`--sb-${name}`, tokens.get('--sb-surface') ?? '');
       const failing = PAIRS.filter(
         ({ bg, fg, min }) => contrast(oklch(tokens, fg), oklch(tokens, bg)) < min
       ).map(({ bg, fg }) => `${fg} on ${bg}`);

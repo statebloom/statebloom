@@ -551,14 +551,14 @@ async function runBrowserCheck(baseUrl) {
     }
 
     // 2b. The page's own plain-CSS override wins. index.html's `<style>` (before the stylesheet
-    //    link, unlayered) colours the label `var(--accent-strong)` against the label's own
+    //    link, unlayered) colours the label `var(--sb-accent-strong)` against the label's own
     //    `text-app-fg` utility. It wins only because styles.css puts its utilities in a cascade
     //    layer; with unlayered utilities the utility's class selector would beat it. The expected
     //    colour is read off a probe element, so it is compared as a computed colour, not as text.
     const labelColours = await page.$eval('sb-input label', (label) => {
       // oxlint-disable-next-line no-undef -- see comment above
       const probe = document.createElement('span');
-      probe.style.color = 'var(--accent-strong)';
+      probe.style.color = 'var(--sb-accent-strong)';
       label.append(probe);
       const colours = {
         // oxlint-disable-next-line no-undef -- see comment above

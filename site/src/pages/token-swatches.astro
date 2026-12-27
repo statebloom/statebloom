@@ -33,7 +33,7 @@ const THEME_NOTES: Record<string, string> = {
 };
 
 const slotValue = (theme: string, family: string, slot: string) =>
-  byName.get(`${family}-${slot}`)!.values[theme];
+  byName.get(`sb-${family}-${slot}`)!.values[theme];
 const ratio = (value: number) => `${value.toFixed(2)}:1`;
 ---
 <DocsLayout
@@ -65,7 +65,7 @@ const ratio = (value: number) => `${value.toFixed(2)}:1`;
     <code>warning</code> and <code>destructive</code>. Each one has six colours. A primary button
     paints <code>-contrast</code> text on <code>-strong</code>, a badge paints
     <code>-soft-text</code> on <code>-soft</code>, and the table lists the WCAG 2 contrast of both
-    pairs. <code>destructive</code> reads the <code>danger-*</code> tokens.
+    pairs. <code>destructive</code> reads the <code>--sb-danger-*</code> tokens.
   </p>
 
   {THEME_NAMES.map((theme) => (

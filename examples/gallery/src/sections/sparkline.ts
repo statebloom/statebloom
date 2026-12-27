@@ -11,31 +11,31 @@ interface Series {
 
 const SERIES: ReadonlyArray<Series> = [
   {
-    color: 'var(--accent-strong)',
+    color: 'var(--sb-accent-strong)',
     data: [12, 15, 14, 19, 24, 22, 31, 36, 41, 48],
     description: 'Queued changes sent per minute rose from 12 to 48 over ten minutes.',
     title: 'Rising',
   },
   {
-    color: 'var(--danger-strong)',
+    color: 'var(--sb-danger-strong)',
     data: [9, 8, 8, 6, 7, 4, 3, 3, 2, 1],
     description: 'Open bugs fell from 9 to 1 over ten days.',
     title: 'Falling',
   },
   {
-    color: 'var(--info-strong)',
+    color: 'var(--sb-info-strong)',
     data: [-4, 6, -2, 8, -6, 5, -3, 7, -5, 4],
     description: 'Daily balance swung between minus 6 and plus 8 over ten days.',
     title: 'Volatile, with negative values',
   },
   {
-    color: 'var(--neutral-strong)',
+    color: 'var(--sb-neutral-strong)',
     data: [5, 5, 5, 5, 5, 5],
     description: 'Response time held at 5 milliseconds for six samples.',
     title: 'Flat',
   },
   {
-    color: 'var(--accent-strong)',
+    color: 'var(--sb-accent-strong)',
     data: [7],
     description: 'Not enough data to draw a line: one sample.',
     title: 'Too little data',
@@ -63,7 +63,7 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <sb-sparkline
-          color="var(--accent-strong)"
+          color="var(--sb-accent-strong)"
           label="Sign-ups rose from 3 to 12 over seven days."
           .data=${[3, 4, 4, 6, 9, 8, 12]}
         ></sb-sparkline>

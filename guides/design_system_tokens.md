@@ -29,15 +29,18 @@ worth knowing before you edit it:
 A token change edits `tokens.json` and then runs `node scripts/gen-ui-tokens.mjs`. The naming and
 emission rules below are what that script does.
 
-**Naming.** A token's CSS name is its path segments joined by `-`: `accent.soft-border` →
-`--accent-soft-border`. Two documented modifiers, both recorded as `$extensions` in the artifact: a
+**Naming.** A token's CSS name is its path segments joined by `-`: `sb-accent.soft-border` →
+`--sb-accent-soft-border`. Every custom property on `:root` starts with `--sb-`, so it cannot
+collide with a property of the page, and the generator fails on a `:root` token without the prefix.
+Tailwind's keys and the utility classes leave it out: `--sb-accent-soft` is `--color-accent-soft` and
+`bg-accent-soft`. Two documented modifiers, both recorded as `$extensions` in the artifact: a
 group with `prefix: false` contributes no segment (used by `structural`, whose members are
-`--app-bg`, `--surface`, … with no shared prefix), and a group's `$root` token (DTCG's name
+`--sb-app-bg`, `--sb-surface`, … with no shared prefix), and a group's `$root` token (DTCG's name
 for it) adds no segment (`destructive.$root` → `--color-destructive`). Two tokens that would get the same name
 fail the generator.
 
 **Emission.** `tokens.css` has these blocks: the light block (every token with `rootVar !== false`
-and no `theme: true`, as a fully resolved literal, except `--focus-ring`, see below); the dark,
+and no `theme: true`, as a fully resolved literal, except `--sb-focus-ring`, see below); the dark,
 high-contrast and dark-high-contrast colour values, each pinned by `data-theme` and again inside its
 `prefers-*` media query, written in that order so that dark plus `prefers-contrast: more` picks
 dark-high-contrast; `@theme inline` (colours with
@@ -45,7 +48,7 @@ dark-high-contrast; `@theme inline` (colours with
 breakpoints, shadows and layer tiers, theme-independent literals, so not routed through a runtime
 swap); and `@media print`, which re-declares the light colours.
 
-**Geometry tokens on `:root`.** `--focus-ring-width` (2px) and `--icon-stroke` (2) are `:root`
+**Geometry tokens on `:root`.** `--sb-focus-ring-width` (2px) and `--sb-icon-stroke` (2) are `:root`
 custom properties, so a runtime override moves every focus ring and icon. The bridge gives them
 Tailwind keys: `--ring-width-focus` and `--outline-width-focus` (`ring-focus`, `outline-focus`) and
 `--stroke-width-icon` (`stroke-icon`). The guard fails a numeric ring or outline width under a focus
@@ -55,19 +58,19 @@ they are `@theme` literals.
 
 **Aliases on `:root` are literals, except one.** An alias with a `:root` custom property of its own
 is written as a copy of its target's value, so overriding the target does not move it. The
-exception carries `follow: true`: `--focus-ring` is
-`--focus-ring: var(--accent-strong)` in every theme block, because a brand that re-points the
+exception carries `follow: true`: `--sb-focus-ring` is
+`--sb-focus-ring: var(--sb-accent-strong)` in every theme block, because a brand that re-points the
 accent wants the ring re-pointed with it, and a ring left on the shipped accent beside brand-coloured
 buttons and checkboxes reads as a different control. The ring stays legible because the accent's
 `-strong` fill already has to reach 3:1 against the surfaces (it is the primary button's boundary);
 the second generated table below checks the ring against `app-bg`, `surface` and `surface-muted` in
 every theme, and `packages/ui/tokens.node.test.ts` fails under 3:1. The bridge is a different case:
-`--color-destructive: var(--danger-strong)` points at `--danger-strong` because `destructive` is
+`--color-destructive: var(--sb-danger-strong)` points at `--sb-danger-strong` because `destructive` is
 `rootVar: false` and has no custom property of its own.
 
-**Brand accent: which tokens per mode.** A brand re-points the six `--accent-*` properties
+**Brand accent: which tokens per mode.** A brand re-points the six `--sb-accent-*` properties
 (`-soft`, `-soft-border`, `-soft-text`, `-strong`, `-strong-hover`, `-contrast`) once per mode, in
-the selectors `tokens.css` uses, and leaves `--focus-ring` alone (it follows `--accent-strong`):
+the selectors `tokens.css` uses, and leaves `--sb-focus-ring` alone (it follows `--sb-accent-strong`):
 
 | Mode                 | Pinned selector                             | OS selector (on `:root:not([data-theme]), [data-theme='system']`)  |
 | -------------------- | ------------------------------------------- | ------------------------------------------------------------------ |
@@ -134,7 +137,7 @@ outline or ghost button is `-soft-text` on `surface`, except `neutral`, which us
 | `dark-high-contrast` | `warning`     | 13.33:1             | 15.58:1                      | 13.15:1                          | 13.04:1                      | 15.83:1                                    |
 | `dark-high-contrast` | `destructive` | 12.90:1             | 15.29:1                      | 12.73:1                          | 12.98:1                      | 15.58:1                                    |
 
-The focus ring (`--focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).
+The focus ring (`--sb-focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).
 
 | Theme                | Focus ring on `app-bg` | Focus ring on `surface` | Focus ring on `surface-muted` |
 | -------------------- | ---------------------- | ----------------------- | ----------------------------- |
@@ -146,7 +149,7 @@ The focus ring (`--focus-ring`) against the surfaces it is drawn on. It needs 3:
 <!-- /generated:ui-token-contrast -->
 
 Adopter-facing documentation: `packages/ui/README.md` § Design tokens. To override these tokens, see
-its "A brand accent" section: it names the six `--accent-*` properties to redeclare in each mode and
+its "A brand accent" section: it names the six `--sb-accent-*` properties to redeclare in each mode and
 leaves every other token inherited. The docs site's Token swatches page shows every colour in every theme.
 
 ## The token↔utility bridge (`@theme`)
@@ -154,9 +157,9 @@ leaves every other token inherited. The docs site's Token swatches page shows ev
 `tokens.css` declares two `@theme` blocks:
 
 - **`@theme inline { … }`** — the **color bridge**. Each runtime-swappable color property gets a `--color-<name>`
-  entry pointing at it: `--color-accent-strong: var(--accent-strong)`. `inline` is load-bearing — it compiles
-  `bg-accent-strong` to `background-color: var(--accent-strong)` **directly**, so a runtime theme switch (which
-  rewrites `--accent-strong` on `<html>`) is followed instantly. A non-inline block would freeze the value. This is
+  entry pointing at it: `--color-accent-strong: var(--sb-accent-strong)`. `inline` is load-bearing — it compiles
+  `bg-accent-strong` to `background-color: var(--sb-accent-strong)` **directly**, so a runtime theme switch (which
+  rewrites `--sb-accent-strong` on `<html>`) is followed instantly. A non-inline block would freeze the value. This is
   the same pattern shadcn/ui uses for its light/dark variables.
 - **`@theme { … }`** — the **static scale** (the `text-2xs` size, motion, container breakpoints, shadows
   and layer tiers), literal values, no indirection.
@@ -174,7 +177,7 @@ structural ones (`bg-surface`, `text-app-fg`, `border-border`). `pnpm run check:
 classes the docs show against `tokens.css` and fails on one that produces no rule.
 
 Every color key is bridged **verbatim**, with no key renamed, so the arbitrary-value form
-`bg-[color:var(--accent-strong)]` and the bridged utility `bg-accent-strong` both resolve to the same property.
+`bg-[color:var(--sb-accent-strong)]` and the bridged utility `bg-accent-strong` both resolve to the same property.
 `@statebloom/ui`'s radius steps are `--sb-radius-sm/-md/-lg/-xl` (6, 10, 16 and 24px). They are **not** named
 `--radius-md`/`--radius-lg`: those are Tailwind's own keys, and redeclaring them would resize every `rounded-md`
 and `rounded-lg` in the adopter's app (`packages/ui/styles.node.test.ts` fails if the shipped stylesheet does). The
@@ -218,7 +221,7 @@ classes** and adds no new type-scale tokens.
 | `title` | `text-base font-semibold`                            | Card title                  |
 | `body`  | `text-sm` + `text-text-muted`                        | Card body text              |
 
-`text-text-muted` is the muted-text utility (`--color-text-muted` → `--text-muted`, `tokens.css`);
+`text-text-muted` is the muted-text utility (`--color-text-muted` → `--sb-text-muted`, `tokens.css`);
 `text-destructive-soft-text` is the danger/destructive soft-text utility (`--color-destructive-soft-text`,
 shared with `danger-soft-text` per the D4 tone-alias policy below). Both are used by
 the `input` and `card` primitives and `packages/view/src/forms/field.ts`.
@@ -246,12 +249,12 @@ The **generic-layer tone vocabulary is the industry norm** (north star §1): `ne
 `warning` / `destructive`.
 
 - **`destructive`** is an **alias** over the `danger-*` family
-  (`--color-destructive: var(--danger-strong)`, etc.): the market-normal spelling, with no color values of its
+  (`--color-destructive: var(--sb-danger-strong)`, etc.): the market-normal spelling, with no color values of its
   own. `danger-*` stays for continuity with existing consumers. Per D4, `destructive`/`danger` are
   reserved for destructive **actions** (delete, revoke) and form validation — an affordance, **never** a
   status-of-work verdict.
 - **`success`/`warning`** are bridged as-is.
-- **`info` and `neutral`** are first-class OKLCH families (`--info-*`/`--neutral-*`) in every theme; neither
+- **`info` and `neutral`** are first-class OKLCH families (`--sb-info-*`/`--sb-neutral-*`) in every theme; neither
   is an alias. Their values are on the docs site's Token swatches page.
 - **`attention` / `change`** are not tones of `@statebloom/ui`. An application that wants
   theme-level, non-verdict emphasis defines its own; they are not renames of `danger-*`/`warning-*`.
@@ -282,7 +285,7 @@ consumes it (no other package is in scope). The published layer is scanned whole
   `white` (`bg-black/40`; the modal scrim is `bg-overlay`).
 - **Focus-ring width** — a numeric `ring-*` or `outline-*` width under a focus variant
   (`focus-visible:ring-2`); focus indicators use `ring-focus` / `outline-focus`
-  (`--focus-ring-width`). Test files are exempt.
+  (`--sb-focus-ring-width`). Test files are exempt.
 - **Class constants** — `BTN_*`/`CARD_*`/`BADGE_*` class constants (ad-hoc substitutes for the shared
   primitives).
 - **Inline `<svg>`** — inline `<svg>` markup; icons come from the

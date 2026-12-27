@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Real-browser check of the component gallery (examples/gallery): it builds the gallery, serves its
 // `dist/` from a local server and, in headless Chromium, for each theme proves that
-//   - `?theme=<id>` reached <html data-theme> and changed the page's colours (`--app-bg` and
+//   - `?theme=<id>` reached <html data-theme> and changed the page's colours (`--sb-app-bg` and
 //     `color-scheme` on <html>; every theme but `system` and `light` must differ from `light`),
 //   - the rendered sections are exactly the files in examples/gallery/src/sections/, and none
 //     shows the shell's "failed to render" state or an empty demo,
@@ -371,7 +371,7 @@ const inPage = {
     const style = getComputedStyle(document.documentElement);
     return {
       dataTheme: document.documentElement.dataset.theme,
-      appBg: style.getPropertyValue('--app-bg').trim(),
+      appBg: style.getPropertyValue('--sb-app-bg').trim(),
       colorScheme: style.colorScheme,
       pageBg: getComputedStyle(document.documentElement).backgroundColor,
     };
@@ -1111,18 +1111,18 @@ async function checkTheme(browser, baseUrl, theme, options) {
       failures.push(`color-scheme is "${applied.colorScheme}", expected "${expectedScheme}"`);
     }
     if (applied.appBg === '') {
-      failures.push('--app-bg is empty on <html>: the tokens did not load');
+      failures.push('--sb-app-bg is empty on <html>: the tokens did not load');
     } else if (theme === 'system' || theme === 'light') {
       if (lightBg !== null && applied.appBg !== lightBg) {
-        failures.push(`--app-bg is ${applied.appBg} but the light theme's is ${lightBg}`);
+        failures.push(`--sb-app-bg is ${applied.appBg} but the light theme's is ${lightBg}`);
       }
     } else if (applied.appBg === lightBg) {
       failures.push(
-        `--app-bg is ${applied.appBg}, the same as the light theme: the theme changed no colour`
+        `--sb-app-bg is ${applied.appBg}, the same as the light theme: the theme changed no colour`
       );
     }
     if (applied.pageBg === 'rgba(0, 0, 0, 0)') {
-      failures.push('the page background is transparent: --app-bg is not applied');
+      failures.push('the page background is transparent: --sb-app-bg is not applied');
     }
 
     // Sections: the rendered set equals the files, and each demo rendered.
@@ -2059,7 +2059,7 @@ async function checkKeyboard(
   }
 }
 
-/** The light theme's `--app-bg`, the reference the other themes must differ from. */
+/** The light theme's `--sb-app-bg`, the reference the other themes must differ from. */
 async function readLightBackground(browser, baseUrl) {
   const context = await browser.newContext({ colorScheme: 'light' });
   try {

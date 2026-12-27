@@ -226,7 +226,7 @@ const filledForcedColors =
 //
 // `subtle` carries `border-border-control`. Without a border it is easy to confuse with `ghost` at a
 // glance: the two would differ only by background tint, and `ghost`'s hover state shows the same
-// tinted background `subtle` shows at rest. The border uses the neutral, uniform `--border-control`
+// tinted background `subtle` shows at rest. The border uses the neutral, uniform `--sb-border-control`
 // token (the ≥3:1 interactive-boundary gray) rather than each tone's `-soft-border`: a tone-colored
 // border is `outline`'s job (it is `outline`'s only structural signal against `ghost`), so giving
 // `subtle` the same tone-colored edge would make `outline`/`subtle` collapse into each other. A

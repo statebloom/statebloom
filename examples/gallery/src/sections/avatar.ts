@@ -8,8 +8,8 @@ import type { GallerySection } from '../section.js';
 // computed style when the section renders. `?theme=` fixes the theme at load, so they stay current.
 function silhouetteSrc(): string {
   const style = getComputedStyle(document.documentElement);
-  const background = style.getPropertyValue('--accent-soft').trim();
-  const figure = style.getPropertyValue('--accent-soft-text').trim();
+  const background = style.getPropertyValue('--sb-accent-soft').trim();
+  const figure = style.getPropertyValue('--sb-accent-soft-text').trim();
   return `data:image/svg+xml,${encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="${background}"/><circle cx="24" cy="19" r="8" fill="${figure}"/><path d="M8 48a16 16 0 0 1 32 0z" fill="${figure}"/></svg>`
   )}`;

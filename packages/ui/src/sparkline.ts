@@ -27,7 +27,7 @@ export const sparklineDeclaration = /* @__PURE__ */ declareElement({
      * technology and the caller describes the data in adjacent text.
      */
     label: { type: 'string' },
-    /** The line's CSS colour, such as `var(--accent-strong)`. */
+    /** The line's CSS colour, such as `var(--sb-accent-strong)`. */
     color: { type: 'string' },
   },
   properties: {
@@ -49,8 +49,8 @@ export interface SparklineOptions extends FactoryOptions<typeof sparklineDeclara
  * line.
  *
  * ```ts
- * sparkline({ data: config.rollup?.trends.created ?? [], color: 'var(--accent-strong)' });
- * sparkline({ data: series, color: 'var(--accent-strong)', label: 'Tasks created, last 30 days' });
+ * sparkline({ data: config.rollup?.trends.created ?? [], color: 'var(--sb-accent-strong)' });
+ * sparkline({ data: series, color: 'var(--sb-accent-strong)', label: 'Tasks created, last 30 days' });
  * ```
  */
 export function sparkline(options: SparklineOptions): TemplateResult {
@@ -62,7 +62,7 @@ export function sparkline(options: SparklineOptions): TemplateResult {
     return html`<div
       role=${ifDefined(role)}
       aria-label=${ifDefined(label)}
-      class=${cn('h-8 bg-[color:var(--surface-muted)] rounded-sm opacity-30', options.class)}
+      class=${cn('h-8 bg-[color:var(--sb-surface-muted)] rounded-sm opacity-30', options.class)}
       data-testid=${testId ?? nothing}
     ></div>`;
   }

@@ -106,7 +106,7 @@ the generic layer is portable and the styled layer is overridable without specif
 1. **Token↔utility bridge via `@theme` (Tailwind v4).** Every §1 token is declared in an `@theme` block so the
    **token name is the utility name**: `--color-success-soft` → `bg-success-soft`/`text-success-soft`,
    `--spacing` → `p-2`, `--text-lg` → `text-lg`. This is the concrete mechanism that makes the naming spine real in CSS. The arbitrary
-   form `bg-[color:var(--accent-strong)]` resolves to the same property and remains valid.
+   form `bg-[color:var(--sb-accent-strong)]` resolves to the same property and remains valid.
 2. **OKLCH color tokens.** Tokens are authored in OKLCH (Tailwind v4's default color space) for perceptual
    uniformity and clean dark-mode / theme derivation.
 3. **Explicit cascade layers.** One ordered `@layer` declaration governs precedence so consumer overrides always
@@ -215,7 +215,7 @@ Adopting a primitive should remove code. A surface that hand-rolls its button st
 
 ```ts
 // before — local class constants, tokens hand-inlined as arbitrary values
-const BTN_PRIMARY = `${BTN_BASE} bg-[color:var(--accent-strong)] text-[color:var(--accent-contrast)] hover:bg-[color:var(--accent-strong-hover)] ${BTN_SM}`;
+const BTN_PRIMARY = `${BTN_BASE} bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)] ${BTN_SM}`;
 html`<button class=${BTN_PRIMARY} @click=${save}>Save</button>`;
 
 // after — the constants are gone; the primitive owns the tokens, utilities are @theme-bridged
@@ -1807,7 +1807,7 @@ Keep a new primitive small:
    tone in the generic layer.
 3. **State as `data-*`, or `:state()` for a custom element's own state** (§4) if any, never a hardcoded look, never a bespoke class.
 4. **`@theme` utilities** (§2): use the bridged utility (`bg-accent-contrast`) in place of the arbitrary
-   `bg-[color:var(--accent-contrast)]`. The published layer still has some arbitrary `[color:var(--…)]`
+   `bg-[color:var(--sb-accent-contrast)]`. The published layer still has some arbitrary `[color:var(--…)]`
    uses and no check fails on them yet; do not add more. Responsive via `@container`.
 5. **One test** `<name>.a11y.test.ts` (ARIA state _and_ real focus) + **one gallery entry** + passes axe.
 6. **Born under the state contract** (ADR-0008); element form (if needed) registers via ADR-0006's guarded path.

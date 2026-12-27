@@ -41,9 +41,13 @@ const EXTRA_DOCS = [
  * @param {{ docs: Map<string, string>, stylesheets: string[], exceptions?: Record<string, { class: string, reason: string }[]> }} input
  */
 export async function checkDocExamples({ docs, stylesheets, exceptions = {} }) {
+  // A colour token also goes by the name of its Tailwind key (`accent-soft` for --color-accent-soft).
   const tokenNames = new Set(
     stylesheets.flatMap((css) =>
-      [...css.matchAll(/(?<![\w-])--([a-z0-9-]+)\s*:/g)].map((m) => m[1])
+      [...css.matchAll(/(?<![\w-])--([a-z0-9-]+)\s*:/g)].flatMap(([, name]) => [
+        name,
+        name.replace(/^color-/, ''),
+      ])
     )
   );
   const shown = new Map(

@@ -2031,10 +2031,10 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--accent-strong"
+              "name": "--sb-accent-strong"
             },
             {
-              "name": "--accent-contrast"
+              "name": "--sb-accent-contrast"
             }
           ],
           "cssStates": []
@@ -2771,10 +2771,10 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--border"
+              "name": "--sb-border"
             },
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             }
           ],
           "cssStates": [
@@ -4099,25 +4099,25 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             },
             {
-              "name": "--accent-strong"
+              "name": "--sb-accent-strong"
             },
             {
-              "name": "--neutral-strong"
+              "name": "--sb-neutral-strong"
             },
             {
-              "name": "--info-strong"
+              "name": "--sb-info-strong"
             },
             {
-              "name": "--success-strong"
+              "name": "--sb-success-strong"
             },
             {
-              "name": "--warning-strong"
+              "name": "--sb-warning-strong"
             },
             {
-              "name": "--danger-strong"
+              "name": "--sb-danger-strong"
             }
           ],
           "cssStates": []
@@ -4808,10 +4808,10 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             },
             {
-              "name": "--accent-strong"
+              "name": "--sb-accent-strong"
             }
           ],
           "cssStates": []
@@ -4854,7 +4854,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "The line's CSS colour, such as `var(--accent-strong)`.",
+              "description": "The line's CSS colour, such as `var(--sb-accent-strong)`.",
               "fieldName": "color"
             },
             {
@@ -4896,7 +4896,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "The line's CSS colour, such as `var(--accent-strong)`."
+              "description": "The line's CSS colour, such as `var(--sb-accent-strong)`."
             },
             {
               "kind": "field",
@@ -4937,7 +4937,7 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             }
           ],
           "cssStates": []
@@ -5422,7 +5422,7 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--accent-strong"
+              "name": "--sb-accent-strong"
             }
           ],
           "cssStates": []

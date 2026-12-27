@@ -263,49 +263,49 @@ function hasNativeValidity(element: HTMLElement): element is HTMLElement & Nativ
 // uses `min-h-10`; that file's comment records the clip a fixed height causes there.
 export const formClasses = {
   button:
-    'inline-flex items-center justify-center rounded-control px-4 py-2 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface)] disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex items-center justify-center rounded-control px-4 py-2 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--sb-surface)] disabled:pointer-events-none disabled:opacity-50',
   buttonGhost:
-    'border-0 bg-transparent text-[color:var(--app-fg)] hover:bg-[color:var(--surface-muted)]',
+    'border-0 bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
   buttonOutline:
-    'border border-[color:var(--border-strong)] bg-transparent text-[color:var(--app-fg)] hover:bg-[color:var(--surface-muted)]',
+    'border border-[color:var(--sb-border-strong)] bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
   buttonPrimary:
-    'border-0 bg-[color:var(--accent-strong)] text-[color:var(--accent-contrast)] hover:bg-[color:var(--accent-strong-hover)]',
-  // The text color here must be `--danger-soft-text` (ramp step 11), never `--danger-strong`
+    'border-0 bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)]',
+  // The text color here must be `--sb-danger-soft-text` (ramp step 11), never `--sb-danger-strong`
   // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
-  // `--danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--danger-soft`
+  // `--sb-danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--sb-danger-soft`
   // (step 3), where it measures 4.21:1 in the default theme and also fails Catppuccin Latte. Step 11
   // on step 3 is asserted >= 4.5:1 in light, dark, high-contrast, dark-high-contrast and the four
   // Catppuccin flavors by
   // `packages/ui/src/catppuccin-contrast.node.test.ts` and measures 6.09:1 in the default theme;
   // `field.ts` and `errorState.ts` use the same pairing. The
-  // border stays `--danger-strong`: a non-text pairing, so it keeps the error's visual prominence
+  // border stays `--sb-danger-strong`: a non-text pairing, so it keeps the error's visual prominence
   // without touching the readability guarantee.
   error:
-    'rounded-control border border-[color:var(--danger-strong)] bg-[color:var(--danger-soft)] p-3 text-sm text-[color:var(--danger-soft-text)]',
-  help: 'text-xs text-[color:var(--text-muted)]',
+    'rounded-control border border-[color:var(--sb-danger-strong)] bg-[color:var(--sb-danger-soft)] p-3 text-sm text-[color:var(--sb-danger-soft-text)]',
+  help: 'text-xs text-[color:var(--sb-text-muted)]',
   input:
-    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] placeholder:text-[color:var(--text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
-  invalid: 'border-[color:var(--danger-strong)]',
+    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+  invalid: 'border-[color:var(--sb-danger-strong)]',
   // The same visual treatment as `.invalid` above, but selector-gated rather than JS-toggled:
   // static in the class string, painted only while the browser's own `:user-invalid` matches
   // (post-interaction + currently invalid per native Constraint Validation, which
   // `applyValidityFromIssues`'s `setCustomValidity` mirroring keeps in sync with
   // `validationIssuesByField`; see that method). Tailwind 4 ships `user-invalid:` built in, so
   // no `@custom-variant` is needed (unlike `:state()`).
-  userInvalid: 'user-invalid:border-[color:var(--danger-strong)]',
-  // The inline per-field message. Same `--danger-soft-text` (ramp step 11) reasoning as `.error`
-  // above: never `--danger-strong`, a solid-action token with no readability guarantee as text.
+  userInvalid: 'user-invalid:border-[color:var(--sb-danger-strong)]',
+  // The inline per-field message. Same `--sb-danger-soft-text` (ramp step 11) reasoning as `.error`
+  // above: never `--sb-danger-strong`, a solid-action token with no readability guarantee as text.
   // Sized like `.help` (its non-error counterpart under a control) rather than like `.error`, which
   // is a boxed form-level banner.
-  invalidText: 'text-xs font-medium text-[color:var(--danger-soft-text)]',
+  invalidText: 'text-xs font-medium text-[color:var(--sb-danger-soft-text)]',
   // not-ui-text: utility classes
-  label: 'text-sm font-semibold text-[color:var(--app-fg)]',
+  label: 'text-sm font-semibold text-[color:var(--sb-app-fg)]',
   // An outline rather than `.input`'s ring, in the same width and colour: Safari (macOS WebKit) does
   // not paint `box-shadow` on a natively drawn `<select>`, so a ring left it with no focus indicator.
   select:
-    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus:outline-focus focus:outline-[color:var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] focus:outline-focus focus:outline-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
   textarea:
-    'font-[family-name:inherit] flex min-h-[110px] w-full resize-y rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] placeholder:text-[color:var(--text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'font-[family-name:inherit] flex min-h-[110px] w-full resize-y rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
 } as const;
 
 /**

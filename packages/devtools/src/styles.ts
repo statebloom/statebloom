@@ -50,7 +50,7 @@ const INSPECTOR_CSS = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border, #55555c);
+  border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
   background: var(--surface-elevated, #1b1b1f);
   color: var(--text-primary, #eee);
@@ -60,7 +60,7 @@ const INSPECTOR_CSS = `
 .sb-inspector__tabs {
   display: flex;
   gap: 0;
-  border-bottom: 1px solid var(--border, #55555c);
+  border-bottom: 1px solid var(--sb-border, #55555c);
 }
 .sb-inspector__tab {
   padding: 6px 12px;
@@ -124,7 +124,7 @@ const INSPECTOR_CSS = `
   font-weight: 600;
   font-size: 11px;
   opacity: 0.85;
-  border-bottom: 1px solid var(--border, #55555c);
+  border-bottom: 1px solid var(--sb-border, #55555c);
 }
 `;
 
@@ -138,7 +138,7 @@ const RENDER_HUD_CSS = `
   max-height: min(24rem, calc(100dvh - 2rem));
   overflow: auto;
   padding: 8px 10px;
-  border: 1px solid var(--border, #55555c);
+  border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
   background: var(--surface-elevated, #1b1b1f);
   color: var(--text-primary, #eee);
@@ -215,7 +215,7 @@ const TIME_TRAVEL_CSS = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border, #55555c);
+  border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
   background: var(--surface-elevated, #1b1b1f);
   color: var(--text-primary, #eee);
@@ -224,7 +224,7 @@ const TIME_TRAVEL_CSS = `
 }
 .sb-time-travel__header {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--border, #55555c);
+  border-bottom: 1px solid var(--sb-border, #55555c);
 }
 .sb-time-travel__title {
   font-weight: 600;
@@ -305,7 +305,7 @@ const SIGNAL_GRAPH_CSS = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border, #55555c);
+  border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
   background: var(--surface-elevated, #1b1b1f);
   color: var(--text-primary, #eee);
@@ -314,7 +314,7 @@ const SIGNAL_GRAPH_CSS = `
 }
 .sb-signal-graph__header {
   padding: 8px 10px;
-  border-bottom: 1px solid var(--border, #55555c);
+  border-bottom: 1px solid var(--sb-border, #55555c);
 }
 .sb-signal-graph__title {
   font-weight: 600;

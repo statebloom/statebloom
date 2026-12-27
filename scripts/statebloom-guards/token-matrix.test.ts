@@ -58,7 +58,7 @@ describe('colourMatrix', () => {
   it('lists the tone slots of every tone family', () => {
     const names = new Set(matrix.map((colour: { name: string }) => colour.name));
     for (const [, family] of TONE_FAMILIES) {
-      for (const slot of TONE_SLOTS) expect(names.has(`${family}-${slot}`)).toBe(true);
+      for (const slot of TONE_SLOTS) expect(names.has(`sb-${family}-${slot}`)).toBe(true);
     }
   });
 });

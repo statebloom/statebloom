@@ -91,7 +91,7 @@ export interface ProgressOptions extends FactoryOptions<typeof progressDeclarati
 // the value would vanish. The track gets an outline (not a border, which would eat into the 4px `sm`
 // track) in `CanvasText`, and the fill is `Highlight`; a SystemColor the author names is left alone.
 const trackBase =
-  'relative w-full overflow-hidden rounded-full bg-[color:var(--surface-muted)] forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]';
+  'relative w-full overflow-hidden rounded-full bg-[color:var(--sb-surface-muted)] forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]';
 
 const trackSizes: Record<ProgressSize, string> = {
   sm: 'h-1',
@@ -106,36 +106,36 @@ interface FillColor {
 }
 
 const accentFill: FillColor = {
-  solid: 'bg-[color:var(--accent-strong)]',
+  solid: 'bg-[color:var(--sb-accent-strong)]',
   stripes:
-    'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--accent-strong)_0_4px,transparent_4px_8px)]',
+    'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-accent-strong)_0_4px,transparent_4px_8px)]',
 };
 
 const toneFills: Record<ProgressTone, FillColor> = {
   neutral: {
-    solid: 'bg-[color:var(--neutral-strong)]',
+    solid: 'bg-[color:var(--sb-neutral-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--neutral-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-neutral-strong)_0_4px,transparent_4px_8px)]',
   },
   info: {
-    solid: 'bg-[color:var(--info-strong)]',
+    solid: 'bg-[color:var(--sb-info-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--info-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-info-strong)_0_4px,transparent_4px_8px)]',
   },
   success: {
-    solid: 'bg-[color:var(--success-strong)]',
+    solid: 'bg-[color:var(--sb-success-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--success-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-success-strong)_0_4px,transparent_4px_8px)]',
   },
   warning: {
-    solid: 'bg-[color:var(--warning-strong)]',
+    solid: 'bg-[color:var(--sb-warning-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--warning-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-warning-strong)_0_4px,transparent_4px_8px)]',
   },
   destructive: {
-    solid: 'bg-[color:var(--danger-strong)]',
+    solid: 'bg-[color:var(--sb-danger-strong)]',
     stripes:
-      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--danger-strong)_0_4px,transparent_4px_8px)]',
+      'motion-reduce:bg-[repeating-linear-gradient(135deg,var(--sb-danger-strong)_0_4px,transparent_4px_8px)]',
   },
 };
 

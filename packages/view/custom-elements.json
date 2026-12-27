@@ -740,34 +740,34 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--border"
+              "name": "--sb-border"
             },
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             },
             {
-              "name": "--border-control"
+              "name": "--sb-border-control"
             },
             {
-              "name": "--surface"
+              "name": "--sb-surface"
             },
             {
-              "name": "--app-fg"
+              "name": "--sb-app-fg"
             },
             {
-              "name": "--focus-ring"
+              "name": "--sb-focus-ring"
             },
             {
-              "name": "--text-soft"
+              "name": "--sb-text-soft"
             },
             {
-              "name": "--text-muted"
+              "name": "--sb-text-muted"
             },
             {
-              "name": "--accent-soft"
+              "name": "--sb-accent-soft"
             },
             {
-              "name": "--accent-soft-text"
+              "name": "--sb-accent-soft-text"
             }
           ],
           "cssStates": []
@@ -1152,19 +1152,19 @@
           "cssParts": [],
           "cssProperties": [
             {
-              "name": "--border"
+              "name": "--sb-border"
             },
             {
-              "name": "--surface"
+              "name": "--sb-surface"
             },
             {
-              "name": "--app-fg"
+              "name": "--sb-app-fg"
             },
             {
-              "name": "--text-muted"
+              "name": "--sb-text-muted"
             },
             {
-              "name": "--surface-muted"
+              "name": "--sb-surface-muted"
             }
           ],
           "cssStates": []

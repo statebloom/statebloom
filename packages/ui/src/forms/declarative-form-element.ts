@@ -992,7 +992,7 @@ export class DeclarativeFormElement
             }
           </legend>
           <div
-            class="grid grid-cols-2 gap-2 rounded border border-[color:var(--border)] bg-[color:var(--surface-muted)] p-3"
+            class="grid grid-cols-2 gap-2 rounded border border-[color:var(--sb-border)] bg-[color:var(--sb-surface-muted)] p-3"
           >
             ${field.options.map(
               (option) => html`

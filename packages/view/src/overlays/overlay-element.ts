@@ -284,7 +284,7 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 // lands centred or on the opposite edge; the `block-end` sheet also drops the UA `max-width`
 // (`max-w-none`) so it spans the viewport.
 const DRAWER_SURFACE_BASE =
-  'fixed m-0 overflow-hidden data-[overlay-stacked]:overflow-auto border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+  'fixed m-0 overflow-hidden data-[overlay-stacked]:overflow-auto border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
 
 // Rounded only on the edge that is not flush with the viewport; the flush edge stays square.
 // `rounded-e-*`/`rounded-s-*` are logical (they mirror alongside the drawer's own `start-0`/`end-0`);
@@ -755,7 +755,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
     const surfaceClass =
       placement === 'center'
-        ? `m-auto w-[calc(100%-2rem)] ${size} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+        ? `m-auto w-[calc(100%-2rem)] ${size} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
         : drawerSurfaceClass(placement, size);
     return html`
       <dialog
@@ -773,7 +773,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         <header class="mb-4 flex shrink-0 items-start justify-between gap-4">
           <div class="min-w-0 space-y-1 wrap-anywhere">
             <h2
-              class="text-xl font-semibold text-[color:var(--app-fg)] last:m-0"
+              class="text-xl font-semibold text-[color:var(--sb-app-fg)] last:m-0"
               id=${this.#titleId}
             >
               ${this.heading}
@@ -781,7 +781,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
             ${
               this.description
                 ? html`<p
-                    class="m-0 text-sm text-[color:var(--text-muted)]"
+                    class="m-0 text-sm text-[color:var(--sb-text-muted)]"
                     data-overlay-description
                     id=${this.#descriptionId}
                   >
@@ -792,7 +792,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </div>
           <button
             aria-label=${this.text.close}
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--text-muted)] hover:bg-[color:var(--surface-muted)] hover:text-[color:var(--app-fg)]"
+            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
             data-overlay-close
             type="button"
             @click=${this.#handleClose}

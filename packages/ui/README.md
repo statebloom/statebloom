@@ -214,34 +214,34 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 
 <!-- generated:ui-styling-hooks -->
 
-| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                      | Custom properties read                                                                                                         | `size`         |
-| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | -------------- |
-| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                               | none           |
-| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--spacing`                                                                                                                    | `sm` `md` `lg` |
-| `sb-card`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | none           |
-| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-invalid` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--accent-strong` `--accent-contrast`                                                                                          | `sm` `md` `lg` |
-| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--border` `--surface-muted`                                                                                                   | none           |
-| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `lg` `sm`      |
-| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
-| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
-| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--surface-muted` `--accent-strong` `--neutral-strong` `--info-strong` `--success-strong` `--warning-strong` `--danger-strong` | `sm` `md` `lg` |
-| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                           | none           |
-| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                           | `--surface-muted` `--accent-strong`                                                                                            | none           |
-| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--surface-muted`                                                                                                              | none           |
-| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
-| `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                           | none           |
-| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
-| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
+| Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                      | Custom properties read                                                                                                                              | `size`         |
+| --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                                                    | none           |
+| `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--spacing`                                                                                                                                         | `sm` `md` `lg` |
+| `sb-card`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
+| `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-invalid` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-accent-strong` `--sb-accent-contrast`                                                                                                         | `sm` `md` `lg` |
+| `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-border` `--sb-surface-muted`                                                                                                                  | none           |
+| `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `lg` `sm`      |
+| `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | none           |
+| `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | none           |
+| `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
+| `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                                                | none           |
+| `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                           | `--sb-surface-muted` `--sb-accent-strong`                                                                                                           | none           |
+| `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-surface-muted`                                                                                                                                | none           |
+| `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--sb-accent-strong`                                                                                                                                | none           |
+| `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                                                | none           |
+| `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | none           |
+| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | `sm` `md` `lg` |
 
 <!-- /generated:ui-styling-hooks -->
 
@@ -410,7 +410,7 @@ works on any element, not only `<html>`: the tokens are literal custom propertie
 `data-theme` re-declares them for that subtree and every bridged utility inside it follows.
 
 **Overriding.** Every theme selector is wrapped in `:where()` (zero specificity), so your own
-`:root { --accent-strong: … }` beats the shipped value in **every** theme, whatever the load order.
+`:root { --sb-accent-strong: … }` beats the shipped value in **every** theme, whatever the load order.
 That is rarely what you want for a colour: one value then has to work on the light and the dark
 surfaces. To override one theme only, target it where it is pinned (`[data-theme='dark'] { … }`)
 and where the OS picks it (the same declarations inside `@media (prefers-color-scheme: dark)` on
@@ -418,10 +418,10 @@ and where the OS picks it (the same declarations inside `@media (prefers-color-s
 theme. To pin a page to one theme regardless of the OS (for example a light-only host page
 embedding the island stylesheet), set `data-theme="light"` on `<html>`.
 
-The focus ring follows the accent: `--focus-ring` is `var(--accent-strong)` in every theme, so an
-override of `--accent-strong` moves the ring too. Override `--focus-ring` itself only to give the
+The focus ring follows the accent: `--sb-focus-ring` is `var(--sb-accent-strong)` in every theme, so an
+override of `--sb-accent-strong` moves the ring too. Override `--sb-focus-ring` itself only to give the
 ring a colour of its own, and then in every theme block you override; it needs 3:1 against
-`--app-bg`, `--surface` and `--surface-muted` (WCAG 1.4.11).
+`--sb-app-bg`, `--sb-surface` and `--sb-surface-muted` (WCAG 1.4.11).
 
 **Persisting a choice** is application policy, so it stays in your code. Render the attribute from
 the server when you can (no flash, no script); otherwise set it from a small synchronous script in
@@ -439,7 +439,7 @@ tokens" below).
 
 A brand is not a fifth `data-theme` value: `data-theme` picks the mode (light, dark, high
 contrast), and a brand has to look right in each of them. So a brand recipe re-points the six
-`--accent-*` properties once per mode, in the same selectors `tokens.css` uses, in a stylesheet
+`--sb-accent-*` properties once per mode, in the same selectors `tokens.css` uses, in a stylesheet
 loaded after it (or after `styles.css`, whose tokens sit in `@layer theme`):
 
 | Mode               | Pinned by                         | Picked by the OS (no `data-theme`, or `system`)           |
@@ -449,48 +449,48 @@ loaded after it (or after `styles.css`, whose tokens sit in `@layer theme`):
 | high-contrast      | `data-theme="high-contrast"`      | `prefers-contrast: more`                                  |
 | dark-high-contrast | `data-theme="dark-high-contrast"` | `prefers-color-scheme: dark` and `prefers-contrast: more` |
 
-Each mode sets `--accent-soft`, `--accent-soft-border`, `--accent-soft-text`, `--accent-strong`,
-`--accent-strong-hover` and `--accent-contrast`. Keep the lightness of the shipped values for that
+Each mode sets `--sb-accent-soft`, `--sb-accent-soft-border`, `--sb-accent-soft-text`, `--sb-accent-strong`,
+`--sb-accent-strong-hover` and `--sb-accent-contrast`. Keep the lightness of the shipped values for that
 mode and change hue and chroma: the lightness is what carries the contrast. The focus ring needs
-nothing, as it follows `--accent-strong`. This violet example (hue 300)
+nothing, as it follows `--sb-accent-strong`. This violet example (hue 300)
 reaches 7:1 or more for every text pair and for the focus ring in all four modes:
 
 ```css
 /* brand.css: load after @statebloom/ui/tokens.css or styles.css */
 :where(:root, [data-theme='light'], [data-theme='system']) {
-  --accent-soft: oklch(0.9428 0.02 300);
-  --accent-soft-border: oklch(0.8915 0.04 300);
-  --accent-soft-text: oklch(0.3546 0.1 300);
-  --accent-strong: oklch(0.4414 0.14 300);
-  --accent-strong-hover: oklch(0.3866 0.13 300);
-  --accent-contrast: oklch(0.9854 0.005 300);
+  --sb-accent-soft: oklch(0.9428 0.02 300);
+  --sb-accent-soft-border: oklch(0.8915 0.04 300);
+  --sb-accent-soft-text: oklch(0.3546 0.1 300);
+  --sb-accent-strong: oklch(0.4414 0.14 300);
+  --sb-accent-strong-hover: oklch(0.3866 0.13 300);
+  --sb-accent-contrast: oklch(0.9854 0.005 300);
 }
 
 :where([data-theme='dark']) {
-  --accent-soft: oklch(0.254 0.03 300);
-  --accent-soft-border: oklch(0.413 0.07 300);
-  --accent-soft-text: oklch(0.771 0.1 300);
-  --accent-strong: oklch(0.766 0.12 300);
-  --accent-strong-hover: oklch(0.816 0.1 300);
-  --accent-contrast: oklch(0.235 0.012 250);
+  --sb-accent-soft: oklch(0.254 0.03 300);
+  --sb-accent-soft-border: oklch(0.413 0.07 300);
+  --sb-accent-soft-text: oklch(0.771 0.1 300);
+  --sb-accent-strong: oklch(0.766 0.12 300);
+  --sb-accent-strong-hover: oklch(0.816 0.1 300);
+  --sb-accent-contrast: oklch(0.235 0.012 250);
 }
 
 :where([data-theme='high-contrast']) {
-  --accent-soft: oklch(0.955 0.025 300);
-  --accent-soft-border: oklch(0.72 0.08 300);
-  --accent-soft-text: oklch(0.26 0.1 300);
-  --accent-strong: oklch(0.4 0.14 300);
-  --accent-strong-hover: oklch(0.34 0.12 300);
-  --accent-contrast: oklch(0.99 0.002 264);
+  --sb-accent-soft: oklch(0.955 0.025 300);
+  --sb-accent-soft-border: oklch(0.72 0.08 300);
+  --sb-accent-soft-text: oklch(0.26 0.1 300);
+  --sb-accent-strong: oklch(0.4 0.14 300);
+  --sb-accent-strong-hover: oklch(0.34 0.12 300);
+  --sb-accent-contrast: oklch(0.99 0.002 264);
 }
 
 :where([data-theme='dark-high-contrast']) {
-  --accent-soft: oklch(0.25 0.03 300);
-  --accent-soft-border: oklch(0.62 0.08 300);
-  --accent-soft-text: oklch(0.93 0.03 300);
-  --accent-strong: oklch(0.87 0.06 300);
-  --accent-strong-hover: oklch(0.92 0.035 300);
-  --accent-contrast: oklch(0.15 0.005 264);
+  --sb-accent-soft: oklch(0.25 0.03 300);
+  --sb-accent-soft-border: oklch(0.62 0.08 300);
+  --sb-accent-soft-text: oklch(0.93 0.03 300);
+  --sb-accent-strong: oklch(0.87 0.06 300);
+  --sb-accent-strong-hover: oklch(0.92 0.035 300);
+  --sb-accent-contrast: oklch(0.15 0.005 264);
 }
 
 /* The OS-picked modes: the same values, in the same order as tokens.css, so the last match wins. */
@@ -552,7 +552,7 @@ either order; load it second there too.
 A flavor behaves like the shipped themes. It works on `<html>` or on any element for a subtree, it
 sets `color-scheme`, and it prints in the light theme: the flavor blocks sit inside
 `@media not print`, so on paper the print block of `tokens.css` applies. Your own
-`:root { --accent-strong: … }` beats every flavor; to change one flavor only, target it
+`:root { --sb-accent-strong: … }` beats every flavor; to change one flavor only, target it
 (`[data-theme='mocha'] { … }`). If you keep overrides in `@layer theme` next to `styles.css`, import
 the file into that layer after `styles.css` so they still win:
 `@import '@statebloom/ui/themes/catppuccin.css' layer(theme);`.
@@ -623,7 +623,7 @@ or `<link>` before StateBloom's works as well as one after it. `examples/statebl
 
 ```css
 sb-input label {
-  color: var(--accent-strong);
+  color: var(--sb-accent-strong);
 }
 ```
 
@@ -754,13 +754,13 @@ the committed copy differs. The script has no dependencies and reads only the DT
 
 Why a portable artifact at all: CSS cannot be read by design tools, documentation generators,
 native targets, or non-Tailwind consumers without bespoke parsing. It also cannot express that
-`--info-soft` in `:root` and `--color-info-soft` in the bridge are the _same_ token, so adding a
+`--sb-info-soft` in `:root` and `--color-info-soft` in the bridge are the _same_ token, so adding a
 token to one list and forgetting the other would silently produce a utility that never compiles.
 
 ### Structure
 
 Raw semantic custom properties live in the light-theme block (`:where(:root, [data-theme='light'],
-[data-theme='system'])`), so arbitrary utilities like `bg-[color:var(--surface-muted)]` resolve.
+[data-theme='system'])`), so arbitrary utilities like `bg-[color:var(--sb-surface-muted)]` resolve.
 The dark, high-contrast and dark-high-contrast blocks re-declare the colour properties only, each
 twice: once pinned by `data-theme`, once inside its `prefers-*` media query for an element with no
 theme pinned. A
@@ -769,7 +769,10 @@ these blocks from one entry per token in `tokens.json`. `@theme inline` then bri
 first-class Tailwind utility, so `bg-success-strong`, `text-app-fg`, `border-border-control` and
 `data-[highlighted]:bg-accent-soft` compile. `inline` is what keeps the utility pointing at the live
 custom property: re-point one value, or switch `data-theme`, and every utility built on it follows.
-Token name == utility name is the ADR-0008 convention.
+Every property on `:root` starts with `--sb-`, so a property of your page cannot
+restyle a component by accident. Tailwind's keys and the utility classes leave the prefix out
+(`--sb-surface`, `--color-surface`, `bg-surface`), so the name of a token is still the name of its
+utility (ADR-0008).
 
 Elevation (`--shadow-raised`, `--shadow-sticky`, `--shadow-overlay`, `--shadow-toast`), the layer
 tiers and the radii sit outside the theme columns: those are theme-independent literals. The layer
@@ -798,16 +801,16 @@ them. Re-point `--sb-radius-md` or `--sb-radius-lg` on `:root` to change every c
 them. `sm` and `xl` are not used by the components; reach them with an arbitrary radius utility
 whose value is `var(--sb-radius-sm)` or `var(--sb-radius-xl)`.
 
-**Focus ring, icon stroke, scrim.** `--focus-ring-width` (2px) is the width of every focus
+**Focus ring, icon stroke, scrim.** `--sb-focus-ring-width` (2px) is the width of every focus
 indicator: the components draw it with `ring-focus` (a `box-shadow` ring) or `outline-focus`, the
 two bridged keys `--ring-width-focus` and `--outline-width-focus`, beside the colour
-`ring-focus-ring`. `--icon-stroke` (2) is the stroke width of `icon()` glyphs, through the
+`ring-focus-ring`. `--sb-icon-stroke` (2) is the stroke width of `icon()` glyphs, through the
 `stroke-icon` utility (`--stroke-width-icon`); without this stylesheet an icon keeps its own
 `stroke-width="2"`. Both are `:root` custom properties, so re-pointing either on `:root` changes
 every component at once. A host that supplies its own `@theme` instead of `tokens.css` defines
 `--ring-width-focus`, `--outline-width-focus` and `--stroke-width-icon`, or focus indicators lose
 their width. The modal scrim behind `dialog()` and `drawer()` is `backdrop:bg-overlay`, the
-per-theme `--overlay`.
+per-theme `--sb-overlay`.
 
 **Container breakpoints.** The primitives that reflow by their own width use three container
 variants: `@sb-sm:` (26rem: `dataList` columns, the full `pagination` range), `@sb-md:` (40rem: a
@@ -823,11 +826,11 @@ are the same values in seconds for JavaScript animation; `tokens.node.test.ts` f
 
 **Tokens no component uses.** Kept so each tone family has the same names, or for adopters:
 
-- `--neutral-soft-border`: every tone family has a `-soft-border`; the components draw the neutral
+- `--sb-neutral-soft-border`: every tone family has a `-soft-border`; the components draw the neutral
   tint without it (`badge()` explains its neutral border).
 - `--sb-radius-sm` and `--sb-radius-xl`: radius steps outside `rounded-control` and
   `rounded-surface` (see "Radii").
-- `--text-soft` equals `--text-muted` in the dark and both high-contrast themes; only the light
+- `--sb-text-soft` equals `--sb-text-muted` in the dark and both high-contrast themes; only the light
   theme sets placeholder text (`text-soft`) slightly lighter than hint text (`text-muted`).
 
 ### Token tools are optional
@@ -890,7 +893,7 @@ for (const mode of ['light', 'dark', 'high-contrast', 'dark-high-contrast']) {
 ```
 
 Style Dictionary builds each name from the full token path, so `structural.app-bg` becomes
-`--structural-app-bg` where `tokens.css` has `--app-bg`. Its `css` transforms write colours as sRGB
+`--structural-app-bg` where `tokens.css` has `--sb-app-bg`. Its `css` transforms write colours as sRGB
 hex. Some colours of the high-contrast theme, `accent.strong` among them, are outside sRGB, and
 those are clipped to the nearest value each channel allows.
 
@@ -903,7 +906,7 @@ default convention:
 
 | Field            | Meaning                                                | Used by                                                |
 | ---------------- | ------------------------------------------------------ | ------------------------------------------------------ |
-| `prefix: false`  | the group contributes no name segment                  | `structural` (`--app-bg`)                              |
+| `prefix: false`  | the group contributes no name segment                  | `structural` (`--sb-app-bg`)                           |
 | `bridge: false`  | emit no `@theme inline` utility                        | `sb-radius`, `focus`, `icon` (bridged by an alias)     |
 | `rootVar: false` | emit no `:root` custom property                        | `destructive`, `radius` and other bridge-only groups   |
 | `theme: true`    | emit a literal in `@theme` and nothing on `:root`      | `typography`, `motion`, `container`, `shadow`, `layer` |
@@ -912,10 +915,10 @@ default convention:
 The bridge-only groups besides `destructive` and `radius` are `ring-width`, `outline-width` and
 `stroke-width`. `follow: true` is the one field set on a token rather than a group. Its custom
 property is `var()` of its alias target in every theme block, so an override of the target moves it
-too (`--focus-ring: var(--accent-strong)`). Any other
+too (`--sb-focus-ring: var(--sb-accent-strong)`). Any other
 alias on `:root` is written as a copy of its target's value.
 
-A bridged colour gets Tailwind's `--color-*` key (`--color-accent-soft: var(--accent-soft)`). Any
+A bridged colour gets Tailwind's `--color-*` key (`--color-accent-soft: var(--sb-accent-soft)`). Any
 other bridged token is a `rootVar: false` alias whose own name is the Tailwind key, pointing at its
 target's custom property (`radius.control` gives `--radius-control: var(--sb-radius-md)`).
 

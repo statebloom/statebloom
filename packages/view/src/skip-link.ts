@@ -78,9 +78,9 @@ export function skipLink(options: SkipLinkOptions): HTMLAnchorElement {
       // because it is the first thing in reading order. Exactly one inline inset is set (never a
       // `start`+`end` pair), so `sr-only`'s `width:1px` is not over-constrained away.
       'focus:fixed focus:start-2 focus:top-2 focus:z-toast',
-      'focus:rounded-control focus:bg-[color:var(--surface)] focus:px-3 focus:py-2',
+      'focus:rounded-control focus:bg-[color:var(--sb-surface)] focus:px-3 focus:py-2',
       'focus:shadow-md',
-      'text-sm font-medium text-[color:var(--app-fg)]',
+      'text-sm font-medium text-[color:var(--sb-app-fg)]',
       FOCUS_RING_CLASS,
       extra,
     ]

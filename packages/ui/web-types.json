@@ -3378,7 +3378,7 @@
             },
             {
               "name": "color",
-              "description": "The line's CSS colour, such as `var(--accent-strong)`.",
+              "description": "The line's CSS colour, such as `var(--sb-accent-strong)`.",
               "value": {
                 "kind": "plain",
                 "type": "string"
@@ -3418,7 +3418,7 @@
               },
               {
                 "name": "color",
-                "description": "The line's CSS colour, such as `var(--accent-strong)`.",
+                "description": "The line's CSS colour, such as `var(--sb-accent-strong)`.",
                 "type": "string | undefined"
               },
               {

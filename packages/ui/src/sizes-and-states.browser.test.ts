@@ -83,7 +83,7 @@ beforeAll(async () => {
     '/': fixture,
     '/bundle.js': code,
     '/styles.css': readFileSync(resolve(here, '../styles.css'), 'utf8'),
-    '/brand.css': ':root { --accent-strong: rgb(200, 0, 120); }',
+    '/brand.css': ':root { --sb-accent-strong: rgb(200, 0, 120); }',
     '/fixture.css': css,
   });
   browser = await chromium.launch();

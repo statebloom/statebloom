@@ -73,7 +73,7 @@ toolchain:
 
 ```css
 [role='row'][data-selected] {
-  background: var(--accent-soft);
+  background: var(--sb-accent-soft);
 }
 ```
 

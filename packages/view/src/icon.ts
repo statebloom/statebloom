@@ -65,7 +65,7 @@ export interface IconOptions {
 }
 
 /**
- * Resolve the class string for an icon. `stroke-icon` sets `stroke-width: var(--icon-stroke)` from
+ * Resolve the class string for an icon. `stroke-icon` sets `stroke-width: var(--sb-icon-stroke)` from
  * `@statebloom/ui`'s tokens; without that stylesheet it has no rule and the `<svg>`'s own
  * `stroke-width="2"` applies.
  */

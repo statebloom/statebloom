@@ -5,9 +5,9 @@
 //
 // Usage: node scripts/statebloom-guards/design-tokens.mjs [--root <dir>]   (pnpm run check:design-tokens)
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no source files found, no
-// packages/ui/tokens.css to compile against, or Tailwind could not be loaded).
+// packages/ui/tokens.css to check against, or Tailwind could not be loaded).
 //
-// Seven rules, applied to real code only: comments are blanked first, so prose that names a banned
+// Seven rules on the two source trees, applied to real code only: comments are blanked first, so prose that names a banned
 // utility is not a finding.
 //   design-token-palette-color      raw Tailwind palette colours (bg-red-50, bg-black/40); use a
 //                                   semantic token utility (the modal scrim is bg-overlay).
@@ -24,8 +24,16 @@
 //                                   as they are from styles.css.
 //   design-token-focus-ring-width   a numeric ring-/outline- width under a focus variant
 //                                   (focus-visible:ring-2); use ring-focus / outline-focus, which read
-//                                   --focus-ring-width. Test files are exempt (a consumer's width).
+//                                   --sb-focus-ring-width. Test files are exempt (a consumer's width).
 //   design-token-logical-properties ml-/mr-/pl-/pr- in the packages/ui primitives; use ms-/me-/ps-/pe-.
+//
+// Two more rules cover every file that can paint: the packages, the site, the examples and the
+// guides. A custom property that is not there paints nothing and raises no error, so nothing else
+// finds it.
+//   design-token-old-name           a token by the name it had before the prefix (`surface` for
+//                                   `sb-surface`);
+//   design-token-undefined          var(--sb-*), Tailwind's (--sb-*) or getPropertyValue('--sb-*') of
+//                                   a property no scanned file declares.
 //
 // The whole tree is scanned on every run. The published layer carries none of these patterns, so no
 // file is grandfathered: a file that has one is a finding, whenever it was introduced.
@@ -87,7 +95,7 @@ export const RULES = [
     // A test may pass a consumer's own width, which the override contract lets win.
     applies: (rel) => !isTestFile(rel),
     detail:
-      'focus indicator with a literal width; use ring-focus / outline-focus, which read --focus-ring-width',
+      'focus indicator with a literal width; use ring-focus / outline-focus, which read --sb-focus-ring-width',
   },
   {
     id: 'design-token-logical-properties',
@@ -160,6 +168,59 @@ export async function uncompiledUtilities(utilities, tokensPath) {
   return new Set([...utilities].filter((cls) => !hasRule(css, cls)));
 }
 
+const PAINT_ROOTS = ['packages', 'site/src', 'site/usage', 'site/public', 'examples', 'guides'];
+const PAINT_FILE = /\.(?:[cm]?[jt]sx?|css|html|astro|mdx?|json|svelte|vue|txt)$/;
+/**
+ * Build output and pages generated from the sources above (.gitignore), which may be stale, and
+ * changelogs, which keep old names.
+ */
+const PAINT_SKIP =
+  /(?:^|\/)(?:\.[^/]+|dist[^/]*)\/|(?:^|\/)(?:CHANGELOG|API)\.md$|^site\/public\/gallery\/|^site\/src\/pages\/(?:(?:api|components|conformance)\/|(?:tokens|tutorial|override-contract)\.md$)/;
+
+const DECLARATION = /(?:(--sb-[\w-]+)\s*:|setProperty\(\s*['"`](--sb-[\w-]+))/g;
+/** A read of a whole name: `var(--sb-${name})` and a `--sb-radius-*` in prose are not one. */
+const READ =
+  /(?:var\(\s*|-\((?:[a-z-]+:)?|getPropertyValue\(\s*['"`])(--sb-[\w-]*\w)(?=[\s),'"`])/g;
+
+/**
+ * Findings of the two rules over `files` (`[{ rel, source }]`). `tokensCss` gives the old names: a
+ * token's name without `sb-`, except a radius, whose unprefixed name is Tailwind's own key.
+ */
+export function findPaintViolations(files, tokensCss) {
+  const old = new Set();
+  for (const [, name] of tokensCss.matchAll(/^\s*--sb-([\w-]+):/gm)) {
+    if (!name.startsWith('radius-')) old.add(name);
+  }
+  const oldName = new RegExp(`(?<![\\w-])--(?:${[...old].join('|')})(?![\\w-])`, 'g');
+  const declared = new Set();
+  for (const { source } of [...files, { source: tokensCss }]) {
+    for (const m of source.matchAll(DECLARATION)) declared.add(m[1] ?? m[2]);
+  }
+  const hits = [];
+  for (const { rel, source } of files) {
+    for (const m of old.size === 0 ? [] : source.matchAll(oldName)) {
+      hits.push({
+        id: 'design-token-old-name',
+        rel,
+        line: lineOf(source, m.index),
+        match: m[0],
+        detail: `old token name, which nothing defines; write --sb-${m[0].slice(2)}`,
+      });
+    }
+    for (const m of source.matchAll(READ)) {
+      if (declared.has(m[1])) continue;
+      hits.push({
+        id: 'design-token-undefined',
+        rel,
+        line: lineOf(source, m.index),
+        match: m[1],
+        detail: 'custom property that no file declares, so it paints nothing',
+      });
+    }
+  }
+  return hits;
+}
+
 /** Findings for one file's source text: `{ id, line, match }`, in rule order. */
 export function findViolations(rel, source) {
   return findInCode(rel, blankComments(source));
@@ -190,6 +251,11 @@ async function main(argv) {
     );
     return 2;
   }
+  const tokensPath = join(root, UI_TOKENS_CSS);
+  if (!existsSync(tokensPath)) {
+    console.error(`design-tokens: no ${UI_TOKENS_CSS} to check the token names against.`);
+    return 2;
+  }
   let count = 0;
   const named = [];
   for (const rel of files) {
@@ -203,13 +269,6 @@ async function main(argv) {
     }
   }
   if (named.length > 0) {
-    const tokensPath = join(root, UI_TOKENS_CSS);
-    if (!existsSync(tokensPath)) {
-      console.error(
-        `design-tokens: no ${UI_TOKENS_CSS} to compile the z-*/shadow-* utilities against.`
-      );
-      return 2;
-    }
     const missing = await uncompiledUtilities(new Set(named.map((use) => use.utility)), tokensPath);
     for (const { rel, line, utility } of named) {
       if (!missing.has(utility)) continue;
@@ -219,13 +278,22 @@ async function main(argv) {
       count += 1;
     }
   }
+  const painting = listFiles(
+    root,
+    PAINT_ROOTS,
+    (rel) => PAINT_FILE.test(rel) && !PAINT_SKIP.test(rel)
+  ).map((rel) => ({ rel, source: readFileSync(join(root, rel), 'utf8') }));
+  for (const hit of findPaintViolations(painting, readFileSync(tokensPath, 'utf8'))) {
+    console.log(`FAIL [${hit.id}] ${hit.rel}:${hit.line}: ${hit.detail}: ${hit.match}`);
+    count += 1;
+  }
   if (count > 0) {
-    console.log(
-      `FAIL design-tokens: ${count} violation(s) in ${files.length} file(s). See guides/design_system_tokens.md.`
-    );
+    console.log(`FAIL design-tokens: ${count} violation(s). See guides/design_system_tokens.md.`);
     return 1;
   }
-  console.log(`OK design-tokens: ${files.length} file(s) satisfy the design-token rules.`);
+  console.log(
+    `OK design-tokens: ${files.length} source file(s) satisfy the design-token rules, ${painting.length} file(s) read only defined tokens.`
+  );
   return 0;
 }
 

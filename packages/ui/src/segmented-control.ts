@@ -10,7 +10,7 @@
 //     packages/ui/variants.css; without that import these strings compile to nothing.
 //   - Structure / focus: `<sb-toggle>` is the one interactive element and is the segment itself;
 //     `focus-visible:` applies to it directly.
-//   - Palette: `tabs.ts`'s track/pill pair (`--surface-muted` track, `--surface` pill), not
+//   - Palette: `tabs.ts`'s track/pill pair (`--sb-surface-muted` track, `--sb-surface` pill), not
 //     `radio-card.ts`'s colours.
 //   - Selected: `state-on:font-semibold` always, plus `forced-colors:state-on:border-2` and
 //     `[border-color:Highlight]` under forced colors.

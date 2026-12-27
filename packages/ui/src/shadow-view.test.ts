@@ -43,7 +43,7 @@ const define = (tag: `${string}-${string}`, styles: string) =>
     template: () => html`<div class=${CLASSES}>Text</div>`,
   });
 const Styled = define('styled-by-sheet', sheet);
-const Bare = define('styled-by-nothing', 'div { color: var(--accent-strong) }');
+const Bare = define('styled-by-nothing', 'div { color: var(--sb-accent-strong) }');
 
 function lookOf(el: Element): Record<string, string> {
   const { backgroundColor, borderRadius, boxShadow, color, fontSize } = getComputedStyle(el);

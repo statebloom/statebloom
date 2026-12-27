@@ -34,7 +34,7 @@ window.ready = true;
 `;
 
 const css = `
-body { background: var(--app-bg); color: var(--app-fg); }
+body { background: var(--sb-app-bg); color: var(--sb-app-fg); }
 #page { padding: 24px; }
 #bar { width: 200px; margin-top: 16px; }
 `;
@@ -223,9 +223,9 @@ describe('switch and progress colours in chromium', () => {
           document.documentElement.dataset.theme = name;
         }, theme);
         await settled(page);
-        const painted = await paint(page, ['var(--app-bg)', 'var(--surface)'], { off, on });
-        const appBg = painted.probes['var(--app-bg)']!;
-        const surface = painted.probes['var(--surface)']!;
+        const painted = await paint(page, ['var(--sb-app-bg)', 'var(--sb-surface)'], { off, on });
+        const appBg = painted.probes['var(--sb-app-bg)']!;
+        const surface = painted.probes['var(--sb-surface)']!;
         expect(painted.offBorderWidth).toBeGreaterThan(0);
         for (const background of [appBg, surface]) {
           expect(contrast(painted.offTrack, background)).toBeGreaterThanOrEqual(3);

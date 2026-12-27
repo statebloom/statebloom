@@ -18,7 +18,7 @@ that wants a few dynamic elements without adopting a build toolchain.
   until `<sb-input>` is defined, and has no effect afterwards. It uses no `:not(:defined)` rule that
   hides the field or its label.
 - **A plain-CSS override.** The page's own `<style>` colours the field's label with
-  `sb-input label { color: var(--accent-strong); }`. It sits before the stylesheet `<link>` and
+  `sb-input label { color: var(--sb-accent-strong); }`. It sits before the stylesheet `<link>` and
   still wins: `styles.css` puts its utilities in `@layer statebloom.components`, and a rule outside
   any layer beats every layered rule. The island has no class merge to rely on (the page does not
   load `@statebloom/ui/merge`, and `styles.css` holds only the classes the primitives use), so plain

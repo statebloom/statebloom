@@ -582,7 +582,7 @@ tab stop, so styling it would show one item as active in a closed menubar. The m
 
 The highlighted item holds focus, so it takes the accent tint (the combobox option's colours) and
 no separate focus ring. The tint is a soft fill, at most 1.4:1 against the popup's surface, so the
-item also has a one-pixel inset outline in `--focus-ring`, which has at least 3:1 in every theme
+item also has a one-pixel inset outline in `--sb-focus-ring`, which has at least 3:1 in every theme
 (WCAG 1.4.11). A darker tint was the alternative; it would have changed the text contrast on it.
 Under forced colors the tint is replaced, so a highlighted item, and an open menubar item, get a
 two-pixel inset `Highlight` outline: a non-colour change. Disabled items use muted
@@ -733,10 +733,10 @@ other orientation inside a pane does not change it.
 
 The divider is a line drawn by the handle's `::before`, centred with zero size and auto margins and
 given its thickness by a border. A border, unlike a background, stays visible under forced colors,
-where it takes the forced text colour. At rest the line is `--border-control`, which has 3:1 against
+where it takes the forced text colour. At rest the line is `--sb-border-control`, which has 3:1 against
 the gutter. Under the pointer the handle takes the accent tint, where that colour drops below 3:1 in
-some themes, so the line turns `--accent-strong` there. While a drag is in progress the line doubles
-in width (a non-colour change) and turns `--accent-strong`, or `Highlight` under forced colors. The
+some themes, so the line turns `--sb-accent-strong` there. While a drag is in progress the line doubles
+in width (a non-colour change) and turns `--sb-accent-strong`, or `Highlight` under forced colors. The
 handle and each step button take focus and carry a `focus-visible:` ring without offset, so the ring stays
 inside the gutter's padding. Both repeat the `target-size.ts` floor as a class, beside the floor the
 element writes inline, so it holds whatever happens to the inline style.
@@ -769,7 +769,7 @@ own click and keyboard handling, so like `<sb-radio>` a segment needs no nesting
 
 The palette is the one a tab strip usually has, not `radio-card.ts`'s: a segmented control is a muted
 track with a raised active pill, while a radio card is a full-bleed outlined card. `tabs.ts` supplies no
-palette, because it renders no classes of its own. The `--surface-muted` track with a `--surface` pill is covered by the axe run of the
+palette, because it renders no classes of its own. The `--sb-surface-muted` track with a `--sb-surface` pill is covered by the axe run of the
 `segmented-control` gallery section in `pnpm check:gallery`, in all eight themes, while an
 accent-soft pill on the muted track is unverified. That rendered run checks contrast; unit tests
 do not cover it.
@@ -824,7 +824,7 @@ selected row gets the borders, so forced colors, which can make a transparent bo
 nothing to show on the others. Both marks are shape changes with empty `content`, so they survive
 forced colors and add nothing to the accessible name. Under forced colors the highlighted row's
 background is replaced, so it gets a `Highlight` outline inside its box; in the other modes it has the
-thin `--focus-ring` outline of a menu item, for the reason given under "menu.ts".
+thin `--sb-focus-ring` outline of a menu item, for the reason given under "menu.ts".
 
 Disabled is muted text, never opacity. Under forced colors a disabled item adds `GrayText` and
 `line-through`, as `segmented-control.ts` does; a disabled trigger adds `GrayText` and a dashed

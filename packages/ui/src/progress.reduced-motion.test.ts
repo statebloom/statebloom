@@ -75,12 +75,12 @@ describe.skipIf(server.browser !== 'chromium')('indeterminate progress, reduced 
   };
 
   it.each([
-    [undefined, '--accent-strong'],
-    ['neutral', '--neutral-strong'],
-    ['info', '--info-strong'],
-    ['success', '--success-strong'],
-    ['warning', '--warning-strong'],
-    ['destructive', '--danger-strong'],
+    [undefined, '--sb-accent-strong'],
+    ['neutral', '--sb-neutral-strong'],
+    ['info', '--sb-info-strong'],
+    ['success', '--sb-success-strong'],
+    ['warning', '--sb-warning-strong'],
+    ['destructive', '--sb-danger-strong'],
   ] as const)('tone %s paints %s, solid and striped', async (tone, token) => {
     const toned = tone === undefined ? {} : { tone };
     await emulate({ 'prefers-reduced-motion': 'no-preference' });

@@ -1,5 +1,5 @@
 ```html
-<sb-sparkline label="Tasks, last 30 days" color="var(--accent-strong)"></sb-sparkline>
+<sb-sparkline label="Tasks, last 30 days" color="var(--sb-accent-strong)"></sb-sparkline>
 ```
 
 `data` is a property.
