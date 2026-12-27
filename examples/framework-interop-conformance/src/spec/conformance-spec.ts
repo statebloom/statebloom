@@ -966,6 +966,18 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
         `${adapter.name} to have rendered <${OVERLAY_CASE_TAG}> for \`${form.authoredAs}\``
       );
 
+      // The probe mounts the tag with a listener and nothing else, and the required options follow in a
+      // later task. ADR-0041 §2 reports an element that was left without them, so that report is
+      // expected here; anything else on the console still fails the case.
+      await settleDiagnostic();
+      const reported = env.consoleMessages();
+      assertTrue(
+        reported.length === 1 && reported[0]!.includes('"heading", "body" are required'),
+        `one report of the bare <${OVERLAY_CASE_TAG}> under ${adapter.name}; console was: ` +
+          JSON.stringify(reported)
+      );
+      env.resetConsole();
+
       // Drive the real close path directly on the element, through a host-mounted instance. The dialog
       // opens at the end of the task; the close is synchronous, and nothing here renders through the host.
       Object.assign(element, {
