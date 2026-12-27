@@ -25,8 +25,8 @@
 //     default, with the default prefix `sb`) and the class, which must be declared in the same
 //     file. A tag expression it cannot evaluate throws, so a new registration style fails here
 //     rather than disappearing from the manifest. Classes are listed in registration order.
-//   - a class that extends `declaredElement(name)`: the `declareElement({…})` call the constant
-//     `name` holds. It gives the attributes, the options as properties, the events, the `size` values and
+//   - a class that extends `declaredElement(name)` or `declaredOptions(name, Base)`: the
+//     `declareElement({…})` call the constant `name` holds. It gives the attributes, the options as properties, the events, the `size` values and
 //     the descriptions (the comment on each entry). Its entries have to be literals; `…spread` of a
 //     constant of the package and a constant list of choices are followed. An entry it cannot read
 //     throws. The class's own members are read as below.
@@ -34,7 +34,7 @@
 //     literals): the attributes. A class that does not declare one inherits its same-file base's.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
 //     properties. A getter without a setter is `readonly`. A class that extends one of the
-//     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
+//     `CONFIGURATION_BASES` (`TemplateElement<Config>`) without
 //     its own `configuration` gets one typed `Config`, and one of the `MESSAGE_BASES` types `messages`
 //     the same way. A base class in another file is followed when that file registers an element too
 //     (`GridElement`, which `sb-table` shares).
@@ -98,7 +98,6 @@ const CONFIGURATION_NOTE =
 /** Generic base classes, with the index of the type argument that types their `configuration`. */
 const CONFIGURATION_BASES = new Map([
   ['ConfigurationElement', 0],
-  ['FormAssociatedElement', 0],
   ['GridElement', 2],
   ['MessageTemplateElement', 0],
   ['TemplateElement', 0],
@@ -117,6 +116,8 @@ const MESSAGES_NOTE = 'Overrides the built-in text for this element.';
 const FORM_MIXIN = 'formControl';
 const FORM_MEMBERS = 'FormControlElement';
 const FORM_BASE = 'FormAssociatedElement';
+/** The mixin that adds declared options to a base class of its own. */
+const OPTIONS_MIXIN = 'declaredOptions';
 /** The attributes every form control takes. */
 const FORM_ATTRIBUTES = { disabled: 'boolean', name: 'string', required: 'boolean' };
 
@@ -280,27 +281,24 @@ function findRegistrations(sf) {
   return found;
 }
 
-/** What a class extends, as `{ expression, typeArguments }`, without the `formControl()` around it. */
+/** The expression a class extends. */
+const heritageOf = (cls) =>
+  cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+
+/** What a class extends, as `{ expression, typeArguments }`, without the mixin around it. */
 function extendsOf(cls) {
-  const type = cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+  const type = heritageOf(cls);
   const call = type?.expression;
-  if (
-    call === undefined ||
-    !ts.isCallExpression(call) ||
-    call.expression.getText() !== FORM_MIXIN
-  ) {
-    return type;
-  }
-  const base = call.arguments[0];
+  if (call === undefined || !ts.isCallExpression(call)) return type;
+  const mixin = call.expression.getText();
+  if (mixin !== FORM_MIXIN && mixin !== OPTIONS_MIXIN) return type;
+  const base = call.arguments[mixin === OPTIONS_MIXIN ? 1 : 0];
   return ts.isExpressionWithTypeArguments(base) ? base : { expression: base };
 }
 
 const isFormControl = (cls) =>
-  cls.heritageClauses?.some(
-    ({ types }) =>
-      types[0]?.expression.getText().startsWith(`${FORM_MIXIN}(`) ||
-      types[0]?.expression.getText() === FORM_BASE
-  ) === true;
+  heritageOf(cls)?.expression.getText().startsWith(`${FORM_MIXIN}(`) === true ||
+  extendsOf(cls)?.expression.getText() === FORM_BASE;
 
 /** `[derived, …bases]` of a class through the `extends` clauses that name one of `classes`. */
 function classChain(classes, cls) {
@@ -404,12 +402,17 @@ const VALUE_EVENTS = {
   input: 'The value changes.',
 };
 
-/** The `declareElement({…})` object behind `class X extends declaredElement(name)`, or `undefined`. */
+/** The `declareElement({…})` object behind a class that extends `declaredElement(name)` or
+ * `declaredOptions(name, Base)`, or `undefined`. */
 function declarationOf(chain, constants, path) {
   for (const cls of chain) {
-    const call = superclassOf(cls)?.type.expression;
-    if (call === undefined || !ts.isCallExpression(call)) continue;
-    if (call.expression.getText() !== 'declaredElement') continue;
+    const call = [superclassOf(cls)?.type.expression, heritageOf(cls)?.expression].find(
+      (node) =>
+        node !== undefined &&
+        ts.isCallExpression(node) &&
+        ['declaredElement', OPTIONS_MIXIN].includes(node.expression.getText())
+    );
+    if (call === undefined) continue;
     const name = call.arguments[0]?.getText();
     const declare = unwrap(constants.get(name)?.initializer);
     if (
@@ -902,7 +905,7 @@ function scanParsed(parsed, parsedBases) {
       const textBase = chain
         .map((link) => superclassOf(link))
         .find((type) => type !== undefined && MESSAGE_BASES.has(type.name));
-      if (textBase !== undefined) {
+      if (textBase !== undefined && !declared?.members.some(({ name }) => name === 'messages')) {
         const { index, initial } = MESSAGE_BASES.get(textBase.name);
         const argument = textBase.type.typeArguments?.[index];
         const type = {
@@ -922,7 +925,7 @@ function scanParsed(parsed, parsedBases) {
         tagName: tag,
         defineFunction: fnName,
         superclass:
-          object === undefined
+          object === undefined || superclassOf(cls).name === FORM_BASE
             ? (superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement')
             : 'DeclaredElement',
         attributes,

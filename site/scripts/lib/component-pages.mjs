@@ -159,8 +159,7 @@ export const COMPONENT_MAP = {
     exports: {
       '@statebloom/ui/forms': [
         'defineDeclarativeForm',
-        'DeclarativeFormConfiguration',
-        'DeclarativeFormOptions',
+        'declarativeForm',
       ],
     },
     height: 480,
@@ -216,7 +215,7 @@ export const COMPONENT_MAP = {
   },
   'input-otp': {
     elements: ['sb-input-otp'],
-    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'InputOtpConfiguration'] },
+    exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },
   },
   input: {
     elements: ['sb-input'],

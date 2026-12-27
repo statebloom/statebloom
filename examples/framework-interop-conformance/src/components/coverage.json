@@ -15,7 +15,7 @@
   "sb-context-menu": {},
   "sb-data-list": {},
   "sb-date-picker": { "events": ["change", "input"] },
-  "sb-declarative-form": {},
+  "sb-declarative-form": { "events": ["draft-change", "form-cancel"] },
   "sb-empty-state": {},
   "sb-error-state": { "events": ["error-state-action"] },
   "sb-input": { "events": ["change", "input"] },

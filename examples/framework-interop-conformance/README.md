@@ -113,6 +113,9 @@ binding outright:
 Solid lowercases, which makes `countchange` a third derivation, and its `prop:` namespace is, like
 Vue's `.` modifier, a declarative way to the property. Under `solid-js/h` it takes an accessor
 (`'prop:onCountChange': () => fn`), because `h` calls any function-valued prop not named `on…`.
+The lowercasing applies to every property of several words: `initialValues` reaches the element as
+`prop:initialValues`. A Svelte spread on a `<svelte:element>` lowercases too, so there such a property needs an
+attachment that assigns it.
 Angular's NG0306 is the loudest outcome in the matrix, but its message proposes
 `(CountChange)=...`, which subscribes to the React/Svelte derivation and loses the callback
 silently. Solid and Angular both write a DOM property before the tag is defined too, so neither

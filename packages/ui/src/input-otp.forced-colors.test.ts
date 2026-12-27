@@ -30,7 +30,7 @@ describe.skipIf(server.browser !== 'chromium')('input OTP under forced colors', 
   function mount(): { input: HTMLInputElement; row: HTMLElement } {
     const element = document.createElement('sb-input-otp') as InputOtpElement;
     element.style.padding = '16px';
-    element.configuration = { label: 'Code', length: 4, value: '1234' };
+    Object.assign(element, { label: 'Code', length: 4, value: '1234' });
     document.body.append(element);
     const input = element.querySelector('input')!;
     return { input, row: input.parentElement! };

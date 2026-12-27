@@ -17,15 +17,7 @@ export function renderInto(template: TemplateResult): HTMLElement {
 }
 
 /** The controls that still take their options through `configuration`, before they are defined. */
-const CONFIGURED = new Set([
-  'sb-avatar',
-  'sb-combobox',
-  'sb-command',
-  'sb-declarative-form',
-  'sb-input-otp',
-  'sb-overlay',
-  'sb-tabs',
-]);
+const CONFIGURED = new Set(['sb-avatar', 'sb-combobox', 'sb-command', 'sb-overlay', 'sb-tabs']);
 
 /** Set the options of `el`, also before its tag is defined. */
 export function setOptions(el: HTMLElement, options: object): void {

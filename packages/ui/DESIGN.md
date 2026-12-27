@@ -510,9 +510,21 @@ reads the input's `selectionStart` and `selectionEnd` on `selectionchange` (clam
 once full) and is not a second source of truth.
 
 `composeDescribedBy` is the shared helper rather than `input.ts` itself; `textarea.ts`'s header
-explains why. `controlled` and `length` are described in the README's
-[`input-otp`: `controlled` mode and `length`](./README.md#input-otp-controlled-mode-and-length)
-section.
+explains why. The README describes [the value and `length`](./README.md#input-otp-the-value-and-length).
+
+The element has no authored form. The boxes are drawn under the field in one positioned wrapper, which
+would mean moving the author's node.
+
+## forms/declarative-form-element.ts
+
+The form is the one element of the package on `FormAssociatedElement`, which has the draft, the errors and
+the commit. Its options come from `declaredOptions()`, which adds a declaration to a base class of its own;
+`declaredElement()` would be a second base class with a render loop of its own. The base still renders at
+once when the user edits; only written options wait for the end of the task, because `fields` and
+`initialValues` belong together and arrive one by one.
+
+`draft-change` leaves out what code wrote, as `input` does on a control. Unlike `input` it reports a reset
+and a restore: a host that shows or hides fields by the draft has no other way to follow them.
 
 ## item.ts
 

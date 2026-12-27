@@ -10,6 +10,11 @@ export {
   type DeclaredElementClass,
   type OutsideLabel,
 } from './declared-element.js';
+export {
+  declaredOptions,
+  type DeclaredOptionsClass,
+  type DeclaredOptionsElement,
+} from './declared-options.js';
 export type { Additions } from './element-additions.js';
 export {
   declareElement,

@@ -85,6 +85,89 @@ try {
   checks = { check: checkDeclaredElement, reportInvalid: reportInvalidOption };
 }
 
+/** The value of `raw`, the text of `attribute`, for `option` of `host`; `undefined` shows the default. */
+export function parseOption(
+  host: HTMLElement,
+  option: ResolvedOption,
+  attribute: string,
+  raw: string | null
+): ViewPropValue | undefined {
+  return coerceDeclaredAttr(raw, option.conversion!, {
+    attribute,
+    key: option.name,
+    reject: (value, reason) => checks?.reportInvalid(host, option, value, reason),
+    viewName: host.localName,
+  });
+}
+
+/** A property write as the value to store; `undefined` shows the default. Text goes through the
+ * attribute's parser, so a host that writes `'3'` or a misspelled choice gets the same result. */
+export function acceptOption(host: HTMLElement, option: ResolvedOption, value: unknown): unknown {
+  if (option.kind === 'property' || value === undefined) return value;
+  if (value === null) return undefined;
+  if (option.kind === 'boolean') return Boolean(value);
+  if (typeof value === 'object') {
+    if (option.rich || option.fallback !== undefined || option.pair !== undefined) return value;
+  } else if (value === '' && (option.kind === 'number' || option.choices !== undefined)) {
+    return undefined; // how a framework clears a property
+  }
+  return parseOption(host, option, option.attribute ?? option.name, String(value));
+}
+
+/** The names of the required options that `read` gives no value for. */
+export const missingOptions = (
+  { byName, declaration }: ResolvedDeclaration,
+  read: (option: ResolvedOption) => unknown
+): readonly string[] =>
+  (declaration.required ?? []).filter((name) => {
+    const value = read(byName.get(name)!);
+    return value === undefined || value === null || value === '';
+  });
+
+/** Fire the event `name` of `declaration` from `host`. Returns `false` when it was cancelled. */
+export function emitDeclared(
+  host: HTMLElement,
+  declaration: AnyElementDeclaration,
+  name: string,
+  detail: unknown
+): boolean {
+  const declared = declaration.events?.[name];
+  if (declared === undefined) throw new Error(`<${host.localName}> declares no event "${name}".`);
+  return host.dispatchEvent(
+    declared === 'native'
+      ? name === 'input' || name === 'change'
+        ? valueEvent(name, detail as InputSource | undefined)
+        : new Event(name, { bubbles: true })
+      : new CustomEvent(name, {
+          bubbles: declared.bubbles ?? true,
+          cancelable: declared.cancelable ?? false,
+          composed: declared.composed ?? true,
+          detail,
+        })
+  );
+}
+
+/** Development only: report that `host` renders nothing because options are missing. */
+export function reportMissing(
+  host: HTMLElement,
+  declaration: AnyElementDeclaration,
+  missing: () => readonly string[]
+): void {
+  if (checks === undefined) return;
+  // Once the host has finished with the element.
+  queueMicrotask(() => {
+    const names = host.isConnected ? missing() : [];
+    checks?.check(host, {
+      control: null,
+      declaration,
+      missing: names,
+      nodes: [],
+      onTag: [],
+      role: undefined,
+    });
+  });
+}
+
 /** The base class; `declaredElement()` builds a subclass of it for one declaration. */
 export abstract class DeclaredElement<
   D extends AnyElementDeclaration = AnyElementDeclaration,
@@ -121,7 +204,7 @@ export abstract class DeclaredElement<
     for (const name of Object.keys(this)) {
       const option = definition.byName.get(name);
       if (option === undefined) continue;
-      const value = this.#accept(option, takeOwnProperty(this, name));
+      const value = acceptOption(this, option, takeOwnProperty(this, name));
       if (value === undefined) continue;
       this.#values.set(name, value);
       if (option.attribute !== undefined && this.hasAttribute(option.attribute)) {
@@ -143,7 +226,7 @@ export abstract class DeclaredElement<
           return this.#read(option);
         },
         set(this: DeclaredElement, value: unknown) {
-          this.#write(option, this.#accept(option, value));
+          this.#write(option, acceptOption(this, option, value));
         },
       });
     }
@@ -228,20 +311,7 @@ export abstract class DeclaredElement<
       ? ViewEventDetailArgs<EventsOf<D>[K]>
       : [original?: InputSource]
   ): boolean {
-    const declared = this.#definition.declaration.events?.[name];
-    if (declared === undefined) throw new Error(`<${this.localName}> declares no event "${name}".`);
-    return this.dispatchEvent(
-      declared === 'native'
-        ? name === 'input' || name === 'change'
-          ? valueEvent(name as 'change' | 'input', detail[0] as InputSource | undefined)
-          : new Event(name, { bubbles: true })
-        : new CustomEvent(name, {
-            bubbles: declared.bubbles ?? true,
-            cancelable: declared.cancelable ?? false,
-            composed: declared.composed ?? true,
-            detail: detail[0],
-          })
-    );
+    return emitDeclared(this, this.#definition.declaration, name, detail[0]);
   }
 
   /** Forget the current values, so that their defaults show: what a form reset does. */
@@ -322,7 +392,7 @@ export abstract class DeclaredElement<
       return;
     }
     this.#reflected.delete(option.name);
-    let next = this.#parse(option, name, value);
+    let next = parseOption(this, option, name, value);
     if (option.pair?.includes(name) === true) {
       // Kept under the attribute's name, which no option can have: it has a dash.
       this.#values.set(name, next);
@@ -376,34 +446,11 @@ export abstract class DeclaredElement<
 
   // ── Options ────────────────────────────────────────────────────────────────
 
-  #parse(option: ResolvedOption, attribute: string, raw: string | null): ViewPropValue | undefined {
-    return coerceDeclaredAttr(raw, option.conversion!, {
-      attribute,
-      key: option.name,
-      reject: (value, reason) => checks?.reportInvalid(this, option, value, reason),
-      viewName: this.localName,
-    });
-  }
-
-  /** A property write as the value to store; `undefined` shows the default. Text goes through the
-   * attribute's parser, so a host that writes `'3'` or a misspelled choice gets the same result. */
-  #accept(option: ResolvedOption, value: unknown): unknown {
-    if (option.kind === 'property' || value === undefined) return value;
-    if (value === null) return undefined;
-    if (option.kind === 'boolean') return Boolean(value);
-    if (typeof value === 'object') {
-      if (option.rich || option.fallback !== undefined || option.pair !== undefined) return value;
-    } else if (value === '' && (option.kind === 'number' || option.choices !== undefined)) {
-      return undefined; // how a framework clears a property
-    }
-    return this.#parse(option, option.attribute ?? option.name, String(value));
-  }
-
   #read(option: ResolvedOption): unknown {
     let value: unknown;
     const owner = this.#ownerOf(option);
     if (owner !== null) {
-      value = this.#accept(option, Reflect.get(owner, option.name));
+      value = acceptOption(this, option, Reflect.get(owner, option.name));
     } else {
       value = this.#values.get(option.name);
       if (value === undefined && option.fallback !== undefined) {
@@ -632,12 +679,7 @@ export abstract class DeclaredElement<
   }
 
   #missingOptions(): readonly string[] {
-    const { required } = this.#definition.declaration;
-    if (required === undefined) return [];
-    return required.filter((name) => {
-      const value = this.#read(this.#definition.byName.get(name)!);
-      return value === undefined || value === null || value === '';
-    });
+    return missingOptions(this.#definition, (option) => this.#read(option));
   }
 
   /** Development only: look at the element once the host has finished with it. */

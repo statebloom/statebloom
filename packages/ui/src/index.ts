@@ -100,14 +100,14 @@ export * from './dialog.js';
 // anchor-naming, one-primitive-vs-two, sizing, and motion decisions.
 export * from './drawer.js';
 // `input.js` also exports `InputAddon` and the `prefixAddon`/`suffixAddon` fields on
-// `InputConfiguration` (prefix/suffix icon/text/action composition); see `input.ts`'s file header
+// `InputOptions` (prefix/suffix icon/text/action composition); see `input.ts`'s file header
 // for the design rationale.
 export * from './input.js';
 export * from './slider.js';
 export * from './switch.js';
 export * from './tabs.js';
-// Multiline sibling of `input.js`: a separate element/config type, not a `multiline` flag on
-// `InputConfiguration` (see `textarea.ts`'s file header for why).
+// Multiline sibling of `input.js`: a separate element and options type, not a `multiline` flag on
+// `InputOptions` (see `textarea.ts`'s file header for why).
 export * from './textarea.js';
 // The multi-box one-time-code input: one real `<input>` (label, autocomplete="one-time-code",
 // inputmode=numeric) plus `aria-hidden` presentational boxes, never N separate real inputs. See

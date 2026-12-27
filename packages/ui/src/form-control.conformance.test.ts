@@ -20,7 +20,6 @@ import * as ui from './index.js';
 /** The members of a native control. */
 interface FormControl extends HTMLElement {
   checkValidity(): boolean;
-  configuration?: object;
   disabled: boolean;
   readonly form: HTMLFormElement | null;
   formStateRestoreCallback(state: string | null, mode: 'autocomplete' | 'restore'): void;
@@ -320,15 +319,14 @@ const rows: readonly Row[] = [
   {
     act: fill('input', 'Grace'),
     configure: (el) => {
-      el.configuration = {
+      Object.assign(el, {
         cancelLabel: 'Cancel',
         fields: [{ kind: 'input', label: 'Name', name: 'name' }],
         initialValues: { name: '' },
-        onCancel: NOTHING,
-        onCommit: NOTHING,
+        commit: NOTHING,
         parse: (data: unknown) => ({ data, success: true }),
         submitLabel: 'Save',
-      };
+      });
     },
     default: '{"name":"Ada"}',
     entries: single,
@@ -700,14 +698,14 @@ const others: readonly Other[] = [
   {
     act: click('[data-tab-value="b"]'),
     configure: (el) => {
-      el.configuration = {
+      setOptions(el, {
         ariaLabel: LABEL,
         selected: 'a',
         tabs: [
           { content: 'A', value: 'a' },
           { content: 'B', value: 'b' },
         ],
-      };
+      });
     },
     html: '',
     member: 'value',

@@ -1069,6 +1069,17 @@ field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
 popup and finds neither waits for the next change to its children, once, and looks again.
 
+## declared-options.ts
+
+`declaredOptions(declaration, Base)` gives declared options to an element that has a base class of its own.
+`FormAssociatedElement` is that case: its draft, errors and commit fill one class with private state, so it
+cannot become a mixin over `declaredElement()`, and TypeScript could not emit such a mixin's types.
+
+It adds the options, their attributes, the events and `defer-hydration`, and leaves rendering to the base.
+Written options reach the subclass once per task, through `optionsChanged()`, which hands them to the
+base's `configure()`. The parsing and the reports come from the functions `declared-element.ts` uses. An
+option the base has as a member already, such as `disabled`, stays the base's.
+
 ## forms/form-control.ts
 
 `formControl(Base)` copies its members from one class onto a class between `Base` and the element. Three

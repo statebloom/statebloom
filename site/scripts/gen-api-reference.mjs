@@ -88,10 +88,10 @@ const SUBPATHS = {
   view: [
     { entryRelative: 'src/view.ts', slug: 'view', summary: 'The lean authoring path: `defineView`, `signal`/`computed`/`effect`, the templating surface and the small helpers, without `AnchorController`, `AnimationController` or their packages.' },
     { entryRelative: 'src/signals.ts', slug: 'signals', summary: 'The reactivity core alone — `signal`/`computed`/`effect`/`batch`/`untrack`/`on` — for a consumer that wants reactivity without the renderer.' },
-    { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry.' },
+    { entryRelative: 'src/element.ts', slug: 'element', summary: 'What the elements of `@statebloom/ui` are made with: `declareElement`, `declaredElement`, `declaredOptions` and `elementFactory`. One declaration gives an element its attributes, properties, option types, factory and manifest entry.' },
     { entryRelative: 'src/messages.ts', slug: 'messages', summary: 'The message catalog: every text the elements show or announce as the typed `MessageCatalog`, `provideMessages` and `messageLocale` to translate it, and `messageSource` for an element of your own.' },
     { entryRelative: 'src/latency-budget.ts', slug: 'latency-budget', summary: 'The `measureBudget`/`assertWithinBudget` timing-budget gate, standalone and engine-free.' },
-    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The day-one form primitives — `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, `FormAssociatedElement`, `DeclarativeFormElement`.' },
+    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The day-one form primitives — `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, `formControl`, `FormAssociatedElement`.' },
     { entryRelative: 'src/virtual-list-entry.ts', slug: 'virtual-list', summary: 'The `createVirtualList` renderer, the `<sb-virtual-list>` element over it and their types, without the rest of the root barrel.' },
     { entryRelative: 'src/table-entry.ts', slug: 'table', summary: 'The headless `createTable`, the `<sb-table>` element over it and the opt-in `applyTableQuery` row model.' },
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
@@ -100,7 +100,7 @@ const SUBPATHS = {
     { entryRelative: 'src/overlays/index.ts', slug: 'overlays', summary: 'The headless overlay shells — `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement`, `ComboboxElement`, `SelectElement`.' },
   ],
   ui: [
-    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `DeclarativeFormElement`, `defineDeclarativeForm` and their configuration types. Separate from the root so a form that renders the input primitives sits above them.' },
+    { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The schema-driven form composer: `declarativeForm`, `DeclarativeFormElement` and `defineDeclarativeForm`. Separate from the root so a form that renders the input primitives sits above them.' },
   ],
 };
 

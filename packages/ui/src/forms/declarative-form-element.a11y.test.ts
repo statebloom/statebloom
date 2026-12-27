@@ -15,8 +15,8 @@ import {
   defineDeclarativeForm,
   DeclarativeFormElement,
   type DeclarativeField,
-  type DeclarativeFormConfiguration,
 } from './declarative-form-element.js';
+import { configure, type FormTestOptions } from './declarative-form.test.support.js';
 import { type FormSchemaResult } from '@statebloom/view/forms';
 import { defineElement } from '@statebloom/view/view';
 import { taskEnd } from '../declared.test.support.js';
@@ -51,7 +51,7 @@ function idSelector(id: string): string {
 }
 
 function mountForm(initialValues: Record<string, string>): DeclarativeFormElement {
-  const configuration: DeclarativeFormConfiguration = {
+  const configuration: FormTestOptions = {
     cancelLabel: 'Cancel',
     fields: [
       { kind: 'input', label: 'Email', name: 'email' },
@@ -59,8 +59,8 @@ function mountForm(initialValues: Record<string, string>): DeclarativeFormElemen
       { kind: 'textarea', label: 'Reason', name: 'reason' },
     ],
     initialValues,
-    onCancel: vi.fn(),
-    onCommit: vi.fn(),
+    onFormCancel: vi.fn(),
+    commit: vi.fn(),
     parse: (draft): FormSchemaResult<unknown> => {
       const issues = Object.entries(draft)
         .filter(([, value]) => value === '')
@@ -74,8 +74,8 @@ function mountForm(initialValues: Record<string, string>): DeclarativeFormElemen
   const element = document.createElement(
     'sb-declarative-form-field-error-id-test'
   ) as ExposedFieldErrorIdForm;
+  configure(element, configuration);
   document.body.append(element);
-  element.configuration = configuration;
   return element;
 }
 
@@ -239,20 +239,20 @@ describe('DeclarativeFormElement — aria-describedby merge policy', () => {
 // different id than the one `aria-describedby` already points at, and the reference would go stale
 // (the field header comment's own warning: "or aria-describedby goes stale").
 describe('DeclarativeFormElement — fieldErrorId stays validity-independent', () => {
-  it('returns the identical id for a field regardless of its current validity', () => {
+  it('returns the identical id for a field regardless of its current validity', async () => {
     const element = document.createElement(
       'sb-declarative-form-field-error-id-test'
     ) as ExposedFieldErrorIdForm;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Email', name: 'email' }],
       initialValues: { email: 'valid-already' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
 
     // Never evaluated (pristine) and provably valid (parse always succeeds here): fieldErrorId
     // does not consult `isFieldInvalid` at all, so both give the same string.
@@ -260,18 +260,18 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
     expect(idWhilePristineAndValid).toMatch(/^declarative-form-\d+-email-error$/);
 
     // Flip the same instance's field to invalid and ask again: still identical.
-    element.configuration = {
+    await configure(element, {
       cancelLabel: 'Cancel',
       fields: [{ kind: 'input', label: 'Email', name: 'email' }],
       initialValues: { email: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (): FormSchemaResult<unknown> => ({
         error: { issues: [{ message: 'invalid', path: ['email'] }] },
         success: false,
       }),
       submitLabel: 'Save',
-    };
+    });
     element
       .querySelector('form')!
       .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -283,16 +283,15 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
     const element = document.createElement(
       'sb-declarative-form-field-error-id-test'
     ) as ExposedFieldErrorIdForm;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         { type: 'email', kind: 'input', label: 'Email', name: 'email' },
         { kind: 'input', label: 'Full name', name: 'fullName' },
       ],
       initialValues: { email: 'not-an-email', fullName: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (draft): FormSchemaResult<unknown> => {
         const issues: { message: string; path: string[] }[] = [];
         if (!String(draft.email).includes('@')) {
@@ -306,7 +305,8 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
           : { data: draft, success: true };
       },
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
 
     const email = element.querySelector<HTMLInputElement>('[name="email"] input')!;
 
@@ -383,8 +383,7 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
     const element = document.createElement(
       'sb-declarative-form-field-error-id-test'
     ) as ExposedFieldErrorIdForm;
-    document.body.append(element);
-    element.configuration = {
+    configure(element, {
       cancelLabel: 'Cancel',
       fields: [
         {
@@ -397,8 +396,8 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
         { kind: 'input', label: 'Title', name: 'title' },
       ],
       initialValues: { [fieldName]: 'a', qty: '1', title: '' },
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: (): FormSchemaResult<unknown> => ({
         error: {
           issues: [
@@ -409,7 +408,8 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
         success: false,
       }),
       submitLabel: 'Save',
-    };
+    });
+    document.body.append(element);
     return element;
   }
 
@@ -518,19 +518,19 @@ describe.each([
       const element = document.createElement(
         'sb-declarative-form-field-error-id-test'
       ) as ExposedFieldErrorIdForm;
-      document.body.append(element);
-      element.configuration = {
+      configure(element, {
         cancelLabel: 'Cancel',
         fields: [...fields],
         initialValues: Object.fromEntries(fields.map((field) => [field.name, ''])),
-        onCancel: vi.fn(),
-        onCommit: vi.fn(),
+        onFormCancel: vi.fn(),
+        commit: vi.fn(),
         parse: (draft): FormSchemaResult<unknown> => {
           const issues = Object.keys(draft).map((name) => ({ message: '', path: [name] }));
           return { error: { issues }, success: false };
         },
         submitLabel: 'Save',
-      };
+      });
+      document.body.append(element);
       await submit(element);
       return element;
     }
@@ -588,31 +588,32 @@ describe('DeclarativeFormElement — field hints', () => {
   ];
 
   function mountHinted(configured: readonly DeclarativeField[]): {
-    configuration: DeclarativeFormConfiguration;
+    configuration: FormTestOptions;
     element: DeclarativeFormElement;
   } {
     const element = document.createElement(
       'sb-declarative-form-field-error-id-test'
     ) as ExposedFieldErrorIdForm;
-    const configuration: DeclarativeFormConfiguration = {
+    const configuration: FormTestOptions = {
       cancelLabel: 'Cancel',
       fields: configured,
       initialValues: {},
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
+      onFormCancel: vi.fn(),
+      commit: vi.fn(),
       parse: () => ({
         error: { issues: configured.map(({ name }) => ({ message: 'Wrong.', path: [name] })) },
         success: false,
       }),
       submitLabel: 'Save',
     };
-    element.configuration = configuration;
+    configure(element, configuration);
     document.body.append(element);
     return { configuration, element };
   }
 
   it('describes every kind of control by its hint, with and without an error', async () => {
     const { element } = mountHinted(fields);
+    await taskEnd();
     for (const { hint, name } of fields) {
       expect(describedByText(element, name)).toBe(hint);
     }
@@ -629,15 +630,15 @@ describe('DeclarativeFormElement — field hints', () => {
     const { configuration, element } = mountHinted([plain]);
     await submit(element);
 
-    element.configuration = { ...configuration, fields: [{ ...plain, hint: 'Work address' }] };
+    await configure(element, { ...configuration, fields: [{ ...plain, hint: 'Work address' }] });
     await submit(element);
     expect(describedByText(element, 'email')).toBe('Wrong. | Work address');
 
-    element.configuration = { ...configuration, fields: [{ ...plain, hint: 'Home address' }] };
+    await configure(element, { ...configuration, fields: [{ ...plain, hint: 'Home address' }] });
     await taskEnd();
     expect(describedByText(element, 'email')).toContain('Home address');
 
-    element.configuration = { ...configuration, fields: [plain] };
+    await configure(element, { ...configuration, fields: [plain] });
     await submit(element);
     expect(describedByText(element, 'email')).toBe('Wrong.');
   });

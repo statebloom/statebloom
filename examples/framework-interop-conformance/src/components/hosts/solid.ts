@@ -1,5 +1,5 @@
 // Attributes are written `attr:name`, because Solid writes any other prop of a hyphenated tag as a DOM
-// property. A function-valued prop is an accessor to `h`, as in `../../hosts/solid-host.ts`.
+// property. Properties are written `prop:name`, because Solid lowercases the name of one without it. A function-valued prop is an accessor to `h`, as in `../../hosts/solid-host.ts`.
 import { createSignal, For, type JSX } from 'solid-js';
 import h from 'solid-js/h';
 import { render } from 'solid-js/web';
@@ -58,7 +58,10 @@ export async function mountSolidComponent(
         {
           ...attributeProps(Object.keys(initial.attributes), (name) => inputs().attributes[name]!),
           ...Object.fromEntries(
-            Object.keys(initial.properties).map((name) => [name, () => inputs().properties[name]])
+            Object.keys(initial.properties).map((name) => [
+              `prop:${name}`,
+              () => inputs().properties[name],
+            ])
           ),
           ...Object.fromEntries(events.map((name) => [`on:${name}`, onEvent])),
           ref: (node: HTMLElement) => {

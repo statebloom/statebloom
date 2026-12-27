@@ -1,7 +1,6 @@
-// A host that assigns `.configuration`/`.readOnly` before the form element's class is registered (a
-// lazy chunk, a late `defineElement` call) creates an own data property on the not-yet-upgraded
-// element. jsdom implements the real upgrade algorithm (the same object is upgraded in place), so it
-// reproduces the shadowing without a simulation.
+// A host that writes a form member before the form element's class is registered (a lazy chunk, a late
+// `defineElement` call) creates an own data property on the not-yet-upgraded element, which would shadow
+// the accessor. The options of a subclass are covered in `declared-options.test.ts`.
 import { afterEach, describe, expect, it } from 'vitest';
 import { html, type TemplateResult } from 'lit-html';
 import { defineElement } from '../define-element.js';
@@ -15,11 +14,11 @@ interface NameDraft {
 }
 
 class NameForm extends FormAssociatedElement<NameConfiguration, NameDraft, NameDraft> {
-  protected commitValue(): void {}
-  // A different name is a different record, so a later write rebuilds the draft (and the input).
-  protected override configurationIdentity(configuration: NameConfiguration): unknown {
-    return configuration.name;
+  public constructor() {
+    super();
+    this.configure({ name: 'Ada' });
   }
+  protected commitValue(): void {}
   protected createDraft(configuration: NameConfiguration): NameDraft {
     return { name: configuration.name };
   }
@@ -34,8 +33,6 @@ class NameForm extends FormAssociatedElement<NameConfiguration, NameDraft, NameD
   }
 }
 
-type PreUpgradeForm = HTMLElement & { configuration?: NameConfiguration; readOnly?: boolean };
-
 let tagSeq = 0;
 
 afterEach(() => {
@@ -43,28 +40,11 @@ afterEach(() => {
 });
 
 describe('FormAssociatedElement — inputs assigned before upgrade', () => {
-  it('applies a configuration assigned before the element upgrades', () => {
-    const tag = `zz-late-form-${tagSeq++}` as const;
-    const el = document.createElement(tag) as PreUpgradeForm;
-    document.body.append(el);
-    el.configuration = { name: 'Ada' }; // the host renders the form while its chunk still loads
-
-    class LateForm extends NameForm {}
-    defineElement(tag, LateForm); // the chunk arrives: the same element is upgraded in place
-
-    expect(Object.getPrototypeOf(el)).toBe(LateForm.prototype); // sanity: really upgraded
-    expect(el.querySelector('input')?.value).toBe('Ada'); //
-    el.configuration = { name: 'Grace' };
-    expect(Object.prototype.hasOwnProperty.call(el, 'configuration')).toBe(false); //
-    expect(el.querySelector('input')?.value).toBe('Grace');
-  });
-
   it('honours a readOnly = true assigned before the element upgrades', () => {
     const tag = `zz-late-form-${tagSeq++}` as const;
-    const el = document.createElement(tag) as PreUpgradeForm;
+    const el = document.createElement(tag) as HTMLElement & { readOnly?: boolean };
     document.body.append(el);
     el.readOnly = true;
-    el.configuration = { name: 'Ada' };
 
     defineElement(tag, class extends NameForm {});
 
@@ -83,7 +63,6 @@ describe('FormAssociatedElement — inputs assigned before upgrade', () => {
     ({ fieldset, value }) => {
       const tag = `zz-late-form-${tagSeq++}` as const;
       const el = document.createElement(tag) as HTMLElement & {
-        configuration?: NameConfiguration;
         disabled?: boolean;
       };
       el.toggleAttribute('disabled', !value); // the assignment wins over the markup
@@ -92,7 +71,6 @@ describe('FormAssociatedElement — inputs assigned before upgrade', () => {
       parent.append(el);
       document.body.append(parent);
       el.disabled = value;
-      el.configuration = { name: 'Ada' };
 
       defineElement(tag, class extends NameForm {});
 
@@ -105,15 +83,12 @@ describe('FormAssociatedElement — inputs assigned before upgrade', () => {
 
   it('applies the values to an element upgraded while disconnected, by the next microtask', async () => {
     const tag = `zz-late-form-${tagSeq++}` as const;
-    const el = document.createElement(tag) as PreUpgradeForm; // never connected
-    el.configuration = { name: 'Ada' };
-    class LateForm extends NameForm {}
-    defineElement(tag, LateForm); // does not touch a detached element...
+    const el = document.createElement(tag) as HTMLElement & { readOnly?: boolean };
+    el.readOnly = true;
+    defineElement(tag, class extends NameForm {}); // does not touch a detached element...
     customElements.upgrade(el); // ...until it is upgraded explicitly: no connectedCallback follows
-    expect(Object.getPrototypeOf(el)).toBe(LateForm.prototype);
-
     await Promise.resolve();
-    expect(el.querySelector('input')?.value).toBe('Ada');
-    expect(Object.prototype.hasOwnProperty.call(el, 'configuration')).toBe(false);
+    expect(Object.hasOwn(el, 'readOnly')).toBe(false);
+    expect(el.matches(':state(readonly)')).toBe(true);
   });
 });

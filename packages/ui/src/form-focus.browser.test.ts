@@ -50,18 +50,17 @@ window.submits = 0;
 const form = document.getElementById('form');
 form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
 document.getElementById('input').label = 'Name';
-document.getElementById('decl').configuration = {
+Object.assign(document.getElementById('decl'), {
   cancelLabel: 'Cancel',
   fields: [
     { kind: 'input', label: 'First', name: 'first' },
     { kind: 'input', label: 'Second', name: 'second' },
   ],
   initialValues: { first: '', second: '' },
-  onCancel: () => {},
-  onCommit: () => {},
+  commit: () => {},
   parse: (draft) => ({ data: draft, success: true }),
   submitLabel: 'Save',
-};
+});
 window.ready = true;
 `;
 

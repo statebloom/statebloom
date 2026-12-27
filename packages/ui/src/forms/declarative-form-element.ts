@@ -1,6 +1,7 @@
 // The schema-driven declarative form element. A concrete {@link FormAssociatedElement} whose entire
-// shape (fields, labels, parse, commit) is supplied through its `DeclarativeFormConfiguration`, so it
-// carries no domain knowledge: a pure fields/parse/onCommit contract.
+// shape (fields, labels, parse, commit) is supplied through its declared options, so it carries no domain
+// knowledge: a pure fields/parse/commit contract. The options come from `declaredOptions()`, because the
+// element has a base class of its own (ADR-0041 §6).
 //
 // Why this file lives in `@statebloom/ui` and not `@statebloom/view`
 // (`guides/design_system_authoring.md` §5k Rule 1): this element is a composer of
@@ -29,6 +30,13 @@
 // (`container-type: inline-size`) and the action row, a descendant, carries the `@sb-md:`
 // variants. `40rem` equals Tailwind's `sm:` viewport threshold (640px), measured against the form's
 // own box instead of the viewport.
+import { eventType } from '@statebloom/view';
+import {
+  declaredOptions,
+  declareElement,
+  elementFactory,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
   html,
@@ -162,53 +170,80 @@ export type DeclarativeField =
       rows?: number;
     });
 
-/** The `Configuration` type {@link DeclarativeFormElement} is generic over: every field's declarative
- * shape, initial values, submit/cancel copy, and the `parse`/`onCommit`/`onCancel` callbacks that give
- * the otherwise domain-free element its actual behavior. */
-export interface DeclarativeFormConfiguration<CommitValue = unknown> {
-  /** Default: the `cancel` message, "Cancel". */
-  cancelLabel?: string;
-  content?: TemplateResult;
-  disabled?: boolean;
-  fields: readonly DeclarativeField[];
-  hideCancel?: boolean;
-  initialValues: DeclarativeDraft;
-  onCancel: () => void;
-  onCommit: (value: CommitValue) => Promise<void> | void;
-  /**
-   * Called when `onCommit` throws or rejects, with exactly what it threw, so the failure can
-   * be logged or reported; the draft is kept either way. With no callback, or when it returns
-   * nothing, the form shows its generic "Changes were not saved" message.
-   *
-   * Return issues in the `parse` shape to tell the user what went wrong instead, typically from a
-   * server rejection (a 409/422): `{ path: ['title'], message: 'Another task already uses this
-   * title.' }` marks the Title field invalid and shows that text with it; `{ path: [], message }`
-   * shows the text above the fields. The messages are shown verbatim, so phrase them calmly, for the
-   * person filling in the form: say what happened and what they can do, never blame them. An error
-   * that is a bug rather than a rejection may be rethrown here: the form still shows the generic
-   * message, and the error surfaces as an unhandled rejection.
-   */
-  onCommitError?: (error: unknown) => readonly FormSchemaIssue[] | void;
-  onDraftChange?: (draft: Readonly<DeclarativeDraft>) => void;
-  /** Validates the draft on submit (and on blur and edit for a live field). The person filling in
-   * the form reads each issue's `message`: under its field (`path[0]`), or above the fields for an
-   * empty path. An empty `message` shows the generic text; the `invalid` message translates or
-   * replaces both. */
-  parse: (draft: DeclarativeDraft) => FormSchemaResult<CommitValue>;
-  submitLabel: string;
-  /** Optional label shown on the submit button while a commit is in flight; falls back to
-   * `submitLabel` when not provided. The `:state(loading)` custom state on the host is
-   * available for spinner styling regardless of whether this is set. */
-  submittingLabel?: string;
-  testIds?: {
-    cancel?: string;
-    submit?: string;
-  };
-}
+/** The options `<sb-declarative-form>` and `declarativeForm()` take. */
+export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
+  props: {
+    /** The text of the submit button. */
+    submitLabel: { type: 'string' },
+    /** Shown on the submit button while a commit is in flight, in place of `submitLabel`. The element is
+     * `:state(loading)` meanwhile. */
+    submittingLabel: { type: 'string' },
+    /** The text of the cancel button. Default: the `cancel` message, "Cancel". */
+    cancelLabel: { type: 'string' },
+    /** Leaves the cancel button out. */
+    hideCancel: false,
+    /** The name the form around the element submits the values under, as JSON. */
+    name: { default: '', reflect: true },
+    disabled: { default: false, reflect: true },
+    /** Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits. */
+    readOnly: { default: false, attribute: 'readonly' },
+  },
+  properties: {
+    /** The fields, in order. Each has a `name` of its own; writing one that is empty or used twice
+     * throws. */
+    fields: undefined as readonly DeclarativeField[] | undefined,
+    /** The value of each field at the start, by name. Other `initialValues` later become what a reset
+     * restores, and the fields the user has not edited take them. */
+    initialValues: undefined as Readonly<DeclarativeDraft> | undefined,
+    /** Validates the values on submit (and on blur and edit for a live field), and returns the value to
+     * commit. The person filling in the form reads each issue's `message`: under its field (`path[0]`),
+     * or above the fields for an empty path. An empty `message` shows the generic text; the `invalid`
+     * message translates or replaces both. */
+    parse: undefined as ((draft: DeclarativeDraft) => FormSchemaResult<unknown>) | undefined,
+    /** Saves the parsed value. The form is busy until the returned promise settles. */
+    commit: undefined as DeclarativeFormCommit | undefined,
+    /**
+     * Called when `commit` throws or rejects, with exactly what it threw, so the failure can
+     * be logged or reported; the draft is kept either way. Without it, or when it returns
+     * nothing, the form shows its generic "Changes were not saved" message.
+     *
+     * Return issues in the `parse` shape to tell the user what went wrong instead, typically from a
+     * server rejection (a 409/422): `{ path: ['title'], message: 'Another task already uses this
+     * title.' }` marks the Title field invalid and shows that text with it; `{ path: [], message }`
+     * shows the text above the fields. The messages are shown verbatim, so phrase them calmly, for the
+     * person filling in the form: say what happened and what they can do, never blame them. An error
+     * that is a bug rather than a rejection may be rethrown here: the form still shows the generic
+     * message, and the error surfaces as an unhandled rejection.
+     */
+    commitError: undefined as ((error: unknown) => readonly FormSchemaIssue[] | void) | undefined,
+    /** Content above the fields. */
+    body: undefined as TemplateResult | undefined,
+    /** The `data-testid` of the two buttons. */
+    testIds: undefined as
+      | { readonly cancel?: string | undefined; readonly submit?: string | undefined }
+      | undefined,
+  },
+  events: {
+    /** The user edited a field, or a reset or the browser replaced the values. */
+    'draft-change': eventType<Readonly<DeclarativeDraft>>(),
+    /** The user pressed Cancel. */
+    'form-cancel': eventType(),
+  },
+  required: ['submitLabel', 'fields', 'initialValues', 'parse', 'commit'],
+  messages: declarativeFormText,
+});
 
-/** The field-name contract, checked when a configuration is assigned so no render can fail on it.
+/** Saves what `parse` returned. A method type, so a function that takes the parsed type fits. */
+type DeclarativeFormCommit = {
+  commit(value: unknown): Promise<void> | void;
+}['commit'];
+
+/** The options as the form uses them, where the required ones are set. */
+type FormOptions = FactoryOptions<typeof declarativeFormDeclaration>;
+
+/** The field-name contract, checked when `fields` is written so no render can fail on it.
  * A name is a non-empty string without a lone surrogate (`encodeURIComponent`, which builds the
- * control and error-slot ids, throws a `URIError` on one) and is unique within the configuration
+ * control and error-slot ids, throws a `URIError` on one) and is unique within the form
  * (the draft, the nested-control cache and the ids are all keyed by it). Any other name is
  * accepted: ids percent-encode it into one token. */
 function assertFieldNames(fields: readonly DeclarativeField[]): void {
@@ -247,38 +282,98 @@ function inputValue(event: Event): string {
   return (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
 }
 
-/** A concrete {@link FormAssociatedElement} whose entire shape (fields, labels, parse, commit) comes
- * from its {@link DeclarativeFormConfiguration}, so the element itself carries no domain knowledge.
- * Not self-registering (see file header); register it via {@link defineDeclarativeForm}.
+/**
+ * `<sb-declarative-form>`: a form from a list of fields, with a draft the user edits and a commit.
  *
- * Assigning a configuration throws an `Error` naming the field when a field `name` is empty,
- * contains a lone surrogate or is used by more than one field; the element keeps the previous
- * configuration. The ids it renders embed a per-instance number: read an error slot's id from
+ * ```ts
+ * const form = document.querySelector('sb-declarative-form');
+ * Object.assign(form, { fields, initialValues, parse, commit: save, submitLabel: 'Save' });
+ * form.addEventListener('form-cancel', close);
+ * ```
+ *
+ * The whole shape (fields, labels, `parse`, `commit`) comes from its options, so the element carries no
+ * domain knowledge. The ids it renders embed a per-instance number: read an error slot's id from
  * `fieldErrorId(field)` rather than hard-coding it.
  *
- * One mounted element may be reused for another record: pushing a configuration whose
- * `initialValues` differ (structurally) from the last ones makes them the new baseline that
- * `isDirty` measures against and `resetDraft()` restores. Fields the user has not edited take the
- * new values at once; edited fields keep the user's text and keep the form dirty. Call
- * `resetDraft()` after the push when edits must not carry over to the new record. Re-pushing equal
- * `initialValues` (a refreshed catalog on an open form) changes neither the draft nor the baseline. */
-export class DeclarativeFormElement extends FormAssociatedElement<
-  DeclarativeFormConfiguration,
-  DeclarativeDraft,
-  unknown,
-  DeclarativeFormMessages & FormMessages
-> {
+ * One mounted element may be reused for another record: `initialValues` that differ (structurally) from
+ * the last ones become the new baseline that `isDirty` measures against and `resetDraft()` restores.
+ * Fields the user has not edited take the new values at once; edited fields keep the user's text and
+ * keep the form dirty. Call `resetDraft()` afterwards when edits must not carry over to the new record.
+ * Equal `initialValues` (a refreshed catalog on an open form) change neither the draft nor the baseline.
+ */
+export class DeclarativeFormElement
+  extends /* @__PURE__ */ declaredOptions(
+    declarativeFormDeclaration,
+    FormAssociatedElement<
+      FormOptions,
+      DeclarativeDraft,
+      unknown,
+      DeclarativeFormMessages & FormMessages
+    >
+  )
+{
   protected override get messageSource(): MessageSource<DeclarativeFormMessages & FormMessages> {
     return declarativeFormText;
   }
   /** The `initialValues` the current baseline was built from. A clone, so a host that mutates
    * its object in place and pushes it again still registers as a change. */
   #initialValues: DeclarativeDraft | undefined;
-  /** Rejects an invalid field name (see {@link assertFieldNames}) before any state changes, so a
-   * rejected configuration leaves the previous one in place. */
-  public override set configuration(value: DeclarativeFormConfiguration) {
-    assertFieldNames(value.fields);
-    super.configuration = value;
+  /** Whether the draft is being replaced from code, which `draft-change` does not report. */
+  #writing = false;
+
+  protected override checkOption(name: string, value: unknown): void {
+    if (name === 'fields' && value !== undefined) {
+      assertFieldNames(value as readonly DeclarativeField[]);
+    }
+  }
+
+  protected override optionsChanged(): void {
+    const first = this.configurationOrNull === null;
+    const {
+      body,
+      cancelLabel,
+      commit,
+      commitError,
+      fields,
+      hideCancel,
+      initialValues,
+      parse,
+      submitLabel,
+      submittingLabel,
+      testId,
+      testIds,
+    } = this;
+    this.#writing = true;
+    this.configure({
+      body,
+      cancelLabel,
+      commit: commit!,
+      commitError,
+      fields: fields!,
+      hideCancel,
+      initialValues: initialValues!,
+      parse: parse!,
+      submitLabel: submitLabel!,
+      submittingLabel,
+      testId,
+      testIds,
+    });
+    this.#writing = false;
+    // The browser had restored values before there were fields to show them.
+    if (first && this.isDirty) this.draftChanged(this.draft);
+  }
+
+  // The value is made of the options, so those written in this task count.
+  protected override readControl<T>(which: 'current' | 'default', fallback: T): T {
+    this.flushOptions();
+    return super.readControl(which, fallback);
+  }
+
+  protected override writeControl(which: 'current' | 'default', value: unknown): void {
+    this.flushOptions();
+    this.#writing = true;
+    super.writeControl(which, value);
+    this.#writing = false;
   }
 
   /**
@@ -288,6 +383,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * `sb-textarea` is reached through the native control it renders.
    */
   public override focus(options?: FocusOptions): void {
+    this.flushOptions();
     const control = this.querySelector<HTMLElement>(
       'input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])'
     );
@@ -298,25 +394,22 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     control.focus(options);
   }
 
-  protected override cancel(configuration: DeclarativeFormConfiguration): void {
-    configuration.onCancel();
+  protected override cancel(): void {
+    this.emit('form-cancel');
   }
 
-  protected commitValue(
-    value: unknown,
-    configuration: DeclarativeFormConfiguration
-  ): Promise<void> | void {
-    return configuration.onCommit(value);
+  protected commitValue(value: unknown, { commit }: FormOptions): Promise<void> | void {
+    return commit(value);
   }
 
   protected override commitFailed(
     error: unknown,
-    configuration: DeclarativeFormConfiguration
+    { commitError }: FormOptions
   ): readonly FormSchemaIssue[] | void {
-    return configuration.onCommitError?.(error);
+    return commitError?.(error);
   }
 
-  protected createDraft(configuration: DeclarativeFormConfiguration): DeclarativeDraft {
+  protected createDraft(configuration: FormOptions): DeclarativeDraft {
     return structuredClone(configuration.initialValues);
   }
 
@@ -358,13 +451,13 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   }
 
   /**
-   * Re-baseline when the pushed `initialValues` differ from the last ones (see the class doc). The
-   * base keeps the draft and its pristine baseline for every configuration after the first
-   * (`configurationIdentity()` is `undefined`), which is right for a catalog refresh but would leave a
+   * Re-baseline when the written `initialValues` differ from the last ones (see the class doc). The
+   * base keeps the draft and its pristine baseline for every configuration after the first,
+   * which is right for a catalog refresh but would leave a
    * form reused for another record resetting to, and comparing against, the first record. Fields
    * still equal to the old baseline take the new value; edited fields are kept.
    */
-  protected override configurationChanged(configuration: DeclarativeFormConfiguration): void {
+  protected override configurationChanged(configuration: FormOptions): void {
     const previous = this.#initialValues;
     const next = configuration.initialValues;
     this.#initialValues = structuredClone(next);
@@ -396,7 +489,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       .map((field) => field.name);
   }
 
-  /** The configuration's `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
+  /** The `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
    * issue for each number field holding text that is not a number (`parse` sees `''` there, and could
    * accept it as an empty optional field) and for each required select showing no choice. */
   protected parseDraft(draft: DeclarativeDraft): FormSchemaResult<unknown> {
@@ -492,7 +585,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   }
 
   protected override draftChanged(draft: DeclarativeDraft): void {
-    this.currentConfiguration.onDraftChange?.(draft);
+    if (!this.#writing) this.emit('draft-change', draft);
   }
 
   /** Whether the nested native controls currently carry the in-flight marks (see
@@ -506,7 +599,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * failed save asks them to fix something. Like `button({ loading })`, each control instead gets
    * `aria-disabled="true"` and is guarded: a text control is `readonly`, a checkbox click and a
    * select change are undone, Cancel does nothing, and a second submit is refused by `handleSubmit`.
-   * `disabled` (the configuration's, or a disabled ancestor `<fieldset>`) still disables natively.
+   * `disabled` (the element's own, or a disabled ancestor `<fieldset>`) still disables natively.
    *
    * The nested `input`/`textarea` primitives have no option for this, so their native control is marked
    * here, after the render that created it; the primitives bind neither attribute, so their own renders
@@ -633,16 +726,17 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   };
 
   protected template() {
-    const disabled = this.isDisabled() || (this.currentConfiguration.disabled ?? false);
+    const disabled = this.isDisabled();
     const busy = this.submitting ? 'true' : undefined;
     return html`
       <form
         class="space-y-4 @container"
+        data-testid=${this.currentConfiguration.testId ?? nothing}
         novalidate
         @reset=${this.handleReset}
         @submit=${this.handleSubmit}
       >
-        ${this.currentConfiguration.content ?? nothing} ${this.validationSummary()}
+        ${this.currentConfiguration.body ?? nothing} ${this.validationSummary()}
         ${keyedRepeat(
           this.currentConfiguration.fields,
           // Its own element per field: a field for a secret stays one as long as it lives.
@@ -962,6 +1056,23 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     `;
   }
 }
+
+/**
+ * `<sb-declarative-form>` for a lit template:
+ *
+ * ```ts
+ * declarativeForm({
+ *   fields, initialValues, parse,
+ *   commit: (task) => save(task),
+ *   onFormCancel: () => close(),
+ *   submitLabel: 'Save',
+ * });
+ * ```
+ */
+export const declarativeForm = /* @__PURE__ */ elementFactory(
+  DeclarativeFormElement,
+  'declarative-form'
+);
 
 /** StateBloom's default tag for the declarative form (the `sb-*` prefix, ADR-0006 §2). Pass an
  * explicit tag to {@link defineDeclarativeForm} to register under another. */

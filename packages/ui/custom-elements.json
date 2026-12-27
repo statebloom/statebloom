@@ -1806,20 +1806,78 @@
           },
           "attributes": [
             {
-              "name": "disabled",
+              "name": "submit-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text of the submit button.",
+              "fieldName": "submitLabel"
+            },
+            {
+              "name": "submitting-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown on the submit button while a commit is in flight, in place of `submitLabel`. The element is `:state(loading)` meanwhile.",
+              "fieldName": "submittingLabel"
+            },
+            {
+              "name": "cancel-label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text of the cancel button. Default: the `cancel` message, \"Cancel\".",
+              "fieldName": "cancelLabel"
+            },
+            {
+              "name": "hide-cancel",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
-              "fieldName": "disabled"
+              "description": "Leaves the cancel button out.",
+              "default": "false",
+              "fieldName": "hideCancel"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form around the element submits the values under, as JSON.",
+              "default": "''",
               "fieldName": "name"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "readonly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits.",
+              "default": "false",
+              "fieldName": "readOnly"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             },
             {
               "name": "required",
@@ -1833,11 +1891,46 @@
           "members": [
             {
               "kind": "field",
+              "name": "submitLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The text of the submit button."
+            },
+            {
+              "kind": "field",
+              "name": "submittingLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown on the submit button while a commit is in flight, in place of `submitLabel`. The element is `:state(loading)` meanwhile."
+            },
+            {
+              "kind": "field",
+              "name": "cancelLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The text of the cancel button. Default: the `cancel` message, \"Cancel\"."
+            },
+            {
+              "kind": "field",
+              "name": "hideCancel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Leaves the cancel button out.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form around the element submits the values under, as JSON.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
@@ -1845,7 +1938,98 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "fields",
+              "type": {
+                "text": "readonly DeclarativeField[] | undefined"
+              },
+              "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws."
+            },
+            {
+              "kind": "field",
+              "name": "initialValues",
+              "type": {
+                "text": "Readonly<DeclarativeDraft> | undefined"
+              },
+              "description": "The value of each field at the start, by name. Other `initialValues` later become what a reset restores, and the fields the user has not edited take them."
+            },
+            {
+              "kind": "field",
+              "name": "parse",
+              "type": {
+                "text": "((draft: DeclarativeDraft) => FormSchemaResult<unknown>) | undefined"
+              },
+              "description": "Validates the values on submit (and on blur and edit for a live field), and returns the value to commit. The person filling in the form reads each issue's `message`: under its field (`path[0]`), or above the fields for an empty path. An empty `message` shows the generic text; the `invalid` message translates or replaces both."
+            },
+            {
+              "kind": "field",
+              "name": "commit",
+              "type": {
+                "text": "DeclarativeFormCommit | undefined"
+              },
+              "description": "Saves the parsed value. The form is busy until the returned promise settles."
+            },
+            {
+              "kind": "field",
+              "name": "commitError",
+              "type": {
+                "text": "((error: unknown) => readonly FormSchemaIssue[] | void) | undefined"
+              },
+              "description": "Called when `commit` throws or rejects, with exactly what it threw, so the failure can be logged or reported; the draft is kept either way. Without it, or when it returns nothing, the form shows its generic \"Changes were not saved\" message."
+            },
+            {
+              "kind": "field",
+              "name": "body",
+              "type": {
+                "text": "TemplateResult | undefined"
+              },
+              "description": "Content above the fields."
+            },
+            {
+              "kind": "field",
+              "name": "testIds",
+              "type": {
+                "text": "| { readonly cancel?: string | undefined; readonly submit?: string | undefined } | undefined"
+              },
+              "description": "The `data-testid` of the two buttons."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<DeclarativeFormMessages & FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -1902,14 +2086,6 @@
             },
             {
               "kind": "field",
-              "name": "readOnly",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
-            },
-            {
-              "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
@@ -1930,27 +2106,26 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by `configure`. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, the first `configure`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
               "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "DeclarativeFormConfiguration"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
-            },
-            {
-              "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<DeclarativeFormMessages & FormMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
             }
           ],
-          "events": [],
+          "events": [
+            {
+              "name": "draft-change",
+              "type": {
+                "text": "CustomEvent<Readonly<DeclarativeDraft>>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "form-cancel",
+              "type": {
+                "text": "CustomEvent"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            }
+          ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [
@@ -1995,50 +2170,203 @@
           "tagName": "sb-input-otp",
           "description": "Default tag registered by `defineInputOtp()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "FormAssociatedElement"
+            "name": "DeclaredElement"
           },
           "attributes": [
             {
-              "name": "disabled",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible `<label>` of the field, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the field.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "hint",
+              "type": {
+                "text": "string"
+              },
+              "description": "Help that is always there, under the boxes and in the field's description.",
+              "fieldName": "hint"
+            },
+            {
+              "name": "error-message",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown under the boxes while `invalid` is set, and announced when it appears.",
+              "fieldName": "errorMessage"
+            },
+            {
+              "name": "invalid",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
-              "fieldName": "disabled"
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false",
+              "fieldName": "invalid"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form submits the code under.",
+              "default": "''",
               "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
             },
             {
               "name": "required",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "description": "The form needs a code here. Shows a ` *` after the label.",
+              "default": "false",
               "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+              "default": "6",
+              "fieldName": "length"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             }
           ],
           "members": [
             {
               "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible `<label>` of the field, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the field."
+            },
+            {
+              "kind": "field",
+              "name": "hint",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Help that is always there, under the boxes and in the field's description."
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown under the boxes while `invalid` is set, and announced when it appears."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form submits the code under.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "string"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "description": "The code. What is read has only ASCII digits, and at most `length` of them. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
             },
             {
               "kind": "field",
@@ -2046,7 +2374,52 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+              "description": "The form needs a code here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "length",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+              "default": "6"
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -2095,55 +2468,6 @@
             },
             {
               "kind": "field",
-              "name": "readOnly",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "string"
-              },
-              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "string"
-              },
-              "description": "What a form reset restores, and what shows until something changes the value."
-            },
-            {
-              "kind": "field",
-              "name": "isDirty",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "InputOtpConfiguration"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
-            },
-            {
-              "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<FormMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'text'"
@@ -2158,30 +2482,20 @@
               "type": {
                 "text": "InputEvent"
               },
-              "description": "The value changes."
+              "description": "The native event."
             },
             {
               "name": "change",
               "type": {
                 "text": "Event"
               },
-              "description": "The value is committed."
+              "description": "The native event."
             }
           ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": [
-            {
-              "name": "loading"
-            },
-            {
-              "name": "readonly"
-            },
-            {
-              "name": "dirty"
-            }
-          ]
+          "cssStates": []
         }
       ],
       "exports": [

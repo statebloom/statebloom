@@ -30,14 +30,14 @@ export type FormSchemaResult<Value> =
     };
 
 /** What a host can write before the tag is defined, in the order it is applied again: the first
- * render sees `readOnly` and the form members, and a value outranks the configuration it goes with. */
+ * render sees `readOnly` and the form members, and a value outranks the draft of the first
+ * `configure()`. A subclass takes its own properties with `upgradeProperties()` or `declaredOptions()`. */
 const UPGRADED_PROPERTIES = [
   'messages',
   'readOnly',
   'name',
   'disabled',
   'required',
-  'configuration',
   'defaultValue',
   'defaultChecked',
   'value',
@@ -445,8 +445,8 @@ export abstract class FormAssociatedElement<
     return early === undefined ? fallback : (early.value as T);
   }
 
-  /** Write the current or the default value; before the first `configuration` it is kept for the draft
-   * that configuration builds. */
+  /** Write the current or the default value; before the first {@link configure} it is kept for the draft
+   * that call builds. */
   protected writeControl(which: 'current' | 'default', value: unknown): void {
     if (this.draftValue === null || this.initialDraftValue === null) {
       this.early[which] = { value };
@@ -477,9 +477,9 @@ export abstract class FormAssociatedElement<
   }
 
   /** Form-level unsaved-changes flag: true when the current draft differs from the
-   * `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read
+   * `initialDraftValue` snapshot taken by {@link configure}. Computed at the first read
    * after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`,
-   * `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that
+   * `resetDraft`, the first {@link configure}) and cached until the next replacement, so a render that
    * changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is
    * replaced, never mutated in place, so the cache cannot go stale. The comparison is structural
    * over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested
@@ -495,17 +495,17 @@ export abstract class FormAssociatedElement<
     return this.dirtyValue;
   }
 
-  public set configuration(value: Configuration) {
-    if (
-      this.configurationValue &&
-      Object.is(
-        this.configurationIdentity(this.configurationValue),
-        this.configurationIdentity(value)
-      )
-    ) {
+  /**
+   * Set what the form is built from. A subclass calls it from its own properties. The first call builds
+   * the draft with {@link createDraft} and renders. A later one keeps the draft, which is the user's
+   * unfinished input, and renders again; {@link configurationChanged} is where a subclass brings the draft
+   * up to date with other data, through {@link rebaseDraft}.
+   */
+  protected configure(value: Configuration): void {
+    if (this.configurationValue !== null) {
       this.configurationValue = value;
-      // The kept draft's restorable state can depend on the configuration (a control reconfigured
-      // as a password must stop offering its value as state), so it is re-derived here too.
+      // The kept draft's restorable state can depend on the configuration (a field that became a
+      // secret must stop offering its value as state), so it is re-derived here too.
       this.refreshFormValue();
       this.requestRender();
       this.configurationChanged(value);
@@ -600,8 +600,8 @@ export abstract class FormAssociatedElement<
    * default JSON serialisation: the members of a JSON object that {@link restoresMember} accepts are
    * laid over `draft` (`Set`/`Map`/`Date`/bigint members keep their current value, JSON being lossy
    * for them), and anything else is ignored. A subclass that overrides `restorableState` (or `serializeFormValue`, which it defaults
-   * to) overrides this too. A state can arrive before the first `configuration`; it is then passed
-   * here once that configuration is set, so `currentConfiguration` is always readable. A control
+   * to) overrides this too. A state can arrive before the first {@link configure}; it is then passed
+   * here once the configuration is set, so `currentConfiguration` is always readable. A control
    * whose value must never be restored (a password) returns `null` here as well, which also discards
    * a state an older version stored.
    */
@@ -824,38 +824,8 @@ export abstract class FormAssociatedElement<
     this.applyValidityFromIssues();
   }
 
+  /** Runs after every {@link configure}, once the form was rendered. */
   protected configurationChanged(_configuration: Configuration): void {}
-
-  /**
-   * What makes an incoming configuration "the same entity" as the current one, compared with
-   * `Object.is` by the `configuration` setter above. Same identity => the existing draft is kept and
-   * the element merely re-renders; different identity => the draft is rebuilt from the new
-   * configuration (and `touchedFields`/validation/form value reset with it).
-   *
-   * The default returns `undefined` for every configuration, i.e. "always the same entity", so after
-   * the first assignment every `.configuration =` keeps the draft. Content-shaped primitives rely on
-   * this: the draft is the user's in-progress input, and a caller re-rendering for an unrelated
-   * reason must not clobber it. Examples are `input`/`textarea` (a visibility toggle flipping `type`
-   * while the typed value stays put) and every `DeclarativeFormElement` (callers push refreshed
-   * catalogs/impact previews onto an open, half-filled form on every store tick).
-   *
-   * Override it in a state-shaped primitive, where the configuration's state is what a caller
-   * legitimately pushes and there is no in-progress authoring to protect: `checkbox`/`switch` return
-   * a composite of `checked`/`indeterminate`/`value` for this reason. With the default, every
-   * caller-pushed `checked` would be dropped.
-   *
-   * A content-shaped primitive may also override it conditionally, to honour an explicit opt-in on
-   * its own configuration: `input`'s `controlled: true`, for a caller whose value has an external
-   * source of truth (a URL-derived search box). A configuration omitting the flag still returns this
-   * `undefined` sentinel, so every unflagged consumer gets the draft-preserving default.
-   *
-   * Return a primitive, never an object: `Object.is` compares objects by reference, so a fresh object
-   * literal is unequal on every call and would force a draft rebuild unconditionally, discarding the
-   * cheap in-place path for cosmetic-only changes.
-   */
-  protected configurationIdentity(_configuration: Configuration): unknown {
-    return undefined;
-  }
 
   protected serializeFormValue(draft: Draft): string | null {
     return serializeJson(draft);
@@ -914,7 +884,7 @@ export abstract class FormAssociatedElement<
   }
 
   /** Called after every draft replacement: `updateDraft`, `setDraft` (so `rebaseDraft` and a restored
-   * form state), `resetDraft`, and a `configuration` that builds a new draft. The baseline is already
+   * form state), `resetDraft`, and the {@link configure} that builds the draft. The baseline is already
    * set, so `isDirty` reads the new state. */
   protected draftChanged(_draft: Draft): void {}
 
@@ -1334,7 +1304,7 @@ export abstract class FormAssociatedElement<
    * Re-render the template, after writing the ADR-0008 custom states. Every
    * change the base makes renders through here; a subclass calls it when its template depends on
    * something the base does not track (an observed host attribute, say). A no-op until the first
-   * `configuration` has built the draft, so it is safe to call from `attributeChangedCallback`
+   * {@link configure} has built the draft, so it is safe to call from `attributeChangedCallback`
    * during the upgrade.
    */
   protected requestRender(): void {

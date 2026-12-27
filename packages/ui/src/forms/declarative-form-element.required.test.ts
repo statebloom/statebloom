@@ -8,6 +8,7 @@ import {
   type DeclarativeField,
   type DeclarativeFormElement,
 } from './declarative-form-element.js';
+import { configure } from './declarative-form.test.support.js';
 
 beforeAll(() => defineDeclarativeForm());
 afterEach(() => document.body.replaceChildren());
@@ -19,15 +20,15 @@ const options = [
 
 function mount(field: DeclarativeField): DeclarativeFormElement {
   const element = document.createElement('sb-declarative-form') as DeclarativeFormElement;
-  element.configuration = {
+  configure(element, {
     cancelLabel: 'Cancel',
     fields: [field],
     initialValues: {},
-    onCancel: vi.fn(),
-    onCommit: vi.fn(),
+    onFormCancel: vi.fn(),
+    commit: vi.fn(),
     parse: (draft) => ({ data: draft, success: true }),
     submitLabel: 'Save',
-  };
+  });
   document.body.append(element);
   return element;
 }

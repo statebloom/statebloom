@@ -1,21 +1,19 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { InputOtpElement, type InputOtpConfiguration } from './input-otp.js';
+import { render } from '@statebloom/view';
+import { page } from 'vitest/browser';
+import { renderInto, taskEnd } from './declared.test.support.js';
+import { defineInputOtp, inputOtp, type InputOtpElement } from './input-otp.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
-// Guard registration: the transform may prune the module-level `defineElement` side effect when
-// the element is only referenced in erased type positions (the un-upgraded-element trap;
-// same guard `input.a11y.test.ts`/`textarea.a11y.test.ts` use).
-beforeAll(() => {
-  if (!customElements.get('sb-input-otp')) {
-    customElements.define('sb-input-otp', InputOtpElement);
-  }
-});
+beforeAll(() => defineInputOtp());
 
-function mount(config: Partial<InputOtpConfiguration> = {}): InputOtpElement {
-  const el = document.createElement('sb-input-otp') as InputOtpElement;
-  document.body.append(el);
-  el.configuration = { label: 'Verification code', ...config };
+function mount(options: Partial<InputOtpElement> = {}, parent: HTMLElement = document.body) {
+  const el = Object.assign(document.createElement('sb-input-otp'), {
+    label: 'Verification code',
+    ...options,
+  });
+  parent.append(el);
   return el;
 }
 
@@ -30,9 +28,10 @@ const activeBoxIndex = (el: InputOtpElement): number | undefined => {
   return active ? Number(active.dataset.otpIndex) : undefined;
 };
 
-function typeValue(input: HTMLInputElement, value: string): void {
+async function typeValue(input: HTMLInputElement, value: string): Promise<void> {
   input.value = value;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  await taskEnd();
 }
 
 afterEach(() => {
@@ -95,55 +94,58 @@ describe('InputOtpElement a11y', () => {
   // movement derived from the value length).
   // ---------------------------------------------------------------------------------------------
   describe('paste-splitting', () => {
-    it('populates the full value from a single paste of a complete code', () => {
+    it('populates the full value from a single paste of a complete code', async () => {
       const onInput = vi.fn();
-      const el = mount({ onInput });
+      const el = mount();
+      el.addEventListener('input', () => onInput(el.value));
       const input = otpInputOf(el);
-      typeValue(input, '123456');
+      await typeValue(input, '123456');
       expect(input.value).toBe('123456');
       expect(onInput).toHaveBeenCalledWith('123456');
     });
 
-    it('sanitizes a pasted value by stripping non-digits (including whitespace) and truncates to length', () => {
+    it('sanitizes a pasted value by stripping non-digits (including whitespace) and truncates to length', async () => {
       const el = mount({ length: 6 });
       const input = otpInputOf(el);
-      typeValue(input, '123 456 7890');
+      await typeValue(input, '123 456 7890');
       expect(input.value).toBe('123456');
     });
   });
 
   describe('auto-advance and backspace-to-previous', () => {
-    it('advances the active box index as digits are entered', () => {
+    it('advances the active box index as digits are entered', async () => {
       const el = mount();
       const input = otpInputOf(el);
       expect(activeBoxIndex(el)).toBe(0);
-      typeValue(input, '1');
+      await typeValue(input, '1');
       expect(activeBoxIndex(el)).toBe(1);
-      typeValue(input, '12');
+      await typeValue(input, '12');
       expect(activeBoxIndex(el)).toBe(2);
     });
 
-    it('moves the active box index back on backspace (deleting a character)', () => {
+    it('moves the active box index back on backspace (deleting a character)', async () => {
       const el = mount({ value: '123' });
       const input = otpInputOf(el);
+      await el.updateComplete;
       expect(activeBoxIndex(el)).toBe(3);
-      typeValue(input, '12');
+      await typeValue(input, '12');
       expect(activeBoxIndex(el)).toBe(2);
-      typeValue(input, '1');
+      await typeValue(input, '1');
       expect(activeBoxIndex(el)).toBe(1);
     });
 
-    it('caps the active box index at the last box once the code is complete', () => {
+    it('caps the active box index at the last box once the code is complete', async () => {
       const el = mount({ length: 4, value: '1234' });
+      await el.updateComplete;
       expect(activeBoxIndex(el)).toBe(3);
     });
   });
 
   describe('digit-only input', () => {
-    it('rejects non-digit characters, keeping only the digits typed', () => {
+    it('rejects non-digit characters, keeping only the digits typed', async () => {
       const el = mount();
       const input = otpInputOf(el);
-      typeValue(input, 'a1b2c3');
+      await typeValue(input, 'a1b2c3');
       expect(input.value).toBe('123');
     });
 
@@ -152,19 +154,20 @@ describe('InputOtpElement a11y', () => {
       expect(otpInputOf(el).value).toBe('1234');
     });
 
-    it('never lets typed/pasted input exceed the configured length', () => {
+    it('never lets typed/pasted input exceed the configured length', async () => {
       const el = mount({ length: 4 });
       const input = otpInputOf(el);
-      typeValue(input, '123456789');
+      await typeValue(input, '123456789');
       expect(input.value).toBe('1234');
     });
 
-    it('sets no native maxlength so a formatted paste is not truncated before sanitizing', () => {
+    it('sets no native maxlength so a formatted paste is not truncated before sanitizing', async () => {
       const el = mount({ length: 6 });
       expect(otpInputOf(el).hasAttribute('maxlength')).toBe(false);
       const onInput = vi.fn();
-      const el2 = mount({ length: 6, onInput });
-      typeValue(otpInputOf(el2), '123 456');
+      const el2 = mount({ length: 6 });
+      el2.addEventListener('input', () => onInput(el2.value));
+      await typeValue(otpInputOf(el2), '123 456');
       expect(otpInputOf(el2).value).toBe('123456');
       expect(onInput).toHaveBeenCalledWith('123456');
     });
@@ -187,18 +190,16 @@ describe('InputOtpElement a11y', () => {
       expect(el.getAttribute('data-invalid')).toBe('');
     });
 
-    it('keeps aria-invalid while invalid stays true across input events ', () => {
-      const config = { errorMessage: 'x', invalid: true, label: 'Verification code' };
-      const el = mount(config);
+    it('keeps aria-invalid while invalid stays true across input events ', async () => {
+      const el = mount({ errorMessage: 'x', invalid: true });
       const control = otpInputOf(el);
-      control.value = 'a';
-      control.dispatchEvent(new Event('input', { bubbles: true }));
-      el.configuration = { ...config };
+      await typeValue(control, 'a');
       expect(control.getAttribute('aria-invalid')).toBe('true');
       expect(el.hasAttribute('data-invalid')).toBe(true);
 
       // clearing invalid renders "false"
-      el.configuration = { ...config, invalid: false };
+      el.invalid = false;
+      await el.updateComplete;
       expect(control.getAttribute('aria-invalid')).toBe('false');
     });
 
@@ -261,7 +262,7 @@ describe('InputOtpElement a11y', () => {
   // presentational surface (the boxes wrapper; the real input is invisible), so a conflicting
   // consumer utility deterministically beats the primitive's own default.
   it('lets a conflicting consumer class deterministically win the primitive default on the boxes wrapper', () => {
-    const el = mount({ class: 'gap-4' });
+    const el = mount({ rootClass: 'gap-4' });
     const cls = boxesOf(el).getAttribute('class') ?? '';
     expect(cls).toContain('gap-4');
     expect(cls).not.toContain('gap-2');
@@ -282,67 +283,73 @@ describe('InputOtpElement a11y', () => {
       expect(span.className).not.toMatch(/(?:^|\s)h-\d/);
     }
   });
-
-  // Form participation through FormAssociatedElement, mirroring checkbox/switch's own assertion
-  // pattern (jsdom's attachInternals() fallback does not implement setFormValue for real FormData
-  // construction, so `value` is the base-exposed assertion point).
-  it('participates in form submission via FormAssociatedElement (value)', () => {
-    const el = mount({ name: 'code' });
-    const input = otpInputOf(el);
-    typeValue(input, '123456');
-    expect(el.value).toBe('123456');
-  });
 });
 
 describe('InputOtpElement native form reset', () => {
-  // jsdom resets the light-DOM control natively on `form.reset()` but never invokes the element's
-  // `formResetCallback`; a real browser runs the native reset first and the callback after.
-  it('keeps an untouched seeded code in the DOM and in FormData after reset', () => {
+  // The browser empties the inner field before it tells the element.
+  it('keeps an untouched default in the DOM and in FormData after reset', () => {
     const form = document.createElement('form');
     document.body.append(form);
-    const el = document.createElement('sb-input-otp') as InputOtpElement;
-    form.append(el);
-    el.configuration = { label: 'Code', name: 'code', value: '123' };
-    const input = otpInputOf(el);
-    expect(input.value).toBe('123');
-
+    const el = mount({ defaultValue: '123', name: 'code' }, form);
     form.reset();
-    el.formResetCallback();
-
-    expect(input.value).toBe('123');
+    expect(otpInputOf(el).value).toBe('123');
     expect(new FormData(form).get('code')).toBe('123');
   });
 });
 
-// A caller clearing the code after a failed verification, and a shrinking `length`.
-describe('InputOtpElement — pushed clear and length decrease', () => {
-  it('a controlled pushed value: "" clears the typed code', () => {
-    const el = mount({ controlled: true, value: '' });
-    // The caller round-trips each keystroke into its own state and pushes it back.
-    typeValue(otpInputOf(el), '123456');
-    el.configuration = { controlled: true, label: 'Verification code', value: '123456' };
-    expect(otpInputOf(el).value).toBe('123456');
-    // Verification failed: the caller resets its state.
-    el.configuration = { controlled: true, label: 'Verification code', value: '' };
+describe('InputOtpElement written from code', () => {
+  it('a written value replaces the typed code, in the field and in the boxes', async () => {
+    const el = mount();
+    await typeValue(otpInputOf(el), '123456');
+    // The code was refused, so the page empties the field.
+    el.value = '';
     expect(otpInputOf(el).value).toBe('');
+    await el.updateComplete;
     expect(boxSpansOf(el).every((span) => span.textContent === '')).toBe(true);
   });
 
-  it('without `controlled`, a re-render keeps the typed code', () => {
-    const el = mount({ value: '' });
-    typeValue(otpInputOf(el), '123');
-    el.configuration = { label: 'Verification code', value: '' };
-    expect(otpInputOf(el).value).toBe('123');
+  it('inputOtp() with a value drives the field, and without one leaves it alone', async () => {
+    const onInput = vi.fn();
+    const driven = () => inputOtp({ label: 'Code', onInput, value: '12' });
+    const host = renderInto(driven());
+    await typeValue(host.querySelector('input')!, '123');
+    expect(onInput).toHaveBeenCalledExactlyOnceWith('123', expect.any(Event));
+    render(driven(), host);
+    expect(host.querySelector('input')!.value).toBe('12');
+
+    const free = (hint: string) => inputOtp({ hint, label: 'Code' });
+    const other = renderInto(free('One'));
+    await typeValue(other.querySelector('input')!, '123');
+    render(free('Two'), other);
+    expect(other.querySelector('input')!.value).toBe('123');
   });
 
-  it('a smaller length trims the draft and the submitted value', () => {
+  it('a smaller length trims the code and the submitted value', () => {
     const form = document.createElement('form');
-    const el = document.createElement('sb-input-otp') as InputOtpElement;
-    form.append(el);
     document.body.append(form);
-    el.configuration = { label: 'Code', length: 6, name: 'code', value: '123456' };
-    el.configuration = { label: 'Code', length: 4, name: 'code', value: '123456' };
+    const el = mount({ defaultValue: '123456', name: 'code' }, form);
+    el.length = 4;
     expect(otpInputOf(el).value).toBe('1234');
+    expect(el.value).toBe('1234');
     expect(new FormData(form).get('code')).toBe('1234');
   });
+});
+
+it('works from HTML alone, named and described by the page', () => {
+  document.body.innerHTML = `<form>
+    <label for="otp">Code</label><p id="more">Sent by email.</p>
+    <sb-input-otp id="otp" name="code" length="4" value="12-3" describedby="more" hint="Four digits."
+      required></sb-input-otp></form>`;
+  const el = document.querySelector('sb-input-otp')!;
+  const input = page.getByRole('textbox', { exact: true, name: 'Code' }).element();
+  expect(otpInputOf(el)).toBe(input);
+  const texts = input
+    .getAttribute('aria-describedby')!
+    .split(' ')
+    .map((id) => document.getElementById(id)!.textContent);
+  expect(texts).toEqual(['Sent by email.', 'Four digits.']);
+  expect(boxSpansOf(el)).toHaveLength(4);
+  expect([...new FormData(document.querySelector('form')!)]).toEqual([['code', '123']]);
+  el.value = '';
+  expect(el.validity.valueMissing).toBe(true);
 });

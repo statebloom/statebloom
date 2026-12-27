@@ -21,6 +21,9 @@ class FieldError extends Error {
 }
 
 class CommitErrorProbe extends FormAssociatedElement<TitleDraft, TitleDraft, TitleDraft> {
+  public override configure(configuration: TitleDraft): void {
+    super.configure(configuration);
+  }
   public failure: unknown = new Error('offline');
   public mapFailure: ((error: unknown) => readonly FormSchemaIssue[] | void) | undefined;
   public readonly observed: unknown[] = [];
@@ -67,7 +70,7 @@ defineElement('sb-commit-error-probe', CommitErrorProbe);
 
 function mount(element: CommitErrorProbe): CommitErrorProbe {
   document.body.append(element);
-  element.configuration = { title: 'Launch plan' };
+  element.configure({ title: 'Launch plan' });
   return element;
 }
 

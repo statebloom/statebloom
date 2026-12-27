@@ -26,13 +26,12 @@ const entry = `
 import { html, render } from ${source('../node_modules/@statebloom/view/dist/view.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
-import { defineDeclarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};
 defineInput();
 defineTextarea();
-defineDeclarativeForm();
 const tones = ${JSON.stringify(TONES)};
 const sizes = ${JSON.stringify(SIZES)};
 render(
@@ -40,7 +39,7 @@ render(
     \${tones.map((tone) => button({ testId: 'subtle-' + tone, tone, variant: 'subtle' }, tone))}
     \${button({ testId: 'primary', variant: 'primary' }, 'Primary')}
     \${skeleton({ testId: 'skeleton' })}
-    <sb-declarative-form .configuration=\${{ cancelLabel: 'Cancel', fields: [], initialValues: {}, onCancel: () => {}, onCommit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' }}></sb-declarative-form>
+    \${declarativeForm({ fields: [], initialValues: {}, commit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' })}
     \${sizes.map((size) => html\`<sb-input data-size=\${size} label=\${'Name ' + size} size=\${size}></sb-input>\`)}
     \${sizes.map((size) => html\`<sb-textarea data-size=\${size} label=\${'Note ' + size} size=\${size}></sb-textarea>\`)}
     \${sizes.map((size) => html\`<div data-select-size=\${size} class=\${selectTriggerClass({ size })}>Choose</div>\`)}

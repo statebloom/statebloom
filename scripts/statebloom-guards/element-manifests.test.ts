@@ -55,7 +55,7 @@ class BoxItemElement extends PartBase {
   }
 }
 
-class FieldElement extends FormAssociatedElement<BoxConfiguration, string, string> {}
+class FieldElement extends ConfigurationElement<BoxConfiguration> {}
 
 interface CrateConfiguration extends Omit<BoxConfiguration, 'label'> { readonly label?: Element }
 class CrateElement extends TemplateElement<CrateConfiguration> {}
@@ -169,8 +169,8 @@ describe('scanElements', () => {
     );
     const [dial, note] = elements;
     const names = (list: { name: string }[]) => list.map(({ name }) => name).sort();
-    const form = ['configuration', 'disabled', 'name', 'required', 'validity', 'value'];
-    expect(names(dial.members)).toEqual(form);
+    const form = ['disabled', 'name', 'required', 'validity', 'value'];
+    expect(names(dial.members)).toEqual(['configuration', ...form]);
     // The base class has the text of its errors.
     expect(names(note.members)).toEqual([...form, 'messages'].sort());
     expect(names(dial.attributes)).toEqual(['disabled', 'name', 'required']);
@@ -184,6 +184,56 @@ describe('scanElements', () => {
     expect(note.members.find(({ name }: { name: string }) => name === 'value')).toMatchObject({
       description: 'The text.',
     });
+  });
+
+  it('reads the declaration behind `declaredOptions()` over a form base class', () => {
+    const base = `
+      export abstract class FormControlElement extends HTMLElementBase {
+        public get name(): string { return ''; }
+        public get disabled(): boolean { return false; }
+        public get required(): boolean { return false; }
+      }
+      export abstract class FormAssociatedElement<C, D, V> extends formControl(HTMLElementBase) {
+        public get readOnly(): boolean { return false; }
+        public get isDirty(): boolean { return false; }
+        render(): void { this.customStates.set('dirty', true); }
+      }
+    `;
+    const form = `
+      const text: MessageSource<ProfileMessages> = source;
+      const profile = declareElement({
+        props: { heading: { type: 'string' }, readOnly: { default: false, attribute: 'readonly' } },
+        properties: { user: undefined as User | undefined },
+        events: { 'user-save': eventType<User>() },
+        messages: text,
+      });
+      class ProfileElement extends declaredOptions(profile, FormAssociatedElement<User, Draft, User>) {}
+      export function defineProfile(tag = resolveTag('profile')): void { defineElement(tag, ProfileElement); }
+    `;
+    const [{ elements }] = scanElements(
+      [{ path: 'src/profile.ts', text: form }],
+      [{ path: 'src/forms.ts', text: base }]
+    );
+    const [element] = elements;
+    const names = (list: { name: string }[]) => list.map(({ name }) => name).sort();
+    expect(element.superclass).toBe('FormAssociatedElement');
+    expect(names(element.attributes)).toEqual(
+      expect.arrayContaining(['disabled', 'heading', 'name', 'readonly', 'required'])
+    );
+    expect(names(element.members)).toEqual([
+      'disabled',
+      'heading',
+      'isDirty',
+      'messages',
+      'name',
+      'readOnly',
+      'required',
+      'testId',
+      'updateComplete',
+      'user',
+    ]);
+    expect(names(element.events)).toEqual(['user-save']);
+    expect(element.cssStates).toEqual(['dirty']);
   });
 
   it('follows a base class into another file that registers an element', () => {

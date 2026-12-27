@@ -10,8 +10,9 @@
 // Import both subpaths when you need both; they are separate layers on purpose.
 export {
   DECLARATIVE_FORM_DEFAULT_TAG,
+  declarativeForm,
+  declarativeFormDeclaration,
   DeclarativeFormElement,
   defineDeclarativeForm,
   type DeclarativeField,
-  type DeclarativeFormConfiguration,
 } from './declarative-form-element.js';

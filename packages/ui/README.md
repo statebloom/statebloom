@@ -61,9 +61,9 @@ says what it costs and when an override still loses.
 
 ### Components
 
-Kind: **element** = custom element, call the `define*` first, then set `.configuration` (`button`,
-`input`, `switch` and `textarea` take attributes and properties instead, see
-[Attributes, properties and events](#attributes-properties-and-events));
+Kind: **element** = custom element, call the `define*` first, then write its attributes and
+properties (see [Attributes, properties and events](#attributes-properties-and-events)), or set
+`.configuration` on `avatar`, `tabs` and the elements for the template functions;
 **template** = function returning a `TemplateResult`; **class** = function returning a Tailwind class
 string for your own markup; **handle** = imperative function returning a handle (mounts its own element).
 A module with two kinds has the same component in both forms; use the element where you do not write
@@ -76,7 +76,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
 | `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
-| `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
+| `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
 | `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
@@ -199,7 +199,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `lg` `sm`      |
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-input-otp`        | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
+| `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--surface-muted` `--accent-strong` `--neutral-strong` `--info-strong` `--success-strong` `--warning-strong` `--danger-strong` | `sm` `md` `lg` |
@@ -1227,13 +1227,12 @@ input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
 
 `checked` and `defaultChecked` work the same way on a switch.
 
-## `input-otp`: `controlled` mode and `length`
+## `input-otp`: the value and `length`
 
-`input-otp` takes the same `controlled` flag as `input`, with the same semantics: a controlled host
-that round-trips `onInput` into its own state can push `value: ''` to clear the code, for example
-after a failed verification. Without the flag the typed code is kept across re-renders. Lowering
-`length` trims a code that no longer fits, in both modes, so the element never holds or submits more
-digits than it has boxes.
+`value` holds digits only and at most `length` of them (default 6), whatever was typed, pasted or written.
+Write `value = ''` to clear the code, for example after a refused one. In a template, pass `value` and take
+the code from `onInput` to drive the field; without `value` a render leaves the typed code alone. A smaller
+`length` trims the code, so the element never submits more digits than it has boxes.
 
 ## `input`, `input-otp` and `textarea`: what a form submits
 
@@ -1241,9 +1240,8 @@ These elements put the raw string in `new FormData(form)`, like a native text co
 for `input` and `textarea`, the code for `input-otp`. An empty value is an entry with an empty
 string. A disabled control contributes nothing.
 
-With `sb-input` and `sb-textarea` the tag submits under its `name`, and the field it renders has no name
-of its own. A field you wrote inside the tag submits itself, and the tag submits nothing. `sb-input-otp`
-takes `name` from its attribute, or from `configuration.name`.
+The tag submits under its `name`, and the field it renders has no name of its own. A field you wrote inside
+an `sb-input` or `sb-textarea` submits itself, and the tag submits nothing.
 
 ## Passwords, one-time codes and card numbers are not restored
 
@@ -1282,7 +1280,7 @@ both values have the same JSON type; any other member is ignored. Override the h
 optional member that starts absent, to accept `null` for a member that starts with a value, or to
 validate what is inside an array or object. `__proto__` is never restored. A `DeclarativeFormElement`
 accepts every declared field except a secret one, listed in `initialValues` or not, when the value
-suits the field's kind. A conditional field, one your `onDraftChange` adds to `fields` later, is not
+suits the field's kind. A conditional field, one you add to `fields` on `draft-change`, is not
 declared yet when the state is restored: list it in `initialValues`, or its saved value is dropped.
 
 ## `checkbox-group`: items and value
@@ -1347,11 +1345,39 @@ change the value from the keyboard.
 `indeterminate` shows the mixed state. It is a property, as on a native checkbox, and changes neither
 `checked` nor what the form submits. A click clears it and checks the box.
 
+## `sb-declarative-form`: a form from a list of fields
+
+```ts
+html`${declarativeForm({
+  fields: [
+    { kind: 'input', label: 'Title', name: 'title', required: true },
+    { kind: 'textarea', label: 'Note', name: 'note' },
+  ],
+  initialValues: { title: task.title, note: task.note },
+  parse: (draft) => parseTask(draft),
+  commit: (value) => save(value),
+  onFormCancel: () => close(),
+  submitLabel: 'Save',
+})}`;
+```
+
+- **Required** are `fields`, `initialValues`, `parse`, `commit` and `submitLabel`. The form shows nothing
+  until it has all of them. `submit-label`, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`
+  and `readonly` are attributes too; the others are properties.
+- **`parse` and `commit` are functions whose results the form uses**, so they are options and not events.
+  `commit` receives what `parse` returned, and the form is busy until its promise settles. `commitError`
+  receives what it threw and can return the messages to show.
+- **`draft-change`** fires when the user edited a field, and when a reset or the browser replaced the values.
+  Its `detail` is the draft. Writing options or `value` fires nothing. **`form-cancel`** fires when Cancel is
+  pressed.
+- **`initialValues`** can be written again. Equal ones change nothing. Different ones are a new record: a
+  reset returns to them, and the fields the user has not edited take them.
+- **`readonly`** sets `:state(readonly)` for your styles. The fields still take edits.
+
 ## `DeclarativeFormElement`: field names and ids
 
-Every field `name` must be non-empty, well-formed (no lone surrogate) and unique within the
-configuration. Assigning a configuration that breaks this throws an `Error` naming the field, and the
-element keeps its previous configuration. Names with spaces, `%` or astral characters are accepted
+Every field `name` must be non-empty, well-formed (no lone surrogate) and unique within the form. Writing
+`fields` that break this throws an `Error` naming the field, and the element keeps the previous ones. Names with spaces, `%` or astral characters are accepted
 and percent-encoded into one id token.
 
 The element renders ids that embed a number unique to the instance, so two forms on one page never
@@ -1372,7 +1398,7 @@ none of its options holds its value is refused whatever `parse` says.
 ## `DeclarativeFormElement`: a select value without an option
 
 A `select` shows no choice while none of its `options` holds the field's value: the initial value is
-not listed, or a refresh removed the option the user had picked. `parse`, and so `onCommit`, then
+not listed, or a refresh removed the option the user had picked. `parse`, and so `commit`, then
 receives `''` for the field, as the native control submits nothing. The draft keeps the value, so the
 choice shows again when a later refresh brings the option back. To offer an explicit empty choice,
 list an option with the value `''`.
@@ -1410,19 +1436,20 @@ the fields appear only when the press ends. The buttons therefore stay where the
 are until the release, and the first click submits or cancels. Leaving the field with the keyboard
 shows the error at once.
 
-While `onCommit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
+While `commit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
 (text fields are `readonly`, a checkbox or select change is undone, Cancel and a second submit do
 nothing). They are not natively disabled, so the control that had focus keeps it; style the in-flight
-state with the host's `:state(loading)`. The configuration's `disabled` and a disabled `<fieldset>`
+state with the host's `:state(loading)`. `disabled` and a disabled `<fieldset>`
 still disable the controls natively.
 
 When a submit fails, focus moves to the first invalid field, or to the summary above the fields when
-no field is invalid (a failed save with no field issue from `onCommitError`).
+no field is invalid (a failed save with no field issue from `commitError`).
 
 ## Attributes, properties and events
 
-`<sb-button>` and `<sb-switch>` work from HTML alone. Define them once, then write them in one of two
-forms:
+The button and every form control work from HTML alone. Define them once. `sb-button`, `sb-input`,
+`sb-textarea`, `sb-checkbox`, `sb-switch` and `sb-slider` take your own control or attributes. The others
+take attributes only:
 
 ```html
 <!-- You write the native control. The element gives it its look and what is missing around it. -->

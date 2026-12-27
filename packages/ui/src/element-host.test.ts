@@ -90,11 +90,9 @@ function formOf(label: string): object {
     cancelLabel: 'Cancel',
     fields: [{ kind: 'input', label, name: 'name' }],
     initialValues: { name: '' },
-    onCancel: noop,
-    onCommit: noop,
+    commit: noop,
     parse: (data: unknown) => ({ data, success: true }),
     submitLabel: 'Save',
-    title: 'Edit',
   };
 }
 

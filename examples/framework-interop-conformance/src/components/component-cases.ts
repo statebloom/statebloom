@@ -102,7 +102,7 @@ export interface ComponentCase {
   readonly read: (element: HTMLElement) => string;
   readonly states: (report: () => void) => readonly [ComponentState, ComponentState];
   /** The user action behind each event the host subscribes to: every declared one, at least. */
-  readonly triggers?: Readonly<Record<string, (element: HTMLElement) => void>>;
+  readonly triggers?: Readonly<Record<string, (element: HTMLElement) => Promise<void> | void>>;
 }
 
 const find = (root: ParentNode, selector: string): HTMLElement => {
@@ -169,11 +169,14 @@ const valueTriggers = (
   input: (element: HTMLElement) => void,
   change: (element: HTMLElement) => void = input
 ): NonNullable<ComponentCase['triggers']> => ({ change, input });
-/** Each action after the other. */
+/** One action after another. What the first changes is drawn before the next one looks for it. */
 const then =
   (...actions: ReadonlyArray<(element: HTMLElement) => void>) =>
-  (element: HTMLElement): void => {
-    for (const action of actions) action(element);
+  async (element: HTMLElement): Promise<void> => {
+    for (const action of actions) {
+      action(element);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   };
 
 const node = (
@@ -507,28 +510,30 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     { value: '2026-01-02' }
   ),
   'sb-declarative-form': {
-    callback: (element) =>
-      [...element.querySelectorAll('button')]
-        .find((button) => button.textContent.trim() === 'Cancel')!
-        .click(),
     define: defineDeclarativeForm,
     focus: 'input',
     keeps: { change: type('Ada', 'input'), read: property('value', 'input') },
-    read: (element) => (text()(element).includes('Surname') ? 'Surname' : 'Name'),
-    states: (report) =>
-      ['Name', 'Surname'].map((label) => ({
-        configuration: {
-          cancelLabel: 'Cancel',
+    read: text('label'),
+    states: () => {
+      const state = (label: string): ComponentState => ({
+        properties: {
+          commit: noop,
           fields: [{ kind: 'input', label, name: 'name' }],
           initialValues: { name: '' },
-          onCancel: report,
-          onCommit: noop,
           parse: (data: unknown) => ({ data, success: true }),
           submitLabel: 'Save',
-          title: 'Edit',
         },
         shows: label,
-      })) as unknown as readonly [ComponentState, ComponentState],
+      });
+      return [state('Name'), state('Surname')];
+    },
+    triggers: {
+      'draft-change': type('Bea', 'input'),
+      'form-cancel': (element) =>
+        [...element.querySelectorAll('button')]
+          .find((button) => button.textContent.trim() === 'Cancel')!
+          .click(),
+    },
   },
   'sb-empty-state': shown(
     defineEmptyState,
@@ -557,14 +562,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     change: type('Oslo'),
     read: property('value', 'input'),
   }),
-  'sb-input-otp': labelledControl(
-    defineInputOtp,
-    {},
-    'onInput',
-    'input',
-    valueTriggers(type('123'), commit('456')),
-    { change: type('12'), read: property('value', 'input') }
-  ),
+  'sb-input-otp': field(defineInputOtp, 'input', valueTriggers(type('123'), commit('456')), {
+    change: type('12'),
+    read: property('value', 'input'),
+  }),
   'sb-item': shown(
     defineItem,
     text(),

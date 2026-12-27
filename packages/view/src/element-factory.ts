@@ -2,7 +2,7 @@
 // It returns the tag with the options set as properties and a listener per callback.
 import { html, noChange, type ElementPart, type TemplateResult } from 'lit-html';
 import { Directive, directive } from 'lit-html/directive.js';
-import type { DeclaredElement, DeclaredElementClass } from './declared-element.js';
+import type { DeclaredElementClass } from './declared-element.js';
 import { registeredTag } from './define-element.js';
 import {
   resolveDeclaration,
@@ -115,7 +115,7 @@ function stringsFor(tag: string): TemplateStringsArray {
  */
 export function elementFactory<D extends AnyElementDeclaration>(
   element: Pick<DeclaredElementClass<D>, 'declaration'> &
-    (new () => DeclaredElement<D> & ElementOptions<D>),
+    (new () => HTMLElement & ElementOptions<D>),
   name: string
 ): (options: FactoryOptions<D>) => TemplateResult {
   let definition: ResolvedDeclaration | undefined;

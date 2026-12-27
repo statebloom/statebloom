@@ -161,8 +161,7 @@ describe('native controls take the parent font', () => {
         { kind: 'select', label: 'Plan', name: 'plan', options: [{ label: 'Team', value: 't' }] },
       ],
       initialValues: {},
-      onCancel: () => {},
-      onCommit: () => {},
+      commit: () => {},
       parse: () => ({ data: {}, success: true }),
       submitLabel: 'Submit',
     });

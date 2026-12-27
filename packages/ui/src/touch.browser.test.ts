@@ -50,7 +50,6 @@ const show = (selected) => {
 show('one');
 document.querySelector('sb-command').configuration = { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
   items: [{ id: 'new', label: 'New project', run: record('command') }] };
-document.querySelector('sb-input-otp').configuration = { label: 'Code', length: 4 };
 document.querySelector('sb-textarea').label = 'Notes';
 document.addEventListener('click', (event) => {
   const item = event.target.closest('[data-menu-item], [data-context-menu-item]');
@@ -84,7 +83,7 @@ const fixture = `<!doctype html><meta charset="utf-8">
 <link rel="stylesheet" href="/styles.css">
 <body style="margin:0;padding:16px;display:grid;gap:12px;justify-items:start">
 ${Object.values(fixtures).join('')}
-<sb-tabs></sb-tabs><sb-command></sb-command><sb-input-otp></sb-input-otp><sb-textarea></sb-textarea>
+<sb-tabs></sb-tabs><sb-command></sb-command><sb-input-otp label="Code" length="4"></sb-input-otp><sb-textarea></sb-textarea>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {

@@ -346,17 +346,9 @@ const inPage = {
       item.undo = () => holders.forEach((holder, index) => set(holder, before[index]));
     } else if (change.options !== undefined) {
       const host = el.closest(change.host);
-      const configured = host.currentConfiguration ?? host.configuration;
-      if (configured === undefined) {
-        const before = Object.keys(change.options).map((name) => [name, host[name]]);
-        Object.assign(host, change.options);
-        item.undo = () => Object.assign(host, Object.fromEntries(before));
-      } else {
-        host.configuration = { ...configured, ...change.options };
-        item.undo = () => {
-          host.configuration = configured;
-        };
-      }
+      const before = Object.keys(change.options).map((name) => [name, host[name]]);
+      Object.assign(host, change.options);
+      item.undo = () => Object.assign(host, Object.fromEntries(before));
     } else if (change.host !== undefined) {
       const host = el.closest(change.host);
       const property = change.values ? 'values' : 'value';

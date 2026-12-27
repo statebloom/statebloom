@@ -48,44 +48,43 @@ for (const type of ['blur', 'click', 'focus', 'focusin', 'focusout', 'mousedown'
 }
 document.addEventListener('submit', () => window.calls.push('submit'), true);
 const form = document.getElementById('form');
-form.configuration = {
+form.addEventListener('form-cancel', () => window.calls.push('cancel'));
+Object.assign(form, {
   cancelLabel: 'Cancel',
   fields: [
     { type: 'email', kind: 'input', label: 'Email', name: 'email' },
     { kind: 'input', label: 'Name', name: 'name' },
   ],
   initialValues: { email: '', name: '' },
-  onCancel: () => window.calls.push('cancel'),
-  onCommit: () => {
+  commit: () => {
     window.calls.push('commit');
     if (!window.holdCommit) return;
     const commit = Promise.withResolvers();
     window.failCommit = () => commit.reject(new Error('offline'));
     return commit.promise;
   },
-  onCommitError: () => window.commitIssues,
+  commitError: () => window.commitIssues,
   parse: (draft) =>
     String(draft.email).includes('@')
       ? { data: draft, success: true }
       : { error: { issues: [{ message: 'invalid', path: ['email'] }] }, success: false },
   submitLabel: 'Save',
   testIds: { cancel: 'cancel', submit: 'submit' },
-};
-// A second form holding one select. window.pushOptions configures it again with the same initial
+});
+// A second form holding one select. window.pushOptions writes its options again with the same initial
 // value, as a catalog refresh does; window.committed is what the last commit received.
 const choice = document.createElement('sb-declarative-form');
 choice.id = 'choice';
 window.pushOptions = (options) => {
-  choice.configuration = {
+  Object.assign(choice, {
     cancelLabel: 'Cancel',
     fields: [{ kind: 'select', label: 'Size', name: 'size', options }],
     initialValues: { size: 'a' },
-    onCancel: () => {},
-    onCommit: (value) => { window.committed = value; },
+    commit: (value) => { window.committed = value; },
     parse: (draft) => ({ data: { ...draft }, success: true }),
     submitLabel: 'Choose',
     testIds: { submit: 'choose' },
-  };
+  });
 };
 window.mountChoice = (options) => {
   document.body.append(choice);

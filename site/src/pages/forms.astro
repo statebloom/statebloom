@@ -76,8 +76,11 @@ const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
   </p>
 
   <p>
-    The element edits a draft and commits it. A subclass builds the draft from its
-    <code>configuration</code> (<code>createDraft</code>), changes it with <code>updateDraft</code>,
+    The element edits a draft and commits it. A subclass has properties of its own and calls the
+    protected <code>configure(data)</code> from them. The first call builds the draft
+    (<code>createDraft</code>) and renders; a later one keeps what the user typed.
+    <code>declaredOptions()</code> from <code>@statebloom/view/element</code> declares such properties
+    and their attributes. The subclass changes the draft with <code>updateDraft</code>,
     and on submit validates it in <code>parseDraft</code>, which returns a result in the shape of Zod's
     <code>safeParse</code>; <code>commitValue</code> runs only for a valid draft. Each issue's
     <code>message</code> is shown to the person filling in the form, so write it for them, a schema

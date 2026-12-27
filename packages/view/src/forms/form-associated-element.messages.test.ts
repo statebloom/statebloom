@@ -19,6 +19,9 @@ class MessagesProbeFormElement extends FormAssociatedElement<
   { x: string },
   { x: string }
 > {
+  public override configure(configuration: ProbeConfig): void {
+    super.configure(configuration);
+  }
   protected commitValue(): void {
     throw this.currentConfiguration.fails;
   }
@@ -56,7 +59,7 @@ defineElement('sb-messages-probe-form', MessagesProbeFormElement);
 function mountProbe(configuration: ProbeConfig = {}): MessagesProbeFormElement {
   const element = document.createElement('sb-messages-probe-form') as MessagesProbeFormElement;
   document.body.append(element);
-  element.configuration = configuration;
+  element.configure(configuration);
   return element;
 }
 

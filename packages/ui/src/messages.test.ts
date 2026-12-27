@@ -59,10 +59,6 @@ const control = (tag: string, configuration: object): Row => ({
   tag,
 });
 
-/** They have `messages` from `FormAssociatedElement` and no text of their own: their value is checked by
- * the native control inside, in the language of the browser. */
-const VALIDATED_BY_THE_BROWSER = ['sb-input-otp'];
-
 const grid = {
   columns: [{ cell: (row: string) => row, header: 'Name', key: 'name', sortable: true }],
   rowHeight: 20,
@@ -130,8 +126,7 @@ const rows: readonly Row[] = [
     configuration: {
       fields: [],
       initialValues: {},
-      onCancel: () => {},
-      onCommit: () => {},
+      commit: () => {},
       parse: () => ({ data: {}, success: true }),
       submitLabel: 'Save',
     },
@@ -257,8 +252,8 @@ function mount({ configuration, html = '', open, tag }: Row): TextElement {
   document.body.append(form);
   const el = document.createElement(tag) as TextElement;
   el.innerHTML = html;
-  form.append(el);
   if (configuration !== undefined) setOptions(el, configuration);
+  form.append(el);
   open?.(el);
   return el;
 }
@@ -320,9 +315,7 @@ describe('built-in text of a mounted element', () => {
         )
       )
     );
-    expect([...rows.map(({ tag }) => tag), ...VALIDATED_BY_THE_BROWSER].sort()).toEqual(
-      tags.sort()
-    );
+    expect(rows.map(({ tag }) => tag).sort()).toEqual(tags.sort());
   });
 });
 
@@ -416,8 +409,7 @@ describe('the errors of a form', () => {
           { kind: 'input', label: 'Name', name: 'name' },
         ],
         initialValues: { name: '', plan: '' },
-        onCancel: () => {},
-        onCommit: () => {},
+        commit: () => {},
         parse: () => ({
           error: { issues: [{ message: '', path: ['name'] }] },
           success: false,
