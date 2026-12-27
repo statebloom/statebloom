@@ -3,10 +3,10 @@
 // is dropped with a warning, the handler does not throw, and later valid messages still arrive.
 import { asEntityId, asIntentId, asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
+import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { channelMessageSchema, type ChannelMessage, type LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, waitFor } from './testing.js';
+import { createChannelBus, readyAtBoot, waitFor } from './testing.js';
 
 let warn: MockInstance<typeof console.warn>;
 beforeEach(() => {
@@ -26,17 +26,24 @@ describe('createMultiTabRuntime channel validation', () => {
   it('drops malformed messages before the leader routes them to its core', async () => {
     const handled: StoreRequest[] = [];
     const channel = createChannelBus().open();
+    const boot: StoreRequest = {
+      kind: 'boot',
+      dataDir: 'memory://',
+      userId: 'user-a',
+      workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
+    };
     createMultiTabRuntime({
       channel,
       clientId: 'tab-a',
-      createCore: (): StoreCore => ({
+      createCore: readyAtBoot(() => ({
         handle: async (req) => {
           handled.push(req);
         },
         dispose: async () => {},
-      }),
+      })),
       emitToTab: () => {},
-    }); // no lock manager: this tab leads at once
+    }).handleTabRequest(boot); // no lock manager: this tab leads at once
+    channel.onmessage?.({ data: { clientId: 'tab-x', req: boot, type: 'req' } });
 
     const malformed: unknown[] = [
       'req',

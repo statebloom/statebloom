@@ -17,20 +17,29 @@
 // One user per store: the leader's own tab's `boot` names the store's user, and the core refuses it
 // (an `error` with `context.failure` `'store-owner'`) when the store belongs to someone else. A
 // follower forwards its own `boot`, and the leader answers it once its own boot has gone through:
-// `ready` when the users match, the owner error when they do not. A refused tab leaves the client
-// set and none of its later requests reach the core. A leader whose own boot is refused stops
-// serving (`onEnd`), so the election lock passes to the next tab and the followers' boots are
-// answered by that leader instead. A follower boot of another user with `takeOver` is answered with
-// a wipe instead of a refusal: the leader wipes the store, every other tab closes, and the lock
-// passes on, so the taking-over tab boots the emptied store when it leads.
+// `ready` when the users match, the owner error when they do not. The leader serves a tab only once
+// it has accepted that boot. What the tab sent before the answer is kept, in order: it runs when the
+// tab is accepted, even if the tab has closed meanwhile, and is dropped when the tab is refused. A
+// refused tab leaves the client set and none of its requests reach the core. A follower always sends
+// its boot first, so a request of a tab without one is dropped with a warning. A leader whose own
+// boot is refused stops serving (`onEnd`), so the election lock passes to the next tab and the
+// followers' boots are answered by that leader instead. A follower boot of another user with
+// `takeOver` is answered with a wipe instead of a refusal: the leader wipes the store, every other
+// tab closes, and the lock passes on, so the taking-over tab boots the emptied store when it leads.
 //
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
 // in one queue, and a rejection never stops it: the tab that sent the request gets an `error` of
 // fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
 // package's own boot errors, that error's `failure`; a sync with a `syncId` gets a failed
-// ack, a follower's emit is not acknowledged as `emitted`, and the next request runs. `dispose` and
-// `wipe` always reach the core; a rejected `wipe` is followed by a `dispose`, so the engine is
-// closed either way.
+// ack, a follower's emit is not acknowledged as `emitted`, and the next request runs. A `dispose`
+// always reaches the core, and so does a `wipe` the leader may run (below); a rejected `wipe` is
+// followed by a `dispose`, so the engine is closed either way.
+//
+// A wipe runs only in a store that is known to be its user's. A follower's waits until the leader has
+// accepted the tab. The leader's own may be queued behind its boot, when a promoted tab held it: if
+// the store turns out to be another user's, it is not run and the tab's `closed` answers it, since
+// its user's store is gone. If the leader's boot failed without telling whose store it is, no wipe is
+// run and the leader stops serving: its own wipe fails, and a follower holds its for the next leader.
 //
 // A wipe also removes the data directory (`removeDataDir`), once the core has closed its engine and
 // while this tab still holds the election lock, so no other tab can have opened the directory
@@ -111,8 +120,18 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
   return { kind: 'error', message: '[store] the store core failed to handle a request', context };
 }
 const SYNC_REJECTED = 'the store core failed to apply this batch';
+const NOT_OPENED =
+  '[store] the store was not wiped: it could not be opened, so it may belong to another user';
 
 type BootRequest = Extract<StoreRequest, { kind: 'boot' }>;
+
+/** A follower whose boot waits for the leader's own, with what it sent since. */
+interface WaitingTab {
+  readonly boot: BootRequest;
+  /** It closed while waiting; what it handed over still runs if its user is the store's. */
+  gone: boolean;
+  readonly kept: Extract<ChannelMessage, { type: 'req' }>[];
+}
 
 export interface LeaderDeps {
   channel: ChannelLike | undefined;
@@ -148,21 +167,27 @@ export function createLeader(deps: LeaderDeps): Leader {
   const livenessLocks = new Map<string, string>(); // clientId to the lock its hello advertised
   let probeTimer: ReturnType<typeof setInterval> | undefined;
 
-  // The user of this tab's own boot, and how the core's boot for it went. Followers' boots wait in
-  // `waitingBoots` (clientId to boot) until it has gone through.
+  // The user of this tab's own boot, and how the core's boot for it went. Followers wait in
+  // `waitingTabs`, by clientId, until it has gone through.
   let ownUser: string | undefined; // parse-once-exempt: the application's opaque user id
   let dataDir: string | undefined; // the directory the core opened for that boot
   let ownBoot: 'none' | 'pending' | 'ready' | 'failed' = 'none';
   let bootFailure: StoreEvent | undefined;
-  const waitingBoots = new Map<string, BootRequest>();
-  // Tabs that said `gone` or whose user is not the store's: nothing they send is taken.
+  // The core opened the store, or refused only its schema version, which it checks after the owner.
+  let userIsOwner = false;
+  const waitingTabs = new Map<string, WaitingTab>();
+  // Followers whose boot named the store's user: only their requests are served.
+  const accepted = new Set<string>();
+  // Tabs that said `gone` or whose user is not the store's: nothing they send from then on is taken.
   const detached = new Set<string>();
   // `closing`: a wipe was routed, the own boot was refused or the leader is being disposed of, so
   // no later request is taken.
+  // `wipeQueued`: `closing` because of a wipe, so nothing may be queued behind it.
   // `ended`: the store is closed, so a request still queued is not handed to the core.
-  // `wiping`: the core is handling a wipe; its `closed` waits for the data directory's removal.
-  // `wiped`: a wipe closed the core, so it is not disposed of again.
+  // `wiping`: a wipe is being handled; the core's `closed` waits for the data directory's removal.
+  // `wiped`: handling a wipe closed the core, so it is not disposed of again.
   let closing = false;
+  let wipeQueued = false;
   let ended = false;
   let wiping = false;
   let wiped = false;
@@ -227,7 +252,6 @@ export function createLeader(deps: LeaderDeps): Leader {
   // later `setWindow` for it overwrites `req` instead of queueing a step of its own.
   const queuedWindows = new Map<string, { req: StoreRequest }>();
   const enqueue = (from: string, req: StoreRequest, reqId?: string): void => {
-    if (closing) return;
     const slot = { req };
     if (req.kind === 'setWindow') {
       const waiting = queuedWindows.get(req.subscriptionId);
@@ -257,28 +281,31 @@ export function createLeader(deps: LeaderDeps): Leader {
       }
     });
   };
-  // Queues the core's `dispose`, once, behind every request already taken.
-  let coreClosed: Promise<void> | undefined;
-  const closeCore = (): Promise<void> => {
-    if (coreClosed === undefined) {
-      coreClosed = q.then(async () => {
-        if (!wiped) await run(ownId, { kind: 'dispose' });
-      });
-      q = coreClosed;
-    }
-    return coreClosed;
+  // Disposes of the core, once, behind every request already taken. That includes what waiting tabs
+  // sent, which joins the queue only while the leader's own boot runs, so the queue can still grow.
+  const drainAndDispose = async (): Promise<void> => {
+    let last: Promise<void>;
+    do {
+      last = q;
+      await last;
+    } while (last !== q);
+    ended = true;
+    if (!wiped) await run(ownId, { kind: 'dispose' });
   };
+  let coreClosed: Promise<void> | undefined;
+  const closeCore = (): Promise<void> => (coreClosed ??= drainAndDispose());
 
   const dropClient = (from: string): void => {
     clients.delete(from);
-    waitingBoots.delete(from);
+    const waitingTab = waitingTabs.get(from);
+    if (waitingTab) waitingTab.gone = true;
     livenessLocks.delete(from);
     if (livenessLocks.size === 0 && probeTimer !== undefined) {
       clearInterval(probeTimer);
       probeTimer = undefined;
     }
     const subs = subsByClient.get(from);
-    if (subs) {
+    if (subs && !closing) {
       for (const [localId, kind] of subs)
         enqueue(from, { kind, subscriptionId: prefixSub(from, localId) });
       subsByClient.delete(from);
@@ -313,26 +340,37 @@ export function createLeader(deps: LeaderDeps): Leader {
     deps.onEnd?.(wipeFailure);
   };
 
-  const refuse = (from: string): void => {
+  const refuse = (from: string, answer: StoreEvent): void => {
     detached.add(from);
     dropClient(from);
-    sendToClient(from, OWNER_ERROR_EVENT);
+    sendToClient(from, answer);
   };
 
   // Answer a follower's boot: `ready` when its user is the store's, the owner error when not (or,
   // for a takeover boot, a wipe of the store, after which the next leader boots it for that tab),
-  // the leader's own boot failure when that failed. Before the leader's own boot has gone through,
-  // the follower waits.
-  const judge = (from: string, boot: BootRequest): void => {
-    if (ownBoot === 'ready') {
-      if (boot.userId === ownUser)
-        sendToClient(from, { kind: 'ready', timing: FOLLOWER_TIMING, warm: true });
-      else if (boot.takeOver) wipe(from, { kind: 'wipe' }, true);
-      else refuse(from);
-    } else if (bootFailure !== undefined) {
-      sendToClient(from, bootFailure);
+  // the leader's own boot failure when that failed: whose store it is stays unknown then, so only
+  // the tabs of the leader's user are served. Before the leader's own boot has gone through, the
+  // follower waits. What an accepted tab sent meanwhile runs now.
+  const judge = (from: string, tab: WaitingTab): void => {
+    if (ownBoot === 'none' || ownBoot === 'pending') {
+      waitingTabs.set(from, tab);
+      return;
+    }
+    const { boot, gone, kept } = tab;
+    if (boot.userId === ownUser) {
+      accepted.add(from);
+      sendToClient(from, bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true });
+      for (const { req, reqId } of kept) {
+        if (wipeQueued) return;
+        serve(from, req, reqId);
+      }
+      if (gone) dropClient(from); // ends the subscriptions among them
+    } else if (gone) {
+      return; // its takeover would delete the store for nobody
+    } else if (boot.takeOver && bootFailure === undefined) {
+      if (!closing) wipe(from, { kind: 'wipe' }, true); // else the next leader runs it
     } else {
-      waitingBoots.set(from, boot);
+      refuse(from, bootFailure ?? OWNER_ERROR_EVENT);
     }
   };
 
@@ -343,15 +381,18 @@ export function createLeader(deps: LeaderDeps): Leader {
       // that user, or on that bundle, can lead it. The waiting followers send their boot again to
       // the next leader.
       ownBoot = 'failed';
+      userIsOwner = refusal === SCHEMA_DOWNGRADE_FAILURE;
+      if (userIsOwner && wipeQueued) return; // the wipe still runs, and then stops the leader
       end();
       void closeCore();
       return;
     }
     ownBoot = outcome;
+    userIsOwner = outcome === 'ready';
     bootFailure = failure;
-    const waiting = [...waitingBoots];
-    waitingBoots.clear();
-    for (const [id, boot] of waiting) judge(id, boot);
+    const answered = [...waitingTabs];
+    waitingTabs.clear();
+    for (const [id, tab] of answered) judge(id, tab);
   }
 
   /** Resolves once no tab but `staying` holds a liveness lock of this store, or after
@@ -376,12 +417,23 @@ export function createLeader(deps: LeaderDeps): Leader {
   // A wipe is never skipped, whoever is attached: it runs after every request queued before it,
   // then the data directory is removed, every other tab is told the store is gone and the leader
   // stops serving. A wipe the core rejected may have left the engine open, so the core then disposes
-  // of it; the directory is removed all the same, since the tab asked for the data to go.
+  // of it; the directory is removed all the same, since the tab asked for the data to go. A store
+  // that may be another user's is closed and left as it is, for the next leader to judge.
   function wipe(from: string, req: StoreRequest, takeover = false): void {
-    if (closing) return; // a takeover boot judged while closing: the next leader runs its wipe
     closing = true;
+    wipeQueued = true;
     q = q.then(async () => {
+      if (ended) return; // the store is another user's: the core's `closed` answers the tab
       wiping = true;
+      if (!userIsOwner) {
+        wipeFailure = NOT_OPENED;
+        await run(ownId, { kind: 'dispose' });
+        wiped = true;
+        if (from === ownId || ownWipeWaiting) emitToTab(wipeFailedEvent(NOT_OPENED));
+        emitToTab({ kind: 'closed' });
+        end();
+        return;
+      }
       if (!(await run(from, req))) await run(from, { kind: 'dispose' });
       if (dataDir !== undefined) {
         try {
@@ -410,15 +462,8 @@ export function createLeader(deps: LeaderDeps): Leader {
     });
   }
 
-  function route(from: string, req: StoreRequest, reqId?: string): void {
-    if (closing) {
-      if (from === ownId && req.kind === 'wipe') ownWipeWaiting = true;
-      return;
-    }
-    if (req.kind === 'boot') {
-      judge(from, req); // only a follower's boot is routed; the leader's own is enqueued
-      return;
-    }
+  /** Hands a request of this tab, or of a follower whose boot was accepted, to the core. */
+  function serve(from: string, req: StoreRequest, reqId?: string): void {
     // The runtime answers its own tab's `dispose`, and a follower its own: one on the channel must
     // not close the core under the other tabs.
     if (req.kind === 'dispose') return;
@@ -476,7 +521,8 @@ export function createLeader(deps: LeaderDeps): Leader {
         announce();
         return;
       }
-      route(ownId, req);
+      if (!closing) serve(ownId, req);
+      else if (req.kind === 'wipe') ownWipeWaiting = true;
     },
     onChannelMessage(msg) {
       if (closing || msg.type === 'leader-announce' || detached.has(msg.clientId)) return;
@@ -492,8 +538,19 @@ export function createLeader(deps: LeaderDeps): Leader {
           announce(); // its follower sends it again, to this leader
           return;
         }
-        clients.add(msg.clientId);
-        route(msg.clientId, msg.req, msg.reqId);
+        const { clientId: from, req, reqId } = msg;
+        const waitingTab = waitingTabs.get(from);
+        if (req.kind === 'boot') {
+          clients.add(from);
+          judge(from, { boot: req, gone: false, kept: [] });
+        } else if (waitingTab) {
+          waitingTab.kept.push(msg);
+        } else if (accepted.has(from)) {
+          clients.add(from);
+          serve(from, req, reqId);
+        } else {
+          console.warn('[multitab] dropped a request of a tab that sent no boot:', req.kind);
+        }
       }
     },
     dispose() {

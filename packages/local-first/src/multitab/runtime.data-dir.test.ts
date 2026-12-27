@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { StoreRequest } from '../protocol.js';
 import type { ChannelLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
+import { createChannelBus, makeFakeLockManager, readyAtBoot, waitFor } from './testing.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 
@@ -23,12 +23,12 @@ async function bootTabs(dataDirs: readonly string[]) {
     let isLeader: boolean | undefined;
     const runtime = createMultiTabRuntime({
       clientId: `tab-${i}`,
-      createCore: () => ({
+      createCore: readyAtBoot(() => ({
         handle: async (req) => {
           handled.push(req);
         },
         dispose: async () => {},
-      }),
+      })),
       emitToTab: (event) => {
         if (event.kind === 'role') isLeader = event.isLeader;
       },

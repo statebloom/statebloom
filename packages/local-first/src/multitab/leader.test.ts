@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { createLeader } from './leader.js';
 import { splitSub, type ChannelLike, type ChannelMessage } from './protocol.js';
-import { waitFor } from './testing.js';
+import { bootTabs, readyAtBoot, waitFor } from './testing.js';
 
 // A fast scroll sends a `setWindow` per row boundary. Only the latest window of a subscription is
 // worth a windowed query, so a queued one that has not started is replaced, in its place; the other
@@ -28,7 +28,7 @@ describe('createLeader window requests', () => {
     const leader = createLeader({
       channel: { close() {}, onmessage: null, postMessage: () => {} },
       clientId: 'tab-a',
-      createCore,
+      createCore: readyAtBoot(createCore),
       emitToTab: () => {},
     });
     return { handled, leader, release };
@@ -49,6 +49,7 @@ describe('createLeader window requests', () => {
 
   it('a burst of setWindow for one subscription leaves only the latest queued, and other requests keep their order', async () => {
     const { handled, leader, release } = parkedLeader();
+    await bootTabs(leader, ['tab-b']);
     leader.handleTabRequest({ kind: 'flush' });
     await waitFor(() => handled.length === 1);
 
@@ -140,9 +141,13 @@ describe('createLeader sync acknowledgement routing', () => {
     const leader = createLeader({
       channel,
       clientId: 'tab-a',
-      createCore,
+      createCore: readyAtBoot(createCore),
       emitToTab: (e) => ownTab.push(e),
     });
+
+    await bootTabs(leader, ['tab-b']);
+    posted.length = 0;
+    ownTab.length = 0;
 
     // Two tabs, the same client-local id: tab B's (a follower) first, then the leader's own.
     const req: StoreRequest = { changes: [], kind: 'sync', syncId: 'sync-1', table: 'tasks' };
@@ -185,9 +190,12 @@ describe('createLeader sync-state subscriptions', () => {
     const leader = createLeader({
       channel: { close() {}, onmessage: null, postMessage: (m) => posted.push(m) },
       clientId: 'tab-a',
-      createCore,
+      createCore: readyAtBoot(createCore),
       emitToTab: (e) => ownTab.push(e),
     });
+    await bootTabs(leader, ['tab-b']);
+    posted.length = 0;
+    ownTab.length = 0;
     const subscribe: StoreRequest = { kind: 'subscribeSyncState', subscriptionId: 'sub-1' };
     leader.onChannelMessage({ clientId: 'tab-b', req: subscribe, type: 'req' });
     leader.handleTabRequest(subscribe);
@@ -230,7 +238,13 @@ describe('createLeader emit acknowledgement', () => {
       onmessage: null,
       postMessage: (m) => posted.push(m),
     };
-    const leader = createLeader({ channel, clientId: 'tab-a', createCore, emitToTab: () => {} });
+    const leader = createLeader({
+      channel,
+      clientId: 'tab-a',
+      createCore: readyAtBoot(createCore),
+      emitToTab: () => {},
+    });
+    await bootTabs(leader, ['tab-b']);
     const emit = (id: string): StoreRequest => ({
       kind: 'emit',
       spec: {
@@ -277,7 +291,7 @@ describe('createLeader with a core that rejects a request', () => {
   const FLUSH: StoreRequest = { kind: 'flush' };
 
   /** A leader whose core rejects the first request it is given and handles every later one. */
-  function leaderRejectingFirst() {
+  async function leaderRejectingFirst() {
     const handled: StoreRequest[] = [];
     const createCore = (emit: (event: StoreEvent) => void): StoreCore => ({
       handle: async (req) => {
@@ -292,9 +306,12 @@ describe('createLeader with a core that rejects a request', () => {
     const leader = createLeader({
       channel: { close() {}, onmessage: null, postMessage: (m) => posted.push(m) },
       clientId: 'tab-a',
-      createCore,
+      createCore: readyAtBoot(createCore),
       emitToTab: (e) => ownTab.push(e),
     });
+    await bootTabs(leader, ['tab-b']);
+    posted.length = 0;
+    ownTab.length = 0;
     const eventsFor = (clientId: string): StoreEvent[] =>
       clientId === 'tab-a'
         ? ownTab
@@ -321,7 +338,7 @@ describe('createLeader with a core that rejects a request', () => {
     'a rejected $kind from $from is reported to that tab, and the next requests and dispose still run',
     async ({ from, kind, req }) => {
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { eventsFor, handled, leader, posted, send } = leaderRejectingFirst();
+      const { eventsFor, handled, leader, posted, send } = await leaderRejectingFirst();
       const other = from === 'tab-a' ? 'tab-b' : 'tab-a';
 
       send(from, req);
@@ -357,7 +374,7 @@ describe('createLeader with a core that rejects a request', () => {
 
   it('acks a follower emit the core handled after an earlier one it rejected', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const { handled, posted, send } = leaderRejectingFirst();
+    const { handled, posted, send } = await leaderRejectingFirst();
 
     send('tab-b', EMIT);
     send('tab-b', emitOf('i2'));
@@ -379,17 +396,20 @@ describe('createLeader with a core that rejects a request', () => {
     const leader = createLeader({
       channel: { close() {}, onmessage: null, postMessage: (m) => posted.push(m) },
       clientId: 'tab-a',
-      createCore: (emit) => ({
+      createCore: readyAtBoot((emit) => ({
         handle: async (req) => {
           handled.push(req);
           if (req.kind === 'wipe') throw new Error('disk I/O error');
           if (req.kind === 'dispose') emit({ kind: 'closed' });
         },
         dispose: async () => {},
-      }),
+      })),
       emitToTab: (e) => ownTab.push(e),
       onEnd,
     });
+    await bootTabs(leader, ['tab-b']);
+    posted.length = 0;
+    ownTab.length = 0;
 
     leader.onChannelMessage({ clientId: 'tab-b', req: { kind: 'wipe' }, type: 'req' });
     await waitFor(() => onEnd.mock.calls.length === 1);

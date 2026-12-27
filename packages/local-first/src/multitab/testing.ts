@@ -1,6 +1,9 @@
 // In-process fakes for headless multi-tab tests: a BroadcastChannel bus that delivers to peers
 // (never the sender, like the real API) and a serializing exclusive LockManager whose `query`
 // reports the locks currently held (the leader's liveness probe reads it).
+import { asWorkspaceId } from '@statebloom/core';
+import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
+import type { Leader } from './leader.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 
 export const flushAsync = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -12,6 +15,34 @@ export async function waitFor(predicate: () => boolean, tries = 100): Promise<vo
     if (predicate()) return;
     await flushAsync();
   }
+}
+
+/** `createCore` with a core that answers `boot` itself, as an opened store, and passes on the rest. */
+export const readyAtBoot =
+  (createCore: (emit: (event: StoreEvent) => void) => StoreCore) =>
+  (emit: (event: StoreEvent) => void): StoreCore => {
+    const core = createCore(emit);
+    return {
+      dispose: () => core.dispose(),
+      async handle(req) {
+        if (req.kind === 'boot') {
+          emit({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
+        } else await core.handle(req);
+      },
+    };
+  };
+
+/** Boots a leader and then `followers`, all as one user: a leader serves only tabs that booted. */
+export async function bootTabs(leader: Leader, followers: readonly string[] = []): Promise<void> {
+  const req: StoreRequest = {
+    dataDir: 'memory://ws',
+    kind: 'boot',
+    userId: 'user-a',
+    workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
+  };
+  leader.handleTabRequest(req);
+  for (const clientId of followers) leader.onChannelMessage({ clientId, req, type: 'req' });
+  for (let i = 0; i < 20; i++) await Promise.resolve(); // no timer, for a test that fakes them
 }
 
 export function createChannelBus(): { open(): ChannelLike } {
@@ -26,7 +57,10 @@ export function createChannelBus(): { open(): ChannelLike } {
           // loop once cross-tab traffic and PGlite's own promise chain accumulate.
           for (const peer of peers) {
             if (peer === ch) continue; // BroadcastChannel never echoes to the sender
-            queueMicrotask(() => peer.onmessage?.({ data: msg }));
+            queueMicrotask(() => {
+              // Like the real API, a channel closed meanwhile receives nothing more.
+              if (peers.has(peer)) peer.onmessage?.({ data: msg });
+            });
           }
         },
         close() {

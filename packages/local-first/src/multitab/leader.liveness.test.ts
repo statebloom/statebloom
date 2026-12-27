@@ -9,7 +9,7 @@ import { createLeader, LIVENESS_PROBE_MS, TABS_CLOSE_TIMEOUT_MS } from './leader
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { clientLockName, prefixSub } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager } from './testing.js';
+import { bootTabs, createChannelBus, makeFakeLockManager, readyAtBoot } from './testing.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const DIR = 'idb://ws';
@@ -42,12 +42,12 @@ function leaderWithLocks(locks: LockManagerLike) {
   const leader = createLeader({
     channel: { close() {}, onmessage: null, postMessage: () => {} },
     clientId: 'tab-a',
-    createCore: (): StoreCore => ({
+    createCore: readyAtBoot(() => ({
       handle: async (req) => {
         handled.push(req);
       },
       dispose: async () => {},
-    }),
+    })),
     emitToTab: () => {},
     epoch: 1,
     locks,
@@ -63,6 +63,7 @@ describe('createLeader client liveness', () => {
     const lock = clientLockName(DIR, 'tab-b');
     const crash = await holdLock(locks, lock);
     const { handled, leader } = leaderWithLocks(locks);
+    await bootTabs(leader, ['tab-b']);
     leader.onChannelMessage({ type: 'hello', clientId: 'tab-b', livenessLock: lock });
     leader.onChannelMessage({ type: 'req', clientId: 'tab-b', req: SUB('sub-1') });
 
@@ -84,6 +85,7 @@ describe('createLeader client liveness', () => {
     const lock = clientLockName(DIR, 'tab-b');
     await holdLock(locks, lock); // alive, or frozen in the background: either way the lock is held
     const { handled, leader } = leaderWithLocks(locks);
+    await bootTabs(leader, ['tab-b']);
     leader.onChannelMessage({ type: 'hello', clientId: 'tab-b', livenessLock: lock });
     leader.onChannelMessage({ type: 'req', clientId: 'tab-b', req: SUB('sub-1') });
 
@@ -106,6 +108,7 @@ describe('createLeader client liveness', () => {
     const lock = clientLockName(DIR, 'tab-b');
     const crash = await holdLock(locks, lock);
     const { handled, leader } = leaderWithLocks(locks);
+    await bootTabs(leader, ['tab-b', 'tab-c']);
     leader.onChannelMessage({ type: 'hello', clientId: 'tab-b', livenessLock: lock });
     // tab-c runs a build without liveness locks: a bare hello, and it holds no liveness lock.
     leader.onChannelMessage({ type: 'hello', clientId: 'tab-c' });
@@ -131,7 +134,7 @@ describe('a leader that wiped the store', () => {
     const leader = createLeader({
       channel: { close() {}, onmessage: null, postMessage: () => {} },
       clientId: 'tab-a',
-      createCore: (): StoreCore => ({ handle: async () => {}, dispose: async () => {} }),
+      createCore: readyAtBoot(() => ({ handle: async () => {}, dispose: async () => {} })),
       emitToTab: () => {},
       locks,
       onEnd,
@@ -216,6 +219,9 @@ describe('createMultiTabRuntime client liveness end to end', () => {
       emitToTab: () => {},
       locks,
     });
+    for (const tab of [a, b]) {
+      tab.handleTabRequest({ kind: 'boot', dataDir: DIR, userId: 'user-a', workspaceId: WS });
+    }
     await vi.advanceTimersByTimeAsync(0);
     b.handleTabRequest(SUB('sub-1'));
     await vi.advanceTimersByTimeAsync(0);

@@ -82,11 +82,6 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   let follower: Follower | null = null;
   let election: Election | null = null;
   let activeChannel: ChannelLike | undefined;
-  // The `boot` this tab issued, kept whole rather than just its `dataDir`: promoting a follower to
-  // leader has to drive a real boot into the fresh core, and that boot must carry the same workspace
-  // the tab booted for, because the coordinator scopes its rehydrate and its eviction to it.
-  // Reconstructing the request from the resolved dataDir alone would have to invent one.
-  let bootRequest: Extract<StoreRequest, { kind: 'boot' }> | null = null;
   const buffer: StoreRequest[] = [];
   let started = false;
   let disposing: Promise<void> | undefined;
@@ -124,10 +119,12 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       // forwarded to the old leader and has not seen acked never will be: fail them. Then drive a
       // real (warm) boot into the fresh core, re-issue our own active subscriptions, and hand it the
       // requests no leader handled, so a save made during the handoff is not lost. A wipe no
-      // leader reported done runs last; the follower held nothing else for replay once it was sent.
+      // leader reported done runs last, if the boot finds the store to be this tab's user's; the
+      // follower held nothing else for replay once it was sent.
       prior.releaseLiveness(); // a leader is never probed: it holds the election lock instead
       prior.failInFlightSyncs();
-      if (prior.needsBoot() && bootRequest) leader.handleTabRequest(bootRequest);
+      const boot = prior.bootRequest();
+      if (boot) leader.handleTabRequest(boot);
       for (const req of prior.activeSubscriptions()) leader.handleTabRequest(req);
       for (const req of prior.heldRequests()) leader.handleTabRequest(req);
       const wipe = prior.pendingWipe();
@@ -231,10 +228,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
         void dispose();
         return;
       }
-      if (req.kind === 'boot') {
-        // Recorded before `start`, which can synchronously win the lock and promote this tab.
-        bootRequest = req;
-        if (!started) start(req.dataDir, deps.openChannel?.(channelName(req.dataDir)));
+      if (req.kind === 'boot' && !started) {
+        start(req.dataDir, deps.openChannel?.(channelName(req.dataDir)));
       }
       if (leader) leader.handleTabRequest(req);
       else if (follower) follower.handleTabRequest(req);

@@ -17,7 +17,13 @@ import { createPgliteIntentPersistence, intentFromRow, mapRows } from './intent/
 import type { PgliteEngine } from './engine.js';
 import { createLeader } from './multitab/leader.js';
 import { channelMessageSchema } from './multitab/protocol.js';
-import { createChannelBus, flushAsync, waitFor } from './multitab/testing.js';
+import {
+  bootTabs,
+  createChannelBus,
+  flushAsync,
+  readyAtBoot,
+  waitFor,
+} from './multitab/testing.js';
 import type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
 import {
   traceNetwork,
@@ -940,7 +946,7 @@ describe('across tabs', () => {
       channel: leaderChannel,
       clientId: 'leader',
       emitToTab: () => {},
-      createCore: (emit) => ({
+      createCore: readyAtBoot((emit) => ({
         async dispose() {},
         async handle(req) {
           handled.push(req);
@@ -948,8 +954,10 @@ describe('across tabs', () => {
             emit({ kind: 'synced', syncId: req.syncId, trace: 'tr/leaderspan' });
           }
         },
-      }),
+      })),
     });
+    await bootTabs(leader, ['follower']);
+    acks.length = 0;
 
     leader.onChannelMessage({
       type: 'req',

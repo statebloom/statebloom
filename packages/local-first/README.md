@@ -365,9 +365,16 @@ one data directory"):
 
 - A follower tab sends its boot to the leader, which answers once its own boot has gone through:
   `ready` when the tab's user is the store's, the `'store-owner'` error when it is not. A refused tab
-  is not attached, none of its requests reach the store core, and it never becomes the leader
-  (`multitab/runtime.owner.test.ts`, "A leads, B joins: B is refused and never leads; the next tab
-  of A leads when A closes").
+  is not attached and never becomes the leader (`multitab/runtime.owner.test.ts`, "A leads, B joins:
+  B is refused and never leads; the next tab of A leads when A closes").
+- The leader serves a tab only once it has accepted that tab's boot. What the tab sent before the
+  answer waits, in order. When the tab is accepted it runs, also when the tab has closed meanwhile.
+  When the tab is refused it is dropped, so none of a refused tab's requests reach the store core
+  (`multitab/runtime.refused-tab.test.ts`). A tab can be refused long after its first boot: every new
+  leader judges it again, and another user may have taken the store over by then. Its unsent writes
+  are lost with its user's store. Its handle receives the `'store-owner'` error through
+  `onWorkerError` and closes: `emit()`, `query()`, `inspect()` and `applyChanges` reject, and
+  `wipe()` resolves, since its user's store is gone. The store of the other user is untouched.
 - When the leader's own boot fails for another reason, every follower waiting for an answer, and
   every later one, receives the same `error` and its `createStore` rejects; the leader stays
   ("gives the waiting and the later followers the same error, and stays the leader"). When a core
@@ -431,7 +438,14 @@ one data directory"):
   in a tab whose store another tab wiped"), or rejects when the wipe that closed it failed ("a wipe
   whose directory cannot be removed rejects in every tab that asks for one"). A wipe whose leader
   goes away before running it is sent to the next leader, or run by the tab itself once it leads ("a
-  wipe held by a follower whose leader died is run by that follower once promoted").
+  wipe held by a follower whose leader died is run by that follower once promoted"). Either way the
+  tab's boot is judged first, so a sign-out cannot delete a store that another user has taken over
+  meanwhile. When the next leader's own boot fails without telling whose store it is, no wipe runs
+  there: that leader stops, a follower's `wipe()` waits for the next one, and the leader's own
+  `wipe()` rejects and leaves the data directory as it is (`multitab/runtime.refused-tab.test.ts`,
+  suite "a sign-out held by a tab of user A").
+- `takeOver` counts for one boot. Once that boot is answered, the tab is judged by later leaders
+  without it, so it cannot delete the store of a user who took over after it.
 
 `createLocalStore` keeps its log in memory only, so it has no owner and takes no `userId`.
 

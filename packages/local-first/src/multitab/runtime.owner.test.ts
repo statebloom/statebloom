@@ -232,7 +232,7 @@ describe('createLeader when its own boot fails for another reason', () => {
 });
 
 describe('createFollower with a wipe pending', () => {
-  it('re-sends the wipe, and nothing else, to each new leader until one reports it done', () => {
+  it('re-sends its boot, then the wipe, and nothing else, to each new leader until one reports it done', () => {
     const posted: ChannelMessage[] = [];
     const follower = createFollower({
       channel: { close() {}, onmessage: null, postMessage: (m) => posted.push(m) },
@@ -251,7 +251,7 @@ describe('createFollower with a wipe pending', () => {
     posted.length = 0;
 
     follower.onChannelMessage({ epoch: 2, type: 'leader-announce' });
-    expect(posted.flatMap((m) => (m.type === 'req' ? [m.req.kind] : []))).toEqual(['wipe']);
+    expect(posted.flatMap((m) => (m.type === 'req' ? [m.req.kind] : []))).toEqual(['boot', 'wipe']);
     expect(follower.pendingWipe()).toEqual({ kind: 'wipe' });
   });
 });

@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import type { LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
+import { createChannelBus, makeFakeLockManager, readyAtBoot, waitFor } from './testing.js';
 
 describe('createMultiTabRuntime promotion with a sync in flight', () => {
   it('fails the sync the old leader took but never acked once this tab is promoted', async () => {
@@ -14,12 +14,12 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
     const locks = makeFakeLockManager();
     const leaderHandled: StoreRequest[] = [];
     // Tab A's core takes requests and never acks: its tab goes away before the ack is sent.
-    const silentCore = (): StoreCore => ({
+    const silentCore = readyAtBoot(() => ({
       handle: async (req) => {
         leaderHandled.push(req);
       },
       dispose: async () => {},
-    });
+    }));
     const aEvents: StoreEvent[] = [];
     const a = createMultiTabRuntime({
       channel: bus.open(),
@@ -38,6 +38,14 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
       emitToTab: (e) => bEvents.push(e),
       locks,
     });
+    for (const tab of [a, b]) {
+      tab.handleTabRequest({
+        kind: 'boot',
+        dataDir: 'memory://ws',
+        userId: 'user-1',
+        workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
+      });
+    }
     await waitFor(() => aEvents.some((e) => e.kind === 'role' && e.isLeader));
     expect(aEvents.filter((e) => e.kind === 'role').at(-1)).toEqual({
       isLeader: true,

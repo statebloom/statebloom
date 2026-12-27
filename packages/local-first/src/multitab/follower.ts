@@ -12,7 +12,8 @@
 //     made them. Handling one twice has the effect of handling it once. An unanswered write is known
 //     to the old leader's memory only, so a `retryUnanswered` or `discardUnanswered` that arrives
 //     after the change finds nothing: the new leader sends the write again.
-//   - `wipe` is held the same way, and replaces everything else that is held.
+//   - `wipe` is held the same way, and replaces everything else that is held but the boot, which goes
+//     first: the store may be another user's by then.
 //   - a `sync` not acked yet is failed, since the old leader may already have applied it.
 //   - a teardown `evict` is not held: lost with its leader, it keeps the data, which a teardown may
 //     do anyway.
@@ -28,9 +29,11 @@
 //
 // Boot: the tab's `boot` is sent to each leader this follower sees, which answers it with `ready`
 // or, when the tab's user is not the store's, the owner error; the tab's boot settles on the first
-// answer. A refused tab stops (`onEnd`). So does every tab once a leader reports a wipe, after
-// dropping what it held for replay: nothing of the wiped store is sent to a later leader. The one
-// exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
+// answer. It carries `takeOver` only until that answer: the choice was made for the store as it was
+// then, not for one that a later leader serves to someone else. A refused tab stops (`onEnd`), which
+// also answers a `wipe` it holds: its user's store is gone. So does every tab once a leader reports a
+// wipe, after dropping what it held for replay: nothing of the wiped store is sent to a later leader.
+// The one exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import { STORE_OWNER_FAILURE, WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
@@ -58,6 +61,9 @@ export interface Follower {
   /** The requests that re-create this tab's subscriptions on a new leader: each `subscribe` as the
    *  tab sent it, then its latest `setWindow`, then each `subscribeSyncState`. */
   activeSubscriptions(): StoreRequest[];
+  /** The boot a new leader judges this tab by, if the tab sent one: a tab that promotes drives it
+   *  into its own core. */
+  bootRequest(): StoreRequest | undefined;
   dispose(): void;
   /**
    * Ack every forwarded sync the leader has not acked yet with an error: the leader they
@@ -68,8 +74,6 @@ export interface Follower {
   /** The requests no leader is known to have handled, in the order the tab made them: a tab
    *  promoted to leader hands them to its own core. */
   heldRequests(): StoreRequest[];
-  /** Whether this tab issued a boot (so a tab that promotes must drive a real boot into its core). */
-  needsBoot(): boolean;
   onChannelMessage(msg: ChannelMessage): void;
   /** The `wipe` this tab sent that no leader has reported done: a tab that promotes runs it. */
   pendingWipe(): StoreRequest | undefined;
@@ -154,9 +158,16 @@ export function createFollower(deps: FollowerDeps): Follower {
   const emitKey = (intentId: string): string => `emit:${intentId}`; // parse-once-exempt: wire id
   let nextReqId = 0;
   let leaderEpoch: number | undefined; // the leader requests are sent to; none is known at first
-  let boot: StoreRequest | undefined; // this tab's boot, sent again to every new leader
+  let boot: Extract<StoreRequest, { kind: 'boot' }> | undefined; // sent again to every new leader
   let bootPending = false; // no leader has answered it yet
   let wipe: StoreRequest | undefined;
+  const bootAnswered = (): void => {
+    bootPending = false;
+    if (boot?.takeOver) {
+      const { takeOver: _used, ...again } = boot;
+      boot = again;
+    }
+  };
 
   const forward = (req: StoreRequest, reqId?: string): void => {
     if (leaderEpoch === undefined) return;
@@ -253,13 +264,13 @@ export function createFollower(deps: FollowerDeps): Follower {
         if (livenessLock !== undefined) hello();
         leaderEpoch = msg.epoch;
         failInFlightSyncs();
+        // Every leader judges this tab's user before it serves the tab; the requests below wait
+        // for that answer.
+        if (boot) forward(boot);
         if (wipe) {
           forward(wipe);
           return;
         }
-        // Every leader judges this tab's user before it serves the tab; the requests below queue
-        // behind that boot.
-        if (boot) forward(boot);
         replay();
         for (const [key, req] of held) forward(req, key);
       } else if (msg.type === 'wiped') {
@@ -296,11 +307,11 @@ export function createFollower(deps: FollowerDeps): Follower {
         if (event.kind === 'ready') {
           // A later leader answers the boot again; the tab booted once.
           if (!bootPending) return;
-          bootPending = false;
+          bootAnswered();
         } else if (event.kind === 'closed' && bootPending) {
           return; // the closing of the store a takeover boot had wiped: the tab has no store yet
         } else if (event.kind === 'error' && bootPending) {
-          bootPending = false;
+          bootAnswered();
         }
         // `wiped` says how a wipe went and closes this tab; `closed` alone would confirm it first.
         if (event.kind === 'closed' && wipe !== undefined) return;
@@ -314,8 +325,8 @@ export function createFollower(deps: FollowerDeps): Follower {
     releaseLiveness,
     replaySubscriptions: replay,
     activeSubscriptions: subscriptionRequests,
+    bootRequest: () => boot,
     heldRequests: () => [...held.values()],
-    needsBoot: () => boot !== undefined,
     pendingWipe: () => wipe,
     dispose() {
       channel.postMessage({ type: 'gone', clientId: ownId });

@@ -12,7 +12,7 @@ import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { createLeader } from './leader.js';
 import type { ChannelLike, ChannelMessage } from './protocol.js';
 import { createMultiTabRuntime, type MultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
+import { bootTabs, createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const NOTE = '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c';
@@ -365,7 +365,7 @@ describe('a tab that closed', () => {
 });
 
 describe('createLeader and requests it must not take', () => {
-  function leader() {
+  async function bootedLeader() {
     const handled: StoreRequest[] = [];
     const posted: ChannelMessage[] = [];
     const channel: ChannelLike = {
@@ -380,11 +380,14 @@ describe('createLeader and requests it must not take', () => {
       emitToTab: () => {},
       epoch: 7,
     });
+    await bootTabs(lead, ['tab-b']);
+    handled.length = 0;
+    posted.length = 0;
     return { handled, lead, posted };
   }
 
   it('a request from a tab that said gone neither runs nor attaches it again', async () => {
-    const { handled, lead } = leader();
+    const { handled, lead } = await bootedLeader();
     lead.onChannelMessage({ clientId: 'tab-b', type: 'hello' });
     lead.onChannelMessage({ clientId: 'tab-b', type: 'gone' });
     lead.onChannelMessage({ clientId: 'tab-b', req: { kind: 'flush' }, type: 'req' });
@@ -394,8 +397,7 @@ describe('createLeader and requests it must not take', () => {
   });
 
   it('a request sent to an earlier leader does not run, and its tab hears of this leader', async () => {
-    const { handled, lead, posted } = leader();
-    posted.length = 0;
+    const { handled, lead, posted } = await bootedLeader();
     lead.onChannelMessage({ clientId: 'tab-b', req: { kind: 'flush' }, to: 6, type: 'req' });
     lead.onChannelMessage({ clientId: 'tab-b', req: REVOKE, reqId: 'r-1', to: 7, type: 'req' });
     await settle();
