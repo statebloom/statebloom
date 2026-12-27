@@ -1413,6 +1413,19 @@ and every data row is a CSS grid whose tracks are the container's `--vlist-cols`
 (`createTable`'s `gridTemplateColumns` sets it), or equal-width columns when it is unset, and each
 row clips to its fixed `rowHeight`.
 
+Columns share the width of the grid, so they get narrower with it. To give them a minimum width, set
+`gridTemplateColumns` (on a `createVirtualList` container, `--vlist-cols`) with `minmax()` or a fixed
+length:
+
+```ts
+table.gridTemplateColumns = 'minmax(12rem, 2fr) minmax(8rem, 1fr) 6rem';
+```
+
+When the columns together are wider than the grid, it scrolls sideways, the header with the rows, and
+the keys bring the active cell or header into view. Name one width for each column, and none that
+depends on content, such as `auto` or `max-content`: each row is its own CSS grid, so such columns do
+not line up.
+
 Every header and body cell is one line: text that does not fit its column ends in an ellipsis. Rows
 are positioned by `rowHeight` and are not measured, so they do not grow, including under a reader's
 own text spacing (WCAG 1.4.12). What the ellipsis hides stays in the cell for a screen reader but

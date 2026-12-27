@@ -169,7 +169,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
   const host = document.createElement('div');
   host.setAttribute('role', 'row');
   host.style.position = 'absolute';
-  host.style.left = '0';
+  host.style.insetInlineStart = '0';
   host.style.width = '100%';
   host.style.height = `${rowHeight}px`;
   layoutGridRow(host);

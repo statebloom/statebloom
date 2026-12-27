@@ -259,11 +259,9 @@ export function releaseCell<Row>(s: VListState<Row>): void {
   if (focused) focusGrid(s);
 }
 
-/** Bring the active cell into view sideways, in a grid whose columns are wider than it is. */
-export function scrollActiveCellIntoView<Row>(s: VListState<Row>): void {
-  const { container } = s;
-  const cell = s.layer.querySelector(':scope > * > [data-active-cell]');
-  if (!cell || container.scrollWidth <= container.clientWidth) return;
+/** Bring `cell` into view sideways, in a grid whose columns are wider than it is. */
+export function scrollCellIntoView(container: HTMLElement, cell: Element): void {
+  if (container.scrollWidth <= container.clientWidth) return;
   const { left, right } = cell.getBoundingClientRect();
   const viewLeft = container.getBoundingClientRect().left + container.clientLeft;
   const viewRight = viewLeft + container.clientWidth;
@@ -271,4 +269,9 @@ export function scrollActiveCellIntoView<Row>(s: VListState<Row>): void {
   else if (right > viewRight) {
     container.scrollLeft += Math.min(right - viewRight, left - viewLeft);
   }
+}
+
+export function scrollActiveCellIntoView<Row>(s: VListState<Row>): void {
+  const cell = s.layer.querySelector(':scope > * > [data-active-cell]');
+  if (cell) scrollCellIntoView(s.container, cell);
 }

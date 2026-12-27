@@ -435,7 +435,7 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
       expect(style.display).toBe('grid');
       // The declaration as written; a computed value would be the resolved track widths.
       expect(row.style.gridTemplateColumns).toBe('var(--vlist-cols, none)');
-      expect(style.overflow).toBe('hidden'); // a cell's long text never spills onto the next row
+      expect(style.overflow).toBe('clip'); // a cell's long text never spills onto the next row
       for (const cell of row.querySelectorAll<HTMLElement>('.cell')) {
         expect(getComputedStyle(cell).maxHeight).toBe('100%');
         expect(getComputedStyle(cell).minWidth).toBe('0px');

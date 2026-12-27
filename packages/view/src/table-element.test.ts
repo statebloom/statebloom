@@ -178,6 +178,76 @@ describe('<sb-table>', () => {
     expect(row(100)?.textContent).toBe('City 100');
   });
 
+  /** Whether all of `cell` is inside the part of the grid that shows. */
+  const inView = (element: Element, cell: Element): boolean => {
+    const view = element.querySelector('[role="grid"]')!.getBoundingClientRect();
+    const box = cell.getBoundingClientRect();
+    return box.left >= view.left - 0.5 && box.right <= view.right + 0.5;
+  };
+
+  /** A table with a fixed and a minimum column, 330px together, in an element `width` pixels wide. */
+  function mountColumns(dir: 'ltr' | 'rtl', width: number): TableElement<City> {
+    const element = mount({ gridTemplateColumns: '150px minmax(180px, 1fr)' });
+    element.dir = dir;
+    element.style.width = `${width}px`;
+    return element;
+  }
+
+  it.each(['ltr', 'rtl'] as const)(
+    'scrolls sideways to the last column once the columns are wider than it, %s',
+    async (dir) => {
+      const long = { id: 'l', name: 'a long name '.repeat(20), people: 1 };
+      const element = mountColumns(dir, 380);
+      await write(element, { rows: [long, ...CITIES] });
+      const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+      expect(container.scrollWidth).toBe(container.clientWidth);
+
+      element.style.width = '240px';
+      expect(container.scrollWidth).toBe(330);
+      const header = [...element.querySelectorAll('[role="columnheader"]')];
+      const body = [...element.querySelector('[data-rowindex="0"]')!.children];
+      const boxes = (cells: Element[]) =>
+        cells.map((cell) => {
+          const { left, width } = cell.getBoundingClientRect();
+          return [Math.round(left), Math.round(width)];
+        });
+      expect(boxes(header)).toEqual(boxes(body));
+      expect(inView(element, header[1]!)).toBe(false);
+
+      container.scrollLeft = dir === 'rtl' ? -1000 : 1000;
+      expect(Math.abs(container.scrollLeft)).toBe(330 - container.clientWidth);
+      expect(boxes(header)).toEqual(boxes(body));
+      expect(inView(element, header[1]!)).toBe(true);
+      expect(inView(element, body[1]!)).toBe(true);
+    }
+  );
+
+  it.each(['ltr', 'rtl'] as const)(
+    'brings the header and the cell the keys reach into view, %s',
+    async (dir) => {
+      const element = mountColumns(dir, 240);
+      const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+      const forward = dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}';
+      const active = () =>
+        document.getElementById(container.getAttribute('aria-activedescendant')!)!;
+      const reaches = async (keys: string, text: string) => {
+        await userEvent.keyboard(keys);
+        expect(active().textContent).toBe(text);
+        expect(inView(element, active())).toBe(true);
+      };
+      container.focus();
+
+      await reaches(`{ArrowUp}${forward}`, 'People');
+      await reaches('{Home}', 'Name');
+      await reaches('{End}', 'People');
+      await reaches(`{Home}{ArrowDown}${forward}${forward}`, '290');
+      await reaches('{Home}', 'Bergen');
+      await reaches('{End}', '290');
+      // Back from a header to the cell the cursor was on.
+      await reaches('{ArrowUp}{Home}{ArrowDown}', '290');
+    }
+  );
+
   it('table() renders it with typed rows and callbacks', async () => {
     const sorted: SortChangeDetail[] = [];
     const host = document.createElement('div');

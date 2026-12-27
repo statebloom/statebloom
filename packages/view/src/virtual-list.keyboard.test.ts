@@ -261,9 +261,7 @@ describe('VirtualList keyboard: active cell', () => {
   it('scrolls a grid wider than its container to the active cell', () => {
     const list = mount();
     container.style.width = '100px';
-    const content = container.querySelector<HTMLElement>('[role="row"]')?.nextElementSibling;
-    const rows = content?.nextElementSibling as HTMLElement;
-    rows.style.width = '400px'; // two columns of 200px
+    container.style.setProperty('--vlist-cols', 'repeat(2, 200px)');
     list.apply(reset(mkRows(3)));
     key('ArrowRight');
     expect(container.scrollLeft).toBe(0);

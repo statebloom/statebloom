@@ -9,8 +9,10 @@ import type { Column } from './vlist-types.js';
  * The column layout every grid row (the header and each data row) carries inline, so the grid needs
  * no stylesheet to align its columns: each row is its own CSS grid whose tracks are the
  * container's `--vlist-cols` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
- * is unset, and a row clips what does not fit its fixed height. A stylesheet themes the rest
- * (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky header's background).
+ * is unset, and a row clips what does not fit its fixed height. A row is as wide as the container and
+ * no narrower than its tracks, so columns with a fixed or minimum width make the grid scroll sideways.
+ * A stylesheet themes the rest (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky
+ * header's background).
  */
 export function layoutGridRow(row: HTMLElement): void {
   row.style.display = 'grid';
@@ -18,7 +20,9 @@ export function layoutGridRow(row: HTMLElement): void {
   row.style.gridAutoFlow = 'column';
   row.style.gridAutoColumns = 'minmax(0, 1fr)';
   row.style.alignItems = 'center';
-  row.style.overflow = 'hidden';
+  row.style.minWidth = 'min-content';
+  // Not `hidden`, which makes the row a scroll container: a sticky cell could not stick in it.
+  row.style.overflow = 'clip';
 }
 
 /**
@@ -136,7 +140,7 @@ export function mountVirtualListScaffold<Row>(
   const layer = document.createElement('div');
   layer.style.position = 'absolute';
   layer.style.top = `${headerHeight}px`;
-  layer.style.left = '0';
+  layer.style.insetInlineStart = '0';
   layer.style.width = '100%';
   const live = document.createElement('div');
   live.setAttribute('aria-live', 'polite');

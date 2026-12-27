@@ -48,6 +48,7 @@ import {
 } from './messages.js';
 import { untrack } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
+import { scrollCellIntoView } from './vlist-cells.js';
 import { keymapAction } from './vlist-keymap.js';
 import { nearestShown, shownIndex } from './vlist-shown.js';
 import { gridText } from './vlist-state.js';
@@ -349,6 +350,14 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     if (focused) container.setAttribute('aria-activedescendant', focused.cell.id);
   };
 
+  // For a key that moves to a header. The other callers of `showHeaderFocus` leave the user's
+  // sideways scroll alone.
+  const revealHeaderFocus = (): void => {
+    showHeaderFocus();
+    const focused = headerFocus === null ? undefined : sortableCells[headerFocus];
+    if (focused) scrollCellIntoView(container, focused.cell);
+  };
+
   // The header row gives focus up. The attribute is removed only while it still names the header:
   // a gesture that moved the cursor in the list has already pointed it at a row.
   const leaveHeader = (): void => {
@@ -372,6 +381,11 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
     } else {
       list.moveSelection(0);
     }
+    // The header keys may have scrolled the grid away from the column of the active cell.
+    const cell = container.querySelector(
+      `[data-rowindex="${list.selectedRank}"] > [data-active-cell]`
+    );
+    if (cell) scrollCellIntoView(container, cell);
   };
 
   // CSS hid the focused header (a narrower window, say): focus goes to the nearest shown sortable
@@ -420,7 +434,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       if (next < 0) return; // every sortable header is hidden
       e.preventDefault();
       headerFocus = next;
-      showHeaderFocus();
+      revealHeaderFocus();
       return;
     }
     const taken = chord
@@ -459,7 +473,7 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
         return;
     }
     lastHeader = headerFocus;
-    showHeaderFocus();
+    revealHeaderFocus();
   };
   // Focus entering or leaving the grid, and a press on a row, all hand focus back to the rows.
   const onFocusChange = (): void => leaveHeader();
