@@ -28,7 +28,7 @@ registerIcons({ ArrowLeft: glyph, ArrowRight: glyph, Calendar: glyph });
 defineCheckbox();
 defineDatePicker();
 defineSwitch();
-document.getElementById('mixed').configuration = { checked: false, indeterminate: true, label: 'Mixed' };
+Object.assign(document.getElementById('mixed'), { indeterminate: true, label: 'Mixed' });
 document.getElementById('date').configuration = { label: 'Date', value: '2026-01-15' };
 `;
 

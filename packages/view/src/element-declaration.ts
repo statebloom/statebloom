@@ -80,6 +80,9 @@ export interface ElementControl {
   /** Selector of the native control an author may write inside the tag. Without it the element only
    * has its attribute form. */
   readonly authored?: string;
+  /** `'focus'` when a click on an outside `<label>` only moves focus to the control, because a click
+   * would do more: open a dialog, or check every box of a group. */
+  readonly labelClick?: 'focus';
   /** What an author writes inside the tag, for the message about children that cannot be used. `…`
    * stands for the text that was found there. */
   readonly markup?: string;
@@ -115,7 +118,8 @@ export interface ElementDeclaration<
   readonly formValue?: F;
   /** The built-in text. The element gets a `messages` property that overrides it for one instance. */
   readonly messages?: MessageSource<M>;
-  /** Options without an attribute, mapped to their default, as in `defineView`. */
+  /** Options without an attribute, mapped to their default, as in `defineView`. A `value` that is the
+   * {@link formValue} and has a `defaultValue` beside it shows that default until it is written. */
   readonly properties?: R;
   readonly props?: P;
   /** Options without which the attribute form renders nothing. */
@@ -365,7 +369,11 @@ export function resolveDeclaration(declaration: AnyElementDeclaration): Resolved
     resolveProp(name, entry, native.includes(name)).forEach(add);
   }
   for (const [name, initial] of Object.entries(properties)) {
-    add(property(name, initial, native.includes(name)));
+    const option = property(name, initial, native.includes(name));
+    // The value of a control that no attribute can hold, such as a list.
+    const isValue =
+      name === 'value' && declaration.formValue === name && 'defaultValue' in properties;
+    add(isValue ? { ...option, fallback: 'defaultValue' } : option);
   }
   if (declaration.messages !== undefined) add(property('messages', undefined));
   if (declaration.rootClass === true) resolveProp('rootClass', { type: 'string' }).forEach(add);

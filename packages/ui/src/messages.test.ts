@@ -13,6 +13,7 @@ import { messageLocale, provideMessages } from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
 import { taskEnd } from './declared.test.support.js';
 import * as forms from './forms/index.js';
+import { setOptions } from './declared.test.support.js';
 import * as ui from './index.js';
 import { de } from './messages.de.test.support.js';
 import type { MessageCatalog } from './messages.js';
@@ -80,14 +81,14 @@ const rows: readonly Row[] = [
     read: label('nav'),
     tag: 'sb-breadcrumb',
   },
-  control('sb-checkbox', { checked: false, label: 'Terms' }),
+  control('sb-checkbox', { label: 'Terms' }),
   {
-    configuration: { items: [{ checked: false, label: 'Free', value: 'free' }], label: 'Plans' },
+    configuration: { items: [{ label: 'Free', value: 'free' }], label: 'Plans' },
     english: 'Select all',
     german: 'Alle auswählen',
     own: { selectAll: 'Every plan' },
     ownText: 'Every plan',
-    read: text('sb-checkbox'),
+    read: text('label'),
     tag: 'sb-checkbox-group',
   },
   {
@@ -257,7 +258,7 @@ function mount({ configuration, html = '', open, tag }: Row): TextElement {
   const el = document.createElement(tag) as TextElement;
   el.innerHTML = html;
   form.append(el);
-  if (configuration !== undefined && 'configuration' in el) el.configuration = configuration;
+  if (configuration !== undefined) setOptions(el, configuration);
   open?.(el);
   return el;
 }
@@ -393,21 +394,6 @@ describe('the functions that render or open something', () => {
       messageLocale.set(undefined);
       handle.destroy();
     }
-  });
-
-  it('checkboxGroup() follows the language until it is destroyed', () => {
-    provideMessages((locale) => (locale === 'de' ? de : undefined));
-    const group = ui.checkboxGroup({
-      items: [{ checked: false, label: 'Free', value: 'free' }],
-      label: 'Plans',
-      onChange: () => {},
-    });
-    document.body.append(group.element);
-    messageLocale.set('de');
-    expect(text('sb-checkbox')(group.element)).toBe('Alle auswählen');
-    group.destroy();
-    messageLocale.set('en');
-    expect(text('sb-checkbox')(group.element)).toBe('Alle auswählen');
   });
 });
 

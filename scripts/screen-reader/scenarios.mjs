@@ -235,7 +235,7 @@ export const SCENARIOS = {
       lines: [['Postal mail (not available)', say.checkbox, say.disabled]],
     }),
     operation(
-      'the element takes Space on a choice',
+      'a group set up without a template takes Space on a choice',
       [focus('sb-checkbox-group [role=checkbox]|Support'), press('Space')],
       { dom: stateIs('aria-checked', 'true'), hear: [say.checked] }
     ),

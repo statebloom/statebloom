@@ -53,10 +53,6 @@ export * from './spinner.js';
 // Interactive primitives (owned custom elements + their configuration/option types).
 export * from './avatar.js';
 export * from './checkbox.js';
-// Grouped-summary Checkbox Group: `checkboxGroup()` composes `checkbox.js` (a "select all" summary +
-// N item checkboxes), owning the parent/child checked-state derivation
-// (all/none/some -> checked/unchecked/indeterminate) and the toggle-all commit. Ownership argument:
-// packages/ui/DESIGN.md; tag-ownership note: `checkbox-group.ts`'s header.
 export * from './checkbox-group.js';
 // `radioCardClass()`/`radioGroupCardClass()`: pure class-string functions that compose
 // `@statebloom/view`'s headless `radio-group.js` into a card-styled visual variant without any

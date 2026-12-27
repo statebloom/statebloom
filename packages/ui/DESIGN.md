@@ -160,55 +160,43 @@ and leaves a text-only button unchanged. `size: 'sm'` icons (16px) match the but
 
 ## checkbox-group.ts
 
-The group owns the summary's derived state and the toggle-all commit for two reasons. First,
-`checkbox.ts` already supports the indeterminate state, so the derivation is a three-line pure
-function over that vocabulary; leaving it to call sites would make every consumer re-derive the same
-three-way fold, the duplication a composition primitive exists to remove (as `card.ts` and
-`data-list.ts` do for markup). Second, a composition that owns a real, testable behaviour follows
-`table.ts`'s `createTable()`, rather than a wrapper that only forwards props.
-
-The group's `label` has no default for the reason `dialog.ts` gives for action labels: it is
-call-site copy, and a made-up default would be wrong more often than right.
+The group owns the summary's derived state and the toggle-all commit. `checkboxGroupSummaryState()` is a
+three-line pure function, but leaving it to call sites would make every consumer re-derive the same
+three-way fold, the duplication a composition exists to remove. The `label` has no default for the
+reason `dialog.ts` gives for action labels: it is call-site copy, and a made-up default would be wrong
+more often than right.
 
 The markup is `<fieldset>`/`<legend>`. There is no ARIA role for a checkbox group (as `radiogroup`
-exists for radios), and the APG checkbox example uses this native grouping. `disabled` is passed into
-every item's own configuration as well as set on the `<fieldset>`. The native cascade from a disabled
-fieldset to form-associated custom elements exists (`checkbox.a11y.test.ts` covers
-`formDisabledCallback`), but jsdom does not implement it and browser support for that corner of the
-Custom Elements specification is uneven. The fieldset attribute stays as defence in depth, and the
-explicit per-item flag is what the tests can assert.
+exists for radios), and the APG checkbox example uses this native grouping. The native cascade of the
+disabled fieldset disables the boxes, and each box carries `disabled` as well, because its look and
+`data-disabled` follow its own attribute.
 
-The element can remove an item, which the handle cannot. When the removed box has focus, focus moves on
-before the box goes, to a neighbour that can take it: the user stays in the list they were working in
-(`<body>` would send them to the top of the page).
+The element renders the boxes itself, with the markup of `checkbox-markup.ts`, and does not nest
+`<sb-checkbox>` tags. A nested tag would be a second control in `form.elements` with no value of its own,
+and each would add an element, an `ElementInternals` and an observer to every item.
 
-Toggle-all leaves disabled items inert without overriding their state, the same posture as
-`radio-group.ts`'s arrow navigation.
+`checked` of an item is only its default. The value is the array of the checked values, so the
+host writes one option to drive the group, and items can be created anew on every render without undoing
+what the user chose. An item that arrives after the user's first choice is in no such array: it shows its
+own default until the next choice.
 
-A constructor can be registered under only one tag per `CustomElementRegistry` (a second
-`customElements.define` throws `NotSupportedError`), and a host may bind `CheckboxElement` to its own
-tag, so the group takes `tag` rather than hardcoding `CHECKBOX_DEFAULT_TAG`. That tag is a runtime
-value, and a lit-html template's element tags are static parts of the literal, so `<${tag}>` cannot
-be written in `html`. That is why the group is an imperative handle built with
-`document.createElement(tag)`, like `dialog()`, while `card()` and `dataList()`, which compose only
-native elements, are template functions. `<sb-checkbox-group>` drives the same group through
-`configure()`, which also changes the options and the set of items; the handle keeps its narrower
-`update()`.
+When a removed item's box has focus, focus moves to a neighbour that can take it: the user stays in the
+list they were working in (`<body>` would send them to the top of the page).
 
-`<sb-checkbox-group>` submits, resets and restores its items itself, and its boxes have no name. With the
-boxes as submitters the element would be a second control under the same name in `form.elements`, with no
-value of its own. The handle has no element to do it, so there each box still submits.
-
-Form participation is described in the README's
-[`checkboxGroup`: form participation](./README.md#checkboxgroup-form-participation) section.
+Toggle-all leaves disabled items alone, the same posture as `radio-group.ts`'s arrow navigation, and
+reports nothing when no item changes.
 
 ## checkbox.ts
+
+A checkbox the author wrote is drawn with a background gradient and a CSS mask, because an `<input>` has
+no children. The browser toggles, submits and validates it, and Enter submits the form on its own.
 
 A checkbox has a third state that a switch does not: indeterminate, the "select all" summary over
 mixed children. ADR-0008's `data-state` idiom extends to three values without changing shape, and
 `aria-checked` maps to it one to one. A native checkbox's `indeterminate` is an IDL property with no
 content attribute and no effect on `.checked` or form submission, and this element matches that:
-`indeterminate` lives in the draft only to drive `data-state` and `aria-checked`.
+`indeterminate` is a property without an attribute and only drives `data-state` and `aria-checked`. A form
+reset brings back a mixed state that the user's click resolved, because the host still means it.
 
 Activating an indeterminate checkbox resolves to `checked=true`, as a click on a native
 indeterminate checkbox does: the click settles the ambiguity to a boolean rather than cycling through
@@ -225,8 +213,7 @@ registry has no bare check or minus glyph. The check mark is a small box with `b
 rotated 45 degrees, with `-translate-y-0.5` to re-centre its optical weight; the dash is a short filled
 bar.
 
-The card layout (`layout: 'card'`) is visual only: every method except `template()` is shared, and
-the inline layout's markup is pinned by an `outerHTML` baseline in `checkbox.a11y.test.ts`. It nests the
+The card layout (`layout: 'card'`) is visual only. It nests the
 button in the `<label>`, the native "wrap the control" pattern. A `<button>` is labelable, so a click
 anywhere in the card reaches it through the same bindings with no new listener, and the card still
 has exactly one focusable element. The card shows two focus rings on purpose: the box keeps the ring
@@ -240,7 +227,7 @@ height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the 
 
 ## configuration-element.ts
 
-`<sb-button>` and `<sb-switch>` are declared with `declareElement()`; packages/view/DESIGN.md,
+`<sb-button>` and the form controls are declared with `declareElement()`; packages/view/DESIGN.md,
 "declared-element.ts", has the reasoning. This section is about the elements that have not moved yet.
 
 The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
@@ -270,7 +257,7 @@ so an update never removes one that the host had put there.
 
 Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
 event listener. Notifications are paired with an event: `onPageChange` and `onActivate` with a
-`CustomEvent`, and a value control's `onInput` or `onChange` with `input` and `change`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
+`CustomEvent`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
 so a second event would only repeat it. `rejectNotice()`'s
 `reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
 

@@ -76,20 +76,10 @@ const namingCases: readonly NamingCase[] = [
   },
 ];
 
-const toggleCases = [
-  { initial: false, role: 'checkbox', tag: 'sb-checkbox' },
-  { initial: true, role: 'checkbox', tag: 'sb-checkbox' },
-] as const;
-
-/** What a toggle shows, reports and contributes to its form. */
-interface ToggleReading {
-  readonly changes: number;
-  readonly checked: string | null;
-  readonly dirty: boolean;
-  readonly dirtyState: boolean;
-  readonly entries: Pairs;
-  readonly valid: boolean;
-}
+const toggles = [
+  { role: 'checkbox', tag: 'sb-checkbox' },
+  { role: 'switch', tag: 'sb-switch' },
+].flatMap(({ role, tag }) => [false, true].map((initial) => ({ initial, role, tag })));
 
 const kinds = ['date', 'date-range', 'slider', 'slider-range'] as const;
 type Kind = (typeof kinds)[number];
@@ -114,31 +104,7 @@ defineDatePicker();
 defineSlider();
 defineCheckbox();
 defineSwitch();
-const toggles = new Map();
-const addToggle = (id, config) => {
-  const el = document.getElementById(id);
-  const state = { changes: 0 };
-  const base = { label: id, name: 'choice', required: true, onChange: () => { state.changes += 1; }, ...config };
-  state.push = (patch) => { el.configuration = { ...base, ...patch }; };
-  state.push({});
-  toggles.set(id, state);
-};
-for (const c of ${JSON.stringify(toggleCases)}) addToggle('toggle-' + c.tag + '-' + c.initial, { checked: c.initial });
-addToggle('toggle-mixed', { checked: false, indeterminate: true });
-window.push = (id, patch) => toggles.get(id).push(patch);
 window.reset = (id) => document.getElementById('form-' + id).reset();
-window.read = (id) => {
-  const el = document.getElementById(id);
-  const form = document.getElementById('form-' + id);
-  return {
-    changes: toggles.get(id).changes,
-    checked: el.querySelector('button').getAttribute('aria-checked'),
-    dirty: el.isDirty,
-    dirtyState: el.hasCustomState('dirty'),
-    entries: window.entries('form-' + id),
-    valid: form.checkValidity(),
-  };
-};
 const cases = ${JSON.stringify(namingCases)};
 const configFor = (kind, c, name) => {
   const named = name === undefined ? {} : { name };
@@ -187,19 +153,12 @@ ${kinds
     })
   )
   .join('\n')}
-${toggleCases
+${toggles
   .map(
-    (c) =>
-      `<form id="form-toggle-${c.tag}-${c.initial}"><${c.tag} id="toggle-${c.tag}-${c.initial}"></${c.tag}></form>`
+    ({ initial, tag }) =>
+      `<form id="form-${tag}-${initial}"><${tag} id="${tag}-${initial}" name="choice" label="Toggle" required${initial ? ' checked' : ''}></${tag}></form>`
   )
   .join('\n')}
-${[false, true]
-  .map(
-    (initial) =>
-      `<form id="form-switch-${initial}"><sb-switch id="switch-${initial}" name="choice" label="Switch" required${initial ? ' checked' : ''}></sb-switch></form>`
-  )
-  .join('\n')}
-<form id="form-toggle-mixed"><sb-checkbox id="toggle-mixed"></sb-checkbox></form>
 <script type="module" src="/bundle.js"></script>`;
 
 async function bundle(): Promise<string> {
@@ -315,67 +274,12 @@ describe.each(engines)('form element FormData in %s', (_name, type) => {
     );
   });
 
-  const push = (id: string, patch: object): Promise<unknown> =>
-    page.evaluate(`window.push(${JSON.stringify(id)}, ${JSON.stringify(patch)})`);
-  const read = async (id: string): Promise<ToggleReading> =>
-    (await page.evaluate(`window.read(${JSON.stringify(id)})`)) as ToggleReading;
-
-  /** The reading of a required toggle that shows `checked` and submits `token` when on. */
-  const reading = (
-    checked: boolean,
-    {
-      changes = 1,
-      dirty = true,
-      disabled = false,
-      token = 'on',
-    }: { changes?: number; dirty?: boolean; disabled?: boolean; token?: string } = {}
-  ): ToggleReading => ({
-    changes,
-    checked: String(checked),
-    dirty,
-    dirtyState: dirty,
-    entries: checked && !disabled ? [['choice', token]] : [],
-    valid: checked || disabled,
-  });
-
-  it.each(toggleCases)(
-    '$tag keeps the choice made from checked=$initial across disabled and value pushes',
+  it.each(toggles)(
+    '$tag keeps the choice made from checked=$initial until it is written or reset',
     async ({ initial, role, tag }) => {
-      const id = `toggle-${tag}-${initial}`;
+      const id = `${tag}-${initial}`;
       const chosen = !initial;
       const control = page.locator(`#${id} [role=${role}]`);
-      expect(await read(id)).toEqual(reading(initial, { changes: 0, dirty: false }));
-
-      await control.click();
-      expect(await read(id)).toEqual(reading(chosen));
-
-      await push(id, { disabled: true });
-      expect(await read(id)).toEqual(reading(chosen, { disabled: true }));
-      await push(id, {});
-      expect(await read(id)).toEqual(reading(chosen));
-
-      await control.focus();
-      await push(id, { value: 'yes' });
-      expect(await read(id)).toEqual(reading(chosen, { token: 'yes' }));
-      expect(await control.evaluate((el) => el === el.ownerDocument.activeElement)).toBe(true);
-
-      await page.evaluate(`window.reset(${JSON.stringify(id)})`);
-      expect(await read(id)).toEqual(reading(initial, { dirty: false, token: 'yes' }));
-
-      // A host-driven `checked` change replaces both the state and the reset default.
-      await push(id, { checked: chosen });
-      expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
-      await page.evaluate(`window.reset(${JSON.stringify(id)})`);
-      expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
-    }
-  );
-
-  it.each([false, true])(
-    'sb-switch keeps the choice made from checked=%s until it is written or reset',
-    async (initial) => {
-      const id = `switch-${initial}`;
-      const chosen = !initial;
-      const control = page.locator(`#${id} [role=switch]`);
       const set = (options: object): Promise<void> =>
         page.evaluate(
           ([target, values]) => void Object.assign(document.getElementById(target)!, values),
@@ -420,16 +324,4 @@ describe.each(engines)('form element FormData in %s', (_name, type) => {
       await expectState(chosen, 'yes');
     }
   );
-
-  it('sb-checkbox keeps the choice that resolved `indeterminate` across a disabled push', async () => {
-    await page.click('#toggle-mixed [role=checkbox]');
-    await push('toggle-mixed', { disabled: true });
-    await push('toggle-mixed', {});
-    expect(await read('toggle-mixed')).toEqual(reading(true));
-    await page.evaluate(`window.reset('toggle-mixed')`);
-    expect(await read('toggle-mixed')).toEqual({
-      ...reading(false, { dirty: false }),
-      checked: 'mixed',
-    });
-  });
 });

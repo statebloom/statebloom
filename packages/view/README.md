@@ -1434,8 +1434,7 @@ With a prefix configured, every `defineX()` of this package and `@statebloom/ui`
 argument registers under it, resolved **when `defineX()` runs**: the single-tag factories
 (`defineCombobox()` → `my-prefix-combobox`, `defineSlider()`, …) and the compound ones
 (`defineSelect()`, `defineAccordion()`, `defineRadioGroup()`, `defineToggleGroup()` → every part under
-`my-prefix-…`), plus the elements `dialog()`, `drawer()`, `checkboxGroup()` and
-`defineDeclarativeForm()` compose. An argument you pass (`defineCombobox('sb-combobox')`,
+`my-prefix-…`), plus the elements `dialog()`, `drawer()` and the element factories render. An argument you pass (`defineCombobox('sb-combobox')`,
 `defineSelect('sb')`) always wins. The exported `*_DEFAULT_TAG` constants (`COMBOBOX_DEFAULT_TAG`,
 …) stay the literal `sb-*` names: they document the **default-prefix** tag and are not re-read when
 a prefix is configured; use `tag('combobox')` when you need the live name. Likewise every element of

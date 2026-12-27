@@ -11,6 +11,10 @@ Or write attributes, and the element renders the field:
 functions for lit templates. `labelledby`, `describedby`, `autofocus` and an outside `<label for>` reach
 the field.
 
+`<sb-checkbox>` works the same way, around your own `<input type="checkbox">` or with attributes, and
+`<sb-checkbox-group>` takes attributes and the property `items`. `checkbox()` and `checkboxGroup()` are
+their functions.
+
 **Breaking:** these elements have no `configuration` property, and their `…Configuration` types are gone.
 Migration: set each option as an attribute or a property, or call the function. `class` is `root-class`
 on the tag and stays `class` in the function. A callback is a listener for `input` or `change`, or
@@ -28,3 +32,13 @@ element is registered under.
 
 `FormAssociatedElement` gives the error and the invalid state to a published field such as `<sb-input>`
 inside the form through its `describedby` and `invalid` options.
+
+**Breaking:** `checkboxGroup()` returns a template and has no `update()` and `destroy()`. Migration: put it
+in a lit template and pass `value`, the array of checked values, or create an `<sb-checkbox-group>`.
+`onChange` receives the checked values, not the items. `checked` of an item is only its default.
+`<sb-checkbox-group>` renders its own boxes, not `<sb-checkbox>` tags.
+
+"Select all" in a checkbox group no longer fires `input` and `change` when every item is disabled.
+
+A switch, a checkbox, a radio card and a segmented control that take over markup already on the page no
+longer fade in from another look.

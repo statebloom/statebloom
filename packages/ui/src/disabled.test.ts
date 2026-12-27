@@ -135,7 +135,7 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     }
   );
 
-  it.skipIf(['sb-input', 'sb-switch', 'sb-textarea'].includes(tag))(
+  it.skipIf(['sb-checkbox', 'sb-input', 'sb-switch', 'sb-textarea'].includes(tag))(
     'leaves the property alone for `configuration.disabled`',
     () => {
       const { el } = mount();

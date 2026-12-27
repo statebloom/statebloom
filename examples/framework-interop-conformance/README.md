@@ -185,8 +185,8 @@ themselves prove that a function survives the object channel; this case measures
 
 **This decides how much of StateBloom is exposed to the interception.** No element in
 `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes a top-level `on*`
-field. Every published primitive takes its callbacks nested inside one `configuration` object
-(`sb-checkbox`'s `configuration.onChange`, and so on), which is the shape this case measures as
+field. An element that takes callbacks takes them nested inside one `configuration` object
+(`sb-combobox`'s `configuration.onChange`, and so on), which is the shape this case measures as
 safe. The other `on*` names in the packages are factory options and fields inside those
 configuration objects, neither of which a host can intercept.
 

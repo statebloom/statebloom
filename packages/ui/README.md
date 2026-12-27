@@ -73,7 +73,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | Module / subpath    | Kind              | Entry point(s)                                                                                                                                                    | Default tag         |
 | ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
 | `avatar`            | element           | `defineAvatar`                                                                                                                                                    | `sb-avatar`         |
-| `checkbox`          | element           | `defineCheckbox`                                                                                                                                                  | `sb-checkbox`       |
+| `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
 | `date-picker`       | element           | `defineDatePicker`                                                                                                                                                | `sb-date-picker`    |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
@@ -104,7 +104,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `segmented-control` | class             | `segmentedControlClass`, `segmentedItemClass`                                                                                                                     | n/a                 |
 | `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                 |
 | `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                 |
-| `checkbox-group`    | handle, element   | `checkboxGroup`, `checkboxGroupSummaryState`, `defineCheckboxGroup`                                                                                               | `sb-checkbox-group` |
+| `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group` |
 | `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`                                                                                                                             | n/a                 |
 | `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                 |
 
@@ -191,7 +191,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--spacing`                                                                                                                    | `sm` `md` `lg` |
 | `sb-card`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-checkbox`         | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-disabled` `data-state`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong` `--accent-contrast`                                                                                          | none           |
+| `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-date-picker`      | none                                                 | `data-dp-dialog` `data-dp-trigger` `data-dp-input` `data-invalid` `data-dp-day` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--accent-strong` `--accent-contrast`                                                                                          | none           |
@@ -1195,8 +1195,9 @@ answers it. Documented and unenforced, matching the `invalid` + `errorMessage` p
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
 submit. Assistive tech hears "required" from the control itself. `checkbox` and `switch`
-take `required` too, and also `invalid` and `errorMessage`, which work as on `input`. Because their
-control is a `<button role="checkbox">` or `role="switch"`, which has no native `required`, the host
+take `required` too, and also `invalid` and `errorMessage`, which work as on `input`. A checkbox you wrote
+yourself carries its own `required` and validates itself. Because the control they render
+is a `<button role="checkbox">` or `role="switch"`, which has no native `required`, the host
 reports `valueMissing` through `ElementInternals` while the control is off (`aria-required` is set on
 the control): `form.checkValidity()` is false, and a native submit is blocked and focuses it.
 
@@ -1305,25 +1306,33 @@ accepts every declared field except a secret one, listed in `initialValues` or n
 suits the field's kind. A conditional field, one your `onDraftChange` adds to `fields` later, is not
 declared yet when the state is restored: list it in `initialValues`, or its saved value is dropped.
 
-## `checkboxGroup`: form participation
+## `checkbox-group`: items and value
 
-Pass `name` and every item checkbox submits under it: inside a `<form>`, each checked, enabled item
-contributes `name=item.value`, like a native set of same-named checkboxes. The "select all" summary
-never submits. Without `name` the group contributes nothing to a form.
+`items` lists the choices. Each has a `label`, a `value`, and optionally `checked`, which is its default,
+`disabled` and `testId`. `value` is the array of the checked values.
 
-`form.reset()` restores the `checked` you last configured for each item, and the summary with it. As
-with a native reset, nothing is reported: a host that keeps its own copy of
-the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
-`configuration`, with the choices the user made become what the next reset restores.
+```ts
+html`${checkboxGroup({
+  label: 'Notify me by',
+  name: 'channel',
+  items: [
+    { label: 'Email', value: 'email', checked: true },
+    { label: 'Text message', value: 'sms' },
+  ],
+  onChange: (values) => save(values),
+})}`;
+```
 
-`<sb-checkbox-group>` is one form control: the element submits an entry for each checked, enabled item
-under its own `name` (the attribute, else `configuration.name`), and its checkboxes have no name.
-`value` holds every checked value, also of a disabled item, which is not submitted. With the
-`checkboxGroup()` handle, each checkbox submits itself.
-
-When the browser restores the form (Back, a reopened tab), the group takes the restored choices too:
-the summary shows them and the next `onChange` reports them. The restore itself
-reports nothing, and a later `form.reset()` still returns to what you configured.
+- **The default** is `defaultValue`, or without it the items with `checked: true`. It shows until the user
+  chooses or you write `value`, and `form.reset()` restores it. To drive the group, pass `value` on every
+  render.
+- **New items.** The choices stay when you set `items` again, and an item that was not there before shows
+  its own `checked`. When the focused item is removed, focus moves to the nearest item left.
+- **The form.** The element is one form control. It submits `name=value` for each checked, enabled item,
+  like native checkboxes with the same name. `value` also holds a checked item that is disabled, which is
+  not submitted.
+- **"Select all"** checks or clears every enabled item and never submits. It fires `input` and `change`
+  only when that changes something.
 
 ## `input` and `change`
 
@@ -1347,14 +1356,17 @@ form.addEventListener('change', (event) => autosave(event.target));
 - The field inside a tag does not fire `input` or `change` of its own past the tag. `beforeinput`,
   composition, keyboard and focus events pass as the browser sends them.
 - A control you wrote inside the tag fires its own events, and the element adds none.
-- The `onChange` and `onInput` of a `configuration` run as before, after the event.
+- The `onInput` and `onChange` of a template function receive the value and the event.
 
 ## `checkbox`: Enter submits the form
 
 Space toggles a focused `<sb-checkbox>`. Enter does not toggle it: it submits the associated form
 (through `requestSubmit()`, so validation runs), as a native checkbox does. This holds for the items
-and the select-all box of `checkboxGroup` too. Use Space, or `<sb-switch>` where Enter toggles, to
+and the select-all box of a checkbox group too. Use Space, or `<sb-switch>` where Enter toggles, to
 change the value from the keyboard.
+
+`indeterminate` shows the mixed state. It is a property, as on a native checkbox, and changes neither
+`checked` nor what the form submits. A click clears it and checks the box.
 
 ## `DeclarativeFormElement`: field names and ids
 
@@ -1506,8 +1518,7 @@ The other elements still take one `configuration` object, as the next section sa
 
 ## Elements for the template functions
 
-`card`, `spinner` and the other template functions, and the `checkboxGroup` handle, each
-have an element that renders them. (`<sb-button>` is described above.) It needs no lit in your code: define it once, then set its
+`card`, `spinner` and the other template functions each have an element that renders them. (`<sb-button>` is described above.) It needs no lit in your code: define it once, then set its
 `configuration` property to the options the function takes.
 
 ```ts
@@ -1530,15 +1541,14 @@ is defined is applied when it is.
 yours: add, change and remove children on every render. Every other element renders its own content,
 so put nothing between its tags and pass the content in `configuration`:
 
-| Element             | Content fields                             | Events                                                                |
-| ------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `sb-breadcrumb`     | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
-| `sb-checkbox-group` | none; `items` takes text                   | `input` and `change`; read `value`                                    |
-| `sb-data-list`      | the `values` of an item                    | none                                                                  |
-| `sb-empty-state`    | `title`, `description`, `icon`, `action`   | none                                                                  |
-| `sb-error-state`    | `message`                                  | `error-state-action`, detail `{ action: 'primary' \| 'secondary' }`   |
-| `sb-item`           | `title`, `description`, `media`, `actions` | none                                                                  |
-| `sb-pagination`     | none; labels are text                      | `page-change`, detail `{ page }`                                      |
+| Element          | Content fields                             | Events                                                                |
+| ---------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `sb-breadcrumb`  | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
+| `sb-data-list`   | the `values` of an item                    | none                                                                  |
+| `sb-empty-state` | `title`, `description`, `icon`, `action`   | none                                                                  |
+| `sb-error-state` | `message`                                  | `error-state-action`, detail `{ action: 'primary' \| 'secondary' }`   |
+| `sb-item`        | `title`, `description`, `media`, `actions` | none                                                                  |
+| `sb-pagination`  | none; labels are text                      | `page-change`, detail `{ page }`                                      |
 
 A content field takes a string, a DOM element you built, or a lit template. An element you pass stays
 yours to update; in React, `createPortal` into it. Pass one instance in one place only, since a node
@@ -1560,9 +1570,6 @@ the work and are awaited, so they are always functions.
   `aria-label` on the tag names nothing.
 - `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>` and an `<sb-empty-state>` with `announce`
   speak as their template functions do. Moving one in the page does not repeat what it said.
-- `<sb-checkbox-group>` can change its items, their order and every other option, which the handle's
-  `update()` cannot. An item whose `checked` is the same as in the previous configuration keeps what
-  the user chose, as in `<sb-checkbox>`; set the items from `onChange` to stay in step.
 
 ## Headings in `emptyState` and `item`
 

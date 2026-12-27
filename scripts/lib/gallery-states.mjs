@@ -28,8 +28,7 @@ const MIDDLE_DAY =
  *   - `attribute` and `to`: set the attribute to `to`, or remove it for `null`, or, when the element
  *     lacks it, `to: ''` adds it. `inherited` does the same to every ancestor that has it, for a
  *     state that a host or a fieldset gives its controls;
- *   - `host` and `configuration`: add `configuration` to that of the closest `host`, for a state only
- *     its script draws;
+ *   - `host` and `options`: set options of the closest `host`, for a state only its script draws;
  *   - `host` and `values`: set the `value`/`values` property of the closest `host`, for a state the
  *     element keeps in its internals (`:state()`), where no attribute can take it away;
  *   - `like` and `within`: give the element the classes of the first `like` in the closest `within`.
@@ -142,19 +141,19 @@ export const STATES = [
     state: 'the invalid state',
     on: 'sb-checkbox [role="checkbox"][aria-checked="false"]:enabled:not([aria-invalid="true"])',
     first: true,
-    change: { host: 'sb-checkbox', configuration: { invalid: true } },
+    change: { host: 'sb-checkbox', options: { invalid: true } },
   },
   {
     state: 'the invalid state',
     on: 'sb-input-otp input:enabled:not([aria-invalid="true"])',
     first: true,
-    change: { host: 'sb-input-otp', configuration: { invalid: true } },
+    change: { host: 'sb-input-otp', options: { invalid: true } },
   },
   {
     state: 'the invalid state',
     on: 'sb-date-picker',
     first: true,
-    change: { host: 'sb-date-picker', configuration: { invalid: true } },
+    change: { host: 'sb-date-picker', options: { invalid: true } },
   },
   {
     state: 'the disabled state',
@@ -164,7 +163,7 @@ export const STATES = [
   {
     state: 'the disabled state',
     on: 'sb-input-otp input:disabled',
-    change: { host: 'sb-input-otp', configuration: { disabled: false } },
+    change: { host: 'sb-input-otp', options: { disabled: false } },
   },
   {
     state: 'the disabled state',
@@ -345,13 +344,19 @@ const inPage = {
         value === null ? holder.removeAttribute(attribute) : holder.setAttribute(attribute, value);
       for (const holder of holders) set(holder, to);
       item.undo = () => holders.forEach((holder, index) => set(holder, before[index]));
-    } else if (change.configuration !== undefined) {
+    } else if (change.options !== undefined) {
       const host = el.closest(change.host);
-      const before = host.currentConfiguration ?? host.configuration;
-      host.configuration = { ...before, ...change.configuration };
-      item.undo = () => {
-        host.configuration = before;
-      };
+      const configured = host.currentConfiguration ?? host.configuration;
+      if (configured === undefined) {
+        const before = Object.keys(change.options).map((name) => [name, host[name]]);
+        Object.assign(host, change.options);
+        item.undo = () => Object.assign(host, Object.fromEntries(before));
+      } else {
+        host.configuration = { ...configured, ...change.options };
+        item.undo = () => {
+          host.configuration = configured;
+        };
+      }
     } else if (change.host !== undefined) {
       const host = el.closest(change.host);
       const property = change.values ? 'values' : 'value';

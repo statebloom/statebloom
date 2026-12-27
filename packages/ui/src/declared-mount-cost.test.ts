@@ -4,13 +4,17 @@
 import './test-setup.js';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { defineButton } from './button.js';
+import { defineCheckbox } from './checkbox.js';
 import { taskEnd } from './declared.test.support.js';
+import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
 
 const ELEMENTS = 100;
 
 beforeAll(() => {
   defineButton();
+  defineCheckbox();
+  defineInput();
   defineSwitch();
 });
 afterEach(() => {
@@ -59,6 +63,26 @@ it.each([
     'a rendered switch',
     '<sb-switch name="a" label="Alerts"></sb-switch>',
     { attributeWrites: 10, elements: 4, internals: 1, listeners: 3, observers: 1 },
+  ],
+  [
+    'an authored checkbox',
+    '<sb-checkbox><label>A <input type="checkbox"></label></sb-checkbox>',
+    { attributeWrites: 3, elements: 3, internals: 1, listeners: 1, observers: 1 },
+  ],
+  [
+    'a rendered checkbox',
+    '<sb-checkbox name="a" label="Terms"></sb-checkbox>',
+    { attributeWrites: 9, elements: 3, internals: 1, listeners: 3, observers: 1 },
+  ],
+  [
+    'an authored text field',
+    '<sb-input hint="Help"><label>A <input></label></sb-input>',
+    { attributeWrites: 5, elements: 4, internals: 1, listeners: 1, observers: 1 },
+  ],
+  [
+    'a rendered text field',
+    '<sb-input name="a" label="Name" hint="Help"></sb-input>',
+    { attributeWrites: 9, elements: 5, internals: 1, listeners: 5, observers: 1 },
   ],
 ])('mounts %s', async (_name, markup, expected) => {
   expect(await costOf(markup)).toEqual(expected);

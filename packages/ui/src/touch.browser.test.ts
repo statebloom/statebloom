@@ -41,8 +41,7 @@ for (const define of [defineAccordion, defineCommand, defineContextMenu, defineI
 window.log = [];
 const record = (name) => () => window.log.push(name);
 render(button({ onClick: record('button') }, 'Save'), document.getElementById('button'));
-document.getElementById('checkboxes').append(
-  checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email', checked: false }], onChange: () => {} }).element);
+render(checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email' }] }), document.getElementById('checkboxes'));
 const tabs = document.querySelector('sb-tabs');
 const show = (selected) => {
   tabs.configuration = { ariaLabel: 'Sections', selected, onChange: show,

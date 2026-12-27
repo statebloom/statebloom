@@ -83,16 +83,13 @@ export const COMPONENT_MAP = {
         'checkboxGroupSummaryState',
         'defineCheckboxGroup',
         'CheckboxGroupItem',
-        'CheckboxGroupOptions',
-        'CheckboxGroupHandle',
-        'CheckboxGroupConfiguration',
       ],
     },
     related: ['checkbox'],
   },
   checkbox: {
     elements: ['sb-checkbox'],
-    exports: { '@statebloom/ui/checkbox': ['defineCheckbox', 'CheckboxConfiguration'] },
+    exports: { '@statebloom/ui/checkbox': ['defineCheckbox', 'checkbox'] },
     related: ['checkbox-group'],
   },
   combobox: {

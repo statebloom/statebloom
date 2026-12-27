@@ -121,7 +121,7 @@ const rows: readonly Row[] = [
   },
   {
     act: click('[role="checkbox"]'),
-    configure: configured({ checked: false }),
+    configure: configured(),
     default: false,
     empty: false,
     entries: token,
@@ -132,10 +132,21 @@ const rows: readonly Row[] = [
     type: 'checkbox',
   },
   {
-    act: click('sb-checkbox:nth-of-type(3) [role="checkbox"]'),
-    configure: configured({
-      items: choices.map((choice) => ({ ...choice, checked: false })),
-    }),
+    act: click('input'),
+    default: false,
+    empty: false,
+    entries: token,
+    html: `<label><input type="checkbox"> ${LABEL}</label>`,
+    name: 'sb-checkbox around a checkbox',
+    next: true,
+    property: 'checked',
+    restores: false,
+    tag: 'sb-checkbox',
+    type: 'checkbox',
+  },
+  {
+    act: click('div:nth-of-type(3) > [role="checkbox"]'),
+    configure: configured({ items: choices }),
     default: ['a'],
     empty: [],
     entries: (values: readonly string[]) => values.map((value) => ['field', value]),
@@ -391,6 +402,11 @@ describe.each(rows)('$name', (row) => {
     return { el, fieldset, form };
   }
   const withDefault = (el: FormControl): void => write(el, row.default, initial);
+  /** What the user does, once the options are on the page. */
+  const act = async (el: FormControl): Promise<void> => {
+    await el.updateComplete;
+    await row.act(el);
+  };
 
   it('reports a change of the user once, when the value is already the new one', async () => {
     if (row.reportsEvents === false) return;
@@ -411,7 +427,7 @@ describe.each(rows)('$name', (row) => {
         });
       });
     }
-    await row.act(el);
+    await act(el);
     await row.commit?.();
     expect(heard).toEqual(
       (row.reports ?? [row.next]).flatMap((value) =>
@@ -496,7 +512,7 @@ describe.each(rows)('$name', (row) => {
 
   it('submits the value it reads after the user changed it', async () => {
     const { el, form } = mount(withDefault);
-    await row.act(el);
+    await act(el);
     expect(read(el)).toEqual(row.next);
     expect(entries(form)).toEqual(expected(row.next));
     expect(read(el, initial)).toEqual(row.default);
@@ -509,7 +525,7 @@ describe.each(rows)('$name', (row) => {
     withDefault(el);
     expect(read(el)).toEqual(row.default);
 
-    await row.act(el);
+    await act(el);
     form.reset();
     expect(read(el)).toEqual(row.default);
     expect(entries(form)).toEqual(expected(row.default));

@@ -5,7 +5,7 @@ import './test-setup.js';
 import type {} from '@vitest/browser-playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page, server } from 'vitest/browser';
-import { defineCheckbox, type CheckboxElement } from './checkbox.js';
+import { defineCheckbox } from './checkbox.js';
 import { defineSlider, type SliderElement } from './slider.js';
 
 const emulate = (value: 'active' | ''): Promise<unknown> =>
@@ -48,11 +48,24 @@ describe.skipIf(server.browser !== 'chromium')('forced colors', () => {
 
   it('paints the indeterminate checkbox dash', async () => {
     expect(matchMedia('(forced-colors: active)').matches).toBe(true);
-    const element = document.createElement('sb-checkbox') as CheckboxElement;
-    element.configuration = { checked: false, indeterminate: true, label: 'Select all' };
+    const element = Object.assign(document.createElement('sb-checkbox'), {
+      indeterminate: true,
+      label: 'Select all',
+    });
     document.body.append(element);
     const box = element.querySelector('button')!;
     expect(await isPainted(box.querySelector('span')!, box)).toBe(true);
+  });
+
+  it('paints the marks of a checkbox the author wrote', async () => {
+    document.body.innerHTML = `<sb-checkbox><input type="checkbox" aria-label="A" checked></sb-checkbox>`;
+    const input = document.querySelector('input')!;
+    const checked = await shot(input);
+    input.indeterminate = true;
+    const mixed = await shot(input);
+    Object.assign(input, { checked: false, indeterminate: false });
+    const empty = await shot(input);
+    expect(new Set([checked, mixed, empty]).size).toBe(3);
   });
 
   it('outlines the slider track and paints its filled range', async () => {

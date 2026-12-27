@@ -36,7 +36,6 @@ describe('accessibility of the elements', () => {
       'Results',
       () => mountElement('sb-pagination', { label: 'Results', page: 1, pageCount: 2 }),
     ],
-    ['group', 'Teams', () => mountElement('sb-checkbox-group', { items: [], label: 'Teams' })],
     ['heading', 'No crews', () => mountElement('sb-empty-state', { title: 'No crews' })],
     ['progressbar', 'Upload', () => mountElement('sb-progress', { label: 'Upload' })],
     [

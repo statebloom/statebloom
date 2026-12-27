@@ -1691,6 +1691,70 @@
     --tw-translate-x: calc(var(--spacing) * 5);
     translate: var(--tw-translate-x) var(--tw-translate-y);
   }
+  .not-indeterminate\:checked\:before\:block:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    display: block;
+  }
+  .not-indeterminate\:checked\:before\:h-2\.5:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    height: calc(var(--spacing) * 2.5);
+  }
+  .not-indeterminate\:checked\:before\:w-1\.5:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 1.5);
+  }
+  .not-indeterminate\:checked\:before\:-translate-y-0\.5:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    --tw-translate-y: calc(var(--spacing) * -0.5);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
+  }
+  .not-indeterminate\:checked\:before\:rotate-45:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    rotate: 45deg;
+  }
+  .not-indeterminate\:checked\:before\:border-r-2:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    border-right-style: var(--tw-border-style);
+    border-right-width: 2px;
+  }
+  .not-indeterminate\:checked\:before\:border-b-2:not(:indeterminate):checked::before {
+    content: var(--tw-content);
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 2px;
+  }
+  .not-indeterminate\:checked\:before\:border-\[color\:var\(--accent-contrast\)\]:not(
+      :indeterminate
+    ):checked::before {
+    content: var(--tw-content);
+    border-color: var(--accent-contrast);
+  }
+  .indeterminate\:border-transparent:indeterminate {
+    border-color: transparent;
+  }
+  .indeterminate\:bg-\[color\:var\(--accent-strong\)\]:indeterminate {
+    background-color: var(--accent-strong);
+  }
+  .indeterminate\:before\:block:indeterminate::before {
+    content: var(--tw-content);
+    display: block;
+  }
+  .indeterminate\:before\:h-0:indeterminate::before {
+    content: var(--tw-content);
+    height: 0px;
+  }
+  .indeterminate\:before\:w-2\.5:indeterminate::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 2.5);
+  }
+  .indeterminate\:before\:border-t-2:indeterminate::before {
+    content: var(--tw-content);
+    border-top-style: var(--tw-border-style);
+    border-top-width: 2px;
+  }
+  .indeterminate\:before\:border-\[color\:var\(--accent-contrast\)\]:indeterminate::before {
+    content: var(--tw-content);
+    border-color: var(--accent-contrast);
+  }
   .user-invalid\:border-\[color\:var\(--danger-strong\)\]:user-invalid {
     border-color: var(--danger-strong);
   }
@@ -2846,8 +2910,45 @@
       text-decoration-line: line-through;
     }
   }
+  .data-\[invalid\]\:\[\&\:not\(\:checked\,\:indeterminate\)\]\:border-2[data-invalid]:not(
+      :checked,
+      :indeterminate
+    ) {
+    border-style: var(--tw-border-style);
+    border-width: 2px;
+  }
+  .data-\[invalid\]\:\[\&\:not\(\:checked\,\:indeterminate\)\]\:border-destructive[data-invalid]:not(
+      :checked,
+      :indeterminate
+    ) {
+    border-color: var(--danger-strong);
+  }
+  @media (forced-colors: active) {
+    .forced-colors\:data-\[invalid\]\:\[\&\:not\(\:checked\,\:indeterminate\)\]\:border-dashed[data-invalid]:not(
+        :checked,
+        :indeterminate
+      ) {
+      --tw-border-style: dashed;
+      border-style: dashed;
+    }
+  }
   .\[\&\>\*\]\:opacity-0 > * {
     opacity: 0%;
+  }
+  :is(:hover, :focus-within) > .\[\:is\(\:hover\,\:focus-within\)\>\&\]\:transition-colors {
+    transition-property:
+      color, background-color, border-color, outline-color, text-decoration-color, fill, stroke,
+      --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  :is(:hover, :focus-within) > .\[\:is\(\:hover\,\:focus-within\)\>\&\]\:duration-fast {
+    --tw-duration: var(--transition-duration-fast);
+    transition-duration: var(--transition-duration-fast);
+  }
+  :is(:hover, :focus-within) > .\[\:is\(\:hover\,\:focus-within\)\>\&\]\:ease-standard {
+    --tw-ease: var(--ease-standard);
+    transition-timing-function: var(--ease-standard);
   }
   :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:grid-cols-\[minmax\(0\,1fr\)_auto_auto\] {
     grid-template-columns: minmax(0, 1fr) auto auto;

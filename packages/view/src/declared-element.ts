@@ -179,8 +179,8 @@ export abstract class DeclaredElement<
    * declaration's `tagAttributes`. */
   protected optionChanged(_name: string): void {}
 
-  /** A stored `value` as it is read, for a range or a format that depends on other options. Return
-   * `undefined` for a value that does not fit, which gives the default. */
+  /** A `value` as it is read, for a range or a format that depends on other options. It is `undefined`
+   * while nothing was set. Return `undefined` for a value that does not fit, which gives the default. */
   protected constrainOption(_name: string, value: unknown): unknown {
     return value;
   }
@@ -356,7 +356,8 @@ export abstract class DeclaredElement<
 
   /**
    * A click on a `<label>` arrives at the tag as a click of its own, which the platform sends to the
-   * labelled element. It becomes a focus and a click on the control. A click on the tag's own box,
+   * labelled element. It becomes a focus and a click on the control, or a focus alone where the
+   * declaration says so. A click on the tag's own box,
    * beside the control, is left alone: the label's click keeps the pointer's place, which is outside.
    */
   static #forwardLabelClick(this: HTMLElement, event: MouseEvent): void {
@@ -370,7 +371,7 @@ export abstract class DeclaredElement<
     host.#flush();
     const target = host.focusTarget;
     target?.focus();
-    target?.click();
+    if (host.#definition.declaration.control?.labelClick !== 'focus') target?.click();
   }
 
   // ── Options ────────────────────────────────────────────────────────────────
@@ -409,7 +410,7 @@ export abstract class DeclaredElement<
         value = this.#values.get(option.fallback);
       }
     }
-    if (value !== undefined) value = this.constrainOption(option.name, value);
+    value = this.constrainOption(option.name, value);
     return value === undefined ? option.default : value;
   }
 

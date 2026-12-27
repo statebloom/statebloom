@@ -62,7 +62,7 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
 
   <p>
     A few options look like events and are not: <code>input</code>'s <code>onInput</code> and
-    <code>checkbox</code>'s <code>onChange</code> receive the new value directly, so you do not
+    <code>checkbox</code>'s <code>onChange</code> receive the new value first, so you do not
     read <code>.value</code> yourself. Raw DOM events always go through <code>on</code>.
   </p>
 

@@ -3,7 +3,6 @@
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
 import { defineCard } from './card.js';
-import { defineCheckboxGroup } from './checkbox-group.js';
 import type { ConfigurationElement } from './configuration-element.js';
 import { defineDataList } from './data-list.js';
 import { defineEmptyState } from './emptyState.js';
@@ -77,13 +76,6 @@ export const FIXTURES: readonly Fixture[] = [
     undefined,
     [{ testId: 'plan' }, 'data-testid="plan"'],
     [{ testId: 'bill' }, 'data-testid="bill"']
-  ),
-  fixture(
-    'sb-checkbox-group',
-    defineCheckboxGroup,
-    'fieldset',
-    [{ items: [{ checked: true, label: 'Email', value: 'e' }], label: 'Channels' }, 'Channels'],
-    [{ items: [{ checked: true, label: 'Email', value: 'e' }], label: 'Notify me' }, 'Notify me']
   ),
   fixture(
     'sb-data-list',

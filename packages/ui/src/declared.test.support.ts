@@ -16,11 +16,9 @@ export function renderInto(template: TemplateResult): HTMLElement {
   return host;
 }
 
-/** The controls that still take their options through `configuration`. */
+/** The controls that still take their options through `configuration`, before they are defined. */
 const CONFIGURED = new Set([
   'sb-avatar',
-  'sb-checkbox',
-  'sb-checkbox-group',
   'sb-combobox',
   'sb-command',
   'sb-date-picker',
@@ -33,5 +31,6 @@ const CONFIGURED = new Set([
 
 /** Set the options of `el`, also before its tag is defined. */
 export function setOptions(el: HTMLElement, options: object): void {
-  Object.assign(el, CONFIGURED.has(el.localName) ? { configuration: options } : options);
+  const configured = 'configuration' in el || CONFIGURED.has(el.localName);
+  Object.assign(el, configured ? { configuration: options } : options);
 }

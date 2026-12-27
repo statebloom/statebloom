@@ -33,7 +33,7 @@ const COVERED: Controls = {
 
 /** Controls that need no font family, by file and tag. */
 const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly reason: string }>> = {
-  'ui/checkbox.ts button': { count: 2, reason: 'a checkbox box holds no text' },
+  'ui/checkbox-markup.ts button': { count: 1, reason: 'a checkbox box holds no text' },
   'ui/forms/declarative-form-element.ts input': { count: 2, reason: 'checkboxes hold no text' },
   'ui/switch.ts button': { count: 1, reason: 'a switch track holds no text' },
   'ui/tabs.ts button': { count: 1, reason: 'unstyled by design: the caller passes the classes' },

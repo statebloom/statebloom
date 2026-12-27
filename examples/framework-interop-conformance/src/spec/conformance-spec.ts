@@ -791,8 +791,8 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
     async run(adapter, env) {
       // A top-level `on*` prop never arrives (see `property-channel.ts`), and no element in
       // `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes an `on*`
-      // field at all. Every published primitive takes its callbacks nested inside one
-      // `configuration` object (`sb-checkbox`'s `configuration.onChange`, and so on). This case
+      // field at all. An element that takes callbacks takes them nested inside one
+      // `configuration` object (`sb-combobox`'s `configuration.onChange`, and so on). This case
       // measures whether a function survives that object channel on every host.
       //
       // `property-channel.ts` records that the hosts deliver a plain object prop by reference, but

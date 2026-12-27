@@ -1,12 +1,12 @@
 /** @vitest-environment jsdom */
 // `configureTagPrefix()` must rename every element `@statebloom/ui` registers when a `defineX()` is
-// called with no argument, and the elements `dialog()`/`drawer()`/`checkboxGroup()` compose. The
+// called with no argument, and the elements `dialog()`/`drawer()` and the element factories use. The
 // default tag names are derived from the configured prefix, never literal `sb-*` constants.
 import './test-setup.js';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { configureTagPrefix, DEFAULT_TAG_PREFIX } from '@statebloom/view';
+import { configureTagPrefix, DEFAULT_TAG_PREFIX, render } from '@statebloom/view';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { defineAvatar } from './avatar.js';
 import { defineBadge } from './badge.js';
@@ -24,8 +24,8 @@ import { defineSkeleton } from './skeleton.js';
 import { defineSparkline } from './sparkline.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
-import { checkboxGroup, defineCheckboxGroup } from './checkbox-group.js';
-import { defineCheckbox } from './checkbox.js';
+import { defineCheckboxGroup } from './checkbox-group.js';
+import { checkbox, defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { dialog } from './dialog.js';
 import { drawer } from './drawer.js';
@@ -92,20 +92,15 @@ describe('configureTagPrefix() before defineX()', () => {
     expect([...shipped].sort()).toEqual(factoryOwned.sort());
   });
 
-  it('dialog(), drawer() and checkboxGroup() compose prefixed elements', () => {
+  it('dialog(), drawer() and an element factory use prefixed elements', () => {
     configureTagPrefix('acme');
     const d = dialog({ title: 'T', onClose: () => {} });
     const w = drawer({ placement: 'inline-end', title: 'T', onClose: () => {} });
-    const g = checkboxGroup({
-      items: [{ checked: false, label: 'A', value: 'a' }],
-      label: 'L',
-      onChange: () => {},
-    });
-    document.body.append(g.element);
+    render(checkbox({ label: 'L' }), document.body);
     expect(customElements.get('acme-overlay')).toBeDefined();
     expect(customElements.get('sb-overlay')).toBeUndefined();
-    expect(g.element.querySelector('acme-checkbox')).not.toBeNull();
-    expect(g.element.querySelector('sb-checkbox')).toBeNull();
+    expect(document.querySelector('acme-checkbox')).not.toBeNull();
+    expect(document.querySelector('sb-checkbox')).toBeNull();
     d.destroy();
     w.destroy();
   });

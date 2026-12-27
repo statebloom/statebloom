@@ -37,13 +37,8 @@ const mountAll = () => {
   form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
   for (const id of ['plain', 'card']) {
     const el = document.getElementById(id);
-    el.configuration = {
-      checked: false,
-      label: id,
-      name: id,
-      layout: id === 'card' ? 'card' : 'inline',
-      onChange: () => { changes[id] += 1; },
-    };
+    Object.assign(el, { label: id, name: id, layout: id === 'card' ? 'card' : 'inline' });
+    el.addEventListener('change', () => { changes[id] += 1; });
   }
   window.ready = true;
 };

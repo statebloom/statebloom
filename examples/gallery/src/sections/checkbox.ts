@@ -1,5 +1,5 @@
 import { button } from '@statebloom/ui/button';
-import { defineCheckbox, type CheckboxConfiguration } from '@statebloom/ui/checkbox';
+import { checkbox, defineCheckbox } from '@statebloom/ui/checkbox';
 import { html, signal, type TemplateResult } from '@statebloom/view/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
@@ -11,22 +11,17 @@ type Mark = 'checked' | 'indeterminate' | 'unchecked';
 function stateful(
   label: string,
   mark: Mark,
-  extra: Partial<CheckboxConfiguration> = {}
+  extra: Partial<Parameters<typeof checkbox>[0]> = {}
 ): HTMLElement {
   const state = signal<Mark>(mark);
-  return live(
-    () =>
-      html`<sb-checkbox
-        .configuration=${
-          {
-            ...extra,
-            checked: state() === 'checked',
-            indeterminate: state() === 'indeterminate',
-            label,
-            onChange: (checked: boolean) => state.set(checked ? 'checked' : 'unchecked'),
-          } satisfies CheckboxConfiguration
-        }
-      ></sb-checkbox>`
+  return live(() =>
+    checkbox({
+      ...extra,
+      checked: state() === 'checked',
+      indeterminate: state() === 'indeterminate',
+      label,
+      onChange: (checked) => state.set(checked ? 'checked' : 'unchecked'),
+    })
   );
 }
 
@@ -35,21 +30,16 @@ function acceptTerms(): TemplateResult {
   const submitted = signal(false);
   const missing = (): boolean => submitted() && !accepted();
   return html`<div class="gallery-stack gallery-narrow">
-    ${live(
-      () =>
-        html`<sb-checkbox
-          .configuration=${
-            {
-              checked: accepted(),
-              errorMessage: 'Accept the terms to continue.',
-              invalid: missing(),
-              label: 'I accept the terms',
-              name: 'terms',
-              onChange: (checked: boolean) => accepted.set(checked),
-              required: true,
-            } satisfies CheckboxConfiguration
-          }
-        ></sb-checkbox>`
+    ${live(() =>
+      checkbox({
+        checked: accepted(),
+        errorMessage: 'Accept the terms to continue.',
+        invalid: missing(),
+        label: 'I accept the terms',
+        name: 'terms',
+        onChange: (checked) => accepted.set(checked),
+        required: true,
+      })
     )}
     <div>${button({ onClick: () => submitted.set(true) }, 'Continue')}</div>
   </div>`;
@@ -61,7 +51,7 @@ export const section: GallerySection = {
   group: 'Forms',
   module: '@statebloom/ui/checkbox',
   summary:
-    'A form-associated checkbox with a required label, a mixed state and an optional card look.',
+    'A checkbox with a mixed state and an optional card look, rendered by the element or made from your own checkbox.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous checkbox.' },
     { keys: 'Space', action: 'Toggle the focused checkbox; a mixed one becomes checked.' },
@@ -85,19 +75,14 @@ export const section: GallerySection = {
       </div>
       <div class="gallery-stack gallery-narrow">
         <h3 class="gallery-label">Current state</h3>
-        ${live(
-          () =>
-            html`<sb-checkbox
-              .configuration=${
-                {
-                  checked: value() === 'checked',
-                  indeterminate: value() === 'indeterminate',
-                  label: 'Include archived projects',
-                  name: 'archived',
-                  onChange: (checked: boolean) => value.set(checked ? 'checked' : 'unchecked'),
-                } satisfies CheckboxConfiguration
-              }
-            ></sb-checkbox>`
+        ${live(() =>
+          checkbox({
+            checked: value() === 'checked',
+            indeterminate: value() === 'indeterminate',
+            label: 'Include archived projects',
+            name: 'archived',
+            onChange: (checked) => value.set(checked ? 'checked' : 'unchecked'),
+          })
         )}
         ${readout('State', () => value())}
         <div>
@@ -114,6 +99,12 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">Hidden label (still the accessible name)</h3>
         ${stateful('Select row 3', 'unchecked', { hideLabel: true })}
+      </div>
+      <div class="gallery-stack">
+        <h3 class="gallery-label">Your own checkbox</h3>
+        <sb-checkbox>
+          <label><input type="checkbox" name="updates" checked /> Send me updates</label>
+        </sb-checkbox>
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">Card layout</h3>

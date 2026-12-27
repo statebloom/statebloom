@@ -425,10 +425,9 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-checkbox': {
     define: defineCheckbox,
     read: (element) => String(element.querySelector('[role="checkbox"]')?.hasAttribute('disabled')),
-    states: (report) => {
+    states: () => {
       const state = (disabled: boolean): ComponentState => ({
-        configuration: { checked: false, label: 'Done', onChange: report },
-        properties: { disabled },
+        properties: { disabled, label: 'Done' },
         shows: String(disabled),
       });
       return [state(true), state(false)];
@@ -436,28 +435,14 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     triggers: valueTriggers(click('[role="checkbox"]')),
   },
   'sb-checkbox-group': {
-    define: defineCheckboxGroup,
-    focus: '[role="checkbox"]',
+    ...field(
+      defineCheckboxGroup,
+      '[role="checkbox"]',
+      valueTriggers(click('[role="checkbox"]')),
+      { change: click('[role="checkbox"]'), read: attribute('aria-checked', '[role="checkbox"]') },
+      { items: [{ label: 'Mail', value: 'mail' }] }
+    ),
     read: text('legend'),
-    states: (report) => [
-      {
-        configuration: {
-          items: [{ checked: false, label: 'Mail', value: 'mail' }],
-          label: 'Channels',
-          onChange: report,
-        },
-        shows: 'Channels',
-      },
-      {
-        configuration: {
-          items: [{ checked: false, label: 'Mail', value: 'mail' }],
-          label: 'Notify me',
-          onChange: report,
-        },
-        shows: 'Notify me',
-      },
-    ],
-    triggers: valueTriggers(click('[role="checkbox"]')),
   },
   'sb-combobox': labelledControl(
     defineCombobox,

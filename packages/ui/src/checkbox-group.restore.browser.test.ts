@@ -23,19 +23,15 @@ defineCheckboxGroup();
 const group = document.querySelector('sb-checkbox-group');
 let reported = null;
 const configure = () => {
-  group.configuration = {
-    items: [
-      { checked: false, label: 'A', value: 'a' },
-      { checked: false, label: 'B', value: 'b' },
-      { checked: true, label: 'C', value: 'c' },
-      { checked: true, disabled: true, label: 'Locked', value: 'locked' },
-      { checked: false, label: 'D', value: 'd' },
-    ],
-    label: 'Group',
-    name: 'g',
-    onChange: (items) => { reported = items.filter((i) => i.checked).map((i) => i.value); },
-  };
+  group.items = [
+    { label: 'A', value: 'a' },
+    { label: 'B', value: 'b' },
+    { checked: true, label: 'C', value: 'c' },
+    { checked: true, disabled: true, label: 'Locked', value: 'locked' },
+    { label: 'D', value: 'd' },
+  ];
 };
+group.addEventListener('change', () => { reported = [...group.value]; });
 // A page kept alive in the back/forward cache has nothing to restore; this keeps it out.
 addEventListener('unload', () => {});
 window.read = () => ({
@@ -47,7 +43,8 @@ if (location.search === '?late') addEventListener('load', () => setTimeout(confi
 else configure();
 `;
 
-const page = '<!doctype html><title>g</title><form><sb-checkbox-group></sb-checkbox-group></form>';
+const page =
+  '<!doctype html><title>g</title><form><sb-checkbox-group label="Group" name="g"></sb-checkbox-group></form>';
 
 interface Reading {
   readonly entries: string[];
@@ -101,7 +98,7 @@ const engines: readonly (readonly [string, BrowserType])[] = [
   ['webkit', webkit],
 ];
 
-describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (name, type) => {
+describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (_name, type) => {
   let browser: Browser | undefined;
   beforeAll(async () => {
     browser = await type.launch();
@@ -111,7 +108,7 @@ describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (name, 
   }, scaled(30_000));
 
   it.each(['', '?late'])(
-    'agrees with the restored boxes when configured at "%s"',
+    'agrees with the restored boxes when it gets its items at "%s"',
     async (when) => {
       const context = await browser!.newContext();
       try {
@@ -132,14 +129,7 @@ describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (name, 
         await tab.goBack();
         await box(5).waitFor();
         const back = await read();
-        // Chromium looks for the name a control had, which this group has only once it is configured.
-        // What WebKit does is recorded here, not explained.
-        const restored = name === 'firefox' || (name === 'chromium' && when === '');
-        expect(back.states).toEqual(
-          restored
-            ? ['mixed', 'true', 'false', 'false', 'true', 'false']
-            : ['mixed', 'false', 'false', 'true', 'true', 'false']
-        );
+        expect(back.states).toEqual(['mixed', 'true', 'false', 'false', 'true', 'false']);
         expect(back.reported).toBeNull(); // a new document, and a restore is no change
 
         await box(2).click(); // B on

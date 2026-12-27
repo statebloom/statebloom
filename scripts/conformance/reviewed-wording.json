@@ -90,11 +90,6 @@
     "reason": "Says which automated tests exist: every primitive has its `*.a11y.test.ts`. The sentence is there to limit what they prove."
   },
   {
-    "file": "packages/ui/src/checkbox.ts",
-    "text": "The box must be checked for the owning form to be valid: sets , shows a visible after the label (hidden from assistive tech), and fails with while unchecked (so a native submit is blocked and the control is focused).",
-    "reason": "Says where the required state is shown; \"checked\" is the checkbox."
-  },
-  {
     "file": "packages/ui/src/emptyState.ts",
     "text": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text.",
     "reason": "Says what an option writes to the live region."

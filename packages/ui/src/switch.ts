@@ -52,6 +52,7 @@ import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
+import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 const switchMessages: MessageSource<ControlMessages> = formMessageSource;
 
@@ -164,11 +165,11 @@ const DENSITY_EXEMPT_CLASS = '[--spacing:0.25rem]';
 // explicit ones (a SystemColor the author names is left alone): ON is `Highlight` with a
 // `HighlightText` thumb, OFF is `Canvas` with a `CanvasText` border and thumb. The thumb position
 // still shows state without colour; the colours make the two states differ in contrast too.
-const trackShape = `relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 transition-colors duration-fast ease-standard [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50`;
-const trackBase = `group ${trackShape} data-[state=off]:border-border-control data-[state=off]:bg-border-control data-[state=on]:border-transparent data-[state=on]:bg-[color:var(--accent-strong)] forced-colors:data-[state=off]:bg-[Canvas] forced-colors:data-[state=off]:[border-color:CanvasText] forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:[border-color:Highlight]`;
+const trackShape = `relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50`;
+const trackBase = `group ${trackShape} transition-colors duration-fast ease-standard data-[state=off]:border-border-control data-[state=off]:bg-border-control data-[state=on]:border-transparent data-[state=on]:bg-[color:var(--accent-strong)] forced-colors:data-[state=off]:bg-[Canvas] forced-colors:data-[state=off]:[border-color:CanvasText] forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:[border-color:Highlight]`;
 // The same track on a checkbox the author wrote: `:checked` in place of `data-state`, and the thumb is
 // the `::before` box, which every engine draws on a checkbox without its native appearance.
-const authoredTrack = `appearance-none m-0 ${trackShape} border-border-control bg-border-control checked:border-transparent checked:bg-[color:var(--accent-strong)] forced-colors:bg-[Canvas] forced-colors:[border-color:CanvasText] forced-colors:checked:bg-[Highlight] forced-colors:checked:[border-color:Highlight]`;
+const authoredTrack = `appearance-none m-0 ${trackShape} ${TRANSITION_IN_USE_CLASS} border-border-control bg-border-control checked:border-transparent checked:bg-[color:var(--accent-strong)] forced-colors:bg-[Canvas] forced-colors:[border-color:CanvasText] forced-colors:checked:bg-[Highlight] forced-colors:checked:[border-color:Highlight]`;
 // RTL posture (design_system_authoring.md §5j): the thumb's `translate-x-*` travel is a justified
 // physical exception. CSS has no logical `translate`, and re-expressing the travel as an
 // `inset-inline-start` animation would give up `transition-transform`'s compositor-only animation.
