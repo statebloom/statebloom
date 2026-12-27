@@ -25,6 +25,10 @@
 //     is required, or the region overflows the cap instead of scrolling.
 //   - When the header leaves the region less than `MIN_REGION_HEIGHT`, `data-overlay-stacked` makes
 //     the dialog the one scroller and the header scrolls with the body.
+//   - `footer` is outside the content region, so it stays in view under the scrolling content. With
+//     `data-overlay-stacked` it follows the content in the one scroller.
+//   - The content region is wider than its content by the room of a focus ring, taken back with a
+//     negative margin, or its `overflow` would cut the ring of a control at its edge (#535).
 //   - The content region has `tabindex="0"` so it is keyboard-scrollable. It is one of the stops the
 //     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
 //     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
@@ -116,12 +120,16 @@ export const overlayDeclaration = /* @__PURE__ */ declareElement({
   properties: {
     /** What the dialog shows under the heading: text, a template or a DOM node you keep updating. */
     body: undefined as ElementContent | Node | undefined,
+    /** What stays in view under the body, such as the actions. It scrolls with the body in a panel too
+     * low for both. */
+    footer: undefined as ElementContent | Node | undefined,
     /**
      * The element in `body` that takes focus when the dialog opens, for example the safe action of an
      * alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body`
-     * if it is in view without scrolling, else to the close button; so does focus that this element
-     * cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes
-     * the focus.
+     * if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole,
+     * to the first one in `footer`, else to the close button; so does focus that this element cannot
+     * take. The dialog then opens at its top. Where the close button is hidden, the content takes the
+     * focus.
      *
      * A text field with a value gets the focus two frames after the dialog opened, so that VoiceOver reads
      * the dialog first. In Safari its caret is then at the start of the value. To choose the caret or a
@@ -283,8 +291,12 @@ const SIZE_CLASS: Record<OverlaySize, string> = {
 // the margin (`m-0`) and the inset opposite its edge (`end-auto`, `start-auto`, `top-auto`), or it
 // lands centred or on the opposite edge; the `block-end` sheet also drops the UA `max-width`
 // (`max-w-none`) so it spans the viewport.
-const DRAWER_SURFACE_BASE =
-  'fixed m-0 overflow-hidden data-[overlay-stacked]:overflow-auto border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+// The padding, border and scroll behavior of every placement. `scroll-p-*` keeps the ring of a control
+// that focus scrolls to inside the scroller, on the content region and on a stacked dialog.
+const SURFACE_BASE =
+  'overflow-hidden data-[overlay-stacked]:overflow-auto data-[overlay-stacked]:scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-[var(--sb-overlay-padding,calc(var(--spacing,0.25rem)*6))] backdrop:bg-overlay open:flex open:flex-col print:open:hidden';
+
+const DRAWER_SURFACE_BASE = `fixed m-0 ${SURFACE_BASE}`;
 
 // Rounded only on the edge that is not flush with the viewport; the flush edge stays square.
 // `rounded-e-*`/`rounded-s-*` are logical (they mirror alongside the drawer's own `start-0`/`end-0`);
@@ -355,17 +367,40 @@ function applyOverlayHeightCap(
 /** The least height, in px, the content region keeps under a header that does not scroll. */
 const MIN_REGION_HEIGHT = 96;
 
-/** Sets `data-overlay-stacked` on `dialog` and its content region when the header leaves the region
- * less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the cap's,
- * which does not depend on the current layout, so the two layouts cannot alternate. */
+/** The height `element` takes in the dialog's column: its box and margins. */
+function outerHeight(element: Element): number {
+  const style = getComputedStyle(element);
+  return (
+    element.getBoundingClientRect().height +
+    Number.parseFloat(style.marginTop) +
+    Number.parseFloat(style.marginBottom)
+  );
+}
+
+/** The footer of `dialog`, when it has one. */
+function footerOf(dialog: HTMLDialogElement): HTMLElement | null {
+  return dialog.querySelector(':scope > [data-overlay-footer]');
+}
+
+/** Whether all of the content shows, so that nothing of it is left to read below the fold. */
+function isAllShown(dialog: HTMLDialogElement, region: Element): boolean {
+  const scroller = dialog.hasAttribute('data-overlay-stacked') ? dialog : region;
+  // A pixel of rounding scrolls nothing.
+  return scroller.scrollHeight <= scroller.clientHeight + 1;
+}
+
+/** Sets `data-overlay-stacked` on `dialog` and its content region when the header and footer leave the
+ * region less than {@link MIN_REGION_HEIGHT}, and removes it otherwise. The height compared is the
+ * cap's, which does not depend on the current layout, so the two layouts cannot alternate. */
 function fitOverlayHeader(dialog: HTMLDialogElement, header: Element, region: Element): void {
   const style = getComputedStyle(dialog);
+  const footer = footerOf(dialog);
   const room =
     Number.parseFloat(style.maxHeight) -
     Number.parseFloat(style.paddingTop) -
     Number.parseFloat(style.paddingBottom) -
-    header.getBoundingClientRect().height -
-    Number.parseFloat(getComputedStyle(header).marginBottom);
+    outerHeight(header) -
+    (footer ? outerHeight(footer) : 0);
   const stacked = room < MIN_REGION_HEIGHT;
   if (dialog.hasAttribute('data-overlay-stacked') === stacked) return;
   dialog.toggleAttribute('data-overlay-stacked', stacked);
@@ -407,7 +442,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   #pendingOwnCloseEvents = 0;
   /** The dialog recorded with {@link addOpenModal}, until it closes. */
   #openModal: HTMLDialogElement | null = null;
-  /** Re-runs {@link fitOverlayHeader} when the dialog or its header changes size. */
+  /** Re-runs {@link fitOverlayHeader} when the dialog, its header or its footer changes size. */
   #headerObserver: ResizeObserver | null = null;
 
   public override disconnectedCallback(): void {
@@ -428,6 +463,9 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     if (dialog === null) return;
     applyOverlayHeightCap(dialog, this.size, this.placement);
     if (this.open && this.#shown === null && !dialog.open) this.#show(dialog);
+    // One rendered now or since the dialog opened. Observing one again does nothing.
+    const footer = footerOf(dialog);
+    if (footer) this.#headerObserver?.observe(footer);
   }
 
   /** Close for a reason that is not the user's: nobody is told. Does nothing while closed; a close by
@@ -508,13 +546,17 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
       dialog.scrollTop = 0;
       if (contentRegion) contentRegion.scrollTop = 0;
     }
-    // In a long text the first Tab stop is the action at its end, which would open the dialog there
-    // (#665).
+    // In a long text the first Tab stop of the body is at its end, which would open the dialog there
+    // (#665). The footer is in view however long the text is, so its action takes the focus only when
+    // all of the text shows: nobody accepts by pressing Enter at once what they could not read.
     const first = contentRegion && firstTabbable(contentRegion);
+    const footer = footerOf(dialog);
+    const action =
+      footer && contentRegion && isAllShown(dialog, contentRegion) ? firstTabbable(footer) : null;
     const targets = [
       this.initialFocus,
       autofocus,
-      first && isInView(first, dialog) ? first : null,
+      first ? (isInView(first, dialog) ? first : null) : action,
       this.querySelector<HTMLElement>('[data-overlay-close]'),
       // A page can hide the close button. The content then takes focus at its top, where the arrow
       // keys scroll it.
@@ -755,7 +797,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.
     const surfaceClass =
       placement === 'center'
-        ? `m-auto w-[calc(100%-2rem)] ${size} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+        ? `m-auto w-[calc(100%-2rem)] ${size} rounded-surface ${SURFACE_BASE}`
         : drawerSurfaceClass(placement, size);
     return html`
       <dialog
@@ -801,13 +843,18 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </button>
         </header>
         <div
-          class="min-h-0 flex-1 overflow-y-auto overscroll-contain data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
+          class="-m-[calc(var(--sb-focus-ring-width,2px)+2px)] min-h-0 flex-1 overflow-y-auto overscroll-contain p-[calc(var(--sb-focus-ring-width,2px)+2px)] scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
           data-overlay-content
           role="group"
           tabindex="0"
         >
           ${this.body}
         </div>
+        ${
+          this.footer === undefined
+            ? nothing
+            : html`<div class="mt-4 shrink-0" data-overlay-footer>${this.footer}</div>`
+        }
       </dialog>
     `;
   }

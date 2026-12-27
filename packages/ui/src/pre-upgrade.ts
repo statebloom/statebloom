@@ -30,6 +30,12 @@ const square = (units: number): readonly string[] => [
 
 const height = (units: number): readonly string[] => [`height: calc(var(--sb-unit) * ${units})`];
 
+/** A region of a card, by its hook. */
+const region = (...names: string[]) =>
+  `:is(${names.map((name) => `[data-card-${name}]`).join(', ')})`;
+const textRegions = `> ${region('header', 'body', 'footer')}`;
+const cover = ['display: block', 'width: 100%', 'height: auto'];
+
 /** A label in the text of the page: its line height, and never less than the library's own. */
 const row = (units: number) => `max(1lh, calc(var(--sb-unit) * ${units}))`;
 
@@ -109,6 +115,16 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     },
     { at: "[size='sm']", style: ['padding: calc(var(--sb-unit) * 3)'] },
     { at: "[size='lg']", style: ['padding: calc(var(--sb-unit) * 6)'] },
+    // With regions, each of them has the padding in place of the card.
+    { at: `:has(> ${region('media', 'header', 'body', 'footer')})`, style: ['padding: 0'] },
+    { part: `> ${region('media', 'header', 'body', 'footer')}`, style: ['margin: 0'] },
+    { part: textRegions, style: ['padding: calc(var(--sb-unit) * 4)'] },
+    { at: "[size='sm']", part: textRegions, style: ['padding: calc(var(--sb-unit) * 3)'] },
+    { at: "[size='lg']", part: textRegions, style: ['padding: calc(var(--sb-unit) * 6)'] },
+    { part: '> [data-card-header] + [data-card-body]', style: ['padding-top: 0'] },
+    { part: '> [data-card-footer]', style: ['border-top: 1px solid transparent'] },
+    { part: '> [data-card-media]:is(img, video)', style: cover },
+    { part: '> [data-card-media] :is(img, video)', style: cover },
   ],
   // Its options are data that a script sets.
   'checkbox-group': [],

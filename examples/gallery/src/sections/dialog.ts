@@ -72,12 +72,33 @@ export const section: GallerySection = {
       });
     }
 
+    function openTerms(): void {
+      const handle = dialog({
+        heading: 'Terms of use',
+        body: html`${Array.from(
+          { length: 20 },
+          (_, clause) => html`<p>Clause ${clause + 1}. Keep a copy of what you upload.</p>`
+        )}`,
+        actions: [
+          { label: 'Decline', variant: 'outline', onSelect: () => handle.destroy() },
+          { label: 'Accept', onSelect: () => handle.destroy() },
+        ],
+        onClose: () => handle.destroy(),
+      });
+    }
+
     return html`<div class="sb-stack">
       <div class="sb-stack">
         <h3 class="sb-heading text-sm text-text-muted">Dialog with a form control</h3>
         <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openRename }, 'Rename project…')}
           ${live(() => html`<span>Current name: ${projectName()}</span>`)}
+        </div>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Long text</h3>
+        <div class="sb-cluster">
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openTerms }, 'Read the terms…')}
         </div>
       </div>
       <div class="sb-stack">

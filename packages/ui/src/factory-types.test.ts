@@ -67,7 +67,7 @@ interface Additions {
     | 'id'
     | 'title'
     | Exclude<keyof ButtonEventHandlers, 'onClick'>;
-  card: 'class';
+  card: 'class' | 'footer' | 'header' | 'media';
 }
 type Added<F> = F extends keyof Additions ? Additions[F] : never;
 

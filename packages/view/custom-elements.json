@@ -1096,11 +1096,19 @@
             },
             {
               "kind": "field",
+              "name": "footer",
+              "type": {
+                "text": "ElementContent | Node | undefined"
+              },
+              "description": "What stays in view under the body, such as the actions. It scrolls with the body in a panel too low for both."
+            },
+            {
+              "kind": "field",
               "name": "initialFocus",
               "type": {
                 "text": "HTMLElement | undefined"
               },
-              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
+              "description": "The element in `body` that takes focus when the dialog opens, for example the safe action of an alert. Without it focus goes to an element with `autofocus`, else to the first Tab stop in `body` if it is in view without scrolling, else, where `body` has no Tab stop and is in view as a whole, to the first one in `footer`, else to the close button; so does focus that this element cannot take. The dialog then opens at its top. Where the close button is hidden, the content takes the focus."
             },
             {
               "kind": "field",
@@ -1165,10 +1173,19 @@
           "cssParts": [],
           "cssProperties": [
             {
+              "name": "--sb-focus-ring-width"
+            },
+            {
               "name": "--sb-border"
             },
             {
               "name": "--sb-surface"
+            },
+            {
+              "name": "--sb-overlay-padding"
+            },
+            {
+              "name": "--spacing"
             },
             {
               "name": "--sb-app-fg"

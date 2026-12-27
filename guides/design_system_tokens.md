@@ -292,6 +292,12 @@ in a line. A checkbox and a switch keep their size and their row grows. A slider
 area around its track grows. A day in the date picker grows in height only. A control height you set below
 `--sb-target-min` does not go under it.
 
+### Dialog and drawer padding
+
+| Name                   | Default                             | What it changes                                                       | Name from  |
+| ---------------------- | ----------------------------------- | --------------------------------------------------------------------- | ---------- |
+| `--sb-overlay-padding` | `calc(var(--spacing, 0.25rem) * 6)` | The padding of the panel of every dialog and drawer: 24px by default. | StateBloom |
+
 ### Radius
 
 | Name               | Default               | What it changes                            | Name from                  |

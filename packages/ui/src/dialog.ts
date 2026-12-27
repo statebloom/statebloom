@@ -10,8 +10,8 @@
 // only:
 //   1. The imperative open/update/destroy seam ({@link DialogHandle}), tag-agnostic.
 //   2. The role: `dialog()` sets no `role`; `alertDialog()` sets `role="alertdialog"`.
-//   3. The body: an optional muted `message`, arbitrary `body`, and a right-aligned `actions` footer
-//      built from `button()`.
+//   3. The body, an optional muted `message` and arbitrary `body`, and the footer under it, the
+//      right-aligned `actions` built from `button()`. The footer does not scroll with the body.
 //
 // Rules:
 //   - {@link DialogAction.label} is required with no default: action labels are call-site copy.
@@ -28,7 +28,7 @@ import { defineOverlay, type OverlayElement, type OverlaySize } from '@statebloo
 import type { OverlayMessages } from '@statebloom/view/messages';
 import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
 import { cn } from './cn.js';
-import { createOverlayBody, setOverlayOptions } from './overlay-options.js';
+import { createOverlayContainers, setOverlayOptions } from './overlay-options.js';
 
 /**
  * One footer action. Every `button()` option except its event channels is accepted verbatim
@@ -65,15 +65,16 @@ export interface DialogAction extends Omit<ButtonOptions, 'label' | keyof Button
 
 /** Options for `dialog()`. */
 export interface DialogOptions {
-  /** Footer actions, laid out `justify-end`. Omit (or pass an empty array) for no footer at all. */
+  /** Footer actions, laid out `justify-end`. The footer stays in view under the scrolling content, and
+   * scrolls with it in a panel too low for both. Omit (or pass an empty array) for no footer at all. */
   readonly actions?: readonly DialogAction[];
-  /** Arbitrary content between the message and the actions. Any lit-renderable value. */
+  /** Arbitrary content under the message. Any lit-renderable value. */
   readonly body?: unknown;
   /**
    * Escape-hatch extra classes on the body stack: **the override contract** (§3). Merged last
    * through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
    * deterministically beats the primitive's own default (e.g. `class: 'space-y-3'` replaces the
-   * built-in `space-y-6`).
+   * built-in `space-y-6`). Classes of the panel go in {@link DialogOptions.rootClass}.
    */
   readonly class?: string;
   /**
@@ -95,10 +96,12 @@ export interface DialogOptions {
    * The element to focus when the dialog opens: the element itself (one you put in `body`), or the
    * `id` of one in the dialog, which is how to name a footer action (give the action an `id`). Use
    * it to start an alert dialog on its safe action when the destructive one comes first. Without it,
-   * or when no element in the dialog has that id, focus goes to an element in `body` with the
-   * `autofocus` attribute, else to the first Tab stop in the body if it is in view without scrolling,
-   * else to the close button. The dialog then opens at the top of its content; a long text is not
-   * scrolled to the action below it. Where the page hides the close button, the content takes focus.
+   * or when no element in the dialog has that id, focus goes to an element with the `autofocus`
+   * attribute, else to the first Tab stop in the body if it is in view without scrolling, else to the
+   * close button. Where the body has no Tab stop, the first action takes the focus if the body is in
+   * view as a whole, and the close button if any of it is below the fold, so that nobody accepts a
+   * text they have not read by pressing Enter. The dialog opens at the top of its content. Where the
+   * page hides the close button, the content takes focus.
    */
   readonly initialFocus?: string | HTMLElement;
   /**
@@ -125,6 +128,11 @@ export interface DialogOptions {
    * through {@link DialogOptions.onClose}.
    */
   readonly persistent?: boolean;
+  /**
+   * Classes of the panel, on the `<dialog>`: its padding, border and radius. The padding is also the
+   * token `--sb-overlay-padding`.
+   */
+  readonly rootClass?: string;
   /** Width preset, passed straight through to the overlay. Default `md`. */
   readonly size?: OverlaySize;
   /**
@@ -159,11 +167,10 @@ export interface DialogHandle {
   update: (partial: Partial<DialogOptions>) => void;
 }
 
-// `space-y-6` between the message, the body, and the actions row; `flex justify-end gap-3` for the
-// footer. No `flex-wrap` on the actions row: it would only matter in the overflow case, and it would
-// change the rendered layout consumers rely on.
+// `space-y-6` between the message and the body. The actions wrap, since the footer does not scroll
+// sideways.
 const dialogBodyClass = 'space-y-6';
-const dialogActionsClass = 'flex justify-end gap-3';
+const dialogActionsClass = 'flex flex-wrap justify-end gap-3';
 // `last:`, so that the spacing of the body stack still holds under a message that something follows.
 const dialogMessageClass = 'text-sm text-text-muted last:my-0';
 
@@ -205,20 +212,22 @@ function dialogActionButton(action: DialogAction): TemplateResult {
   );
 }
 
-/** The dialog's content region, exported for a consumer that wants the same body shape inside an
- * overlay it opened itself. */
+/** The message and body of a dialog, exported for a consumer that wants the same shape in the `body` of
+ * an overlay it opened itself. {@link dialogFooter} gives its `footer`. */
 export function dialogBody(options: DialogOptions): TemplateResult {
-  const { actions, body, class: extra, message } = options;
+  const { body, class: extra, message } = options;
   return html`<div class=${cn(dialogBodyClass, extra)}>
     ${message ? html`<p class=${dialogMessageClass} data-dialog-message>${message}</p>` : nothing}
     ${body ?? nothing}
-    ${
-      actions && actions.length > 0
-        ? html`<div class=${dialogActionsClass} data-dialog-actions>
-            ${actions.map(dialogActionButton)}
-          </div>`
-        : nothing
-    }
+  </div>`;
+}
+
+/** The row of actions of a dialog, for the `footer` of an overlay, or `undefined` without actions. */
+export function dialogFooter(options: DialogOptions): TemplateResult | undefined {
+  const { actions } = options;
+  if (!actions || actions.length === 0) return undefined;
+  return html`<div class=${dialogActionsClass} data-dialog-actions>
+    ${actions.map(dialogActionButton)}
   </div>`;
 }
 
@@ -228,9 +237,9 @@ function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
   defineOverlay(tag);
 
   let current = options;
-  const body = createOverlayBody();
+  const containers = createOverlayContainers();
   const element = document.createElement(tag) as OverlayElement;
-  setOverlayOptions(element, body, dialogBody(current), current);
+  setOverlayOptions(element, containers, current);
   element.alert = alert;
   element.addEventListener('overlay-close', (event) => {
     // One from an overlay in the body bubbles through this one.
@@ -245,7 +254,7 @@ function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
     destroy: (): void => element.remove(),
     update: (partial: Partial<DialogOptions>): void => {
       current = { ...current, ...partial };
-      setOverlayOptions(element, body, dialogBody(current), current);
+      setOverlayOptions(element, containers, current);
     },
   };
 }

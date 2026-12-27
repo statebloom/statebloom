@@ -220,7 +220,9 @@ An element uses the first form whenever a native control of its kind is among it
 second otherwise. While the document is loading it waits for its end tag before it decides, as
 `defineView` does.
 
-- `sb-card` and `sb-badge` have no control. Their children are their content, as today.
+- `sb-card` and `sb-badge` have no control. Their children are their content, as today. A child of
+  `sb-card` with `data-card-media`, `data-card-header`, `data-card-body` or `data-card-footer` is a region,
+  which the card styles where it is.
 - An element that renders regions (item, empty state, error state) takes text through attributes and
   rich content through properties.
 - Children that an element cannot use are left in place and reported by a coded diagnostic in
@@ -375,7 +377,7 @@ except as the default.
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- | -------------------------------------- |
 | `sb-combobox`     | field attributes without `hint`, `error-message`, `invalid`; `placeholder`, `empty-label`                                                | **`options`**                                                                                                                                            | `input`, `change`               | `combobox()`                           |
 | `sb-command`      | **`label`**, `placeholder`, `empty-label`                                                                                                | **`items`**, `filter`                                                                                                                                    | `query-change`, `item-activate` | `command()`                            |
-| `sb-overlay`      | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                               | `overlay-close`                 | `dialog()` and `drawer()` in `ui` stay |
+| `sb-overlay`      | `open`, **`heading`**, `description`, `placement`, `size`, `alert`, `persistent`                                                         | **`body`**, `footer`, `initialFocus`, `fallbackFocus`, `beforeClose`                                                                                     | `overlay-close`                 | `dialog()` and `drawer()` in `ui` stay |
 | `sb-table`        | **`caption`**, **`row-height`**, `viewport-height`, `overscan`, `multiselectable`, `selection-column`, `global-filter`, `count`, `start` | **`columns`**, **`rows`**, **`rowId`**, `rowLabel`, `rowAttrs`, `rowTestId`, `sort`, `filters`, `selection`, `keymap`, `gridTemplateColumns`, `announce` | the seven it declares today     | `table()`                              |
 | `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                        |
 

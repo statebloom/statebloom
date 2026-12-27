@@ -136,7 +136,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `select`            | class             | `selectClass`, `selectTriggerClass`, `selectContentClass`, `selectItemClass`                                                                                      | n/a                 |
 | `tooltip`           | class             | `tooltipContentClass`                                                                                                                                             | n/a                 |
 | `checkbox-group`    | element           | `defineCheckboxGroup`, `checkboxGroup`, `checkboxGroupSummaryState`                                                                                               | `sb-checkbox-group` |
-| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`                                                                                                                             | n/a                 |
+| `dialog`            | handle            | `dialog`, `alertDialog`, `dialogBody`, `dialogFooter`                                                                                                             | n/a                 |
 | `drawer`            | handle            | `drawer`                                                                                                                                                          | n/a                 |
 
 `cn` (the class merge) and `composeDescribedBy` are exported from the root as well. The element
@@ -221,7 +221,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                                                    | none           |
 | `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
 | `sb-button`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
-| `sb-card`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
+| `sb-card`             | none                                                 | `data-card-media` `data-card-header` `data-card-body` `data-card-footer`                                                                                                                                                                                                                                                                                                                                                      | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
 | `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
@@ -1841,6 +1841,10 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
 
 - `<sb-card>` and `<sb-badge>` style their own tag, and what is inside it is yours: add, change and
   remove children on every render. `class` on the tag is yours too.
+- A child of `<sb-card>` or of the card of `card()` with `data-card-media`, `data-card-header`,
+  `data-card-body` or `data-card-footer` is a region. The media reaches the edges, the footer has a line
+  above it, and the card has no padding of its own, so put its text in a region too. `card()` writes
+  them for its `media`, `header` and `footer` options and takes the children as the body.
 - The other elements render their own content, so put nothing between their tags. They are
   `display: contents`: the component is laid out as if the tag were not there, so a margin on the tag
   does nothing. Style the component through `root-class`.
@@ -2047,6 +2051,32 @@ any other item; it draws no check mark, so add one from `aria-checked`. In all t
 character moves to the next item whose label starts with it; typing it again cycles through the
 matches.
 
+## `dialog`, `alertDialog` and `drawer`: the panel
+
+The `actions` are a footer under the content. It stays in view while the content scrolls, and it
+scrolls with the content where the panel is too low for both, for example at 400% zoom.
+
+`rootClass` puts your classes on the panel, the `<dialog>`, and `class` puts them on the body. One rule
+changes its padding, border and radius:
+
+```ts
+dialog({ heading: 'Rename', rootClass: 'compact-panel', onClose: () => handle.destroy() });
+```
+
+```css
+.compact-panel {
+  padding: 1rem;
+  border-width: 2px;
+  border-radius: 4px;
+}
+```
+
+The tokens do it for every dialog and drawer: `--sb-overlay-padding`, `--sb-border` and
+`--sb-radius-lg`.
+
+`dialogBody()` and `dialogFooter()` give the two parts for the `body` and `footer` of an `<sb-overlay>`
+you open yourself.
+
 ## `dialog`, `alertDialog` and `drawer`: where focus goes
 
 When one of these opens, focus goes to the first of these that can take it:
@@ -2068,10 +2098,12 @@ When one of these opens, focus goes to the first of these that can take it:
    ```
 2. An element in `body` with the `autofocus` attribute.
 3. The first element in the body that Tab reaches, if it is in view without scrolling.
-4. The close button.
+4. Where Tab reaches nothing in the body and the whole body is in view, the first footer action.
+5. The close button.
 
 So a dialog whose text is longer than the panel opens at the start of the text, with the focus on the
-close button, and not at its end on the action below the text. `initialFocus` and `autofocus` win
+close button. The actions stay in view under such a text, and they do not take the focus: nobody
+accepts by pressing Enter at once a text they have not read. `initialFocus` and `autofocus` win
 also when their element is further down, and the dialog scrolls to it. The close button is always
 rendered. Where a stylesheet of the page hides it, the content takes the focus instead, at its top.
 

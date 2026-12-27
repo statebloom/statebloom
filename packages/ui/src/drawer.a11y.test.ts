@@ -133,11 +133,15 @@ describe('drawer() a11y', () => {
       xl: 'max-w-4xl',
     };
 
-    it('dialog() — the sibling primitive that never sets placement — renders the centered class string and height cap', () => {
+    /** Centred by the automatic margin at the width of its size, and not pinned to an edge. */
+    const expectCentered = (element: HTMLDialogElement, size: keyof typeof SIZE_CLASS): void => {
+      expect(element).toHaveClass('m-auto', SIZE_CLASS[size], 'rounded-surface');
+      expect(element).not.toHaveClass('fixed');
+    };
+
+    it('dialog() — the sibling primitive that never sets placement — is centered, with its height cap', () => {
       dialog({ onClose: () => {}, heading: 'Untouched' });
-      expect(dialogOf().className).toBe(
-        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS.md} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
-      );
+      expectCentered(dialogOf(), 'md');
       expectCenterHeightCap(dialogOf());
     });
 
@@ -148,9 +152,7 @@ describe('drawer() a11y', () => {
       Object.assign(element, { body: 'Text', heading: 'Parity probe', open: true, size });
       document.body.append(element);
       const rendered = element.querySelector('dialog')!;
-      expect(rendered.className).toBe(
-        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--sb-border)] bg-[color:var(--sb-surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
-      );
+      expectCentered(rendered, size);
       expectCenterHeightCap(rendered);
     });
   });

@@ -161,6 +161,18 @@ not justify a wider options surface. `buttonBase`'s `gap-2` spaces any icon and 
 and leaves a text-only button unchanged. `size: 'sm'` icons (16px) match the button's
 `text-sm`/`text-base` type scale.
 
+## card.ts
+
+A region is a child of the card with a hook attribute, and the card styles it with a variant on its own
+classes. `<sb-card>` cannot wrap or move a child of the page (ADR-0041 §4), so the factory writes the
+same hooks and there is one set of rules.
+
+The card never sets `overflow`: clipping it would cut the focus ring of a control at its edge. The
+media region clips instead, to the card's radius, and stops while something in it has the focus.
+
+A card with any region has no padding, so that the media reaches the edges also in a card without a
+`data-card-body`.
+
 ## checkbox-group.ts
 
 The group owns the summary's derived state and the toggle-all commit. `checkboxGroupSummaryState()` is a
@@ -344,6 +356,12 @@ Registration happens when `dialog()` is first called, never at module load, so o
 adopter needs, while a host that bound its own tag passes it and hits `defineElement`'s
 same-constructor no-op path.
 
+The actions are in the overlay's `footer` and not in its `body`, so they stay in view under a long
+text. A sticky row inside the scrolling content was the other way. It covers a control that focus
+scrolls under it, and the overlay could not tell such a control from one in view. A footer that is
+always in view must not take the initial focus on a text nobody has read, so it takes it only when the
+whole body shows (#665).
+
 The module adds no background, border or colour-coded state (the surface is `OverlayElement`'s), so
 `tone-forced-colors.ts` has nothing to do here. A dialog announces itself by being a modal `<dialog>`
 with an accessible name (and, for `alertdialog`, a description); it must not also push a live-region
@@ -351,8 +369,8 @@ message.
 
 ## drawer.ts
 
-The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()` and
-`DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
+The drawer composes `OverlayElement` exactly as `dialog.ts` does, and reuses `dialogBody()`,
+`dialogFooter()` and `DialogAction` so every dialog body convention (the `class` passthrough, the muted `message`, the
 right-aligned `actions`) applies unchanged. The tag rule and the absence of a tone axis, fixed
 heights and `aria-live` follow from the same reasoning as in `dialog.ts`.
 

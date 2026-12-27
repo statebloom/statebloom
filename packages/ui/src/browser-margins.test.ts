@@ -245,7 +245,11 @@ const scenes: Record<string, Scene> = {
   },
   card: (host) => {
     defineCard();
-    render(card({}, 'Text'), host);
+    render(
+      html`${card({}, 'Text')}
+      ${card({ header: 'Title', media: html`Media`, footer: 'Footer' }, 'Body')}`,
+      host
+    );
     host.append(element('sb-card', {}));
   },
   'checkbox-group': (host) => {

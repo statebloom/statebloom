@@ -307,7 +307,7 @@
     },
     "sb-overlay": {
       "attributes": ["open", "heading", "description", "placement", "size", "alert", "persistent"],
-      "properties": ["body", "initialFocus", "fallbackFocus", "beforeClose"],
+      "properties": ["body", "footer", "initialFocus", "fallbackFocus", "beforeClose"],
       "events": ["overlay-close"]
     },
     "sb-table": {

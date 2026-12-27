@@ -31,7 +31,7 @@
 //     drawer, not the viewport. The slide uses the default `fill: 'none'`, so its effect ends with
 //     it and nothing is written to the `<dialog>`'s style; the resting position is the untransformed
 //     one.
-//   - Tag ownership and body shape are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
+//   - Tag ownership, body and footer are `dialog.ts`'s: `DrawerOptions extends DialogOptions` with a
 //     required `placement`.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`.
 //
@@ -45,8 +45,8 @@ import {
   type TextDirection,
 } from '@statebloom/view';
 import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
-import { dialogBody, type DialogOptions } from './dialog.js';
-import { createOverlayBody, setOverlayOptions } from './overlay-options.js';
+import type { DialogOptions } from './dialog.js';
+import { createOverlayContainers, setOverlayOptions } from './overlay-options.js';
 
 /** Edge to slide in from. See packages/ui/DESIGN.md, "drawer.ts", for why this is
  * writing-direction-relative rather than physical `left`/`right`. */
@@ -238,11 +238,11 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
   defineOverlay(tag);
 
   let current = options;
-  const body = createOverlayBody();
+  const containers = createOverlayContainers();
   const element = document.createElement(tag) as OverlayElement;
   const slideState: SlideState = { animation: undefined };
   const setOptions = (): void => {
-    setOverlayOptions(element, body, dialogBody(current), current);
+    setOverlayOptions(element, containers, current);
     element.placement = current.placement;
   };
   setOptions();

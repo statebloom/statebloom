@@ -105,12 +105,24 @@ describe('initial focus at 1,280 by 800', () => {
   );
 
   it('keeps initialFocus on an element further down', async () => {
-    handle = dialog({ ...base, body: terms, initialFocus: 'accept' });
+    handle = dialog({
+      ...base,
+      body: html`${terms}<button id="last">Last</button>`,
+      initialFocus: 'last',
+    });
     const { content } = await opened();
 
     const focused = document.activeElement!;
-    expect(focused.id).toBe('accept');
+    expect(focused.id).toBe('last');
     expect(inView(focused, content)).toBe(true);
+  });
+
+  it('takes initialFocus to an action under a long text', async () => {
+    handle = dialog({ ...base, body: terms, initialFocus: 'accept' });
+    const { content } = await opened();
+
+    expect(document.activeElement?.id).toBe('accept');
+    expect(content.scrollTop).toBe(0);
   });
 
   it('keeps autofocus on an element further down', async () => {
@@ -120,6 +132,16 @@ describe('initial focus at 1,280 by 800', () => {
     const focused = document.activeElement!;
     expect(focused.id).toBe('last');
     expect(inView(focused, content)).toBe(true);
+  });
+
+  it('does not focus the action under a text that ends just below the fold', async () => {
+    await page.viewport(1280, 800);
+    const tall = document.createElement('div');
+    tall.style.height = '800px';
+    handle = dialog({ ...base, body: tall });
+    await opened();
+
+    expect(document.activeElement?.hasAttribute('data-overlay-close')).toBe(true);
   });
 
   it('takes the close button when the first Tab stop is below the fold of its own scroller', async () => {

@@ -2,10 +2,17 @@
 // scripts fail (ADR-0017). This module is the source of `pre-upgrade.css`; it has no imports, so
 // Node can run it to write the sheet for another tag prefix.
 
-/** One rule for an element that is not defined yet. `at` narrows the host, as in `[size='sm']`. */
+/** One rule for an element that is not defined yet. `at` narrows the host, as in `[size='sm']`, and
+ * `part` names what the rule styles inside it, as in `> [data-card-body]`. */
 export type PreUpgradeRule =
-  /** Declarations on the host: the space the element will take. `coarse`: only with a coarse pointer. */
-  | { readonly at?: string; readonly coarse?: true; readonly style: readonly string[] }
+  /** Declarations on the host or on a `part` of it: the space the element will take. `coarse`: only
+   * with a coarse pointer. */
+  | {
+      readonly at?: string;
+      readonly coarse?: true;
+      readonly part?: string;
+      readonly style: readonly string[];
+    }
   /** A popup the author wrote inside the host, or with `''` the host itself, to keep out of sight. */
   | { readonly at?: string; readonly hide: string };
 
@@ -92,7 +99,9 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
         if (!hosts.includes(tag)) hosts.push(tag);
         (rule.coarse ? coarse : reserved).push(
           [
-            `    :where(${host}:not([hidden])) {`,
+            rule.part === undefined
+              ? `    :where(${host}:not([hidden])) {`
+              : `    :where(${host} ${rule.part}:not([hidden])) {`,
             ...rule.style.map((line) => `      ${line};`),
             '    }',
           ].join('\n')

@@ -15,4 +15,7 @@ filters.body = 'No filters yet.';
 filters.open = true;
 ```
 
+As in a dialog, the actions of `drawer()` stay in view under the content, `rootClass` styles the panel,
+and `--sb-overlay-padding` sets its padding.
+
 ## Framework

@@ -16,4 +16,10 @@ confirm.open = true;
 confirm.addEventListener('overlay-close', discardDraft);
 ```
 
+The `footer` property holds what stays in view under a long body, such as the actions. `dialog()` puts
+its `actions` there.
+
+For the panel itself, give `dialog()` a `rootClass`, or set `root-class` on the element. The token
+`--sb-overlay-padding` sets the padding of every dialog and drawer.
+
 ## Framework

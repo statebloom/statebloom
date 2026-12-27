@@ -1,3 +1,4 @@
+import { button, defineButton } from '@statebloom/ui/button';
 import { card, type CardSize, type CardTone, defineCard } from '@statebloom/ui/card';
 import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
@@ -14,14 +15,19 @@ const SIZES: ReadonlyArray<[CardSize, string]> = [
   ['md', 'Medium'],
   ['lg', 'Large'],
 ];
+const COVER = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 5"><path fill="#9db4c8" d="M0 0h16v5H0z"/><path fill="#5d7c97" d="M0 5 5 1l4 4 3-2 4 2z"/></svg>'
+)}`;
 
 export const section: GallerySection = {
   id: 'card',
   title: 'Card',
   group: 'Layout',
   module: '@statebloom/ui/card',
-  summary: 'A bordered surface container in five tones and three padding sizes.',
+  summary:
+    'A bordered surface container in five tones and three padding sizes, with regions for media, a header, a body and a footer.',
   render: () => {
+    defineButton();
     defineCard(); // registers <sb-card>
     return html`<div class="sb-stack">
       <div class="sb-stack">
@@ -46,6 +52,27 @@ export const section: GallerySection = {
                 <p class="text-sm">One sentence of body text.</p>`
             )
           )}
+        </div>
+      </div>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Regions</h3>
+        <div class="sb-grid">
+          ${card(
+            {
+              media: html`<img src=${COVER} alt="" />`,
+              header: html`<p class="m-0 font-semibold">Riverside Tower</p>`,
+              footer: button({ size: 'sm', variant: 'outline' }, 'Open Riverside Tower'),
+            },
+            html`<p class="m-0 text-sm">12 open tasks.</p>`
+          )}
+          <sb-card>
+            <img data-card-media src=${COVER} alt="" />
+            <div data-card-header><p class="m-0 font-semibold">Harbor Lofts</p></div>
+            <div data-card-body><p class="m-0 text-sm">3 open tasks.</p></div>
+            <div data-card-footer>
+              <sb-button size="sm" variant="outline" label="Open Harbor Lofts"></sb-button>
+            </div>
+          </sb-card>
         </div>
       </div>
       <div class="sb-stack">
