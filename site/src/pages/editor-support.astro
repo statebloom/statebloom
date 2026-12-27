@@ -75,24 +75,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <h2>What it deliberately does not cover</h2>
 
   <p>
-    <strong>The stateless template-function primitives.</strong> A Custom Elements Manifest describes
-    custom elements, and these are not custom elements — they are plain functions returning a
-    lit-html template, called from your own template rather than registered in the tag registry.
-    There is no tag for the manifest to name. Most of them also have an element that renders them,
-    such as <code>&lt;sb-button&gt;</code> for <code>button()</code>, and the manifest does list
-    that element. <code>@statebloom/ui</code> ships these functions:
-    <code>badge()</code>, <code>breadcrumb()</code>, <code>button()</code>, <code>card()</code>,
-    <code>dataList()</code>, <code>dialogBody()</code>, <code>emptyState()</code>,
-    <code>errorState()</code>, <code>item()</code>, <code>pagination()</code>,
-    <code>progress()</code>, <code>rejectNotice()</code>, <code>skeleton()</code>,
-    <code>sparkline()</code>, <code>spinner()</code> and <code>syncStatus()</code>.
-  </p>
-
-  <p>
-    The format cannot represent this: nothing CEM can express would
-    describe a function call. You get those primitives' options from their TypeScript types, which
-    your editor already resolves from the package's own declarations, including their
-    <code>variant</code>/<code>size</code>/<code>tone</code> axes.
+    <strong>Functions.</strong> A Custom Elements Manifest describes elements, so it does not list
+    <code>button()</code>, <code>input()</code> and the other typed functions. Your editor reads
+    their options from the package's type declarations. Each function that renders a component has an
+    element, which the manifest does list. <code>dialog()</code>, <code>alertDialog()</code> and
+    <code>drawer()</code> open an <code>&lt;sb-overlay&gt;</code>.
   </p>
 
   <h2 id="a-recorded-tag-is-the-default-not-a-guarantee">Recorded tags can be overridden</h2>

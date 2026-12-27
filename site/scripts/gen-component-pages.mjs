@@ -4,10 +4,10 @@
 // Writes one page per gallery section under src/pages/components/<id>.md (gitignored; `npm run
 // gen:components`, which `pnpm build:site` runs before `astro build`). Each page has:
 //   - the section's title and one-sentence summary (examples/gallery/src/sections/<id>.ts);
-//   - how to use it (site/usage/<id>.md): HTML first, then the typed factory, whose example is read
-//     off the factory's doc comment, then the framework form (below that file's `## Framework`);
 //   - the live demo: an <iframe> onto the built gallery, `/gallery/?section=<id>`, which shows that
 //     section alone (examples/gallery/src/main.ts);
+//   - how to use it (site/usage/<id>.md): HTML first, then the typed factory, whose example is read
+//     off the factory's doc comment, then the framework form (below that file's `## Framework`);
 //   - the import line, from the exports the section's COMPONENT_MAP entry names;
 //   - the keyboard table, from the section's `keys`;
 //   - a link to its conformance page (scripts/gen-conformance-pages.mjs);
@@ -300,7 +300,8 @@ function renderPage(section) {
     '',
     `# ${section.title}`,
     '',
-    section.summary,
+    // A summary may name an element, such as `<input>`: text here, and not markup.
+    section.summary.replaceAll('<', '&lt;'),
     '',
     `Group: ${section.group}. Module: \`${section.module}\`.`,
     '',
