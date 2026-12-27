@@ -3,7 +3,7 @@
 // browser reports a violation. WebKit sends no report from a worker. The other packages import the compiled file from this package's
 // `dist`. The `.test.` in the name keeps it out of the published package, and the name does not match
 // Vitest's `*.test.ts` include.
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 import {
@@ -45,7 +45,7 @@ export interface PolicyPageOptions {
   /** Tells which violations the test causes on purpose. They do not fail the file. */
   deliberate?: (violation: string) => boolean;
   /** Answers a request itself, for one that is not a file, and returns true. */
-  handle?: (url: URL, respond: (body?: string) => void) => boolean;
+  handle?: (url: URL, respond: (body?: string) => void, request: IncomingMessage) => boolean;
   /** The policy of the response for `path`; none when undefined. `PAGE_POLICY` when absent. */
   policy?: (path: string) => ContentSecurityPolicy | undefined;
 }
@@ -70,7 +70,7 @@ export async function servePolicyPage(
       });
       return;
     }
-    if (handle?.(url, (body) => res.end(body)) === true) return;
+    if (handle?.(url, (body) => res.end(body), req) === true) return;
     const body = files[path];
     const directives = policy(path);
     if (directives !== undefined) {

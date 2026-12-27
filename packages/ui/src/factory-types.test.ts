@@ -22,6 +22,7 @@ const {
   datePicker,
   emptyState,
   errorState,
+  fileInput,
   input,
   inputOtp,
   item,
@@ -178,6 +179,13 @@ const callbacks: {
       exactly<MouseEvent>()(event);
     },
   },
+  fileInput: {
+    onChange: (files, event) => {
+      exactly<readonly File[]>()(files);
+      exactly<Event>()(event);
+    },
+    onInput: (files) => exactly<readonly File[]>()(files),
+  },
   input: {
     onChange: (value, event) => {
       exactly<string>()(value);
@@ -330,6 +338,12 @@ const rejected: { [F in Factory]: () => void } = {
     errorState({ layout: 'modal', message: 'Failed' });
     // @ts-expect-error -- `message` is required
     errorState({});
+  },
+  fileInput: () => {
+    // @ts-expect-error -- a file field has no value
+    fileInput({ value: 'a.txt' });
+    // @ts-expect-error -- not a state
+    fileInput({ fileStates: new Map([[new File([], 'a.txt'), { status: 'waiting' }]]) });
   },
   input: () => {
     // @ts-expect-error -- no such option

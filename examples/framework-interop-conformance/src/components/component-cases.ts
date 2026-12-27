@@ -37,6 +37,7 @@ import {
   defineEmptyState,
   defineErrorState,
   defineInput,
+  defineFileInput,
   defineInputOtp,
   defineItem,
   definePagination,
@@ -158,6 +159,16 @@ const commit =
   (element: HTMLElement): void => {
     type(value)(element);
     find(element, 'input, textarea').dispatchEvent(new Event('change', { bubbles: true }));
+  };
+/** A choice in a file dialog, which no script can open. */
+const choose =
+  (name: string) =>
+  (element: HTMLElement): void => {
+    const input = find(element, 'input') as HTMLInputElement;
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['text'], name));
+    input.files = transfer.files;
+    for (const type of ['input', 'change']) input.dispatchEvent(new Event(type, { bubbles: true }));
   };
 /** The triggers of a value control: one user action for `input`, one for `change`. */
 const valueTriggers = (
@@ -534,6 +545,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ],
     triggers: { 'action-activate': click('button') },
   },
+  'sb-file-input': field(
+    defineFileInput,
+    'input',
+    valueTriggers(choose('a.txt'), choose('b.txt')),
+    { change: choose('c.txt'), read: text('bdi') }
+  ),
   'sb-input': field(defineInput, 'input', valueTriggers(type('Bergen'), commit('Tromso')), {
     change: type('Oslo'),
     read: property('value', 'input'),

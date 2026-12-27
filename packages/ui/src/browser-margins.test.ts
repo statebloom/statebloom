@@ -55,6 +55,7 @@ import { drawer } from './drawer.js';
 import { defineEmptyState, emptyState } from './emptyState.js';
 import { defineErrorState, errorState } from './errorState.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
+import { defineFileInput, fileInput } from './file-input.js';
 import { defineInputOtp, inputOtp } from './input-otp.js';
 import { defineInput, input } from './input.js';
 import { defineItem, item } from './item.js';
@@ -439,6 +440,30 @@ const scenes: Record<string, Scene> = {
       host
     );
     host.append(element('sb-error-state', { message: 'It failed.', actionLabel: 'Retry' }));
+  },
+  'file-input': (host) => {
+    defineFileInput();
+    const [sending, done, failed, wrong] = ['a.txt', 'b.txt', 'c.txt', 'd.png'].map(
+      (name) => new File(['text'], name)
+    ) as [File, File, File, File];
+    render(
+      html`${fileInput({
+          accept: '.txt',
+          files: [sending, done, failed, wrong],
+          fileStates: new Map([
+            [sending, { progress: 40, status: 'uploading' }],
+            [done, { status: 'done' }],
+            [failed, { message: 'The connection was lost.', status: 'error' }],
+          ]),
+          label: 'Attachments',
+          multiple: true,
+          required: true,
+          ...note,
+        })}<sb-file-input hint="A hint."
+          ><label>Photo <input type="file" /></label
+        ></sb-file-input>`,
+      host
+    );
   },
   'input-otp': (host) => {
     defineInputOtp();

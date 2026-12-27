@@ -9,8 +9,9 @@
 //
 // The limit is 8 CSS px per section. Reservations are boxes from the spacing scale and one line of
 // text, so what is left is line box rounding and the baseline of an empty inline box, a few px in a
-// section with many elements. Three things are taken out, because a stylesheet cannot know them:
-// the elements in UNRESERVED, which are not rendered in either measurement; the wrapping of a long
+// section with many elements. Four things are taken out, because a stylesheet cannot know them:
+// the elements in UNRESERVED, which are not rendered in either measurement; the files a script put into
+// a file input, which no markup can hold; the wrapping of a long
 // hint or error message, which the test replaces with one short line; and the browser's own margin
 // under the paragraph of such a note, which an application's reset removes or keeps.
 import { readFileSync } from 'node:fs';
@@ -75,7 +76,8 @@ function holdDefinitions(): void {
 
 /** What the measurement leaves out: see the top of this file. */
 const measureCss = `${UNRESERVED} { display: none !important; }
-:is(sb-date-picker, sb-input, sb-input-otp, sb-textarea) p { margin-block-end: 0; }`;
+:is(sb-date-picker, sb-file-input, sb-input, sb-input-otp, sb-textarea) p { margin-block-end: 0; }
+sb-file-input ul { display: none; }`;
 
 /** Writes the options a script set on the pending elements as the attributes of a static page. */
 function writeAttributes(): void {

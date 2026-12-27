@@ -61,6 +61,7 @@ const FACTORIES: Record<string, Factory> = {
   },
   'sb-empty-state': ui('emptyState'),
   'sb-error-state': ui('errorState'),
+  'sb-file-input': ui('fileInput', 'FileInputElement'),
   'sb-input': ui('input', 'InputElement'),
   'sb-input-otp': ui('inputOtp', 'InputOtpElement'),
   'sb-item': ui('item'),

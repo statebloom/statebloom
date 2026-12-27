@@ -18,6 +18,7 @@ const COVERED: Controls = {
   'ui/forms/declarative-form-element.ts button': 2,
   'ui/forms/declarative-form-element.ts input': 1,
   'ui/forms/declarative-form-element.ts select': 1,
+  'ui/file-input.ts input': 1,
   'ui/input-otp.ts input': 1,
   'ui/input.ts input': 1,
   'ui/pagination.ts button': 3,

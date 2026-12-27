@@ -12,6 +12,7 @@ const setAsking = (_: boolean) => {};
 const setFiltering = (_: boolean) => {};
 const setCode = (_: string) => {};
 const setEmail = (_: string) => {};
+const setFiles = (_: readonly File[]) => {};
 const setPage = (_: number) => {};
 const setSection = (_: string) => {};
 
@@ -197,6 +198,17 @@ export const InputOtp = () => (
   // docgen-example:start input-otp
   <sb-input-otp label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
   // docgen-example:end input-otp
+);
+
+export const FileInput = () => (
+  // docgen-example:start file-input
+  <sb-file-input
+    label="Attachments"
+    multiple
+    name="docs"
+    onchange={(event) => setFiles(event.currentTarget.files)}
+  />
+  // docgen-example:end file-input
 );
 
 export const Input = () => (

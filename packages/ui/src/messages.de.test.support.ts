@@ -53,6 +53,21 @@ export const de: MessageCatalog = {
     remove: 'Entfernen',
     removeItem: (position) => `Eintrag ${position} entfernen (Entfernen)`,
   },
+  fileInput: {
+    failed: (name, message) => `„${name}“ wurde nicht hochgeladen. ${message}`,
+    folder: (name) => `„${name}“ ist ein Ordner. Wählen Sie stattdessen die Dateien darin.`,
+    remove: 'Entfernen',
+    removeFile: (name) => `${name} entfernen`,
+    tooLarge: (name, limit) => `„${name}“ ist zu groß. Eine Datei darf bis zu ${limit} haben.`,
+    tooMany: (name, limit) =>
+      limit === 1
+        ? `„${name}“ ist eine Datei zu viel. Wählen Sie nur 1 Datei.`
+        : `„${name}“ überschreitet die Grenze von ${limit} Dateien.`,
+    uploaded: (name) => `${name} hochgeladen`,
+    uploading: (name) => `${name} wird hochgeladen`,
+    wrongType: (name, types) =>
+      `„${name}“ hat keinen zulässigen Typ. Zulässig: ${types.join(', ')}.`,
+  },
   form: {
     invalid: (field, issue) => issue.message || (field === '' ? '' : `${field} ist ungültig.`),
     saveFailed: 'Die Änderungen wurden nicht gespeichert. Prüfen Sie das Formular.',

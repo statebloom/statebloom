@@ -211,6 +211,11 @@ export const COMPONENT_MAP = {
     },
     related: ['empty-state'],
   },
+  'file-input': {
+    elements: ['sb-file-input'],
+    exports: { '@statebloom/ui/file-input': ['defineFileInput', 'fileInput', 'FileState'] },
+    related: ['input', 'progress'],
+  },
   'input-otp': {
     elements: ['sb-input-otp'],
     exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },

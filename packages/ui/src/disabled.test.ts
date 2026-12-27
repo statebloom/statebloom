@@ -3,6 +3,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineCheckbox } from './checkbox.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineFileInput } from './file-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { defineSwitch } from './switch.js';
@@ -11,6 +12,7 @@ import { defineTextarea } from './textarea.js';
 beforeAll(() => {
   defineCheckbox();
   defineDeclarativeForm();
+  defineFileInput();
   defineInput();
   defineInputOtp();
   defineSwitch();
@@ -34,6 +36,10 @@ const cases = [
   ['sb-input', text],
   ['sb-textarea', text],
   ['sb-input-otp', text],
+  [
+    'sb-file-input',
+    { files: [new File(['a'], 'a.txt')], label: 'Files', multiple: true, name: 'field' },
+  ],
   [
     'sb-declarative-form',
     {

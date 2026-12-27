@@ -134,6 +134,9 @@ not exist. Names of the types and the helper are left to #559.
   uses `value` in place of `selected`.
 - `defaultValue` and `defaultChecked` are what a form reset restores and what the control shows until
   something changes it. The `value` and `checked` **attributes** set these defaults, as on `<input>`.
+- A file field has `files` in place of `value`: an array of `File` objects. It has no attribute and no
+  default, so a form reset empties it. Writing it replaces the files of the native input inside, whoever
+  wrote that input.
 - Writing the `value` or `checked` **property** always replaces what is shown, typing included. It does
   not change the default.
 - So a host has two correct bindings. To give a field its starting value, bind `defaultValue`: it
@@ -183,18 +186,21 @@ text. A control accepts one of two forms.
   `placeholder`) are written on it. Writing one on the tag as well is reported in development.
 - The element may add to the control, and to the `<label>` around it:
 
-  | Element                                               | Additions                                                                      |
-  | ----------------------------------------------------- | ------------------------------------------------------------------------------ |
-  | All six                                               | classes; ids in `aria-describedby`; `data-*` state hooks of ADR-0008           |
-  | `sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch` | `aria-invalid`, `data-invalid`                                                 |
-  | `sb-switch`                                           | `role="switch"`; without it the control is announced as a checkbox             |
-  | `sb-button`                                           | `aria-busy` and `aria-disabled` while `loading`, when it also stops activation |
-  | `sb-slider`                                           | `aria-valuetext`, from `valueText`                                             |
+  | Element                                                                | Additions                                                                      |
+  | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+  | All seven                                                              | classes; ids in `aria-describedby`; `data-*` state hooks of ADR-0008           |
+  | `sb-input`, `sb-textarea`, `sb-checkbox`, `sb-switch`, `sb-file-input` | `aria-invalid`, `data-invalid`                                                 |
+  | `sb-switch`                                                            | `role="switch"`; without it the control is announced as a checkbox             |
+  | `sb-button`                                                            | `aria-busy` and `aria-disabled` while `loading`, when it also stops activation |
+  | `sb-slider`                                                            | `aria-valuetext`, from `valueText`                                             |
 
 - `class` and `aria-describedby` are lists: the element adds its entries beside the author's. For any
   other attribute in the table the author's value wins, also when it is written later, and
   `data-invalid` follows the `aria-invalid` that results. A `role` other than `switch` on a switch is
   reported in development.
+- `sb-file-input` also changes the files of the control when the user drops files or removes one. The
+  browser fires no event for that, so the element fires `input` and `change` from the control, and a
+  listener on it hears every change.
 - It may append nodes of its own, such as the hint and the error, and keeps them after the author's
   children. It records what it added and removes only that. One `MutationObserver` per element restores
   its additions, and the position of its own nodes, when a host rewrites an attribute, adds children or
@@ -342,6 +348,7 @@ tag's own attributes.
 | `sb-declarative-form` | **`submit-label`**, `submitting-label`, `cancel-label`, `hide-cancel`, `disabled`, `readonly`                                                                       | **`fields`**, **`initialValues`**, **`parse`**, **`commit`**, `commitError`, `body`, `testIds` | `draft-change`, `form-cancel` |                                                  | `declarativeForm()` |
 | `sb-empty-state`      | **`heading`**, `description`, `heading-level`, `size`, `announce`                                                                                                   | `icon`, `action`; rich `heading` and `description`                                             |                               |                                                  | `emptyState()`      |
 | `sb-error-state`      | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending`                                                     | `testIds`; rich `message`                                                                      | `action-activate`             |                                                  | `errorState()`      |
+| `sb-file-input`       | field attributes without `value`; `accept`, `multiple`, `max-size`, `max-files`                                                                                     | `files`, `fileStates`                                                                          | `input`, `change`             | `<input type="file">`                            | `fileInput()`       |
 | `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                           | `prefixAddon`, `suffixAddon`                                                                   | `input`, `change`             | `<input>`                                        | `input()`           |
 | `sb-input-otp`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                | `input`, `change`             |                                                  | `inputOtp()`        |
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                           |                               |                                                  | `item()`            |
@@ -431,7 +438,7 @@ Positive:
 
 Costs:
 
-- Six controls (button, input, textarea, checkbox, switch, single-value slider) have two forms to
+- Seven controls (button, input, file input, textarea, checkbox, switch, single-value slider) have two forms to
   build, style and test. A checkbox and a switch are a `<button>` with a role today, so their authored
   form needs its own styles.
 - An application that hydrates has to write `defer-hydration`, and forgetting it loses typing.

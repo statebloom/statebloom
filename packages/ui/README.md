@@ -105,6 +105,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `avatar`            | element           | `defineAvatar`, `avatar`                                                                                                                                          | `sb-avatar`         |
 | `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
 | `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
+| `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`     |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
 | `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
@@ -228,6 +229,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-target-min` `--sb-border` `--sb-surface-muted`                                                                                                | none           |
 | `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `lg` `sm`      |
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-file-input`       | none                                                 | `data-invalid` `data-state` `data-file-remove` `data-dragging`                                                                                                                                                                                                                                                                                                                                                                | `--sb-control-md` `--sb-target-min`                                                                                                                 | none           |
 | `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | `--spacing` `--sb-target-min`                                                                                                                       | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
@@ -754,7 +756,7 @@ Load it after `styles.css` or your own Tailwind entry, and in a way that does no
 JavaScript, such as a `<link>` in the page.
 
 - It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
-  `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-input`,
+  `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
   `sb-input-otp`, `sb-progress`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
   `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
   skeleton. A button or a badge gets its height; its width depends on its text.
@@ -1222,7 +1224,7 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
 ## The members every form control has
 
 `sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-input-otp`,
-`sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
+`sb-file-input`, `sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
 `sb-radio-group` of `@statebloom/view`, have the members of a native form control:
 
 | Member                                                                                                               | Meaning                                                                            |
@@ -1280,6 +1282,7 @@ enabled item carries it, as native options and radios do; `value` and `values` k
 | `select` (`@statebloom/view/overlays`) | `multiple`     | one `name` entry per selected value; none when `name` is empty    |
 | `radio-group` (`@statebloom/view`)     | (none)         | `name` = the checked radio's value; none while nothing is checked |
 | `input`, `textarea`, `input-otp`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
+| `file-input`                           | (any)          | one `name` entry per file, with its own name; none without a file |
 
 - **A `multiple` select needs a name.** It submits nothing when its `name` is absent or empty, as the
   platform does for every control. Renaming or removing its `name`, or toggling `multiple`, rebuilds
@@ -1330,7 +1333,7 @@ consumer's schema, and this attribute is the DOM's echo of it. **Authoring rule:
 known accessibility complaint, and `hint` is the persistent `aria-describedby`-wired channel that
 answers it. Documented and unenforced, matching the `invalid` + `errorMessage` pairing.
 
-**`required` is visible.** `required` on `input`, `textarea` and `input-otp` sets the native
+**`required` is visible.** `required` on `input`, `textarea`, `input-otp` and `file-input` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
 submit. Assistive tech hears "required" from the control itself. `checkbox` and `switch`
@@ -1393,6 +1396,52 @@ input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
 Write `value = ''` to clear the code, for example after a refused one. In a template, pass `value` and take
 the code from `onInput` to drive the field; without `value` a render leaves the typed code alone. A smaller
 `length` trims the code, so the element never submits more digits than it has boxes.
+
+## `file-input`: files, limits and progress
+
+```ts
+fileInput({
+  accept: '.pdf,image/*',
+  fileStates: states(),
+  hint: 'PDF or images, up to 3 files of 5 MB. You can drop them here.',
+  label: 'Attachments',
+  maxFiles: 3,
+  maxSize: 5_000_000,
+  multiple: true,
+  onChange: (files) => send(files),
+});
+```
+
+- **`files`** takes the place of `value`. It is an array of the browser's `File` objects, in the order of
+  the list. It has no attribute and no default, so a form reset empties it. A function such as
+  `fileInput()` writes it on every render while you pass it.
+- **Adding.** With `multiple`, a second choice and a drop add to the list, and a file that is there already
+  is not added twice. Without it, the new file replaces the old one.
+- **Limits.** `accept`, `max-size` (bytes) and `max-files` give each file that breaks one a message with its
+  name and the limit, however it came in. The file stays in the list and the field is invalid until it is
+  removed. A dropped folder is refused with a message. Without `multiple` the limit is one file.
+- **The server must check every file again.** The limits help the user and protect nothing. The type the
+  browser reports comes from the ending of the name.
+- **Sending.** A form needs `method="post"` and `enctype="multipart/form-data"`; without the second one the
+  server gets the names alone. To send the files yourself, take them from `onChange` and report back with
+  `fileStates`, a `Map` from a `File` to `{ status: 'uploading', progress: 40 }`, `{ status: 'done' }` or
+  `{ status: 'error', message }`. Write a new `Map` for each change. The element shows the state and
+  announces the start, the end and a failure once. It sends nothing itself. A file the user removes is gone
+  from `files` in the next `change`: stop its upload there.
+- **Names.** A file name is text from someone else. It is shown as text, with `[U+202E]` in place of a
+  character that is invisible or turns the direction of the text, and submitted unchanged.
+- **Previews.** There are none. The page policy blocks `blob:` addresses, so an application that shows
+  previews adds `blob:` to its `img-src`.
+- **A drop beside the field** makes the browser open the file and leave the page, as it does anywhere on a
+  page. Cancel `dragover` and `drop` on the document if that would lose work.
+- **Your own `<input>`.** The element writes its files when the user drops or removes one, and fires `input`
+  and `change` from it, since the browser does not. A script that empties the input itself fires nothing
+  either: write `files = []` on the tag instead, and set an error of your own with `setCustomValidity()` on
+  the tag. An empty `<input>` submits an entry with an empty file, as in plain HTML. The attribute form
+  submits none.
+- **The button** is the browser's, so its text is in the language of the browser and not in the catalog.
+- **After Back** the list shows what the form would submit. All three browsers choose the files of your own
+  `<input>` again. Only Chromium does it for the attribute form.
 
 ## `input`, `input-otp` and `textarea`: what a form submits
 
@@ -1514,8 +1563,8 @@ html`${checkboxGroup({
 
 Every value control fires the two events a native control does, from its tag, after the value, the form
 value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
-checkbox and a switch, `pressed` on a toggle. This covers `sb-switch`, `sb-checkbox`,
-`sb-checkbox-group`, `sb-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
+checkbox and a switch, `files` on a file input, `pressed` on a toggle. This covers `sb-switch`,
+`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
 `sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
 `sb-toggle-group`, `sb-accordion` and `sb-resizable`.
 

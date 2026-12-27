@@ -136,6 +136,8 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   'error-state': [],
   // It renders the fields a script gives it.
   'declarative-form': [],
+  // The files are chosen later. The button is a step under its label.
+  'file-input': field(`calc(${row(5)} + var(--sb-unit))`, () => controlOf('md')),
   'input-otp': field('1.25rem', () => 'calc(var(--sb-unit) * 12 + 6px - 1.25rem)'),
   input: [
     ...field(row(5), controlOf),

@@ -98,6 +98,12 @@ const rows: readonly Row[] = [
     named: labelled('<sb-textarea data-it></sb-textarea>'),
   },
   {
+    element: 'sb-file-input',
+    fix: 'set label on <sb-file-input>',
+    markup: '<sb-file-input data-it></sb-file-input>',
+    named: labelled('<sb-file-input data-it></sb-file-input>'),
+  },
+  {
     element: 'sb-input-otp',
     fix: 'set label on <sb-input-otp>',
     markup: '<sb-input-otp data-it></sb-input-otp>',

@@ -659,6 +659,29 @@ export const SCENARIOS = {
       { dom: activeIs('Retry') }
     ),
   ],
+  'file-input': [
+    operation('Tab reads each field and each Remove button by name', [tour()], {
+      stops: [
+        ['Attachments', 'PDF or images, up to 3 files of 5 MB'],
+        ['Remove Report.pdf', say.button],
+        ['Photo', say.invalid, 'photo.png', 'too large'],
+        ['Contract', say.invalid, say.required, 'Add the signed contract'],
+        ['Logo', 'A PNG of up to 1 MB'],
+      ],
+    }),
+    reading('each file is read with its size and its state', [read()], {
+      lines: [
+        ['Uploaded Report.pdf'],
+        ['Uploading Plan of the second floor.pdf', say.progress],
+        ['The connection was lost'],
+      ],
+    }),
+    operation(
+      'removing a file moves to the button of the next one',
+      [focus('button|Remove Report.pdf'), press('Enter')],
+      { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
+    ),
+  ],
   'input-otp': [
     operation('Tab reads each code field by its label', [tour()], {
       stops: [

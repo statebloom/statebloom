@@ -1,0 +1,770 @@
+{
+  "section": "file-input",
+  "entries": [
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "check-gallery",
+      "method": "agent-review",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "result": "not-tested",
+      "notes": "The section is new, and no CI run has covered it yet."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The demo has no non-text content besides the progress bar, which has a name and a value."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Every field is a native file input tied to its label. The files are a list, each file one item with its own button and progress bar."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The order in the document is the order on screen: label, field, hint, files, and in a file its name, size, state and button."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component gives no instructions."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "A file is not one of the input purposes."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each state of a file is a text. An invalid field has aria-invalid and a message beside the red border, which is dashed with forced colors."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no images of text."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Measured in six themes against what is behind them: the border of the file button at least 3.2:1, of an invalid one 4.8:1, the filled part of the progress bar 3.91:1, and the outline of a held drag 4.57:1. The border of a Remove button is lighter, and its text says that it is a button."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Space opened the file dialog and Enter on Remove took each file out, in Chromium, Firefox and WebKit (file-input.browser.test.ts)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component sets no time limit."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves by itself. The bar of an upload without a percentage pulses until the application says that it ended, and stands still with reduced motion."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Tab follows the reading order: a field, then the Remove button of each of its files. After a removal the focus is on the button of the next file, of the previous one, or on the field."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no links."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Labels say what the field is for, and each Remove button names its file."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each Tab stop has the focus ring of the other fields and buttons. The ring of the field is on the native input itself, which is as large as its button."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No function needs a path or more than one pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The field and the Remove buttons are native controls and act on the release of the pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The name of a Remove button starts with its visible text. The browser gives the button of the field its text and the label gives the name."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Dropping files is an addition. The file dialog does the same without a drag."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Choosing or removing a file changes only the list and its messages."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Controls with the same function carry the same name throughout the demo."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "A file that breaks a limit has a message with its name and the limit, and the field has aria-invalid and the first message as its description."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Every field has a label, and the hints of the demo state the limits."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "A message gives the largest size, the number of files or the accepted types, and for a folder what to choose instead."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Read in the accessibility tree. The fields are native inputs with their label as name; each progress bar has the name of its file."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-c5848093134062fcf09a85d83e55f7ff50d3e49b5154983172cbac1ba32a013f",
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The message of a file that was just chosen, and the start, the end and the failure of an upload, go to the polite live region once each, and no step between (file-input.test.ts). The message about a folder is an alert."
+    }
+  ]
+}

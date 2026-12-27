@@ -1239,6 +1239,9 @@
     font-size: var(--text-xs);
     line-height: var(--tw-leading, var(--text-xs--line-height));
   }
+  .text-\[0px\] {
+    font-size: 0px;
+  }
   .text-\[length\:inherit\] {
     font-size: inherit;
   }
@@ -1579,6 +1582,59 @@
   }
   .selection\:text-transparent::selection {
     color: transparent;
+  }
+  .file\:m-0::file-selector-button {
+    margin: 0px;
+  }
+  .file\:min-h-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\]::file-selector-button {
+    min-height: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+  }
+  .file\:cursor-\[inherit\]::file-selector-button {
+    cursor: inherit;
+  }
+  .file\:rounded-control::file-selector-button {
+    border-radius: var(--sb-radius-md);
+  }
+  .file\:border::file-selector-button {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  .file\:border-2::file-selector-button {
+    border-style: var(--tw-border-style);
+    border-width: 2px;
+  }
+  .file\:border-solid::file-selector-button {
+    --tw-border-style: solid;
+    border-style: solid;
+  }
+  .file\:border-border-control::file-selector-button {
+    border-color: var(--sb-border-control);
+  }
+  .file\:border-destructive::file-selector-button {
+    border-color: var(--sb-danger-strong);
+  }
+  .file\:bg-surface::file-selector-button {
+    background-color: var(--sb-surface);
+  }
+  .file\:px-4::file-selector-button {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+  .file\:py-1\.5::file-selector-button {
+    padding-block: calc(var(--spacing) * 1.5);
+  }
+  .file\:font-\[family-name\:inherit\]::file-selector-button {
+    font-family: inherit;
+  }
+  .file\:text-sm::file-selector-button {
+    font-size: var(--text-sm);
+    line-height: var(--tw-leading, var(--text-sm--line-height));
+  }
+  .file\:font-medium::file-selector-button {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  .file\:text-app-fg::file-selector-button {
+    color: var(--sb-app-fg);
   }
   .placeholder\:text-\[color\:var\(--sb-text-soft\)\]::placeholder {
     color: var(--sb-text-soft);
@@ -2132,6 +2188,11 @@
   .active\:text-accent-soft-text:active {
     color: var(--sb-accent-soft-text);
   }
+  @media (hover: hover) {
+    .hover\:enabled\:file\:bg-surface-muted:hover:enabled::file-selector-button {
+      background-color: var(--sb-surface-muted);
+    }
+  }
   .disabled\:pointer-events-none:disabled {
     pointer-events: none;
   }
@@ -2262,8 +2323,25 @@
   .data-\[dragging\]\:cursor-grabbing[data-dragging] {
     cursor: grabbing;
   }
+  .data-\[dragging\]\:rounded-control[data-dragging] {
+    border-radius: var(--sb-radius-md);
+  }
   .data-\[dragging\]\:bg-accent-soft[data-dragging] {
     background-color: var(--sb-accent-soft);
+  }
+  .data-\[dragging\]\:outline-2[data-dragging] {
+    outline-style: var(--tw-outline-style);
+    outline-width: 2px;
+  }
+  .data-\[dragging\]\:outline-offset-4[data-dragging] {
+    outline-offset: 4px;
+  }
+  .data-\[dragging\]\:outline-focus-ring[data-dragging] {
+    outline-color: var(--sb-focus-ring);
+  }
+  .data-\[dragging\]\:outline-dashed[data-dragging] {
+    --tw-outline-style: dashed;
+    outline-style: dashed;
   }
   .data-\[dragging\]\:before\:border-\[color\:var\(--sb-accent-strong\)\][data-dragging]::before {
     content: var(--tw-content);
@@ -2750,6 +2828,13 @@
       :where(.group)[data-state='on'] *
     ) {
       background-color: HighlightText;
+    }
+    .forced-colors\:file\:border-dashed::file-selector-button {
+      --tw-border-style: dashed;
+      border-style: dashed;
+    }
+    .forced-colors\:file\:border-\[ButtonBorder\]::file-selector-button {
+      border-color: ButtonBorder;
     }
     .forced-colors\:before\:pointer-events-none::before {
       content: var(--tw-content);

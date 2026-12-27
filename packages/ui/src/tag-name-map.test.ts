@@ -23,6 +23,7 @@ import type { SyncStatusElement } from './sync-status.js';
 import { CheckboxElement, defineCheckbox } from './checkbox.js';
 import type { DatePickerElement } from './date-picker.js';
 import type { DeclarativeFormElement } from './forms/declarative-form-element.js';
+import type { FileInputElement } from './file-input.js';
 import type { InputOtpElement } from './input-otp.js';
 import type { InputElement } from './input.js';
 import type { SliderElement } from './slider.js';
@@ -57,6 +58,7 @@ describe('HTMLElementTagNameMap', () => {
       true satisfies Equals<HTMLElementTagNameMap['sb-date-picker'], DatePickerElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-declarative-form'], DeclarativeFormElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-input'], InputElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-file-input'], FileInputElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-input-otp'], InputOtpElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-slider'], SliderElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-switch'], SwitchElement>,

@@ -51,7 +51,7 @@ interface FormControl extends HTMLElement {
   readonly willValidate: boolean;
 }
 
-type Entries = ReadonlyArray<readonly [name: string, value: string]>;
+type Entries = ReadonlyArray<readonly [name: string, value: File | string]>;
 
 interface Row {
   /** Change the default value to {@link next} as a user does. */
@@ -60,7 +60,8 @@ interface Row {
   readonly commit?: () => Promise<void>;
   /** Give a new element everything but its value, name and constraints. */
   readonly configure?: (el: FormControl) => void;
-  /** Two values, neither of them empty: the default of the form, and another one. */
+  /** Two values, neither of them empty: the default of the form, and another one. A control without a
+   * default is given it as its value, and a reset empties it. */
   readonly default: unknown;
   /** The value that a `required` control does not accept; left out where there is always a value. */
   readonly empty?: unknown;
@@ -74,8 +75,8 @@ interface Row {
   /** What a label outside the tag names, where that is not the control it focuses. */
   readonly named?: string;
   readonly next: unknown;
-  /** `checked` for a checkbox or a switch. */
-  readonly property?: 'checked';
+  /** `checked` for a checkbox or a switch, `files` for a file field, which has no default. */
+  readonly property?: 'checked' | 'files';
   /** The value at each change that `act` makes, where that is more than {@link next} once. */
   readonly reports?: readonly unknown[];
   /** `false` for the declarative form, which is not a value control: its fields report their own. */
@@ -112,7 +113,27 @@ const choices = [
   { label: 'B', value: 'b' },
 ];
 
+const file = (name: string): File => new File([name], name, { lastModified: 1 });
+const [one, two] = [file('one.txt'), file('two.txt')];
+const files = {
+  act: (el: FormControl) => userEvent.upload(inside(el, 'input'), two),
+  default: [one],
+  empty: [],
+  entries: (value: readonly File[]) => value.map((entry) => ['field', entry] as const),
+  next: [two],
+  property: 'files',
+  restores: false,
+  tag: 'sb-file-input',
+  type: 'file',
+} satisfies Partial<Row>;
+
 const rows: readonly Row[] = [
+  { ...files, configure: configured(), name: 'sb-file-input' },
+  {
+    ...files,
+    html: `<label>${LABEL} <input type="file"></label>`,
+    name: 'sb-file-input around its field',
+  },
   {
     act: click('[role="switch"]'),
     configure: (el) => el.setAttribute('label', LABEL),
@@ -424,17 +445,30 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+// Without this two `File`s are equal whatever they hold. The browser makes a new one for a chosen file.
+const isFile = (value: unknown): value is File =>
+  Object.prototype.toString.call(value) === '[object File]';
+expect.addEqualityTesters([
+  (a, b) => (isFile(a) && isFile(b) ? a.name === b.name && a.size === b.size : undefined),
+]);
+
 describe.each(rows)('$name', (row) => {
   const current = row.property ?? 'value';
-  const initial = row.property === 'checked' ? 'defaultChecked' : 'defaultValue';
-  const read = (el: FormControl, member = current): unknown => Reflect.get(el, member);
-  const write = (el: FormControl, value: unknown, member = current): void =>
+  const hasDefault = row.property !== 'files';
+  const initial = { checked: 'defaultChecked', files: 'files', value: 'defaultValue' }[current];
+  /** What a reset shows. */
+  const initially = hasDefault ? row.default : row.empty;
+  const read = (el: FormControl, member: string = current): unknown => Reflect.get(el, member);
+  const write = (el: FormControl, value: unknown, member: string = current): void =>
     void Reflect.set(el, member, value);
   const expected = (value: unknown): Entries => row.entries(value as never);
   const entries = (form: HTMLFormElement): unknown[] =>
     [...new FormData(form)].filter(
       // The raw fields inside a declarative form have names of their own.
-      ([name]) => name.startsWith('field')
+      ([name, value]) =>
+        name.startsWith('field') &&
+        // What a native file input submits while it is empty.
+        !(typeof value !== 'string' && value.name === '')
     );
 
   function create(owner = document): FormControl {
@@ -488,9 +522,10 @@ describe.each(rows)('$name', (row) => {
         ['input', 'change'].map((type) => ({
           entries: expected(value),
           from: true,
-          // A native checkbox or range input fires a plain `Event` for `input`.
+          // A native checkbox, file or range input fires a plain `Event` for `input`.
           inputEvent:
-            type === 'input' && (source === el || !['checkbox', 'range'].includes(row.type ?? '')),
+            type === 'input' &&
+            (source === el || !['checkbox', 'file', 'range'].includes(row.type ?? '')),
           type,
           valid: true,
           value,
@@ -585,7 +620,7 @@ describe.each(rows)('$name', (row) => {
     write(el, row.next);
     expect(entries(form)).toEqual(expected(row.next));
     expect(read(el)).toEqual(row.next);
-    expect(read(el, initial)).toEqual(row.default);
+    if (hasDefault) expect(read(el, initial)).toEqual(row.default);
     expect(heard).not.toHaveBeenCalled();
   });
 
@@ -594,7 +629,7 @@ describe.each(rows)('$name', (row) => {
     await act(el);
     expect(read(el)).toEqual(row.next);
     expect(entries(form)).toEqual(expected(row.next));
-    expect(read(el, initial)).toEqual(row.default);
+    if (hasDefault) expect(read(el, initial)).toEqual(row.default);
   });
 
   it('shows the default until something changes it, and again after a reset', async () => {
@@ -606,8 +641,8 @@ describe.each(rows)('$name', (row) => {
 
     await act(el);
     form.reset();
-    expect(read(el)).toEqual(row.default);
-    expect(entries(form)).toEqual(expected(row.default));
+    expect(read(el)).toEqual(initially);
+    expect(entries(form)).toEqual(expected(initially));
     withDefault(el);
     write(el, row.next, initial);
     expect(read(el)).toEqual(row.next);
@@ -750,7 +785,7 @@ describe.each(rows)('$name', (row) => {
     form.append(el);
     document.body.append(form);
     expect(read(el)).toEqual(row.next);
-    expect(read(el, initial)).toEqual(row.default);
+    if (hasDefault) expect(read(el, initial)).toEqual(row.default);
     expect(el.required).toBe(true);
     expect(entries(form)).toEqual(expected(row.next));
   });

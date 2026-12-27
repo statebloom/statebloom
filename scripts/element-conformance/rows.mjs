@@ -76,6 +76,9 @@ export const ROWS = [
     roles: [['alert'], ['button', 'Retry']],
     text: 'Could not load.',
   }),
+  // Files cannot come from markup, so there is no entry. An authored input submits an empty file.
+  row('sb-file-input', { roles: [['button', 'Attachments']] }),
+  authored('sb-file-input', { roles: [['button', 'Photo']], entries: { photo: [{}] } }),
   row('sb-input', { roles: [['textbox', 'Email']], entries: { email: ['ada@example.com'] } }),
   authored('sb-input', {
     roles: [['textbox', 'Work email']],

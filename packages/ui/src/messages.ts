@@ -73,6 +73,28 @@ export interface DeclarativeFormMessages {
   readonly required: string;
 }
 
+/** Text of `<sb-file-input>`. A name has visible signs for its control and direction characters. */
+export interface FileInputMessages {
+  /** Shown and spoken when the application reports that a file was not sent. */
+  readonly failed: (name: string, message: string) => string;
+  /** Shown when a folder was dropped. */
+  readonly folder: (name: string) => string;
+  /** The button beside a file. */
+  readonly remove: string;
+  /** Accessible name of that button. Contains `remove`. */
+  readonly removeFile: (name: string) => string;
+  /** Shown and spoken when a file is larger than `max-size`, which arrives as a text such as `5 MB`. */
+  readonly tooLarge: (name: string, limit: string) => string;
+  /** Shown and spoken for each file after the first `limit`. */
+  readonly tooMany: (name: string, limit: number) => string;
+  /** Shown and spoken when the application reports that a file has arrived. */
+  readonly uploaded: (name: string) => string;
+  /** Name of the progress bar, spoken when the application starts to send a file. */
+  readonly uploading: (name: string) => string;
+  /** Shown and spoken when a file is not one of `types`, the entries of `accept`. */
+  readonly wrongType: (name: string, types: readonly string[]) => string;
+}
+
 /** Text of `pagination()` and `<sb-pagination>`. */
 export interface PaginationMessages {
   /** Shown in place of the page buttons where there is little room. */
@@ -141,6 +163,7 @@ declare module '@statebloom/view/messages' {
     readonly checkboxGroup: CheckboxGroupMessages;
     readonly datePicker: DatePickerMessages;
     readonly declarativeForm: DeclarativeFormMessages;
+    readonly fileInput: FileInputMessages;
     readonly pagination: PaginationMessages;
     readonly rejectNotice: RejectNoticeMessages;
     readonly slider: SliderMessages;

@@ -118,21 +118,21 @@ The worker store of `@statebloom/local-first` is experimental:
 
 This table describes what is tested in the components. An app built with them must still be tested itself. No person who uses a screen reader has reviewed them yet.
 
-| Feature                         | Status                                                                            | Checked by                               |
-| ------------------------------- | --------------------------------------------------------------------------------- | ---------------------------------------- |
-| VoiceOver with Safari           | tested                                                                            | Script driving VoiceOver                 |
-| NVDA with Firefox and Chrome    | tested with open bugs [#506](https://github.com/statebloom/statebloom/issues/506) | Script driving NVDA                      |
-| Keyboard                        | tested                                                                            | Automated, 3 browser engines; AI review  |
-| Sufficient contrast             | tested                                                                            | Automated, every theme; AI review        |
-| Dark interface                  | tested                                                                            | Automated                                |
-| Larger text                     | partly tested: zoom and spacing; no text-only 200%                                | Automated                                |
-| Narrow screens                  | tested                                                                            | Automated                                |
-| Target size                     | tested                                                                            | Automated                                |
-| Meaning without color alone     | tested                                                                            | AI review only                           |
-| Reduced motion                  | tested                                                                            | Automated, 3 browser engines             |
-| Windows high contrast           | tested                                                                            | Automated, emulated in 2 browser engines |
-| Voice Control                   | not tested                                                                        | -                                        |
-| Captions and audio descriptions | not applicable                                                                    | No media shipped                         |
+| Feature                         | Status                                                                                                              | Checked by                               |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| VoiceOver with Safari           | partly tested: some results are missing                                                                             | Script driving VoiceOver                 |
+| NVDA with Firefox and Chrome    | partly tested: some results are missing, with open bugs [#506](https://github.com/statebloom/statebloom/issues/506) | Script driving NVDA                      |
+| Keyboard                        | partly tested: some results are missing                                                                             | Automated, 3 browser engines; AI review  |
+| Sufficient contrast             | partly tested: some results are missing                                                                             | Automated, every theme; AI review        |
+| Dark interface                  | partly tested: some results are missing                                                                             | Automated                                |
+| Larger text                     | partly tested: zoom and spacing; no text-only 200%; some results are missing                                        | Automated                                |
+| Narrow screens                  | partly tested: some results are missing                                                                             | Automated                                |
+| Target size                     | partly tested: some results are missing                                                                             | Automated                                |
+| Meaning without color alone     | tested                                                                                                              | AI review only                           |
+| Reduced motion                  | partly tested: some results are missing                                                                             | Automated, 3 browser engines             |
+| Windows high contrast           | partly tested: some results are missing                                                                             | Automated, emulated in 2 browser engines |
+| Voice Control                   | not tested                                                                                                          | -                                        |
+| Captions and audio descriptions | not applicable                                                                                                      | No media shipped                         |
 
 A screen reader or review result can be older than the code on `main`; a release cannot be made with one that is. A release is also blocked while one is missing, and by a failed or untested result that the owner has not approved. [Results for each component](https://docs.statebloom.dev/conformance/).
 

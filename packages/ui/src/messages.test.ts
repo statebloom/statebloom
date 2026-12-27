@@ -154,6 +154,15 @@ const rows: readonly Row[] = [
     tag: 'sb-overlay',
   },
   {
+    options: { files: [new File(['a'], 'a.txt')], label: 'Files' },
+    english: 'Remove a.txt',
+    german: 'a.txt entfernen',
+    own: { removeFile: (name: string) => `Take ${name} out` },
+    ownText: 'Take a.txt out',
+    read: label('[data-file-remove]'),
+    tag: 'sb-file-input',
+  },
+  {
     options: { page: 2, pageCount: 3 },
     english: 'Next',
     german: 'Weiter',

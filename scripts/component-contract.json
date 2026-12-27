@@ -133,6 +133,27 @@
       "properties": ["testIds"],
       "events": ["action-activate"]
     },
+    "sb-file-input": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "accept",
+        "multiple",
+        "max-size",
+        "max-files"
+      ],
+      "properties": ["files", "fileStates"],
+      "events": ["input", "change"],
+      "authored": true
+    },
     "sb-input": {
       "attributes": [
         "label",

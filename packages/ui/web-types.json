@@ -1712,6 +1712,305 @@
           }
         },
         {
+          "name": "sb-file-input",
+          "description": "Default tag registered by `defineFileInput()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "label",
+              "description": "The visible `<label>` of the field, and its name.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "hide-label",
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "labelledby",
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "describedby",
+              "description": "Ids of elements that describe the field.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "hint",
+              "description": "Help that is always there, under the field and in its description. State the limits here.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "error-message",
+              "description": "Shown under the field while `invalid` is set, and announced when it appears.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "invalid",
+              "description": "Marks the field as invalid. A file that breaks a limit does so by itself.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "name",
+              "description": "The name the form submits each file under.",
+              "default": "''",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "required",
+              "description": "The form needs a file here. Shows a ` *` after the label.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "accept",
+              "description": "The types to choose from, as on `<input type=\"file\">`: `.pdf,image/*`. The browser only filters its dialog by them; the element also gives a file of another type a message.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "multiple",
+              "description": "Takes several files. A choice then adds to the files that are there.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "max-size",
+              "description": "The largest size of one file, in bytes.",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "max-files",
+              "description": "How many files `multiple` takes.",
+              "value": {
+                "kind": "plain",
+                "type": "number"
+              }
+            },
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "label",
+                "description": "The visible `<label>` of the field, and its name.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "hideLabel",
+                "description": "Hides `label` visually and keeps it as the accessible name.",
+                "type": "boolean"
+              },
+              {
+                "name": "labelledby",
+                "description": "Ids of the elements that name the field, in place of `label`.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "describedby",
+                "description": "Ids of elements that describe the field.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "hint",
+                "description": "Help that is always there, under the field and in its description. State the limits here.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "errorMessage",
+                "description": "Shown under the field while `invalid` is set, and announced when it appears.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "invalid",
+                "description": "Marks the field as invalid. A file that breaks a limit does so by itself.",
+                "type": "boolean"
+              },
+              {
+                "name": "name",
+                "description": "The name the form submits each file under.",
+                "type": "string"
+              },
+              {
+                "name": "required",
+                "description": "The form needs a file here. Shows a ` *` after the label.",
+                "type": "boolean"
+              },
+              {
+                "name": "disabled",
+                "type": "boolean"
+              },
+              {
+                "name": "accept",
+                "description": "The types to choose from, as on `<input type=\"file\">`: `.pdf,image/*`. The browser only filters its dialog by them; the element also gives a file of another type a message.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "multiple",
+                "description": "Takes several files. A choice then adds to the files that are there.",
+                "type": "boolean"
+              },
+              {
+                "name": "maxSize",
+                "description": "The largest size of one file, in bytes.",
+                "type": "number | undefined"
+              },
+              {
+                "name": "maxFiles",
+                "description": "How many files `multiple` takes.",
+                "type": "number | undefined"
+              },
+              {
+                "name": "files",
+                "description": "The chosen files, in order: what the form submits.",
+                "type": "readonly File[]"
+              },
+              {
+                "name": "fileStates",
+                "description": "How far the application is with sending each file. A file without an entry shows no state. Write a new `Map` for each change.",
+                "type": "ReadonlyMap<File, FileState> | undefined"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<FileInputMessages> | undefined"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              },
+              {
+                "name": "form",
+                "description": "The form the element belongs to, or `null`.",
+                "type": "HTMLFormElement | null",
+                "read-only": true
+              },
+              {
+                "name": "labels",
+                "description": "The `<label>` elements of the element.",
+                "type": "NodeList",
+                "read-only": true
+              },
+              {
+                "name": "validity",
+                "description": "Which constraints the value fails.",
+                "type": "ValidityState",
+                "read-only": true
+              },
+              {
+                "name": "validationMessage",
+                "description": "The text the browser shows for a failed constraint, or `''`.",
+                "type": "string",
+                "read-only": true
+              },
+              {
+                "name": "willValidate",
+                "description": "Whether the element takes part in validation: `false` while it is disabled.",
+                "type": "boolean",
+                "read-only": true
+              },
+              {
+                "name": "type",
+                "description": "`'file'`, as on the native control.",
+                "type": "'file'",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The native event.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The native event.",
+                "type": "Event"
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-declarative-form",
           "description": "Default tag registered by `defineDeclarativeForm()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [

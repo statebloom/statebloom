@@ -493,6 +493,44 @@ sources and was not tried with a real saved card or a code from a text message:
 - **Firefox.** Card autofill reads the token of the control first
   ([source](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/formautofill/shared/FormAutofillHeuristics.sys.mjs)).
 
+## file-input.ts
+
+The native input does most of the work and holds the files in both forms. A script can write its `files`
+from a `DataTransfer` in all three engines, which is how a file is removed or a dropped one is added.
+`required`, a reset and the submission follow by themselves. The attribute form submits through
+`ElementInternals` like every other field, from the same list.
+
+**Only the button of the native input is drawn.** Beside it the browser writes the name of the file as it
+is, and `exe<U+202E>gnp.txt` reads there as if it ended in `.png`. The text cannot be selected by CSS, so the
+input has the font size 0 and its button a size of its own. The list below says the same with signs for such
+characters. An input drawn as invisible over a button of ours could take its text from the catalog, but the
+authored form could not look the same, and the focus ring would sit on another element than the focused one
+(see `input-otp.ts`).
+
+**A second choice adds to the list.** The browser replaces the files. With a list and Remove buttons that
+loses files without a word, and only a user who can drag would be able to collect files from two folders.
+
+**A file that breaks a limit stays in the list.** The browser puts it into an authored input before a script
+runs, and `accept` only filters the dialog. Taking it out again would change the author's input for an
+error the user has not read yet. So the file stays with its message, the field is invalid through
+`setCustomValidity()`, and the user removes it. The type of a file the browser does not know is empty. That
+is no reason to refuse it against a list of MIME types, or a `.heic` photo could not be chosen on a system
+without that type.
+
+**States come from a `Map`.** The application has the uploads, and a `File` is the one
+key both sides share: it stays the same object while other files come and go. A state that changes is a new
+`Map`, so the element sees the change as for any other property.
+
+**What the browser chooses again after Back** (Playwright's builds, files on disk):
+
+| Input                | Chromium | Firefox | WebKit |
+| -------------------- | -------- | ------- | ------ |
+| the author's         | yes      | yes     | yes    |
+| rendered by a script | yes      | no      | no     |
+
+Chromium does it at `pageshow`, the others while they parse the page, and no event tells of it.
+`file-input.browser.test.ts` holds this table.
+
 ## input-otp.ts
 
 The usual multi-box OTP is N separate `<input maxlength="1">` elements. It is not used here, for three

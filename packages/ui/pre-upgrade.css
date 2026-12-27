@@ -12,6 +12,7 @@
       sb-card:not(:defined),
       sb-checkbox:not(:defined),
       sb-date-picker:not(:defined),
+      sb-file-input:not(:defined),
       sb-input-otp:not(:defined),
       sb-input:not(:defined),
       sb-progress:not(:defined),
@@ -128,6 +129,39 @@
 
     :where(sb-date-picker[text-entry]:not([mode='range']):not(:has(> *)):not(:defined):not([hidden])) {
       --sb-hint: calc(1rem + var(--sb-unit) * 1);
+    }
+
+    :where(sb-file-input:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-label: calc(max(1lh, calc(var(--sb-unit) * 5)) + var(--sb-unit));
+      --sb-control: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+      --sb-hint: 0px;
+      --sb-error: 0px;
+      display: block;
+      min-height: calc(var(--sb-label) + var(--sb-control) + var(--sb-hint) + var(--sb-error));
+    }
+
+    :where(sb-file-input[size='sm']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-control: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-file-input[size='lg']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-control: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-file-input[hide-label]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-label: 0px;
+    }
+
+    :where(sb-file-input[hint]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-hint: calc(1rem + var(--sb-unit) * 1);
+    }
+
+    :where(sb-file-input[invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-error: calc(1rem + var(--sb-unit) * 1);
+    }
+
+    :where(sb-file-input[hint][invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-error: calc(1rem + var(--sb-unit) * 3);
     }
 
     :where(sb-input-otp:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {

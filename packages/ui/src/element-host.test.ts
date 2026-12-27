@@ -7,6 +7,7 @@ import { defineAvatar } from './avatar.js';
 import { defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
+import { defineFileInput } from './file-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { defineSlider } from './slider.js';
@@ -45,6 +46,12 @@ const CONTROLS: ReadonlyArray<{
     first: [formOf('Name'), 'Name'],
     second: [formOf('Title'), 'Title'],
     tag: 'sb-declarative-form',
+  },
+  {
+    define: defineFileInput,
+    first: [{ label: 'Photo' }, 'Photo'],
+    second: [{ label: 'Picture' }, 'Picture'],
+    tag: 'sb-file-input',
   },
   {
     define: defineInput,
