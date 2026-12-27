@@ -703,29 +703,22 @@ the two cannot drift apart. It covers:
   `HTMLElementEventMap`/`GlobalEventHandlersEventMap` augmentation recipe keeps those boundary
   events typed.
 
-## What desktop-class latency looks like, measured
+## Latency budgets
 
-`latency-budget.ts` is the runtime gate for the interaction budgets below. These budgets are wired
-into production call sites via
-`measureBudget`/`assertWithinBudget` and covered by dedicated tests:
+`latency-budget.ts` is a timing gate that your application calls: `measureBudget`,
+`measureBudgetAsync` or `assertWithinBudget`, with a name and a limit in milliseconds that you
+choose. Development defaults to `strict` mode (an overrun throws `LatencyBudgetError`); production
+defaults to `lenient` (an overrun is reported and the result is still returned). CI tests the gate
+with a fake clock, in `packages/view/src/latency-budget.test.ts`. No check measures a real
+interaction yet.
 
-| Interaction                       | Budget name              | Ideal  |
-| --------------------------------- | ------------------------ | ------ |
-| Open a task / panel               | `open-task-panel`        | 100 ms |
-| Navigate between primary views    | `navigate-primary-view`  | 150 ms |
-| Keypress / typing feedback (grid) | `grid-keypress-to-paint` | 16 ms  |
-
-Development defaults to `strict` mode (an overrun throws `LatencyBudgetError` immediately, failing the
-build loud rather than shipping a silent regression); production defaults to `lenient` (an overrun
-reports and the interaction still completes). CI enforces these three interactions; see
-`packages/view/src/latency-budget.test.ts`'s "wired budget contracts" suite.
-
-The mode applies to the gates your application calls with `measureBudget`, `measureBudgetAsync` and
-`assertWithinBudget`. The library's own gate, `grid-keypress-to-paint` around each
-`createVirtualList` and `createTable` key press, never throws in any mode, because its time includes
-your `onActivate`, `onSelect`, `onSelectionChange` and `onPreview` callbacks. A development build
-reports its first overrun on each list as an `SB601` `console.warn`; a production build reports
-nothing.
+The mode applies to the gates your application calls. The library has one gate of its own,
+`grid-key-handler` (16 ms), around the key presses a `createVirtualList` or `createTable` grid
+handles. It times the synchronous key handler, including your `onActivate`, `onSelect`,
+`onSelectionChange` and `onPreview` callbacks, and stops before the browser paints. For input to
+paint, use `observeInputLatency`, below. The library's gate never throws in any mode, because its
+time includes your callbacks. A development build reports its first overrun on each list as an
+`SB601` `console.warn`; a production build reports nothing.
 
 `observeInputLatency(options?)` from the same subpath measures what an fps counter hides: the time from
 an input event's timestamp to just after the next paint (default events `keydown` and `pointerdown`).

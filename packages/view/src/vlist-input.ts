@@ -41,9 +41,10 @@ function reportKeypressOverrun(s: object, report: BudgetReport): void {
   emitDiagnostic({
     code: LATENCY_BUDGET_EXCEEDED.code,
     message:
-      `createVirtualList: a grid key press took ${report.durationMs.toFixed(1)}ms, over the ` +
-      `${report.budgetMs}ms "${report.name}" budget. The time includes onActivate, onSelect, ` +
-      'onSelectionChange and onPreview. This gate belongs to the library: it reports the first ' +
+      `createVirtualList: handling a grid key press took ${report.durationMs.toFixed(1)}ms, over ` +
+      `the ${report.budgetMs}ms "${report.name}" budget. The time includes onActivate, onSelect, ` +
+      'onSelectionChange and onPreview, and stops before paint. ' +
+      'This gate belongs to the library: it reports the first ' +
       "overrun of each list and never throws; setBudgetMode('strict') makes only your own " +
       'measureBudget gates ' +
       'throw. Fix: keep those callbacks short, and move slow work out of them. ' +
@@ -184,17 +185,14 @@ export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   // Alt chords and the Ctrl/Cmd chords the grid does not map are browser and system shortcuts.
   if (e.altKey) return;
   if ((e.ctrlKey || e.metaKey) && (e.shiftKey || GRID_CHORD_KEYS[e.key] !== true)) return;
-  // Budget: performance_budget.md's "Keypress / typing feedback" row (≤16/33/50ms) rather than
-  // "Reorder / drag interaction" — this handler moves the roving cursor/selection from the
-  // keyboard, not a pointer-drag reorder. Both rows share the same numbers, so the choice only
-  // affects the telemetry label. Wraps the selection-move + synchronous re-render
-  // (selectIndex/extendSelection/etc. call `emitWindow`/`renderWindow` inline) so the budget
-  // covers the whole keypress-to-paint window, not just the dispatch. Always lenient: the window
-  // includes the adopter's callbacks, and a library gate must not throw out of a keydown listener.
+  // Budget: 16 ms of handler time. It covers the selection move, the re-render that runs inline and
+  // the adopter's callbacks, and stops before paint (`observeInputLatency` times input to paint).
+  // Always lenient: the time includes the adopter's callbacks, and a library gate must not throw
+  // out of a keydown listener.
   const report = keypressReport;
   const budget: BudgetOptions =
     report === undefined ? { mode: 'lenient' } : { mode: 'lenient', onReport: (r) => report(s, r) };
-  measureBudget('grid-keypress-to-paint', 16, () => runGridKey(s, e), budget);
+  measureBudget('grid-key-handler', 16, () => runGridKey(s, e), budget);
 }
 
 /**
