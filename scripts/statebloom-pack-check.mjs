@@ -380,22 +380,16 @@ function publintTarballs(tarballPaths) {
   }
 }
 
-// @statebloom/ui's `exports` map includes non-JS assets (`./tokens.css`, `./variants.css`,
-// `./layout.css`, `./styles.css`, `./themes/catppuccin.css`) alongside its JS/types. attw drives TypeScript's own
+// `exports` maps include stylesheets (`./tokens.css`) alongside JS/types. attw drives TypeScript's own
 // module resolution, which has no notion of a `.css` target, and no package.json shape makes it
-// resolve (`./tokens.json` resolves on its own via `resolveJsonModule`, so it is not in this list).
-// This is not a packaging defect: attw's CLI README documents `--exclude-entrypoints styles.css` as
-// the way to scope the check away from non-JS asset exports. With these excluded,
-// `attw --profile esm-only` exits 0 on the real tarball.
-const ATTW_EXCLUDE_ENTRYPOINTS = {
-  '@statebloom/ui': [
-    'tokens.css',
-    'variants.css',
-    'layout.css',
-    'styles.css',
-    'themes/catppuccin.css',
-  ],
-};
+// resolve (`./tokens.json` resolves on its own via `resolveJsonModule`). This is not a packaging
+// defect: attw's CLI README documents `--exclude-entrypoints styles.css` as the way to scope the
+// check away from non-JS asset exports.
+function stylesheetEntrypoints({ exports = {} }) {
+  return Object.keys(exports)
+    .filter((key) => key.endsWith('.css'))
+    .map((key) => key.slice('./'.length));
+}
 
 /**
  * attw each tarball under the ESM-only profile; any wrong-types finding fails the gate. A package
@@ -404,12 +398,13 @@ const ATTW_EXCLUDE_ENTRYPOINTS = {
  */
 function attwTarballs(tarballPaths) {
   for (const name of PUBLIC_PACKAGES) {
-    if (!declaresTypes(packedManifest(tarballPaths[name]))) {
+    const manifest = packedManifest(tarballPaths[name]);
+    if (!declaresTypes(manifest)) {
       console.log(`\n[attw] ${name}: skipped, it declares no types`);
       continue;
     }
     console.log(`\n[attw] ${name} (--profile esm-only)`);
-    const excludeEntrypoints = ATTW_EXCLUDE_ENTRYPOINTS[name] ?? [];
+    const excludeEntrypoints = stylesheetEntrypoints(manifest);
     // The tarball path must come before `--exclude-entrypoints`: it is a variadic option and
     // swallows whatever follows it, including the positional tarball argument. With the tarball
     // after it, attw fails with "Specifying a directory requires the --pack option".
