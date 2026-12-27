@@ -1,8 +1,10 @@
-# Scans every pull request, from a fork too, for text the repository must not publish: the built-in
-# rules of scripts/disclosure/scan-forbidden.mjs and the private ones in the FORBIDDEN_PATTERNS
-# repository secret. It also runs scripts/disclosure/check-imports.mjs on the head, so the import
-# check's exceptions come from the base too. A `pull_request` run from a fork gets no secrets, so
-# this workflow runs on `pull_request_target`, which does, in the context of the base branch.
+# Scans every pull request, from a fork too, for text the repository must not publish. The built-in
+# rules of scripts/disclosure/scan-forbidden.mjs apply to all of them. The private rules in the
+# FORBIDDEN_PATTERNS repository secret apply when the branch is in this repository; a fork's pull
+# request never gets the secret. The push to main applies them to everything that lands. It also runs
+# scripts/disclosure/check-imports.mjs on the head, so the import check's exceptions come from the
+# base too. It runs on `pull_request_target`, in the context of the base branch, so that a pull
+# request cannot change the scan that judges it.
 #
 # Why that is safe here. A `pull_request_target` job holds the secret and must never run code from
 # the pull request. This one:
@@ -16,14 +18,15 @@
 #     rewrite one on the way out. Symbolic links and submodules are skipped, never followed;
 #   - passes the head's file list (`git ls-tree`) to the scan with `--files`, so the scan reads
 #     exactly what the commit tracks, and a listed file that is missing from the tree is an error;
-#   - gives the secret to that one step, and the job's token only `contents: read`, with
-#     `persist-credentials: false` so the token is not left in the clone's git config.
+#   - gives the secret to one scan step, which a fork's pull request skips, and the job's token only
+#     `contents: read`, with `persist-credentials: false` so the token is not left in the clone's
+#     git config.
 #   - reads both allowlists, scripts/disclosure/allow.tsv and imports-allow.tsv, from the BASE
 #     checkout (`--allow base/…`), never from the head, so a pull request cannot accept its own
 #     finding. A base row the head no longer needs is reported, not failed (`--allow-stale`); the
 #     push to main fails on it once the change lands.
-# The scan prints the rule id and the line's text for a finding, never a pattern, and the line's
-# text is already public in the pull request.
+# The scan prints the rule id and the line's text for a finding of a built-in rule. For a private rule
+# it says only that one matched; a maintainer runs it locally with `--show-private` for the place.
 #
 # GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows
 # it; a blocked run ends in "Startup failure" with no jobs. The repository's policy "Allow
@@ -49,9 +52,9 @@ concurrency:
 
 jobs:
   forbidden-pr:
-    # The pull request's head commit, as data, against the built-in and private forbidden patterns
-    # and the import rules, with the base commit's scripts and the base commit's allowlists. A
-    # missing secret fails the job (exit 2).
+    # The pull request's head commit, as data, against the forbidden patterns and the import rules,
+    # with the base commit's scripts and the base commit's allowlists. The private patterns apply to a
+    # branch of this repository only; there a missing secret fails the job (exit 2).
     name: No forbidden text or outside imports in the pull request
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -97,7 +100,15 @@ jobs:
               printf '%s\0' "$path" >> "$list"
             done
           echo "Wrote $(tr -cd '\0' < "$list" | wc -c) files of $HEAD_SHA"
-      - name: Scan the head commit
+      - name: Scan the head commit of a fork
+        # Also when the fork is gone and the event names no head repository.
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: >-
+          node base/scripts/disclosure/scan-forbidden.mjs --public-only
+          --allow base/scripts/disclosure/allow.tsv
+          --allow-stale --files "$RUNNER_TEMP/head-files" "$RUNNER_TEMP/head"
+      - name: Scan the head commit of a branch in this repository
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}
         run: >-

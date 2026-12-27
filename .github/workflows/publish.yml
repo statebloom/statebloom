@@ -82,9 +82,10 @@ jobs:
     # Every dispatch, before anything is packed. The tracked text files against the built-in rules
     # and the private ones in the FORBIDDEN_PATTERNS repository secret (a missing secret fails the
     # job), then every import against the declared dependencies. A finding prints the file, line
-    # and rule id, never a pattern. The job installs nothing, and the secret reaches its scan step
-    # only. Remedy: fix the finding on main and dispatch again; scripts/disclosure/allow.tsv and
-    # imports-allow.tsv take a row for text or an import that is right as it is.
+    # and rule id; for a private rule the scan says only that one matched. The job installs nothing,
+    # and the secret reaches its scan step only. Remedy: fix the finding on main and dispatch again;
+    # scripts/disclosure/allow.tsv and imports-allow.tsv take a row for text or an import that is
+    # right as it is.
     name: Disclosure scans
     runs-on: ubuntu-latest
     timeout-minutes: 10

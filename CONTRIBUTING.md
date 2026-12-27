@@ -189,8 +189,11 @@ The repository is public, so CI checks what it would publish. Three checks run i
   local home or volume path (write `/home/me` in examples), an email address outside
   `example.com`, `example.org` and `example.test`, and a link to an issue or pull request in
   another repository. CI also applies the maintainers' private rules, kept in the
-  `FORBIDDEN_PATTERNS` repository secret, on every pull request, a fork's included, and on every
-  push to `main`. A finding names the rule by its id and never shows a pattern.
+  `FORBIDDEN_PATTERNS` repository secret, on a pull request from a branch of this repository and on
+  every push to `main`. The logs are public, so for a private rule they say only that one matched. A
+  maintainer finds the place on their own machine, with the rules in the environment:
+  `node scripts/disclosure/scan-forbidden.mjs --show-private .`. A pull request from a fork gets the
+  built-in rules alone, so read it for private names before you merge it.
 
 Text or an import that is right as it is gets a row with its reason in
 `scripts/disclosure/allow.tsv` or `scripts/disclosure/imports-allow.tsv`; the header of each file
@@ -198,9 +201,11 @@ has the format, and a row that no longer matches anything fails the check. The p
 reads both files from `main`, so a pull request cannot accept its own finding: a maintainer adds
 the row on `main` first. `pnpm run test:guards` covers both scripts.
 
-`disclosure-pr.yml` runs on `pull_request_target`, so it has the secret for a fork's pull request
-too. GitHub blocks that event in public repositories unless an Actions event policy allows it, and
-a blocked run ends in "Startup failure" with no jobs. The repository's policy "Allow
+`disclosure-pr.yml` runs on `pull_request_target`, so a pull request cannot change the scan that
+judges it. That event can read the repository's secrets for a fork's pull request too, so the one
+step that takes the secret is skipped for a fork. GitHub blocks that event in public repositories
+unless an Actions event policy allows it, and a blocked run ends in "Startup failure" with no jobs.
+The repository's policy "Allow
 pull_request_target for the data-only disclosure scan" (Settings, Actions, Policies) allows it for
 that one file only. It is safe because the workflow runs `main`'s scripts and reads the pull
 request's files as data: it never checks out, installs or runs anything from the pull request.
