@@ -1134,6 +1134,115 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
     document.body.append(element);
     expect(onDraftChange).toHaveBeenLastCalledWith({ password: '', user: 'ada' });
   });
+
+  describe('after the field leaves `fields`, or loses its token', () => {
+    const street: DeclarativeField = { kind: 'input', label: 'Street', name: 'street' };
+    const cardNumber: DeclarativeField = { kind: 'input', label: 'Card number', name: 'num' };
+    const secretNumber: DeclarativeField = { ...cardNumber, autocomplete: 'cc-number' };
+    const code: DeclarativeField = {
+      autocomplete: 'cc-csc',
+      kind: 'number',
+      label: 'Code',
+      name: 'csc',
+    };
+
+    function mountSteps(fields: readonly DeclarativeField[]) {
+      const element = document.createElement(
+        'sb-declarative-form-label-test'
+      ) as DeclarativeFormElement;
+      const onDraftChange = vi.fn();
+      const options: FormTestOptions = {
+        fields,
+        initialValues: { csc: '', num: '', street: '' },
+        commit: vi.fn(),
+        onDraftChange,
+        parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
+        submitLabel: 'Next',
+      };
+      configure(element, options);
+      document.body.append(element);
+      const state = (): unknown =>
+        JSON.parse(ownState(recorded.get(element)!.at(-1)![1]) as string) as unknown;
+      return { element, onDraftChange, options, state };
+    }
+
+    it('keeps the values of past secret fields out of the restorable state', async () => {
+      const { element, options, state } = mountSteps([secretNumber, code]);
+      typeInto(element, 'num', '4111');
+      typeInto(element, 'csc', '123');
+
+      await configure(element, { ...options, fields: [street] });
+      typeInto(element, 'street', 'Elm');
+
+      expect(state()).toEqual({ street: 'Elm' });
+      await configure(element, { ...options, fields: [cardNumber, street] });
+      expect(state()).toEqual({ street: 'Elm' });
+    });
+
+    it('notes a secret that only the first of two writes in one task declares', async () => {
+      const { element, state } = mountSteps([cardNumber, street]);
+      typeInto(element, 'num', '4111');
+
+      element.fields = [secretNumber, street];
+      element.fields = [street];
+      await element.updateComplete;
+
+      expect(state()).toEqual({ csc: '', street: '' });
+    });
+
+    it('notes a secret written before the element is defined', () => {
+      const element = document.createElement('sb-declarative-form-late') as DeclarativeFormElement;
+      document.body.append(element);
+      element.fields = [secretNumber];
+      customElements.define('sb-declarative-form-late', class extends DeclarativeFormElement {});
+      Object.assign(element, {
+        initialValues: { num: '4111', street: '' },
+        commit: vi.fn(),
+        parse: (draft: DeclarativeDraftLike) => ({ data: draft, success: true }),
+        submitLabel: 'Next',
+      });
+      element.fields = [street];
+
+      return element.updateComplete.then(() => {
+        expect(JSON.parse(ownState(recorded.get(element)!.at(-1)![1]) as string)).toEqual({
+          street: '',
+        });
+      });
+    });
+
+    it('refuses a stored value of a past secret field and restores the others', async () => {
+      const { element, onDraftChange, options } = mountSteps([secretNumber]);
+      typeInto(element, 'num', '4111');
+      await configure(element, { ...options, fields: [street] });
+
+      element.formStateRestoreCallback(JSON.stringify({ num: '4000', street: 'Oak' }), 'restore');
+
+      expect(onDraftChange).toHaveBeenLastCalledWith({ csc: '', num: '4111', street: 'Oak' });
+    });
+
+    it('puts a stored value back to the initial one once its field is first marked, and no other value', async () => {
+      const { element, options, state } = mountSteps([cardNumber, street]);
+      element.formStateRestoreCallback(JSON.stringify({ num: '4111', street: 'Oak' }), 'restore');
+
+      await configure(element, { ...options, fields: [secretNumber, street] });
+
+      expect(element.querySelector<HTMLInputElement>('[name="num"] input')!.value).toBe('');
+      expect(element.querySelector<HTMLInputElement>('[name="street"] input')!.value).toBe('Oak');
+      expect(JSON.parse(element.value)).toEqual({ csc: '', num: '', street: 'Oak' });
+      expect(state()).toEqual({ csc: '', street: 'Oak' });
+
+      const typed = mountSteps([cardNumber]);
+      typed.element.formStateRestoreCallback(JSON.stringify({ num: '4111' }), 'restore');
+      typeInto(typed.element, 'num', '5500');
+      await configure(typed.element, { ...typed.options, fields: [secretNumber] });
+      expect(JSON.parse(typed.element.value)).toMatchObject({ num: '5500' });
+
+      const written = mountSteps([cardNumber]);
+      written.element.value = JSON.stringify({ num: '6011' });
+      await configure(written.element, { ...written.options, fields: [secretNumber] });
+      expect(JSON.parse(written.element.value)).toMatchObject({ num: '6011' });
+    });
+  });
 });
 
 describe('DeclarativeFormElement — a restored state reaches the nested controls (§5k Rule 2)', () => {

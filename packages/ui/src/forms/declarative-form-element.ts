@@ -320,10 +320,23 @@ export class DeclarativeFormElement
   #initialValues: DeclarativeDraft | undefined;
   /** Whether the draft is being replaced from code, which `draft-change` does not report. */
   #writing = false;
+  /** Every name a secret field has had, for the life of the element: the draft keeps the value of a
+   * field that left `fields`. Declared only, because `checkOption` runs during construction. */
+  declare private secretNames: Set<string> | undefined;
+  /** Values taken from a stored state, to drop if their field turns out to be a secret. */
+  readonly #storedValues = new Map<string, DraftValue>();
 
+  /** Secrets are noted at each write, because two writes in one task render once. */
   protected override checkOption(name: string, value: unknown): void {
-    if (name === 'fields' && value !== undefined) {
-      assertFieldNames(value as readonly DeclarativeField[]);
+    if (name !== 'fields' || value === undefined) {
+      return;
+    }
+    const fields = value as readonly DeclarativeField[];
+    assertFieldNames(fields);
+    for (const field of fields) {
+      if ('autocomplete' in field && isSecretAutocomplete(field.autocomplete)) {
+        (this.secretNames ??= new Set()).add(field.name);
+      }
     }
   }
 
@@ -467,17 +480,40 @@ export class DeclarativeFormElement
       return;
     }
     const names = new Set([...Object.keys(previous), ...Object.keys(next)]);
-    if ([...names].every((name) => sameDraftValue(previous[name], next[name]))) {
-      return;
+    if (![...names].every((name) => sameDraftValue(previous[name], next[name]))) {
+      const merged: DeclarativeDraft = structuredClone(next);
+      for (const [name, value] of Object.entries(this.draft)) {
+        if (!sameDraftValue(value, previous[name])) {
+          merged[name] = value;
+        }
+      }
+      this.rebaseDraft(next, merged);
     }
-    const draft = this.draft;
-    const merged: DeclarativeDraft = structuredClone(next);
-    for (const [name, value] of Object.entries(draft)) {
-      if (!sameDraftValue(value, previous[name])) {
-        merged[name] = value;
+    this.#dropStoredSecrets(next);
+  }
+
+  /** A field that is first marked as a secret after a stored state filled it goes back to its initial
+   * value. A value the user or the page has changed since is theirs, and stays. */
+  #dropStoredSecrets(initialValues: DeclarativeDraft): void {
+    let draft: DeclarativeDraft | undefined;
+    for (const [name, stored] of this.#storedValues) {
+      if (!this.secretNames?.has(name)) {
+        continue;
+      }
+      this.#storedValues.delete(name);
+      if (!sameDraftValue(this.draft[name], stored)) {
+        continue;
+      }
+      draft ??= { ...this.draft };
+      if (Object.hasOwn(initialValues, name)) {
+        draft[name] = structuredClone(initialValues[name]!);
+      } else {
+        delete draft[name];
       }
     }
-    this.rebaseDraft(next, merged);
+    if (draft !== undefined) {
+      this.setDraft(draft);
+    }
   }
 
   /** Fields that validate live (blur-then-live). Email inputs opt in automatically (it is the field
@@ -529,14 +565,7 @@ export class DeclarativeFormElement
     return super.serializeFormValue(this.#shownDraft(draft));
   }
 
-  /** The names of the fields whose value is a secret. */
-  #secretFields(): string[] {
-    return this.currentConfiguration.fields
-      .filter((field) => 'autocomplete' in field && isSecretAutocomplete(field.autocomplete))
-      .map((field) => field.name);
-  }
-
-  /** The draft without its secret fields: they are submitted, but never handed to the browser as
+  /** The draft without its secret fields, past ones included: they are submitted, but never handed to the browser as
    * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
    * a select's value that no option holds, which the submission value leaves out. With neither, this
    * is the submission value already serialised; otherwise the draft is serialised once more. */
@@ -544,17 +573,17 @@ export class DeclarativeFormElement
     draft: DeclarativeDraft,
     formValue: string | null
   ): string | null {
-    const secrets = this.#secretFields();
-    if (secrets.length === 0) {
+    const secrets = this.secretNames;
+    if (secrets === undefined) {
       return this.#shownDraft(draft) === draft ? formValue : super.serializeFormValue(draft);
     }
     return super.serializeFormValue(
-      Object.fromEntries(Object.entries(draft).filter(([name]) => !secrets.includes(name)))
+      Object.fromEntries(Object.entries(draft).filter(([name]) => !secrets.has(name)))
     );
   }
 
   /** A field takes a restored value its kind can hold, also when `initialValues` leaves it out. A
-   * secret field keeps its current value even when the state carries one (stored by an older version).
+   * name that is or was a secret field's keeps its current value even when the state carries one.
    * A draft member that is not a declared field follows the base rule. */
   protected override restoresMember(
     name: string,
@@ -562,7 +591,7 @@ export class DeclarativeFormElement
     draft: DeclarativeDraft
   ): boolean {
     const field = this.currentConfiguration.fields.find((candidate) => candidate.name === name);
-    if (this.#secretFields().includes(name)) return false;
+    if (this.secretNames?.has(name)) return false;
     switch (field?.kind) {
       case undefined:
         return super.restoresMember(name, value, draft);
@@ -579,9 +608,27 @@ export class DeclarativeFormElement
     draft: DeclarativeDraft,
     state: string | null
   ): DeclarativeDraft | null {
-    const restored = super.restoreDraft(draft, state);
-    if (restored !== null) this.#clearPartialNumbers();
+    const restored = this.#mergeState(draft, state);
+    if (restored !== null) {
+      for (const [name, value] of Object.entries(restored)) {
+        if (!sameDraftValue(value, draft[name])) this.#storedValues.set(name, value);
+      }
+    }
     return restored;
+  }
+
+  /** A write of `value` or `defaultValue` reads its text like a stored state, but is the page's. */
+  protected override draftWithValue(
+    draft: DeclarativeDraft,
+    value: unknown
+  ): DeclarativeDraft | null {
+    return this.#mergeState(draft, value as string);
+  }
+
+  #mergeState(draft: DeclarativeDraft, state: string | null): DeclarativeDraft | null {
+    const merged = super.restoreDraft(draft, state);
+    if (merged !== null) this.#clearPartialNumbers();
+    return merged;
   }
 
   protected override draftChanged(draft: DeclarativeDraft): void {

@@ -1525,6 +1525,12 @@ the fields appear only when the press ends. The buttons therefore stay where the
 are until the release, and the first click submits or cancels. Leaving the field with the keyboard
 shows the error at once.
 
+A field whose `autocomplete` token marks a password, one-time code or payment card is submitted and
+never stored as restorable state. The element remembers the name for as long as it lives, so this holds
+after a later `fields` leaves the field out or changes its token. If a stored state had filled a field
+before a later `fields` marked it, the field goes back to its `initialValues` entry unless the user or
+your code has changed it since.
+
 While `commit` runs, the fields, Cancel and Submit carry `aria-disabled="true"` and take no input
 (text fields are `readonly`, a checkbox or select change is undone, Cancel and a second submit do
 nothing). They are not natively disabled, so the control that had focus keeps it; style the in-flight
