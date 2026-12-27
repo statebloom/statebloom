@@ -308,6 +308,10 @@ export const SCENARIOS = {
       [focus('input|City'), press(selectAll()), type('zz', LIVE)],
       { hear: ['No city matches'], fresh: true }
     ),
+    operation('the button reads the label and that the list is closed', [focus('button|City')], {
+      fresh: true,
+      hear: ['City', say.button, say.collapsed],
+    }),
     reading('a disabled field is read as unavailable', [read()], {
       lines: [['Office city', say.combobox, say.disabled]],
       fresh: true,

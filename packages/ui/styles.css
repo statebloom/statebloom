@@ -211,6 +211,9 @@
   .my-1 {
     margin-block: var(--spacing);
   }
+  .-ms-10 {
+    margin-inline-start: calc(var(--spacing) * -10);
+  }
   .me-2 {
     margin-inline-end: calc(var(--spacing) * 2);
   }
@@ -1050,6 +1053,9 @@
   .ps-5 {
     padding-inline-start: calc(var(--spacing) * 5);
   }
+  .pe-10 {
+    padding-inline-end: calc(var(--spacing) * 10);
+  }
   .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -1451,6 +1457,11 @@
     content: var(--tw-content);
     display: block;
   }
+  .before\:size-2::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 2);
+    height: calc(var(--spacing) * 2);
+  }
   .before\:h-2\.5::before {
     content: var(--tw-content);
     height: calc(var(--spacing) * 2.5);
@@ -1472,9 +1483,23 @@
     content: var(--tw-content);
     rotate: 45deg;
   }
+  .before\:border-r-2::before {
+    content: var(--tw-content);
+    border-right-style: var(--tw-border-style);
+    border-right-width: 2px;
+  }
+  .before\:border-b-2::before {
+    content: var(--tw-content);
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 2px;
+  }
   .before\:border-border-control::before {
     content: var(--tw-content);
     border-color: var(--border-control);
+  }
+  .before\:border-current::before {
+    content: var(--tw-content);
+    border-color: currentcolor;
   }
   .before\:content-\[\'\'\]::before {
     --tw-content: '';

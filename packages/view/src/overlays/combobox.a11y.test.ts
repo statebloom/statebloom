@@ -146,7 +146,7 @@ describe('ComboboxElement a11y', () => {
 
   it('marks the controlled selection with aria-selected + data-selected', () => {
     const { el, input } = mount({ value: 'ada' });
-    key(input, 'ArrowDown'); // open (query is "Ada Lovelace" so only Ada matches)
+    key(input, 'ArrowDown'); // open
     const selected = el.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
     expect(selected).not.toBeNull();
     expect(selected!.hasAttribute('data-selected')).toBe(true);

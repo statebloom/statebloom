@@ -237,7 +237,7 @@ The value says how the check operates the trigger:
 | empty         | clicks it                         | a dialog, drawer, menu, select, popover, toast     |
 | `focus`       | focuses it                        | a tooltip, which opens on hover and keyboard focus |
 | `contextmenu` | right-clicks it                   | a context menu's target area                       |
-| `ArrowDown`   | focuses it and presses Arrow Down | a combobox, which no click opens                   |
+| `ArrowDown`   | focuses it and presses Arrow Down | a combobox's field, checked from the keyboard      |
 
 An overlay that Escape does not close, such as a toast, names the button that closes it: put
 `data-gallery-close="<accessible name>"` on the trigger, for example

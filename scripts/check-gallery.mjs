@@ -216,7 +216,7 @@ const TARGET_SELECTOR = [
   ].map((role) => `[role="${role}"]`),
 ].join(', ');
 
-/** Opens a list that no click opens: a combobox's. */
+/** Opens a combobox's list from the keyboard. */
 async function openWithArrowDown(trigger, page) {
   await trigger.focus({ timeout: 5000 });
   await page.keyboard.press('ArrowDown');
