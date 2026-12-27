@@ -3,6 +3,8 @@
 // the same call as a write, reset, restore, disabling and validation. After them come the events every value
 // control reports a change with (§5), also those of the controls that take no part in a form.
 //
+// The rating of the docs site is a row too: a field written with `defineView`, as an author would.
+//
 // To add a tag, add one row to `rows`. The last test fails for a registered form-associated tag without one.
 // A tag without form association that has a value gets a row in `others`; the test before fails for a tag
 // whose manifest declares `change` and has no row.
@@ -15,6 +17,16 @@ import * as view from '@statebloom/view';
 import * as overlays from '@statebloom/view/overlays';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
+
+/** The sample of the Forms page. Vite resolves the glob: an import would put the example in this package's
+ * TypeScript project. */
+declare global {
+  interface ImportMeta {
+    glob(pattern: string, options: { readonly eager: true }): Readonly<Record<string, unknown>>;
+  }
+}
+const SAMPLE = 'docs-star-rating';
+import.meta.glob('../../../examples/devtools-demo/src/docs/star-rating.ts', { eager: true });
 
 /** The members of a native control. */
 interface FormControl extends HTMLElement {
@@ -340,6 +352,17 @@ const rows: readonly Row[] = [
     next: '{"name":"Grace"}',
     reportsEvents: false,
     tag: 'sb-declarative-form',
+  },
+  {
+    act: press('[role="radio"][tabindex="0"]', '{ArrowRight}'),
+    configure: configured(),
+    default: 2,
+    empty: 0,
+    entries: (stars: number) => (stars === 0 ? [] : single(String(stars))),
+    name: 'the rating of the docs, written with defineView',
+    named: '[role="radiogroup"]',
+    next: 3,
+    tag: SAMPLE,
   },
 ];
 
@@ -837,6 +860,6 @@ it('covers every form-associated tag of both packages', () => {
   const tags = registered
     .filter(([, type]) => 'formAssociated' in type && type.formAssociated === true)
     .map(([tag]) => tag);
-  expect(new Set(rows.map(({ tag }) => tag))).toEqual(new Set(tags));
+  expect(new Set(rows.map(({ tag }) => tag))).toEqual(new Set([...tags, SAMPLE]));
   expect(tags.length).toBeGreaterThan(0);
 });

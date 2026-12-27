@@ -27,8 +27,8 @@ function sourceOf(subpath: string): string {
   return join(packageDir, target.replace(/^\.\/dist\//, 'src/').replace(/\.js$/, '.ts'));
 }
 
-/** The heavy packages `entry`'s static import graph reaches, sorted. */
-async function heavyPackagesOf(entry: string): Promise<string[]> {
+/** What `entry`'s static import graph reaches: this package's modules, and other packages. */
+async function graphOf(entry: string): Promise<{ modules: string[]; packages: string[] }> {
   const { metafile } = await build({
     entryPoints: [entry],
     absWorkingDir: packageDir,
@@ -59,11 +59,15 @@ async function heavyPackagesOf(entry: string): Promise<string[]> {
     for (const record of metafile.inputs[input]?.imports ?? []) {
       if (record.kind !== 'import-statement') continue;
       if (!record.external) queue.push(record.path);
-      else if (HEAVY[record.path] === true) reached.add(record.path);
+      else reached.add(record.path);
     }
   }
-  return [...reached].sort();
+  return { modules: [...seen], packages: [...reached].sort() };
 }
+
+/** The heavy packages `entry` reaches, sorted. */
+const heavyPackagesOf = async (entry: string): Promise<string[]> =>
+  (await graphOf(entry)).packages.filter((name) => HEAVY[name] === true);
 
 describe('the heavy packages each subpath loads', () => {
   it.each([
@@ -82,5 +86,27 @@ describe('the heavy packages each subpath loads', () => {
     ['.', ['@floating-ui/dom', 'motion']],
   ])('%s reaches %j', async (subpath, expected) => {
     expect(await heavyPackagesOf(sourceOf(subpath))).toEqual(expected);
+  });
+});
+
+// `defineView` takes `formAssociated` as a value from `./forms`, so that a page without a form control of
+// its own does not load the code of one.
+describe('the code behind formAssociated', () => {
+  const FIELD_MODULES = ['src/forms/form-control.ts', 'src/forms/form-value.ts'];
+
+  it('is not in the graph of ./view or ./signals', async () => {
+    for (const subpath of ['./view', './signals']) {
+      const { modules } = await graphOf(sourceOf(subpath));
+      expect(
+        modules.filter((module) => module.startsWith('src/forms/')),
+        subpath
+      ).toEqual([]);
+    }
+  });
+
+  it('comes with ./forms, and the root barrel does not load formValue()', async () => {
+    const forms = (await graphOf(sourceOf('./forms'))).modules;
+    expect(forms).toEqual(expect.arrayContaining(FIELD_MODULES));
+    expect((await graphOf(sourceOf('.'))).modules).not.toContain('src/forms/form-value.ts');
   });
 });

@@ -404,6 +404,18 @@ export const OPTION_OF_AUTHORED_CONTROL = {
   url: 'https://docs.statebloom.dev/diagnostics/#option-of-authored-control',
 } as const satisfies DiagnosticEntry;
 
+/** SB312: a `formAssociated` option `defineView` cannot use, or an input or event that repeats it. */
+export const FORM_ASSOCIATED_OPTION = {
+  anchor: 'form-associated-option',
+  code: 'SB312',
+  name: 'FORM_ASSOCIATED_OPTION',
+  rewrite:
+    'Write formAssociated: formValue({ default }) with formValue from @statebloom/view/forms, and use host.field for the value, the name, disabled, required, input and change.',
+  sources: ['packages/view/src/define-view-form-check.ts'],
+  title: 'formAssociated option not usable',
+  url: 'https://docs.statebloom.dev/diagnostics/#form-associated-option',
+} as const satisfies DiagnosticEntry;
+
 /** SB401: `createVirtualList` selection or edits keyed by rank because `rowId` is missing. */
 export const VLIST_RANK_IDENTITY = {
   anchor: 'virtual-list-row-identity',
@@ -544,6 +556,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   MISSING_REQUIRED_OPTION,
   UNUSABLE_CHILDREN,
   OPTION_OF_AUTHORED_CONTROL,
+  FORM_ASSOCIATED_OPTION,
   VLIST_RANK_IDENTITY,
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,

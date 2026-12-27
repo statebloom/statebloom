@@ -1113,6 +1113,35 @@ state of another switch would have been taken for its own. A state with another 
 ignored, so the element shows its default. An empty choice is stored as text and never as `null`,
 because Chromium does not run the restore callback for `null` (#631).
 
+## forms/form-value.ts
+
+`formAssociated: true` would need `defineView` to import the form code, and a page that loads `/view`
+from an import map fetches the static graph of that entry without tree shaking. So the option takes a
+value from `/forms` that brings the code with it. `defineView` hands it the class it generated and
+registers the class it returns, which costs the lean entry one optional call.
+`src/subpath-graph.node.test.ts` keeps `src/forms/` out of the graph of `/view`.
+
+The returned class extends the generated one and not the reverse. The generated class has its
+lifecycle in module functions that know nothing about forms, and a base class below it could not see the
+attributes or the inputs change without a hook in every view.
+
+`state()` finds the value on `host.field`, beside `host.emit` and `host.cssStates`. The other place
+considered was `inputs.value`. Inputs are what the host of the element writes, and have no way to report
+an edit.
+
+A write updates the signals, the form value and the validity inside one `batch()`. An effect alone would
+be too late: the lit-html event handlers of this package are batched, and a field that chose a value in
+one would fire `change` before its form value was right. The constraint is a `computed`, so asking for
+it on each write runs the author's function once. Writes to the inputs of the element go through the same
+path, because a constraint usually reads one, such as `max`.
+
+A violation names its anchor by a selector. An element would be read while the constraint is computed,
+before the render that creates or replaces it.
+
+The `input` and `change` of the rendered control are stopped below the host by a listener that is added
+while the event travels down. A listener on the host itself would run after one the page added before
+the upgrade, so that page would hear both events.
+
 ## forms/field-array.ts
 
 `fieldArray()` covers the add/remove repeated field groups pattern, such as a task form's list of checkpoints or a project form's list of collaborators. It does not own the array's data. That data stays where the draft-to-commit model of `FormAssociatedElement` puts per-field data: in the concrete form's `Draft`. The primitive holds no array of its own to mutate, so a form wires `onAdd` and `onRemove` straight to its own protected `updateDraft`.

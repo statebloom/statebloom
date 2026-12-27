@@ -98,6 +98,9 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     // The diagnostic code and the test-only capture() of the channel are absent too.
     expect(output).not.toContain('SB301');
     expect(output).not.toContain('function capture(');
+    // Nor is the check of `formAssociated`, which `defineView` calls the same way.
+    expect(output).not.toContain('assertFormAssociation');
+    expect(output).not.toContain('SB312');
   });
 
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
@@ -105,5 +108,7 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     expect(output).toContain(WARN_FRAGMENT);
     expect(output).toContain(INSTALLER_IDENT);
     expect(output).toContain('SB301');
+    expect(output).toContain('assertFormAssociation');
+    expect(output).toContain('SB312');
   });
 });

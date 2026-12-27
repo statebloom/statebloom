@@ -12,7 +12,7 @@
 //     registers inside the `defineView(...)` call through the guarded `defineElement` (ADR-0006
 //     §2, §3); omit `tag` to get the class back and register it yourself.
 //
-// Three optional capabilities, each additive:
+// Four optional capabilities, each additive:
 //   1. External inputs. `props` (a record of defaults) makes each input an observed kebab-cased
 //      attribute, a settable property, and a read-tracked `ReadonlySignal` for `state()` and
 //      `template()`. The element owns the write: consumers write the property or the attribute,
@@ -27,12 +27,16 @@
 //      `false` on disconnect. Covered by "render scheduler" in `define-view-render.test.ts`.
 //      `state(props, host)` also receives the host, so a factory can attach its own controller;
 //      `template()` never receives it.
+//   4. Form association. `formAssociated: formValue({ default })` makes the element a form control.
+//      The code is in `forms/form-value.ts` and reaches a bundle only with `formValue`: this module
+//      hands it the generated class and registers the class it returns.
 //
 // Module layout: this file holds `defineView`, `enumProp` and `eventType` and re-exports the types
 // (`define-view-types.ts`), the two error classes (`define-view-errors.ts`) and the dev hook setters
 // (`define-view-hooks.ts`). `defineView` sequences definition validation
-// (`define-view-definition.ts`), the element class (`define-view-element.ts`, `define-view-inputs.ts`,
-// `define-view-attributes.ts`, `define-view-inspection.ts`), the reserved-name guard, the dev
+// (`define-view-definition.ts`, `define-view-form-check.ts`), the element class
+// (`define-view-element.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
+// `define-view-inspection.ts`), the class `formAssociated` makes of it, the reserved-name guard, the dev
 // diagnostic and registration.
 //
 // Rejected alternatives and trade-offs: packages/view/DESIGN.md, `define-view.ts`.
@@ -41,6 +45,8 @@ import { defineElement } from './define-element.js';
 // `process.env.NODE_ENV` branch near the end of `defineView`, so a production bundle drops it.
 import { installCallbackCollisionCheck } from './define-view-callback-collision-check.js';
 import { resolveViewDefinition } from './define-view-definition.js';
+// Dev-only, like the check above.
+import { assertFormAssociation } from './define-view-form-check.js';
 import {
   createDefinedViewClass,
   reservedViewInputNames,
@@ -166,18 +172,32 @@ export function defineView<
   E extends ViewEvents = Record<never, never>,
   C extends ViewCssStates = Record<never, never>,
   V extends Record<string, unknown> = Record<never, never>,
+  T = never,
 >(
-  options: DefineViewOptions<S, P, R, E, C> & InlinePropContext<V>
-): DefinedViewConstructor<P & ViewPropsOf<V>, R, E> {
+  options: DefineViewOptions<S, P, R, E, C, T> & InlinePropContext<V>
+): DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T> {
   // `V` only types the result and the inline callbacks; the definition is built from `P` alone.
-  const definition = resolveViewDefinition<S, P, R, E, C>(options);
+  // `T` types `host.field`, which the class `formAssociated` returns has.
+  const definition = resolveViewDefinition(options as unknown as DefineViewOptions<S, P, R, E, C>);
+  // The branch folds in a production bundle; see the one below.
+  try {
+    if (process.env.NODE_ENV !== 'production') assertFormAssociation(definition);
+  } catch (error) {
+    if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
+      throw error;
+    }
+  }
   // No DOM (SSR, a node-environment test): a component module that calls `defineView` at module
   // scope must still import. Validate the definition (above), register nothing, and hand back an
   // inert class whose construction (a real use of the element) names the cause instead of the bare
   // `ReferenceError: HTMLElement is not defined` the generated class would raise here.
   if (typeof HTMLElement === 'undefined')
-    return inertViewClass<P & ViewPropsOf<V>, R, E>(options.tag);
-  const DefinedView = createDefinedViewClass(definition);
+    return inertViewClass<P & ViewPropsOf<V>, R, E, T>(options.tag);
+  const View = createDefinedViewClass(definition);
+  const DefinedView = (options.formAssociated?.extend(
+    View as CustomElementConstructor,
+    definition
+  ) ?? View) as typeof View;
   const { eventDeclarationOf, propEntries, propertyEntries } = definition;
 
   // Reject an input name that collides with a reserved element member (a DefinedView internal
@@ -227,19 +247,19 @@ export function defineView<
     // `undefined` in a production build, which compiles this step out.
     const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);
     if (hotClass !== undefined)
-      return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
+      return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
     // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already
     // holding `options.tag` throws a descriptive error in dev/test, and warns and keeps the first
     // registration in production.
     defineElement(options.tag, DefinedView);
   }
-  return DefinedView as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
+  return DefinedView as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E, T>;
 }
 
 /** What {@link defineView} returns without a DOM. */
-function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends ViewEvents>(
+function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends ViewEvents, T>(
   tag: string | undefined
-): DefinedViewConstructor<P, R, E> {
+): DefinedViewConstructor<P, R, E, T> {
   const name = tag ?? '(no tag)';
   return class InertView {
     constructor() {
@@ -249,5 +269,5 @@ function inertViewClass<P extends ViewProps, R extends ViewProperties, E extends
           'browser, or use a DOM test environment (happy-dom, jsdom).'
       );
     }
-  } as unknown as DefinedViewConstructor<P, R, E>;
+  } as unknown as DefinedViewConstructor<P, R, E, T>;
 }

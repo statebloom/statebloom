@@ -39,6 +39,7 @@ const DEVELOPER_TEXT = [
   'packages/view/src/declared-element-checks.ts',
   'packages/view/src/define-unregistered-element-check.ts',
   'packages/view/src/define-view-callback-collision-check.ts',
+  'packages/view/src/define-view-form-check.ts',
   'packages/view/src/define-view-hmr.ts',
   'packages/view/src/diagnostic-registry.ts',
   'packages/view/src/duplicate-runtime-check.ts',

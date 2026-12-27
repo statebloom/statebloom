@@ -2,10 +2,10 @@
 
 **Scope:** `packages/view` (`@statebloom/view`): the reactivity core
 (`signals.ts`) and the owned renderer/controller layer (`reactive-controller.ts`, `define-view.ts`,
-`render.ts`). This page collects two pieces of authoring know-how in one place: **when a write
-reaches the screen** (the two-clock scheduling model), and **how a component talks to the outside
-world** (events on elements, callbacks in factories). It is written for contributors to this repository and
-for adopters of the published package.
+`render.ts`). This page collects three pieces of authoring know-how in one place: **when a write
+reaches the screen** (the two-clock scheduling model), **how a component talks to the outside
+world** (events on elements, callbacks in factories), and **how to write a form control**. It is
+written for contributors to this repository and for adopters of the published package.
 
 This document describes existing runtime behavior and one convention (the events rule below). It
 does not change the protocol shape that ADR-0006 defines.
@@ -312,6 +312,76 @@ property-only channel, never reflected as an attribute) and never under `props`.
 same-runtime view and fails silently under a host, as described above, so give a tag that others
 place in their markup an event instead. An event name is public surface: the package's export
 snapshot makes adding one a one-way door.
+
+---
+
+## 3. A form control of your own
+
+A single custom field is a `defineView` element with the `formAssociated` option (ADR-0041 §3 to §5).
+`FormAssociatedElement` is for a form that edits a draft and commits it.
+
+The option takes what `formValue()` from `@statebloom/view/forms` returns, not `true`: the form code
+comes with that import, so a page whose views are no form controls does not load it. The default says
+what type the value has. This is the start of a star rating:
+
+```ts
+import { defineView, html } from '@statebloom/view';
+import { formValue } from '@statebloom/view/forms';
+
+defineView({
+  tag: 'star-rating',
+  props: { label: '' },
+  formAssociated: formValue({
+    default: 0,
+    isEmpty: (stars) => stars === 0,
+    submit: (stars) => (stars === 0 ? null : String(stars)),
+    control: '[role="radio"][tabindex="0"]',
+  }),
+  state: (_inputs, { field }) => ({ field }),
+  template: ({ field }) => html`…`,
+});
+```
+
+```html
+<label for="service">Service</label>
+<star-rating id="service" name="service" required></star-rating>
+```
+
+The complete element, with its keyboard and its labels, is
+[`star-rating.ts`](../examples/devtools-demo/src/docs/star-rating.ts). The conformance suite of the
+form controls runs it beside `<sb-input>` and the others
+(`packages/ui/src/form-control.conformance.test.ts`).
+
+**What the element gets.** The members of a native control: `value`, `defaultValue`, `name`,
+`disabled`, `required`, `form`, `labels`, `validity` and the validation methods. The `value` attribute
+sets the default. A write reads back at once and changes the form value and the validity in the same
+call, also inside a `batch()`. It fires nothing.
+
+**What the value becomes.** Text and numbers convert by themselves. Any other type, a fixed choice
+included, needs `parse` and `stringify`, and TypeScript asks for them. `stringify` gives the text the
+browser stores for the Back button. The form submits the same text, unless `submit` returns something
+else: `null` for no entry, or a `FormData` with entries of its own. `parse` throws for text that is no
+value.
+
+**What `state()` does with `host.field`:**
+
+- `value()`, `defaultValue()`, `disabled()`, `required()` and `label()` are signals. `disabled()` also
+  follows a `<fieldset>` around the element.
+- `input(value, event)` while the user changes the value, `change()` when the change is committed, and
+  `choose(value)` for a control with one step. They write the value and fire the events of §2. They do
+  nothing for a value that did not change or a disabled field. The `input` and `change` of a control
+  the template rendered stop inside the element, so listen for them in the template and not on `host`.
+- `set(value)` writes the value from code.
+- `validate(fn)` says which constraint the value fails. It returns `null` or
+  `{ flags, message, anchor }`, where `anchor` is a selector for the part the browser points at. The
+  function runs again when a signal it reads changes. A missing `required` value needs no function.
+- `onReset(fn)` and `onRestore(fn)` are for state beside the value, such as the text of a filter.
+
+**What the template does.** It puts a name on the control: `label()` of the element's own `label` prop,
+or the text of `field.label()`, the `<label>` outside. The browser gives that name to the element and
+not to what is inside it. Development reports a control the name did not reach (SB405). The template
+also passes on `field.disabled()` and `field.required()`. `control` is a selector for the part that
+takes focus, clicks on the label, and the browser's message.
 
 ---
 

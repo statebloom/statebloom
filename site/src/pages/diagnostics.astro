@@ -710,6 +710,23 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <code>&lt;sb-button&gt;&lt;button type="submit" disabled&gt;Save&lt;/button&gt;&lt;/sb-button&gt;</code>.
   </p>
 
+  <h3 id="form-associated-option"><span id="SB312"></span>formAssociated option not usable <code class="diag-code">{codeOf('form-associated-option')}</code></h3>
+
+  <p>
+    <code>defineView</code> throws in development when it cannot use its <code>formAssociated</code>
+    option: it is not made with <code>formValue()</code>, its default is neither text nor a number and has
+    no <code>parse</code> and <code>stringify</code>, or the definition also declares something the
+    option adds. Those are an input named <code>value</code>, <code>defaultValue</code>,
+    <code>name</code>, <code>disabled</code> or <code>required</code>, a prop with one of these
+    attributes, and the events <code>input</code> and <code>change</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> write <code>formAssociated: formValue({'{'} default: '' {'}'})</code> with
+    <code>formValue</code> from <code>@statebloom/view/forms</code>, and use <code>host.field</code> in
+    place of the input or event the message names. See
+    <a href="/forms/#own-field">A field of your own</a>.
+  </p>
+
   <h2 id="widgets">Widgets</h2>
 
   <h3 id="virtual-list-row-identity"><span id="SB401"></span>Virtual list without a row identity <code class="diag-code">{codeOf('virtual-list-row-identity')}</code></h3>

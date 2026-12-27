@@ -19,6 +19,9 @@ export interface NameCheckSpec {
   readonly control?: HTMLElement | null;
   /** The element's `ElementInternals`, if it has any. */
   readonly internals?: () => ElementInternals | null | undefined;
+  /** Look for the name on the controls inside, also in a field: the template of a `defineView` element
+   * is its author's, and may not put the label there. */
+  readonly nameArrives?: boolean;
   /** The controls of the element that need a name: the element itself, and what matches inside it.
    * Without it, the element alone, if its role takes a name. */
   readonly targets?: string | undefined;
@@ -109,7 +112,7 @@ function inspect(host: HTMLElement, spec: NameCheckSpec): void {
 
 function targetsOf(host: HTMLElement, spec: NameCheckSpec): readonly HTMLElement[] {
   if (spec.control) return [spec.control];
-  if (isField(host)) {
+  if (isField(host, spec)) {
     // Nothing rendered, nothing to name.
     const field = host.querySelector<HTMLElement>(spec.targets ?? '*');
     return field === null ? [] : [field];
@@ -130,8 +133,8 @@ function targetsOf(host: HTMLElement, spec: NameCheckSpec): readonly HTMLElement
 /** A declared form control that renders its own control: its name is the field's, from `label`,
  * `labelledby` or a `<label>` outside it (ADR-0041 §2). What a part of it says, such as the value on
  * a date picker's trigger, does not name the field. */
-function isField(host: HTMLElement): boolean {
-  return 'label' in host && 'formStateRestoreCallback' in host;
+function isField(host: HTMLElement, spec: NameCheckSpec): boolean {
+  return spec.nameArrives !== true && 'label' in host && 'formStateRestoreCallback' in host;
 }
 
 function isNamed(
@@ -140,7 +143,7 @@ function isNamed(
   target: HTMLElement,
   shown: boolean
 ): boolean {
-  if (!spec.control && isField(host)) {
+  if (!spec.control && isField(host, spec)) {
     const { label, labelledby, labels } = host as HTMLElement & {
       readonly label?: unknown;
       readonly labelledby?: string;
@@ -365,7 +368,14 @@ function fixFor(host: HTMLElement, spec: NameCheckSpec, target: HTMLElement): st
       ? `write text in the ${control}, or set aria-label on it`
       : `wrap the ${control} in a <label>, or set aria-label on it`;
   }
-  if (isField(host)) {
+  if (spec.nameArrives === true) {
+    const own = 'label' in host ? `set label on ${tag}, or ` : '';
+    return (
+      `${own}point a <label for> at ${tag}, and put that text on the ` +
+      `${target.getAttribute('role') ?? control} in its template: the label prop, or host.field.label()`
+    );
+  }
+  if (isField(host, spec)) {
     const also = 'labelledby' in host ? ' set labelledby to the id of visible text,' : '';
     return `set label on ${tag},${also} or point a <label for> at it`;
   }

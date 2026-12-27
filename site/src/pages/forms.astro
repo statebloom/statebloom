@@ -1,21 +1,26 @@
 ---
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
-// Forms: field() for a labelled control with its help and error, and FormAssociatedElement for an
-// element that takes part in a native <form>. The field sample is a docgen-example region of
+// Forms: field() for a labelled control with its help and error, formValue() for a form control
+// written with defineView, and FormAssociatedElement for an element that is a whole form. The rating
+// sample is a region of star-rating.ts beside the file below and runs as a row of
+// packages/ui/src/form-control.conformance.test.ts. The field sample is a docgen-example region of
 // examples/devtools-demo/src/docs/forms-and-data.ts (site/scripts/lib/doc-examples.mjs), read at
 // build time; forms-and-data.test.ts beside it checks what this page says it does. The rest is
 // stated from packages/view/src/forms/ and its tests.
 import samplesSource from '../../../examples/devtools-demo/src/docs/forms-and-data.ts?raw';
+import ratingSource from '../../../examples/devtools-demo/src/docs/star-rating.ts?raw';
 import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
 import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 
 const SAMPLES = 'examples/devtools-demo/src/docs/forms-and-data.ts';
+const RATING = 'examples/devtools-demo/src/docs/star-rating.ts';
 const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
+const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
 ---
 <DocsLayout
   title="Forms"
-  description="Label a control and connect its help and error text with field(), and build an element that submits and validates inside a native form with FormAssociatedElement."
+  description="Label a control and connect its help and error text with field(), and write a form control of your own with defineView and formValue()."
 >
   <h1>Forms</h1>
 
@@ -60,17 +65,84 @@ const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
     right on the next line, and no event fires.
   </p>
 
+  <h2 id="own-field">A field of your own</h2>
+
   <p>
-    <code>formControl(Base)</code> from <code>@statebloom/view/forms</code> gives a class of your own the
-    same members. The class says what it submits and calls <code>syncForm()</code> when its value changes.
+    Give <code>defineView</code> the <code>formAssociated</code> option, and the element is a form control:
+    it submits its value with the surrounding <code>&lt;form&gt;</code>, resets with it, comes back
+    with the Back button, and has the members above. This one is a star rating:
   </p>
 
-  <h2 id="form-associated">An element that takes part in a form</h2>
+  <CodeBlock lang="ts" code={ratingSample} />
+
+  <CodeBlock lang="html" code={`<label for="service">Service</label>
+<docs-star-rating id="service" name="service" required></docs-star-rating>`} />
 
   <p>
-    To make your own element submit a value with a surrounding <code>&lt;form&gt;</code>, reset with
-    it and report its validity to the browser, extend <code>FormAssociatedElement</code> and register
-    the class with <code>defineElement(tag, Class)</code>. It uses
+    The option takes what <code>formValue()</code> returns and not <code>true</code>, so that a page
+    without a form control of its own does not load the form code. <code>default</code> is the value at
+    the start and gives its type. Text and numbers convert by themselves; for any other type, a fixed
+    choice included, add <code>parse</code> and <code>stringify</code>. The other options are:
+  </p>
+
+  <ul>
+    <li>
+      <code>submit(value, name)</code>: what the form gets, if that is not the text of the value.
+      Return <code>null</code> for no entry, or a <code>FormData</code> for several.
+    </li>
+    <li>
+      <code>isEmpty(value)</code>: which value a <code>required</code> field refuses. Without it, that
+      is an empty text, <code>null</code> or an empty array.
+    </li>
+    <li>
+      <code>control</code>: a selector for the part that takes focus, clicks on the label and the
+      browser's message.
+    </li>
+  </ul>
+
+  <p><code>state()</code> finds the value on <code>host.field</code>:</p>
+
+  <ul>
+    <li>
+      Read <code>value()</code>, <code>defaultValue()</code>, <code>disabled()</code>,
+      <code>required()</code> and <code>label()</code> as signals. <code>disabled()</code> is also true
+      inside a disabled <code>&lt;fieldset&gt;</code>.
+    </li>
+    <li>
+      Call <code>choose(value)</code> when the user picks a value in one step. For a control that is
+      typed in or dragged, call <code>input(value, event)</code> during the change and
+      <code>change()</code> at its end. The element fires <code>input</code> and <code>change</code> from
+      its tag, and those of a control in the template do not leave it, so a page hears each change once.
+    </li>
+    <li><code>set(value)</code> writes the value from code and fires nothing.</li>
+    <li>
+      <code>validate(fn)</code> says which constraint the value fails. The function runs again when a
+      signal it reads changes.
+    </li>
+    <li>
+      <code>onReset(fn)</code> and <code>onRestore(fn)</code> run after the value was reset or restored,
+      for other state you keep.
+    </li>
+  </ul>
+
+  <p>
+    Put the name on the control in the template. A <code>&lt;label for&gt;</code> names the element, and
+    the browser does not pass that on to a control inside it; <code>field.label()</code> has its text.
+    Development builds <a href="/diagnostics/#unnamed-control">report a control without a name</a>.
+  </p>
+
+  <p>
+    An element you write as a class gets the same members from <code>formControl(Base)</code>, also in
+    <code>@statebloom/view/forms</code>. The class says what it submits and calls
+    <code>syncForm()</code> when its value changes.
+  </p>
+
+  <h2 id="form-associated">An element that is a whole form</h2>
+
+  <p>
+    For an element that edits several fields as one draft and saves them together, extend
+    <code>FormAssociatedElement</code> and register the class with
+    <code>defineElement(tag, Class)</code>. It uses
     <code>ElementInternals</code>, so the form, <code>:invalid</code> and the browser's own validity
     messages see the element as they see an <code>&lt;input&gt;</code>.
   </p>
@@ -113,7 +185,9 @@ const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
   </p>
 
   <p>
-    <a href={publicSourceUrl(SAMPLES)}><code>forms-and-data.ts</code></a> holds the code above, and
-    <code>forms-and-data.test.ts</code> beside it runs it.
+    <a href={publicSourceUrl(SAMPLES)}><code>forms-and-data.ts</code></a> and
+    <a href={publicSourceUrl(RATING)}><code>star-rating.ts</code></a> hold the code above. The tests of
+    this repository run both, the rating in the same suite as the form controls of
+    <code>@statebloom/ui</code>.
   </p>
 </DocsLayout>

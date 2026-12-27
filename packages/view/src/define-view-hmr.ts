@@ -44,6 +44,9 @@ interface RegistryEntry {
    * change, and so the gate's comparison is a flat map-equality check instead of re-deriving
    * defaults on every `applyDefineViewHotUpdate` call. */
   readonly eventInits: ReadonlyMap<string, ResolvedEventInit>;
+  /** Whether the class is form-associated, which the platform reads once, when the tag is defined. What
+   * `formValue()` was given is read from the active options, so an edit to that swaps. */
+  readonly formAssociated: boolean;
   readonly instances: ReadonlySet<HotReloadInstanceControls>;
   /** Each declared prop's resolved default, attribute name and reflect flag, captured at first
    * registration: the per-definition prop maps are resolved once from the original options, so an edit
@@ -216,8 +219,9 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * result is `reload`. Two more declaration channels gate the same way: an added/removed `events`
  * key, or an altered `bubbles`/`cancelable`/`composed` init on an unchanged event name (compared by
  * resolved value, with `emit`'s own defaults applied, so re-spelling a default is not a change);
- * and an added/removed `cssStates` key. A `cssStates` initial-presence value changed on an
- * unchanged name is not gated (see {@link RegistryEntry.cssStateKeys}) and still swaps. When
+ * an added/removed `cssStates` key; and an added/removed `formAssociated`. A `cssStates`
+ * initial-presence value changed on an unchanged name is not gated (see
+ * {@link RegistryEntry.cssStateKeys}) and still swaps. When
  * nothing incompatible changed, every live instance is swapped in place, preserving prop values and
  * every state signal whose key survives; added/removed state keys reset and are reported in
  * `resetStateKeys`. A throw in the new `state()`/`template()` recovers to `reload` rather than
@@ -235,7 +239,8 @@ export function applyDefineViewHotUpdate<
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
   C extends ViewCssStates = Record<never, never>,
->(tag: string, newOptions: DefineViewOptions<S, P, R, E, C>): DefineViewHotUpdateResult {
+  T = never,
+>(tag: string, newOptions: DefineViewOptions<S, P, R, E, C, T>): DefineViewHotUpdateResult {
   const entry = registry.get(tag);
   if (entry === undefined) return { kind: 'unregistered' };
 
@@ -295,6 +300,15 @@ export function applyDefineViewHotUpdate<
     };
   }
 
+  if ((newOptions.formAssociated !== undefined) !== entry.formAssociated) {
+    return {
+      kind: 'reload',
+      reason:
+        `defineView("${tag}"): formAssociated was added or removed — a full reload is required because ` +
+        `the platform reads whether a class is form-associated once, when its tag is defined.`,
+    };
+  }
+
   // Repoint the stable class at the new options, then refresh every live instance. Each instance
   // swaps on its own, so one whose swap throws (see `hotReplaceInstance` for the state it is left
   // in) does not keep the instances after it on the old generation. Any throw recovers to a
@@ -350,6 +364,7 @@ const hook: DefineViewHotReloadHook = (
       // `swapped` outcome these still equal what the new options resolve to.
       eventInits: resolveEventInits(registration.events),
       cssStateKeys: Object.keys(registration.cssStates),
+      formAssociated: options.formAssociated !== undefined,
       stableClass: registration.stableClass,
       applyOptions: registration.applyOptions,
       instances: registration.instances,

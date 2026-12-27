@@ -203,6 +203,35 @@ declare global { interface HTMLElementTagNameMap { 'my-picker': ElementOf<typeof
   });
 });
 
+describe('a form control written with defineView', () => {
+  const rulesFor = (attributes: string): string[] =>
+    check({
+      'src/rating.ts': `import { defineView, html, type ElementOf } from '@statebloom/view';
+import { formValue } from '@statebloom/view/forms';
+export const Rating = defineView({
+  tag: 'my-rating',
+  props: { label: '' },
+  formAssociated: formValue({ default: 0 }),
+  state: () => ({}),
+  template: () => html\`<p></p>\`,
+});
+declare global { interface HTMLElementTagNameMap { 'my-rating': ElementOf<typeof Rating> } }
+`,
+      'src/use.ts': `import { html } from '@statebloom/view';\nimport './rating.js';\nexport const a = html\`<my-rating ${attributes}></my-rating>\`;\n`,
+    }).map(({ rule }) => rule);
+
+  it('has the attributes and the properties of a form control', () => {
+    expect(
+      rulesFor(
+        'label="Service" name="service" value="3" required disabled .value=${4} .defaultValue=${2}'
+      )
+    ).toEqual([]);
+    expect(rulesFor('value="many"')).toEqual(['wrong-type']);
+    expect(rulesFor('.value=${"4"}')).toEqual(['wrong-type']);
+    expect(rulesFor('requird')).toEqual(['unknown-attribute']);
+  });
+});
+
 describe('the props of a component', () => {
   // The forms packages/view/README.md documents.
   const volume = `import { defineView, enumProp, html, type ElementOf, type ViewPropDeclaration } from '@statebloom/view';

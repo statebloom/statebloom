@@ -11,6 +11,7 @@ import type {
   ReactiveControllerHost,
   UpdateScheduler,
 } from './reactive-controller.js';
+import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
 import type { AttributeName, TemplateSurface } from './template-checks.js';
 
 /** The value types a `defineView` prop may default to: the web-platform attribute-coercion set. An
@@ -421,16 +422,31 @@ type ViewAttributes<P extends ViewProps> = {
     : ViewPropValueOf<P[K]>;
 };
 
+/** What `formAssociated` adds to the element, for a value of type `T`; nothing without the option. */
+type FormMembersOf<T> = [T] extends [never] ? unknown : FormViewMembers<T>;
+
+/** The attributes `formAssociated` adds. A value with a conversion of its own takes any text. */
+type FormAttributesOf<T> = [T] extends [never]
+  ? unknown
+  : {
+      readonly disabled: boolean;
+      readonly name: string;
+      readonly required: boolean;
+      readonly value: T extends string | number ? T : string;
+    };
+
 /** An element `defineView` generates: an `HTMLElement` carrying the definition's declared
  * inputs as typed properties and its declared events as typed listeners. */
 export type DefinedViewElement<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
+  T = never,
 > = ViewEventListeners<E> &
   HTMLElement &
   ViewInputProperties<P, R> &
-  TemplateSurface<ViewAttributes<P>, ViewEventMap<E>>;
+  FormMembersOf<T> &
+  TemplateSurface<ViewAttributes<P> & FormAttributesOf<T>, ViewEventMap<E>>;
 
 /** What `defineView` returns: the element class, constructing a {@link DefinedViewElement}.
  * Assignable to `CustomElementConstructor`, so an existing annotation with that type still accepts
@@ -439,9 +455,10 @@ export interface DefinedViewConstructor<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
+  T = never,
 > {
-  new (): DefinedViewElement<P, R, E>;
-  readonly prototype: DefinedViewElement<P, R, E>;
+  new (): DefinedViewElement<P, R, E, T>;
+  readonly prototype: DefinedViewElement<P, R, E, T>;
 }
 
 /** The element type of a `defineView` class: what an `HTMLElementTagNameMap` augmentation
@@ -583,6 +600,7 @@ export interface DefineViewOptions<
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
   C extends ViewCssStates = Record<never, never>,
+  T = never,
 > {
   /**
    * Optional declared CSS state hooks: a record mapping `:state()` names to their initial presence
@@ -616,6 +634,16 @@ export interface DefineViewOptions<
    * common shape). Omit for a component with no outward event contract.
    */
   events?: E;
+  /**
+   * Make the element a form control: `formAssociated: formValue({ default: '' })`, with `formValue`
+   * from `@statebloom/view/forms`. The element then submits, resets and validates with its `<form>`
+   * and has the members of a native control, and `state()` gets `host.field`: the value, whether the
+   * field is disabled, its constraints, and the `input` and `change` events.
+   *
+   * It takes a value rather than `true` because the form code comes with that value: a page whose
+   * views have no form control does not load it.
+   */
+  formAssociated?: FormAssociation<T>;
   /**
    * Optional rich, property-only inputs: a record mapping names to default values of arbitrary type
    * (objects, arrays, callbacks, {@link Renderable} content). Each becomes a settable instance
@@ -662,7 +690,10 @@ export interface DefineViewOptions<
    * components have no controller or disposable of their own) stays valid, as does a 1-arg `state`
    * factory (a function taking fewer parameters than a declared function type remains assignable).
    */
-  state: (inputs: InputAccessors<P, R>, host: DefineViewHost<E, C>) => S;
+  state: (
+    inputs: InputAccessors<P, R>,
+    host: DefineViewHost<E, C> & ([T] extends [never] ? unknown : FormViewHost<T>)
+  ) => S;
   /**
    * Optional custom-element tag to register the generated class under. Registration happens inside
    * this call (a reachable step with no module side effect), routed through `defineElement` (ADR-0006
