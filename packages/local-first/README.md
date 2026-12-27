@@ -8,6 +8,10 @@ can build an optimistic, local-first write path on it.
 [`examples/reference-consumer`](../../examples/reference-consumer) is one such app ("Marks", a
 bookmark manager), built on this package alone.
 
+The store is not encrypted, and script on your origin can read it. The
+[threat model](https://docs.statebloom.dev/security/#local-data) says what is protected, what is not,
+and what your server has to do.
+
 ## The worker store is experimental
 
 `createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction and everything in

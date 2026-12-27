@@ -48,6 +48,7 @@ const PLACES: readonly Place[] = [
   { path: `${PAGES}/index.astro` },
   { path: `${PAGES}/getting-started.astro` },
   { path: `${PAGES}/concepts.astro` },
+  { path: `${PAGES}/security.astro` },
   { path: 'site/public/llms.txt' },
   { path: 'packages/view/skills/statebloom/SKILL.md' },
   { path: `packages/create-statebloom/template/${SKILL}` },

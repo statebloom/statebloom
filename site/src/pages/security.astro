@@ -5,6 +5,11 @@ import { PUBLIC_REPO, publicSourceUrl } from '../../scripts/lib/public-repo.mjs'
 // Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts,
 // and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it. The policy
 // is packages/view/src/content-security-policy.ts, which the browser tests of view, ui and local-first use.
+// The threat model of local data states only what local-first's, observe's, devtools' and ui's code and
+// tests hold; the detail and the tables stay in those packages' READMEs.
+const localFirst = (anchor: string) =>
+  publicSourceUrl('packages/local-first', { tree: true, suffix: `#${anchor}` });
+const ui = (anchor: string) => publicSourceUrl('packages/ui/README.md', { suffix: `#${anchor}` });
 
 const textAndAttr = `const name = signal('<img src=x onerror=alert(1)>');
 
@@ -37,9 +42,15 @@ const value = policyHeader({
 ---
 <DocsLayout
   title="Security model"
-  description="What html and render escape, what they refuse and what they leave to you, projected content, the Content-Security-Policy, the escape hatches, untrusted route params and how to report a vulnerability."
+  description="What html and render escape and refuse, the Content-Security-Policy, the escape hatches, untrusted route params, what protects local data and what does not, and how to report a vulnerability."
 >
-  <h1>Security model of <code>html</code> and <code>render</code></h1>
+  <h1>Security model</h1>
+
+  <p>
+    This page covers what <code>html</code> and <code>render</code> do with the values you bind. It also
+    says <a href="#local-data">what protects the data an application keeps in the browser</a>, and what
+    does not.
+  </p>
 
   <p>
     <code>html</code>, <code>svg</code> and <code>render</code> from <code>@statebloom/view</code>
@@ -305,6 +316,150 @@ const value = policyHeader({
     the route's <code>paramsSchema</code>, written to reject <code>/</code>, <code>.</code> and
     <code>..</code>, so that such a URL does not match the route.
   </p>
+
+  <h2 id="local-data">Local data: the threat model</h2>
+  <p>
+    <code>@statebloom/local-first</code> keeps a copy of your server's rows in the browser, with the
+    writes that are not sent yet. The worker store is experimental:
+    <a href={localFirst('the-worker-store-is-experimental')}>what may change</a>.
+  </p>
+  <p><strong>What StateBloom does not protect:</strong></p>
+  <ul>
+    <li>The store is not encrypted.</li>
+    <li>Script that runs on your origin can read and change it.</li>
+    <li>Whoever can read the browser profile can read its files.</li>
+    <li>A device that stays offline does not learn that access was withdrawn.</li>
+  </ul>
+  <p>
+    The checks on this page and the policy above make it harder for foreign script to run. They do
+    nothing for the data once it runs.
+  </p>
+
+  <h3 id="who-reads">Who can read the local store</h3>
+  <ul>
+    <li>
+      A store that survives a reload is plain files in IndexedDB or the origin private file system.
+      <code>createLocalStore</code> and a <code>memory://</code> store write nothing to disk.
+    </li>
+    <li>
+      A store belongs to one user, and a boot for another user is refused. This is a check in the
+      library. It does not hide the files from script or from the browser profile.
+    </li>
+    <li>
+      Every script on the origin can list the names of data directories, so put no user id in a name of
+      your own. The list of stores holds no user id, but someone who knows an id can
+      <a href={localFirst('where-a-store-is-kept')}>check whether that user has a store</a>.
+    </li>
+  </ul>
+
+  <h3 id="sign-out">What sign-out and revocation remove</h3>
+  <ul>
+    <li>
+      StateBloom does not know when a user signs out. Your application calls <code>wipeUser</code>, and
+      handles its rejection: some stores may then be left.
+      <a href={localFirst('users-and-sign-out')}>Users and sign-out</a> says which stores it reaches.
+    </li>
+    <li>
+      A revocation happens when your application asks for it, so it reaches a device that connects.
+      <code>evict(workspaceId, 'revoked')</code> and <code>evictProject</code> delete the rows and the
+      unsent writes of what was revoked. The deleted bytes stay in the files, unless you pass
+      <code>{'{ erase: true }'}</code> to <code>evict</code>, which removes the whole store.
+    </li>
+    <li>
+      An <a href={localFirst('refuse-a-store-that-was-offline-too-long')}>offline limit</a> locks a
+      store that your server has not confirmed for a while. It is a barrier in the application. It
+      deletes and encrypts nothing, and it does not stop someone who goes around the application. A
+      clock that was set back before the store was last used is not detected.
+    </li>
+    <li>
+      A removal takes files out of the reach of script. It does not promise that the browser or the disk
+      overwrites them.
+    </li>
+  </ul>
+
+  <h3 id="on-disk">What stays on disk</h3>
+  <p>
+    A deleted row is not an erased row. Leaving a workspace keeps the unsent writes for the next visit.
+    <a href={localFirst('what-stays-on-disk')}>What stays on disk</a> lists what each call leaves. The
+    browser may also <a href={localFirst('when-the-browser-may-delete-the-store')}>delete the whole
+    store</a>, so do not treat it as the only copy of anything.
+  </p>
+
+  <h3 id="channel">What <code>BroadcastChannel</code> trusts</h3>
+  <p>
+    Tabs that share a store talk over a <code>BroadcastChannel</code> with no authentication. Any script
+    on the origin that knows the name of the data directory can read the changes sent to other tabs and
+    post requests, evictions included. StateBloom drops a malformed message, which catches mistakes. A
+    hostile script can send well-formed ones. The credentials of <code>setAuth</code> are not
+    sent to another tab and are not stored.
+    <a href={localFirst('several-tabs-on-one-data-directory')}>Several tabs on one data directory</a> has
+    the details.
+  </p>
+
+  <h3 id="production-tools">Devtools and traces in production</h3>
+  <ul>
+    <li>
+      <code>installStatebloomDevtools()</code> installs nothing in a production build, unless you pass
+      <code>allowInProduction</code>. A page with no bundler and no <code>process</code> does not count
+      as production.
+    </li>
+    <li>
+      <code>store.inspect()</code> answers in production too. Its snapshot replaces strings and most
+      numbers with tags. Entity ids, audit labels, projection names, keys that look like field names and
+      booleans in query params stay readable, so put no personal data in them.
+      <a href={publicSourceUrl('packages/observe', { tree: true, suffix: '#public-exports-at-minimum' })}>The observe
+      README</a> says which numbers stay.
+    </li>
+    <li>
+      A production build records a trace only when you pass <code>enabled</code> or a
+      <code>sampleRate</code>.
+    </li>
+    <li>Redaction is for what leaves the store through these tools. It is not access control.</li>
+  </ul>
+
+  <h3 id="secrets">Card numbers, one-time codes and passwords</h3>
+  <p>
+    <strong>Do not put them in the store.</strong> A write is kept as plain text until it is sent, a row
+    as long as the row exists, and its bytes may stay after that.
+  </p>
+  <p>
+    A form field can leave a copy on disk too. The elements of <code>@statebloom/ui</code> leave
+    <a href={ui('passwords-one-time-codes-and-card-numbers-are-empty-after-back')}>secret fields empty
+    after Back</a>. Chromium and Firefox still write what a control submits to the session files of the
+    profile. To keep a secret out, set <code>autocomplete="off"</code> on the form that holds the field.
+    <code>sb-declarative-form</code> sets it on its own form once it has had a secret field, and a form
+    around it needs it too. A field
+    you wrote yourself inside an element behaves as plain HTML. See
+    <a href={ui('keep-secrets-out-of-the-browsers-session-files')}>Keep secrets out of the browser's
+    session files</a> for what each engine does.
+  </p>
+
+  <h3 id="server">What your server has to do</h3>
+  <p>
+    StateBloom ships no server. These duties are the application's. Whatever the client checks, a user
+    or a script can send any request.
+  </p>
+  <ul>
+    <li><strong>Application:</strong> authorise every write for the user who sends it.</li>
+    <li><strong>Application:</strong> send each user only the rows that user may read.</li>
+    <li>
+      <strong>Application:</strong> check access again before it answers with a conflict, which carries
+      the server's row.
+    </li>
+    <li>
+      <strong>Application:</strong> reject a write whose expected revision is stale, and treat a repeated
+      <code>intent_id</code> as the same write. <a href={localFirst('the-server-is-bring-your-own')}>The
+      server is bring-your-own</a> says how long to remember the ids.
+    </li>
+    <li>
+      <strong>Application:</strong> call <code>confirmAccess()</code> only after the server has confirmed
+      the session.
+    </li>
+    <li>
+      <strong>Application:</strong> send the <a href="#policy">Content-Security-Policy</a>, to the page
+      and to the worker.
+    </li>
+  </ul>
 
   <h2 id="reporting">Reporting a vulnerability</h2>
   <p>
