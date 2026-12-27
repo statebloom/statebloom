@@ -38,6 +38,7 @@ import {
 } from '@statebloom/view/view';
 import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { reportChoice } from '@statebloom/view/forms';
 
 /** One tab and its panel in `<sb-tabs>`. */
 export interface TabSpec {
@@ -71,7 +72,7 @@ export interface TabsConfiguration {
   readonly ariaLabelledby?: string;
   /** Escape-hatch extra classes on the `role="tablist"` wrapper. No default; see file header. */
   readonly class?: string;
-  /** Called with the newly-selected tab's `value` on every selection change (click, arrow/Home/End
+  /** Called with the newly-selected tab's `value` on every selection (click, arrow/Home/End
    * navigation, or Enter/Space on the focused tab, including re-selecting the already-active tab). */
   readonly onChange?: (value: string) => void;
   /**
@@ -96,7 +97,8 @@ export interface TabsConfiguration {
    * assertions, including the "vertical must not invert" guard.
    */
   readonly orientation?: 'horizontal' | 'vertical';
-  /** The currently-selected tab's `value` (controlled, like `combobox`/`slider`'s `value`). */
+  /** The selected tab's `value`. Every assignment of `configuration` selects it; a user's choice of
+   * another tab holds until the next one. */
   readonly selected: string;
   /** Classes applied to every tab button. No default; see file header. Encode active/inactive
    * appearance with `data-[selected]:…`/`data-[disabled]:…` Tailwind variants (ADR-0008), the same
@@ -156,9 +158,21 @@ let tabsSeq = 0;
 export class TabsElement extends HTMLElementBase {
   readonly #baseId = `sb-tabs-${(tabsSeq += 1)}`;
   #config: TabsConfiguration | null = null;
+  #value = '';
+
+  /** The `value` of the selected tab, or `''`. Writing it selects that tab. */
+  public get value(): string {
+    return this.#value;
+  }
+
+  public set value(value: string) {
+    this.#value = String(value ?? '');
+    if (this.#config) this.#render();
+  }
 
   public set configuration(config: TabsConfiguration) {
     this.#config = config;
+    this.#value = config.selected;
     this.#render();
   }
 
@@ -167,12 +181,18 @@ export class TabsElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    upgradeProperties(this, ['configuration']);
+    upgradeProperties(this, ['configuration', 'value']);
     if (this.#config) this.#render();
   }
 
   #select(value: string): void {
-    this.#config?.onChange?.(value);
+    const report = (): void => this.#config?.onChange?.(value);
+    if (value === this.#value) {
+      report();
+      return;
+    }
+    this.value = value;
+    reportChoice(this, report);
   }
 
   // Automatic activation, wrapping: computes the next tab from `config.tabs`' order (not by reading
@@ -244,7 +264,7 @@ export class TabsElement extends HTMLElementBase {
     const tabs = config.tabs;
     // The roving tab stop is distinct from the controlled selection. When the selected tab is
     // disabled or absent, the first enabled tab is the Tab entry (focus only; nothing is selected).
-    const selectedIndex = tabs.findIndex((t) => t.value === config.selected && t.disabled !== true);
+    const selectedIndex = tabs.findIndex((t) => t.value === this.#value && t.disabled !== true);
     const tabStopIndex = selectedIndex >= 0 ? selectedIndex : (firstEnabledIndex(tabs) ?? -1);
     return html`
       <div
@@ -256,7 +276,7 @@ export class TabsElement extends HTMLElementBase {
         role="tablist"
       >
         ${tabs.map((tab, index) => {
-          const isSelected = tab.value === config.selected;
+          const isSelected = tab.value === this.#value;
           const id = tab.id ?? `${this.#baseId}-${tab.value}`;
           return html`
             <button

@@ -157,6 +157,25 @@ const type =
     );
   };
 
+/** Type, then leave the field, as far as a synthetic event can. */
+const commit =
+  (value: string) =>
+  (element: HTMLElement): void => {
+    type(value)(element);
+    find(element, 'input, textarea').dispatchEvent(new Event('change', { bubbles: true }));
+  };
+/** The triggers of a value control: one user action for `input`, one for `change`. */
+const valueTriggers = (
+  input: (element: HTMLElement) => void,
+  change: (element: HTMLElement) => void = input
+): NonNullable<ComponentCase['triggers']> => ({ change, input });
+/** Each action after the other. */
+const then =
+  (...actions: ReadonlyArray<(element: HTMLElement) => void>) =>
+  (element: HTMLElement): void => {
+    for (const action of actions) action(element);
+  };
+
 const node = (
   tag: string,
   attributes: Readonly<Record<string, string | true>>,
@@ -278,11 +297,11 @@ const labelledControl = (
   configuration: object,
   callbackName: string,
   control: string,
-  callback: (element: HTMLElement) => void,
+  triggers: NonNullable<ComponentCase['triggers']>,
   keeps?: ComponentCase['keeps']
 ): ComponentCase => ({
-  callback,
   define,
+  triggers,
   focus: control,
   ...(keeps && { keeps }),
   read: (element) => (text()(element).includes('Second') ? 'Second' : text()(element).slice(0, 5)),
@@ -333,7 +352,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { collapsible: true, type: 'single' }, properties: { value: 'a' }, shows: 'a' },
       { attributes: { collapsible: true, type: 'single' }, properties: { value: '' }, shows: '' },
     ],
-    triggers: { change: click('[data-item="c"] sb-accordion-trigger') },
+    triggers: valueTriggers(click('[data-item="c"] sb-accordion-trigger')),
   },
   'sb-avatar': shown(
     defineAvatar,
@@ -378,7 +397,6 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   // The host's `disabled` binding: on at mount, off after an update. No `focus`, which a disabled
   // control cannot take; `sb-switch` covers focus.
   'sb-checkbox': {
-    callback: click('[role="checkbox"]'),
     define: defineCheckbox,
     read: (element) => String(element.querySelector('[role="checkbox"]')?.hasAttribute('disabled')),
     states: (report) => {
@@ -389,9 +407,9 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       });
       return [state(true), state(false)];
     },
+    triggers: valueTriggers(click('[role="checkbox"]')),
   },
   'sb-checkbox-group': {
-    callback: click('[role="checkbox"]'),
     define: defineCheckboxGroup,
     focus: '[role="checkbox"]',
     read: text('legend'),
@@ -413,14 +431,22 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         shows: 'Notify me',
       },
     ],
-    triggers: { 'items-change': click('[role="checkbox"]') },
+    triggers: valueTriggers(click('[role="checkbox"]')),
   },
   'sb-combobox': labelledControl(
     defineCombobox,
-    { options: [{ label: 'Ada', value: 'ada' }] },
+    {
+      options: [
+        { label: 'Ada', value: 'ada' },
+        { label: 'Bea', value: 'bea' },
+      ],
+    },
     'onChange',
     '[role="combobox"]',
-    click('[role="option"]'),
+    valueTriggers(
+      then(type('Be', '[role="combobox"]'), click('[role="option"]')),
+      then(type('Ad', '[role="combobox"]'), click('[role="option"]'))
+    ),
     { change: type('Ad', '[role="combobox"]'), read: property('value', '[role="combobox"]') }
   ),
   'sb-command': {
@@ -464,7 +490,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     { value: '2026-01-02' },
     'onChange',
     '[data-dp-trigger]',
-    click('[data-date="2026-01-15"]'),
+    valueTriggers(
+      then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),
+      then(click('[data-dp-trigger]'), click('[data-date="2026-01-16"]'))
+    ),
     { change: click('[data-dp-trigger]'), read: attribute('aria-expanded', '[data-dp-trigger]') }
   ),
   'sb-declarative-form': {
@@ -514,14 +543,22 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ],
     triggers: { 'error-state-action': click('button') },
   },
-  'sb-input': labelledControl(defineInput, {}, 'onInput', 'input', type('Bergen'), {
-    change: type('Oslo'),
-    read: property('value', 'input'),
-  }),
-  'sb-input-otp': labelledControl(defineInputOtp, {}, 'onInput', 'input', type('123'), {
-    change: type('12'),
-    read: property('value', 'input'),
-  }),
+  'sb-input': labelledControl(
+    defineInput,
+    {},
+    'onInput',
+    'input',
+    valueTriggers(type('Bergen'), commit('Tromso')),
+    { change: type('Oslo'), read: property('value', 'input') }
+  ),
+  'sb-input-otp': labelledControl(
+    defineInputOtp,
+    {},
+    'onInput',
+    'input',
+    valueTriggers(type('123'), commit('456')),
+    { change: type('12'), read: property('value', 'input') }
+  ),
   'sb-item': shown(
     defineItem,
     text(),
@@ -614,7 +651,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Plan' }, properties: { value: 'b' }, shows: 'b' },
       { attributes: { 'aria-label': 'Plan' }, properties: { value: '' }, shows: '' },
     ],
-    triggers: { change: click('[data-item="c"]') },
+    triggers: valueTriggers(click('[data-item="c"]'), click('[data-item="a"]')),
   },
   'sb-reject-notice': {
     callback: (element) =>
@@ -656,7 +693,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { 'aria-label': 'Folders', max: '70' }, shows: '70' },
       { attributes: { 'aria-label': 'Folders', max: '80' }, shows: '80' },
     ],
-    triggers: { change: press('ArrowRight', '[data-resizable-handle]') },
+    triggers: valueTriggers(press('ArrowRight', '[data-resizable-handle]')),
   },
   'sb-select': {
     children: [
@@ -677,12 +714,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { name: 'city' }, properties: { value: 'a' }, shows: 'a' },
       { attributes: { name: 'city' }, properties: { value: '' }, shows: '' },
     ],
-    triggers: {
-      change: (element) => {
-        click('sb-select-trigger')(element);
-        click('[data-item="c"]')(element);
-      },
-    },
+    triggers: valueTriggers(
+      then(click('sb-select-trigger'), click('[data-item="c"]')),
+      then(click('sb-select-trigger'), click('[data-item="a"]'))
+    ),
   },
   'sb-skeleton': shown(
     defineSkeleton,
@@ -695,7 +730,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     { max: 9, min: 0, value: 4 }, // `value` is controlled, so there is no change of the user's to keep
     'onChange',
     '[role="slider"]',
-    press('ArrowRight', '[role="slider"]')
+    valueTriggers(press('ArrowRight', '[role="slider"]'))
   ),
   'sb-sparkline': shown(
     defineSparkline,
@@ -721,7 +756,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       { attributes: { name: 'alerts' }, properties: { label: 'First' }, shows: 'First' },
       { attributes: { name: 'alerts' }, properties: { label: 'Second' }, shows: 'Second' },
     ],
-    triggers: { change: click('[role="switch"]'), input: click('[role="switch"]') },
+    triggers: valueTriggers(click('[role="switch"]')),
   },
   'sb-sync-status': shown(
     defineSyncStatus,
@@ -731,7 +766,6 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   ),
   'sb-table': grid(() => defineTable(), 'caption'),
   'sb-tabs': {
-    callback: click('[role="tab"]:not([aria-selected="true"])'),
     define: defineTabs,
     focus: '[role="tab"]',
     read: text('[role="tab"]'),
@@ -748,11 +782,16 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         },
         shows: content,
       })) as unknown as readonly [ComponentState, ComponentState],
+    triggers: valueTriggers(click('[data-tab-value="a"]'), click('[data-tab-value="b"]')),
   },
-  'sb-textarea': labelledControl(defineTextarea, {}, 'onInput', 'textarea', type('More'), {
-    change: type('Notes'),
-    read: property('value', 'textarea'),
-  }),
+  'sb-textarea': labelledControl(
+    defineTextarea,
+    {},
+    'onInput',
+    'textarea',
+    valueTriggers(type('More'), commit('Less')),
+    { change: type('Notes'), read: property('value', 'textarea') }
+  ),
   'sb-toaster': {
     define: () => defineToaster(),
     keeps: {
@@ -784,7 +823,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
         shows: '',
       },
     ],
-    triggers: { change: click('[data-item="c"]') },
+    triggers: valueTriggers(click('[data-item="c"]')),
   },
   'sb-tooltip': {
     children: [

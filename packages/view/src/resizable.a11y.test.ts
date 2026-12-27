@@ -252,8 +252,8 @@ describe('resizable keyboard model (APG Window Splitter)', () => {
     key(handle, 'ArrowRight');
     key(handle, 'Home');
     expect(onChange).toHaveBeenCalledTimes(2);
-    const second = onChange.mock.calls[1]?.[0] as CustomEvent<{ value: number }> | undefined;
-    expect(second?.detail.value).toBe(10);
+    const second = onChange.mock.calls[1]?.[0] as Event | undefined;
+    expect((second?.target as ResizableElement | undefined)?.value).toBe(10);
   });
 
   it('does not emit change when a key would move the separator past a bound', () => {

@@ -243,7 +243,7 @@ describe('DatePicker form association', () => {
     expect(state(el).valid).toBe(false);
   });
 
-  it('form reset restores the initial value, the field text, and tells onChange', () => {
+  it('form reset restores the initial value, the field text, without a callback', () => {
     const onChange = vi.fn();
     const el = mountDate({
       label: 'Due',
@@ -265,7 +265,7 @@ describe('DatePicker form association', () => {
     expect(input.value).toBe('2026-06-10');
     expect(state(el).value).toBe('2026-06-10');
     expect(state(el).valid).toBe(true);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-10');
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 
   it('form reset restores an initial range', () => {
@@ -287,7 +287,7 @@ describe('DatePicker form association', () => {
       ['window-start', '2026-06-10'],
       ['window-end', '2026-06-20'],
     ]);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith({ end: '2026-06-20', start: '2026-06-10' });
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 
   it('formDisabledCallback disables the controls and closes an open calendar', () => {
@@ -318,7 +318,7 @@ describe('DatePicker form state restore', () => {
     expect(state(unnamed).state).toBe('["2026-06-10","2026-06-20"]');
   });
 
-  it('restores a single date, rewrites the typed text, tells onChange, and keeps reset', () => {
+  it('restores a single date, rewrites the typed text, and keeps reset', () => {
     const onChange = vi.fn();
     const el = mountDate({ ...single, onChange, textEntry: true });
     const input = el.querySelector<HTMLInputElement>('[data-dp-input]');
@@ -327,7 +327,7 @@ describe('DatePicker form state restore', () => {
     el.formStateRestoreCallback('2026-07-01', 'restore');
     expect(input.value).toBe('2026-07-01');
     expect(state(el).value).toBe('2026-07-01');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-07-01');
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
     el.formStateRestoreCallback('', 'restore');
     expect(state(el).value).toBe('');
     el.formResetCallback();
@@ -398,7 +398,7 @@ describe('DatePicker form state restore', () => {
     const onChange = vi.fn();
     el.configuration = { ...single, onChange };
     expect(state(el).value).toBe('2026-07-01');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-07-01');
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
     el.formResetCallback();
     expect(state(el).value).toBe('2026-06-10');
   });

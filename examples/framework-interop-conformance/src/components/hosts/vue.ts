@@ -16,7 +16,7 @@ export async function mountVueComponent(
   let element: HTMLElement | null = null;
   const inputs = shallowRef(initial);
 
-  // What `@items-change="fn"` compiles to: `onItemsChange`, which Vue hyphenates back.
+  // What `@page-change="fn"` compiles to: `onPageChange`, which Vue hyphenates back.
   const listeners = Object.fromEntries(
     events.map((name) => [
       `on${name.replaceAll(/(?:^|-)([a-z])/g, (_, letter: string) => letter.toUpperCase())}`,

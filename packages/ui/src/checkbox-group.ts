@@ -38,6 +38,7 @@ import {
   type ConstraintViolation,
   formControl,
   type FormSubmission,
+  reportChoice,
 } from '@statebloom/view/forms';
 import { checkboxGroupHooks, type CheckboxGroupHooks, NO_HOOKS } from './checkbox-group-hooks.js';
 import { cn } from './cn.js';
@@ -431,18 +432,12 @@ export interface CheckboxGroupConfiguration extends Omit<CheckboxGroupOptions, '
   readonly onChange?: (items: readonly CheckboxGroupItem[]) => void;
 }
 
-/** Detail of the `items-change` event of `<sb-checkbox-group>`. */
-export interface CheckboxGroupItemsChangeDetail {
-  /** Every item, with its state after the toggle. */
-  readonly items: readonly CheckboxGroupItem[];
-}
-
 /**
  * `<sb-checkbox-group>`: {@link checkboxGroup} as an element. Unlike the handle, a new configuration
  * can change everything, including which items there are and their order; the checkbox of an item
  * that stays is kept, with its focus. When the focused item goes, the next one gets focus, then the one
- * before it, then "select all". Only `tag` is read once, at the first render. A toggle calls
- * `configuration.onChange` and dispatches `items-change`. As in `<sb-checkbox>`, a new configuration
+ * before it, then "select all". Only `tag` is read once, at the first render. A toggle fires `input`
+ * and `change` from the element, then calls `configuration.onChange`. As in `<sb-checkbox>`, a new configuration
  * that repeats the `checked` value the previous one had for an item keeps what the user has chosen
  * since.
  *
@@ -526,6 +521,10 @@ export class CheckboxGroupElement
         return element.required;
       },
     });
+    // The boxes are the group's own controls; the group reports what they change.
+    for (const type of ['input', 'change']) {
+      this.#group.element.addEventListener(type, stopEvent);
+    }
     this.append(this.#group.element);
     const { current, default: initial } = this.#early;
     this.#early = {};
@@ -576,7 +575,7 @@ export class CheckboxGroupElement
     if (this.#group) this.update();
   }
 
-  /** As with a native reset, neither `onChange` nor `items-change` runs. */
+  /** As with a native reset, nothing is reported. */
   protected override resetFormValue(): void {
     this.#changed = false;
     this.#group?.reset();
@@ -596,16 +595,11 @@ export class CheckboxGroupElement
 
   readonly #change = (items: readonly CheckboxGroupItem[]): void => {
     this.#changed = true;
-    this.configuration?.onChange?.(items);
-    this.dispatchEvent(
-      new CustomEvent<CheckboxGroupItemsChangeDetail>('items-change', {
-        bubbles: true,
-        composed: true,
-        detail: { items },
-      })
-    );
+    reportChoice(this, () => this.configuration?.onChange?.(items));
   };
 }
+
+const stopEvent = (event: Event): void => event.stopPropagation();
 
 /** StateBloom's default tag for the checkbox group (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineCheckboxGroup} to register under another. */
@@ -623,9 +617,6 @@ export function defineCheckboxGroup(
 
 // The default-prefix tag (see `avatar.ts`).
 declare global {
-  interface HTMLElementEventMap {
-    'items-change': CustomEvent<CheckboxGroupItemsChangeDetail>;
-  }
   interface HTMLElementTagNameMap {
     'sb-checkbox-group': CheckboxGroupElement;
   }

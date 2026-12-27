@@ -39,6 +39,7 @@ import {
   type ResolvedDeclaration,
   type ResolvedOption,
 } from './element-declaration.js';
+import { valueEvent } from './forms/value-events.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import { render } from './render.js';
@@ -216,7 +217,8 @@ export abstract class DeclaredElement<
     this.#update = settled.then(() => this.#flush());
   }
 
-  /** Fire one of the declaration's events from the tag. Returns `false` when it was cancelled. */
+  /** Fire one of the declaration's events from the tag. Returns `false` when it was cancelled. A native
+   * `input` takes the platform event behind it, if there is one, in place of a detail. */
   protected emit<K extends keyof EventsOf<D> & string>(
     name: K,
     ...detail: ViewEventDetailArgs<
@@ -227,7 +229,9 @@ export abstract class DeclaredElement<
     if (declared === undefined) throw new Error(`<${this.localName}> declares no event "${name}".`);
     return this.dispatchEvent(
       declared === 'native'
-        ? new Event(name, { bubbles: true, composed: name === 'input' })
+        ? name === 'input' || name === 'change'
+          ? valueEvent(name as 'change' | 'input', detail[0] as InputEvent | undefined)
+          : new Event(name, { bubbles: true })
         : new CustomEvent(name, {
             bubbles: declared.bubbles ?? true,
             cancelable: declared.cancelable ?? false,

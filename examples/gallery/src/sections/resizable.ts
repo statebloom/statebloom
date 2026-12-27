@@ -5,7 +5,7 @@ import {
   resizablePaneClass,
   resizableStepClass,
 } from '@statebloom/ui/resizable';
-import { defineResizable, type ResizableChangeDetail } from '@statebloom/view';
+import { defineResizable, type ResizableElement } from '@statebloom/view';
 import { html, signal, type TemplateResult } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -30,8 +30,9 @@ interface Split {
 /** One `<sb-resizable>` with consumer-authored step buttons in a gutter, and its current value. */
 function split(options: Split): TemplateResult {
   const value = signal(options.value);
-  const onChange = (event: CustomEvent<ResizableChangeDetail>): void => {
-    value.set(event.detail.value);
+  const onInput = (event: Event): void => {
+    // Input inside a pane bubbles through the tag too.
+    if (event.target === event.currentTarget) value.set((event.target as ResizableElement).value);
   };
   return html`<div class="gallery-stack">
     <sb-resizable
@@ -42,7 +43,7 @@ function split(options: Split): TemplateResult {
       min=${options.min}
       max=${options.max}
       step="5"
-      @change=${onChange}
+      @input=${onInput}
     >
       <div
         data-resizable-pane

@@ -1119,13 +1119,12 @@ submit a value only while an enabled item carries it, as native options and radi
   reported value, restore state and validity, so saving or submitting the form from the callback
   sends what it reports. A `configuration` set from the callback wins over the edit that raised it.
 - **Reset.** `form.reset()` restores `defaultValue`, which is the value the control was **first
-  configured with** unless you set it: the committed value, any typed draft and its error, a pending range anchor and an open calendar. When
-  that differs from the current value `onChange` is called with the restored value, so a controlled
-  host stays in step.
+  configured with** unless you set it: the committed value, any typed draft and its error, a pending range anchor and an open calendar. A
+  reset is not a user's change, so no event fires and no `onChange` runs. A host that keeps its own copy
+  of the value listens for the form's `reset` event.
 - **Restore.** When the browser restores a page's form state (Back/Forward, session restore),
   `date-picker`, `slider` and `select` take back the value they held, including while disabled or
-  unnamed. `date-picker` and `slider` call `onChange` when it differs from the current value, and
-  `select` emits no `change`. A malformed value, one of the other mode, or a date outside `min`/`max`
+  unnamed. No event fires and no `onChange` runs. A malformed value, one of the other mode, or a date outside `min`/`max`
   is ignored; a slider value is clamped to them. A state restored before `configuration` is set is
   applied once it is. Reset still returns the first configured value. A restored `select` value that
   no enabled item carries is kept but not submitted.
@@ -1318,7 +1317,7 @@ contributes `name=item.value`, like a native set of same-named checkboxes. The "
 never submits. Without `name` the group contributes nothing to a form.
 
 `form.reset()` restores the `checked` you last configured for each item, and the summary with it. As
-with a native reset, neither `onChange` nor `items-change` runs: a host that keeps its own copy of
+with a native reset, nothing is reported: a host that keeps its own copy of
 the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
 `configuration`, with the choices the user made become what the next reset restores.
 
@@ -1328,8 +1327,32 @@ under its own `name` (the attribute, else `configuration.name`), and its checkbo
 `checkboxGroup()` handle, each checkbox submits itself.
 
 When the browser restores the form (Back, a reopened tab), the group takes the restored choices too:
-the summary shows them and the next `onChange` reports them. The restore itself calls neither
-`onChange` nor `items-change`, and a later `form.reset()` still returns to what you configured.
+the summary shows them and the next `onChange` reports them. The restore itself
+reports nothing, and a later `form.reset()` still returns to what you configured.
+
+## `input` and `change`
+
+Every value control fires the two events a native control does, from its tag, after the value, the form
+value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
+checkbox and a switch, `pressed` on a toggle. This covers `sb-switch`, `sb-checkbox`,
+`sb-checkbox-group`, `sb-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
+`sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
+`sb-toggle-group`, `sb-accordion` and `sb-resizable`.
+
+```ts
+form.addEventListener('change', (event) => autosave(event.target));
+```
+
+- `input` fires while the value changes, and `change` when it is committed: when a text field is left or
+  takes Enter, and when a slider is let go. A control with one step, such as a checkbox or a select,
+  fires both together.
+- `input` is an `InputEvent`. Typing gives it the `data`, `inputType` and `isComposing` of the field.
+- Writing a value from code, a form reset and a restore of the page fire nothing.
+- Text that only filters a combobox or a command list, and a date that is not finished, fire nothing.
+- The field inside a tag does not fire `input` or `change` of its own past the tag. `beforeinput`,
+  composition, keyboard and focus events pass as the browser sends them.
+- A control you wrote inside the tag fires its own events, and the element adds none.
+- The `onChange` and `onInput` of a `configuration` run as before, after the event.
 
 ## `checkbox`: Enter submits the form
 
@@ -1515,7 +1538,7 @@ so put nothing between its tags and pass the content in `configuration`:
 | Element             | Content fields                             | Events                                                                |
 | ------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
 | `sb-breadcrumb`     | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
-| `sb-checkbox-group` | none; `items` takes text                   | `items-change`, detail `{ items }`                                    |
+| `sb-checkbox-group` | none; `items` takes text                   | `input` and `change`; read `value`                                    |
 | `sb-data-list`      | the `values` of an item                    | none                                                                  |
 | `sb-empty-state`    | `title`, `description`, `icon`, `action`   | none                                                                  |
 | `sb-error-state`    | `message`                                  | `error-state-action`, detail `{ action: 'primary' \| 'secondary' }`   |
@@ -1544,7 +1567,7 @@ the work and are awaited, so they are always functions.
   speak as their template functions do. Moving one in the page does not repeat what it said.
 - `<sb-checkbox-group>` can change its items, their order and every other option, which the handle's
   `update()` cannot. An item whose `checked` is the same as in the previous configuration keeps what
-  the user chose, as in `<sb-checkbox>`; set the items from `items-change` to stay in step.
+  the user chose, as in `<sb-checkbox>`; set the items from `onChange` to stay in step.
 
 ## Headings in `emptyState` and `item`
 

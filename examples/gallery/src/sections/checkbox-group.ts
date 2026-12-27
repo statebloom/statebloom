@@ -51,7 +51,9 @@ export const section: GallerySection = {
     ]);
     const element = document.createElement('sb-checkbox-group');
     element.configuration = { items: teams(), label: 'Share with' };
-    element.addEventListener('items-change', (event) => teams.set(event.detail.items));
+    element.addEventListener('change', () => {
+      teams.set(teams().map((team) => ({ ...team, checked: element.value.includes(team.value) })));
+    });
     const disabled = checkboxGroup({
       disabled: true,
       items: [

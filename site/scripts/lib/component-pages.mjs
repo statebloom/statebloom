@@ -86,7 +86,6 @@ export const COMPONENT_MAP = {
         'CheckboxGroupOptions',
         'CheckboxGroupHandle',
         'CheckboxGroupConfiguration',
-        'CheckboxGroupItemsChangeDetail',
       ],
     },
     related: ['checkbox'],

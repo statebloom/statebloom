@@ -37,7 +37,7 @@
 // The Root is form-associated: the selected value is submitted under its `name` through
 // `ElementInternals.setFormValue`, as native radios do only while a registered, enabled radio carries
 // it; `value` stays as written, and so does the state the platform restores. The members of a native
-// control (`form`, `validity`, `required`, …) come from `forms/form-control.ts`. It emits a `change` `CustomEvent` on every selection commit.
+// control (`form`, `validity`, `required`, …) come from `forms/form-control.ts`. It fires `input` and `change` when the user selects another radio.
 //
 // Imports only sibling `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
@@ -60,6 +60,7 @@ import {
   formControl,
   type FormSubmission,
 } from './forms/form-control.js';
+import { reportChoice } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
 
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
@@ -104,11 +105,6 @@ export interface RadioGroupContext {
 export const RADIO_GROUP_CONTEXT: Context<RadioGroupContext> = createContext<RadioGroupContext>(
   Symbol('sb-radio-group-context')
 );
-
-/** Detail of the `change` `CustomEvent` the Root emits on every selection commit. */
-export interface RadioGroupChangeDetail {
-  readonly value: string;
-}
 
 /**
  * The RadioGroup root. Owns state, provides {@link RADIO_GROUP_CONTEXT}, owns keyboard (roving
@@ -336,17 +332,9 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   #select(value: string): void {
     this.#changed = true;
+    if (this.#selectedSig.peek() === value) return;
     this.#show(value);
-    this.#emitChange(value);
-  }
-
-  #emitChange(value: string): void {
-    this.dispatchEvent(
-      new CustomEvent<RadioGroupChangeDetail>('change', {
-        bubbles: true,
-        detail: { value },
-      })
-    );
+    reportChoice(this);
   }
 
   /** The index (into `items`, an enabled-only, DOM-ordered list) of the radio arrow navigation should

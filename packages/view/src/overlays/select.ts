@@ -52,6 +52,7 @@ import {
   formControl,
   type FormSubmission,
 } from '../forms/form-control.js';
+import { reportChoice } from '../forms/value-events.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import {
   batch,
@@ -123,7 +124,8 @@ export interface SelectContext {
   registerTrigger(element: HTMLElement): () => void;
   /** Whether the form needs a choice, for `aria-required` on the trigger. */
   readonly required: ReadonlySignal<boolean>;
-  /** Commit a selection (single: replace + close; multiple: toggle + stay open). Emits `change`. */
+  /** Commit a selection (single: replace + close; multiple: toggle + stay open). Fires `input` and
+   * `change`. */
   select(value: string): void;
   /** The selected values as a set, for a part that tests membership in an effect. */
   readonly selectedSet: ReadonlySignal<ReadonlySet<string>>;
@@ -141,15 +143,6 @@ export interface SelectContext {
 export const SELECT_CONTEXT: Context<SelectContext> = createContext<SelectContext>(
   Symbol('sb-select-context')
 );
-
-/** Detail of the `change` `CustomEvent` the root emits on every selection commit. `value` is the
- * primary selected value (the just-selected one in multiple mode, or `null` when a single select is
- * cleared); `values` is the full selection set; both are provided so a single- or multiple-select
- * consumer reads whichever it needs. */
-export interface SelectChangeDetail {
-  readonly value: string | null;
-  readonly values: readonly string[];
-}
 
 /** Items PageUp and PageDown move the highlight by (the APG listbox and select-only combobox value). */
 const PAGE_SIZE = 10;
@@ -580,7 +573,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
         this.#highlightedSig.set(value);
       });
       this.syncForm();
-      this.#emitChange(value);
+      reportChoice(this);
       // Multiple keeps the listbox open (APG multi-select); anchor stays live.
     } else {
       // Re-picking the already-selected value only closes: a native `<select>` emits no second
@@ -588,19 +581,10 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       const unchanged = current.length === 1 && current[0] === value;
       if (!unchanged) {
         this.#show([value]);
-        this.#emitChange(value);
+        reportChoice(this);
       }
       this.#setOpen(false);
     }
-  }
-
-  #emitChange(value: string | null): void {
-    this.dispatchEvent(
-      new CustomEvent<SelectChangeDetail>('change', {
-        bubbles: true,
-        detail: { value, values: this.#selectedSig.peek() },
-      })
-    );
   }
 
   #scrollHighlightedIntoView(): void {

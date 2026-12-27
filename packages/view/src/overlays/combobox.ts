@@ -41,6 +41,7 @@ import {
 } from '../forms/form-control.js';
 import type { Dispose } from '../signals.js';
 import { listenOutsidePointer } from './popover-visibility.js';
+import { reportChoice } from '../forms/value-events.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
 
 /** One selectable option: the value committed on selection, and the label shown/matched against the query. */
@@ -71,7 +72,7 @@ export interface ComboboxConfiguration {
   readonly name?: string;
   /** Text shown when nothing matches the query. Default `'No matches'`. */
   readonly noMatchLabel?: string;
-  /** Called with the chosen option's `value` when the selection changes. */
+  /** Called with the chosen option's `value` when the user chooses it. */
   readonly onChange?: (value: string) => void;
   readonly options: readonly ComboboxOption[];
   readonly placeholder?: string;
@@ -132,6 +133,8 @@ const MAX_RENDERED_OPTIONS = 100;
 const NO_OPTIONS: readonly ComboboxOption[] = [];
 
 const defaultMoreLabel = (count: number): string => `${count} more`;
+
+const stopEvent = (event: Event): void => event.stopPropagation();
 
 let comboboxSeq = 0;
 
@@ -291,21 +294,13 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     this.#renderView();
   }
 
-  /** Shows the default. As with every value the browser changes, `onChange` is told, so a host that
-   * keeps the value in its configuration does not write the old one back. */
   protected override resetFormValue(): void {
-    this.#replace(this.defaultValue);
+    this.value = this.defaultValue;
     this.#changed = false;
   }
 
   protected override restoreFormState(state: string | null): void {
-    if (state !== null) this.#replace(state);
-  }
-
-  #replace(value: string): void {
-    const previous = this.#value;
-    this.value = value;
-    if (value !== previous) this.#config?.onChange?.(value);
+    if (state !== null) this.value = state;
   }
 
   public connectedCallback(): void {
@@ -448,13 +443,16 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
 
   #selectOption(option: ComboboxOption): void {
     if (this.#isInert() || option.disabled === true) return;
+    const changed = option.value !== this.#value;
     this.#value = option.value;
     this.#changed = true;
     this.#query = option.label;
     this.#edited = false;
     this.#closeList();
     this.#renderView();
-    this.#config?.onChange?.(option.value);
+    const report = (): void => this.#config?.onChange?.(option.value);
+    if (changed) reportChoice(this, report);
+    else report();
     this.querySelector<HTMLInputElement>('[data-combobox-input]')?.focus();
   }
 
@@ -514,6 +512,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   };
 
   readonly #onInput = (event: Event): void => {
+    // Typing filters. The element reports when the value changes, which is on a choice.
+    event.stopPropagation();
     this.#query = (event.currentTarget as HTMLInputElement).value;
     this.#edited = true;
     // Typing (re)opens the list; highlight the first match, or nothing when there are none.
@@ -646,6 +646,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
           type="text"
           .value=${this.#query}
           @blur=${this.#onBlur}
+          @change=${stopEvent}
           @click=${this.#onClick}
           @focus=${this.#onFocus}
           @input=${this.#onInput}

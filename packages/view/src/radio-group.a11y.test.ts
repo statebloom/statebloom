@@ -6,7 +6,7 @@
 // assertions, no @testing-library).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { CompoundHostElement } from './compound-host-element.js';
-import { defineRadioGroup, RadioGroupElement, type RadioGroupChangeDetail } from './radio-group.js';
+import { defineRadioGroup, RadioGroupElement } from './radio-group.js';
 
 beforeAll(() => {
   // Idempotent + guarded (defineElement) — registers sb-radio-group / sb-radio.
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 interface Mounted {
-  changes: RadioGroupChangeDetail[];
+  changes: Array<{ value: string }>;
   el: RadioGroupElement;
   radios: CompoundHostElement[];
 }
@@ -51,9 +51,9 @@ function mount(options: MountOptions = {}): Mounted {
     el.append(radio);
   }
 
-  const changes: RadioGroupChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<RadioGroupChangeDetail>).detail);
+  const changes: Array<{ value: string }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value });
   });
 
   // Root connects (and provides context) before its children in tree order — append the whole subtree.
@@ -570,9 +570,9 @@ describe('RadioGroup — native form lifecycle', () => {
       radio.textContent = option.label;
       el.append(radio);
     }
-    const changes: RadioGroupChangeDetail[] = [];
-    el.addEventListener('change', (event) => {
-      changes.push((event as CustomEvent<RadioGroupChangeDetail>).detail);
+    const changes: Array<{ value: string }> = [];
+    el.addEventListener('change', () => {
+      changes.push({ value: el.value });
     });
     document.body.append(el);
     const radios = Array.from(el.querySelectorAll<CompoundHostElement>('[role="radio"]'));

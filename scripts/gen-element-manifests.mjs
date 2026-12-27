@@ -40,7 +40,8 @@
 //   - a class that extends `formControl(Base)` is read as one that extends `Base`. Such a class, and one
 //     that extends `FormAssociatedElement`, also gets the public members of `FormControlElement` (and
 //     of that base) and the form attributes, unless its declaration lists them.
-//   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
+//   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events. A call to
+//     `reportInput`, `reportChange` or `reportChoice` there declares `input`, `change` or both.
 //   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`. For a class
 //     that extends a base in another package (`ui` extending `view`'s `FormAssociatedElement`), the
 //     base's states and members are read from that package's sources.
@@ -379,7 +380,18 @@ const constantsOf = (sf) =>
     .map((declaration) => [declaration.name.text, declaration]);
 
 /** The type of a platform event an element can declare as `'native'`. */
-const NATIVE_EVENTS = { change: 'Event', click: 'PointerEvent', input: 'Event' };
+const NATIVE_EVENTS = { change: 'Event', click: 'PointerEvent', input: 'InputEvent' };
+
+/** The events a call to one of the shared value reporters fires (`forms/value-events.ts`). */
+const VALUE_REPORTERS = {
+  reportChange: ['change'],
+  reportChoice: ['input', 'change'],
+  reportInput: ['input'],
+};
+const VALUE_EVENTS = {
+  change: 'The value is committed.',
+  input: 'The value changes.',
+};
 
 /** The `declareElement({…})` object behind `class X extends declaredElement(name)`, or `undefined`. */
 function declarationOf(chain, constants, path) {
@@ -643,8 +655,12 @@ function membersOf(chain) {
 
 function eventsOf(chain) {
   const events = new Map();
+  const reported = new Set();
   for (const cls of chain) {
     const visit = (n) => {
+      if (ts.isCallExpression(n) && ts.isIdentifier(n.expression)) {
+        for (const name of VALUE_REPORTERS[n.expression.text] ?? []) reported.add(name);
+      }
       if (
         ts.isNewExpression(n) &&
         ts.isIdentifier(n.expression) &&
@@ -679,7 +695,11 @@ function eventsOf(chain) {
     };
     visit(cls);
   }
-  return [...events.values()];
+  const values = Object.entries(VALUE_EVENTS)
+    .filter(([name]) => reported.has(name))
+    .reverse()
+    .map(([name, description]) => ({ name, type: { text: NATIVE_EVENTS[name] }, description }));
+  return [...values, ...events.values()];
 }
 
 function statesOf(chain) {

@@ -281,6 +281,8 @@ class CommandView {
   }
 
   readonly #onInput = (event: Event): void => {
+    // The query is not a value: a form around the list hears nothing of it.
+    event.stopPropagation();
     this.#query = (event.target as HTMLInputElement).value;
     this.#activeIndex = 0;
     this.#navigated = true;
@@ -365,6 +367,7 @@ class CommandView {
           role="combobox"
           .value=${this.#query}
           @blur=${this.#onBlur}
+          @change=${(event: Event): void => event.stopPropagation()}
           @input=${this.#onInput}
           @keydown=${this.#onKeyDown}
         />

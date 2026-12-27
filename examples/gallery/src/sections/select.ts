@@ -5,7 +5,7 @@ import {
   selectTriggerClass,
   type SelectSize,
 } from '@statebloom/ui/select';
-import { defineSelect, type SelectChangeDetail } from '@statebloom/view/overlays';
+import { defineSelect, type SelectElement } from '@statebloom/view/overlays';
 import { html, signal, type TemplateResult } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -100,8 +100,7 @@ export const section: GallerySection = {
           class=${selectClass()}
           name="country"
           value="fr"
-          @change=${(event: CustomEvent<SelectChangeDetail>) =>
-            country.set(event.detail.value ?? '')}
+          @change=${(event: Event) => country.set((event.currentTarget as SelectElement).value)}
         >
           <sb-select-trigger
             aria-labelledby="select-country-label"
@@ -123,7 +122,7 @@ export const section: GallerySection = {
           multiple
           name="topics"
           .values=${['security']}
-          @change=${(event: CustomEvent<SelectChangeDetail>) => topics.set(event.detail.values)}
+          @change=${(event: Event) => topics.set((event.currentTarget as SelectElement).values)}
         >
           <sb-select-trigger
             aria-labelledby="select-topics-label"

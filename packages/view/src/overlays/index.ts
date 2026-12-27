@@ -64,7 +64,6 @@ export {
   defineSelect,
   type SelectContext,
   type SelectItemHandle,
-  type SelectChangeDetail,
 } from './select.js';
 export {
   subscribeToastRetractions,

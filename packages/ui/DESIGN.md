@@ -269,8 +269,8 @@ element therefore observes the attribute and adds its own names again. It record
 so an update never removes one that the host had put there.
 
 Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
-event listener. Notifications (`onPageChange`, `onActivate`, a group's `onChange`) are paired with a
-`CustomEvent`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
+event listener. Notifications are paired with an event: `onPageChange` and `onActivate` with a
+`CustomEvent`, and a value control's `onInput` or `onChange` with `input` and `change`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
 so a second event would only repeat it. `rejectNotice()`'s
 `reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
 

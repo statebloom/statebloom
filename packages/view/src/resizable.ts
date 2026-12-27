@@ -53,6 +53,7 @@ import { hasCommandModifier } from './modifier-keys.js';
 import { checkResizableName } from './resizable-name-check.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
+import { reportChange, reportChoice, reportInput } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
 import { reflectAttribute } from './reflect-attribute.js';
@@ -62,12 +63,6 @@ import { upgradeProperties } from './upgrade-properties.js';
  * bar between side-by-side panes; `'horizontal'` is a horizontal bar between stacked panes. Read the
  * module header's vocabulary warning before mapping this onto shadcn's `direction`. */
 export type ResizableOrientation = 'horizontal' | 'vertical';
-
-/** Detail of the `change` `CustomEvent` emitted on every committed move of the separator. `value` is
- * the primary pane's size as a percentage of the host's content box along the split axis. */
-export interface ResizableChangeDetail {
-  readonly value: number;
-}
 
 const DEFAULT_VALUE = 50;
 const DEFAULT_MIN = 10;
@@ -119,6 +114,8 @@ export class ResizableElement extends HTMLElementBase {
   /** Signed distance from the pointer to the handle's inline/block-start edge, fixed at grab time so
    * the handle does not jump under the cursor on the first move. */
   #grabDelta = 0;
+  /** The value when the drag began. */
+  #dragStart: number | null = null;
   #connected = false;
   /** The authored `value` attribute has been read (first connect). */
   #initialised = false;
@@ -401,25 +398,26 @@ export class ResizableElement extends HTMLElementBase {
     return Math.min(Math.max(value, min), Math.max(min, max));
   }
 
+  /** A step of the user's that is committed at once. */
+  #userSet(next: number): void {
+    if (this.#setValue(next)) reportChoice(this);
+  }
+
   /**
-   * Commit a new primary-pane percentage. `collapse` is the single caller (`Enter`) allowed to move
+   * Set the primary-pane percentage and return whether it moved. It reports nothing: code writes come
+   * here too. `collapse` is the single caller (`Enter`) allowed to move
    * the separator without discarding the collapse memory; every other path drops it, so a restore
    * can never resurrect a position the user has since moved away from.
    */
-  #setValue(next: number, options: { collapse?: boolean } = {}): void {
+  #setValue(next: number, options: { collapse?: boolean } = {}): boolean {
     const clamped = this.#clamp(next);
     // A write that does not move the value (a host echoing `change` into the `value` attribute,
     // possibly asynchronously) must not discard the collapse memory.
-    if (clamped === this.#value) return;
+    if (clamped === this.#value) return false;
     if (options.collapse !== true) this.#forgetCollapse();
     this.#value = clamped;
     this.#sync();
-    this.dispatchEvent(
-      new CustomEvent<ResizableChangeDetail>('change', {
-        bubbles: true,
-        detail: { value: clamped },
-      })
-    );
+    return true;
   }
 
   #forgetCollapse(): void {
@@ -433,7 +431,7 @@ export class ResizableElement extends HTMLElementBase {
     if (this.#collapsedFrom !== null) {
       const restore = this.#collapsedFrom;
       this.#forgetCollapse();
-      this.#setValue(restore);
+      this.#userSet(restore);
       return;
     }
     const min = this.min;
@@ -442,6 +440,7 @@ export class ResizableElement extends HTMLElementBase {
     this.#setValue(min, { collapse: true });
     this.#collapsedFrom = previous;
     this.customStates.set('collapsed', true);
+    reportChoice(this);
   }
 
   // ── Rendering (structural inline style only; see the module header) ───────────────────────────
@@ -531,23 +530,23 @@ export class ResizableElement extends HTMLElementBase {
         // §5j rule 4: resolved per keystroke, never cached (see the module header's RTL note).
         const inline = resolveTextDirection(this) === 'rtl' ? -1 : 1;
         const towardMax = event.key === 'ArrowRight' ? inline : -inline;
-        this.#setValue(this.#value + step * towardMax);
+        this.#userSet(this.#value + step * towardMax);
         return;
       }
       case 'ArrowUp':
       case 'ArrowDown': {
         if (vertical) return; // inline-axis splitter: leave the block pair to the page
         event.preventDefault();
-        this.#setValue(this.#value + (event.key === 'ArrowDown' ? step : -step));
+        this.#userSet(this.#value + (event.key === 'ArrowDown' ? step : -step));
         return;
       }
       case 'Home':
         event.preventDefault();
-        this.#setValue(this.min);
+        this.#userSet(this.min);
         return;
       case 'End':
         event.preventDefault();
-        this.#setValue(this.max);
+        this.#userSet(this.max);
         return;
       case 'Enter':
         event.preventDefault();
@@ -561,7 +560,7 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onStepClick = (event: Event): void => {
     const control = event.currentTarget as HTMLElement;
     const delta = control.dataset.resizableStep === 'decrease' ? -this.step : this.step;
-    this.#setValue(this.#value + delta);
+    this.#userSet(this.#value + delta);
   };
 
   // ── Pointer ───────────────────────────────────────────────────────────────────────────────────
@@ -581,6 +580,7 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onPointerDown = (event: PointerEvent): void => {
     const handle = this.#handle;
     if (!handle || event.button > 0) return;
+    this.#dragStart = this.#value;
     this.#grabDelta = this.#axisPosition(event) - this.#originOf(handle.getBoundingClientRect());
     this.#dragPointerId = event.pointerId;
     handle.setAttribute('data-dragging', '');
@@ -610,6 +610,7 @@ export class ResizableElement extends HTMLElementBase {
     if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
     this.#trackPointer(event);
     this.#endDrag(event);
+    this.#commitDrag();
   };
 
   // A cancelled pointer (the UA took it over, e.g. a scroll gesture won) does not commit a final
@@ -618,13 +619,22 @@ export class ResizableElement extends HTMLElementBase {
   readonly #onPointerCancel = (event: PointerEvent): void => {
     if (this.#dragPointerId === null || event.pointerId !== this.#dragPointerId) return;
     this.#endDrag(event);
+    this.#commitDrag();
   };
 
   // Capture can be lost with no pointerup/pointercancel (the handle re-parented, another
   // element took capture); a drag left running would keep resizing on a later hover move.
   readonly #onLostPointerCapture = (): void => {
     this.#endDrag();
+    this.#commitDrag();
   };
+
+  /** The end of a drag commits what its moves set. A disconnect ends a drag and reports nothing. */
+  #commitDrag(): void {
+    const start = this.#dragStart;
+    this.#dragStart = null;
+    if (start !== null && start !== this.#value) reportChange(this);
+  }
 
   #trackPointer(event: PointerEvent): void {
     // `value` is a percentage of the content box, so border and padding are excluded from
@@ -643,7 +653,7 @@ export class ResizableElement extends HTMLElementBase {
     const origin = this.#originOf(rect) + (rtl ? -endInset : startInset);
     const pixels = (this.#axisPosition(event) - this.#grabDelta - origin) * sign;
     // Resolve to 0.01 %: whole percents would step 25.6 px on a 2560 px host.
-    this.#setValue(Math.round((pixels / size) * 10_000) / 100);
+    if (this.#setValue(Math.round((pixels / size) * 10_000) / 100)) reportInput(this);
   }
 
   #endDrag(event?: PointerEvent): void {

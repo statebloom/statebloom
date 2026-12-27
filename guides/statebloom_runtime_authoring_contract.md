@@ -4,7 +4,7 @@
 (`signals.ts`) and the owned renderer/controller layer (`reactive-controller.ts`, `define-view.ts`,
 `render.ts`). This page collects two pieces of authoring know-how in one place: **when a write
 reaches the screen** (the two-clock scheduling model), and **how a component talks to the outside
-world** (callback-props and `CustomEvent`). It is written for contributors to this repository and
+world** (events on elements, callbacks in factories). It is written for contributors to this repository and
 for adopters of the published package.
 
 This document describes existing runtime behavior and one convention (the events rule below). It
@@ -162,21 +162,20 @@ the user pauses. It sits in the middle of the commonly cited 150-400ms search-as
 
 ## 2. Events: the decision, and the typed-augmentation recipe
 
-**Decision (binding on the generic layer):** typed **callback-props**, meaning function options passed
-into a factory's or component's options object (`defineView`'s `state`/`template` closures, the
-primitive factories' `onClick`-style options such as `button({ onClick })`), are the convention for
-component APIs in `@statebloom/view` and the primitives built on it, **for same-runtime composition**.
-An application view mounting a primitive from a lit-html template receives every callback-prop as a
-property.
+**Decision (binding on the generic layer):** an element reports with **events**, and a factory takes
+**callbacks** (ADR-0041 §5). A published element has no `on…` property. A factory's options object
+(`switchControl({ onChange })`, `button({ onClick })`) takes a callback named `on` plus the event name,
+which the factory attaches as a listener on the tag. There is one channel on the element, so a host
+framework and a same-runtime application hear the same thing.
 
-**The subset of an API that crosses a host boundary also gets a second, declared channel:** a
-`CustomEvent`. `CustomEvent` is the channel for "an element that does not know, and should not need
-to know, who is listening", and that includes the case where the consumer is another framework.
+The elements that still take a `configuration` object with callbacks keep them until each moves to
+properties. They fire the events below already, so a callback there is the second channel and goes
+with `configuration`.
 
-### The host-boundary consequence of the convention above
+### Why not callback properties
 
-**No framework host delivers an `on*`-named callback-prop as a DOM property.** Measured against the
-versions pinned in `examples/framework-interop-conformance/README.md`: React 19 and Svelte 5 strip
+**No framework host delivers an `on*`-named property to an element as a DOM property.** Measured against
+the versions pinned in `examples/framework-interop-conformance/README.md`: React 19 and Svelte 5 strip
 `on` and `addEventListener` the verbatim remainder, so `onCountChange` becomes a listener for
 `CountChange`; Vue 3 hyphenates, so the same prop becomes a listener for `count-change`; Solid 1.9
 lowercases, so it becomes `countchange`. Angular 22 refuses `[onCountChange]` with NG0306, but the
@@ -184,53 +183,35 @@ lowercases, so it becomes `countchange`. Angular 22 refuses `[onCountChange]` wi
 follows it lands in the same place. In every case the element's property stays at its declared
 default and **the callback never fires**, with no attribute, no type error, and no warning in a
 production build. In development builds, `defineView` warns when a listener for any derived name is
-attached while the declared callback-property is still at its default. The warning is a safety net
-for the callback-props the dual-channel rule below does not cover; it is not a substitute for that
-rule.
+attached while a declared callback property is still at its default.
 
-This is not an edge case. It is the first thing that happens when someone follows this section's own
-recommendation from outside `@statebloom/view`, which is why the consequence is stated here rather than
-only cross-referenced.
+Vue's failure mode is the worst of these: the spelling a React or Svelte adopter carries over,
+`oncount-change`, registers nothing in Vue **and** writes the handler's own source text into the DOM as
+an attribute, leaving `oncount-change="(event) => {...}"` on the element.
 
-Vue's failure mode is the worst of these and is worth naming separately: the spelling a React or
-Svelte adopter carries over, `oncount-change`, registers nothing in Vue **and** writes the handler's
-own source text into the DOM as an attribute, leaving `oncount-change="(event) => {...}"` on the
-element.
+### Value controls fire `input` and `change`
 
-### The dual-channel rule
+A value control fires the platform's `input` while its value changes and `change` when it is committed,
+from the tag, bubbling, after the value, the form value and the validity are updated. Where the platform
+has one step (checkbox, switch, select, radio, toggle) both fire together. `input` is an `InputEvent`
+with the `data`, `inputType` and `isComposing` of the event behind it. The `input` and `change` of a
+control the element rendered are stopped; a control the author wrote fires its own and the element adds
+none. Writing from code, a form reset and a state restore fire nothing. A host reads the value from
+`event.target`.
 
-**An API that crosses a host boundary ships both channels: the callback-prop, and a declared event
-emitted from the same place at the same moment with the same detail.** Same-runtime composition uses
-the callback-prop, which keeps its name. The event gives the host's interception something real to
-land on: the host converts the prop into a listener regardless, so the element provides an event for
-that listener to hear.
+The elements of this repository report through `reportInput()`, `reportChange()` and `reportChoice()`
+(`packages/view/src/forms/value-events.ts`), which the manifest generator reads, and a declared element
+declares `input` and `change` as `'native'`.
 
-### The criterion: what "crosses a host boundary" means
+### Other events
 
-Two conditions, both facts rather than forecasts, and **both** must hold:
-
-1. **The element is exported from a published package entry** (`@statebloom/ui` or
-   `@statebloom/view`), so it appears in that package's `custom-elements.json`. Code this
-   repository does not own can therefore place the tag in its own markup.
-2. **The callback is declared in the element's `properties` channel**, i.e. it is part of the
-   element's documented input surface rather than a closure internal to a `defineView` `state()`.
-
-Two cases that look close and do not qualify:
-
-- **A factory option is not a boundary.** `button({ onClick })` is a TypeScript function call in the
-  same program that calls the factory. There is no attribute and no property for a host to intercept,
-  because the host never sees the call. Only element inputs are at risk.
-- **An element composed only inside its own application is not a boundary.** The application's own
-  StateBloom views mount it from lit-html templates, where a callback-prop is delivered as a
-  property. It fails condition 1.
-
-"Likely to be adopted from another framework" is not part of the test. Condition 1 is a fact about
-the package's exports that can be read off the manifest; a criterion an author has to forecast is
-one two authors will answer differently.
+Every other event is a `CustomEvent` named for what changed or what the user acted on, with a typed
+`detail`: `page-change`, `row-activate`, `overlay-close`. Writing from code fires none. A function
+whose result the element needs is a property named for what it does, such as `parse` or `filter`.
 
 ### The canonical name shape: kebab-case
 
-**Declared boundary events are named in kebab-case**: `value-change`, `count-change`,
+**Declared events other than `input` and `change` are named in kebab-case**: `value-change`, `count-change`,
 `overlay-close`. Every candidate shape was run against all host frameworks (React, Vue and Svelte in
 chromium, firefox and webkit; Solid and Angular in happy-dom), and kebab-case is **the only shape
 reachable from all of them**. The alternatives each fail on at least one host:
@@ -282,7 +263,7 @@ recovers the detail type for the emitted declaration from the same source.
 // count-button.ts
 import { defineView, eventType, html, signal } from '@statebloom/view';
 
-/** Detail payload for the `count-change` boundary event. */
+/** Detail payload for the `count-change` event. */
 export interface CountChangeDetail {
   count: number;
 }
@@ -301,20 +282,11 @@ defineView({
   events: {
     'count-change': eventType<CountChangeDetail>(),
   },
-  properties: {
-    // The callback-prop stays the same-runtime convention. `properties` takes the default value,
-    // which is what fixes the type.
-    onCountChange: undefined as ((detail: CountChangeDetail) => void) | undefined,
-  },
-  state: ({ onCountChange }, host) => {
+  state: (_inputs, host) => {
     const count = signal(0);
     const bump = () => {
       count.set(count() + 1);
-      const detail = { count: count() };
-      // Both channels from one call site, at the same moment, with the same detail. Two call sites
-      // are two things to remember, and forgetting one is the silent failure this section describes.
-      onCountChange()?.(detail);
-      host.emit('count-change', detail);
+      host.emit('count-change', { count: count() });
     };
     return { bump, count };
   },
@@ -339,23 +311,11 @@ Two rules make the augmentation hold in practice:
   event name and its detail shape are that module's contract, and `declare global` merges correctly
   regardless of which file it lives in as long as it is included in the program.
 
-**Where callback-props live on `defineView`:** `defineView` has two input channels, declared
-side by side in the same `{ props, properties, state, template }` call. `props` reflects as observed,
-kebab-cased HTML attributes and is limited to coercible primitives (`string | number | boolean`); it
-cannot carry a callback. `properties` is the rich, property-only channel (objects, arrays, callbacks,
-and `Renderable` content), never reflected as an attribute, never coerced, with updates deduped by
-`Object.is`. A callback-prop input on a `defineView` element is therefore always declared under
-`properties` and never under `props`. The decision table for choosing between the two channels per input (and
-the reserved-name rule that makes a shadowing input name throw at definition time) is the authoring
-page's "Rich inputs" section (`site/src/pages/getting-started.astro#inputs`); this paragraph only
-states the callback-prop corollary.
-
-### What this does not cover
-
-A callback-prop that does **not** meet the criterion still fails silently under a host. The
-development-mode warning described above turns that into a named failure. Do not widen the
-dual-channel rule to cover it by declaring events for everything: an event name is public surface,
-and the package's export snapshot makes adding one a one-way door.
+**A callback on a `defineView` element of your own** is declared under `properties` (the rich,
+property-only channel, never reflected as an attribute) and never under `props`. It works for a
+same-runtime view and fails silently under a host, as described above, so give a tag that others
+place in their markup an event instead. An event name is public surface: the package's export
+snapshot makes adding one a one-way door.
 
 ---
 

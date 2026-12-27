@@ -31,6 +31,7 @@ export {
   type FormSubmission,
   type NativeFormControl,
 } from './form-control.js';
+export { reportChange, reportChoice, reportInput } from './value-events.js';
 export {
   configureDefaultFormMessages,
   formMessageSource,

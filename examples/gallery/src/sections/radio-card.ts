@@ -1,4 +1,4 @@
-import { defineRadioGroup, type RadioGroupChangeDetail } from '@statebloom/view';
+import { defineRadioGroup, type RadioGroupElement } from '@statebloom/view';
 import { radioCardClass, radioGroupCardClass } from '@statebloom/ui/radio-card';
 import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
@@ -38,8 +38,7 @@ export const section: GallerySection = {
           class=${radioGroupCardClass()}
           name="conflict"
           value="ask"
-          @change=${(event: CustomEvent<RadioGroupChangeDetail>) =>
-            conflict.set(event.detail.value)}
+          @change=${(event: Event) => conflict.set((event.currentTarget as RadioGroupElement).value)}
         >
           <sb-radio class=${radioCardClass()} value="server">Server wins</sb-radio>
           <sb-radio class=${radioCardClass()} value="ask">Ask me</sb-radio>
@@ -54,7 +53,7 @@ export const section: GallerySection = {
           aria-label="Delivery"
           class=${radioGroupCardClass()}
           name="delivery"
-          @change=${(event: CustomEvent<RadioGroupChangeDetail>) => whole.set(event.detail.value)}
+          @change=${(event: Event) => whole.set((event.currentTarget as RadioGroupElement).value)}
         >
           <sb-radio class=${radioCardClass()} value="standard">Standard delivery</sb-radio>
           <sb-radio class=${radioCardClass()} value="express">Express delivery</sb-radio>

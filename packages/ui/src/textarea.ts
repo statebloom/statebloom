@@ -37,7 +37,10 @@ import {
   FormAssociatedElement,
   type FormSchemaResult,
   type NativeFormControl,
+  reportInput,
+  reportChange,
 } from '@statebloom/view/forms';
+import { TypedCommit } from './typed-commit.js';
 
 /** Configuration for `<sb-textarea>`. */
 export interface TextareaConfiguration {
@@ -381,6 +384,8 @@ export class TextareaElement extends FormAssociatedElement<
         maxlength=${ifDefined(config.maxLength)}
         rows=${ifDefined(config.rows)}
         .value=${this.draft.value}
+        @blur=${this.#handleCommit}
+        @change=${this.#handleCommit}
         @input=${this.#handleInput}
       ></textarea>
       ${
@@ -392,10 +397,21 @@ export class TextareaElement extends FormAssociatedElement<
     `;
   }
 
+  readonly #typed = new TypedCommit();
+
   readonly #handleInput = (event: Event): void => {
+    event.stopPropagation();
+    const before = this.value;
     const value = (event.currentTarget as HTMLTextAreaElement).value;
     this.updateDraft({ value });
-    this.currentConfiguration.onInput?.(value);
+    this.#typed.edit(this, before, () =>
+      reportInput(this, event as InputEvent, () => this.currentConfiguration.onInput?.(value))
+    );
+  };
+
+  readonly #handleCommit = (event: Event): void => {
+    event.stopPropagation();
+    if (this.#typed.take(this)) reportChange(this);
   };
 }
 

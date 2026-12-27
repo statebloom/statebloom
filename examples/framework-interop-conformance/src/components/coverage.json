@@ -1,6 +1,6 @@
 {
   "sb-accordion": {
-    "events": ["change"],
+    "events": ["change", "input"],
     "parts": ["sb-accordion-item", "sb-accordion-panel", "sb-accordion-trigger"]
   },
   "sb-avatar": {},
@@ -8,18 +8,18 @@
   "sb-breadcrumb": {},
   "sb-button": { "events": ["click"] },
   "sb-card": {},
-  "sb-checkbox": {},
-  "sb-checkbox-group": { "events": ["items-change"] },
-  "sb-combobox": {},
+  "sb-checkbox": { "events": ["change", "input"] },
+  "sb-checkbox-group": { "events": ["change", "input"] },
+  "sb-combobox": { "events": ["change", "input"] },
   "sb-command": {},
   "sb-context-menu": {},
   "sb-data-list": {},
-  "sb-date-picker": {},
+  "sb-date-picker": { "events": ["change", "input"] },
   "sb-declarative-form": {},
   "sb-empty-state": {},
   "sb-error-state": { "events": ["error-state-action"] },
-  "sb-input": {},
-  "sb-input-otp": {},
+  "sb-input": { "events": ["change", "input"] },
+  "sb-input-otp": { "events": ["change", "input"] },
   "sb-item": {},
   "sb-menu": {},
   "sb-menubar": {},
@@ -27,15 +27,15 @@
   "sb-pagination": { "events": ["page-change"] },
   "sb-popover": {},
   "sb-progress": {},
-  "sb-radio-group": { "events": ["change"], "parts": ["sb-radio"] },
+  "sb-radio-group": { "events": ["change", "input"], "parts": ["sb-radio"] },
   "sb-reject-notice": {},
-  "sb-resizable": { "events": ["change"] },
+  "sb-resizable": { "events": ["change", "input"] },
   "sb-select": {
-    "events": ["change"],
+    "events": ["change", "input"],
     "parts": ["sb-select-content", "sb-select-item", "sb-select-trigger"]
   },
   "sb-skeleton": {},
-  "sb-slider": {},
+  "sb-slider": { "events": ["change", "input"] },
   "sb-sparkline": {},
   "sb-spinner": {},
   "sb-switch": { "events": ["change", "input"] },
@@ -51,10 +51,10 @@
       "window-change"
     ]
   },
-  "sb-tabs": {},
-  "sb-textarea": {},
+  "sb-tabs": { "events": ["change", "input"] },
+  "sb-textarea": { "events": ["change", "input"] },
   "sb-toaster": {},
-  "sb-toggle-group": { "events": ["change"], "parts": ["sb-toggle"] },
+  "sb-toggle-group": { "events": ["change", "input"], "parts": ["sb-toggle"] },
   "sb-tooltip": {},
   "sb-virtual-list": {
     "events": [

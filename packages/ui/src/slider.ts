@@ -46,7 +46,13 @@ import {
   upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
-import { type ConfiguredControl, formControl, type FormSubmission } from '@statebloom/view/forms';
+import {
+  type ConfiguredControl,
+  formControl,
+  type FormSubmission,
+  reportChange,
+  reportInput,
+} from '@statebloom/view/forms';
 import { cn } from './cn.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -250,6 +256,8 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
   /** Whether the value was written, moved or restored since it last showed the default. */
   #changed = false;
   #dragging = false;
+  /** The value when the pointer gesture began. */
+  #gestureStart: SliderValue | null = null;
   #rangeDraggingIndex: 0 | 1 | null = null;
   /** Value of a collapsed pair that a gesture began exactly on; the thumb to drag is chosen by
    * the first movement's value-space direction. `null` when no such gesture is in flight. */
@@ -407,7 +415,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     this.#written = clamped;
     this.#changed = true;
     this.#renderView();
-    config.onChange?.(clamped);
+    reportInput(this, undefined, () => config.onChange?.(clamped));
   }
 
   #commitRange(index: 0 | 1, next: number): void {
@@ -427,7 +435,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     this.#written = nextPair;
     this.#changed = true;
     this.#renderView();
-    config.onChange?.([...nextPair]);
+    reportInput(this, undefined, () => config.onChange?.([...nextPair]));
   }
 
   /** `'rtl'` when this slider is rendered in a right-to-left context. Read per interaction (never
@@ -496,7 +504,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
         return;
     }
     event.preventDefault();
-    this.#commit(next);
+    this.#step(() => this.#commit(next));
   };
 
   #handleRangeKeydown(event: KeyboardEvent, index: 0 | 1): void {
@@ -539,7 +547,21 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
         return;
     }
     event.preventDefault();
-    this.#commitRange(index, next);
+    this.#step(() => this.#commitRange(index, next));
+  }
+
+  /** A key press is a whole gesture: the platform commits it at once. */
+  #step(move: () => void): void {
+    const before = this.value;
+    move();
+    if (!sameValue(before, this.value)) reportChange(this);
+  }
+
+  /** The end of a pointer gesture commits what its moves set. */
+  #commitGesture(): void {
+    const start = this.#gestureStart;
+    this.#gestureStart = null;
+    if (start !== null && !sameValue(start, this.value)) reportChange(this);
   }
 
   readonly #onRangeLowerKeydown = (event: KeyboardEvent): void =>
@@ -560,6 +582,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
       // native-`<input type="range">` parity behaviour) still works either way.
     }
     this.#dragging = true;
+    this.#gestureStart = this.value;
     this.#commit(this.#valueFromClientX(event.clientX));
     // Ensure `data-dragging` is visible even when the click landed exactly on the current value
     // (`#commit` is a no-op re-render in that case).
@@ -582,12 +605,14 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
       // See `#onPointerDown`.
     }
     this.#renderView();
+    this.#commitGesture();
   };
 
   readonly #onRangePointerDown = (event: PointerEvent): void => {
     if (this.#isDisabled() || event.button !== 0) return;
     event.preventDefault();
     const track = event.currentTarget as HTMLElement;
+    this.#gestureStart = this.value;
     const raw = this.#valueFromClientX(event.clientX);
     const [lower, upper] = this.#pair;
     // Nearest thumb by value-space distance, per the APG multi-thumb example; ties favor the lower
@@ -651,6 +676,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
       // See `#onPointerDown`.
     }
     this.#renderView();
+    this.#commitGesture();
   };
 
   // No `for` attribute. The thumb is a `div[role="slider"]`, which is not a labelable form control,
@@ -894,19 +920,14 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     return { state, value: entries };
   }
 
-  /** Replace the value outside a user gesture (reset, restore), and tell `onChange` when that
-   * differs from the current value so a controlled consumer stays in step. A value of the other mode
-   * is ignored. */
+  /** Replace the value outside a user gesture (reset, restore). A value of the other mode is
+   * ignored. */
   #replaceValue(next: SliderValue): void {
     const config = this.#config;
     if (!config || Array.isArray(next) !== isRangeConfig(config)) return;
-    const previous = this.value;
+    this.#gestureStart = null;
     this.#endDrag();
     this.#show(next);
-    const { value } = this;
-    if (sameValue(previous, value)) return;
-    if (isRangeConfig(config)) config.onChange?.([...(value as readonly [number, number])]);
-    else config.onChange?.(value as number);
   }
 
   /** A state is a finite number, or for a range a JSON `[lower, upper]` pair with `lower <= upper`.
@@ -931,7 +952,7 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     this.#replaceValue(next as SliderValue);
   }
 
-  /** Form reset restores the default, and tells `onChange` when that differs from the current value. */
+  /** Form reset restores the default. */
   protected override resetFormValue(): void {
     this.#changed = false;
     this.#replaceValue(this.defaultValue);

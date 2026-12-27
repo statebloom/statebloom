@@ -76,11 +76,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<AccordionChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -375,7 +382,22 @@
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
             }
           ],
-          "events": [],
+          "events": [
+            {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
+              "name": "change",
+              "type": {
+                "text": "Event"
+              },
+              "description": "The value is committed."
+            }
+          ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
@@ -839,11 +861,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<SelectChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1199,11 +1228,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<RadioGroupChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1387,11 +1423,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ResizableChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1583,11 +1626,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ToggleGroupChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],
@@ -1644,11 +1694,18 @@
           ],
           "events": [
             {
+              "name": "input",
+              "type": {
+                "text": "InputEvent"
+              },
+              "description": "The value changes."
+            },
+            {
               "name": "change",
               "type": {
-                "text": "CustomEvent<ToggleChangeDetail>"
+                "text": "Event"
               },
-              "description": "bubbles: true, cancelable: false, composed: false"
+              "description": "The value is committed."
             }
           ],
           "slots": [],

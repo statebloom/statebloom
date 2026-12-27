@@ -1,5 +1,5 @@
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
-import { defineToggleGroup, type ToggleGroupChangeDetail } from '@statebloom/view';
+import { defineToggleGroup, type ToggleGroupElement } from '@statebloom/view';
 import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -41,8 +41,7 @@ export const section: GallerySection = {
           class=${segmentedControlClass()}
           type="single"
           value="week"
-          @change=${(event: CustomEvent<ToggleGroupChangeDetail>) =>
-            range.set(event.detail.value ?? '')}
+          @change=${(event: Event) => range.set((event.currentTarget as ToggleGroupElement).value)}
         >
           <sb-toggle class=${segmentedItemClass()} value="day">Day</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="week">Week</sb-toggle>
@@ -58,8 +57,7 @@ export const section: GallerySection = {
           class=${segmentedControlClass()}
           type="multiple"
           value="bold"
-          @change=${(event: CustomEvent<ToggleGroupChangeDetail>) =>
-            layout.set(event.detail.values)}
+          @change=${(event: Event) => layout.set((event.currentTarget as ToggleGroupElement).values)}
         >
           <sb-toggle class=${segmentedItemClass()} value="bold">Bold</sb-toggle>
           <sb-toggle class=${segmentedItemClass()} value="italic">Italic</sb-toggle>

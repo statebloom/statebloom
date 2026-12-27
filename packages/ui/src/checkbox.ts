@@ -50,6 +50,7 @@ import {
   type ConstraintViolation,
   FormAssociatedElement,
   type FormSchemaResult,
+  reportChoice,
 } from '@statebloom/view/forms';
 
 /** `'inline'` (label and box as siblings) or `'card'` (the whole rendered control is the
@@ -438,7 +439,7 @@ export class CheckboxElement extends FormAssociatedElement<
     // `indeterminate` is cleared: a user activation always yields a concrete boolean.
     const next = this.draft.indeterminate ? true : !this.draft.checked;
     this.updateDraft({ checked: next, indeterminate: false });
-    config.onChange?.(next);
+    reportChoice(this, () => config.onChange?.(next));
   };
 
   readonly #onKeydown = (event: KeyboardEvent): void => {

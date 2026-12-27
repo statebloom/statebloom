@@ -44,6 +44,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -103,18 +104,6 @@ export interface AccordionContext {
 export const ACCORDION_CONTEXT: Context<AccordionContext> = createContext<AccordionContext>(
   Symbol('sb-accordion-context')
 );
-
-/** Detail of the `change` `CustomEvent` the Root emits on every toggle commit. Mirrors
- * `ToggleGroupChangeDetail`'s shape: `value` is the value just acted on (single mode: the newly opened
- * value, or `null` when a collapsible close cleared it; multiple mode: whichever value was just
- * toggled, open or closed) — always the right shape for a single-mode consumer reading `.value`.
- * `values` is the full expanded set after the toggle — always the right shape for a multiple-mode
- * consumer reading `.values`. */
-export interface AccordionChangeDetail {
-  readonly type: 'multiple' | 'single';
-  readonly value: string | null;
-  readonly values: readonly string[];
-}
 
 /**
  * The Accordion Root. Owns state, provides {@link ACCORDION_CONTEXT}, and owns the keyboard (all
@@ -328,31 +317,15 @@ export class AccordionElement extends CompoundHostElement {
   #toggle(value: string): void {
     if (this.#disabledSig.peek()) return;
     const current = this.#expandedSig.peek();
+    const open = current.includes(value);
     if (this.#type === 'multiple') {
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      this.#expandedSig.set(next);
-      this.#emitChange(value, next);
-      return;
+      this.#expandedSig.set(open ? current.filter((v) => v !== value) : [...current, value]);
+    } else {
+      // A single, non-collapsible accordion cannot close its open item.
+      if (open && !this.#collapsible) return;
+      this.#expandedSig.set(open ? [] : [value]);
     }
-    if (current.includes(value)) {
-      if (!this.#collapsible) return; // single, non-collapsible: the open item can't close — no-op
-      this.#expandedSig.set([]);
-      this.#emitChange(null, []);
-      return;
-    }
-    this.#expandedSig.set([value]);
-    this.#emitChange(value, [value]);
-  }
-
-  #emitChange(value: string | null, values: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent<AccordionChangeDetail>('change', {
-        bubbles: true,
-        detail: { type: this.#type, value, values },
-      })
-    );
+    reportChoice(this);
   }
 
   /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is

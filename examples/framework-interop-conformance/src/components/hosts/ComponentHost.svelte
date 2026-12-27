@@ -44,7 +44,6 @@
   onedit-commit={onEvent}
   onerror-state-action={onEvent}
   oninput={onEvent}
-  onitems-change={onEvent}
   onoverlay-close={onEvent}
   onpage-change={onEvent}
   onrow-activate={onEvent}

@@ -7,7 +7,7 @@ import {
   selectItemClass,
   selectTriggerClass,
 } from '@statebloom/ui/select';
-import { defineMenu, defineSelect, type SelectChangeDetail } from '@statebloom/view/overlays';
+import { defineMenu, defineSelect, type SelectElement } from '@statebloom/view/overlays';
 import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -55,8 +55,7 @@ export const section: GallerySection = {
           <sb-select
             class=${selectClass()}
             value=${folder()}
-            @change=${(event: CustomEvent<SelectChangeDetail>) =>
-              folder.set(event.detail.value ?? '')}
+            @change=${(event: Event) => folder.set((event.currentTarget as SelectElement).value)}
           >
             <sb-select-trigger
               aria-labelledby="nested-folder-label"

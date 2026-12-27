@@ -350,9 +350,14 @@
             ],
             "events": [
               {
-                "name": "items-change",
-                "description": "bubbles: true, cancelable: false, composed: true",
-                "type": "CustomEvent<CheckboxGroupItemsChangeDetail>"
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -475,6 +480,18 @@
                 "type": "'checkbox'",
                 "read-only": true
               }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
+              }
             ]
           }
         },
@@ -587,6 +604,18 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "DatePickerConfiguration | null"
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -837,6 +866,18 @@
                 "type": "'text'",
                 "read-only": true
               }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
+              }
             ]
           }
         },
@@ -947,6 +988,18 @@
                 "description": "The kind of text the field takes.",
                 "type": "InputType",
                 "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -1119,6 +1172,18 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "SliderConfiguration | null"
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -1395,7 +1460,7 @@
               {
                 "name": "input",
                 "description": "The native event.",
-                "type": "Event"
+                "type": "InputEvent"
               },
               {
                 "name": "change",
@@ -1424,9 +1489,26 @@
           "js": {
             "properties": [
               {
+                "name": "value",
+                "description": "The `value` of the selected tab, or `''`. Writing it selects that tab.",
+                "type": "string"
+              },
+              {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "TabsConfiguration | null"
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -1538,6 +1620,18 @@
                 "description": "`'textarea'`, as on the native control.",
                 "type": "'textarea'",
                 "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }

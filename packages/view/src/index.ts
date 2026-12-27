@@ -70,7 +70,6 @@ export {
   RADIO_GROUP_CONTEXT,
   RADIO_GROUP_DEFAULT_TAG,
   defineRadioGroup,
-  type RadioGroupChangeDetail,
   type RadioGroupContext,
   type RadioItemHandle,
 } from './radio-group.js';
@@ -84,8 +83,6 @@ export {
   TOGGLE_GROUP_CONTEXT,
   TOGGLE_GROUP_DEFAULT_TAG,
   defineToggleGroup,
-  type ToggleChangeDetail,
-  type ToggleGroupChangeDetail,
   type ToggleGroupContext,
   type ToggleGroupItemHandle,
 } from './toggle-group.js';
@@ -103,7 +100,6 @@ export {
   ACCORDION_CONTEXT,
   ACCORDION_DEFAULT_TAG,
   defineAccordion,
-  type AccordionChangeDetail,
   type AccordionContext,
   type AccordionTriggerHandle,
 } from './accordion.js';
@@ -119,7 +115,6 @@ export {
   ResizableElement,
   RESIZABLE_DEFAULT_TAG,
   defineResizable,
-  type ResizableChangeDetail,
   type ResizableOrientation,
 } from './resizable.js';
 // The headless Table. Unlike Select/RadioGroup/ToggleGroup/Accordion (native compound parts,

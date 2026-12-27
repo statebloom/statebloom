@@ -58,6 +58,7 @@ import {
   type ConstraintViolation,
   formControl,
   type FormSubmission,
+  reportChoice,
 } from '@statebloom/view/forms';
 import {
   cx,
@@ -1201,12 +1202,19 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * is only one.
    */
   #commitSingle(config: SingleDatePickerConfiguration, date: CalendarDate): void {
+    const changed = !sameOptionalDate(this.#value, date);
     this.#value = date;
     this.#entryDraft = null;
     this.#entryError = null;
     this.#changed = true;
     this.syncForm();
-    config.onChange?.(toISO(date));
+    this.#report(changed, () => config.onChange?.(toISO(date)));
+  }
+
+  /** A committed value is one step: `input` and `change`, unless it is the value already held. */
+  #report(changed: boolean, callback: () => void): void {
+    if (changed) reportChoice(this, callback);
+    else callback();
   }
 
   /** The single-date config, or `null` in range mode — the narrowing the typed-entry paths need. */
@@ -1227,6 +1235,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   }
 
   readonly #onEntryInput = (event: Event): void => {
+    event.stopPropagation();
     this.#entryDraft = (event.currentTarget as HTMLInputElement).value;
     // Calm feedback: an error is raised at commit time and retracted the moment the user resumes
     // typing, never raised keystroke by keystroke while a value is still half-entered.
@@ -1236,7 +1245,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     }
   };
 
-  readonly #onEntryChange = (): void => {
+  readonly #onEntryChange = (event: Event): void => {
+    event.stopPropagation();
     this.#commitEntry();
   };
 
@@ -1281,7 +1291,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       this.#value = null;
       this.#changed = true;
       this.syncForm();
-      if (hadValue) config.onChange?.('');
+      if (hadValue) reportChoice(this, () => config.onChange?.(''));
       this.#renderAfterEntry(config);
       return true;
     }
@@ -1405,6 +1415,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
    * (the typed route has none open).
    */
   #commitRange(config: RangeDatePickerConfiguration, start: CalendarDate, end: CalendarDate): void {
+    const changed = !sameRange(this.#rangeValue, { end, start });
     this.#rangeValue = { end, start };
     this.#rangeAnchor = null;
     this.#rangeStartDraft = null;
@@ -1412,7 +1423,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     this.#rangeEntryError = null;
     this.#changed = true;
     this.syncForm();
-    config.onChange?.({ end: toISO(end), start: toISO(start) });
+    this.#report(changed, () => config.onChange?.({ end: toISO(end), start: toISO(start) }));
     // The dialog closes on every route but typed entry, and its own live region leaves with it, so
     // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
     // screen reader says about that drops an announcement made in the same moment (#456).
@@ -1481,6 +1492,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   }
 
   #onRangeEntryInput(endpoint: RangeEndpoint, event: Event): void {
+    event.stopPropagation();
     const text = (event.currentTarget as HTMLInputElement).value;
     if (endpoint === 'start') this.#rangeStartDraft = text;
     else this.#rangeEndDraft = text;
@@ -1501,7 +1513,8 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
   };
 
   /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
-  readonly #onRangeEntryChange = (): void => {
+  readonly #onRangeEntryChange = (event: Event): void => {
+    event.stopPropagation();
     this.#commitRangeEntry(false);
   };
 
@@ -1551,7 +1564,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       this.#rangeAnchor = null;
       this.#changed = true;
       this.syncForm();
-      if (hadValue) config.onChange?.(null);
+      if (hadValue) reportChoice(this, () => config.onChange?.(null));
       this.#renderAfterEntry(config);
       return true;
     }
@@ -1617,6 +1630,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
     if (!config || this.#isDisabled()) return;
     this.#changed = true;
     if (isRangeConfig(config)) {
+      const hadValue = this.#rangeValue !== null;
       this.#rangeValue = null;
       this.#rangeAnchor = null;
       // Clear also drops any in-flight typed drafts/errors, so the fields reflect the cleared value
@@ -1625,15 +1639,16 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       this.#rangeEndDraft = null;
       this.#rangeEntryError = null;
       this.syncForm();
-      config.onChange?.(null);
+      this.#report(hadValue, () => config.onChange?.(null));
     } else {
+      const hadValue = this.#value !== null;
       this.#value = null;
       // Clear also drops any in-flight typed draft/error, so the field reflects the cleared value
       // rather than stale text the user never committed.
       this.#entryDraft = null;
       this.#entryError = null;
       this.syncForm();
-      config.onChange?.('');
+      this.#report(hadValue, () => config.onChange?.(''));
     }
     this.#closeDialog(true);
   }
@@ -1886,21 +1901,6 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       : null;
   }
 
-  /** Replace the committed value for the browser (reset, restore), and tell `onChange` when that
-   * differs, so a controlled consumer stays in step. */
-  #replaceValue(value: DatePickerValue): void {
-    const config = this.#config;
-    if (!config) return;
-    const date = this.#value;
-    const range = this.#rangeValue;
-    this.#show(value);
-    if (isRangeConfig(config)) {
-      if (!sameRange(range, this.#rangeValue)) config.onChange?.(toRange(this.#rangeValue));
-    } else if (!sameOptionalDate(date, this.#value)) {
-      config.onChange?.(this.#value ? toISO(this.#value) : '');
-    }
-  }
-
   /** A state is a `YYYY-MM-DD` or `''` in single mode and a JSON `[start, end]` or `[]` in range mode.
    * Malformed, out-of-bounds or other-mode state is ignored. */
   protected override restoreFormState(state: string | null): void {
@@ -1911,7 +1911,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       const date = parseISO(state);
       if (state !== '' && (!date || outOfBounds(date, bounds))) return;
       this.#changed = true;
-      this.#replaceValue(state);
+      this.#show(state);
       return;
     }
     let pair: unknown;
@@ -1930,7 +1930,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
       if (!civil || rangeOutOfBounds(civil, bounds)) return;
     }
     this.#changed = true;
-    this.#replaceValue(range);
+    this.#show(range);
   }
 
   /** Text the browser fills in counts as typed, also in a field whose value is never restored. */
@@ -1941,7 +1941,7 @@ export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBa
 
   protected override resetFormValue(): void {
     this.#changed = false;
-    this.#replaceValue(this.defaultValue);
+    this.#show(this.defaultValue);
   }
 
   /** Form-level disabling (`<fieldset disabled>`): the same effect as `configuration.disabled`. */

@@ -21,7 +21,7 @@ const names = (element: Element): string[] =>
   [...element.querySelectorAll('label')].map((label) => label.textContent.trim());
 
 describe('<sb-checkbox-group>', () => {
-  it('reports a toggle through the callback and the event, with every item', async () => {
+  it('reports a toggle through the callback and the events, with the new value on the element', async () => {
     const onChange = vi.fn();
     const heard: unknown[] = [];
     const element = mountElement('sb-checkbox-group', {
@@ -29,11 +29,19 @@ describe('<sb-checkbox-group>', () => {
       label: 'Notify me by',
       onChange,
     });
-    element.addEventListener('items-change', (event) => heard.push(event.detail.items));
+    for (const type of ['input', 'change']) {
+      element.addEventListener(type, (event) => {
+        heard.push([type, event.target === element, element.value]);
+      });
+    }
     await userEvent.click(boxes(element)[2]!);
     const next = [EMAIL, { ...TEXT, checked: true }];
     expect(onChange.mock.calls).toEqual([[next]]);
-    expect(heard).toEqual([next]);
+    const value = ['email', 'sms'];
+    expect(heard).toEqual([
+      ['input', true, value],
+      ['change', true, value],
+    ]);
     expect(states(element)).toEqual(['true', 'true', 'true']);
   });
 

@@ -6,12 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { renderSnapshot } from '@statebloom/testing';
 import type { CompoundHostElement } from './compound-host-element.js';
-import {
-  defineToggleGroup,
-  ToggleGroupElement,
-  type ToggleChangeDetail,
-  type ToggleGroupChangeDetail,
-} from './toggle-group.js';
+import { defineToggleGroup, ToggleGroupElement } from './toggle-group.js';
 
 beforeAll(() => {
   // Idempotent + guarded (defineElement) — registers sb-toggle-group / sb-toggle.
@@ -29,7 +24,7 @@ const key = (target: HTMLElement, k: string, init: KeyboardEventInit = {}): Keyb
 };
 
 interface MountedToggle {
-  changes: ToggleChangeDetail[];
+  changes: Array<{ pressed: boolean }>;
   el: CompoundHostElement;
 }
 
@@ -45,9 +40,9 @@ function mountToggle(options: MountToggleOptions = {}): MountedToggle {
   if (options.disabled) el.setAttribute('disabled', '');
   el.textContent = 'Bold';
 
-  const changes: ToggleChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<ToggleChangeDetail>).detail);
+  const changes: Array<{ pressed: boolean }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ pressed: Reflect.get(el, 'pressed') === true });
   });
 
   document.body.append(el);
@@ -55,7 +50,7 @@ function mountToggle(options: MountToggleOptions = {}): MountedToggle {
 }
 
 interface MountedGroup {
-  changes: ToggleGroupChangeDetail[];
+  changes: Array<{ value: string; values: readonly string[] }>;
   el: ToggleGroupElement;
   toggles: HTMLElement[];
 }
@@ -90,9 +85,9 @@ function mountGroup(options: MountGroupOptions = {}): MountedGroup {
     el.append(toggle);
   }
 
-  const changes: ToggleGroupChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<ToggleGroupChangeDetail>).detail);
+  const changes: Array<{ value: string; values: readonly string[] }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value, values: el.values });
   });
 
   // Root connects (and provides context) before its children in tree order — append the whole subtree.
@@ -224,13 +219,13 @@ describe('ToggleGroup — type="single" (deselectable)', () => {
     toggles[0]!.click();
     expect(el.value).toBe('');
     expect(toggles[0]!.getAttribute('aria-pressed')).toBe('false');
-    expect(changes.at(-1)).toEqual({ type: 'single', value: null, values: [] });
+    expect(changes.at(-1)).toEqual({ value: '', values: [] });
   });
 
   it('emits change with the newly pressed value', () => {
     const { toggles, changes } = mountGroup();
     toggles[2]!.click();
-    expect(changes).toEqual([{ type: 'single', value: 'right', values: ['right'] }]);
+    expect(changes).toEqual([{ value: 'right', values: ['right'] }]);
   });
 });
 
@@ -258,8 +253,8 @@ describe('ToggleGroup — type="multiple"', () => {
     toggles[0]!.click();
     toggles[1]!.click();
     expect(changes).toEqual([
-      { type: 'multiple', value: 'left', values: ['left'] },
-      { type: 'multiple', value: 'center', values: ['left', 'center'] },
+      { value: 'left', values: ['left'] },
+      { value: 'left', values: ['left', 'center'] },
     ]);
   });
 });
@@ -460,7 +455,7 @@ describe('ToggleGroup — Enter/Space toggles the FOCUSED item', () => {
     toggles[1]!.focus();
     key(toggles[1]!, 'Enter');
     expect(el.value).toBe('center');
-    expect(changes).toEqual([{ type: 'single', value: 'center', values: ['center'] }]);
+    expect(changes).toEqual([{ value: 'center', values: ['center'] }]);
   });
 
   it('Space on a disabled toggle does not press it', () => {

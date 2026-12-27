@@ -62,7 +62,7 @@ describe('ComboboxElement after the form changed it', () => {
     expect(input.value).toBe('Alan Turing');
     expect(el.value).toBe('u-2');
     expect(new FormData(form).getAll('assignee')).toEqual(['u-2']);
-    expect(onChange.mock.calls).toEqual([['u-1'], ['u-2']]);
+    expect(onChange.mock.calls).toEqual([['u-1']]); // a reset reports nothing
   });
 
   it('shows its selected option and every option when it is inserted again while being edited', async () => {

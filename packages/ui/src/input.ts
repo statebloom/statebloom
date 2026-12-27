@@ -37,8 +37,11 @@ import {
   FormAssociatedElement,
   type FormSchemaResult,
   type NativeFormControl,
+  reportInput,
+  reportChange,
 } from '@statebloom/view/forms';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
+import { TypedCommit } from './typed-commit.js';
 
 /** The `type` values `<sb-input>` accepts. */
 export type InputType = 'email' | 'password' | 'search' | 'tel' | 'text' | 'url';
@@ -712,7 +715,10 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           ?required=${this.required}
           type=${config.type ?? 'text'}
           .value=${this.draft.value}
+          @blur=${this.#handleCommit}
+          @change=${this.#handleCommit}
           @input=${this.#handleInput}
+          @keydown=${this.#handleEnter}
         />
         ${
           config.suffixAddon !== undefined
@@ -729,10 +735,28 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     `;
   }
 
+  readonly #typed = new TypedCommit();
+
   readonly #handleInput = (event: Event): void => {
+    event.stopPropagation();
+    const before = this.value;
     const value = (event.currentTarget as HTMLInputElement).value;
     this.updateDraft({ value });
-    this.currentConfiguration.onInput?.(value);
+    this.#typed.edit(this, before, () =>
+      reportInput(this, event as InputEvent, () => this.currentConfiguration.onInput?.(value))
+    );
+  };
+
+  readonly #handleCommit = (event: Event): void => {
+    event.stopPropagation();
+    if (this.#typed.take(this)) reportChange(this);
+  };
+
+  /** Enter commits. The browser fires no `change` for it once a script has written the field. */
+  readonly #handleEnter = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+      if (this.#typed.take(this)) reportChange(this);
+    }
   };
 }
 

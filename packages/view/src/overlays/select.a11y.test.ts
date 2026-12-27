@@ -6,7 +6,7 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AriaDefaults } from '../aria-defaults.js';
 import type { CompoundHostElement } from '../compound-host-element.js';
-import { defineSelect, SelectElement, type SelectChangeDetail } from './select.js';
+import { defineSelect, SelectElement } from './select.js';
 
 beforeAll(() => {
   // Idempotent + guarded (defineElement): registers sb-select / -trigger / -content / -item.
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 interface Mounted {
-  changes: SelectChangeDetail[];
+  changes: Array<{ value: string; values: readonly string[] }>;
   content: CompoundHostElement;
   el: SelectElement;
   items: CompoundHostElement[];
@@ -59,9 +59,9 @@ function mount(options: MountOptions = {}): Mounted {
   }
   el.append(trigger, content);
 
-  const changes: SelectChangeDetail[] = [];
-  el.addEventListener('change', (event) => {
-    changes.push((event as CustomEvent<SelectChangeDetail>).detail);
+  const changes: Array<{ value: string; values: readonly string[] }> = [];
+  el.addEventListener('change', () => {
+    changes.push({ value: el.value, values: el.values });
   });
 
   // Root connects (and provides context) before its children in tree order — append the whole subtree.
@@ -390,7 +390,7 @@ describe('Select — multiple selection', () => {
     expect(items[0]!.getAttribute('aria-selected')).toBe('false');
     expect(items[2]!.getAttribute('aria-selected')).toBe('true');
 
-    expect(changes.map((c) => c.value)).toEqual(['a', 'c', 'a']);
+    expect(changes.map((c) => c.values)).toEqual([['a'], ['a', 'c'], ['c']]);
     expect(changes.at(-1)!.values).toEqual(['c']);
   });
 
@@ -529,9 +529,9 @@ describe('Select — root disabled guard', () => {
     </sb-select>`;
     const el = document.querySelector<SelectElement>('sb-select')!;
     const trigger = el.querySelector<HTMLElement>('sb-select-trigger')!;
-    const changes: SelectChangeDetail[] = [];
-    el.addEventListener('change', (event) => {
-      changes.push((event as CustomEvent<SelectChangeDetail>).detail);
+    const changes: Array<{ value: string; values: readonly string[] }> = [];
+    el.addEventListener('change', () => {
+      changes.push({ value: el.value, values: el.values });
     });
 
     typeKey(trigger, 'b');
@@ -752,9 +752,9 @@ describe('Select — native form lifecycle', () => {
       content.append(item);
     }
     el.append(trigger, content);
-    const changes: SelectChangeDetail[] = [];
-    el.addEventListener('change', (event) => {
-      changes.push((event as CustomEvent<SelectChangeDetail>).detail);
+    const changes: Array<{ value: string; values: readonly string[] }> = [];
+    el.addEventListener('change', () => {
+      changes.push({ value: el.value, values: el.values });
     });
     document.body.append(el);
     const items = Array.from(content.querySelectorAll<CompoundHostElement>('[role="option"]'));
@@ -906,10 +906,10 @@ describe('Select — trigger children and re-picking the selected value', () => 
     const el = document.createElement('sb-select') as SelectElement;
     el.innerHTML = `<sb-select-trigger><svg data-icon></svg>Choose</sb-select-trigger>
       <sb-select-content><sb-select-item value="a">Alpha</sb-select-item><sb-select-item value="b">Beta</sb-select-item></sb-select-content>`;
-    const changes: SelectChangeDetail[] = [];
-    el.addEventListener('change', (e) =>
-      changes.push((e as CustomEvent<SelectChangeDetail>).detail)
-    );
+    const changes: Array<{ value: string; values: readonly string[] }> = [];
+    el.addEventListener('change', () => {
+      changes.push({ value: el.value, values: el.values });
+    });
     document.body.append(el);
     return { changes, el, trigger: el.querySelector<HTMLElement>('sb-select-trigger')! };
   };

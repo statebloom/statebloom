@@ -127,7 +127,7 @@ describe('Slider form association', () => {
     ]);
   });
 
-  it('form reset restores the initial value and tells onChange', () => {
+  it('form reset restores the initial value without a callback', () => {
     const onChange = vi.fn();
     const el = mountSlider({ label: 'Progress', name: 'progress', onChange, step: 5, value: 20 });
     key(thumb(el), 'ArrowRight');
@@ -135,7 +135,7 @@ describe('Slider form association', () => {
     el.formResetCallback();
     expect(formValue(el)).toBe('20');
     expect(thumb(el).getAttribute('aria-valuenow')).toBe('20');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(20);
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 
   it('form reset restores an initial range', () => {
@@ -148,7 +148,7 @@ describe('Slider form association', () => {
       ['w-lower', '20'],
       ['w-upper', '60'],
     ]);
-    expect(onChange).toHaveBeenCalledExactlyOnceWith([20, 60]);
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 
   it('formDisabledCallback makes the thumb inert', () => {
@@ -173,13 +173,13 @@ describe('Slider form state restore', () => {
     expect(recorded.get(mountSlider({ label: 'W', value: [20, 60] }))?.state).toBe('[20,60]');
   });
 
-  it('restores a clamped value, tells onChange, and keeps reset', () => {
+  it('restores a clamped value and keeps reset', () => {
     const onChange = vi.fn();
     const el = mountSlider({ ...single, onChange });
     el.formStateRestoreCallback('55', 'restore');
     expect(formValue(el)).toBe('55');
     expect(thumb(el).getAttribute('aria-valuenow')).toBe('55');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(55);
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
     el.formStateRestoreCallback('500', 'restore');
     expect(formValue(el)).toBe('80');
     el.formResetCallback();
@@ -191,7 +191,7 @@ describe('Slider form state restore', () => {
     const el = mountSlider({ ...range, disabled: true, onChange });
     el.formStateRestoreCallback('[30,70]', 'restore');
     expect(recorded.get(el)?.state).toBe('[30,70]');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith([30, 70]);
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 
   it.each([null, '', ' ', 'nope', 'Infinity', '[30,70]'])('single mode ignores %j', (restored) => {
@@ -216,7 +216,7 @@ describe('Slider form state restore', () => {
     const onChange = vi.fn();
     el.configuration = { ...single, onChange };
     expect(formValue(el)).toBe('55');
-    expect(onChange).toHaveBeenCalledExactlyOnceWith(55);
+    expect(onChange).not.toHaveBeenCalled(); // neither reset nor restore is a user's change
   });
 });
 

@@ -20,7 +20,7 @@
 // (unlike an orphan `sb-radio`). Its one-shot `ContextConsumer` over `TOGGLE_GROUP_CONTEXT` is
 // answered synchronously during `connectHost()` when a group is already providing: a `null`
 // `#groupContext` means self-manage (own `pressed` signal seeded from the attribute, own
-// click/Enter/Space handling, own `change` event); non-null means the Root (`ToggleGroupElement`)
+// click/Enter/Space handling, own `input` and `change` events); non-null means the Root (`ToggleGroupElement`)
 // drives `pressed`/tabindex through the context's `ReadonlySignal`s and clicks/keys ask the Root to
 // act. A standalone toggle whose enclosing group starts providing later (the group's tag defined
 // after the toggle's) is answered then and switches to grouped. Parts and context follow ADR-0010
@@ -61,6 +61,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
   effect,
@@ -118,22 +119,6 @@ export interface ToggleGroupContext {
 export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<ToggleGroupContext>(
   Symbol('sb-toggle-group-context')
 );
-
-/** Detail of the `change` `CustomEvent` a standalone (ungrouped) `toggle` emits on every press/unpress. */
-export interface ToggleChangeDetail {
-  readonly pressed: boolean;
-}
-
-/** Detail of the `change` `CustomEvent` the ToggleGroup Root emits on every toggle commit. Mirrors
- * `SelectChangeDetail`'s shape: `value` is the value just acted on (single mode: the newly pressed value,
- * or `null` when the press cleared it; multiple mode: whichever value was just toggled, on or off),
- * the right shape for a single-mode consumer reading `.value`. `values` is the full pressed set, the
- * right shape for a multiple-mode consumer reading `.values`. */
-export interface ToggleGroupChangeDetail {
-  readonly type: 'multiple' | 'single';
-  readonly value: string | null;
-  readonly values: readonly string[];
-}
 
 /**
  * The ToggleGroup root. Owns state, provides {@link TOGGLE_GROUP_CONTEXT}, and owns keyboard (roving
@@ -370,29 +355,15 @@ export class ToggleGroupElement extends CompoundHostElement {
 
   #toggle(value: string): void {
     const current = this.#pressedSig.peek();
+    const on = current.includes(value);
     if (this.#type === 'multiple') {
-      const next = current.includes(value)
-        ? current.filter((v) => v !== value)
-        : [...current, value];
-      this.#pressedSig.set(next);
-      this.#recomputeTabStop();
-      this.#emitChange(value, next);
-      return;
+      this.#pressedSig.set(on ? current.filter((v) => v !== value) : [...current, value]);
+    } else {
+      // Single mode is deselectable.
+      this.#pressedSig.set(on ? [] : [value]);
     }
-    const clearing = current.includes(value); // single mode is deselectable
-    const next = clearing ? [] : [value];
-    this.#pressedSig.set(next);
     this.#recomputeTabStop();
-    this.#emitChange(clearing ? null : value, next);
-  }
-
-  #emitChange(value: string | null, values: readonly string[]): void {
-    this.dispatchEvent(
-      new CustomEvent<ToggleGroupChangeDetail>('change', {
-        bubbles: true,
-        detail: { type: this.#type, value, values },
-      })
-    );
+    reportChoice(this);
   }
 
   /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is
@@ -683,16 +654,7 @@ export class ToggleElement extends CompoundHostElement {
     }
     this.#pressedSig.set(!this.#pressedSig.peek());
     this.#syncStandalone();
-    this.#emitStandaloneChange();
-  }
-
-  #emitStandaloneChange(): void {
-    this.dispatchEvent(
-      new CustomEvent<ToggleChangeDetail>('change', {
-        bubbles: true,
-        detail: { pressed: this.#pressedSig.peek() },
-      })
-    );
+    reportChoice(this);
   }
 }
 

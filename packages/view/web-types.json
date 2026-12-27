@@ -65,9 +65,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<AccordionChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -225,6 +230,18 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "ComboboxConfiguration | null"
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
+                "name": "change",
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -411,9 +428,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<SelectChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -582,9 +604,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<RadioGroupChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -715,9 +742,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<ResizableChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -830,9 +862,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<ToggleGroupChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }
@@ -878,9 +915,14 @@
             ],
             "events": [
               {
+                "name": "input",
+                "description": "The value changes.",
+                "type": "InputEvent"
+              },
+              {
                 "name": "change",
-                "description": "bubbles: true, cancelable: false, composed: false",
-                "type": "CustomEvent<ToggleChangeDetail>"
+                "description": "The value is committed.",
+                "type": "Event"
               }
             ]
           }

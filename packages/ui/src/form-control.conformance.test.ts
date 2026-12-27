@@ -1,11 +1,16 @@
 // What every form-associated tag of both packages has in common with a native form control (ADR-0041 §3,
 // §4), in each engine: the standard members, a value that reads as it is submitted, a form that is right in
-// the same call as a write, reset, restore, disabling and validation.
+// the same call as a write, reset, restore, disabling and validation. After them come the events every value
+// control reports a change with (§5), also those of the controls that take no part in a form.
 //
 // To add a tag, add one row to `rows`. The last test fails for a registered form-associated tag without one.
+// A tag without form association that has a value gets a row in `others`; the test before fails for a tag
+// whose manifest declares `change` and has no row.
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import viewManifest from '../../view/custom-elements.json' with { type: 'json' };
+import uiManifest from '../custom-elements.json' with { type: 'json' };
 import * as view from '@statebloom/view';
 import * as overlays from '@statebloom/view/overlays';
 import * as forms from './forms/index.js';
@@ -35,6 +40,8 @@ type Entries = ReadonlyArray<readonly [name: string, value: string]>;
 interface Row {
   /** Change the default value to {@link next} as a user does. */
   readonly act: (el: FormControl) => Promise<void>;
+  /** What commits the change `act` made, where the platform has a second step. */
+  readonly commit?: () => Promise<void>;
   /** Give a new element everything but its value, name and constraints. */
   readonly configure?: (el: FormControl) => void;
   /** Two values, neither of them empty: the default of the form, and another one. */
@@ -49,6 +56,10 @@ interface Row {
   readonly next: unknown;
   /** `checked` for a checkbox or a switch. */
   readonly property?: 'checked';
+  /** The value at each change that `act` makes, where that is more than {@link next} once. */
+  readonly reports?: readonly unknown[];
+  /** `false` for the declarative form, which is not a value control: its fields report their own. */
+  readonly reportsEvents?: false;
   /** `false` when nothing is handed to the browser: a one-time code, a control the author wrote. */
   readonly restores?: false;
   readonly tag: string;
@@ -132,6 +143,7 @@ const rows: readonly Row[] = [
   },
   {
     act: fill('input', 'two'),
+    commit: () => userEvent.tab(),
     configure: configured({}),
     default: 'one',
     empty: '',
@@ -143,6 +155,7 @@ const rows: readonly Row[] = [
   },
   {
     act: fill('textarea', 'two'),
+    commit: () => userEvent.tab(),
     configure: configured({}),
     default: 'one',
     empty: '',
@@ -154,6 +167,7 @@ const rows: readonly Row[] = [
   },
   {
     act: fill('input', '654321'),
+    commit: () => userEvent.tab(),
     configure: configured({}),
     default: '123456',
     empty: '',
@@ -250,6 +264,8 @@ const rows: readonly Row[] = [
     </sb-select-content>`,
     name: `sb-select${multiple}`,
     next: 'b',
+    // A multiple select drops `a` first, then takes `b`.
+    ...(multiple === '' ? {} : { reports: ['', 'b'] }),
     tag: 'sb-select',
     type: multiple === '' ? 'select-one' : 'select-multiple',
   })),
@@ -281,6 +297,7 @@ const rows: readonly Row[] = [
     entries: single,
     name: 'sb-declarative-form',
     next: '{"name":"Grace"}',
+    reportsEvents: false,
     tag: 'sb-declarative-form',
   },
 ];
@@ -359,6 +376,61 @@ describe.each(rows)('$name', (row) => {
     return { el, fieldset, form };
   }
   const withDefault = (el: FormControl): void => write(el, row.default, initial);
+
+  it('reports a change of the user once, when the value is already the new one', async () => {
+    if (row.reportsEvents === false) return;
+    const { el, form } = mount(withDefault);
+    await el.updateComplete;
+    // An authored control reports for itself: the element adds nothing to it.
+    const source = row.html?.startsWith('<label') ? inside(el, 'input') : el;
+    const heard: unknown[] = [];
+    for (const type of ['input', 'change']) {
+      form.addEventListener(type, (event) => {
+        heard.push({
+          entries: entries(form),
+          from: event.target === source,
+          inputEvent: event.constructor.name === 'InputEvent',
+          type,
+          valid: el.validity.valid,
+          value: read(el),
+        });
+      });
+    }
+    await row.act(el);
+    await row.commit?.();
+    expect(heard).toEqual(
+      (row.reports ?? [row.next]).flatMap((value) =>
+        ['input', 'change'].map((type) => ({
+          entries: expected(value),
+          from: true,
+          // A native checkbox fires a plain `Event` for `input`.
+          inputEvent: type === 'input' && source === el,
+          type,
+          valid: true,
+          value,
+        }))
+      )
+    );
+  });
+
+  it('reports nothing for a write from code, a reset or a restore', async () => {
+    const { el, form } = mount(withDefault);
+    await el.updateComplete;
+    const heard: string[] = [];
+    for (const type of ['input', 'change']) {
+      form.addEventListener(type, () => heard.push(type));
+    }
+    write(el, row.next);
+    write(el, row.next, initial);
+    withDefault(el);
+    form.reset();
+    write(el, row.next);
+    const state = states.get(internals.get(el)!);
+    withDefault(el);
+    if (typeof state === 'string') el.formStateRestoreCallback(state, 'restore');
+    await el.updateComplete;
+    expect(heard).toEqual([]);
+  });
 
   it('has the members of a native control', () => {
     const { el, form } = mount(withDefault);
@@ -569,6 +641,125 @@ describe.each(rows)('$name', (row) => {
     expect(el.required).toBe(true);
     expect(entries(form)).toEqual(expected(row.next));
   });
+});
+
+/** A value control that takes no part in a form. */
+interface Other {
+  readonly act: (el: FormControl) => Promise<void>;
+  readonly configure?: (el: FormControl) => void;
+  readonly html: string;
+  readonly member: 'pressed' | 'value';
+  readonly next: unknown;
+  readonly tag: string;
+}
+
+const others: readonly Other[] = [
+  {
+    act: click('[data-tab-value="b"]'),
+    configure: (el) => {
+      el.configuration = {
+        ariaLabel: LABEL,
+        selected: 'a',
+        tabs: [
+          { content: 'A', value: 'a' },
+          { content: 'B', value: 'b' },
+        ],
+      };
+    },
+    html: '',
+    member: 'value',
+    next: 'b',
+    tag: 'sb-tabs',
+  },
+  {
+    act: (el) => userEvent.click(el),
+    html: 'Bold',
+    member: 'pressed',
+    next: true,
+    tag: 'sb-toggle',
+  },
+  {
+    act: click('sb-toggle[value="b"]'),
+    html: '<sb-toggle value="a">A</sb-toggle><sb-toggle value="b">B</sb-toggle>',
+    member: 'value',
+    next: 'b',
+    tag: 'sb-toggle-group',
+  },
+  {
+    act: click('sb-accordion-trigger'),
+    html: `<sb-accordion-item value="a"><sb-accordion-trigger>A</sb-accordion-trigger>
+      <sb-accordion-panel>Text</sb-accordion-panel></sb-accordion-item>`,
+    member: 'value',
+    next: 'a',
+    tag: 'sb-accordion',
+  },
+  {
+    act: click('[data-resizable-step="increase"]'),
+    configure: (el) => {
+      el.setAttribute('aria-label', LABEL);
+      el.setAttribute('step', '5');
+    },
+    html: '<div data-resizable-pane>One</div><div data-resizable-handle></div><div data-resizable-pane>Two</div>',
+    member: 'value',
+    next: 55,
+    tag: 'sb-resizable',
+  },
+];
+
+describe.each(others)('$tag', (row) => {
+  async function mount() {
+    const form = document.createElement('form');
+    const el = document.createElement(row.tag) as FormControl;
+    el.innerHTML = row.html;
+    form.append(el);
+    document.body.append(form);
+    row.configure?.(el);
+    const heard: unknown[] = [];
+    for (const type of ['input', 'change']) {
+      form.addEventListener(type, (event) => {
+        heard.push({
+          from: event.target === el,
+          inputEvent: event.constructor.name === 'InputEvent',
+          type,
+          value: Reflect.get(el, row.member),
+        });
+      });
+    }
+    return { el, heard };
+  }
+
+  it('reports a change of the user once, when the value is already the new one', async () => {
+    const { el, heard } = await mount();
+    await row.act(el);
+    expect(heard).toEqual(
+      ['input', 'change'].map((type) => ({
+        from: true,
+        inputEvent: type === 'input',
+        type,
+        value: row.next,
+      }))
+    );
+  });
+
+  it('reports nothing for a write from code', async () => {
+    const { el, heard } = await mount();
+    Reflect.set(el, row.member, row.next);
+    expect(Reflect.get(el, row.member)).toEqual(row.next);
+    expect(heard).toEqual([]);
+  });
+});
+
+it('has a row for every tag that declares `change`', () => {
+  const declared = [uiManifest, viewManifest].flatMap(({ modules }) =>
+    modules.flatMap(({ declarations }) =>
+      (declarations as ReadonlyArray<{ events?: Array<{ name: string }>; tagName?: string }>)
+        .filter((entry) => entry.events?.some((event) => event.name === 'change'))
+        .map((entry) => entry.tagName!)
+    )
+  );
+  const covered = [...rows, ...others].map((row) => row.tag);
+  expect(declared.filter((tag) => !covered.includes(tag))).toEqual([]);
+  expect(declared.length).toBeGreaterThan(0);
 });
 
 it('covers every form-associated tag of both packages', () => {

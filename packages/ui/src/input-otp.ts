@@ -44,7 +44,10 @@ import {
   FormAssociatedElement,
   type FormSchemaResult,
   type NativeFormControl,
+  reportInput,
+  reportChange,
 } from '@statebloom/view/forms';
+import { TypedCommit } from './typed-commit.js';
 
 /** Configuration for `<sb-input-otp>`. */
 export interface InputOtpConfiguration {
@@ -398,8 +401,11 @@ export class InputOtpElement extends FormAssociatedElement<
           ?required=${this.required}
           type="text"
           .value=${value}
+          @blur=${this.#handleCommit}
+          @change=${this.#handleCommit}
           @compositionend=${this.#handleCompositionEnd}
           @input=${this.#handleInput}
+          @keydown=${this.#handleEnter}
           ${ref(this.#input)}
         />
         <div
@@ -427,7 +433,10 @@ export class InputOtpElement extends FormAssociatedElement<
     `;
   }
 
+  readonly #typed = new TypedCommit();
+
   readonly #handleInput = (event: InputEvent): void => {
+    event.stopPropagation();
     const input = event.currentTarget as HTMLInputElement;
     if (event.isComposing) {
       this.#composing = this.#sanitize(input.value);
@@ -435,13 +444,28 @@ export class InputOtpElement extends FormAssociatedElement<
       this.requestRender();
       return;
     }
-    this.#commitInput(input);
+    this.#commitInput(input, event);
   };
 
   readonly #handleCompositionEnd = (event: CompositionEvent): void => {
     this.#composing = undefined;
-    this.#commitInput(event.currentTarget as HTMLInputElement);
+    this.#commitInput(event.currentTarget as HTMLInputElement, {
+      data: event.data,
+      inputType: 'insertCompositionText',
+    });
     this.requestRender();
+  };
+
+  readonly #handleCommit = (event: Event): void => {
+    event.stopPropagation();
+    if (this.#typed.take(this)) reportChange(this);
+  };
+
+  /** Enter commits. The browser fires no `change` for it once a script has written the field. */
+  readonly #handleEnter = (event: KeyboardEvent): void => {
+    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
+      if (this.#typed.take(this)) reportChange(this);
+    }
   };
 
   readonly #handleSelectionChange = (): void => {
@@ -472,7 +496,10 @@ export class InputOtpElement extends FormAssociatedElement<
     return sanitizeCode(raw, this.currentConfiguration.length ?? DEFAULT_INPUT_OTP_LENGTH);
   }
 
-  #commitInput(input: HTMLInputElement): void {
+  #commitInput(
+    input: HTMLInputElement,
+    original: Partial<Pick<InputEvent, 'data' | 'inputType' | 'isComposing'>>
+  ): void {
     const sanitized = this.#sanitize(input.value);
     // Only touch `.value` when sanitization changed something (a non-digit character was
     // typed/pasted, or the paste overflowed `length`): a plain, already-clean digit keystroke never
@@ -486,12 +513,15 @@ export class InputOtpElement extends FormAssociatedElement<
       input.setSelectionRange(caret, caret);
     }
     // Nothing changed: a rejected character, or the `input` Firefox fires after `compositionend`.
-    if (sanitized === this.draft.value) {
+    const before = this.draft.value;
+    if (sanitized === before) {
       return;
     }
     this.#readSelection();
     this.updateDraft({ value: sanitized });
-    this.currentConfiguration.onInput?.(sanitized);
+    this.#typed.edit(this, before, () =>
+      reportInput(this, original, () => this.currentConfiguration.onInput?.(sanitized))
+    );
   }
 }
 
