@@ -350,6 +350,25 @@ describe('VirtualList cell controls: a mouse press belongs to the control', () =
     expect(grid.selectedRank).toBe(2);
   });
 
+  it.each(['{Enter}', ' '])('the click that "%s" sends stays with the button', async (key) => {
+    const onActivate = vi.fn();
+    const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+    at(2, 'button').focus();
+    await userEvent.keyboard(key);
+    expect(clicked).toHaveBeenCalledExactlyOnceWith('t2');
+    expect(onActivate).not.toHaveBeenCalled();
+    expect(grid.selectedRank).toBe(0);
+  });
+
+  it('the clicks a label sends stay with its control', () => {
+    const onActivate = vi.fn();
+    const grid = mount(mkRows(3), { columns: controlColumns, onActivate });
+    at(2, 'label').click();
+    expect(at<HTMLInputElement>(2, 'input').checked).toBe(true);
+    expect(onActivate).not.toHaveBeenCalled();
+    expect(grid.selectedRank).toBe(0);
+  });
+
   it('a double-click on a control in an editable cell does not open the editor', async () => {
     const grid = mount(mkRows(3), {
       columns: [

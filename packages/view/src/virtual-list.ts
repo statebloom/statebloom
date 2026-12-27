@@ -228,6 +228,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
   container.addEventListener('keyup', onPreviewEnd);
   container.addEventListener('blur', onPreviewEnd);
   container.addEventListener('pointerdown', pointer.handlePointerDown);
+  container.addEventListener('click', pointer.handleClick);
   container.addEventListener('dblclick', onDoubleClick);
   // The row layer is the list's own and goes with it, so these need no removal.
   s.layer.addEventListener('focus', onCellFocus, true);
@@ -299,6 +300,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
       container.removeEventListener('keyup', onPreviewEnd);
       container.removeEventListener('blur', onPreviewEnd);
       container.removeEventListener('pointerdown', pointer.handlePointerDown);
+      container.removeEventListener('click', pointer.handleClick);
       container.removeEventListener('dblclick', onDoubleClick);
       pointer.cancel();
       resizeObserver?.disconnect();

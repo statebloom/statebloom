@@ -31,6 +31,7 @@ const entry = `
 import { createTable } from ${JSON.stringify(tablePath)};
 const rows = Array.from({ length: 20 }, (_, i) => ({ id: 't' + i, title: 'Task ' + i, owner: 'o' + (i % 3), status: 'todo' }));
 window.sorts = [];
+window.activations = [];
 window.table = createTable({
   caption: 'Tasks',
   container: document.getElementById('grid'),
@@ -42,6 +43,7 @@ window.table = createTable({
     { key: 'status', header: 'Status', cell: (r) => r.status, sortable: true },
   ],
   onSort: (key, direction) => window.sorts.push(key + ':' + direction),
+  onActivate: (rank) => window.activations.push(rank),
 });
 window.table.apply({ type: 'reset', result: { rows, start: 0, count: rows.length } });
 window.ready = true;
@@ -200,6 +202,45 @@ describe.each(engines)('createTable keyboard in %s', (_name, type) => {
     expect(await named()).toBe('Task');
     await page.keyboard.press('Tab');
     expect(await activeId()).toBe('after');
+  });
+
+  const activations = (target: Page = page): Promise<number[]> =>
+    target.evaluate(() => (globalThis as unknown as { activations: number[] }).activations);
+
+  it('a click() on a row activates it once, and on a header only sorts', async () => {
+    await page.locator('[data-rowindex="3"]').evaluate((row: HTMLElement) => row.click());
+    expect(await activations()).toEqual([3]);
+    expect(await activeId()).not.toBe('grid');
+    await page
+      .locator('[role="columnheader"][aria-colindex="2"]')
+      .evaluate((header: HTMLElement) => header.click());
+    expect(await activations()).toEqual([3]);
+  });
+
+  it('a mouse click on a row activates it once', async () => {
+    await page.click('[data-rowindex="2"]');
+    expect(await activations()).toEqual([2]);
+  });
+
+  it('a touch tap on a row activates it once', async () => {
+    const touch = await browser!.newContext({ hasTouch: true });
+    try {
+      const touchPage = await touch.newPage();
+      await touchPage.goto(page.url());
+      await touchPage.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+      // The click the engine sends after the tap has arrived once this resolves.
+      const clicked = touchPage.evaluate(
+        () =>
+          new Promise<number>((done) =>
+            document.addEventListener('click', (e) => done(e.detail), { once: true })
+          )
+      );
+      await touchPage.tap('[data-rowindex="4"]');
+      expect(await clicked).toBeGreaterThan(0);
+      expect(await activations(touchPage)).toEqual([4]);
+    } finally {
+      await touch.close();
+    }
   });
 
   it('a click on a header sorts it', async () => {

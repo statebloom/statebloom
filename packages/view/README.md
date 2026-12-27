@@ -1022,7 +1022,13 @@ anywhere else does nothing. A touch or pen tap counts only when the contact move
 the list did not scroll and no `pointercancel` arrived, so scrolling the list by touch never opens
 the row the finger started on. A non-primary touch is not a tap and cancels a pending one.
 
-A press or tap on a control in a cell runs only that control: it does not select or activate the row.
+A `click` with `detail` 0, which `row.click()` and some assistive technology send with no pointer
+events, acts on its row as a tap does: it selects and activates the row, and a second one on the
+active cell of an editable column edits it. It does not move focus. A mouse or touch press has a
+`detail` above 0, so it acts only once. A script that dispatches pointer events and then calls
+`click()` acts twice.
+
+A press, tap or click on a control in a cell runs only that control: it does not select or activate the row.
 A control here is a link, button, field, `<label>`, `<summary>`, media element with `controls`,
 element with a `tabindex` or a widget `role` (such as `button`, `checkbox` or `switch`), including
 one in a custom element's open shadow root. Give a custom clickable element one of these.
