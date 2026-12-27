@@ -136,6 +136,17 @@ times the surface area.
 
 ## 3. One call-form (stateless primitives)
 
+A page writes HTML. A stateful component is a tag, around the author's own native control where it has
+one:
+
+```html
+<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>
+```
+
+A lit template writes a typed function, and a framework writes the tag.
+
 Stateless visual primitives are **lit-html template functions**, options-first, content-last. Identical shape
 for every one, emitting `@theme`-bridged utilities:
 
@@ -148,8 +159,8 @@ card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`
 
 Template functions (not custom elements) for the stateless case because they tree-shake cleanly, carry no
 registration lifecycle, and move into the StateBloom styled-layer package unchanged. A primitive that
-is genuinely stateful (e.g. `input`, on the `FormAssociatedElement` / ElementInternals base) is an
-element only. Elements register via ADR-0006's guarded/prefixed path, never a bare
+is genuinely stateful (e.g. `input`, a form control through `formControl()`) is an element, and its
+function writes the tag. Elements register via ADR-0006's guarded/prefixed path, never a bare
 `customElements.define`.
 
 Every template function also ships an element that renders it, in the same module, so that a page or

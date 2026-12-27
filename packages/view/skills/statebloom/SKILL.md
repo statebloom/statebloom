@@ -42,6 +42,33 @@ The root of `@statebloom/view` has the core: components, signals and templates. 
    - [Security model](https://docs.statebloom.dev/security/): what `html`/`render` escape (text and attribute bindings), what `render` refuses because it would run as script (a `javascript:` URL, an `on*` attribute, `.innerHTML` and `srcdoc` without `trustedHtml`, the address of a `<script>` without `trustedUrl`; SB209), what they do not check (other property bindings, `style`, the template literal), how `inputs.content` is projected, and the escape hatches (`@statebloom/view` does not re-export lit-html's `unsafeHTML` or `unsafeSVG`, so rendering a string as markup means importing lit-html directly or assigning to a platform HTML sink such as `innerHTML`), and `safeUrl` for links that come from data.
    - [Sync and conflict policy](https://docs.statebloom.dev/local-first-sync/): what `@statebloom/local-first` does on a conflicting write (surfaced, never merged), that the server is bring-your-own, that a schema version change discards the local database, the offline guarantees, and the open limitations, each with the code or test that proves it.
 
+## Ready-made components
+
+Use a component of `@statebloom/ui`, or a `@statebloom/view` element, before writing your own. Write
+HTML first. Where an element takes a native control (button, input, textarea, checkbox, switch,
+single-value slider), put your own inside it. It works before scripts load:
+
+```html
+<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>
+<sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
+```
+
+Register each element once (`defineInput()`, `defineButton()`). Without a control of your own, write
+attributes (`<sb-input label="Email" name="email">`); lists and functions are properties. In a lit
+template use the typed function, with a callback per event:
+
+```ts
+input({ label: 'Email', defaultValue: user.email, onChange: (email) => save(email) });
+```
+
+In a framework, write the tag and listen for the element's events (`input`, `change`, `page-change`);
+elements have no `on…` properties. `defaultValue` and `defaultChecked` give a starting state, `value`
+and `checked` drive the control. A page rendered on a server writes `defer-hydration` on the tag until
+that part has hydrated. Solid lowercases property names (`prop:defaultValue`), and so does a Svelte
+spread on `<svelte:element>`.
+
 ## Plan first
 
 Before writing code, write a short plan and check it against the table below:

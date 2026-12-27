@@ -33,32 +33,57 @@ A Tailwind build of this entry contains `.border-border-control` and `.bg-succes
 `@source` lines it contains neither. No Tailwind pipeline? Use `styles.css` instead (see "No-build /
 island styling" below), never both.
 
-**2. Register icons and elements.** The custom-element primitives are inert `HTMLElement`s until you
-register them: importing a module has no side effect, so call its `define*()` once at boot. Icons
-are named by string; your host supplies the glyphs with `registerIcons` (from `@statebloom/view`):
+**2. Write the HTML.** Where an element takes a native control, write the control yourself. It keeps
+its value, events and place in the form, and it works before scripts load. The element gives it its
+look and what is missing around it:
+
+```html
+<sb-input hint="We never share it">
+  <label>Email <input name="email" type="email" required /></label>
+</sb-input>
+<sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
+```
+
+Or write attributes, and the element renders the control. Nothing shows before scripts load:
+
+```html
+<sb-input label="Email" name="email" type="email" required></sb-input>
+```
+
+**3. Register the elements.** They are inert until you register them: importing a module has no side
+effect, so call its `define*()` once at boot. A list, such as the tabs, is a property. Icons are named
+by string; your host supplies the glyphs with `registerIcons` (from `@statebloom/view`):
 
 ```ts
 import { registerIcons, svg } from '@statebloom/view';
-import { defineTabs } from '@statebloom/ui';
+import { defineButton, defineInput, defineTabs } from '@statebloom/ui';
 
 registerIcons({ User: svg`<path d="…" />` });
-defineTabs(); // registers <sb-tabs>; pass a tag, e.g. defineTabs('app-tabs'), to rename it
+defineButton();
+defineInput(); // registers <sb-input>; pass a tag, e.g. defineInput('app-input'), to rename it
+defineTabs();
 
-const tabs = document.createElement('sb-tabs');
-tabs.label = 'Sections';
-tabs.value = 'files';
-tabs.tabs = [
+const sections = document.querySelector('sb-tabs')!;
+sections.tabs = [
   { content: 'Files', value: 'files' },
   { content: 'Mail', value: 'mail' },
 ];
-tabs.addEventListener('change', () => show(tabs.value));
-document.body.append(tabs);
+sections.addEventListener('change', () => show(sections.value));
 ```
 
-**3. Template-function primitives** return a lit `TemplateResult` (or a class string) and need no
-registration: `render(button({ variant: 'primary' }, 'Save'), host)`. Each one also comes as an
-element, for a page or framework that does not render lit templates: see
-[Elements for the template functions](#elements-for-the-template-functions).
+**In a lit template**, each component is a typed function. `button()`, `badge()` and the other
+stateless ones return their markup and need no registration. The functions of stateful elements,
+such as `input()`, write the tag and register it:
+
+```ts
+html`${input({ label: 'Email', name: 'email', onChange: (email) => save(email) })}
+${button({ tone: 'info', type: 'submit' }, 'Subscribe')}`;
+```
+
+**In a framework**, write the tag. `defaultValue` starts a field, `value` drives it, and a page
+rendered on a server needs `defer-hydration`: see
+[Attributes, properties and events](#attributes-properties-and-events) and the "Coming from" page of
+your framework at <https://docs.statebloom.dev/coming-from-react/>.
 
 **4. Load the merge entry** if you pass classes that conflict with a primitive's own through
 `class` (`button({ class: 'px-8' })`): `import '@statebloom/ui/merge';` once at boot. Without it
@@ -1856,7 +1881,7 @@ When one of these opens, focus goes to the first of these that can take it:
    one comes first:
    ```ts
    const handle = alertDialog({
-     title: 'Discard changes?',
+     heading: 'Discard changes?',
      description: 'Your unsaved edits will be lost.',
      actions: [
        { label: 'Discard', tone: 'destructive', onSelect: discard },

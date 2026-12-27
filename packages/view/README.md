@@ -998,6 +998,9 @@ In a lit template, `virtualList()` and `table()` take the same options and a cal
 table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 36, rowId, rows: rows() });
 ```
 
+In a framework, write the tag and bind the lists as properties. In React 19:
+`<sb-table caption="Tasks" row-height={36} columns={columns} rows={tasks} rowId={rowId} />`.
+
 `caption` (`label` on `sb-virtual-list`), `row-height`, `columns`, `rows` and `rowId` are required; until
 they are there the element shows nothing. Writes in one task show together, and `updateComplete` resolves
 after them. `selectIndex()` and the other methods show them first.
@@ -1251,6 +1254,37 @@ In a lit template use `combobox()` and `command()`, with a callback for each eve
 `command({ items, label: 'Commands', onItemActivate: ({ item }) => run(item.id) })`. An element of your own
 that shows the list as its content calls `mountCommand(host, options)`, which renders without a tag
 around the list and returns `configure()` and `focus()`.
+
+In a framework, write the tag, bind the list as a property and listen for the event. In React 19:
+`<sb-combobox label="City" options={cities} defaultValue={user.city} onchange={save} />`. The "Coming
+from" pages of the docs have the other frameworks, `defaultValue` against `value`, and
+`defer-hydration` for pages rendered on a server.
+
+## Overlay
+
+`<sb-overlay>` is a modal dialog, or a drawer at an edge. Write the tag with its heading, set `body` and
+open it:
+
+```html
+<sb-overlay heading="Delete the project?" alert></sb-overlay>
+```
+
+```ts
+import { defineOverlay } from '@statebloom/view/overlays';
+
+defineOverlay(); // registers <sb-overlay>
+
+const confirm = document.querySelector('sb-overlay')!;
+confirm.body = 'This removes its tasks too.';
+confirm.open = true;
+confirm.addEventListener('overlay-close', discardDraft);
+```
+
+The dialog shows once `open` is set and it has a `heading` and a `body`. Closing it from code, with
+`open = false`, fires nothing. When the user closes it, `beforeClose` runs, `open` becomes false and
+`overlay-close` fires. `dialog()` and `drawer()` of `@statebloom/ui` create an overlay and remove it
+again. In a framework, bind `open` and set it to false on `overlay-close`:
+`<sb-overlay heading="Filters" body="…" open={filtering} onoverlay-close={close} />` in React 19.
 
 ## Combobox, select and command keyboard
 
