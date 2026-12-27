@@ -4,6 +4,10 @@ A minimal [StateBloom](https://github.com/statebloom/statebloom) app: no virtual
 — two idioms to learn, `defineView` for components and `createLocalStore` for local-first,
 signals-reactive data. This scaffold puts both to work in a few files.
 
+The worker store of `@statebloom/local-first` is experimental:
+[what may change](https://github.com/statebloom/statebloom/blob/main/packages/local-first/README.md#the-worker-store-is-experimental).
+This app uses `createLocalStore`, which is not.
+
 ## Run it
 
 ```bash

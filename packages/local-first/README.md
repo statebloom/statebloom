@@ -8,12 +8,37 @@ can build an optimistic, local-first write path on it.
 [`examples/reference-consumer`](../../examples/reference-consumer) is one such app ("Marks", a
 bookmark manager), built on this package alone.
 
+## The worker store is experimental
+
+`createStore`, `createOptimisticStore`, the write-path coordinator, sync, eviction and everything in
+`@statebloom/local-first/internal` are experimental. `createLocalStore` is not: it keeps its log in
+memory, with no disk format and no protocol.
+
+Any release may change:
+
+- the store on disk, the `intents` table included;
+- the messages between tabs;
+- `StoreCore`;
+- `IntentPersistence`.
+
+**A new version may discard the local store**, or be unable to open it. The synced rows come back
+from your server. Which unsent writes survive:
+
+- A new version of your own schema keeps all of them: it drops your tables and keeps the `intents`
+  log (see "Schema changes discard the local database").
+- A release of this package that only adds a column to `intents` keeps them too.
+- A release that discards the store, or cannot open it, keeps none. A new major version of PGlite is
+  one such case (see "Moving a stored database to PGlite 0.6"). Do not count on a write until your
+  server has it.
+
+This notice goes after one release that does not change the store on disk.
+
 ## Two entry points
 
-| Entry point                        | For                                                                                                                                                                                               | Stability                   |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `@statebloom/local-first`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync.   | Stable, curated public API. |
-| `@statebloom/local-first/internal` | A composition root wiring its own store worker: the default store core, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction, the multi-tab runtime. | Deeper, less-stable seam.   |
+| Entry point                        | For                                                                                                                                                                                               | Stability                                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `@statebloom/local-first`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync.   | Curated public API. Its worker store is experimental; `createLocalStore` is not. |
+| `@statebloom/local-first/internal` | A composition root wiring its own store worker: the default store core, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction, the multi-tab runtime. | Experimental: the seam below the worker store.                                   |
 
 `src/index.guard.test.ts` pins what the `@statebloom/local-first` entry exports: it fails when an
 export names an app entity, or when one of the deliberately excluded adapters or sources returns.

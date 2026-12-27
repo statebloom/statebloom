@@ -109,6 +109,9 @@ reasons for each.
 | `create-statebloom`       | Project scaffolder (`npm create statebloom`)                            |
 | `statebloom-lint-preset`  | oxlint config and ast-grep rules for StateBloom authoring patterns      |
 
+The worker store of `@statebloom/local-first` is experimental:
+[what may change](packages/local-first/README.md#the-worker-store-is-experimental).
+
 ## Accessibility features
 
 <!-- generated:accessibility-features -->

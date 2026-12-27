@@ -78,8 +78,11 @@ import {
   <CodeBlock lang="bash" code={RELEASE_STEPS.map(({ command, label }) => `# ${label}\n${command}`).join('\n\n')} />
 
   <p>
-    Add <code>@statebloom/local-first</code> only when you build the data layer. To try a component
-    in one HTML file with no toolchain, see <a href="/no-build/">Without a build step</a>.
+    Add <code>@statebloom/local-first</code> only when you build the data layer.
+    The worker store of <code>@statebloom/local-first</code> is experimental:
+    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
+    To try a component in one HTML file with no toolchain, see
+    <a href="/no-build/">Without a build step</a>.
   </p>
 
   <h2 id="first-component">A first component</h2>

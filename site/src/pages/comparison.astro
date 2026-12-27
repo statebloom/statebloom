@@ -1,5 +1,6 @@
 ---
 import DocsLayout from '../layouts/DocsLayout.astro';
+import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
 // "Compared with Lit, Solid and Preact Signals": the three libraries closest to StateBloom, and the
 // question an evaluator asks first. Unlike the coming-from-* pages this is not a translation table;
 // it says where StateBloom differs, where it deliberately matches, and when to pick the other one.
@@ -104,7 +105,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       </tr>
       <tr>
         <td>Ships a local data store</td>
-        <td>Yes (<code>@statebloom/local-first</code>)</td>
+        <td>Yes (<code>@statebloom/local-first</code>; its worker store is experimental, <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>)</td>
         <td>No</td>
         <td>No</td>
         <td>No</td>
@@ -301,6 +302,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     overlays, the <a href="/glossary/#intent">intent</a> queue, conflict handling and the sync seam. You supply the schema, the
     <a href="/glossary/#projection">projections</a>, the server that accepts writes and the transport that delivers changes back. The
     server and its database are yours; StateBloom has no server side.
+    The worker store of <code>@statebloom/local-first</code> is experimental:
+    <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#the-worker-store-is-experimental' })}>what may change</a>.
   </p>
 
   <h3 id="not-framework">Not a full framework</h3>
