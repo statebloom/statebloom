@@ -15,7 +15,7 @@ import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
 import { cancelEdit, commitEdit, endEdit } from './vlist-editing.js';
 import { isSelectionEmpty, selectionHas } from './vlist-identity.js';
-import { computeRenderRange, type VisibleRange } from './vlist-layout.js';
+import { carryOffset, computeRenderRange, type VisibleRange } from './vlist-layout.js';
 import { styleProperties } from './style-properties.js';
 import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
 import {
@@ -174,7 +174,7 @@ function sizeHost<Row>(s: VListState<Row>, host: HTMLElement, rank: number): voi
 
 /** The transform that puts a host at the place of row `rank`. */
 const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
-  `translateY(${s.layout.offsetOf(rank)}px)`;
+  `translateY(${s.layout.offsetOf(rank) - s.scroll.shift}px)`;
 
 /** Give every host the size and place the present layout has for its row. */
 export function placeHosts<Row>(s: VListState<Row>): void {
@@ -311,13 +311,18 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
 }
 
 export function syncCount<Row>(s: VListState<Row>): void {
-  s.spacer.style.height = `${s.layout.offsetOf(s.count)}px`;
+  s.scroll.resize(s.layout.offsetOf(s.count));
   s.container.setAttribute('aria-rowcount', String(s.count + 1));
 }
 
 /** Re-render the window after a delta: the row count, then the rows (see {@link renderRows}). */
 export function renderWindow<Row>(s: VListState<Row>): void {
   syncCount(s);
+  const from = s.restoresScroll;
+  if (from !== null && s.count > 0) {
+    s.restoresScroll = null;
+    s.scroll.to(carryOffset(from.layout, s.layout, from.offset));
+  }
   renderRows(s);
 }
 
@@ -334,7 +339,7 @@ export function followViewport<Row>(s: VListState<Row>): void {
 function renderRange<Row>(s: VListState<Row>): VisibleRange {
   return computeRenderRange(
     { start: s.windowStart, end: s.windowStart + s.rows.length },
-    s.container.scrollTop,
+    s.scroll.now(),
     viewportHeight(s),
     s.headerHeight,
     s.layout,

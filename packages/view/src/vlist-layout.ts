@@ -53,7 +53,7 @@ export interface VisibleRange {
 }
 
 // The sticky header permanently covers `headerHeight` of the viewport, so both the
-// scrollTop-to-rank conversion and the visible-row estimate subtract it.
+// offset-to-rank conversion and the visible-row estimate subtract it.
 //
 // The range is the viewport's, never clamped to the result count. The window is a standing request:
 // the host keeps answering it until the list asks again, and the list asks again only on a scroll
@@ -63,16 +63,16 @@ export interface VisibleRange {
 //
 // `kept` is the least number of rows below the header to count on; see `VListState.keptRows`.
 export function computeVisibleRange(
-  scrollTop: number,
+  offset: number,
   viewportHeight: number,
   headerHeight: number,
   rows: RowModel,
   overscan: number,
   kept = -Infinity
 ): VisibleRange {
-  const first = rows.rankAt(scrollTop);
-  // `+ 1`: with scrollTop part-way through row `first`, one more row intersects the viewport than
-  // `visible` counts. Derived from `first`, not the raw scrollTop, so the range (and so the host
+  const first = rows.rankAt(offset);
+  // `+ 1`: with offset part-way through row `first`, one more row intersects the viewport than
+  // `visible` counts. Derived from `first`, not the raw offset, so the range (and so the host
   // request) only changes when the scroll crosses a row boundary.
   const visible = Math.max(rows.rowsIn(viewportHeight - headerHeight, first), kept) + 1;
   return { start: Math.max(0, first - overscan), end: first + visible + overscan };
@@ -94,20 +94,20 @@ export const UNMEASURED_VIEWPORT_ROWS = 20;
  * its whole result) is cut to the `capacity` rows around the viewport.
  *
  * Row `r` starts at `headerHeight + rows.offsetOf(r)` in scroll content and the header covers
- * `[scrollTop, scrollTop + headerHeight)`, so the first row on screen is `rows.rankAt(scrollTop)`.
+ * `[offset, offset + headerHeight)`, so the first row on screen is `rows.rankAt(offset)`.
  * Same first row, and same `kept`, as in `computeVisibleRange`.
  * Non-positive `viewportHeight` (no layout yet): sized as {@link UNMEASURED_VIEWPORT_ROWS} rows.
  */
 export function computeRenderRange(
   data: VisibleRange,
-  scrollTop: number,
+  offset: number,
   viewportHeight: number,
   headerHeight: number,
   rows: RowModel,
   overscan: number,
   kept = -Infinity
 ): VisibleRange {
-  const first = rows.rankAt(scrollTop);
+  const first = rows.rankAt(offset);
   const visibleRows =
     viewportHeight > 0
       ? Math.max(0, kept, rows.rowsIn(viewportHeight - headerHeight, first))
@@ -118,13 +118,13 @@ export function computeRenderRange(
   return { start, end: start + capacity };
 }
 
-// Returns the `scrollTop` value to scroll to in order to bring `rank` into view, or `null` if it is
+// Returns the `offset` value to scroll to in order to bring `rank` into view, or `null` if it is
 // already fully visible. The two cases are mutually exclusive: "scroll up to reveal the top" is
 // checked first, and "scroll down to reveal the bottom" only applies when the top is already in
 // view.
 export function computeScrollAdjustment(
   rank: number,
-  scrollTop: number,
+  offset: number,
   viewportHeight: number,
   headerHeight: number,
   rows: RowModel
@@ -133,7 +133,7 @@ export function computeScrollAdjustment(
   // `+ headerHeight`: the row's true bottom edge in scroll-content coordinates sits one
   // header's-worth further down than `top + height` alone (layer is offset by headerHeight).
   const bottom = top + rows.heightOf(rank) + headerHeight;
-  if (top < scrollTop) return top;
-  if (bottom > scrollTop + viewportHeight) return bottom - viewportHeight;
+  if (top < offset) return top;
+  if (bottom > offset + viewportHeight) return bottom - viewportHeight;
   return null; // already visible, no scroll needed
 }

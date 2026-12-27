@@ -101,13 +101,13 @@ export function mountRowHeight<Row>(s: VListState<Row>): void {
  */
 function positionBefore<Row>(s: VListState<Row>): number {
   const { clientHeight, scrollHeight, scrollTop } = s.container;
-  return s.rowsMeasured && scrollTop + clientHeight >= scrollHeight - 1
-    ? Math.max(scrollTop, s.scrollTop)
-    : scrollTop;
+  const seen = s.scroll.offset;
+  const now = s.scroll.now();
+  return s.rowsMeasured && scrollTop + clientHeight >= scrollHeight - 1 ? Math.max(now, seen) : now;
 }
 
 /** Lay the rendered rows out again in place, with `height` for every row. */
-function layoutAgain<Row>(s: VListState<Row>, height: number, scrollTop: number): void {
+function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): void {
   const before = s.layout;
   finishReorderAnimations(s); // a slide moves between offsets of the old height
   const rendered = s.pool.filter(({ pos }) => pos.peek() >= 0).length;
@@ -116,17 +116,16 @@ function layoutAgain<Row>(s: VListState<Row>, height: number, scrollTop: number)
   applyHeight(s, height);
   placeHosts(s);
   syncCount(s);
-  s.container.scrollTop = carryOffset(before, s.layout, scrollTop);
-  s.scrollTop = s.container.scrollTop;
+  s.scroll.to(carryOffset(before, s.layout, offset));
   followViewport(s);
 }
 
 /** Change the row height of a list that shows rows. */
 export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string): void {
-  const scrollTop = positionBefore(s);
+  const offset = positionBefore(s);
   s.header.style.minHeight = '';
   const height = sizeHeader(s, rowHeight);
-  if (height !== null && height !== s.headerHeight) layoutAgain(s, height, scrollTop);
+  if (height !== null && height !== s.headerHeight) layoutAgain(s, height, offset);
 }
 
 /**
@@ -137,11 +136,7 @@ export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string
 export function followRowHeight<Row>(s: VListState<Row>): boolean {
   if (!s.rowsMeasured) return false;
   const height = measureHeader(s);
-  if (height === null) return false;
-  if (height === s.headerHeight) {
-    s.scrollTop = s.container.scrollTop;
-    return false;
-  }
+  if (height === null || height === s.headerHeight) return false;
   layoutAgain(s, height, positionBefore(s));
   return true;
 }

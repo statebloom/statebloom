@@ -41,8 +41,8 @@ import {
 } from './virtual-list.js';
 import type { GridMessages } from './messages.js';
 import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
-import { carryOffset } from './vlist-layout.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
+import { scrollPositionOf } from './vlist-scroll.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
  * the event `row-preview` reports. */
@@ -316,7 +316,8 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   /** The control that had focus when its list was destroyed, until the new one has rendered. */
   #heldControl: HeldControl | null = null;
   #scrollLeft = 0;
-  #scrollTop = 0;
+  /** Whether the element was moved, which drops the scroll position, and it is not put back yet. */
+  #moved = false;
   // Read by the rendered cells, so that a new array renders them again.
   readonly #columns = signal<ReadonlyArray<ColumnType>>([]);
   readonly #messages = signal<Applied<Row, ColumnType>['messages']>(undefined);
@@ -349,10 +350,11 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       this.#applied = null;
       this.#snapshot = undefined;
       this.#selection = undefined;
-      this.#scrollTop = 0;
       this.#scrollLeft = 0;
       return;
     }
+    // A moved element updates first, and the list must not take the lost position for a scroll.
+    if (this.#moved) this.restoreScroll();
     const next = (this.#next = {
       announce: options.announce,
       columns: options.columns!,
@@ -391,16 +393,10 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       this.#rowAttrs.set(next.rowAttrs);
       this.#rowTestId.set(next.rowTestId);
       this.#applied = next;
-      const from = this.#snapshot?.layout;
       const parts = (this.#parts ??= this.#host.create(this.#optionsFor(next)));
-      // The place the user had, in rows of the height the new list has.
-      if (recreate && from !== undefined) {
-        this.#scrollTop = carryOffset(from, parts.list.snapshot().layout, this.#scrollTop);
-      }
       // Before the new rows, so that a row that moves slides by the new height.
       if (!recreate && before?.rowHeight !== next.rowHeight) {
         parts.list.setRowHeight(next.rowHeight);
-        this.#onScroll();
       }
       this.#shape = shape;
       container.setAttribute('aria-label', label);
@@ -421,8 +417,8 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     });
     if (recreate) {
       this.restoreScroll();
-      // The new list shows its rows and asks for their window on a scroll, and Chromium reports none
-      // when the position is again what the last frame had. A first list has no position to restore.
+      // The new list asks for the window of its rows on a scroll, and Chromium reports none when the
+      // position is again what the last frame had. A first list has no position to restore.
       if (before !== null) container.dispatchEvent(new Event('scroll'));
     }
   }
@@ -430,6 +426,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   /** The element left the document. A move disconnects and connects again in one go; only an element
    * that stays out lets go. */
   public disconnected(): void {
+    this.#moved = true;
     queueMicrotask(() => {
       if (!this.container.isConnected) this.#destroy();
     });
@@ -438,10 +435,9 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   /** Put the scroll position back, which the browser drops when an element is moved. */
   public restoreScroll(): void {
     const { container } = this;
-    // Setting them also notifies `#onScroll`, so read both first.
-    const [top, left] = [this.#scrollTop, this.#scrollLeft];
-    container.scrollTop = top;
-    container.scrollLeft = left;
+    this.#moved = false;
+    scrollPositionOf(container)?.restore();
+    container.scrollLeft = this.#scrollLeft;
   }
 
   #shapeOf(options: Applied<Row, ColumnType>): unknown[] {
@@ -593,7 +589,6 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     const { container } = this;
     // Leaving the document resets the position; that is not the user's scroll.
     if (!container.isConnected || this.#parts === null) return;
-    this.#scrollTop = container.scrollTop;
     this.#scrollLeft = container.scrollLeft;
   };
 }

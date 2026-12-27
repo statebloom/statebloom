@@ -10,7 +10,7 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// the row height (vlist-row-height.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
+// the row height (vlist-row-height.ts), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
 // column (vlist-selection-column.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
@@ -44,6 +44,7 @@ import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js'
 import {
   finishReorderAnimations,
   followViewport,
+  placeHosts,
   renderWindow,
   slideReorderedRows,
 } from './vlist-rows.js';
@@ -54,6 +55,7 @@ import {
   setRowHeight,
 } from './vlist-row-height.js';
 import { mountVirtualListScaffold } from './vlist-scaffold.js';
+import { createScrollPosition } from './vlist-scroll.js';
 import {
   mountSelectionColumn,
   SELECTION_COLUMN,
@@ -207,10 +209,18 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     layout: constantRows(0),
     rowsMeasured: false,
     keptRows: -Infinity,
-    scrollTop: 0,
+    scroll: createScrollPosition(
+      container,
+      scaffold.spacer,
+      () => s.headerHeight,
+      () => {
+        finishReorderAnimations(s); // a slide moves between places of the old shift
+        placeHosts(s);
+      }
+    ),
+    restoresScroll: restore ?? null,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
-    spacer: scaffold.spacer,
     live: scaffold.live,
     rowDomId: (pos) => `${rowIdPrefix}-row-${pos}`,
     rowIdPrefix: `${rowIdPrefix}-row-`,
@@ -329,6 +339,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       cursorSelects: s.cursorSelects.peek(),
       layout: s.layout,
       namesCursor: s.namesCursor,
+      // A container that left the document has dropped its own.
+      offset: container.isConnected ? s.scroll.now() : s.scroll.offset,
       selection: s.selection.peek(),
     }),
     toggleSelection: (rank) => toggleSelection(s, rank),
@@ -343,6 +355,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     },
     destroy() {
       finishReorderAnimations(s);
+      s.scroll.destroy();
       for (const dispose of s.disposers) dispose();
       container.removeEventListener('scroll', onScroll);
       container.removeEventListener('keydown', onKeydown);

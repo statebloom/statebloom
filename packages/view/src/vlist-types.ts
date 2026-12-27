@@ -95,7 +95,7 @@ export interface VirtualListKeymap<Row> {
 export type VirtualListSelection = readonly string[] | { readonly except: readonly string[] };
 
 /**
- * The cursor, active cell and selection of a list, taken with `VirtualList.snapshot()` for the
+ * The cursor, active cell, selection and scroll position of a list, taken with `VirtualList.snapshot()` for the
  * `restore` option of the list that replaces it. Treat it as opaque: only hand it back.
  */
 export interface VirtualListSnapshot {
@@ -105,6 +105,7 @@ export interface VirtualListSnapshot {
   readonly cursorSelects: boolean;
   readonly layout: RowModel;
   readonly namesCursor: boolean;
+  readonly offset: number;
   readonly selection: SelectionModel;
 }
 
@@ -199,8 +200,9 @@ export interface VirtualListOptions<Row> {
   onWindowChange?: (start: number, end: number) => void;
   overscan?: number;
   /**
-   * Start with the cursor, active cell and selection of an earlier list, from its `snapshot()`: for
-   * a list that has to be created again, because its columns changed or its container left the page.
+   * Start with the cursor, active cell, selection and scroll position of an earlier list, from its
+   * `snapshot()`: for a list that has to be created again, because its columns changed or its container
+   * left the page. It scrolls when the first rows are applied.
    * Nothing is announced and no callback fires. Apply the same rows to it first; an active cell
    * whose column is gone falls back to its row.
    */
@@ -333,7 +335,7 @@ export interface VirtualList<Row> {
    * `onSelectionChange` does not fire. A no-op when that is the selection already. Needs `rowId`.
    */
   setSelection(selection: VirtualListSelection): void;
-  /** The cursor, active cell and selection, for the `restore` option of the list replacing this one. */
+  /** The cursor, active cell, selection and scroll position, for the `restore` option of the list replacing this one. */
   snapshot(): VirtualListSnapshot;
   /** Toggle `rank` (default: the cursor) in/out of the selection set; (re)anchors at `rank`. */
   toggleSelection(rank?: number): void;

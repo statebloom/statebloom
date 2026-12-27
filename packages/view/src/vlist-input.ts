@@ -344,12 +344,13 @@ interface PendingPress<Row> {
   readonly columnKey: string | null;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  /** The list's scroll position at `pointerdown`. */
+  readonly offset: number;
   readonly pointerId: number;
   /** The hit host's rank at `pointerdown`. */
   readonly rank: number;
   /** The row's data at `pointerdown`, or null while it is still to be delivered. */
   readonly row: Row | null;
-  readonly scrollTop: number;
   readonly shiftKey: boolean;
   /** A touch or pen contact, which may turn into a pan. */
   readonly touch: boolean;
@@ -492,7 +493,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     }
     if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > TAP_SLOP_PX) return;
     // A scroll during the contact (a pan, or a tap that only stopped momentum) is not a tap.
-    if (container.scrollTop !== press.scrollTop) return;
+    if (s.scroll.now() !== press.offset) return;
     tapRow(press);
   };
 
@@ -540,7 +541,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
       touch,
       x: e.clientX,
       y: e.clientY,
-      scrollTop: container.scrollTop,
+      offset: s.scroll.now(),
       ctrlKey: e.ctrlKey,
       metaKey: e.metaKey,
       shiftKey: e.shiftKey,

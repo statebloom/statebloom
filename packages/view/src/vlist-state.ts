@@ -9,9 +9,10 @@ import {
   type VisibleRange,
 } from './vlist-layout.js';
 import type { HeaderRow } from './vlist-header.js';
+import type { ScrollPosition } from './vlist-scroll.js';
 import type { SelectionModel } from './vlist-identity.js';
 import type { SelectionColumn } from './vlist-selection-column.js';
-import type { Column, VirtualListOptions } from './vlist-types.js';
+import type { Column, VirtualListOptions, VirtualListSnapshot } from './vlist-types.js';
 
 /** One recycled row host and the signals its render effect reads. */
 export interface PoolEntry<Row> {
@@ -116,6 +117,8 @@ export interface VListState<Row> {
    * so it is finished early when a newer re-rank replaces it, when the window moves, and on destroy.
    */
   reorderAnimations: Animation[];
+  /** The scroll position of the list this one replaces, until there are rows to scroll. */
+  restoresScroll: Pick<VirtualListSnapshot, 'layout' | 'offset'> | null;
   /** The per-instance row DOM id, also what `aria-activedescendant` names. */
   readonly rowDomId: (pos: number) => string;
   /** What every row and cell id of this list starts with. */
@@ -123,8 +126,8 @@ export interface VListState<Row> {
   rows: (Row | null)[];
   /** Whether the header row carries a CSS length that every row's height is measured from. */
   rowsMeasured: boolean;
-  /** The scroll position last seen while the measured height was current (vlist-row-height.ts). */
-  scrollTop: number;
+  /** How far the rows are scrolled, and where they are drawn for it (vlist-scroll.ts). */
+  readonly scroll: ScrollPosition;
   /** `VirtualListOptions.multiselectable`: without it the grid takes no selection gesture. */
   readonly selectable: boolean;
   /** Roving cursor (focus): `aria-activedescendant`. */
@@ -138,8 +141,6 @@ export interface VListState<Row> {
   readonly selection: Signal<SelectionModel>;
   /** The checkboxes, or null in a grid without them (vlist-selection-column.ts). */
   selectionColumn: SelectionColumn<Row> | null;
-  /** As tall as all rows together, so the container scrolls the whole result set. */
-  readonly spacer: HTMLElement;
   windowStart: number;
 }
 
@@ -191,7 +192,7 @@ export function emitWindow<Row>(s: VListState<Row>): void {
   if (!s.options.onWindowChange) return;
   // Header-offset arithmetic lives in vlist-layout.ts's computeVisibleRange.
   const range = computeVisibleRange(
-    s.container.scrollTop,
+    s.scroll.now(),
     viewportHeight(s),
     s.headerHeight,
     s.layout,
@@ -273,10 +274,10 @@ export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {
   // Header-offset arithmetic lives in vlist-layout.ts's computeScrollAdjustment.
   const adjustment = computeScrollAdjustment(
     rank,
-    s.container.scrollTop,
+    s.scroll.now(),
     viewportHeight(s),
     s.headerHeight,
     s.layout
   );
-  if (adjustment !== null) s.container.scrollTop = adjustment;
+  if (adjustment !== null) s.scroll.to(adjustment);
 }

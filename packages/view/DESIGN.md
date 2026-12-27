@@ -1057,7 +1057,7 @@ left the result unseen.
 The column has its own track in the row's inline `grid-template-columns`, so the widths an application
 gives do not change when it switches the column on.
 
-## vlist-layout.ts, vlist-row-height.ts
+## vlist-layout.ts, vlist-row-height.ts, vlist-scroll.ts
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
 row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
@@ -1070,8 +1070,8 @@ the list's `ResizeObserver` with its cells. No element for measuring is added. T
 to a whole pixel, which keeps the offsets exact. A number is neither measured nor observed.
 
 The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
-that grew or a header that shrank can push a position near the end back, so the list remembers the
-position it saw last and prefers it there. A scroll event can come before the observer's report and asks
+that grew or a header that shrank can push a position near the end back, so the list prefers the
+position it saw last there. A scroll event can come before the observer's report and asks
 for the height too.
 
 Taller rows can push the row with focus out of the rendered range. It would lose its control or editor,
@@ -1080,6 +1080,26 @@ so the list then keeps as many rows as it had rendered.
 Firefox does not compute a length in `lh` again when a web font loads and the font is inherited. The
 length is written once more on the document's `loadingdone`. A `FontFace` made from bytes is loaded
 before it is added and fires no event, so Firefox follows it only at the next change of style.
+
+`ScrollPosition` is how far the rows are scrolled, for every module and for `GridView`. The spacer ends at
+4,000,000 px, below what each browser can lay out; the measured limits stand beside the constant. Rows that
+are higher together get a position of their own, and `shift`, which is what that position is ahead of
+`scrollTop`.
+
+Mapping `scrollTop` to the rows by one factor would be simpler and is wrong: with 5,000,000 rows a notch of
+the wheel would skip 120 of them. So a scroll of a few viewport heights moves the position by the same
+pixels, and only a longer one, a drag of the scrollbar, maps by the factor. The size of a scroll does not
+always tell the two apart. In a high grid a pixel of the scrollbar is less than a few viewport heights, and
+in a low grid a fast flick is more. A recent `wheel` or `touchstart` event decides between the two limits.
+
+After steps the scrollbar is not where the position maps to. `scrollTop` and `shift` are corrected together
+when nothing has scrolled for 120 ms and no finger is down, which moves no row. A write during a scroll
+would end the momentum of a finger. The first and last 1,000,000 px map one to one, so the wheel reaches
+both ends without a correction. A press compares the list's position and not `scrollTop`, so a correction
+does not cancel a tap.
+
+Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
+Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
 
 ## grid-view.ts
 

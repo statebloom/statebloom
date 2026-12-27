@@ -1491,6 +1491,25 @@ Size the grid in the same units, so that it shows as many rows with larger text:
 `height: calc(11 * (1lh + 0.75rem))` is the header and ten rows. `viewportHeight` is a number of pixels
 for an environment without layout; leave it out in a page.
 
+## Grids of any length
+
+A grid has no limit on its rows. No browser lays out an element of more than some million pixels, so the
+rows of a grid that are together higher than 4,000,000 px (125,000 rows of 32 px) scroll in a range of that
+height:
+
+- The wheel, a trackpad, a finger and the keys move the rows as in a short grid, up to the first and the
+  last row.
+- The scrollbar maps its whole length onto all rows. With 5,000,000 rows one pixel of it is some thousand
+  rows.
+- The `scrollTop` of the grid is then not the distance to the first row. To go to a row, call
+  `selectIndex(rank)`; for the rows in view, read `window-change` (`onWindowChange`).
+
+For a result of that length, load the rows as they are needed: pass `count` and `start`, and answer
+`window-change`.
+
+Find in page (Ctrl+F or Cmd+F) finds only the rows that are rendered: those in view and a few beyond. That
+is so in a grid of any length. Give the user a search field that filters the rows.
+
 ## Grid column layout needs no stylesheet
 
 `createVirtualList` (and so `createTable`) lays out its own columns with inline styles: the header
