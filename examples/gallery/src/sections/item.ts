@@ -14,21 +14,21 @@ export const section: GallerySection = {
     'A list row with optional media, a heading, a description and trailing actions; it stacks when its container is narrow.',
   render: () => {
     defineItem(); // registers <sb-item>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Heading only</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Heading only</h3>
         ${item({ heading: 'Quarterly report' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Media, heading and description</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Media, heading and description</h3>
         ${item({
           description: 'Owns the release checklist.',
           media: avatar({ initials: 'MO', size: 'sm' }),
           heading: 'Maya Okafor',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">With actions</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">With actions</h3>
         ${item({
           actions: html`${badge({ tone: 'success' }, 'Active')}
           ${button({ size: 'sm', variant: 'outline' }, 'Edit')}`,
@@ -37,9 +37,9 @@ export const section: GallerySection = {
           heading: 'Research team',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">A heading element, in a narrow container</h3>
-        <div class="gallery-narrow">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">A heading element, in a narrow container</h3>
+        <div class="w-full max-w-sm">
           ${item({
             actions: button({ size: 'sm', variant: 'ghost' }, 'Open'),
             description: 'A title that is long enough to be cut off by the available width.',
@@ -50,8 +50,8 @@ export const section: GallerySection = {
           })}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         <sb-item
           heading="Research team"
           description="Last updated yesterday."

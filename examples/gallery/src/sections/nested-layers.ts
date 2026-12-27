@@ -50,7 +50,7 @@ export const section: GallerySection = {
       const handle = dialog({
         heading: 'Move task',
         description: 'Pick a folder, or use the menu for more actions.',
-        body: html`<div class="gallery-stack">
+        body: html`<div class="sb-stack">
           <span id="nested-folder-label">Folder</span>
           <sb-select
             class=${selectClass()}
@@ -125,17 +125,17 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">A select and a menu inside a dialog</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">A select and a menu inside a dialog</h3>
+        <div class="sb-cluster">
           ${button({ attrs: { 'data-gallery-open': '' }, onClick: openMove }, 'Move task…')}
           ${readout('Last action', () => lastMove())}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">A dialog opened from a menu item</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">A dialog opened from a menu item</h3>
+        <div class="sb-cluster">
           <sb-menu>
             <button type="button" data-menu-trigger data-gallery-open class=${menuTriggerClass()}>
               Document

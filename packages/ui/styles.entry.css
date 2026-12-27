@@ -70,6 +70,8 @@
 @import 'tailwindcss/theme.css' layer(theme); /* Tailwind's default scale: spacing, font-size,
    radius, etc. tokens.css below defines only StateBloom's own colour tokens; generic utilities like
    `px-3`/`rounded-lg`/`text-sm` need this file's scale to resolve. */
+@import './layout.css' layer(statebloom.components); /* Layout and text classes. Before the utilities:
+   a utility that ties with one of these zero-specificity rules comes later and wins. */
 @import 'tailwindcss/utilities.css' layer(statebloom.components) source(none); /* Layer: see the header
    above. `source(none)` turns off Tailwind's automatic source detection, which otherwise scans the
    package directory (README.md, DESIGN.md, test files) and compiles every class-like word in that

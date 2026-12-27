@@ -30,10 +30,10 @@ export const section: GallerySection = {
   render: () => {
     defineAvatar(); // registers <sb-avatar>
     const src = silhouetteSrc();
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Image</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Image</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
@@ -44,9 +44,9 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Initials fallback</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Initials fallback</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
@@ -57,18 +57,18 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Icon fallback</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Icon fallback</h3>
+        <div class="sb-cluster">
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar alt="${label} avatar of a guest" size=${size}></sb-avatar>`
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Decorative, beside a visible name</h3>
-        <div class="gallery-row">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Decorative, beside a visible name</h3>
+        <div class="sb-cluster">
           <sb-avatar initials="PN"></sb-avatar>
           <span>Priya Nair</span>
         </div>

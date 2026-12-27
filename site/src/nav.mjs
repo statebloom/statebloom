@@ -73,6 +73,7 @@ export const NAV = [
         title: 'Content & Slots',
         children: [{ href: '/shadow-root/', title: 'Shadow root and slots' }],
       },
+      { href: '/layout/', title: 'Layout and text' },
       {
         href: '/theming/',
         title: 'Theming & Tokens',

@@ -49,7 +49,7 @@ function elementDemo(): TemplateResult {
     chosen.set(['task-2', 'task-4']);
   };
   return html`${element}
-    <div class="gallery-row">
+    <div class="sb-cluster">
       ${button({ onClick: pick, variant: 'outline' }, 'Select two from code')}
       ${readout('Selected', () => chosen().join(', ') || 'nothing')}
     </div>`;
@@ -152,14 +152,18 @@ export const section: GallerySection = {
       });
       list.apply({ result: { count: rows.length, rows, start: 0 }, type: 'reset' });
     });
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Click a row or Tab into the grid, then use the keys below</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Click a row or Tab into the grid, then use the keys below
+      </h3>
       ${grid}
-      <div class="gallery-row">
+      <div class="sb-cluster">
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
-      <h3 class="gallery-label">As an element, with a checkbox for each row</h3>
+      <h3 class="sb-heading text-sm text-text-muted">
+        As an element, with a checkbox for each row
+      </h3>
       ${elementDemo()}
     </div>`;
   },

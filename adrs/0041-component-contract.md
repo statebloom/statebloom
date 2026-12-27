@@ -409,6 +409,16 @@ Nothing is published, so these reach only this repository and people who built f
 | The `configuration` setter of a `FormAssociatedElement` subclass                    | A protected method and the subclass's own properties                                                                     |
 | A test that reads the DOM right after setting an option                             | Await `updateComplete`                                                                                                   |
 
+## Layout and text primitives are classes
+
+The stack, cluster, grid, page, heading, text and divider of `@statebloom/ui/layout.css` are classes, so
+this contract does not cover them. They take no option that changes behavior, report no event and render
+nothing. As a class each works before and without scripts, goes on the element that already says what
+the content is (a `<ul>`, a `<form>`, a `<main>`, an `<h2>`) and needs no wrapper, module, manifest or
+conformance record. An element would cost all of those and, between a `<ul>` and its items, would break
+the list. In return `data-gap` and `data-size` are not type-checked, and the `sb-` of the class names
+does not follow a custom tag prefix.
+
 ## Consequences
 
 Positive:

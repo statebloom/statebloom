@@ -57,8 +57,8 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-cluster">
         ${PLACEMENTS.map(([placement, label]) =>
           button({ attrs: { 'data-gallery-open': '' }, onClick: () => open(placement) }, label)
         )}

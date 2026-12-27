@@ -34,7 +34,7 @@ function split(options: Split): TemplateResult {
     // Input inside a pane bubbles through the tag too.
     if (event.target === event.currentTarget) value.set((event.target as ResizableElement).value);
   };
-  return html`<div class="gallery-stack">
+  return html`<div class="sb-stack">
     <sb-resizable
       class=${resizableClass()}
       aria-label=${options.label}
@@ -116,8 +116,8 @@ export const section: GallerySection = {
   render: () => {
     // Registers <sb-resizable>.
     defineResizable();
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Side by side (vertical separator)</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Side by side (vertical separator)</h3>
       ${split({
         label: 'Folders and messages',
         panes: ['Folders', 'Message'],
@@ -136,7 +136,7 @@ export const section: GallerySection = {
             Priya Nair shared the weekly report. Twelve tasks are open and three are due this week.
           </div>`,
       })}
-      <h3 class="gallery-label">Stacked (horizontal separator)</h3>
+      <h3 class="sb-heading text-sm text-text-muted">Stacked (horizontal separator)</h3>
       ${split({
         label: 'Editor and preview',
         panes: ['Editor', 'Preview'],

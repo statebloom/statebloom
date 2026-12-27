@@ -30,9 +30,9 @@ export const section: GallerySection = {
     defineRadioGroup(); // registers <sb-radio-group> and <sb-radio>
     const conflict = signal('ask');
     const whole = signal('');
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Cards with a disabled option</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Cards with a disabled option</h3>
         <sb-radio-group
           aria-label="Sync conflict"
           class=${radioGroupCardClass()}
@@ -47,8 +47,8 @@ export const section: GallerySection = {
         </sb-radio-group>
         ${readout('Current value', () => conflict())}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Nothing selected</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Nothing selected</h3>
         <sb-radio-group
           aria-label="Delivery"
           class=${radioGroupCardClass()}
@@ -60,8 +60,8 @@ export const section: GallerySection = {
         </sb-radio-group>
         ${readout('Current value', () => whole() || '(none)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled group</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled group</h3>
         <sb-radio-group
           aria-label="Billing cycle"
           class=${radioGroupCardClass()}

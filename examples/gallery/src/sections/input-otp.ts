@@ -29,22 +29,24 @@ export const section: GallerySection = {
     const failed = signal(false);
     const verified = signal(false);
     const short = signal('');
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Default length (6) with a hint</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Default length (6) with a hint</h3>
         <sb-input-otp
           label="Verification code"
           name="otp"
           hint="Enter the six digits from your authenticator app."
         ></sb-input-otp>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Custom length (4)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Custom length (4)</h3>
         ${inputOtp({ label: 'PIN', length: 4, onInput: (value) => short.set(value) })}
         ${readout('Value', () => short() || '(empty)')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Driven from code: verify, then clear (the code is 123456)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">
+          Driven from code: verify, then clear (the code is 123456)
+        </h3>
         ${live(() =>
           inputOtp({
             errorMessage: 'That code is not right. Check it and try again.',
@@ -58,7 +60,7 @@ export const section: GallerySection = {
             value: code(),
           })
         )}
-        <div class="gallery-row">
+        <div class="sb-cluster">
           ${button(
             {
               onClick: () => {
@@ -83,12 +85,12 @@ export const section: GallerySection = {
         ${readout('Value', () => code() || '(empty)')}
         ${readout('Verified', () => String(verified()))}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
         <sb-input-otp label="Backup code" value="4821" disabled></sb-input-otp>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Required</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Required</h3>
         <sb-input-otp label="Invitation code" length="5" required></sb-input-otp>
       </div>
     </div>`;

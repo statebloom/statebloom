@@ -76,7 +76,7 @@ function tabset(
           </div>`
       )}`
   );
-  return html`<div class="gallery-stack">${element}${panels}</div>`;
+  return html`<div class="sb-stack">${element}${panels}</div>`;
 }
 
 export const section: GallerySection = {
@@ -105,13 +105,13 @@ export const section: GallerySection = {
     },
   ],
   render: () =>
-    html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Horizontal, with a disabled tab</h3>
+    html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Horizontal, with a disabled tab</h3>
         ${tabset('tabs-h', 'Project sections', 'horizontal')}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Vertical (Up and Down arrows)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Vertical (Up and Down arrows)</h3>
         ${tabset('tabs-v', 'Project sections, vertical', 'vertical')}
       </div>
     </div>`,

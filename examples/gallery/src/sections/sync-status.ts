@@ -28,7 +28,7 @@ export const section: GallerySection = {
       live(() =>
         button({ attrs: { 'aria-pressed': on() }, onClick: click, variant: 'outline' }, label)
       );
-    return html`<div class="gallery-stack">
+    return html`<div class="sb-stack">
       ${live(() =>
         syncStatus({
           offline: offline(),
@@ -37,7 +37,7 @@ export const section: GallerySection = {
           unanswered: unanswered(),
         })
       )}
-      <div class="gallery-row">
+      <div class="sb-cluster">
         ${button({ onClick: () => pending.set(pending() + 1), variant: 'outline' }, 'Make a change')}
         ${pressed(
           'Offline',
@@ -66,8 +66,8 @@ export const section: GallerySection = {
           'Server saves all'
         )}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         ${live(
           () =>
             html`<sb-sync-status

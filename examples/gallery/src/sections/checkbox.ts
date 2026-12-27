@@ -29,7 +29,7 @@ function acceptTerms(): TemplateResult {
   const accepted = signal(false);
   const submitted = signal(false);
   const missing = (): boolean => submitted() && !accepted();
-  return html`<div class="gallery-stack gallery-narrow">
+  return html`<div class="sb-stack w-full max-w-sm">
     ${live(() =>
       checkbox({
         checked: accepted(),
@@ -60,21 +60,21 @@ export const section: GallerySection = {
   render: () => {
     defineCheckbox(); // registers <sb-checkbox>
     const value = signal<Mark>('unchecked');
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">States</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">States</h3>
+        <div class="sb-cluster">
           ${stateful('Unchecked', 'unchecked')} ${stateful('Checked', 'checked')}
           ${stateful('Indeterminate', 'indeterminate')}
         </div>
-        <div class="gallery-row">
+        <div class="sb-cluster">
           ${stateful('Disabled', 'unchecked', { disabled: true })}
           ${stateful('Disabled, checked', 'checked', { disabled: true })}
           ${stateful('Disabled, indeterminate', 'indeterminate', { disabled: true })}
         </div>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Current state</h3>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Current state</h3>
         ${live(() =>
           checkbox({
             checked: value() === 'checked',
@@ -92,23 +92,23 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Required, with an error message</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Required, with an error message</h3>
         ${acceptTerms()}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Hidden label (still the accessible name)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Hidden label (still the accessible name)</h3>
         ${stateful('Select row 3', 'unchecked', { hideLabel: true })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Your own checkbox</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Your own checkbox</h3>
         <sb-checkbox>
           <label><input type="checkbox" name="updates" checked /> Send me updates</label>
         </sb-checkbox>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Card layout</h3>
-        <div class="gallery-grid">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Card layout</h3>
+        <div class="sb-grid">
           ${stateful('Email me product updates', 'checked', { layout: 'card' })}
           ${stateful('Share usage data', 'unchecked', { layout: 'card' })}
           ${stateful('Managed by an administrator', 'unchecked', {

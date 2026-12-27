@@ -55,9 +55,9 @@ export const section: GallerySection = {
   render: () => {
     definePopover(); // registers <sb-popover>
     const last = signal('none');
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">With controls and a close button</h3>
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">With controls and a close button</h3>
+      <div class="sb-cluster">
         <sb-popover align="start">
           <button
             type="button"
@@ -73,12 +73,12 @@ export const section: GallerySection = {
             aria-labelledby="popover-share-title"
             class=${popoverContentClass()}
           >
-            <div class="gallery-stack">
+            <div class="sb-stack">
               <div>
                 <div id="popover-share-title" class="font-medium">Share this document</div>
                 <div class="text-text-muted">Anyone with the link can view it.</div>
               </div>
-              <div class="gallery-row">
+              <div class="sb-cluster">
                 ${button({ size: 'sm', onClick: () => last.set('Copy link') }, 'Copy link')}
                 ${button({ size: 'sm', variant: 'outline', onClick: closeFrom }, 'Done')}
               </div>
@@ -87,8 +87,10 @@ export const section: GallerySection = {
         </sb-popover>
         ${readout('Last action', () => last())}
       </div>
-      <h3 class="gallery-label">Aligned to the start, center or end of the trigger</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Aligned to the start, center or end of the trigger
+      </h3>
+      <div class="sb-cluster">
         ${aligned('start', 'Due date', 'Tasks without a due date are listed last.')}
         ${aligned('center', 'Assignee', 'Only members of this project can be assigned.')}
         ${aligned('end', 'Status', 'Closed tasks stay visible for 30 days.')}

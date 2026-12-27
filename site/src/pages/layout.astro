@@ -1,0 +1,95 @@
+---
+import CodeBlock from '../components/CodeBlock.astro';
+import DocsLayout from '../layouts/DocsLayout.astro';
+// The layout and text classes of packages/ui/layout.css. packages/ui/layout.browser.test.ts pins what
+// this page says about them; the class names here are compiled by `check:doc-examples`.
+---
+<DocsLayout
+  title="Layout and text"
+  description="CSS classes for page width, stacks, rows, grids, headings, text and dividers. They work without scripts, with styles.css or with your own Tailwind build."
+>
+  <h1>Layout and text</h1>
+
+  <p>
+    <code>@statebloom/ui</code> has classes for the layout around its components. They are classes and
+    not elements, so they need no script and go on the element that fits: a <code>&lt;main&gt;</code>,
+    a list, a form or a heading. <code>styles.css</code> includes them.
+  </p>
+
+  <CodeBlock lang="html" code={`<link rel="stylesheet" href="/statebloom/styles.css" />
+
+<main class="sb-page">
+  <h1 class="sb-heading" data-size="lg">Projects</h1>
+  <p class="sb-text">Open one, or start a new one.</p>
+  <hr class="sb-divider" />
+  <ul class="sb-grid" data-gap="sm">
+    <li>Field notes</li>
+    <li>Survey</li>
+  </ul>
+  <div class="sb-cluster">
+    <a href="/new">New project</a>
+    <a href="/archive">Archive</a>
+  </div>
+</main>`} />
+
+  <h2>The classes</h2>
+
+  <table>
+    <thead>
+      <tr><th>Class</th><th>What it does</th><th>Attribute</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>sb-page</code></td><td>Reading width (48rem), centered, with page padding and <code>--sb-font-body</code>.</td><td></td></tr>
+      <tr><td><code>sb-stack</code></td><td>A column.</td><td><code>data-gap</code></td></tr>
+      <tr><td><code>sb-cluster</code></td><td>A row that wraps, centered vertically.</td><td><code>data-gap</code></td></tr>
+      <tr><td><code>sb-grid</code></td><td>Columns at least 16rem wide, as many as fit. One on a narrow screen.</td><td><code>data-gap</code></td></tr>
+      <tr><td><code>sb-heading</code></td><td>Heading size, weight and <code>--sb-font-heading</code>.</td><td><code>data-size</code></td></tr>
+      <tr><td><code>sb-text</code></td><td>Text size and line height.</td><td><code>data-size</code></td></tr>
+      <tr><td><code>sb-divider</code></td><td>A line, on an <code>&lt;hr&gt;</code>. It stays visible in forced colors.</td><td></td></tr>
+    </tbody>
+  </table>
+
+  <p>
+    <code>data-gap</code> and <code>data-size</code> take <code>sm</code>, <code>md</code> (the
+    default) and <code>lg</code>. Types and template checks do not check them: any other value gives
+    the default, with no message.
+  </p>
+
+  <p>
+    <code>data-size</code> sets the look only. The tag sets the level of a heading, so an
+    <code>&lt;h2&gt;</code> and an <code>&lt;h4&gt;</code> of one size look the same and screen readers
+    still tell them apart.
+  </p>
+
+  <h2>With your own Tailwind build</h2>
+
+  <p>
+    Add one line to your entry stylesheet, beside the imports of the
+    <a href="/components/">Components</a> page and <code>@statebloom/ui/tokens.css</code>, which the
+    classes read.
+  </p>
+
+  <CodeBlock lang="css" code={`@import '@statebloom/ui/layout.css' layer(components);`} />
+
+  <p>
+    Keep <code>layer(components)</code>. Without a layer the rules beat every utility. With it, a
+    utility on the same element wins, and so does any rule of yours, because the classes have zero
+    specificity.
+  </p>
+
+  <CodeBlock lang="html" code={`<div class="sb-stack gap-1">…</div>`} />
+
+  <h2>Spacing and margins</h2>
+
+  <p>
+    Stacks, clusters and grids remove the margin of their direct children, so the gap is the only space
+    between them. A child that is a <code>&lt;dialog&gt;</code> or has <code>popover</code> keeps its
+    margin. A list keeps its markers and indent. All spacing follows <code>--spacing</code>, so
+    <code>data-density="compact"</code> makes the gaps smaller too.
+  </p>
+
+  <p>
+    The layout follows the writing direction, and a long word breaks where the line ends. The
+    <a href="/tokens/">Token reference</a> lists the fonts and the spacing unit.
+  </p>
+</DocsLayout>

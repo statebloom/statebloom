@@ -23,10 +23,10 @@ export const section: GallerySection = {
   summary: 'A bordered surface container in five tones and three padding sizes.',
   render: () => {
     defineCard(); // registers <sb-card>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Tones</h3>
-        <div class="gallery-grid">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+        <div class="sb-grid">
           ${TONES.map(([tone, label]) =>
             card(
               { tone },
@@ -36,9 +36,9 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Sizes</h3>
-        <div class="gallery-grid">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Sizes</h3>
+        <div class="sb-grid">
           ${SIZES.map(([size, label]) =>
             card(
               { size },
@@ -48,9 +48,9 @@ export const section: GallerySection = {
           )}
         </div>
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
-        <div class="gallery-grid">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
+        <div class="sb-grid">
           <sb-card tone="info">
             <p class="font-semibold">Info</p>
             <p class="text-sm">Last synced 4 minutes ago.</p>

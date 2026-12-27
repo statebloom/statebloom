@@ -7,7 +7,7 @@ import type { GalleryKey } from './section.js';
 export function keysTable(sectionId: string, keys: readonly GalleryKey[]): TemplateResult {
   const headingId = `${sectionId}-keys`;
   return html`<div class="gallery-keys" data-testid=${`gallery.keys.${sectionId}`}>
-    <h3 id=${headingId} class="gallery-label">Keyboard</h3>
+    <h3 id=${headingId} class="sb-heading text-sm text-text-muted">Keyboard</h3>
     <table aria-labelledby=${headingId}>
       <thead>
         <tr>

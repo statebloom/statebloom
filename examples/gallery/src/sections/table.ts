@@ -142,14 +142,16 @@ export const section: GallerySection = {
       });
       table.apply({ result: { count: original.length, rows: original, start: 0 }, type: 'reset' });
     });
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Sort by any header, select rows, open one with Enter</h3>
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Sort by any header, select rows, open one with Enter
+      </h3>
       ${grid}
-      <div class="gallery-row">
+      <div class="sb-cluster">
         ${readout('Order', () => order())} ${readout('Selected', () => selected())}
         ${readout('Opened', () => opened())}
       </div>
-      <h3 class="gallery-label">As an element</h3>
+      <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementDemo()}
     </div>`;
   },

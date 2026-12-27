@@ -51,23 +51,23 @@ export const section: GallerySection = {
     'A tiny inline trend line scaled to its own data. Pass a `label` to expose it as an image with that name; without one the drawing is hidden from assistive technology.',
   render: () => {
     defineSparkline(); // registers <sb-sparkline>
-    return html`<div class="gallery-grid">
+    return html`<div class="sb-grid">
       ${SERIES.map(
         (series) =>
-          html`<div class="gallery-stack">
-            <h3 class="gallery-label">${series.title}</h3>
+          html`<div class="sb-stack">
+            <h3 class="sb-heading text-sm text-text-muted">${series.title}</h3>
             ${sparkline({ color: series.color, data: series.data, label: series.description })}
-            <p>${series.description}</p>
+            <p class="mt-4 mb-4">${series.description}</p>
           </div>`
       )}
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         <sb-sparkline
           color="var(--sb-accent-strong)"
           label="Sign-ups rose from 3 to 12 over seven days."
           .data=${[3, 4, 4, 6, 9, 8, 12]}
         ></sb-sparkline>
-        <p>Sign-ups rose from 3 to 12 over seven days.</p>
+        <p class="mt-4 mb-4">Sign-ups rose from 3 to 12 over seven days.</p>
       </div>
     </div>`;
   },

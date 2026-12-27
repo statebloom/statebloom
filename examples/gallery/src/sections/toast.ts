@@ -38,9 +38,9 @@ export const section: GallerySection = {
     defineToaster(); // registers <sb-toaster>
     const last = signal('none');
     // One <sb-toaster> shows every toast the page raises; its stack is fixed to the top inline end.
-    return html`<div class="gallery-stack">
-      <h3 class="gallery-label">Tones, shown for 20 seconds</h3>
-      <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Tones, shown for 20 seconds</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
@@ -61,8 +61,8 @@ export const section: GallerySection = {
           'Show error'
         )}
       </div>
-      <h3 class="gallery-label">With an action</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">With an action</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
@@ -76,8 +76,8 @@ export const section: GallerySection = {
           'Archive message'
         )}
       </div>
-      <h3 class="gallery-label">Persistent until dismissed</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">Persistent until dismissed</h3>
+      <div class="sb-cluster">
         ${button(
           {
             variant: 'outline',
@@ -87,8 +87,10 @@ export const section: GallerySection = {
           'Show persistent error'
         )}
       </div>
-      <h3 class="gallery-label">Default duration: dismissed after five seconds</h3>
-      <div class="gallery-row">
+      <h3 class="sb-heading text-sm text-text-muted">
+        Default duration: dismissed after five seconds
+      </h3>
+      <div class="sb-cluster">
         ${
           // Not a check target (no `data-gallery-open`): this toast closes itself on its default
           // timer, and "Show success" above checks the same toast.

@@ -2,6 +2,9 @@
 // so `scripts/check-doc-examples.mjs` can compile them against the shipped tokens and fail on one
 // that produces no rule (`bg-success` when only `bg-success-strong` exists).
 //
+// The layout classes of `packages/ui/layout.css` (`sb-stack`) in a `class="…"` value count as well: a
+// misspelled one is as silent as a missing utility.
+//
 // Which classes count as documented:
 //   - the classes in a `class="…"`, `class: '…'` or `tabClass: '…'` value in a doc, in a fenced block
 //     or an inline span;
@@ -41,6 +44,8 @@ const PLACEHOLDER = /[${}<>…*\\|="'.]/;
 const CSS_PROPERTY =
   /^(?:border|outline|ring|stroke|fill|bg|divide|text)-(?:style|width|color|line|offset|radius|collapse|spacing|linecap|linejoin|rule|opacity|image|position|size|align|transform|indent|overflow|shadow|wrap)$|^text-decoration(?:-line|-color|-style)?$/;
 const CLASS_VALUE = /(?:\bclass|\b\w+Class)\s*[:=]\s*(["'])((?:(?!\1).)*)\1/g;
+// Only in a class value: `sb-button` in a code span names an element.
+const LAYOUT_CLASS = /^sb-[a-z-]+$/;
 const CODE_SPAN = /`([^`\n]{1,200})`|<code\b[^>]*>([^<]{1,200})<\/code>/g;
 
 const lineOf = (text, index) => {
@@ -77,14 +82,18 @@ export function isCheckedClass(token) {
 export function documentedClasses(text, tokenNames = new Set()) {
   const found = new Map();
   const add = (token, index) => {
-    if (isCheckedClass(token) && !found.has(token)) found.set(token, lineOf(text, index));
+    if (!found.has(token)) found.set(token, lineOf(text, index));
   };
   for (const m of text.matchAll(CLASS_VALUE)) {
-    for (const token of m[2].split(/\s+/)) if (token !== '') add(token, m.index);
+    for (const token of m[2].split(/\s+/)) {
+      if (LAYOUT_CLASS.test(token) || isCheckedClass(token)) add(token, m.index);
+    }
   }
   for (const m of text.matchAll(CODE_SPAN)) {
     const span = (m[1] ?? m[2]).trim();
-    if (!/\s/.test(span) && !tokenNames.has(span) && !CSS_PROPERTY.test(span)) add(span, m.index);
+    if (!/\s/.test(span) && !tokenNames.has(span) && !CSS_PROPERTY.test(span)) {
+      if (isCheckedClass(span)) add(span, m.index);
+    }
   }
   return [...found].map(([cls, line]) => ({ cls, line })).sort((a, b) => a.line - b.line);
 }

@@ -151,9 +151,9 @@ export const section: GallerySection = {
   module: '@statebloom/ui/badge',
   summary: 'A short status label in five tones.',
   render: () =>
-    html`<div class="gallery-stack">
-      <h3 class="gallery-label">Tones</h3>
-      <div class="gallery-row">${badge({ tone: 'success' }, 'Active')} …</div>
+    html`<div class="sb-stack">
+      <h3 class="sb-heading text-sm text-text-muted">Tones</h3>
+      <div class="sb-cluster">${badge({ tone: 'success' }, 'Active')} …</div>
     </div>`,
 };
 ```
@@ -199,7 +199,8 @@ Why there:
 
 - The primitive's real options: each variant, size and tone it has, and each state it supports
   (disabled, invalid, loading, checked, selected, empty, error…). Group them under small headings
-  (`<h3 class="gallery-label">Sizes</h3>`). Use `<h3>` only: the section heading is the `<h2>`.
+  (`<h3 class="sb-heading text-sm text-text-muted">Sizes</h3>`). Use `<h3>` only: the section heading
+  is the `<h2>`.
 - Realistic, neutral content: "Save", "Full name", "Research", "ada@example.com". No lorem ipsum, no
   product or brand names.
 - Nothing from the network: no remote images, fonts, scripts or `fetch`. An avatar demo uses its
@@ -263,19 +264,20 @@ rule and silently does nothing. Do not add `style` attributes either: the page w
   classes the package already emits.
 - For a class function primitive (`radioCardClass`, `segmentedItemClass`…), apply the returned
   string to your own markup: `<label class=${radioCardClass()}>`.
-- To arrange a demo, use the layout helpers in `src/gallery.css`:
+- To arrange a demo, use the package's layout classes (`@statebloom/ui` README, "Layout and text")
+  and these:
 
-| Class                | Use                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `gallery-stack`      | A column with a 1rem gap: the groups of a demo, or a `gallery-label` above its row.                                      |
-| `gallery-row`        | A wrapping row of controls with a 0.75rem gap, centred vertically.                                                       |
-| `gallery-grid`       | Equal cells at least 16rem wide, as many per line as fit; one per line on a narrow screen.                               |
-| `gallery-narrow`     | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
-| `gallery-label`      | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
-| `gallery-vlist`      | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
-| `gallery-menu-check` | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
+| Class                                | Use                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `sb-stack`                           | The groups of a demo, or a group label above its row.                                                                    |
+| `sb-cluster`                         | A wrapping row of controls.                                                                                              |
+| `sb-grid`                            | Equal cells, as many per line as fit.                                                                                    |
+| `w-full max-w-sm`                    | Caps a full-width control (a text field, a card, a list) at 24rem.                                                       |
+| `sb-heading text-sm text-text-muted` | The small muted heading above a group of examples; put it on an `<h3>`.                                                  |
+| `gallery-vlist`                      | The container of a virtual list or table: six rows high, with focus and row-state styles.                                |
+| `gallery-menu-check`                 | An empty `<span aria-hidden="true">` at the start of a checkable menu item; it draws the check mark from `aria-checked`. |
 
-They combine: `<div class="gallery-stack gallery-narrow">`. If a demo needs a layout these do not
+They combine: `<div class="sb-stack w-full max-w-sm">`. If a demo needs a layout these do not
 cover, add a `gallery-*` class to `src/gallery.css` and to this table; colour it only from the
 tokens (`var(--sb-app-fg)`, `var(--sb-border)`, `var(--sb-surface)`…) so it follows every theme.
 

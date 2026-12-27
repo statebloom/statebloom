@@ -88,7 +88,7 @@
   --sb-radius-md: 10px;
   --sb-radius-lg: 16px;
   --sb-radius-xl: 24px;
-  /* Fonts for the text of your page. The controls take the font of the page around them. */
+  /* Fonts of sb-page and sb-heading (layout.css). The controls take the font of the page around them. */
   --sb-font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* The body font unless you set it. */
   --sb-font-heading: var(--sb-font-body);

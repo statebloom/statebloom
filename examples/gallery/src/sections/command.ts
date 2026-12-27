@@ -49,19 +49,19 @@ export const section: GallerySection = {
       });
     }
 
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Command palette in a dialog</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Command palette in a dialog</h3>
+        <div class="sb-cluster">
           ${button(
             { attrs: { 'data-gallery-open': '' }, onClick: openPalette, variant: 'outline' },
             'Open command palette…'
           )}
         </div>
       </div>
-      <div class="gallery-grid">
-        <div class="gallery-stack">
-          <h3 class="gallery-label">Inline, with a disabled command</h3>
+      <div class="sb-grid">
+        <div class="sb-stack">
+          <h3 class="sb-heading text-sm text-text-muted">Inline, with a disabled command</h3>
           ${command({
             emptyLabel: 'No matching commands',
             items: COMMANDS,
@@ -71,8 +71,8 @@ export const section: GallerySection = {
           })}
           ${readout('Last command', () => lastRun() || '(none)')}
         </div>
-        <div class="gallery-stack">
-          <h3 class="gallery-label">Empty result</h3>
+        <div class="sb-stack">
+          <h3 class="sb-heading text-sm text-text-muted">Empty result</h3>
           ${command({
             emptyLabel: 'No commands yet',
             items: [],

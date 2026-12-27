@@ -18,17 +18,17 @@ export const section: GallerySection = {
   render: () => {
     defineSwitch(); // registers <sb-switch>
     const enabled = signal(true);
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">States</h3>
-        <div class="gallery-row">
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">States</h3>
+        <div class="sb-cluster">
           ${switchControl({ label: 'Off' })} ${switchControl({ defaultChecked: true, label: 'On' })}
           ${switchControl({ disabled: true, label: 'Disabled, off' })}
           ${switchControl({ defaultChecked: true, disabled: true, label: 'Disabled, on' })}
         </div>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Current value</h3>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Current value</h3>
         ${live(() =>
           switchControl({
             checked: enabled(),
@@ -39,12 +39,14 @@ export const section: GallerySection = {
         )}
         ${readout('Value', () => (enabled() ? 'on' : 'off'))}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Hidden label (still the accessible name)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Hidden label (still the accessible name)</h3>
         ${switchControl({ hideLabel: true, label: 'Dark mode' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Your own checkbox (Space turns it on or off)</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">
+          Your own checkbox (Space turns it on or off)
+        </h3>
         <sb-switch>
           <label><input type="checkbox" name="summary" checked /> Weekly summary</label>
         </sb-switch>

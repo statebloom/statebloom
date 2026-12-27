@@ -1,13 +1,13 @@
 #!/usr/bin/env node
-// scripts/check-doc-examples.mjs: fail when a utility class the shipped docs show compiles to
-// nothing against the shipped tokens.
+// scripts/check-doc-examples.mjs: fail when a utility or layout class the shipped docs show compiles
+// to nothing against the shipped tokens and layout.css.
 //
 // The docs name utility classes in prose and in examples (`bg-success-strong`, `data-[selected]:bg-
 // accent-soft`). A class that no token bridges (`bg-success`, `bg-accent`) is silently dropped by
 // Tailwind, so a designer who copies it gets an unstyled element and no error. This check collects
 // the classes from the published docs (scripts/lib/statebloom-doc-examples.mjs says which ones
 // count), compiles them with the same Tailwind the shipped stylesheet is built with, against
-// `packages/ui/tokens.css` and `variants.css` (`compileTailwind` in
+// `packages/ui/tokens.css`, `variants.css` and `layout.css` (`compileTailwind` in
 // scripts/statebloom-guards/design-tokens.mjs), and fails on each one with no rule.
 //
 // A doc may show a class that does not exist, to say that it does not (`bg-success` compiles to
@@ -27,6 +27,7 @@ import { parseOptions, REPO_ROOT, runGuard } from './statebloom-guards/lib.mjs';
 
 const TOKENS_CSS = 'packages/ui/tokens.css';
 const VARIANTS_CSS = 'packages/ui/variants.css';
+const LAYOUT_CSS = 'packages/ui/layout.css';
 const EXCEPTIONS_REL = 'scripts/doc-examples-exceptions.json';
 // Shipped docs outside the prose corpus that show classes: the scaffold's own pages.
 const EXTRA_DOCS = [
@@ -82,7 +83,8 @@ async function main(argv) {
     options.exceptions === undefined ? join(root, EXCEPTIONS_REL) : resolve(options.exceptions);
   const tokens = join(root, TOKENS_CSS);
   const variants = join(root, VARIANTS_CSS);
-  for (const needed of [tokens, variants]) {
+  const layout = join(root, LAYOUT_CSS);
+  for (const needed of [tokens, variants, layout]) {
     if (!existsSync(needed)) {
       console.error(
         `check-doc-examples: ${needed} does not exist, so there is nothing to compile against.`
@@ -107,12 +109,12 @@ async function main(argv) {
 
   const { missing, stale } = await checkDocExamples({
     docs,
-    stylesheets: [readFileSync(tokens, 'utf8'), readFileSync(variants, 'utf8')],
+    stylesheets: [tokens, variants, layout].map((file) => readFileSync(file, 'utf8')),
     exceptions,
   });
   for (const { path, line, cls } of missing) {
     console.log(
-      `FAIL ${path}:${line}: \`${cls}\` compiles to no rule against packages/ui/tokens.css`
+      `FAIL ${path}:${line}: \`${cls}\` compiles to no rule against packages/ui/tokens.css and layout.css`
     );
   }
   for (const { path, cls, why } of stale) {

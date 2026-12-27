@@ -81,8 +81,8 @@ export const section: GallerySection = {
       parse,
       submitLabel: 'Send message',
     });
-    return html`<div class="gallery-stack gallery-narrow">
-      <h3 class="gallery-label">Four fields, errors on submit</h3>
+    return html`<div class="sb-stack w-full max-w-sm">
+      <h3 class="sb-heading text-sm text-text-muted">Four fields, errors on submit</h3>
       ${form} ${readout('Submitted', () => result())}
     </div>`;
   },

@@ -17,7 +17,7 @@ interface SliderDemo {
 /** A single-thumb slider with its current value shown below it. */
 function demo(spec: SliderDemo): TemplateResult {
   const value = signal(spec.initial);
-  return html`<div class="gallery-stack gallery-narrow">
+  return html`<div class="sb-stack w-full max-w-sm">
     ${live(() =>
       slider({
         ...spec.extra,
@@ -60,13 +60,13 @@ export const section: GallerySection = {
   render: () => {
     defineSlider(); // registers <sb-slider>
     const range = signal<readonly [number, number]>([20, 70]);
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Default range, 0 to 100</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Default range, 0 to 100</h3>
         ${demo({ initial: 40, label: 'Volume', unit: '' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Min 10, max 50, step 5, with marks</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Min 10, max 50, step 5, with marks</h3>
         ${demo({
           extra: {
             marks: [
@@ -83,12 +83,12 @@ export const section: GallerySection = {
           unit: ' items',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Decimal step</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Decimal step</h3>
         ${demo({ initial: 0.5, label: 'Opacity', max: 1, min: 0, step: 0.1, unit: '' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Disabled</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Disabled</h3>
         ${demo({
           extra: { disabled: true },
           initial: 60,
@@ -96,18 +96,18 @@ export const section: GallerySection = {
           unit: '%',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Hidden label</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Hidden label</h3>
         ${demo({ extra: { hideLabel: true }, initial: 30, label: 'Zoom', unit: '%' })}
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Your own range input</h3>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Your own range input</h3>
         <sb-slider>
           <label>Balance <input type="range" name="balance" min="-10" max="10" value="0" /></label>
         </sb-slider>
       </div>
-      <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Two thumbs</h3>
+      <div class="sb-stack w-full max-w-sm">
+        <h3 class="sb-heading text-sm text-text-muted">Two thumbs</h3>
         ${live(() =>
           slider({
             label: 'Price range',

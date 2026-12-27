@@ -12,9 +12,9 @@ export const section: GallerySection = {
     'A dashed box for a view with no data: a title, an optional description and an optional action, with a configurable heading level.',
   render: () => {
     defineEmptyState(); // registers <sb-empty-state>
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Large, with description and action</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Large, with description and action</h3>
         ${emptyState({
           action: button({ variant: 'primary' }, 'Add a member'),
           description: 'Members you invite appear here. You can add as many as you need.',
@@ -22,16 +22,18 @@ export const section: GallerySection = {
           heading: 'No members yet',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Large, title only</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Large, title only</h3>
         ${emptyState({ headingLevel: 4, heading: 'Nothing to show' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Small</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Small</h3>
         ${emptyState({ headingLevel: 4, size: 'sm', heading: 'No crews assigned' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Small, with description and action, heading level 5</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">
+          Small, with description and action, heading level 5
+        </h3>
         ${emptyState({
           action: button({ size: 'sm', variant: 'outline' }, 'Clear filters'),
           description: 'No results match the current filters.',
@@ -40,8 +42,8 @@ export const section: GallerySection = {
           heading: 'No matches',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         <sb-empty-state
           heading="No projects found"
           description="No project has this name."

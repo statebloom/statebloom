@@ -40,13 +40,13 @@ export const section: GallerySection = {
       retrying.set(true);
       setTimeout(() => retrying.set(false), 1500);
     };
-    return html`<div class="gallery-stack">
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Page, message only</h3>
+    return html`<div class="sb-stack">
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Page, message only</h3>
         ${errorState({ message: 'The member list could not be loaded.' })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Page, with retry and a second action</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Page, with retry and a second action</h3>
         ${live(() =>
           errorState({
             actionLabel: 'Retry',
@@ -59,31 +59,31 @@ export const section: GallerySection = {
           })
         )}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Page, retry in progress</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Page, retry in progress</h3>
         ${errorState({
           actionLabel: 'Retry',
           actionPending: true,
           message: 'The member list could not be loaded.',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Banner</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Banner</h3>
         ${errorState({
           message: 'Changes could not be saved. Check your connection.',
           layout: 'banner',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">Banner, with action</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">Banner, with action</h3>
         ${errorState({
           actionLabel: 'Try again',
           message: 'Changes could not be saved.',
           layout: 'banner',
         })}
       </div>
-      <div class="gallery-stack">
-        <h3 class="gallery-label">As an element</h3>
+      <div class="sb-stack">
+        <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
         ${retried.element} ${readout('Last action', () => retried.action())}
       </div>
     </div>`;

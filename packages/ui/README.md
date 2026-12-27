@@ -590,6 +590,54 @@ so its tone text and its blue, green, yellow and sapphire fills are darker. The 
 Catppuccin is MIT licensed, Copyright (c) 2021 Catppuccin. This package's `NOTICE` carries the
 licence text.
 
+## Layout and text
+
+`layout.css` has classes for the layout around your components. They are classes and not elements, so
+they need no script and go on the element that fits: a `<main>`, a `<ul>`, a `<form>`, an `<h2>`.
+
+| Class        | What it does                                                             | Attributes  |
+| ------------ | ------------------------------------------------------------------------ | ----------- |
+| `sb-page`    | Reading width (48rem), centered, with page padding and `--sb-font-body`. |             |
+| `sb-stack`   | A column.                                                                | `data-gap`  |
+| `sb-cluster` | A row that wraps, centered vertically.                                   | `data-gap`  |
+| `sb-grid`    | Columns at least 16rem wide, as many as fit. One on a narrow screen.     | `data-gap`  |
+| `sb-heading` | Heading size, weight and `--sb-font-heading`. The tag keeps its level.   | `data-size` |
+| `sb-text`    | Text size and line height.                                               | `data-size` |
+| `sb-divider` | A line, on an `<hr>`. It stays visible in forced colors.                 |             |
+
+`data-gap` and `data-size` take `sm`, `md` (the default) and `lg`. Types do not check them: any other
+value gives the default, with no message.
+
+```html
+<main class="sb-page">
+  <form class="sb-stack" data-gap="sm">
+    <h2 class="sb-heading" data-size="lg">Profile</h2>
+    <p class="sb-text" data-size="sm">Everyone in your workspace sees this.</p>
+    <sb-input label="Name" name="name"></sb-input>
+    <hr class="sb-divider" />
+    <div class="sb-cluster">
+      <sb-button type="submit">Save</sb-button>
+      <sb-button type="reset" variant="outline">Reset</sb-button>
+    </div>
+  </form>
+</main>
+```
+
+`styles.css` includes the classes. With your own Tailwind build, add this line to the entry of "Quick
+start", which also imports the tokens they read:
+
+```css
+@import '@statebloom/ui/layout.css' layer(components);
+```
+
+Keep `layer(components)`. Without a layer the rules beat every utility. With it, a utility on the same
+element wins (`class="sb-stack gap-1"`), and so does any rule of yours, because the classes have zero
+specificity.
+
+Stacks, clusters and grids remove the margin of their direct children, so the gap is the only space
+between them. A child that is a `<dialog>` or has `popover` keeps its margin. A list keeps its markers
+and indent. Spacing follows `--spacing`, so `data-density="compact"` makes the gaps smaller too.
+
 ## No-build / island styling
 
 A consumer with no Tailwind pipeline of their own (mounting one `@statebloom/ui` element inside a
