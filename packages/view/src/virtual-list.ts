@@ -10,7 +10,8 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// keyboard/pointer input (vlist-input.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
+// keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
+// column (vlist-selection-column.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
 import type { ProjectionDelta } from '@statebloom/boundaries';
@@ -46,6 +47,11 @@ import {
   slideReorderedRows,
 } from './vlist-rows.js';
 import { mountVirtualListScaffold } from './vlist-scaffold.js';
+import {
+  mountSelectionColumn,
+  SELECTION_COLUMN,
+  selectionColumnReport,
+} from './vlist-selection-column.js';
 import {
   clearSelection,
   emitSelection,
@@ -127,7 +133,16 @@ let vlistSeq = 0;
 /** Builds the recycled, keyed, virtualized row pool described in {@link VirtualListOptions} and
  * returns the {@link VirtualList} handle a host drives it through. */
 export function createVirtualList<Row>(options: VirtualListOptions<Row>): VirtualList<Row> {
-  const { container, rowHeight, columns, keymap } = options;
+  return createList(options).list;
+}
+
+/** {@link createVirtualList} with the list's state, which `createTable` adds its headers to. Not part of
+ * the package's interface. */
+export function createList<Row>(options: VirtualListOptions<Row>): {
+  readonly list: VirtualList<Row>;
+  readonly state: VListState<Row>;
+} {
+  const { container, rowHeight, keymap } = options;
 
   // Row ids are namespaced per instance, not only per position within this list. With a bare
   // `row-${pos}` (`pos` is the rank within this list), two lists on one page would both emit
@@ -168,6 +183,9 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     if (!noProcess && !noEnv) throw error;
   }
   const selectable = options.multiselectable === true;
+  const hasSelectionColumn = selectable && options.selectionColumn === true;
+  if (options.selectionColumn && !selectable) selectionColumnReport?.(container, 'multiselectable');
+  const columns = hasSelectionColumn ? [SELECTION_COLUMN, ...options.columns] : options.columns;
   const scaffold = mountVirtualListScaffold(
     container,
     columns,
@@ -183,6 +201,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     columns,
     rowHeight,
     header: scaffold.header,
+    headerRow: null,
     headerHeight: scaffold.headerHeight,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
@@ -209,10 +228,12 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     disposers: [],
     lastWindow: null,
     selectable,
-    keepsSelection: selectable && keymap?.keepSelection === true,
+    keepsSelection: hasSelectionColumn || (selectable && keymap?.keepSelection === true),
+    selectionColumn: null,
     preview: null,
     previewPress: null,
   };
+  if (hasSelectionColumn) s.selectionColumn = mountSelectionColumn(s);
 
   const onScroll = (): void => followViewport(s);
   const onKeydown = (e: KeyboardEvent): void => handleKeydown(s, e);
@@ -247,6 +268,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => {
           leaveHiddenColumn(s);
+          s.headerRow?.leaveHidden();
           if (options.viewportHeight !== undefined) return;
           const height = container.clientHeight;
           if (height === observedHeight) return;
@@ -257,7 +279,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
   if (options.viewportHeight === undefined) resizeObserver?.observe(container);
   for (const cell of scaffold.header.children) resizeObserver?.observe(cell);
 
-  return {
+  const list: VirtualList<Row> = {
     apply(delta) {
       applyDelta(s, delta);
     },
@@ -308,6 +330,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
       scaffold.unmount();
     },
   };
+  return { list, state: s };
 }
 
 /** Fold one projection delta into the window and re-render it (`VirtualList.apply`). */
@@ -359,4 +382,6 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   // The re-rank is already committed; the slide only animates it, so input is never held back.
   if (reranked && !prefersReducedMotion()) slideReorderedRows(s, prevRows, rowId);
   followPreview(s);
+  s.selectionColumn?.sync();
+  s.headerRow?.refresh();
 }

@@ -1,6 +1,7 @@
 // The public types of `createVirtualList`, kept apart from `virtual-list.ts` (which re-exports every
 // one) so the `vlist-*` implementation modules can use them without an import cycle.
 import type { ProjectionDelta } from '@statebloom/boundaries';
+import type { GridMessages } from './messages.js';
 import type { SelectionModel } from './vlist-identity.js';
 
 /**
@@ -128,6 +129,8 @@ export interface VirtualListOptions<Row> {
    * locale switch, set `aria-label` on the container again.
    */
   label?: string;
+  /** Overrides the built-in text of the list. `announce` wins over `row`. */
+  messages?: Partial<GridMessages> | undefined;
   /**
    * Lets the user select several rows, with Space, Shift, Ctrl/Cmd and Ctrl/Cmd+A. Default false: the
    * grid sets no `aria-multiselectable`, leaves those keys and modifier clicks alone, and only the
@@ -237,12 +240,27 @@ export interface VirtualListOptions<Row> {
    */
   rowId?: (row: Row) => string;
   /**
+   * What the user calls a row, such as its title: the name of its checkbox in the
+   * {@link VirtualListOptions.selectionColumn}. Without it a box is named by the number of its row, and
+   * a development build says so (SB409).
+   */
+  rowLabel?: (row: Row) => string;
+  /**
    * Test seam: derive a `data-testid` attribute value from a row. When provided and the function
    * returns a non-undefined string, the row host element receives `data-testid="<value>"`. When
    * the row is hidden or the function returns undefined, the attribute is removed. Generic across
    * tasks.
    */
   rowTestId?: (row: Row) => string | undefined;
+  /**
+   * Puts a column of native checkboxes before the others, so that several rows can be selected by
+   * touch, and with a mouse without a modifier key. The box in the header selects or clears every row
+   * of the result. Needs {@link VirtualListOptions.multiselectable} (without it there is no column, and
+   * a development build says so, SB409), and implies {@link VirtualListKeymap.keepSelection}. Pass
+   * {@link VirtualListOptions.rowLabel} to name the boxes. The column has a width of its own, which the
+   * widths of `columns` leave out. Its cells have the class `sb-selection`. Default false.
+   */
+  selectionColumn?: boolean;
   /**
    * Explicit viewport height for environments where clientHeight is 0 (headless tests). When set,
    * the list uses it as is and does not follow the container's size. When omitted, the list reads

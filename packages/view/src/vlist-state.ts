@@ -3,7 +3,9 @@
 import { type CatalogSource, type GridMessages, messageSource } from './messages.js';
 import { type Dispose, type Signal, untrack } from './signals.js';
 import { computeScrollAdjustment, computeVisibleRange, type VisibleRange } from './vlist-layout.js';
+import type { HeaderRow } from './vlist-header.js';
 import type { SelectionModel } from './vlist-identity.js';
+import type { SelectionColumn } from './vlist-selection-column.js';
 import type { Column, VirtualListOptions } from './vlist-types.js';
 
 /** One recycled row host and the signals its render effect reads. */
@@ -43,6 +45,7 @@ export interface VListState<Row> {
   anchor: number;
   /** Watches the rendered cells for controls to keep out of the Tab order (vlist-cells.ts). */
   readonly cellObserver: MutationObserver;
+  /** The rendered columns: the selection column, when there is one, and those of the options. */
   readonly columns: ReadonlyArray<Column<Row>>;
   readonly container: HTMLElement;
   count: number;
@@ -69,8 +72,10 @@ export interface VListState<Row> {
   readonly header: HTMLElement;
   /** A single row's worth of vertical space reserved for the sticky header. */
   readonly headerHeight: number;
+  /** The headers that can be operated, or null while there is none (vlist-header.ts). */
+  headerRow: HeaderRow | null;
   /**
-   * `VirtualListKeymap.keepSelection` of a selectable grid: a cursor move leaves the selection as it
+   * `VirtualListKeymap.keepSelection` of a selectable grid, or a selection column: a cursor move leaves the selection as it
    * is, and the cursor row never counts as selected by itself.
    */
   readonly keepsSelection: boolean;
@@ -115,6 +120,8 @@ export interface VListState<Row> {
    * rank, and the ranks move only under explicit user gestures.
    */
   readonly selection: Signal<SelectionModel>;
+  /** The checkboxes, or null in a grid without them (vlist-selection-column.ts). */
+  selectionColumn: SelectionColumn<Row> | null;
   /** Sized to `count * rowHeight` so the container scrolls the whole result set. */
   readonly spacer: HTMLElement;
   windowStart: number;
@@ -122,8 +129,18 @@ export interface VListState<Row> {
 
 /** The text of a list or table without an `announce` formatter. */
 export const gridText: CatalogSource<GridMessages> = /* @__PURE__ */ messageSource({
-  grid: { row: (position, count) => `Row ${position} of ${count}` },
+  grid: {
+    row: (position, count) => `Row ${position} of ${count}`,
+    selectAll: 'Select all rows',
+    selectRow: (name) => `Select ${name}`,
+  },
 });
+
+/** The tag that names a grid in a diagnostic: the elements render it into a `<div>` of their own. */
+export function gridTag(container: HTMLElement): string {
+  const parent = container.parentElement;
+  return (parent?.localName.includes('-') ? parent : container).localName;
+}
 
 /** The row data backing a rank, if it is in the current window (else null). */
 export function rowAt<Row>(s: VListState<Row>, rank: number): Row | null {
@@ -220,7 +237,7 @@ export function nameCursor<Row>(s: VListState<Row>): void {
 
 /**
  * Keep the reference true after the rendered rows changed. A reference to anything but a row or cell
- * of this list (`createTable`'s focused header) is left to whoever wrote it.
+ * of this list (a focused header, vlist-header.ts) is left to whoever wrote it.
  */
 export function syncCursorReference<Row>(s: VListState<Row>): void {
   if (!s.namesCursor) return;
@@ -231,7 +248,8 @@ export function syncCursorReference<Row>(s: VListState<Row>): void {
 export function announce<Row>(s: VListState<Row>, rank: number): void {
   nameCursor(s);
   s.live.textContent =
-    s.options.announce?.(rank, s.count) ?? untrack(() => gridText.read()).row(rank + 1, s.count);
+    s.options.announce?.(rank, s.count) ??
+    untrack(() => gridText.read(s.options.messages)).row(rank + 1, s.count);
 }
 
 export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {

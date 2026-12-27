@@ -1285,6 +1285,15 @@
               }
             },
             {
+              "name": "selection-column",
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "count",
               "description": "How many rows the whole result has. Default: `start` plus the rows given.",
               "value": {
@@ -1355,6 +1364,11 @@
                 "type": "boolean"
               },
               {
+                "name": "selectionColumn",
+                "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+                "type": "boolean"
+              },
+              {
                 "name": "count",
                 "description": "How many rows the whole result has. Default: `start` plus the rows given.",
                 "type": "number | undefined"
@@ -1385,6 +1399,11 @@
                 "type": "((row: never) => string) | undefined"
               },
               {
+                "name": "rowLabel",
+                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column.",
+                "type": "((row: never) => string) | undefined"
+              },
+              {
                 "name": "rowAttrs",
                 "description": "Attributes for a row, such as `data-task-id`.",
                 "type": "((row: never) => Record<string, string | undefined>) | undefined"
@@ -1406,7 +1425,7 @@
               },
               {
                 "name": "gridTemplateColumns",
-                "description": "The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width.",
+                "description": "The widths of the columns, as `grid-template-columns`, without the selection column. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width.",
                 "type": "string | undefined"
               },
               {
@@ -1659,6 +1678,15 @@
               }
             },
             {
+              "name": "selection-column",
+              "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
               "name": "count",
               "description": "How many rows the whole result has. Default: `start` plus the rows given.",
               "value": {
@@ -1720,6 +1748,11 @@
                 "type": "boolean"
               },
               {
+                "name": "selectionColumn",
+                "description": "Puts a column of checkboxes before the others, for selecting several rows by touch or without a modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays when the cursor moves or a row opens.",
+                "type": "boolean"
+              },
+              {
                 "name": "count",
                 "description": "How many rows the whole result has. Default: `start` plus the rows given.",
                 "type": "number | undefined"
@@ -1745,6 +1778,11 @@
                 "type": "((row: never) => string) | undefined"
               },
               {
+                "name": "rowLabel",
+                "description": "What the user calls a row, such as its title. It names the row's checkbox in the selection column.",
+                "type": "((row: never) => string) | undefined"
+              },
+              {
                 "name": "rowAttrs",
                 "description": "Attributes for a row, such as `data-task-id`.",
                 "type": "((row: never) => Record<string, string | undefined>) | undefined"
@@ -1766,7 +1804,7 @@
               },
               {
                 "name": "gridTemplateColumns",
-                "description": "The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width.",
+                "description": "The widths of the columns, as `grid-template-columns`, without the selection column. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width.",
                 "type": "string | undefined"
               },
               {

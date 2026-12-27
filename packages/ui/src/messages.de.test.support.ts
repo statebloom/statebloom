@@ -59,7 +59,11 @@ export const de: MessageCatalog = {
     validationSummary: 'Prüfen Sie die markierten Felder.',
   },
   formErrorSummary: { title: 'Bitte prüfen Sie Folgendes' },
-  grid: { row: (position, count) => `Zeile ${position} von ${count}` },
+  grid: {
+    row: (position, count) => `Zeile ${position} von ${count}`,
+    selectAll: 'Alle Zeilen auswählen',
+    selectRow: (name) => `${name} auswählen`,
+  },
   overlay: { close: 'Dialog schließen' },
   pagination: {
     compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,

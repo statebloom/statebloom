@@ -5,18 +5,31 @@ import { render } from './render.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import type { Column } from './vlist-types.js';
 
+/** The key of the column `VirtualListOptions.selectionColumn` puts first, and the class of its cells. */
+export const SELECTION_COLUMN_KEY = 'sb-selection';
+
 /**
  * The column layout every grid row (the header and each data row) carries inline, so the grid needs
  * no stylesheet to align its columns: each row is its own CSS grid whose tracks are the
  * container's `--vlist-cols` (set by `createTable`'s `gridTemplateColumns`), or equal shares when it
  * is unset, and a row clips what does not fit its fixed height. A row is as wide as the container and
  * no narrower than its tracks, so columns with a fixed or minimum width make the grid scroll sideways.
+ * The selection column has a track of its own before them: wide enough for a finger, growing with the
+ * reader's font size, and never under the 24px of WCAG 2.5.8.
  * A stylesheet themes the rest (`[data-vlist]` rows/cells: colour, borders, gaps, padding, the sticky
  * header's background).
  */
-export function layoutGridRow(row: HTMLElement): void {
+export function layoutGridRow(
+  row: HTMLElement,
+  columns: ReadonlyArray<{ readonly key: string }>
+): void {
   row.style.display = 'grid';
-  row.style.setProperty('grid-template-columns', 'var(--vlist-cols, none)');
+  row.style.setProperty(
+    'grid-template-columns',
+    columns[0]?.key === SELECTION_COLUMN_KEY
+      ? 'max(24px, 2.5rem) var(--vlist-cols, )'
+      : 'var(--vlist-cols, none)'
+  );
   row.style.gridAutoFlow = 'column';
   row.style.gridAutoColumns = 'minmax(0, 1fr)';
   row.style.alignItems = 'center';
@@ -121,7 +134,7 @@ export function mountVirtualListScaffold<Row>(
   header.style.top = '0';
   header.style.zIndex = '1';
   header.style.height = `${headerHeight}px`;
-  layoutGridRow(header);
+  layoutGridRow(header, columns);
   render(
     html`${columns.map(
       (c, colIndex) =>

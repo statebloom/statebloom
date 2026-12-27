@@ -3,7 +3,17 @@
 // a `ProjectionSource` to any `DeltaSink` (a list, or the handle of a `/table`), at most one per frame.
 //
 // Its graph reaches neither `motion` nor `@floating-ui/dom` (`subpath-graph.node.test.ts`).
-export * from './virtual-list.js';
+export {
+  createVirtualList,
+  type CellEditor,
+  type Column,
+  type EditCommit,
+  type VirtualList,
+  type VirtualListKeymap,
+  type VirtualListOptions,
+  type VirtualListSelection,
+  type VirtualListSnapshot,
+} from './virtual-list.js';
 export {
   VIRTUAL_LIST_DEFAULT_TAG,
   VirtualListElement,

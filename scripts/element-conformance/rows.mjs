@@ -170,6 +170,8 @@ export const ROWS = [
   row('sb-virtual-list', {
     roles: [
       ['grid', 'Log'],
+      ['checkbox', 'Select all rows'],
+      ['checkbox', 'Select Write the report'],
       ['gridcell', 'Write the report'],
     ],
   }),

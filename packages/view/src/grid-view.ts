@@ -38,7 +38,9 @@ import {
   type VirtualListSelection,
   type VirtualListSnapshot,
 } from './virtual-list.js';
+import type { GridMessages } from './messages.js';
 import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
+import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
  * the event `row-preview` reports. */
@@ -96,6 +98,10 @@ export const gridProps = {
   overscan: { type: 'number' },
   /** Lets the user select several rows. Without it a click or an arrow key moves the one current row. */
   multiselectable: false,
+  /** Puts a column of checkboxes before the others, for selecting several rows by touch or without a
+   * modifier key. Needs `multiselectable`; set `rowLabel` to name the boxes. The selection then stays
+   * when the cursor moves or a row opens. */
+  selectionColumn: false,
   /** How many rows the whole result has. Default: `start` plus the rows given. */
   count: { type: 'number' },
   /** The rank of the first of `rows` in the whole result. */
@@ -111,6 +117,9 @@ export const gridProperties = {
   /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and
    * an open editor follow it from one array of `rows` to the next. */
   rowId: undefined as ((row: never) => string) | undefined,
+  /** What the user calls a row, such as its title. It names the row's checkbox in the selection
+   * column. */
+  rowLabel: undefined as ((row: never) => string) | undefined,
   /** Attributes for a row, such as `data-task-id`. */
   rowAttrs: undefined as ((row: never) => Record<string, string | undefined>) | undefined,
   /** The `data-testid` of a row. */
@@ -121,8 +130,8 @@ export const gridProperties = {
   /** Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when
    * the cursor moves. */
   keymap: undefined as GridKeymap | undefined,
-  /** The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such
-   * as `minmax(0, 2fr)`. Default: columns of equal width. */
+  /** The widths of the columns, as `grid-template-columns`, without the selection column. Use widths
+   * that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width. */
   gridTemplateColumns: undefined as string | undefined,
   /** What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default:
    * the `row` message. */
@@ -155,6 +164,7 @@ export interface GridRowOptions<Row, ColumnType extends Column<Row>> {
   readonly onSelectionChange?: GridCallback<SelectionChangeDetail<Row>>;
   readonly rowAttrs?: ((row: Row) => Record<string, string | undefined>) | undefined;
   readonly rowId: (row: Row) => string;
+  readonly rowLabel?: ((row: Row) => string) | undefined;
   readonly rows: ReadonlyArray<Row | null>;
   readonly rowTestId?: ((row: Row) => string | undefined) | undefined;
 }
@@ -174,14 +184,17 @@ export interface GridOptions<Row, ColumnType extends Column<Row>> {
   readonly count: number | undefined;
   readonly gridTemplateColumns: string | undefined;
   readonly keymap: GridKeymap | undefined;
+  readonly messages: Partial<GridMessages> | undefined;
   readonly multiselectable: boolean;
   readonly overscan: number | undefined;
   readonly rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
   readonly rowHeight: number | undefined;
   readonly rowId: ((row: Row) => string) | undefined;
+  readonly rowLabel: ((row: Row) => string) | undefined;
   readonly rows: ReadonlyArray<Row | null> | undefined;
   readonly rowTestId: ((row: Row) => string | undefined) | undefined;
   readonly selection: VirtualListSelection | undefined;
+  readonly selectionColumn: boolean;
   readonly start: number;
   readonly testId: string | undefined; // parse-once-exempt: the text of a DOM attribute
   readonly viewportHeight: number | undefined;
@@ -221,6 +234,16 @@ interface HeldControl {
   readonly columnKey: string;
   readonly place: CellControl;
   readonly rowId: string; // parse-once-exempt: the consumer's own row id, as `rowId` returns it
+}
+
+/** The keys of the rendered columns, in order. */
+function columnKeys<Row, ColumnType extends Column<Row>>({
+  columns,
+  multiselectable,
+  selectionColumn,
+}: Applied<Row, ColumnType>): string[] {
+  const keys = columns.map(({ key }) => key);
+  return multiselectable && selectionColumn ? [SELECTION_COLUMN_KEY, ...keys] : keys;
 }
 
 /** Where the rows are in the result. */
@@ -286,6 +309,8 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
   #scrollTop = 0;
   // Read by the rendered cells, so that a new array renders them again.
   readonly #columns = signal<ReadonlyArray<ColumnType>>([]);
+  readonly #messages = signal<Applied<Row, ColumnType>['messages']>(undefined);
+  readonly #rowLabel = signal<Applied<Row, ColumnType>['rowLabel']>(undefined);
   readonly #rowAttrs = signal<Applied<Row, ColumnType>['rowAttrs']>(undefined);
   readonly #rowTestId = signal<Applied<Row, ColumnType>['rowTestId']>(undefined);
 
@@ -324,14 +349,17 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       count: options.count,
       gridTemplateColumns: options.gridTemplateColumns,
       keymap: options.keymap,
+      messages: options.messages,
       multiselectable: options.multiselectable,
       overscan: options.overscan,
       rowAttrs: options.rowAttrs,
       rowHeight: options.rowHeight!,
       rowId: options.rowId!,
+      rowLabel: options.rowLabel,
       rowTestId: options.rowTestId,
       rows: options.rows!,
       selection: options.selection,
+      selectionColumn: options.selectionColumn,
       start: options.start,
       testId: options.testId,
       viewportHeight: options.viewportHeight,
@@ -348,6 +376,8 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     batch(() => {
       if (recreate) this.#destroy();
       this.#columns.set(next.columns);
+      this.#messages.set(next.messages);
+      this.#rowLabel.set(next.rowLabel);
       this.#rowAttrs.set(next.rowAttrs);
       this.#rowTestId.set(next.rowTestId);
       this.#applied = next;
@@ -401,6 +431,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       overscan,
       viewportHeight,
       multiselectable,
+      options.selectionColumn,
       columns.map((column) => [column.key, column.header, column.edit !== undefined]),
       keymap && [keymap.keepSelection, keymap.preview?.key, keymap.toggleSelection],
       this.#host.shape?.(columns),
@@ -440,7 +471,7 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     const place = locateControl(container, focused);
     const row = place && before.rows[place.rank - before.start];
     if (place && row) {
-      const { key: columnKey } = before.columns[place.column]!;
+      const columnKey = columnKeys(before)[place.column]!;
       this.#heldControl = { columnKey, place, rowId: before.rowId(row) };
       queueMicrotask(this.#returnFocus);
     }
@@ -455,9 +486,9 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     const { container } = this;
     if (held === null || applied === null || this.#parts === null) return;
     if (focusedIn(container) !== container) return;
-    const { columns, rowId, rows, start } = applied;
+    const { rowId, rows, start } = applied;
     const at = rows.findIndex((row) => row !== null && rowId(row) === held.rowId);
-    const column = columns.findIndex(({ key }) => key === held.columnKey);
+    const column = columnKeys(applied).indexOf(held.columnKey);
     if (at === -1 || column === -1) return;
     focusControl(container, { ...held.place, column, rank: start + at });
   };
@@ -469,16 +500,21 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     multiselectable,
     overscan,
     rowHeight,
+    selectionColumn,
     viewportHeight,
   }: Applied<Row, ColumnType>): VirtualListOptions<Row> & {
     readonly columns: ReadonlyArray<ColumnType>;
   } {
     const host = this.#host;
     const current = (): Applied<Row, ColumnType> => this.#applied!;
+    const messages = this.#messages;
     return {
       announce: (rank, count) => current().announce?.(rank, count) ?? host.rowText(rank + 1, count),
       columns: columns.map((column, index) => this.#column(index, column)),
       container: this.container,
+      get messages() {
+        return messages();
+      },
       multiselectable,
       onActivate: (rank, row) =>
         host.emit('row-activate', { rank, row } satisfies RowActivateDetail<Row>),
@@ -501,7 +537,9 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
       rowAttrs: (row) => this.#rowAttrs()?.(row) ?? {},
       rowHeight,
       rowId: (row) => current().rowId(row),
+      rowLabel: (row) => this.#rowLabel()?.(row) ?? '',
       rowTestId: (row) => this.#rowTestId()?.(row),
+      selectionColumn,
       ...(keymap && { keymap: this.#keymap(keymap) }),
       ...(overscan !== undefined && { overscan }),
       ...(this.#snapshot && { restore: this.#snapshot }),

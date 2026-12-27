@@ -1038,6 +1038,25 @@ because the key up would go to another element.
 read it from `keymap` and `onSelectionChange`, so adding a listener changed the keys of the grid, and an
 element, whose listeners it cannot see, could not follow it.
 
+## vlist-header.ts, vlist-selection-column.ts
+
+The list has the keys of the header row, for `createTable` too, since the header of a list can hold a
+checkbox. Each header that can be operated is registered with what a press does, and one set of keys
+moves among them. `createTable` reaches the registry through `createList`, which is not exported.
+
+`aria-activedescendant` names the checkbox in the header and not its cell, because the cell has no
+checked state for a screen reader to say.
+
+The boxes show the selection and hold none. A box is set as a property after its row rendered: a
+template would compare with the value it wrote last, and miss that the user has changed the box since.
+
+The header is checked only for a select-all without exceptions, or when every row is loaded and
+selected. Comparing the number of selected ids with the row count is wrong while one of those rows has
+left the result unseen.
+
+The column has its own track in the row's inline `grid-template-columns`, so the widths an application
+gives do not change when it switches the column on.
+
 ## grid-view.ts
 
 `GridView` is what `<sb-virtual-list>` and `<sb-table>` share: they are declared elements, and this drives the

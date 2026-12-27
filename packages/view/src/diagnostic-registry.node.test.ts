@@ -67,6 +67,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB406: { anchor: 'control-role-conflict', name: 'CONTROL_ROLE_CONFLICT' },
   SB407: { anchor: 'untranslated-text', name: 'UNTRANSLATED_TEXT' },
   SB408: { anchor: 'too-many-cells', name: 'TOO_MANY_CELLS' },
+  SB409: { anchor: 'selection-column-setup', name: 'SELECTION_COLUMN_SETUP' },
   SB501: { anchor: 'store-data-any-cast', name: 'STORE_DATA_ANY_CAST' },
   SB601: { anchor: 'latency-budget-exceeded', name: 'LATENCY_BUDGET_EXCEEDED' },
 };

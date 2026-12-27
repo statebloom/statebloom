@@ -74,6 +74,7 @@ export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement
   declare columns: ReadonlyArray<TableColumn<Row>> | undefined;
   declare rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
   declare rowId: ((row: Row) => string) | undefined;
+  declare rowLabel: ((row: Row) => string) | undefined;
   declare rows: ReadonlyArray<Row | null> | undefined;
   declare rowTestId: ((row: Row) => string | undefined) | undefined;
   #grid: GridView<Row, TableColumn<Row>, TableHandle<Row>> | undefined;
@@ -119,15 +120,16 @@ export class TableElement<Row = unknown> extends /* @__PURE__ */ declaredElement
   protected override template(): HTMLElement {
     this.#grid ??= new GridView<Row, TableColumn<Row>, TableHandle<Row>>({
       create: (options) =>
-        createTable<Row>({
-          ...options,
-          caption: this.caption ?? '',
-          onSort: (columnKey, direction) => {
-            this.sort = direction === 'none' ? null : { columnKey, direction };
-            this.emit('sort-change', { columnKey, direction });
-          },
-          ...(this.messages && { messages: this.messages }),
-        }),
+        createTable<Row>(
+          // Not a copy, which would read the live `messages` once.
+          Object.assign(options, {
+            caption: this.caption ?? '',
+            onSort: (columnKey: string, direction: SortDirection | 'none') => {
+              this.sort = direction === 'none' ? null : { columnKey, direction };
+              this.emit('sort-change', { columnKey, direction });
+            },
+          })
+        ),
       emit: (name, detail) => emitDeclared(this, tableDeclaration, name, detail),
       rowText: (position, count) => this.text.row(position, count),
       select: (selection) => (this.selection = selection),

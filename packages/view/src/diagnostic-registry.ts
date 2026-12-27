@@ -520,6 +520,18 @@ export const TOO_MANY_CELLS = {
   url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',
 } as const satisfies DiagnosticEntry;
 
+/** SB409: a selection column that is not shown, or whose checkboxes have no names of their own. */
+export const SELECTION_COLUMN_SETUP = {
+  anchor: 'selection-column-setup',
+  code: 'SB409',
+  name: 'SELECTION_COLUMN_SETUP',
+  rewrite:
+    'Set multiselectable together with selectionColumn, and give the grid a rowLabel function that returns what the user calls a row.',
+  sources: ['packages/view/src/vlist-selection-column.ts'],
+  title: 'Incomplete selection column',
+  url: 'https://docs.statebloom.dev/diagnostics/#selection-column-setup',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -589,6 +601,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   CONTROL_ROLE_CONFLICT,
   UNTRANSLATED_TEXT,
   TOO_MANY_CELLS,
+  SELECTION_COLUMN_SETUP,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

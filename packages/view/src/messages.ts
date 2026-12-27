@@ -105,6 +105,11 @@ export interface CommandMessages {
 export interface GridMessages {
   /** Spoken when the cursor moves to row `position`, from 1, of `count`. */
   readonly row: (position: number, count: number) => string;
+  /** Accessible name of the checkbox in the header of the selection column. */
+  readonly selectAll: string;
+  /** Accessible name of the checkbox of a row. `name` is what `rowLabel` returns for the row, or its
+   * number when that is missing. */
+  readonly selectRow: (name: string) => string;
 }
 
 /** Text of `<sb-table>`, beside {@link GridMessages}. */

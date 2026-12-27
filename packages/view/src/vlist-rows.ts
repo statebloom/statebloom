@@ -21,6 +21,7 @@ import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
 import {
   cellDomId,
   emitWindow,
+  gridTag,
   isRendered,
   rowAt,
   syncCursorReference,
@@ -174,7 +175,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
   host.style.insetInlineStart = '0';
   host.style.width = '100%';
   host.style.height = `${rowHeight}px`;
-  layoutGridRow(host);
+  layoutGridRow(host, s.columns);
   s.layer.append(host);
   const entry: PoolEntry<Row> = { host, data: signal<Row | null>(null), pos: signal(-1) };
   // This row's views of the list-wide cursor, selection and editing state. The row effect
@@ -278,6 +279,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
       host.toggleAttribute('data-cursor', cursor);
       const editing = editingKey();
       render(rowTemplate(s, row, pos, editing), host);
+      s.selectionColumn?.updateRow(host, row, pos, selected);
       markActiveCell(s, host, pos, activeCell());
       // When this row just entered edit mode, move focus to its <select> editor (keyboard
       // activation). Guarded so subsequent re-renders during an edit don't steal focus back.
@@ -352,14 +354,11 @@ function reportCellCount<Row>(s: VListState<Row>, rows: number): void {
   const cells = rows * s.columns.length;
   if (cells <= CELL_LIMIT || reportedCells.has(s.container)) return;
   reportedCells.add(s.container);
-  // The elements render the grid into a `<div>` of their own, so the tag around it names it.
-  const parent = s.container.parentElement;
-  const owner = parent?.localName.includes('-') ? parent : null;
-  const tag = (owner ?? s.container).localName;
+  const tag = gridTag(s.container);
   emitDiagnostic({
     code: TOO_MANY_CELLS.code,
     message:
-      `${owner ? 'The grid of ' : ''}<${tag}> renders ${cells} cells (${rows} rows of ` +
+      `${tag.includes('-') ? 'The grid of ' : ''}<${tag}> renders ${cells} cells (${rows} rows of ` +
       `${s.columns.length} columns), more than ${CELL_LIMIT}, which makes it slow. Fix: give the ` +
       'grid a height, or every row is in view and renders; or show fewer columns. ' +
       `See: ${TOO_MANY_CELLS.url}.`,

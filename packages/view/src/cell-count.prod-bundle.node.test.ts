@@ -1,7 +1,8 @@
 // @vitest-environment node
 // Node only: builds a production bundle and reads it.
 //
-// The report of too many rendered cells (SB408) is absent from a production bundle of the list, shown
+// The reports of too many rendered cells (SB408) and of an incomplete selection column (SB409) are
+// absent from a production bundle of the list, shown
 // with esbuild (same method as `duplicate-runtime-check.prod-bundle.node.test.ts`).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -73,10 +74,17 @@ async function bundleList(nodeEnv: 'development' | 'production'): Promise<string
   return output;
 }
 
-const TOKENS = ['reportCellCount', 'give the grid a height', 'SB408'];
+const TOKENS = [
+  'reportCellCount',
+  'give the grid a height',
+  'SB408',
+  'reportSetup',
+  'has a selection column but',
+  'SB409',
+];
 
-describe('production bundle drops the report of too many cells', () => {
-  it('NODE_ENV=production: the check, its message and its code are absent', async () => {
+describe('production bundle drops the development reports of the list', () => {
+  it('NODE_ENV=production: the checks, their messages and their codes are absent', async () => {
     const output = await bundleList('production');
     expect(output).toContain('createVirtualList');
     expect(TOKENS.filter((token) => output.includes(token))).toEqual([]);

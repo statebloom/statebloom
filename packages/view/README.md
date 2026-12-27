@@ -1043,6 +1043,7 @@ after them. `selectIndex()` and the other methods show them first.
 | `start`, `count`                  | For a window of a larger result: the rank of the first row, and the length of the result. Answer `window-change` with them. |
 | `rowId`                           | The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                                |
 | `multiselectable`                 | Lets the user select several rows. Without it only the cursor row is marked.                                                |
+| `selectionColumn`, `rowLabel`     | A first column of checkboxes, and the name of each row's box; see [below](#checkboxes-for-selecting-rows).                  |
 | `selection`                       | The selected ids, or `{ except }` for all but those.                                                                        |
 | `sort`, `filters`, `globalFilter` | `sb-table` only: what the headers show. The element does not sort or filter `rows`.                                         |
 
@@ -1091,6 +1092,39 @@ window's selected rows. A host that acts on the selection resolves "every row of
 `except`" against its own data. The callback fires when the selection changes. It does not fire when
 the window moves. `selectedRanks` then returns every rank of the result, built on each read.
 
+## Checkboxes for selecting rows
+
+Without a keyboard, a press selects one row and opens it. `selectionColumn` puts a column of checkboxes
+before the others, so that several rows can be selected by touch, or with a mouse alone:
+
+```html
+<sb-table caption="Tasks" row-height="36" multiselectable selection-column></sb-table>
+```
+
+```js
+table.rowLabel = (row) => row.title;
+```
+
+`createVirtualList` and `createTable` take both as options. The column is always the first, and it needs
+`multiselectable`. Without that there is no column.
+
+- The selection stays when the cursor moves or a row opens, as with the keymap's `keepSelection`. The
+  cursor row is not selected until its box is ticked.
+- The box in the header selects every row of the result, also those that are not loaded, or clears the
+  selection when every row is selected. It is checked after a select-all with no row deselected since, or
+  when every row is loaded and selected. For any other selection it is mixed.
+- `rowLabel` returns what the user calls a row. The box is then named "Select Draft report", so a screen
+  reader or voice control user can tell the boxes apart. Without it a box is named by the number of its
+  row. The messages `selectRow` and `selectAll` of the group `grid` hold the text.
+- The boxes are not Tab stops. Space toggles the cursor row as before, and Arrow Up from the first row
+  goes to the box in the header.
+- The whole cell is the label of its box, at least 24 px wide and as high as the row. Give rows a height
+  of 24 px or more. The column is 2.5rem wide; `gridTemplateColumns` and `--vlist-cols` leave it out.
+  Its cells have the class `.sb-selection`.
+
+Development builds report a missing `multiselectable` or `rowLabel`
+([SB409](https://docs.statebloom.dev/diagnostics/#selection-column-setup)).
+
 ## Grid row activation by pointer type
 
 A press selects a `createVirtualList` or `createTable` row and fires `onActivate` (and `onSelect`)
@@ -1133,7 +1167,7 @@ selection is always of whole rows. The keys that extend, toggle or clear a selec
 | F2                               | Edit the active cell, else go to its first control; on the row itself, edit the first editable column.                            |
 | Tab (in a cell's control)        | Move to the next control of that cell, then out of the grid.                                                                      |
 | Escape, F2 (in a cell's control) | Return to the grid, on that cell.                                                                                                 |
-| Arrow Up on the first row        | `createTable` only: move to the header row (see below).                                                                           |
+| Arrow Up on the first row        | Move to the header row, when it has a sortable header or a checkbox (see below).                                                  |
 
 To select rows that are not next to each other, select one, move with Ctrl/Cmd + Arrow, and press
 Space on each further row. While nothing is selected the cursor row counts as selected, so the first
@@ -1176,18 +1210,19 @@ the row re-renders without the focused control, or disables it. A delta that onl
 focus where it is. Pass `rowId`: without it, the list can tell that rows shifted only when the same row
 objects come back at other ranks.
 
-A `createTable` with sortable columns is still one Tab stop. Its sortable headers are not focusable
-elements: Arrow Up from the first row moves to the header row, and `aria-activedescendant` names
-the focused header cell, which carries `data-active-cell`. From an active cell it goes to that
-column's header when it is sortable, otherwise to the header last used. Arrow Left/Right move to the
-previous or next sortable header, and Home/End to the first or last. Each sortable header has the
+A grid whose headers can be operated is still one Tab stop. Those are the sortable headers of
+`createTable` and the box in the header of the [selection column](#checkboxes-for-selecting-rows), in
+lists too. Arrow Up from the first row moves to the header row, and `aria-activedescendant` names
+the focused header cell or box; the cell carries `data-active-cell`. From an active cell it goes to that
+column's header when that can be operated, otherwise to the header last used. Arrow Left/Right move to
+the previous or next such header, and Home/End to the first or last. Each sortable header has the
 accessible description "Activate to sort", so a screen reader says it can be activated;
 the `sort` message replaces the text. Enter or Space sorts the focused header
-(`aria-sort` and `onSort` update, and the header stays focused), and Arrow Down returns to the
-cursor row without changing the selection. Arrow Up in the header row, and the other keys the grid
+(`aria-sort` and `onSort` update, and the header stays focused) or toggles the box, and Arrow Down
+returns to the cursor row without changing the selection. Arrow Up in the header row, and the other keys the grid
 maps (Page Up/Down, F2, Ctrl/Cmd + A), do nothing there. A click on a header also sorts it. Focus
-leaving the grid, or a press on a row, puts focus back on the rows. A list with no sortable column
-is unchanged.
+leaving the grid, or a press on a row, puts focus back on the rows. In a grid with no header to
+operate, Arrow Up on the first row stays there.
 
 The grid leaves other keys alone. A key from a focused element inside a row (a field, button or
 link in a cell, or a control with a `role` or `tabindex` such as `sb-toggle`) belongs to that

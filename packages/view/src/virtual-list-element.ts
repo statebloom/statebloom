@@ -48,6 +48,7 @@ export class VirtualListElement<Row = unknown>
   declare columns: ReadonlyArray<Column<Row>> | undefined;
   declare rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
   declare rowId: ((row: Row) => string) | undefined;
+  declare rowLabel: ((row: Row) => string) | undefined;
   declare rows: ReadonlyArray<Row | null> | undefined;
   declare rowTestId: ((row: Row) => string | undefined) | undefined;
   #grid: GridView<Row, Column<Row>, GridParts<Row>> | undefined;

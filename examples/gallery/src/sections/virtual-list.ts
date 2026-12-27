@@ -6,6 +6,10 @@ import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 import { makeTasks, TASK_STATUSES, type Task } from '../tasks.js';
 
+/** The rows left out of a select-all, for the readout. */
+const excepted = ({ except }: { readonly except: readonly string[] }): string[] =>
+  except.map((id) => `not ${id}`);
+
 /** `<sb-virtual-list>` in a host that owns the rows and the selection and listens for events. */
 function elementDemo(): TemplateResult {
   let rows = makeTasks(500);
@@ -28,7 +32,9 @@ function elementDemo(): TemplateResult {
     overscan: 0,
     rowHeight: 36,
     rowId: (row: Task) => row.id,
+    rowLabel: (row: Task) => row.title,
     rows,
+    selectionColumn: true,
     viewportHeight: 216,
   });
   element.addEventListener('edit-commit', ({ detail }) => {
@@ -37,11 +43,11 @@ function elementDemo(): TemplateResult {
     element.rows = rows;
   });
   element.addEventListener('selection-change', ({ detail }) => {
-    if (detail.all === undefined) chosen.set(detail.ids);
+    chosen.set(detail.all === undefined ? detail.ids : ['every row', ...excepted(detail.all)]);
   });
   const pick = (): void => {
+    element.selection = ['task-2', 'task-4'];
     chosen.set(['task-2', 'task-4']);
-    element.selection = chosen();
   };
   return html`${element}
     <div class="gallery-row">
@@ -85,6 +91,11 @@ export const section: GallerySection = {
     { keys: 'Shift+Space', action: 'Select the rows from the anchor to the cursor.' },
     { keys: 'Ctrl/Cmd+A', action: 'Select every row.' },
     { keys: 'Escape', action: 'Clear the selection.' },
+    {
+      keys: 'Arrow Up (on the first row, with checkboxes)',
+      action:
+        'Move to the checkbox in the header. Space selects every row or clears the selection, and Arrow Down returns.',
+    },
     {
       keys: 'Arrow Right / Arrow Left',
       action:
@@ -152,7 +163,7 @@ export const section: GallerySection = {
         ${readout('Selected', () => selected())} ${readout('Opened', () => opened())}
         ${readout('Last edit', () => edited())}
       </div>
-      <h3 class="gallery-label">As an element</h3>
+      <h3 class="gallery-label">As an element, with a checkbox for each row</h3>
       ${elementDemo()}
     </div>`;
   },

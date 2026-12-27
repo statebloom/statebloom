@@ -46,5 +46,5 @@ export const PROPERTIES = {
       { content: 'Mail', value: 'mail' },
     ],
   },
-  'sb-virtual-list:attributes': grid,
+  'sb-virtual-list:attributes': { ...grid, rowLabel: (row) => row.task },
 };
