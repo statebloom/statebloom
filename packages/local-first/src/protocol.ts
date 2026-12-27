@@ -234,7 +234,13 @@ export type TabRequest = Exclude<StoreRequest, { kind: 'boot' }> | TabBootReques
 
 /** Parses an event the worker posts to the main thread, or the leader forwards to a follower tab. */
 export const storeEventSchema = z.discriminatedUnion('kind', [
-  message({ kind: z.literal('ready'), timing: record<BootTiming>(), warm: z.boolean() }),
+  // `created`: this boot made the store. A core that does not say so is taken to have found one.
+  message({
+    created: z.exactOptional(z.boolean()),
+    kind: z.literal('ready'),
+    timing: record<BootTiming>(),
+    warm: z.boolean(),
+  }),
   // `writes` names, by intent id, the writes stored since the subscription's last event that its query
   // has now read: from here on its window shows what the store makes of them. `delta` is absent when
   // the window did not change, so that such an event only says so. A core that names no writes sends a

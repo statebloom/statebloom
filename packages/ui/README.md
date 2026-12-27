@@ -1737,11 +1737,13 @@ then to `returnFocus()` once the list is empty, else to the notice's own contain
 continues from where the notice was. Pass the control the change came from as `returnFocus`.
 Focus the user moved elsewhere while the action ran stays where it is.
 
-`syncStatus({ offline?, pending?, retrying?, unanswered?, messages? })` is one line of text: empty when
-everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying again.",
-"2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.". When
-several apply, the later one in that list is shown; `syncStatusPhase()` returns which. The line
-keeps its height when empty. Going offline, a retry and writes that were not sent are announced
+`syncStatus({ offline?, pending?, retrying?, unanswered?, durability?, messages? })` is one line of text:
+empty when everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying
+again.", "2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.".
+When several apply, the later one in that list is shown; `syncStatusPhase()` returns which. Give
+`durability` what `store.durability()` of `@statebloom/local-first` answers: with `'best-effort'` or
+`'memory'` the offline text adds that the browser may delete the changes. The line keeps its height when
+empty. Going offline, a retry and writes that were not sent are announced
 politely, as is the recovery from them; the routine saving and saved of each write is not.
 `syncStatusState({ online, intents, retrying?, rejects? })` derives the numbers from an intent log:
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's

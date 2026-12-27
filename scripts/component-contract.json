@@ -233,7 +233,9 @@
       "events": ["input", "change"],
       "authored": true
     },
-    "sb-sync-status": { "attributes": ["offline", "pending", "retrying", "unanswered"] },
+    "sb-sync-status": {
+      "attributes": ["offline", "pending", "retrying", "unanswered", "durability"]
+    },
     "sb-tabs": {
       "attributes": ["label", "labelledby", "value", "orientation", "tab-class"],
       "properties": ["tabs"],

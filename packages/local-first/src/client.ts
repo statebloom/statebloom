@@ -118,6 +118,13 @@ export class EvictError extends Error {
   }
 }
 
+/**
+ * What the browser promises about the data of a store; see {@link StoreAdmin.durability}. `'best-effort'`
+ * data may be deleted when the browser runs short of space, unsent writes included. `'persistent'` data is
+ * deleted only when the user asks for it. `'memory'` is a store that no reload keeps.
+ */
+export type Durability = 'best-effort' | 'memory' | 'persistent';
+
 export interface EvictOptions {
   /**
    * Remove the data directory once the workspace is revoked, so that no deleted row stays readable in
@@ -290,12 +297,24 @@ export interface StoreAdmin {
    */
   confirmAccess(): Promise<void>;
   /**
+   * Whether this boot made the store: nothing was stored for it before. `false` in a tab that joined a
+   * store another tab had open. A store the browser cleared looks the same as a new one, so compare with
+   * what your server, or a cookie it set, knows of the user: `created` for a user who has used this
+   * browser before means that the data was cleared, unsent writes included.
+   */
+  readonly created: boolean;
+  /**
    * Close the store and terminate its worker, once the worker confirms that the engine is closed or
    * after 8 s without an answer. The data stays for the next boot. With several tabs, closing the
    * leader's store passes the lead to a waiting tab, and closing a follower's leaves the others as
    * they are.
    */
   destroy(): Promise<void>;
+  /**
+   * What the browser promises about the store's data now (`navigator.storage.persisted()`). `'memory'` for
+   * a `memory://` store, and `'best-effort'` where the browser cannot say.
+   */
+  durability(): Promise<Durability>;
   /**
    * Leave a workspace. `reason` defaults to `'teardown'`: the store stops serving the workspace and
    * keeps its intent log, unsent writes included, for its next boot; whether its synced tables are
@@ -368,6 +387,13 @@ export interface StoreAdmin {
   onWorkerError(
     listener: (message: string, context?: Record<string, unknown>) => void
   ): Unsubscribe;
+  /**
+   * Ask the browser to keep the data of this origin (`navigator.storage.persist()`), then answer as
+   * {@link durability} does. The store never asks by itself: Firefox shows the user a question, so call it
+   * where your application has explained it. The answer may take as long as the user does, or never
+   * come. No write waits for it. A `memory://` store asks nothing.
+   */
+  requestDurability(): Promise<Durability>;
   /**
    * Supply/refresh the credentials the worker's submit port uses to reach the application's
    * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}).
@@ -971,7 +997,7 @@ export function createStore<Table extends string = never>(
         if (bootTimedOut) return; // the caller was told the boot failed
         booted?.resolve(event.timing);
         startWatchdog();
-        resolve(makeHandle());
+        resolve(makeHandle(event.created === true));
       } else if (event.kind === 'pong') {
         // Liveness ack: the worker's message loop is alive, so reset the miss counter.
         awaitingPong = false;
@@ -1063,9 +1089,21 @@ export function createStore<Table extends string = never>(
     }
   });
 
-  function makeHandle(): StoreHandle<Table> {
+  async function durability(): Promise<Durability> {
+    if (options.dataDir?.startsWith('memory://')) return 'memory';
+    // `navigator.storage` is there in a secure context only.
+    return (await navigator.storage?.persisted?.()) ? 'persistent' : 'best-effort';
+  }
+
+  function makeHandle(created: boolean): StoreHandle<Table> {
     return {
       ...(tracing === null ? {} : { trace: tracing }),
+      created,
+      durability,
+      async requestDurability() {
+        if ((await durability()) === 'best-effort') await navigator.storage?.persist?.();
+        return durability();
+      },
       source<Params, Row>(name: string): ProjectionSource<Params, Row> {
         let activeSubId: string | null = null; // parse-once-exempt: worker-protocol sub id, re-branded in worker
         // The window `setWindow` asked for since the last frame, posted once at the next frame: a

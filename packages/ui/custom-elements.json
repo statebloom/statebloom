@@ -5453,6 +5453,14 @@
           },
           "attributes": [
             {
+              "name": "durability",
+              "type": {
+                "text": "'best-effort' | 'memory' | 'persistent'"
+              },
+              "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.",
+              "fieldName": "durability"
+            },
+            {
               "name": "offline",
               "type": {
                 "text": "boolean"
@@ -5513,6 +5521,14 @@
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "durability",
+              "type": {
+                "text": "'best-effort' | 'memory' | 'persistent' | undefined"
+              },
+              "description": "What the browser promises about the data on this device, as the store's `durability()` says. With `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes."
+            },
             {
               "kind": "field",
               "name": "offline",

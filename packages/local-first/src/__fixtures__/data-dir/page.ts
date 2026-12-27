@@ -186,6 +186,47 @@ const harness = {
     store.onWorkerError((_, context) => failures.push(context?.['failure']));
   },
   confirmAccess: () => opened().confirmAccess(),
+  created: () => opened().created,
+  durability: () => opened().durability(),
+  /**
+   * Asks for persistent storage and emits a write while the browser has not answered. Gives what the
+   * handle said before and after; `answer` is absent when the browser gave none within `ms`.
+   */
+  async askDurability(ms: number): Promise<{ after: string; answer?: string; before: string }> {
+    const before = await opened().durability();
+    const request = opened().requestDurability();
+    await opened().emit({
+      id: crypto.randomUUID(),
+      entityTable: 'notes',
+      entityId: crypto.randomUUID(),
+      change: { title: 'written while the browser decides' },
+      expectedRevision: 0,
+      auditLabel: 'note.create',
+      ts: 1,
+    });
+    const { promise: gaveUp, resolve } = Promise.withResolvers<undefined>();
+    setTimeout(resolve, ms);
+    const answer = await Promise.race([request, gaveUp]);
+    const after = await opened().durability();
+    return answer === undefined ? { after, before } : { after, answer, before };
+  },
+  /** Makes the browser answer as one that grants persistent storage. */
+  grantPersistence(): void {
+    let isPersisted = false;
+    // On the prototype: WebKit may collect `navigator.storage` and make a new one, without what was
+    // defined on the old one.
+    const storage = StorageManager.prototype;
+    Object.defineProperty(storage, 'persisted', { value: async () => isPersisted });
+    Object.defineProperty(storage, 'persist', {
+      value: async () => (isPersisted = true),
+    });
+  },
+  /** Removes all that the origin stored, the registry of stores included. Close every store first. */
+  async clearStorage(): Promise<void> {
+    for (const { name } of await indexedDB.databases()) {
+      if (name !== undefined) await done(indexedDB.deleteDatabase(name));
+    }
+  },
   /** Follows the titles of the notes, which `titles` gives. */
   watch(): void {
     opened()

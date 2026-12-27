@@ -1249,6 +1249,43 @@ checks that no IndexedDB value or private file of the origin holds it after `wip
   (`notes-a`, `notes-b`) to avoid both; an existing nested store needs no move unless its
   name collides (`data-dir.browser.test.ts`, suite "removeDataDir").
 
+### When the browser may delete the store
+
+A browser that runs short of space may delete everything an origin stored, unsent writes that `emit`
+reported as saved included. `navigator.storage.persist()` asks it not to. The library never asks by
+itself. The handle of `createStore` has what an application needs to ask and to notice:
+
+- `store.durability()` reads `navigator.storage.persisted()` and answers `'persistent'`, `'best-effort'`
+  or, for a `memory://` store, `'memory'`.
+- `store.requestDurability()` calls `persist()` and then answers the same way. No write waits for it.
+- `store.created` is `true` when this boot made the store.
+
+What the engines did with `persist()` in a test profile of Playwright 159 (Chromium and Firefox) and 27.2
+(WebKit):
+
+| Engine   | What `persist()` did                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------ |
+| Chromium | Answered `false` at once. A profile with history of the site can be granted, without a question. |
+| Firefox  | Asks the user. The promise stays open until the user answers.                                    |
+| WebKit   | Answered `false` at once.                                                                        |
+
+So call `requestDurability()` at a moment your application chooses and has explained, and do not
+`await` it before anything the user waits for.
+
+**`persistent` does not mean kept in Safari.** Safari deletes the script-writable storage of a site the
+user has not used for seven days of browser use. That this rule respects `persist()` was not shown.
+
+**A cleared store looks like a new one.** IndexedDB, the origin private file system, `localStorage` and
+the registry of stores are one bucket, and a browser clears a bucket as a whole. Nothing in it can
+survive to say that there was something before. Compare `store.created` with something outside it: what
+your server knows of the user, or a cookie your server set. A cookie written by script is deleted by the
+same Safari rule. `created` is also `true` after `wipe()`, after a takeover and on every boot of a
+`memory://` store, and `false` in a tab that joined a store another tab had open. A core of your own says it
+with `created` on its `ready` event, or the handle reports `false`.
+
+`syncStatus` of `@statebloom/ui` takes the answer as `durability` and says so while the user is offline
+(see "Showing it to the user").
+
 ### Moving a stored database to PGlite 0.6
 
 PGlite 0.6 cannot open a persistent `dataDir` that 0.5 wrote, because the Postgres major version
@@ -1815,7 +1852,8 @@ feed.close();
   retry cap. `syncStatusState` counts them from an intent log, `listRetrying` and `listRejects`, or
   from a sync state (`syncStatusState({ online, ...state })`). A change into or out of offline,
   retrying or not sent is announced politely (`packages/ui/src/sync-status.a11y.test.ts`). The
-  application supplies `online`, since the package does not detect connectivity.
+  application supplies `online`, since the package does not detect connectivity, and `durability`
+  from `store.durability()`, so that the offline text does not promise more than the browser does.
 - `examples/react-kernel-demo` uses both over `createLocalStore`: a forced reject is listed as
   "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.
 

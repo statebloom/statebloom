@@ -42,6 +42,7 @@ export type {
 // all of them.
 export {
   createStore,
+  type Durability,
   EmitError,
   type EmitFailure,
   EvictError,

@@ -49,10 +49,15 @@ export interface SyncStatusState {
 
 const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messageSource({
   syncStatus: {
-    offline: (pending) =>
-      pending === 0
-        ? 'Offline. Changes are kept on this device.'
-        : `Offline. ${pending} ${pending === 1 ? 'change' : 'changes'} will be sent when you are back online.`,
+    offline: (pending, mayBeDeleted) => {
+      if (pending === 0) {
+        return mayBeDeleted
+          ? 'Offline. Changes are saved on this device, but the browser may delete them.'
+          : 'Offline. Changes are kept on this device.';
+      }
+      const sent = `Offline. ${pending} ${pending === 1 ? 'change' : 'changes'} will be sent when you are back online.`;
+      return mayBeDeleted ? `${sent} Until then the browser may delete them.` : sent;
+    },
     retrying: () => 'The server did not answer. Trying again.',
     saving: (pending) => `Saving ${pending} ${pending === 1 ? 'change' : 'changes'}.`,
     stalled: (unanswered) =>
@@ -66,6 +71,11 @@ export const syncStatusDeclaration = /* @__PURE__ */ declareElement({
   display: 'contents',
   messages: syncStatusText,
   props: {
+    /**
+     * What the browser promises about the data on this device, as the store's `durability()` says. With
+     * `'best-effort'` or `'memory'` the offline text says that the browser may delete the changes.
+     */
+    durability: { type: ['best-effort', 'memory', 'persistent'] },
     /** No connection. */
     offline: false,
     /** Writes the server has not confirmed yet: queued, or sent and not answered. */
@@ -184,7 +194,10 @@ function statusText(
 ): string {
   switch (phase) {
     case 'offline':
-      return messages.offline(state.pending ?? 0);
+      return messages.offline(
+        state.pending ?? 0,
+        state.durability !== undefined && state.durability !== 'persistent'
+      );
     case 'stalled':
       return messages.stalled(state.unanswered ?? 0);
     case 'retrying':
@@ -224,6 +237,7 @@ function track(phase: SyncStatusPhase, spoken: string): (element?: Element) => v
  * ```ts
  * syncStatus({ offline: !navigator.onLine, pending: 3 }); // "Offline. 3 changes will be sent…"
  * syncStatus({ ...syncStatusState(source), messages: { synced: i18n.t('sync.saved') } });
+ * syncStatus({ ...syncStatusState(source), durability: await store.durability() });
  * ```
  */
 export function syncStatus(options: SyncStatusOptions): TemplateResult {
@@ -250,6 +264,7 @@ export class SyncStatusElement extends /* @__PURE__ */ declaredElement(syncStatu
   protected override template(): TemplateResult {
     return syncStatus({
       class: this.rootClass,
+      durability: this.durability,
       messages: this.messages,
       offline: this.offline,
       pending: this.pending,

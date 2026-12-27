@@ -328,6 +328,7 @@ function buildCore<V extends object, Table extends string>(
     const engine = await (options.openEngine ?? openEngine)({ dataDir: req.dataDir });
     timer.mark('engine-ready');
     const { userId, workspaceId } = req;
+    let created = false;
     try {
       const coordinator = await bootCoordinator<V, Table>({
         engine,
@@ -337,7 +338,10 @@ function buildCore<V extends object, Table extends string>(
         workspaceId,
         onFlushError: flushFailed,
         ...(limit && { offlineLimit: limit }),
-        ...(options.onBootReport && { onBootReport: options.onBootReport }),
+        onBootReport(report) {
+          created = report.schema?.priorVersion === null; // no schema was ever stamped here
+          options.onBootReport?.(report);
+        },
         ...(options.onSubmitError && { onSubmitError: options.onSubmitError }),
         ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
         ...(options.scheduleRetry && { scheduleRetry: options.scheduleRetry }),
@@ -388,7 +392,7 @@ function buildCore<V extends object, Table extends string>(
       await engine.close(); // the next tab to lead opens the directory
       throw error;
     }
-    emit({ kind: 'ready', timing: timer.finish(), warm: false, ...answering(req) });
+    emit({ kind: 'ready', created, timing: timer.finish(), warm: false, ...answering(req) });
   }
 
   /** A flush no request waits for failed: its writes stay queued. */

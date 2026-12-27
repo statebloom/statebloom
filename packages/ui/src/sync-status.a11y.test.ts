@@ -59,6 +59,22 @@ describe('syncStatus: what it shows', () => {
     );
   });
 
+  it('says offline that the browser may delete changes it does not keep for good', () => {
+    const text = (options: SyncStatusOptions) =>
+      show({ offline: true, ...options }).textContent?.trim();
+    for (const durability of ['best-effort', 'memory'] as const) {
+      expect(text({ durability, pending: 0 })).toBe(
+        'Offline. Changes are saved on this device, but the browser may delete them.'
+      );
+      expect(text({ durability, pending: 2 })).toBe(
+        'Offline. 2 changes will be sent when you are back online. Until then the browser may delete them.'
+      );
+    }
+    expect(text({ durability: 'persistent', pending: 0 })).toBe(
+      'Offline. Changes are kept on this device.'
+    );
+  });
+
   it('shows a retried write, and writes not sent after the retry cap', () => {
     expect(show({ pending: 1, retrying: 1 }).dataset.phase).toBe('retrying');
     const line = show({ pending: 3, retrying: 1, unanswered: 2 });
