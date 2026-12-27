@@ -42,12 +42,8 @@ window.log = [];
 const record = (name) => () => window.log.push(name);
 render(button({ onClick: record('button') }, 'Save'), document.getElementById('button'));
 render(checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email' }] }), document.getElementById('checkboxes'));
-const tabs = document.querySelector('sb-tabs');
-const show = (selected) => {
-  tabs.configuration = { ariaLabel: 'Sections', selected, onChange: show,
-    tabs: [{ content: 'One', value: 'one' }, { content: 'Two', value: 'two' }] };
-};
-show('one');
+Object.assign(document.querySelector('sb-tabs'), { label: 'Sections', value: 'one',
+  tabs: [{ content: 'One', value: 'one' }, { content: 'Two', value: 'two' }] });
 document.querySelector('sb-command').configuration = { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
   items: [{ id: 'new', label: 'New project', run: record('command') }] };
 document.querySelector('sb-textarea').label = 'Notes';

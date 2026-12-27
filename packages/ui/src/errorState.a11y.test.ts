@@ -35,25 +35,25 @@ describe('errorState — semantics', () => {
 
 describe('errorStateClass — layout mapping (bridged @theme utilities only, danger not destructive)', () => {
   it('defaults to the page (centered) layout', () => {
-    const cls = errorStateClass({ message: 'x' });
+    const cls = errorStateClass({});
     expect(cls).toContain('text-center');
     expect(cls).toContain('text-danger-soft-text');
   });
 
   it('maps the banner layout', () => {
-    const cls = errorStateClass({ message: 'x', layout: 'banner' });
+    const cls = errorStateClass({ layout: 'banner' });
     expect(cls).toContain('bg-danger-soft');
   });
 
   it('appends escape-hatch class last', () => {
-    expect(errorStateClass({ message: 'x', class: 'mt-4' }).endsWith('mt-4')).toBe(true);
+    expect(errorStateClass({ class: 'mt-4' }).endsWith('mt-4')).toBe(true);
   });
 
   // both layouts rely purely on `text-danger-soft-text`/`bg-danger-soft`, which
   // collapse identically under forced-colors; each must carry a non-color channel too.
   it('carries a forced-colors channel on both layouts, and never opts out via forced-color-adjust', () => {
     for (const layout of ['page', 'banner'] as const) {
-      const cls = errorStateClass({ message: 'x', layout });
+      const cls = errorStateClass({ layout });
       expect(cls, `${layout} must carry a forced-colors: class`).toMatch(/forced-colors:\S+/);
       expect(cls).not.toContain('forced-color-adjust');
     }
@@ -61,7 +61,7 @@ describe('errorStateClass — layout mapping (bridged @theme utilities only, dan
 });
 
 // Recovery actions. See packages/ui/DESIGN.md, "errorState.ts", for the AC1/AC2/AC5 reasoning (typed action
-// objects vs. arbitrary markup, `pending` ownership, `disabled` vs. `aria-disabled`, and the
+// labels vs. arbitrary markup, `actionPending` ownership, `disabled` vs. `aria-disabled`, and the
 // `role="alert"` re-announcement analysis).
 describe('errorState — message-only stays supported', () => {
   it('renders no <button> at all when neither action is supplied', () => {
@@ -76,7 +76,11 @@ describe('errorState — primary action', () => {
   it('renders a real <button> carrying the label as its accessible name, in StateBloom button styling', () => {
     const onActivate = vi.fn();
     const el = mount(
-      errorState({ message: 'Failed to load members', action: { label: 'Retry', onActivate } })
+      errorState({
+        message: 'Failed to load members',
+        actionLabel: 'Retry',
+        onActionActivate: onActivate,
+      })
     );
     const btn = el.querySelector('button');
     expect(btn).not.toBeNull();
@@ -92,7 +96,9 @@ describe('errorState — primary action', () => {
     const el = mount(
       errorState({
         message: 'x',
-        action: { label: 'Retry', onActivate, testId: 'members.error.retry' },
+        actionLabel: 'Retry',
+        testIds: { action: 'members.error.retry' },
+        onActionActivate: onActivate,
       })
     );
     const btn = el.querySelector('button')!;
@@ -110,7 +116,9 @@ describe('errorState — primary action', () => {
     // wired manually and would drop out of native tab order) and that its one activation path is the
     // same `click` every `button()` call site relies on.
     const onActivate = vi.fn();
-    const el = mount(errorState({ message: 'x', action: { label: 'Retry', onActivate } }));
+    const el = mount(
+      errorState({ message: 'x', actionLabel: 'Retry', onActionActivate: onActivate })
+    );
     const btn = el.querySelector('button')!;
     expect(btn.tagName).toBe('BUTTON');
     expect(btn.type).toBe('button');
@@ -127,8 +135,8 @@ describe('errorState — accessible naming', () => {
     const el = mount(
       errorState({
         message: 'x',
-        action: { label: 'Retry loading members', onActivate: vi.fn() },
-        secondaryAction: { label: 'Return to workspace', onActivate: vi.fn() },
+        actionLabel: 'Retry loading members',
+        secondaryActionLabel: 'Return to workspace',
       })
     );
     const [primary, secondary] = [...el.querySelectorAll('button')];
@@ -146,8 +154,8 @@ describe('errorState — secondary action', () => {
     const el = mount(
       errorState({
         message: 'x',
-        action: { label: 'Retry', onActivate: vi.fn() },
-        secondaryAction: { label: 'Go back', onActivate: vi.fn() },
+        actionLabel: 'Retry',
+        secondaryActionLabel: 'Go back',
       })
     );
     const buttons = [...el.querySelectorAll('button')];
@@ -164,7 +172,7 @@ describe('errorState — secondary action', () => {
   it('supports a secondary-only call (e.g. pure alternative navigation, no retry)', () => {
     const onActivate = vi.fn();
     const el = mount(
-      errorState({ message: 'x', secondaryAction: { label: 'Go back', onActivate } })
+      errorState({ message: 'x', secondaryActionLabel: 'Go back', onActionActivate: onActivate })
     );
     const buttons = [...el.querySelectorAll('button')];
     expect(buttons).toHaveLength(1);
@@ -178,7 +186,8 @@ describe('errorState — pending retry', () => {
     const el = mount(
       errorState({
         message: 'Failed to load members',
-        action: { label: 'Retry', onActivate: vi.fn(), pending: true },
+        actionLabel: 'Retry',
+        actionPending: true,
       })
     );
     const btn = el.querySelector('button')!;
@@ -198,7 +207,9 @@ describe('errorState — pending retry', () => {
     const el = mount(
       errorState({
         message: 'x',
-        action: { label: 'Retry', onActivate, pending: true },
+        actionLabel: 'Retry',
+        actionPending: true,
+        onActionActivate: onActivate,
       })
     );
     const btn = el.querySelector('button')!;
@@ -210,14 +221,21 @@ describe('errorState — pending retry', () => {
 
   it('fires once per click when not pending, and stops firing the instant a re-render marks it pending', () => {
     const onActivate = vi.fn();
-    const el = mount(errorState({ message: 'x', action: { label: 'Retry', onActivate } }));
+    const el = mount(
+      errorState({ message: 'x', actionLabel: 'Retry', onActionActivate: onActivate })
+    );
     const notPendingBtn = el.querySelector('button')!;
     notPendingBtn.click();
     expect(onActivate).toHaveBeenCalledOnce();
 
     // Simulate the caller re-rendering with its own pending flag set (the controlled idiom).
     render(
-      errorState({ message: 'x', action: { label: 'Retry', onActivate, pending: true } }),
+      errorState({
+        message: 'x',
+        actionLabel: 'Retry',
+        actionPending: true,
+        onActionActivate: onActivate,
+      }),
       container
     );
     const pendingBtn = container.querySelector('button')!;

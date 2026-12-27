@@ -80,8 +80,8 @@ export type HostName =
 
 export interface ComponentCase {
   /**
-   * The user action behind the callback in the configuration, for a component whose callback has no
-   * paired event. `report` below is what the case wires into the configuration.
+   * The user action behind a function the case passes in, for one that has no paired event. `report`
+   * below is that function.
    */
   readonly callback?: (element: HTMLElement) => void;
   /** Children the host renders. The nodes under `each` carry `data-item`. */
@@ -346,15 +346,15 @@ const field = (
 const shown = (
   define: () => void,
   read: (element: HTMLElement) => string,
-  first: readonly [object, string],
-  second: readonly [object, string],
+  first: readonly [Readonly<Record<string, unknown>>, string],
+  second: readonly [Readonly<Record<string, unknown>>, string],
   extra: Partial<ComponentCase> = {}
 ): ComponentCase => ({
   define,
   read,
   states: () => [
-    { configuration: first[0], shows: first[1] },
-    { configuration: second[0], shows: second[1] },
+    { properties: first[0], shows: first[1] },
+    { properties: second[0], shows: second[1] },
   ],
   ...extra,
 });
@@ -392,8 +392,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-badge': shown(
     defineBadge,
     attribute('aria-label'),
-    [{ ariaLabel: '3 unread' }, '3 unread'],
-    [{ ariaLabel: '4 unread' }, '4 unread'],
+    [{ label: '3 unread' }, '3 unread'],
+    [{ label: '4 unread' }, '4 unread'],
     { children: [each('span', {})] }
   ),
   'sb-breadcrumb': shown(
@@ -401,7 +401,18 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     text('[aria-current]'),
     [{ items: [{ href: '#h', label: 'Home' }, { label: 'Reports' }], label: 'Path' }, 'Reports'],
     [{ items: [{ href: '#h', label: 'Home' }, { label: 'Users' }], label: 'Path' }, 'Users'],
-    { focus: 'a' }
+    {
+      focus: 'a',
+      triggers: {
+        'item-activate': (element) => {
+          // Cancelled, so that the crumb is not followed.
+          element.addEventListener('item-activate', (event) => event.preventDefault(), {
+            once: true,
+          });
+          find(element, 'a').click();
+        },
+      },
+    }
   ),
   // The host's own button, whose children the host changes too.
   'sb-button': {
@@ -538,25 +549,18 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-empty-state': shown(
     defineEmptyState,
     text('h3'),
-    [{ title: 'No members' }, 'No members'],
-    [{ title: 'No matches' }, 'No matches']
+    [{ heading: 'No members' }, 'No members'],
+    [{ heading: 'No matches' }, 'No matches']
   ),
   'sb-error-state': {
-    callback: click('button'),
     define: defineErrorState,
     focus: 'button',
     read: (element) => (text()(element).includes('Save') ? 'Save failed' : 'Load failed'),
-    states: (report) => [
-      {
-        configuration: { action: { label: 'Retry', onActivate: report }, message: 'Load failed' },
-        shows: 'Load failed',
-      },
-      {
-        configuration: { action: { label: 'Retry', onActivate: report }, message: 'Save failed' },
-        shows: 'Save failed',
-      },
+    states: () => [
+      { properties: { actionLabel: 'Retry', message: 'Load failed' }, shows: 'Load failed' },
+      { properties: { actionLabel: 'Retry', message: 'Save failed' }, shows: 'Save failed' },
     ],
-    triggers: { 'error-state-action': click('button') },
+    triggers: { 'action-activate': click('button') },
   },
   'sb-input': field(defineInput, 'input', valueTriggers(type('Bergen'), commit('Tromso')), {
     change: type('Oslo'),
@@ -569,8 +573,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-item': shown(
     defineItem,
     text(),
-    [{ title: 'Report' }, 'Report'],
-    [{ title: 'Invoice' }, 'Invoice']
+    [{ heading: 'Report' }, 'Report'],
+    [{ heading: 'Invoice' }, 'Invoice']
   ),
   'sb-menu': {
     children: menuChildren('menu'),
@@ -612,13 +616,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     triggers: { 'overlay-close': click('[data-overlay-close]') },
   },
   'sb-pagination': {
-    callback: click('[aria-current="page"] ~ button, li:last-child button, button:last-of-type'),
     define: definePagination,
     focus: 'button:not([disabled])',
     read: attribute('aria-current', '[aria-label*="2"]'),
-    states: (report) => [
-      { configuration: { onPageChange: report, page: 1, pageCount: 4 }, shows: '' },
-      { configuration: { onPageChange: report, page: 2, pageCount: 4 }, shows: 'page' },
+    states: () => [
+      { properties: { page: 1, pageCount: 4 }, shows: '' },
+      { properties: { page: 2, pageCount: 4 }, shows: 'page' },
     ],
     triggers: { 'page-change': click('[aria-label*="3"]') },
   },
@@ -671,9 +674,9 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     states: (report) => {
       const store = { acknowledgeReject: noop };
       return [
-        { configuration: { reapply: report, rejects: [{ intentId: 'a' }], store }, shows: '1' },
+        { properties: { reapply: report, rejects: [{ intentId: 'a' }], store }, shows: '1' },
         {
-          configuration: {
+          properties: {
             reapply: report,
             rejects: [{ intentId: 'a' }, { intentId: 'b' }],
             store,
@@ -761,24 +764,23 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-sync-status': shown(
     defineSyncStatus,
     text('p'),
-    [{ online: true, pending: 1 }, 'Saving 1 change.'],
-    [{ online: true, pending: 2 }, 'Saving 2 changes.']
+    [{ pending: 1 }, 'Saving 1 change.'],
+    [{ pending: 2 }, 'Saving 2 changes.']
   ),
   'sb-table': grid(() => defineTable(), 'caption'),
   'sb-tabs': {
     define: defineTabs,
     focus: '[role="tab"]',
     read: text('[role="tab"]'),
-    states: (report) =>
+    states: () =>
       ['Files', 'Folders'].map((content) => ({
-        configuration: {
-          ariaLabel: 'Views',
-          onChange: report,
-          selected: 'a',
+        properties: {
+          label: 'Views',
           tabs: [
             { content, value: 'a' },
             { content: 'Mail', value: 'b' },
           ],
+          value: 'a',
         },
         shows: content,
       })) as unknown as readonly [ComponentState, ComponentState],

@@ -73,8 +73,8 @@ const CONTROLS: ReadonlyArray<{
   },
   {
     define: defineTabs,
-    first: [{ selected: 'a', tabs: [{ content: 'Files', value: 'a' }] }, 'Files'],
-    second: [{ selected: 'a', tabs: [{ content: 'Mail', value: 'a' }] }, 'Mail'],
+    first: [{ value: 'a', tabs: [{ content: 'Files', value: 'a' }] }, 'Files'],
+    second: [{ value: 'a', tabs: [{ content: 'Mail', value: 'a' }] }, 'Mail'],
     tag: 'sb-tabs',
   },
   {

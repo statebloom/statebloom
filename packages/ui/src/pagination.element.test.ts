@@ -3,7 +3,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineBreadcrumb } from './breadcrumb.js';
-import { mountElement } from './elements.test.support.js';
+import { mountElement, update } from './elements.test.support.js';
 import { definePagination } from './pagination.js';
 
 beforeAll(() => {
@@ -14,8 +14,7 @@ afterEach(() => document.body.replaceChildren());
 
 describe('<sb-pagination>', () => {
   it('reports the chosen page and shows it once the host sets it, with focus kept', async () => {
-    const onPageChange = vi.fn();
-    const element = mountElement('sb-pagination', { onPageChange, page: 6, pageCount: 12 });
+    const element = mountElement('sb-pagination', { page: 6, pageCount: 12 });
     const pages: number[] = [];
     element.addEventListener('page-change', (event) => pages.push(event.detail.page));
     const current = (): string =>
@@ -23,35 +22,57 @@ describe('<sb-pagination>', () => {
     const seven = element.querySelector<HTMLButtonElement>('[aria-label="Page 7"]')!;
     seven.focus();
     await userEvent.keyboard('{Enter}');
-    expect(onPageChange.mock.calls).toEqual([[7]]);
     expect(pages).toEqual([7]);
     expect(current()).toBe('6');
-    element.configuration = { page: 7, pageCount: 12 };
+    await update(element, { page: 7 });
     expect(current()).toBe('7');
     expect(document.activeElement).toBe(seven);
+  });
+
+  it('is set up from attributes alone', () => {
+    document.body.innerHTML = '<sb-pagination page="2" page-count="3"></sb-pagination>';
+    const current = document.body.querySelector('[aria-current="page"]')!;
+    expect(current.textContent.trim()).toBe('2');
   });
 });
 
 describe('<sb-breadcrumb>', () => {
-  it('lets a listener on the tag take over a crumb’s navigation', async () => {
-    const onClick = vi.fn();
-    const element = mountElement('sb-breadcrumb', {
-      items: [
-        { href: '#from-crumb', label: 'Home', onClick },
-        { href: '#here', label: 'Reports' },
-      ],
-    });
-    const routed: string[] = [];
-    element.addEventListener('click', (event) => {
-      const link = (event.target as Element).closest('a');
-      if (link === null) return;
+  const items = [
+    { href: '#from-crumb', label: 'Home' },
+    { href: '#here', label: 'Reports' },
+  ];
+
+  it('reports a followed crumb, and cancelling the event stops the link', async () => {
+    const element = mountElement('sb-breadcrumb', { items });
+    const heard: number[] = [];
+    element.addEventListener('item-activate', (event) => {
+      heard.push(event.detail.index);
       event.preventDefault();
-      routed.push(link.hash);
     });
-    await userEvent.click(element.querySelector('a')!);
+    const link = element.querySelector('a')!;
+    await userEvent.click(link);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
     await userEvent.click(element.querySelector('[aria-current="page"]')!);
-    expect(routed).toEqual(['#from-crumb']);
-    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(heard).toEqual([0, 0]);
     expect(location.hash).not.toBe('#from-crumb');
+  });
+
+  it('leaves a modified or middle click to the browser', () => {
+    const element = mountElement('sb-breadcrumb', { items });
+    const heard = vi.fn();
+    element.addEventListener('item-activate', heard);
+    const link = element.querySelector('a')!;
+    const prevented: boolean[] = [];
+    // Heard after the crumb's own listener; keeps the runner from opening a tab.
+    element.addEventListener('click', (event) => {
+      prevented.push(event.defaultPrevented);
+      event.preventDefault();
+    });
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }, { button: 1 }]) {
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    }
+    expect(heard).not.toHaveBeenCalled();
+    expect(prevented).toEqual([false, false, false, false]);
   });
 });

@@ -21,9 +21,6 @@ const scan = (text: string, path = 'src/x.ts') => scanElements([{ path, text }])
 const SOURCE = `
 import { defineElement, getTagPrefix, resolveTag } from './define-element.js';
 
-interface BoxConfiguration { readonly size?: BoxSize }
-type BoxSize = 'sm' | 'lg';
-
 abstract class PartBase extends HTMLElementBase {
   public static get observedAttributes(): readonly string[] {
     return ['disabled'];
@@ -55,22 +52,9 @@ class BoxItemElement extends PartBase {
   }
 }
 
-class FieldElement extends ConfigurationElement<BoxConfiguration> {}
-
-interface CrateConfiguration extends Omit<BoxConfiguration, 'label'> { readonly label?: Element }
-class CrateElement extends TemplateElement<CrateConfiguration> {}
-
 export function defineBox(prefix: string = getTagPrefix()): void {
   defineElement(\`\${prefix}-box\`, BoxElement);
   defineElement(\`\${prefix}-box-item\`, BoxItemElement);
-}
-
-export function defineField(tag: \`\${string}-\${string}\` = resolveTag('field')): void {
-  defineElement(tag, FieldElement);
-}
-
-export function defineCrate(tag: \`\${string}-\${string}\` = resolveTag('crate')): void {
-  defineElement(tag, CrateElement);
 }
 `;
 
@@ -82,8 +66,6 @@ describe('scanElements', () => {
     expect(module.elements.map((e: { tagName: string }) => e.tagName)).toEqual([
       'sb-box',
       'sb-box-item',
-      'sb-field',
-      'sb-crate',
     ]);
   });
 
@@ -91,7 +73,6 @@ describe('scanElements', () => {
     const names = (tag: string) => byTag[tag].attributes.map((a: { name: string }) => a.name);
     expect(names('sb-box')).toEqual(['disabled']);
     expect(names('sb-box-item')).toEqual(['name']);
-    expect(byTag['sb-field'].attributes).toEqual([]);
   });
 
   it('keeps public, documented members and drops private, underscore and @internal ones', () => {
@@ -115,21 +96,9 @@ describe('scanElements', () => {
     expect(byTag['sb-box-item'].cssStates).toEqual(['on']);
   });
 
-  it('reads custom properties and data hooks from the module, and size from the configuration', () => {
+  it('reads custom properties and data hooks from the module', () => {
     expect(byTag['sb-box'].cssProperties).toEqual(['--accent-strong', '--surface']);
     expect(byTag['sb-box'].dataHooks).toEqual(['data-box-lid']);
-    expect(byTag['sb-field'].members[0]).toMatchObject({
-      name: 'configuration',
-      type: { text: 'BoxConfiguration' },
-    });
-    expect(byTag['sb-field'].sizes).toEqual(['sm', 'lg']);
-  });
-
-  it('types the configuration of a template element, and follows `extends` to its sizes', () => {
-    expect(byTag['sb-crate'].members).toMatchObject([
-      { name: 'configuration', type: { text: 'CrateConfiguration' } },
-    ]);
-    expect(byTag['sb-crate'].sizes).toEqual(['sm', 'lg']);
   });
 
   it('gives a form control the form members and attributes, from the mixin and its base', () => {
@@ -152,7 +121,7 @@ describe('scanElements', () => {
       }
     `;
     const controls = `
-      class DialElement extends formControl(ConfigurationElement<DialConfiguration>) {
+      class DialElement extends formControl(HTMLElementBase) {
         static readonly observedAttributes = ['name'];
         public get value(): number { return 0; }
       }
@@ -170,7 +139,7 @@ describe('scanElements', () => {
     const [dial, note] = elements;
     const names = (list: { name: string }[]) => list.map(({ name }) => name).sort();
     const form = ['disabled', 'name', 'required', 'validity', 'value'];
-    expect(names(dial.members)).toEqual(['configuration', ...form]);
+    expect(names(dial.members)).toEqual(form);
     // The base class has the text of its errors.
     expect(names(note.members)).toEqual([...form, 'messages'].sort());
     expect(names(dial.attributes)).toEqual(['disabled', 'name', 'required']);

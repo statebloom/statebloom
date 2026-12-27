@@ -17,8 +17,8 @@ const withRole = (role: Role, name: string): Element[] =>
   page.getByRole(role, { exact: true, name }).elements();
 
 describe('accessibility of the elements', () => {
-  it.each(FIXTURES)('<$tag> has no axe violation', async ({ configurations, tag }) => {
-    const element = mountElement(tag, configurations[0] as never);
+  it.each(FIXTURES)('<$tag> has no axe violation', async ({ options, tag }) => {
+    const element = mountElement(tag, options[0] as never);
     // The two whose content is the page's.
     if (tag === 'sb-badge' || tag === 'sb-card') element.append('3');
     // Page-level rules do not apply to a fragment.
@@ -29,14 +29,14 @@ describe('accessibility of the elements', () => {
   });
 
   it.each<[Role, string, () => Element]>([
-    ['img', '3 unread', () => mountElement('sb-badge', { ariaLabel: '3 unread' })],
+    ['img', '3 unread', () => mountElement('sb-badge', { label: '3 unread' })],
     ['navigation', 'Trail', () => mountElement('sb-breadcrumb', { items: [], label: 'Trail' })],
     [
       'navigation',
       'Results',
       () => mountElement('sb-pagination', { label: 'Results', page: 1, pageCount: 2 }),
     ],
-    ['heading', 'No crews', () => mountElement('sb-empty-state', { title: 'No crews' })],
+    ['heading', 'No crews', () => mountElement('sb-empty-state', { heading: 'No crews' })],
     ['progressbar', 'Upload', () => mountElement('sb-progress', { label: 'Upload' })],
     [
       'img',

@@ -27,6 +27,7 @@
 // callback on every render (as `button()`'s `attrs` relies on), and calls the previous one with
 // `undefined` when the container leaves the document.
 import { announce } from '@statebloom/view/announcer';
+import { declaredElement, declareElement } from '@statebloom/view/element';
 import {
   defineElement,
   html,
@@ -39,7 +40,6 @@ import {
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import { MessageTemplateElement } from './configuration-element.js';
 import type { RejectNoticeMessages } from './messages.js';
 
 /** Why a write is listed: the server refused it, or it never answered within the retry cap. */
@@ -88,14 +88,14 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
    * Escape-hatch extra classes on the container, merged last through `cn`; once
    * `@statebloom/ui/merge` is loaded, a conflicting utility beats the primitive's own (§9).
    */
-  readonly class?: string;
+  readonly class?: string | undefined;
   /**
    * The text of one write, in the user's terms: `Marking "Write the docs" done was not saved.`
    * Defaults to `messages.refused` or `messages.unanswered`.
    */
-  readonly describe?: (reject: R) => string;
+  readonly describe?: ((reject: R) => string) | undefined;
   /** Overrides the built-in text. */
-  readonly messages?: Partial<RejectNoticeMessages>;
+  readonly messages?: Partial<RejectNoticeMessages> | undefined;
   /**
    * Writes a refused change again, for example `(r) => store.update(r.entityId, r.change)`. A
    * returned promise is awaited before the reject is acknowledged; when it rejects, the write stays
@@ -105,11 +105,34 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
   /** Every write to list, in order. */
   readonly rejects: ReadonlyArray<R>;
   /** Where focus goes when the last notice is resolved: usually the control the change came from. */
-  readonly returnFocus?: () => HTMLElement | null | undefined;
+  readonly returnFocus?: (() => HTMLElement | null | undefined) | undefined;
   readonly store: RejectNoticeStore;
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly testId?: string | undefined;
 }
+
+/** What `<sb-reject-notice>` takes: its properties and the shared options of `rejectNotice()`. */
+export const rejectNoticeDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  messages: rejectNoticeText,
+  properties: {
+    /** Every write to list, in order. */
+    rejects: undefined as ReadonlyArray<RejectNoticeReject> | undefined,
+    /** The store calls behind the buttons. */
+    store: undefined as RejectNoticeStore | undefined,
+    /** Writes a refused change again, for example `(r) => store.update(r.entityId, r.change)`. A
+     * returned promise is awaited before the reject is acknowledged. */
+    reapply: undefined as ((reject: never) => unknown) | undefined,
+    /** The text of one write, in the user's terms. Default: the `refused` or `unanswered`
+     * message. */
+    describe: undefined as ((reject: never) => string) | undefined,
+    /** Where focus goes when the last notice is resolved: usually the control the change came
+     * from. */
+    returnFocus: undefined as (() => HTMLElement | null | undefined) | undefined,
+  },
+  required: ['rejects', 'store', 'reapply'],
+  rootClass: true,
+});
 
 const itemBase =
   'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border p-3 text-sm focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
@@ -124,7 +147,7 @@ const itemReasons: Record<RejectNoticeReason, string> = {
 };
 
 /** Compose the resolved class string for the notice container (exported for callers and tests). */
-export function rejectNoticeClass(options: { readonly class?: string } = {}): string {
+export function rejectNoticeClass(options: { readonly class?: string | undefined } = {}): string {
   return cn('flex flex-col focus:outline-hidden', options.class);
 }
 
@@ -347,19 +370,27 @@ export function rejectNotice<R extends RejectNoticeReject>(
 
 /**
  * `<sb-reject-notice>`: {@link rejectNotice} as an element. Keep it in the page, also while there is
- * nothing to list, and set a new configuration as the rejects change: it announces the new ones and
- * moves focus on from a resolved one. When the host removes it instead, focus goes to
- * `configuration.returnFocus()`.
+ * nothing to list, and write `rejects` as they change: it announces the new ones and moves focus on
+ * from a resolved one. When the host removes it instead, focus goes to `returnFocus()`.
  */
-export class RejectNoticeElement<
-  R extends RejectNoticeReject = RejectNoticeReject,
-> extends MessageTemplateElement<RejectNoticeOptions<R>, RejectNoticeMessages> {
-  public constructor() {
-    super(rejectNoticeText);
-  }
+export class RejectNoticeElement<R extends RejectNoticeReject = RejectNoticeReject>
+  extends /* @__PURE__ */ declaredElement(rejectNoticeDeclaration)
+{
+  declare rejects: ReadonlyArray<R> | undefined;
+  declare reapply: ((reject: R) => unknown) | undefined;
+  declare describe: ((reject: R) => string) | undefined;
 
-  protected template(configuration: RejectNoticeOptions<R>): TemplateResult {
-    return rejectNotice(this.withMessages(configuration));
+  protected override template(): TemplateResult {
+    return rejectNotice<R>({
+      class: this.rootClass,
+      describe: this.describe,
+      messages: this.messages,
+      reapply: this.reapply!,
+      rejects: this.rejects!,
+      returnFocus: this.returnFocus,
+      store: this.store!,
+      testId: this.testId,
+    });
   }
 }
 

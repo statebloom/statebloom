@@ -1,9 +1,8 @@
-// One configuration per element that wraps a template function, for the behavior every one of them
+// One set of options per element that wraps a template function, for the behavior every one of them
 // shares (`elements.test.ts`, `elements.a11y.test.ts`).
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
 import { defineCard } from './card.js';
-import type { ConfigurationElement } from './configuration-element.js';
 import { defineDataList } from './data-list.js';
 import { defineEmptyState } from './emptyState.js';
 import { defineErrorState } from './errorState.js';
@@ -16,20 +15,36 @@ import { defineSparkline } from './sparkline.js';
 import { defineSpinner } from './spinner.js';
 import { defineSyncStatus } from './sync-status.js';
 
-export type AnyElement = ConfigurationElement<object>;
+export type AnyElement = HTMLElement & { readonly updateComplete: Promise<void> };
 
-type Tag = {
-  [K in keyof HTMLElementTagNameMap]: HTMLElementTagNameMap[K] extends ConfigurationElement<infer _>
-    ? K
-    : never;
-}[keyof HTMLElementTagNameMap];
-type ConfigurationOf<K extends Tag> = NonNullable<HTMLElementTagNameMap[K]['configuration']>;
+type Tag =
+  | 'sb-badge'
+  | 'sb-breadcrumb'
+  | 'sb-card'
+  | 'sb-data-list'
+  | 'sb-empty-state'
+  | 'sb-error-state'
+  | 'sb-item'
+  | 'sb-pagination'
+  | 'sb-progress'
+  | 'sb-reject-notice'
+  | 'sb-skeleton'
+  | 'sb-sparkline'
+  | 'sb-spinner'
+  | 'sb-sync-status';
+type OptionsOf<K extends Tag> = Partial<HTMLElementTagNameMap[K]>;
+
+/** Writes `options` and waits for the render they ask for. */
+export async function update(element: HTMLElement, options: object): Promise<void> {
+  Object.assign(element, options);
+  await (element as AnyElement).updateComplete;
+}
 
 export interface Fixture {
-  /** A first configuration and a later one, each with markup only it renders. */
-  readonly configurations: readonly [object, object];
   readonly define: () => void;
   readonly markup: readonly [string, string];
+  /** A first set of options and a later one, each with markup only it renders. */
+  readonly options: readonly [object, object];
   /** The node that must survive an update; absent when the tag itself is the component. */
   readonly root?: string;
   readonly tag: Tag;
@@ -39,10 +54,10 @@ const fixture = <K extends Tag>(
   tag: K,
   define: () => void,
   root: string | undefined,
-  first: readonly [ConfigurationOf<K>, string],
-  second: readonly [ConfigurationOf<K>, string]
+  first: readonly [OptionsOf<K>, string],
+  second: readonly [OptionsOf<K>, string]
 ): Fixture => ({
-  configurations: [first[0], second[0]],
+  options: [first[0], second[0]],
   define,
   markup: [first[1], second[1]],
   tag,
@@ -60,8 +75,8 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-badge',
     defineBadge,
     undefined,
-    [{ ariaLabel: '3 unread', tone: 'info' }, 'aria-label="3 unread"'],
-    [{ ariaLabel: '4 unread', tone: 'info' }, 'aria-label="4 unread"']
+    [{ label: '3 unread', tone: 'info' }, 'aria-label="3 unread"'],
+    [{ label: '4 unread', tone: 'info' }, 'aria-label="4 unread"']
   ),
   fixture(
     'sb-breadcrumb',
@@ -88,8 +103,8 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-empty-state',
     defineEmptyState,
     'h3',
-    [{ title: 'No members' }, 'No members'],
-    [{ title: 'No matches' }, 'No matches']
+    [{ heading: 'No members' }, 'No members'],
+    [{ heading: 'No matches' }, 'No matches']
   ),
   fixture(
     'sb-error-state',
@@ -102,8 +117,8 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-item',
     defineItem,
     'p',
-    [{ title: 'Report' }, 'Report'],
-    [{ title: 'Invoice' }, 'Invoice']
+    [{ heading: 'Report' }, 'Report'],
+    [{ heading: 'Invoice' }, 'Invoice']
   ),
   fixture(
     'sb-pagination',
@@ -151,18 +166,18 @@ export const FIXTURES: readonly Fixture[] = [
     'sb-sync-status',
     defineSyncStatus,
     'p',
-    [{ online: true, pending: 1 }, 'Saving 1 change.'],
-    [{ online: true, pending: 2 }, 'Saving 2 changes.']
+    [{ pending: 1 }, 'Saving 1 change.'],
+    [{ pending: 2 }, 'Saving 2 changes.']
   ),
 ];
 
-/** A connected element of a defined tag, configured before it enters the document. */
+/** A connected element of a defined tag, set up before it enters the document. */
 export function mountElement<K extends Tag>(
   tag: K,
-  configuration: ConfigurationOf<K>
+  options: OptionsOf<K>
 ): HTMLElementTagNameMap[K] {
   const element = document.createElement(tag);
-  (element as unknown as AnyElement).configuration = configuration;
+  Object.assign(element, options);
   document.body.append(element);
   return element;
 }

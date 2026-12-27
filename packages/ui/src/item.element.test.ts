@@ -5,7 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { html } from '@statebloom/view/view';
 import { defineDataList } from './data-list.js';
-import { mountElement } from './elements.test.support.js';
+import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './emptyState.js';
 import { defineItem } from './item.js';
 
@@ -32,23 +32,23 @@ describe('<sb-item>', () => {
     const element = mountElement('sb-item', {
       actions: button,
       description: 'Updated yesterday',
-      title: heading,
+      heading,
     });
     await userEvent.click(button);
     expect(onClick).toHaveBeenCalledTimes(1);
     button.focus();
     heading.textContent = 'Quarterly report';
-    element.configuration = { actions: button, description: 'Updated now', title: heading };
+    await update(element, { description: 'Updated now' });
     expect(document.activeElement).toBe(button);
     expect(element.textContent.replaceAll(/\s+/g, ' ').trim()).toBe(
       'Quarterly report Updated now Edit'
     );
   });
 
-  it('drops a region the new configuration leaves out', () => {
+  it('drops a region the host clears', async () => {
     const { button } = actionButton('Edit');
-    const element = mountElement('sb-item', { actions: button, media: 'MO', title: 'Maya' });
-    element.configuration = { title: 'Maya' };
+    const element = mountElement('sb-item', { actions: button, media: 'MO', heading: 'Maya' });
+    await update(element, { actions: undefined, media: undefined });
     expect(element.textContent.trim()).toBe('Maya');
     expect(button.isConnected).toBe(false);
   });
@@ -78,7 +78,7 @@ describe('<sb-empty-state>', () => {
     const element = mountElement('sb-empty-state', {
       action: button,
       headingLevel: 2,
-      title: 'No matches',
+      heading: 'No matches',
     });
     expect(element.querySelector('h2')!.textContent).toBe('No matches');
     await userEvent.click(button);

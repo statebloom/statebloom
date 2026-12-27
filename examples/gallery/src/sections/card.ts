@@ -51,11 +51,11 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <div class="gallery-grid">
-          <sb-card .configuration=${{ tone: 'info' }}>
+          <sb-card tone="info">
             <p class="font-semibold">Info</p>
             <p class="text-sm">Last synced 4 minutes ago.</p>
           </sb-card>
-          <sb-card .configuration=${{ size: 'lg' }}>
+          <sb-card size="lg">
             <p class="font-semibold">Large padding</p>
             <p class="text-sm">One sentence of body text.</p>
           </sb-card>

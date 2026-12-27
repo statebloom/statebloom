@@ -560,7 +560,7 @@ StateBloom has two component shapes, and each carries its forced-colors rules di
   lives. In this repository that is the gallery's own stylesheet; an adopter of the bare headless
   primitive writes the equivalent rule against their own tokens, as they do for the normal look.
 - **Tabs is a hybrid**: `tabs.ts` itself bakes in no default class at all
-  (`TabsConfiguration.tabClass` is fully consumer-supplied), so its forced-colors treatment is in the
+  (`tabClass` of `<sb-tabs>` is fully consumer-supplied), so its forced-colors treatment is in the
   classes the adopter supplies.
 
 ### `forced-color-adjust` (AC5): two exceptions

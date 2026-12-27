@@ -96,17 +96,20 @@ describe('breadcrumb — current crumb is plain text, never a link', () => {
     }
   });
 
-  it('an onClick handler on a non-current crumb fires on click', () => {
+  it('reports a click on a non-current crumb, with the entry and its position', () => {
     const onClick = vi.fn();
     const items: BreadcrumbItem[] = [
-      { href: '/', label: 'Home', onClick },
+      { href: '/', label: 'Home' },
       { href: '/x', label: 'X' },
     ];
-    const el = mount(breadcrumb({ items }));
+    const el = mount(breadcrumb({ items, onItemActivate: onClick }));
     // A real engine would follow the href and navigate the test frame away.
     el.addEventListener('click', (event) => event.preventDefault());
     el.querySelector('a')?.click();
-    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClick).toHaveBeenCalledExactlyOnceWith(
+      { index: 0, item: items[0] },
+      expect.any(MouseEvent)
+    );
   });
 });
 
@@ -118,9 +121,10 @@ describe('breadcrumb — a crumb whose href could run script is plain text', () 
       breadcrumb({
         items: [
           { href: '/', label: 'Home' },
-          { href: ' java\nscript:void(0)', label: 'Projects', onClick },
+          { href: ' java\nscript:void(0)', label: 'Projects' },
           { href: '/projects/7', label: 'Report' },
         ],
+        onItemActivate: onClick,
       })
     );
     const refused = el.querySelectorAll('li')[1]!.firstElementChild as HTMLElement;

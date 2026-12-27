@@ -7,75 +7,93 @@
 //   - `role="alert"` is unconditional.
 //   - The container uses the `danger-*` tokens, never the `destructive` alias (reserved for
 //     destructive actions).
-//   - Recovery actions are two typed fields, never an array or a markup slot: `action` renders
-//     `variant: 'primary'`, then `secondaryAction` renders `variant: 'outline'`.
+//   - Recovery actions are two typed labels, never an array or a markup slot: `actionLabel` renders
+//     `variant: 'primary'`, then `secondaryActionLabel` renders `variant: 'outline'`.
 //   - Tone: both actions are `tone: 'neutral'`; a retry is neither destructive nor the error's verdict.
-//   - Disabled vs `aria-disabled`: `ErrorStateAction.pending` is caller-owned and passed to
-//     `button()`'s `loading` (`aria-busy` + `aria-disabled`, never native `disabled`), so the button
+//   - Disabled vs `aria-disabled`: `actionPending` is caller-owned and passed to `button()`'s
+//     `loading` (`aria-busy` + `aria-disabled`, never native `disabled`), so the button
 //     keeps focus and its tab-order place, and `button()` blocks a second click.
 //   - `role="alert"` re-announcement: entering `pending` changes no text inside the alert, so it is
-//     not announced again. An action's `label` must therefore not change during `pending`.
+//     not announced again. An action's label must therefore not change while it is pending.
+import {
+  declaredElement,
+  declareElement,
+  type ElementContent,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   defineElement,
+  eventType,
   html,
   nothing,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
-import { contentOption, type ElementContent, TemplateElement } from './configuration-element.js';
 import { button } from './button.js';
 
 /** Layout of `errorState()`: an inline banner or a full page. The `layout` axis selects arrangement;
  * `variant` is the naming spine's visual weight (`primary`/`outline`/`ghost`/`subtle`). */
 export type ErrorStateLayout = 'banner' | 'page';
 
-/**
- * A typed recovery action. See packages/ui/DESIGN.md for why this is a structured object rather than an
- * arbitrary `TemplateResult` slot, and for the `pending` contract's full reasoning.
- */
-export interface ErrorStateAction {
-  /**
-   * The visible and accessible label. Keep this constant across a `pending` transition; do not swap
-   * it for e.g. "Retrying…" text (see the file header's `role="alert"` re-announcement reasoning).
-   */
-  readonly label: string;
-  /** The recovery callback, e.g. re-run the failed load. Guarded by `button()`'s own loading/click
-   * guard while `pending`, so it cannot double-fire from a repeat activation mid-flight. */
-  readonly onActivate: () => void;
-  /**
-   * Caller-owned busy/in-flight flag; `errorState` has no internal state to hold this itself.
-   * See the file header for the `disabled` vs. `aria-disabled` reasoning.
-   */
-  readonly pending?: boolean;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+/** Detail of the `action-activate` event of `<sb-error-state>`. */
+export interface ErrorStateActionDetail {
+  /** Which button was activated: `actionLabel` is `'primary'`, `secondaryActionLabel` is
+   * `'secondary'`. */
+  readonly action: 'primary' | 'secondary';
 }
 
+/** The `data-testid` of each recovery button. */
+export interface ErrorStateTestIds {
+  readonly action?: string;
+  readonly secondaryAction?: string;
+}
+
+/** What `<sb-error-state>` takes: its attributes, its property, its event and the shared options of
+ * `errorState()`. */
+export const errorStateDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  events: {
+    /** The user activated a recovery button. It does not fire while that action is pending. */
+    'action-activate': eventType<ErrorStateActionDetail>(),
+  },
+  props: {
+    /** What went wrong. An attribute takes text; the property also takes a template or a DOM
+     * element. */
+    message: { type: 'string', rich: true },
+    /** `page` (centered, replaces the view body) or `banner` (compact strip above content). */
+    layout: { type: ['page', 'banner'], default: 'page' },
+    /** The label of the primary recovery button, such as "Retry". It has no button without one.
+     * Keep it the same while the action is pending (see the file header). */
+    actionLabel: { type: 'string' },
+    /** The action is running: the button stays focusable and ignores activation. */
+    actionPending: false,
+    /** The label of a second button, such as "Go back", with less visual weight. */
+    secondaryActionLabel: { type: 'string' },
+    secondaryActionPending: false,
+  },
+  properties: {
+    /** The `data-testid` of each recovery button. */
+    testIds: undefined as ErrorStateTestIds | undefined,
+  },
+  required: ['message'],
+  rootClass: true,
+});
+
 /** Options for `errorState()`. */
-export interface ErrorStateOptions {
-  /**
-   * The primary recovery action, e.g. retry. Rendered first in DOM/keyboard order via
-   * `button({ variant: 'primary', tone: 'neutral' })`; see the file header for the tone reasoning.
-   */
-  readonly action?: ErrorStateAction;
+export interface ErrorStateOptions extends Omit<
+  FactoryOptions<typeof errorStateDeclaration>,
+  'onActionActivate'
+> {
   /**
    * Escape-hatch extra classes, merged last through `cn`; once `@statebloom/ui/merge` is loaded, a
    * conflicting utility beats the primitive's own (§9).
    */
-  readonly class?: string;
-  /** `page` (centered, replaces the view body, default) or `banner` (compact strip above content). */
-  readonly layout?: ErrorStateLayout;
-  readonly message: string | TemplateResult;
-  /**
-   * An optional secondary action, e.g. alternative navigation ("Go back"). Capped at exactly one by
-   * being its own named field rather than an array: the hierarchy (rendered `variant: 'outline'`,
-   * lower visual weight than `action`) and the max count (one) are both enforced by the structure
-   * without relying on a call-site convention. Rendered after `action` in DOM/keyboard order.
-   */
-  readonly secondaryAction?: ErrorStateAction;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly class?: string | undefined;
+  /** Called when the user activates a recovery button, with the native click. */
+  readonly onActionActivate?:
+    | ((detail: ErrorStateActionDetail, event: MouseEvent) => void)
+    | undefined;
 }
 
 // `forced-colors:` additions: `banner`'s visual weight is `bg-danger-soft`/`text-danger-soft-text`,
@@ -92,24 +110,27 @@ const errorStateLayouts: Record<ErrorStateLayout, string> = {
 };
 
 /** Compose the resolved class string for an error state (exported for callers and tests). */
-export function errorStateClass(options: ErrorStateOptions): string {
+export function errorStateClass(options: Pick<ErrorStateOptions, 'class' | 'layout'> = {}): string {
   const { layout = 'page', class: extra } = options;
   return cn(errorStateLayouts[layout], extra);
 }
 
-/** Render one `ErrorStateAction` as a `button()` of the given emphasis. */
+/** Render one recovery button of the given emphasis, or nothing without a label. */
 function errorStateActionButton(
-  action: ErrorStateAction,
-  variant: 'outline' | 'primary'
-): TemplateResult {
-  const { label, onActivate, pending = false, testId } = action;
+  options: ErrorStateOptions,
+  action: ErrorStateActionDetail['action']
+): TemplateResult | typeof nothing {
+  const primary = action === 'primary';
+  const label = primary ? options.actionLabel : options.secondaryActionLabel;
+  if (!label) return nothing;
+  const testId = primary ? options.testIds?.action : options.testIds?.secondaryAction;
   return button(
     {
-      loading: pending,
-      onClick: onActivate,
+      loading: (primary ? options.actionPending : options.secondaryActionPending) ?? false,
+      onClick: (event) => options.onActionActivate?.({ action }, event),
       size: 'sm',
       tone: 'neutral',
-      variant,
+      variant: primary ? 'primary' : 'outline',
       ...(testId !== undefined ? { testId } : {}),
     },
     label
@@ -124,88 +145,57 @@ function errorStateActionButton(
  * errorState({ message: c.error, layout: 'banner', testId: 'app.error' });
  * errorState({
  *   message: i18n.t('members.error'),
- *   action: { label: 'Retry', onActivate: retry, pending: isRetrying() },
- *   secondaryAction: { label: 'Go back', onActivate: goBack },
+ *   actionLabel: 'Retry',
+ *   actionPending: isRetrying(),
+ *   secondaryActionLabel: 'Go back',
+ *   onActionActivate: ({ action }) => (action === 'primary' ? retry() : goBack()),
  * });
  * ```
  */
 export function errorState(options: ErrorStateOptions): TemplateResult {
-  const { message, testId, action, secondaryAction } = options;
-  const hasActions = action !== undefined || secondaryAction !== undefined;
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const {
+    message,
+    testId,
+  }: { readonly message: ElementContent; readonly testId?: string | undefined } = options;
+  const hasActions = Boolean(options.actionLabel) || Boolean(options.secondaryActionLabel);
   return html`<div class=${errorStateClass(options)} role="alert" data-testid=${testId ?? nothing}>
     ${message}
     ${
       hasActions
         ? html`<div class="mt-3 flex flex-wrap items-center justify-center gap-2">
-            ${action ? errorStateActionButton(action, 'primary') : nothing}
-            ${secondaryAction ? errorStateActionButton(secondaryAction, 'outline') : nothing}
+            ${errorStateActionButton(options, 'primary')}
+            ${errorStateActionButton(options, 'secondary')}
           </div>`
         : nothing
     }
   </div>`;
 }
 
-/** A recovery action of `<sb-error-state>`: {@link ErrorStateAction} with an optional callback, since
- * the element also dispatches `error-state-action`. */
-export interface ErrorStateElementAction extends Omit<ErrorStateAction, 'onActivate'> {
-  /** Called when the user activates the button, never while `pending`. */
-  readonly onActivate?: () => void;
-}
-
-/** Configuration for `<sb-error-state>`. */
-export interface ErrorStateConfiguration extends Omit<
-  ErrorStateOptions,
-  'action' | 'message' | 'secondaryAction'
-> {
-  /** The primary recovery action, e.g. retry. */
-  readonly action?: ErrorStateElementAction;
-  /** What went wrong: text, a DOM element or a template. */
-  readonly message: ElementContent;
-  /** An optional second action, e.g. "Go back". */
-  readonly secondaryAction?: ErrorStateElementAction;
-}
-
-/** Detail of the `error-state-action` event of `<sb-error-state>`. */
-export interface ErrorStateActionDetail {
-  /** Which button was activated: `action` is `'primary'`, `secondaryAction` is `'secondary'`. */
-  readonly action: 'primary' | 'secondary';
-}
-
 /**
- * `<sb-error-state>`: {@link errorState} as an element. Activating a button calls that action's
- * `onActivate` and dispatches `error-state-action`; neither happens while the action is `pending`.
+ * `<sb-error-state>`: {@link errorState} as an element. Activating a button fires `action-activate`,
+ * which does not happen while that action is pending.
  */
-export class ErrorStateElement extends TemplateElement<ErrorStateConfiguration> {
-  protected template(configuration: ErrorStateConfiguration): TemplateResult {
-    const { action, message, secondaryAction, ...options } = configuration;
+export class ErrorStateElement extends /* @__PURE__ */ declaredElement(errorStateDeclaration) {
+  protected override template(): TemplateResult {
     return errorState({
-      ...options,
-      ...(action ? { action: { ...action, onActivate: this.#activatePrimary } } : {}),
-      message: contentOption(message),
-      ...(secondaryAction
-        ? { secondaryAction: { ...secondaryAction, onActivate: this.#activateSecondary } }
-        : {}),
+      actionLabel: this.actionLabel,
+      actionPending: this.actionPending,
+      class: this.rootClass,
+      layout: this.layout,
+      message: this.message!,
+      onActionActivate: this.#activate,
+      secondaryActionLabel: this.secondaryActionLabel,
+      secondaryActionPending: this.secondaryActionPending,
+      testId: this.testId,
+      testIds: this.testIds,
     });
   }
 
-  readonly #activatePrimary = (): void => {
-    this.#activate('primary', this.configuration?.action);
+  readonly #activate = (detail: ErrorStateActionDetail): void => {
+    this.emit('action-activate', detail);
   };
-
-  readonly #activateSecondary = (): void => {
-    this.#activate('secondary', this.configuration?.secondaryAction);
-  };
-
-  #activate(which: ErrorStateActionDetail['action'], action?: ErrorStateElementAction): void {
-    action?.onActivate?.();
-    this.dispatchEvent(
-      new CustomEvent<ErrorStateActionDetail>('error-state-action', {
-        bubbles: true,
-        composed: true,
-        detail: { action: which },
-      })
-    );
-  }
 }
 
 /** StateBloom's default tag for the error state (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
@@ -223,7 +213,7 @@ export function defineErrorState(tag: `${string}-${string}` = resolveTag('error-
 // The default-prefix tag (see `avatar.ts`).
 declare global {
   interface HTMLElementEventMap {
-    'error-state-action': CustomEvent<ErrorStateActionDetail>;
+    'action-activate': CustomEvent<ErrorStateActionDetail>;
   }
   interface HTMLElementTagNameMap {
     'sb-error-state': ErrorStateElement;

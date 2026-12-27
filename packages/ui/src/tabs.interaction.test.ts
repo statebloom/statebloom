@@ -11,24 +11,18 @@ afterEach(() => document.body.replaceChildren());
 function mount(orientation: 'horizontal' | 'vertical' = 'horizontal') {
   const onChange = vi.fn();
   const element = document.createElement('sb-tabs') as TabsElement;
+  Object.assign(element, {
+    label: 'Sections',
+    orientation,
+    tabs: [
+      { content: 'One', value: 'one' },
+      { content: 'Two', value: 'two' },
+      { content: 'Three', value: 'three', disabled: true },
+    ],
+    value: 'one',
+  });
+  element.addEventListener('change', () => onChange(element.value));
   document.body.append(element);
-  const show = (selected: string): void => {
-    element.configuration = {
-      ariaLabel: 'Sections',
-      orientation,
-      selected,
-      onChange: (value) => {
-        onChange(value);
-        show(value);
-      },
-      tabs: [
-        { content: 'One', value: 'one' },
-        { content: 'Two', value: 'two' },
-        { content: 'Three', value: 'three', disabled: true },
-      ],
-    };
-  };
-  show('one');
   const tabs = [...element.querySelectorAll<HTMLElement>('[role="tab"]')];
   return { one: tabs[0]!, two: tabs[1]!, onChange };
 }

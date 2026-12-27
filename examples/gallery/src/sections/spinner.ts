@@ -32,7 +32,7 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <div class="gallery-row">
-          <sb-spinner .configuration=${{ label: 'Medium spinner' }}></sb-spinner>
+          <sb-spinner label="Medium spinner"></sb-spinner>
         </div>
       </div>
     </div>`;

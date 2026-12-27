@@ -26,7 +26,7 @@ describe('item title', () => {
     await page.viewport(320, 600);
     const host = document.createElement('div');
     document.body.append(host);
-    render(item({ title }), host);
+    render(item({ heading: title }), host);
     const line = host.querySelector('p')!;
     expect(line.scrollWidth).toBeLessThanOrEqual(line.clientWidth);
     expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(320);

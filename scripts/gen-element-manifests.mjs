@@ -34,7 +34,7 @@
 //     literals): the attributes. A class that does not declare one inherits its same-file base's.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
 //     properties. A getter without a setter is `readonly`. A class that extends one of the
-//     `CONFIGURATION_BASES` (`TemplateElement<Config>`) without
+//     `CONFIGURATION_BASES` (`GridElement<…, Config>`) without
 //     its own `configuration` gets one typed `Config`, and one of the `MESSAGE_BASES` types `messages`
 //     the same way. A base class in another file is followed when that file registers an element too
 //     (`GridElement`, which `sb-table` shares).
@@ -49,9 +49,9 @@
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
 //     module-wide, because a module's styles are shared by its classes; a property read only inside
 //     a utility class name (`bg-accent`) is not seen.
-//   - `data-*` names in string and template literals of the module, and the `size` values of the
-//     element's configuration interface: the README table only. They are not in the manifest, which
-//     has no field for an attribute the element writes but never reads.
+//   - `data-*` names in string and template literals of the module, and the choices of a declared
+//     `size` option: the README table only. They are not in the manifest, which has no field for an
+//     attribute the element writes but never reads.
 // Descriptions come from the first paragraph of the member's own JSDoc; a member without one has
 // none. Slots and parts are empty on purpose (light DOM, no `part` attribute).
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -96,19 +96,13 @@ const CONFIGURATION_NOTE =
   "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.";
 
 /** Generic base classes, with the index of the type argument that types their `configuration`. */
-const CONFIGURATION_BASES = new Map([
-  ['ConfigurationElement', 0],
-  ['GridElement', 2],
-  ['MessageTemplateElement', 0],
-  ['TemplateElement', 0],
-]);
+const CONFIGURATION_BASES = new Map([['GridElement', 2]]);
 
 /** Generic base classes with a `messages` property: the index of the type argument that types it, and
  * its default. */
 const MESSAGE_BASES = new Map([
   ['FormAssociatedElement', { index: 3, initial: 'FormMessages' }],
   ['GridElement', { index: 4, initial: 'GridMessages' }],
-  ['MessageTemplateElement', { index: 1 }],
 ]);
 const MESSAGES_NOTE = 'Overrides the built-in text for this element.';
 
@@ -748,65 +742,6 @@ function moduleLiterals(sf) {
   };
 }
 
-/** The string members of the union a type alias `name` declares, found in any source of the package. */
-function literalUnion(aliases, name, seen = new Set()) {
-  const alias = aliases.get(name);
-  if (alias === undefined || seen.has(name)) return undefined;
-  seen.add(name);
-  const values = [];
-  const collect = (type) => {
-    if (ts.isUnionTypeNode(type)) return type.types.every(collect);
-    if (ts.isParenthesizedTypeNode(type)) return collect(type.type);
-    if (ts.isLiteralTypeNode(type) && ts.isStringLiteral(type.literal)) {
-      values.push(type.literal.text);
-      return true;
-    }
-    if (ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)) {
-      const nested = literalUnion(aliases, type.typeName.text, seen);
-      if (nested === undefined) return false;
-      values.push(...nested);
-      return true;
-    }
-    return false;
-  };
-  return collect(alias.type) ? values : undefined;
-}
-
-/** `size` values of the configuration interface a member of type `typeName` names, if any. */
-function sizesOf(interfaces, aliases, typeName) {
-  const iface = interfaces.get(typeName);
-  if (iface === undefined) return [];
-  for (const member of iface.members) {
-    if (
-      !ts.isPropertySignatureDeclaration(member) ||
-      member.name.getText() !== 'size' ||
-      !member.type
-    ) {
-      continue;
-    }
-    const type = member.type;
-    if (ts.isTypeReferenceNode(type)) {
-      return literalUnion(aliases, type.typeName.getText()) ?? [];
-    }
-    const inline = [];
-    const collect = (t) =>
-      ts.isUnionTypeNode(t)
-        ? t.types.every(collect)
-        : ts.isLiteralTypeNode(t) && ts.isStringLiteral(t.literal)
-          ? (inline.push(t.literal.text), true)
-          : false;
-    return collect(type) ? inline : [];
-  }
-  // Not its own member: an `extends Base` or `extends Omit<Base, …>` clause may bring it.
-  for (const base of iface.heritageClauses?.flatMap((clause) => [...clause.types]) ?? []) {
-    const name = base.typeName.getText();
-    const target = name === 'Omit' ? base.typeArguments?.[0]?.getText() : name;
-    const sizes = target === undefined ? [] : sizesOf(interfaces, aliases, target);
-    if (sizes.length > 0) return sizes;
-  }
-  return [];
-}
-
 /**
  * Scan the sources of one package: `[{ path, elements: [...] }]`, modules sorted by path and
  * elements in registration order.
@@ -826,16 +761,8 @@ export function scanElements(sources, baseSources = []) {
 }
 
 function scanParsed(parsed, parsedBases) {
-  const interfaces = new Map();
-  const aliases = new Map();
   /** Top-level constants of the package by name: the declarations, and what they are built from. */
   const constants = new Map(parsed.flatMap(({ sf }) => constantsOf(sf)));
-  for (const { sf } of parsed) {
-    for (const statement of sf.statements) {
-      if (ts.isInterfaceDeclaration(statement)) interfaces.set(statement.name.text, statement);
-      if (ts.isTypeAliasDeclaration(statement)) aliases.set(statement.name.text, statement);
-    }
-  }
 
   const classesOf = (sf) =>
     sf.statements
@@ -916,9 +843,6 @@ function scanParsed(parsed, parsedBases) {
           members.push({ kind: 'field', name: 'messages', type, description: MESSAGES_NOTE });
         } else inherited.type = type;
       }
-      const configType = members
-        .find((member) => member.name === 'configuration')
-        ?.type?.text.match(/^[A-Za-z_]\w*/)?.[0];
       return {
         path,
         className,
@@ -935,9 +859,7 @@ function scanParsed(parsed, parsedBases) {
         cssProperties: literals.cssProperties,
         // A tag such as `sb-data-list` is no attribute name.
         dataHooks: literals.dataHooks.filter((name) => !tag.endsWith(`-${name}`)),
-        sizes:
-          declared?.sizes ??
-          (configType === undefined ? [] : sizesOf(interfaces, aliases, configType)),
+        sizes: declared?.sizes ?? [],
       };
     });
     modules.push({ path, elements });

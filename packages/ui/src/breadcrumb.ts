@@ -1,16 +1,17 @@
 // Breadcrumb primitive: a stateless lit-html template function, `breadcrumb(opts) => TemplateResult`.
-// It renders the caller-owned `items` trail and reports a crumb click outward via `onClick`, the
-// controlled idiom `pagination.ts` uses. Design reasoning: packages/ui/DESIGN.md, "breadcrumb.ts".
+// It renders the caller-owned `items` trail and reports a crumb the user follows via
+// `onItemActivate`, the controlled idiom `pagination.ts` uses. Design reasoning: packages/ui/DESIGN.md, "breadcrumb.ts".
 //
 // Pattern: WAI-ARIA APG "Breadcrumb" (https://www.w3.org/WAI/ARIA/apg/patterns/breadcrumb/), with
 // the current crumb as plain text (the GOV.UK and MDN convention). Markup: `<nav>` > `<ol>` > `<li>`.
 //
 // Rules:
 //   - The list is an `<ol>`: the trail's order is the information.
-//   - The last item is a `<span aria-current="page">`, never an `<a>`, even when it has `href` or
-//     `onClick`.
+//   - The last item is a `<span aria-current="page">`, never an `<a>`, even when it has an `href`.
 //   - A crumb whose `href` could run script (`safeUrl`) is a plain `<span>`: no link, no Tab stop, no
-//     `onClick`.
+//     report.
+//   - Only a plain primary click or Enter is reported, so a modifier or the middle button still opens
+//     the link in a new tab. Cancelling the report stops the link.
 //   - Separators are `<span aria-hidden="true">` DOM nodes, never CSS `content`. The glyph is `/`,
 //     which needs no RTL mirroring.
 //   - No arrow-key handling: each crumb is its own Tab stop.
@@ -20,8 +21,10 @@
 //     axis.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). A long trail wraps (`flex-wrap`); crumbs are never
 //     dropped.
+import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
+  eventType,
   html,
   nothing,
   safeUrl,
@@ -30,7 +33,6 @@ import {
 } from '@statebloom/view/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
-import { MessageTemplateElement } from './configuration-element.js';
 import type { BreadcrumbMessages } from './messages.js';
 
 /** One entry in a breadcrumb trail. */
@@ -40,43 +42,68 @@ export interface BreadcrumbItem {
    * caller-side shape (a path array where every node already carries a route), but the last item's
    * `href` is never rendered as a link; see packages/ui/DESIGN.md for why the current page is plain text.
    * An `href` that could run script (`javascript:`, `vbscript:` or `data:`; see `safeUrl` in
-   * `@statebloom/view`) is refused: the crumb is plain text, with no link and no `onClick`. Any other
+   * `@statebloom/view`) is refused: the crumb is plain text, with no link and no report. Any other
    * URL is written as given, so check an untrusted one yourself if it must not leave your site.
    */
   readonly href: string;
   /** The crumb's visible and accessible label accepts only plain text because a breadcrumb
    * label is never more than a name/title. `TemplateResult` is unsupported. */
   readonly label: string;
-  /**
-   * Optional click handler, e.g. to route through an app-owned navigator instead of a full page
-   * navigation (`event.preventDefault()` is the caller's responsibility, as
-   * `pagination.ts`'s buttons leave clamping to the caller). Ignored on the current (last) item and
-   * on an item whose `href` is refused, which render no `<a>` at all.
-   */
-  readonly onClick?: (event: MouseEvent) => void;
 }
 
-/** Options for `breadcrumb()`. */
-export interface BreadcrumbOptions {
-  /**
-   * Escape-hatch extra classes: the override contract (§2/§9). Merged last through `cn` onto the
-   * `<nav>`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
-   * deterministically wins.
-   */
-  readonly class?: string;
-  /** The ordered trail, root first, current page last. An empty array renders an empty (but valid) landmark. */
-  readonly items: readonly BreadcrumbItem[];
-  /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Breadcrumb". */
-  readonly label?: string;
-  /** Overrides the built-in text. */
-  readonly messages?: Partial<BreadcrumbMessages>;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+/** Detail of the `item-activate` event of `<sb-breadcrumb>`. */
+export interface BreadcrumbItemActivateDetail {
+  /** Its position in `items`. */
+  readonly index: number;
+  /** The entry the user followed. */
+  readonly item: BreadcrumbItem;
 }
 
 const breadcrumbText: MessageSource<BreadcrumbMessages> = /* @__PURE__ */ messageSource({
   breadcrumb: { label: 'Breadcrumb' },
 });
+
+/** What `<sb-breadcrumb>` takes: its attribute, its property, its event and the shared options of
+ * `breadcrumb()`. */
+export const breadcrumbDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  events: {
+    /** The user followed a crumb. Cancel it to stop the link. */
+    'item-activate': eventType<BreadcrumbItemActivateDetail>({ cancelable: true }),
+  },
+  messages: breadcrumbText,
+  props: {
+    /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Breadcrumb". */
+    label: { type: 'string' },
+  },
+  properties: {
+    /** The ordered trail, root first, current page last. An empty array renders an empty (but valid)
+     * landmark. */
+    items: undefined as readonly BreadcrumbItem[] | undefined,
+  },
+  required: ['items'],
+  rootClass: true,
+});
+
+/** Options for `breadcrumb()`. */
+export interface BreadcrumbOptions extends Omit<
+  FactoryOptions<typeof breadcrumbDeclaration>,
+  'onItemActivate'
+> {
+  /**
+   * Escape-hatch extra classes: the override contract (§2/§9). Merged last through `cn` onto the
+   * `<nav>`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
+   * deterministically wins.
+   */
+  readonly class?: string | undefined;
+  /**
+   * Called for a plain primary click or Enter on a crumb, with the native click. To route through an
+   * application's own navigator, call `event.preventDefault()`.
+   */
+  readonly onItemActivate?:
+    | ((detail: BreadcrumbItemActivateDetail, event: MouseEvent) => void)
+    | undefined;
+}
 
 const navBase = 'w-full';
 const listBase = 'flex flex-wrap items-center gap-x-1 gap-y-1 text-sm';
@@ -100,13 +127,21 @@ export function breadcrumbClass(options: Pick<BreadcrumbOptions, 'class'>): stri
 }
 
 /** A crumb before the last one: a link, or plain text when its `href` could run script. */
-function ancestorCrumb(item: BreadcrumbItem): TemplateResult {
+function ancestorCrumb(
+  item: BreadcrumbItem,
+  index: number,
+  onItemActivate: BreadcrumbOptions['onItemActivate']
+): TemplateResult {
   const href = safeUrl(item.href);
-  // Not an `<a>` without `href`: `onClick` would then work with a pointer and not with a keyboard.
+  // Not an `<a>` without `href`: a click would then work with a pointer and not with a keyboard.
   if (href === undefined) return html`<span class=${crumbRefusedClass}>${item.label}</span>`;
-  return html`<a class=${crumbLinkClass} href=${href} @click=${item.onClick ?? nothing}
-    >${item.label}</a
-  >`;
+  const activate = (event: MouseEvent): void => {
+    // Enter on a link arrives as a primary click without modifiers.
+    const plain =
+      event.button === 0 && !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
+    if (plain && !event.defaultPrevented) onItemActivate?.({ index, item }, event);
+  };
+  return html`<a class=${crumbLinkClass} href=${href} @click=${activate}>${item.label}</a>`;
 }
 
 /**
@@ -123,7 +158,13 @@ function ancestorCrumb(item: BreadcrumbItem): TemplateResult {
  * ```
  */
 export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
-  const { items, label = breadcrumbText.read(options.messages).label, testId } = options;
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const {
+    items,
+    testId,
+  }: { readonly items: readonly BreadcrumbItem[]; readonly testId?: string | undefined } = options;
+  const label = options.label ?? breadcrumbText.read(options.messages).label;
   const lastIndex = items.length - 1;
 
   return html`<nav
@@ -138,7 +179,7 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
           ${
             isCurrent
               ? html`<span aria-current="page" class=${crumbCurrentClass}>${crumbItem.label}</span>`
-              : ancestorCrumb(crumbItem)
+              : ancestorCrumb(crumbItem, index, options.onItemActivate)
           }
           ${isCurrent ? nothing : html`<span aria-hidden="true" class=${separatorClass}>/</span>`}
         </li>`;
@@ -148,21 +189,24 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
 }
 
 /**
- * `<sb-breadcrumb>`: {@link breadcrumb} as an element. To route a crumb without a page load, listen for
- * the native `click` on the tag (it bubbles from the crumb's `<a>`) and call `preventDefault()`, or
- * give the item an `onClick`.
+ * `<sb-breadcrumb>`: {@link breadcrumb} as an element. To route a crumb without a page load, listen
+ * for `item-activate` on the tag and call `preventDefault()`.
  */
-export class BreadcrumbElement extends MessageTemplateElement<
-  BreadcrumbOptions,
-  BreadcrumbMessages
-> {
-  public constructor() {
-    super(breadcrumbText);
+export class BreadcrumbElement extends /* @__PURE__ */ declaredElement(breadcrumbDeclaration) {
+  protected override template(): TemplateResult {
+    return breadcrumb({
+      class: this.rootClass,
+      items: this.items!,
+      label: this.label,
+      messages: this.messages,
+      onItemActivate: this.#activate,
+      testId: this.testId,
+    });
   }
 
-  protected template(configuration: BreadcrumbOptions): TemplateResult {
-    return breadcrumb(this.withMessages(configuration));
-  }
+  readonly #activate = (detail: BreadcrumbItemActivateDetail, event: MouseEvent): void => {
+    if (!this.emit('item-activate', detail)) event.preventDefault();
+  };
 }
 
 /** StateBloom's default tag for the breadcrumb (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
@@ -179,6 +223,9 @@ export function defineBreadcrumb(tag: `${string}-${string}` = resolveTag('breadc
 
 // The default-prefix tag (see `avatar.ts`).
 declare global {
+  interface HTMLElementEventMap {
+    'item-activate': CustomEvent<BreadcrumbItemActivateDetail>;
+  }
   interface HTMLElementTagNameMap {
     'sb-breadcrumb': BreadcrumbElement;
   }

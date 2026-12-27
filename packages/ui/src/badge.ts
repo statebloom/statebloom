@@ -3,6 +3,13 @@
 // only the industry-norm `tone` axis of the §1 naming spine and emitting `@theme`-bridged utilities.
 // No domain concepts, no interactive state (so no `data-*` per ADR-0008).
 import {
+  type Additions,
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   ifDefined,
@@ -11,32 +18,39 @@ import {
   type TemplateResult,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
-import { ConfigurationElement } from './configuration-element.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
+/** What `<sb-badge>` takes: its attributes and the shared options of `badge()`. */
+export const badgeDeclaration = /* @__PURE__ */ declareElement({
+  children: 'content',
+  display: 'inline-flex',
+  props: {
+    /** Semantic intent. */
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+    /** Accessible name, for a badge whose visible text alone does not convey full context. It also
+     * sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) node, so assistive
+     * technology may ignore the label; the name then replaces the visible text. */
+    label: { type: 'string' },
+  },
+});
+
 /** Semantic intent: the industry-norm tone set (§1). */
-export type BadgeTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+export type BadgeTone = ElementOptions<typeof badgeDeclaration>['tone'];
 
 /** Options for `badge()`. */
-export interface BadgeOptions {
-  /** Accessible name, for a badge whose visible text alone does not convey full context. Setting it
-   * also sets `role="img"`: ARIA 1.2 prohibits naming a role-less (`generic`) `<span>`, so assistive
-   * technology may ignore the label; the name then replaces the visible text. */
-  readonly ariaLabel?: string;
+export interface BadgeOptions extends FactoryOptions<typeof badgeDeclaration> {
   /**
    * Escape-hatch extra classes: **the override contract** (§2/§9). Merged last through `cn`. Once
    * `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically beats the
    * primitive's own default (`badge({ class: 'rounded-none' })` drops the default radius).
    */
-  readonly class?: string;
-  readonly testId?: string;
-  readonly tone?: BadgeTone;
+  readonly class?: string | undefined;
 }
 
 // Size: `text-xs` (12px). The label renders in the case the caller passes, and mixed-case text needs
 // the 12px step to stay legible; the 11px micro step is for dense table meta, not status words.
 const badgeBase =
-  'inline-flex items-center rounded-[var(--sb-radius-sm)] border px-2.5 py-0.5 text-xs font-semibold';
+  'items-center rounded-[var(--sb-radius-sm)] border px-2.5 py-0.5 text-xs font-semibold';
 
 // tone → border/background/text. Same family choices as Card (§1): every named tone, including
 // `info`/`neutral`, uses its own dedicated `-soft`/`-soft-border`/`-soft-text` family, except
@@ -56,12 +70,16 @@ const badgeTones: Record<BadgeTone, string> = {
   destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
 };
 
+/** The classes of a badge beside its `display`, which the element's tag gets from the declaration. */
+const badgeShape = (tone: BadgeTone, extra?: string): string =>
+  cn(badgeBase, badgeTones[tone], extra);
+
 /** Compose the resolved class string for a badge (exported for callers and tests). */
 export function badgeClass(options: BadgeOptions = {}): string {
   const { tone = 'neutral', class: extra } = options;
   // `extra` last so `cn` resolves conflicts for the consumer once `@statebloom/ui/merge`
   // is loaded (override contract, §2/§9).
-  return cn(badgeBase, badgeTones[tone], extra);
+  return cn('inline-flex', badgeShape(tone, extra));
 }
 
 /**
@@ -72,11 +90,16 @@ export function badgeClass(options: BadgeOptions = {}): string {
  * ```
  */
 export function badge(options: BadgeOptions = {}, ...children: unknown[]): TemplateResult {
-  const { testId, ariaLabel } = options;
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const {
+    label,
+    testId,
+  }: { readonly label?: string | undefined; readonly testId?: string | undefined } = options;
   return html`<span
     class=${badgeClass(options)}
-    role=${ifDefined(ariaLabel === undefined ? undefined : 'img')}
-    aria-label=${ariaLabel ?? nothing}
+    role=${ifDefined(label === undefined ? undefined : 'img')}
+    aria-label=${label ?? nothing}
     data-testid=${testId ?? nothing}
     >${children}</span
   >`;
@@ -84,18 +107,20 @@ export function badge(options: BadgeOptions = {}, ...children: unknown[]): Templ
 
 /**
  * `<sb-badge>`: {@link badge} as an element. The tag itself is the badge and its children belong to
- * the page, which can add, change and remove them at any time. `configuration.ariaLabel` puts
- * `role="img"` and the name on the tag.
+ * the page, which can add, change and remove them at any time. `label` puts `role="img"` and the
+ * name on the tag.
  */
-export class BadgeElement extends ConfigurationElement<BadgeOptions> {
-  protected readonly displayClass = 'inline-flex';
-
-  protected update(): void {
-    const options = this.configuration ?? {};
-    this.writeTagClasses(badgeClass(options));
-    this.writeTagAttribute('role', options.ariaLabel === undefined ? undefined : 'img');
-    this.writeTagAttribute('aria-label', options.ariaLabel);
-    this.writeTagAttribute('data-testid', options.testId);
+export class BadgeElement extends /* @__PURE__ */ declaredElement(badgeDeclaration) {
+  protected override decorateTag(): Additions {
+    const { label } = this;
+    return {
+      attributes: {
+        'aria-label': label,
+        'data-testid': this.testId,
+        role: label === undefined ? undefined : 'img',
+      },
+      class: badgeShape(this.tone),
+    };
   }
 }
 

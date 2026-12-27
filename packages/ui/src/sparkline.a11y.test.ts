@@ -21,20 +21,20 @@ const ys = (c: HTMLElement): number[] =>
 
 describe('sparkline scaling', () => {
   it('negative values stay inside the 0..32 viewBox', () => {
-    for (const y of ys(mount(sparkline([-5, -2, -8, 3], 'red')))) {
+    for (const y of ys(mount(sparkline({ data: [-5, -2, -8, 3], color: 'red' })))) {
       expect(y).toBeGreaterThanOrEqual(0);
       expect(y).toBeLessThanOrEqual(32);
     }
   });
 
   it('a 0..1 ratio series uses the full height', () => {
-    const y = ys(mount(sparkline([0.01, 0.02, 0.03, 0.04], 'red')));
+    const y = ys(mount(sparkline({ data: [0.01, 0.02, 0.03, 0.04], color: 'red' })));
     expect(Math.min(...y)).toBe(0);
     expect(Math.max(...y)).toBe(32);
   });
 
   it('a NaN in the data does not blank the line', () => {
-    const c = mount(sparkline([1, 2, Number.NaN, 4], 'red'));
+    const c = mount(sparkline({ data: [1, 2, Number.NaN, 4], color: 'red' }));
     const points = c.querySelector('polyline')!.getAttribute('points')!;
     expect(points).not.toContain('NaN');
     expect(points.split(' ')).toHaveLength(3);
@@ -42,34 +42,34 @@ describe('sparkline scaling', () => {
 
   it('handles very large series without overflowing the stack', () => {
     const data = Array.from({ length: 300_000 }, (_unused, i) => i);
-    expect(() => mount(sparkline(data, 'red'))).not.toThrow();
+    expect(() => mount(sparkline({ data, color: 'red' }))).not.toThrow();
   });
 });
 
 describe('sparkline label option', () => {
   it('exposes a labelled chart as an image with that name', () => {
-    const c = mount(sparkline([1, 2, 3], 'red', { label: 'Tasks created' }));
+    const c = mount(sparkline({ data: [1, 2, 3], color: 'red', label: 'Tasks created' }));
     const img = page.getByRole('img', { name: 'Tasks created' }).element();
     expect(img).toBe(c.querySelector('svg'));
     expect(img.getAttribute('aria-hidden')).toBeNull();
   });
 
   it('gives the placeholder the same image role and name without enough data', () => {
-    const c = mount(sparkline([1], 'red', { label: 'Tasks created' }));
+    const c = mount(sparkline({ data: [1], color: 'red', label: 'Tasks created' }));
     const img = page.getByRole('img', { name: 'Tasks created' }).element();
     expect(img).toBe(c.querySelector('div'));
     expect(c.querySelector('svg')).toBeNull();
   });
 
   it('keeps the drawing hidden and role-less without a label', () => {
-    const svg = mount(sparkline([1, 2, 3], 'red')).querySelector('svg')!;
+    const svg = mount(sparkline({ data: [1, 2, 3], color: 'red' })).querySelector('svg')!;
     expect(svg.getAttribute('aria-hidden')).toBe('true');
     expect(svg.hasAttribute('role')).toBe(false);
     expect(svg.hasAttribute('aria-label')).toBe(false);
   });
 
   it('keeps the placeholder role-less without a label', () => {
-    const div = mount(sparkline([], 'red')).querySelector('div')!;
+    const div = mount(sparkline({ data: [], color: 'red' })).querySelector('div')!;
     expect(div.hasAttribute('role')).toBe(false);
     expect(div.hasAttribute('aria-label')).toBe(false);
   });

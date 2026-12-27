@@ -1,4 +1,4 @@
-import { defineTabs, type TabsConfiguration } from '@statebloom/ui/tabs';
+import { defineTabs } from '@statebloom/ui/tabs';
 import { effect, html, signal, type TemplateResult } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -45,22 +45,21 @@ function tabset(
   const tabId = (value: string): string => `${prefix}-tab-${value}`;
   const panelId = (value: string): string => `${prefix}-panel-${value}`;
   const element = document.createElement('sb-tabs');
+  Object.assign(element, {
+    label,
+    orientation,
+    rootClass: TAB_LIST_CLASS,
+    tabClass: TAB_CLASS,
+    tabs: PANELS.map((panel) => ({
+      content: panel.label,
+      id: tabId(panel.value),
+      value: panel.value,
+      ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
+    })),
+  });
+  element.addEventListener('change', () => selected.set(element.value));
   effect(() => {
-    const configuration: TabsConfiguration = {
-      ariaLabel: label,
-      class: TAB_LIST_CLASS,
-      onChange: (value) => selected.set(value),
-      orientation,
-      selected: selected(),
-      tabClass: TAB_CLASS,
-      tabs: PANELS.map((panel) => ({
-        content: panel.label,
-        id: tabId(panel.value),
-        value: panel.value,
-        ...(panel.disabled ? { disabled: true } : { ariaControls: panelId(panel.value) }),
-      })),
-    };
-    element.configuration = configuration;
+    element.value = selected();
   });
   const panels = live(
     () =>

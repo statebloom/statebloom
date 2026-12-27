@@ -46,14 +46,15 @@
   {...inputs.attributes}
   {...pick(false)}
   {@attach (node: HTMLElement) => void Object.assign(node, pick(true))}
+  onaction-activate={onEvent}
   onchange={onEvent}
   onclick={onEvent}
   oncursor-change={onEvent}
   ondraft-change={onEvent}
   onedit-commit={onEvent}
-  onerror-state-action={onEvent}
   onform-cancel={onEvent}
   oninput={onEvent}
+  onitem-activate={onEvent}
   onoverlay-close={onEvent}
   onpage-change={onEvent}
   onrow-activate={onEvent}

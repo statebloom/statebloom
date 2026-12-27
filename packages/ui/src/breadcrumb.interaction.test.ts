@@ -16,10 +16,11 @@ function mount(onClick: () => void): HTMLAnchorElement {
   render(
     breadcrumb({
       items: [
-        { href: '#home', label: 'Home', onClick },
+        { href: '#home', label: 'Home' },
         { href: '#projects', label: 'Projects' },
         { href: '#report', label: 'Report' },
       ],
+      onItemActivate: onClick,
     }),
     host
   );

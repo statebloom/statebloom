@@ -45,16 +45,16 @@ so the class padding returns with the content.
 ## breadcrumb.ts
 
 Breadcrumb uses a template function because its whole render is a pure function of the
-caller-owned `items` trail, and a crumb click is reported outward through `onClick`, the same
-controlled idiom as `pagination.ts`'s `onPageChange`. It reuses `pagination.ts`'s `<nav>` convention
+caller-owned `items` trail, and a followed crumb is reported outward through `onItemActivate`, the
+same controlled idiom as `pagination.ts`'s `onPageChange`. It reuses `pagination.ts`'s `<nav>` convention
 with `aria-current="page"` on the active item rather than introducing a second one.
 
 The list uses `<ol>` to express order. In a pagination strip any page button could in principle come
 first; in a breadcrumb trail the order is the information, the ancestry path from the root to the
 current page.
 
-The current crumb is plain text, never a link, even though `BreadcrumbItem` accepts `href` and
-`onClick` on every item so a caller can map straight from a path array. This follows the GOV.UK
+The current crumb is plain text, never a link, even though every `BreadcrumbItem` takes an `href`,
+so a caller can map straight from a path array. This follows the GOV.UK
 Design System and MDN's breadcrumb pattern rather than the APG example markup, which links the
 current page to itself. A link to the page the user is already on is either dead or needs
 caller-side special-casing to swallow the click, and `aria-current="page"` already tells assistive
@@ -64,9 +64,9 @@ technology which crumb is current without presenting it as an interactive afford
 A crumb often takes its `href` from stored or synced data, so each one goes through `safeUrl` from
 `@statebloom/view`. A crumb whose URL could run script (`javascript:`, `vbscript:` or `data:`) renders
 its label in a plain `<span>`, so the trail keeps its place names. It is not an `<a>` without `href`:
-that is not focusable, so a kept `onClick` would work with a pointer and not with a keyboard. It has no
-`aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with an
-`onClick`, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
+that is not focusable, so a click handler on it would work with a pointer and not with a keyboard. It
+has no `aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with a
+click handler, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
 no script, and SVG `data:` images are supported.
 
 Separators are explicit `<span aria-hidden="true">` nodes, never CSS `content`, which some
@@ -225,44 +225,33 @@ as the gallery's radio-group and toggle-group cards do. Disabled card text uses
 contrast; the button keeps `disabled:opacity-50`, which fades only the control. The card sets no
 height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the caller gives it.
 
-## configuration-element.ts
+## Elements of the template functions
 
-`<sb-button>` and the form controls are declared with `declareElement()`; packages/view/DESIGN.md,
-"declared-element.ts", has the reasoning. This section is about the elements that have not moved yet.
+Every element here is declared with `declareElement()`; packages/view/DESIGN.md,
+"declared-element.ts", has the reasoning, and ADR-0041 the interface.
 
 The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
-them, so each also has an element, built on one of the two base classes in this file. The element
-calls the template function and adds no markup of its own, so the two forms cannot drift.
+them, so each also has an element. The element calls the template function and adds no markup of its
+own, so the two forms cannot drift.
 
 `<sb-card>` and `<sb-badge>` hold arbitrary content. A framework adds, removes and changes children on
 every render, while `defineView`'s projection reads them once (ADR-0017), so these two style their own
 tag and render nothing. For the other elements the content sits in named regions inside markup the
 element renders. Two writers in one parent would break the one-writer rule, so the host passes that
-content through `configuration`. Text covers most of it, and a DOM element covers the rest: the
-element places the node, and the host stays the only writer of what is inside it.
+content through attributes and properties. Text covers most of it, and a DOM element covers the rest:
+the element places the node, and the host stays the only writer of what is inside it.
 
 A rendering element's tag is `display: contents`. Several templates size their root in percentages
 (`w-full`) or are flex and grid items, and an extra box between them and the page's layout would change
 both. Because the tag has no box and no role, there is one node with the role and the name, the one the
 template renders.
 
-The `display` comes from a class and not from an inline style: Vue's `v-show` and a framework's `style`
-binding write `style.display` themselves. An author class overrides the browser's `[hidden]` rule, and
-`styles.css` ships no reset to restore it, so the element leaves its display class out while the tag is
-`hidden`.
+`errorState()` and `breadcrumb()` report through one callback each, and their elements through one
+event, so the callback of a factory and the event of its element carry the same detail.
+`rejectNotice()`'s `reapply` and `store` are awaited and `describe` returns text; an event cannot
+replace either, so they are properties.
 
-The host may write the tag's `class` attribute, and a framework that changes it rewrites it whole. The
-element therefore observes the attribute and adds its own names again. It records which names it added,
-so an update never removes one that the host had put there.
-
-Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
-event listener. Notifications are paired with an event: `onPageChange` and `onActivate` with a
-`CustomEvent`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
-so a second event would only repeat it. `rejectNotice()`'s
-`reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
-
-An element renders only while it is connected. A state announced by a render that happens outside the
-document would otherwise be spoken before it can be seen, and then not again.
+The tabs and avatar elements hold state, so `tabs()` and `avatar()` return the tag.
 
 ## data-list.ts
 
@@ -449,15 +438,15 @@ be the inner `<dialog>` rather than the host node that has to leave.
 Error State uses the `danger-*` tokens rather than the `destructive` alias, because `destructive` is
 reserved for destructive actions such as delete or revoke, and an error is a status verdict.
 
-Recovery actions are typed `ErrorStateAction` objects rather than a `TemplateResult` slot like
-`emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
-contract to each call site, and common recovery does not need arbitrary markup. Two named fields make
+Recovery actions are labels (`actionLabel`, `secondaryActionLabel`) with one event, rather than a
+`TemplateResult` slot like `emptyState`'s `action`. A markup slot would leave hierarchy, the number of actions and the pending
+contract to each call site, and common recovery does not need arbitrary markup. Two named options make
 the cap structural. Both actions use `tone: 'neutral'`: a retry or "go back" is not a destructive
 action, so `tone: 'destructive'` would misrepresent it, and it is not the error's own verdict, so it
 does not borrow `danger-*` either; `danger-*` stays on the container.
 
 The element is a stateless template function, so it cannot hold a "retry in flight" flag;
-`pending` is threaded back in by the caller on every render, like the `slider` and `date-picker`
+`actionPending` is threaded back in by the caller on every render, like the `slider` and `date-picker`
 controlled idiom, and passed to `button()`'s `loading`.
 
 `aria-disabled` is used rather than native `disabled`, following the package's disabled contract
@@ -556,8 +545,8 @@ The root is a `<div>`, so it adds no list semantics to a parent that is not a li
 caller that builds a list supplies the `<li>`, the same "caller supplies the outer element" contract
 `card()` has. Item renders no heading because it repeats per row, where a fixed level is likely to
 clash with the page outline; see the README's
-[Headings in `emptyState` and `item`](./README.md#headings-in-emptystate-and-item). A string renders in
-Item's own title and description elements; a `TemplateResult` renders as given, while Item still owns
+[Headings in `emptyState` and `item`](./README.md#headings-in-emptystate-and-item). Text renders in
+Item's own title and description elements; a template or element renders as given, while Item still owns
 the icon box, the leading flex, the `min-w-0` text stack, the row flex and the actions wrapper.
 
 With no tone and no state carried by colour, `TONE_FORCED_COLORS_CLASS` has nothing to distinguish.

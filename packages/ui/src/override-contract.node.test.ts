@@ -58,13 +58,13 @@ describe('override contract — a consumer utility deterministically beats a pri
   });
 
   it('emptyState: p-4 replaces the default p-12', () => {
-    const cls = emptyStateClass({ title: 'x', class: 'p-4' });
+    const cls = emptyStateClass({ class: 'p-4' });
     expect(has(cls, 'p-12')).toBe(false);
     expect(has(cls, 'p-4')).toBe(true);
   });
 
   it('errorState: p-2 replaces the page default p-8', () => {
-    expect(has(errorStateClass({ message: 'x', layout: 'page', class: 'p-2' }), 'p-8')).toBe(false);
+    expect(has(errorStateClass({ layout: 'page', class: 'p-2' }), 'p-8')).toBe(false);
   });
 
   it('custom theme tokens merge: text-2xs beats text-xs, duration-200 beats duration-fast', () => {

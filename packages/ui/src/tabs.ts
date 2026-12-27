@@ -22,21 +22,24 @@
 //   - Disabled tabs carry native `disabled` and stay `tabindex="-1"`.
 //   - Selecting a tab moves DOM focus to it.
 //   - `data-selected` mirrors `aria-selected`; `data-disabled` mirrors disabled (ADR-0008).
-//   - No built-in appearance: `class`, `tabClass` and `TabSpec.class` are the only classes rendered,
-//     and all default to none. Style the active tab with `data-[selected]:…` in `tabClass`.
+//   - No built-in appearance: `rootClass`, `tabClass` and `TabSpec.class` are the only classes
+//     rendered, and all default to none. Style the active tab with `data-[selected]:…` in `tabClass`.
+import {
+  declaredElement,
+  declareElement,
+  elementFactory,
+  type ElementOptions,
+} from '@statebloom/view/element';
 import {
   cx,
   defineElement,
   html,
   ifDefined,
   nothing,
-  render,
   resolveTextDirection,
   tag as resolveTag,
   type TemplateResult,
-  upgradeProperties,
 } from '@statebloom/view/view';
-import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { reportChoice } from '@statebloom/view/forms';
 
@@ -47,7 +50,7 @@ export interface TabSpec {
    * element; it only reflects the value onto the tab button (see the file header's panel content
    * model note). */
   readonly ariaControls?: string;
-  /** Escape-hatch extra classes appended after `configuration.tabClass`, for a single tab that needs
+  /** Escape-hatch extra classes appended after `tabClass`, for a single tab that needs
    * something the rest do not (rare). */
   readonly class?: string;
   /** The tab button's content: a plain label, or an icon + label `TemplateResult` (e.g. built with
@@ -58,56 +61,43 @@ export interface TabSpec {
    * it. Auto-generated (`${instance-id}-tab-${value}`) when omitted. */
   readonly id?: string;
   readonly testId?: string;
-  /** The value committed via `onChange` and compared against `configuration.selected`. Must be unique
-   * within `configuration.tabs`. */
+  /** The `value` of `<sb-tabs>` while this tab is selected. Must be unique within `tabs`. */
   readonly value: string;
 }
 
-/** Configuration for `<sb-tabs>`. */
-export interface TabsConfiguration {
-  /** Accessible name for the tablist when there is no visible heading to associate via
-   * `ariaLabelledby`. */
-  readonly ariaLabel?: string;
-  /** Accessible name via reference to an existing visible heading, e.g. the panel's own `<h1>`. */
-  readonly ariaLabelledby?: string;
-  /** Escape-hatch extra classes on the `role="tablist"` wrapper. No default; see file header. */
-  readonly class?: string;
-  /** Called with the newly-selected tab's `value` on every selection (click, arrow/Home/End
-   * navigation, or Enter/Space on the focused tab, including re-selecting the already-active tab). */
-  readonly onChange?: (value: string) => void;
-  /**
-   * Which arrow keys navigate the tablist. `'horizontal'` (the default) binds
-   * `ArrowLeft`/`ArrowRight`; `'vertical'` binds `ArrowUp`/`ArrowDown`.
-   * Uses `orientation` instead of a bespoke `direction`/`axis` to match the WAI-ARIA APG
-   * "Tabs" pattern's own `aria-orientation` vocabulary and `slider.ts`'s existing `orientation`
-   * concept in this same package, per the naming spine
-   * (`guides/design_system_authoring.md` §1).
-   *
-   * Whichever orientation is not selected is left untouched: in `'horizontal'` mode
-   * `ArrowUp`/`ArrowDown` fall through to the browser's own default action (e.g. page scroll), and
-   * symmetrically for `'vertical'`. Only the bound pair calls `event.preventDefault()`.
-   *
-   * **RTL:** in a right-to-left document the horizontal pair inverts:
-   * `ArrowLeft` moves to the next tab, `ArrowRight` to the previous, because the next tab is the
-   * visually-left one there. The vertical pair never inverts: `direction` mirrors the inline axis
-   * only, and `ArrowUp`/`ArrowDown` run along the block axis. Direction is resolved per keystroke via
-   * `@statebloom/view`'s `resolveTextDirection(this)`, so no `dir` prop or configuration flag exists
-   * or is needed: set `dir` on any ancestor (normally `<html>`) and this follows. See
-   * `guides/design_system_authoring.md` §5j for the posture and `tabs.rtl.test.ts` for the
-   * assertions, including the "vertical must not invert" guard.
-   */
-  readonly orientation?: 'horizontal' | 'vertical';
-  /** The selected tab's `value`. Every assignment of `configuration` selects it; a user's choice of
-   * another tab holds until the next one. */
-  readonly selected: string;
-  /** Classes applied to every tab button. No default; see file header. Encode active/inactive
-   * appearance with `data-[selected]:…`/`data-[disabled]:…` Tailwind variants (ADR-0008), the same
-   * idiom `slider.ts` uses for `data-[dragging]:…`. */
-  readonly tabClass?: string;
-  readonly tabs: readonly TabSpec[];
-  /** `data-testid` on the `role="tablist"` wrapper. */
-  readonly testId?: string;
-}
+/** What `<sb-tabs>` and `tabs()` take. */
+export const tabsDeclaration = /* @__PURE__ */ declareElement({
+  control: { rendered: '[role="tab"][tabindex="0"]' },
+  display: 'contents',
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  props: {
+    /** The selected tab's `value`. The attribute sets the default, as on `<input>`; a choice of the
+     * user or a write of the property replaces it. */
+    value: { default: '', type: 'string', defaultProperty: 'defaultValue' },
+    /** Accessible name of the tablist, when there is no visible heading for `labelledby`. */
+    label: { type: 'string' },
+    /** Ids of the visible heading that names the tablist. */
+    labelledby: { type: 'string' },
+    /**
+     * Which arrow keys navigate the tablist: `ArrowLeft`/`ArrowRight` when `horizontal`,
+     * `ArrowUp`/`ArrowDown` when `vertical`. The other pair keeps the browser's own action, such as
+     * page scroll. In a right-to-left document the horizontal pair inverts.
+     */
+    orientation: { type: ['horizontal', 'vertical'], default: 'horizontal' },
+    /** Classes for every tab button. Style the selected one with `data-[selected]:…` and a disabled
+     * one with `data-[disabled]:…` (ADR-0008). */
+    tabClass: { type: 'string' },
+  },
+  properties: {
+    tabs: undefined as readonly TabSpec[] | undefined,
+  },
+  required: ['value', 'tabs'],
+  rootClass: true,
+});
+
+/** The options of `tabs()`: see {@link tabsDeclaration}. */
+export type TabsOrientation = ElementOptions<typeof tabsDeclaration>['orientation'];
 
 // Shared enabled-tab search, bounded by `tabs.length` steps so an all-disabled list returns `null`
 // instead of looping forever (a naive `while (tabs[i].disabled) i = (i + 1) % n` loop never
@@ -151,57 +141,25 @@ let tabsSeq = 0;
 // that wants lit-analyzer recognition annotates its own registration.
 /**
  * The tab strip custom element (`<sb-tabs>`): a `role="tablist"` of `role="tab"` buttons with a
- * roving `tabindex`. It takes a {@link TabsConfiguration} through its `configuration` property and
- * selects a tab with the arrow, Home, End, Enter and Space keys. It renders no panels; each tab's
- * `ariaControls` points at a panel the page renders itself.
+ * roving `tabindex`. A tab is selected by a click or with the arrow, Home, End, Enter and Space
+ * keys, which fires `input` and `change`. It renders no panels; each tab's `ariaControls` points at
+ * a panel the page renders itself.
  */
-export class TabsElement extends HTMLElementBase {
+export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration) {
   readonly #baseId = `sb-tabs-${(tabsSeq += 1)}`;
-  #config: TabsConfiguration | null = null;
-  #value = '';
-
-  /** The `value` of the selected tab, or `''`. Writing it selects that tab. */
-  public get value(): string {
-    return this.#value;
-  }
-
-  public set value(value: string) {
-    this.#value = String(value ?? '');
-    if (this.#config) this.#render();
-  }
-
-  public set configuration(config: TabsConfiguration) {
-    this.#config = config;
-    this.#value = config.selected;
-    this.#render();
-  }
-
-  public get configuration(): TabsConfiguration | null {
-    return this.#config;
-  }
-
-  public connectedCallback(): void {
-    upgradeProperties(this, ['configuration', 'value']);
-    if (this.#config) this.#render();
-  }
 
   #select(value: string): void {
-    const report = (): void => this.#config?.onChange?.(value);
-    if (value === this.#value) {
-      report();
-      return;
-    }
+    if (value === this.value) return;
     this.value = value;
-    reportChoice(this, report);
+    reportChoice(this);
   }
 
-  // Automatic activation, wrapping: computes the next tab from `config.tabs`' order (not by reading
+  // Automatic activation, wrapping: computes the next tab from the order of `tabs` (not by reading
   // the DOM), so behavior is deterministic regardless of whether a prior selection's re-render has
   // completed; each tab's handler is anchored to its own index.
   #onKeydown = (event: KeyboardEvent, index: number): void => {
     if (hasCommandModifier(event)) return;
-    const config = this.#config;
-    const tabs = config?.tabs ?? [];
+    const tabs = this.tabs ?? [];
     if (tabs.length === 0) return;
     // This is the one place orientation maps to key names (StateBloom RTL posture). Horizontal
     // inverts under `dir=rtl`: `ArrowLeft` becomes "next" because in an RTL tablist the next tab is
@@ -212,9 +170,9 @@ export class TabsElement extends HTMLElementBase {
     //
     // Direction is resolved per keystroke from the element (`resolveTextDirection`, which reads
     // computed style first; see that module's header for why an ancestor walk is only a fallback),
-    // not cached at configure time, so a runtime `dir` flip or a `dir="ltr"` island inside an RTL
+    // not cached, so a runtime `dir` flip or a `dir="ltr"` island inside an RTL
     // document both behave correctly.
-    const orientation = config?.orientation ?? 'horizontal';
+    const orientation: TabsOrientation = this.orientation;
     const inverted = orientation === 'horizontal' && resolveTextDirection(this) === 'rtl';
     const nextKey =
       orientation === 'vertical' ? 'ArrowDown' : inverted ? 'ArrowLeft' : 'ArrowRight';
@@ -258,31 +216,46 @@ export class TabsElement extends HTMLElementBase {
     this.querySelector<HTMLButtonElement>(`[data-tab-value=${JSON.stringify(value)}]`)?.focus();
   }
 
-  #template(): TemplateResult {
-    const config = this.#config;
-    if (!config) return html`${nothing}`;
-    const tabs = config.tabs;
-    // The roving tab stop is distinct from the controlled selection. When the selected tab is
-    // disabled or absent, the first enabled tab is the Tab entry (focus only; nothing is selected).
-    const selectedIndex = tabs.findIndex((t) => t.value === this.#value && t.disabled !== true);
+  protected override template(): TemplateResult {
+    const tabs = this.tabs!;
+    // The types are written out because lit-analyzer cannot read the ones derived from the
+    // declaration.
+    const {
+      label,
+      labelledby,
+      rootClass,
+      tabClass,
+      testId,
+      value,
+    }: {
+      readonly label?: string | undefined;
+      readonly labelledby?: string | undefined;
+      readonly rootClass?: string | undefined;
+      readonly tabClass?: string | undefined;
+      readonly testId?: string | undefined;
+      readonly value: string;
+    } = this;
+    // The roving tab stop is distinct from the selection. When the selected tab is disabled or
+    // absent, the first enabled tab is the Tab entry (focus only; nothing is selected).
+    const selectedIndex = tabs.findIndex((t) => t.value === value && t.disabled !== true);
     const tabStopIndex = selectedIndex >= 0 ? selectedIndex : (firstEnabledIndex(tabs) ?? -1);
     return html`
       <div
-        aria-label=${config.ariaLabel ?? nothing}
-        aria-labelledby=${config.ariaLabelledby ?? nothing}
-        aria-orientation=${ifDefined(config.orientation === 'vertical' ? 'vertical' : undefined)}
-        class=${config.class ?? ''}
-        data-testid=${config.testId ?? nothing}
+        aria-label=${label ?? nothing}
+        aria-labelledby=${labelledby ?? nothing}
+        aria-orientation=${ifDefined(this.orientation === 'vertical' ? 'vertical' : undefined)}
+        class=${rootClass ?? ''}
+        data-testid=${testId ?? nothing}
         role="tablist"
       >
         ${tabs.map((tab, index) => {
-          const isSelected = tab.value === this.#value;
+          const isSelected = tab.value === value;
           const id = tab.id ?? `${this.#baseId}-${tab.value}`;
           return html`
             <button
               aria-controls=${tab.ariaControls ?? nothing}
               aria-selected=${isSelected ? 'true' : 'false'}
-              class=${cx(config.tabClass, tab.class)}
+              class=${cx(tabClass, tab.class)}
               data-tab-value=${tab.value}
               data-testid=${tab.testId ?? nothing}
               ?data-disabled=${tab.disabled === true}
@@ -302,11 +275,16 @@ export class TabsElement extends HTMLElementBase {
       </div>
     `;
   }
-
-  #render(): void {
-    render(this.#template(), this);
-  }
 }
+
+/**
+ * `<sb-tabs>` for a lit template. `onChange` and `onInput` receive the selected `value`:
+ *
+ * ```ts
+ * tabs({ label: 'Sections', value: section, tabs: SECTIONS, onChange: (value) => show(value) });
+ * ```
+ */
+export const tabs = /* @__PURE__ */ elementFactory(TabsElement, 'tabs');
 
 /** StateBloom's default tag for the tabs (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineTabs} to register under another. */

@@ -42,7 +42,7 @@ export const COMPONENT_MAP = {
   },
   avatar: {
     elements: ['sb-avatar'],
-    exports: { '@statebloom/ui/avatar': ['defineAvatar', 'AvatarConfiguration'] },
+    exports: { '@statebloom/ui/avatar': ['defineAvatar', 'avatar'] },
   },
   badge: {
     elements: ['sb-badge'],
@@ -138,7 +138,6 @@ export const COMPONENT_MAP = {
         'defineDataList',
         'DataListItem',
         'DataListOptions',
-        'DataListConfiguration',
       ],
     },
   },
@@ -193,7 +192,6 @@ export const COMPONENT_MAP = {
         'emptyStateClass',
         'defineEmptyState',
         'EmptyStateOptions',
-        'EmptyStateConfiguration',
       ],
     },
     related: ['error-state'],
@@ -205,10 +203,9 @@ export const COMPONENT_MAP = {
         'errorState',
         'errorStateClass',
         'defineErrorState',
-        'ErrorStateAction',
         'ErrorStateOptions',
-        'ErrorStateConfiguration',
         'ErrorStateActionDetail',
+        'ErrorStateTestIds',
       ],
     },
     related: ['empty-state'],
@@ -225,7 +222,7 @@ export const COMPONENT_MAP = {
   item: {
     elements: ['sb-item'],
     exports: {
-      '@statebloom/ui/item': ['item', 'itemClass', 'defineItem', 'ItemOptions', 'ItemConfiguration'],
+      '@statebloom/ui/item': ['item', 'itemClass', 'defineItem', 'ItemOptions'],
     },
   },
   menu: {
@@ -380,7 +377,6 @@ export const COMPONENT_MAP = {
         'sparkline',
         'defineSparkline',
         'SparklineOptions',
-        'SparklineConfiguration',
       ],
     },
   },
@@ -432,7 +428,7 @@ export const COMPONENT_MAP = {
   },
   tabs: {
     elements: ['sb-tabs'],
-    exports: { '@statebloom/ui/tabs': ['defineTabs', 'TabsConfiguration', 'TabSpec'] },
+    exports: { '@statebloom/ui/tabs': ['defineTabs', 'tabs', 'TabSpec'] },
   },
   textarea: {
     elements: ['sb-textarea'],

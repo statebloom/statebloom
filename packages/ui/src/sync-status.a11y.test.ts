@@ -36,23 +36,23 @@ afterEach(() => {
 
 describe('syncStatus: what it shows', () => {
   it('is empty when everything is saved, and keeps its line height', () => {
-    const line = show({ online: true, pending: 0 });
+    const line = show({ pending: 0 });
     expect(line.dataset.phase).toBe('synced');
     expect(line.textContent?.trim()).toBe('');
     expect(line.className).toContain('min-h-5');
   });
 
   it('shows the number of writes on their way', () => {
-    const line = show({ online: true, pending: 2 });
+    const line = show({ pending: 2 });
     expect(line.dataset.phase).toBe('saving');
     expect(line.textContent?.trim()).toBe('Saving 2 changes.');
   });
 
   it('shows offline with the writes waiting to be sent', () => {
-    expect(show({ online: false, pending: 0 }).textContent?.trim()).toBe(
+    expect(show({ offline: true, pending: 0 }).textContent?.trim()).toBe(
       'Offline. Changes are kept on this device.'
     );
-    const line = show({ online: false, pending: 1 });
+    const line = show({ offline: true, pending: 1 });
     expect(line.dataset.phase).toBe('offline');
     expect(line.textContent?.trim()).toBe(
       'Offline. 1 change will be sent when you are back online.'
@@ -60,8 +60,8 @@ describe('syncStatus: what it shows', () => {
   });
 
   it('shows a retried write, and writes not sent after the retry cap', () => {
-    expect(show({ online: true, pending: 1, retrying: 1 }).dataset.phase).toBe('retrying');
-    const line = show({ online: true, pending: 3, retrying: 1, unanswered: 2 });
+    expect(show({ pending: 1, retrying: 1 }).dataset.phase).toBe('retrying');
+    const line = show({ pending: 3, retrying: 1, unanswered: 2 });
     expect(line.dataset.phase).toBe('stalled');
     expect(line.textContent?.trim()).toBe('2 changes could not be sent.');
   });
@@ -69,14 +69,14 @@ describe('syncStatus: what it shows', () => {
   it('takes translated copy', () => {
     const line = show({
       messages: { offline: (pending) => `Hors ligne (${pending})` },
-      online: false,
+      offline: true,
       pending: 4,
     });
     expect(line.textContent?.trim()).toBe('Hors ligne (4)');
   });
 
   it('is not a live region itself, so nothing is spoken twice', () => {
-    const line = show({ online: false, pending: 1 });
+    const line = show({ offline: true, pending: 1 });
     expect(line.hasAttribute('role')).toBe(false);
     expect(line.hasAttribute('aria-live')).toBe(false);
   });
@@ -90,35 +90,35 @@ describe('syncStatus: what it shows', () => {
 
 describe('syncStatus: announcements', () => {
   it('does not announce the routine saving and saved of a write', () => {
-    show({ online: true, pending: 0 });
-    show({ online: true, pending: 1 });
-    show({ online: true, pending: 0 });
+    show({ pending: 0 });
+    show({ pending: 1 });
+    show({ pending: 0 });
     expect(announce).not.toHaveBeenCalled();
   });
 
   it('announces going offline and coming back, once each', () => {
-    show({ online: true, pending: 0 });
-    show({ online: false, pending: 1 });
-    show({ online: false, pending: 2 });
+    show({ pending: 0 });
+    show({ offline: true, pending: 1 });
+    show({ offline: true, pending: 2 });
     expect(announce).toHaveBeenCalledExactlyOnceWith(
       'Offline. 1 change will be sent when you are back online.'
     );
-    show({ online: true, pending: 2 });
+    show({ pending: 2 });
     expect(announce).toHaveBeenLastCalledWith('Saving 2 changes.');
-    show({ online: true, pending: 0 });
+    show({ pending: 0 });
     expect(announce).toHaveBeenCalledTimes(2);
   });
 
   it('announces a retry and the save that ends it', () => {
-    show({ online: true, pending: 1 });
-    show({ online: true, pending: 1, retrying: 1 });
+    show({ pending: 1 });
+    show({ pending: 1, retrying: 1 });
     expect(announce).toHaveBeenLastCalledWith('The server did not answer. Trying again.');
-    show({ online: true, pending: 0 });
+    show({ pending: 0 });
     expect(announce).toHaveBeenLastCalledWith('All changes saved.');
   });
 
   it('announces a page that opens offline', () => {
-    show({ online: false, pending: 0 });
+    show({ offline: true, pending: 0 });
     expect(announce).toHaveBeenCalledExactlyOnceWith('Offline. Changes are kept on this device.');
   });
 });
@@ -138,7 +138,7 @@ describe('syncStatusState', () => {
       rejects: [{ reason: 'refused' }, { reason: 'unanswered' }, {}],
       retrying: [{}],
     });
-    expect(state).toEqual({ online: true, pending: 3, retrying: 1, unanswered: 1 });
+    expect(state).toEqual({ offline: false, pending: 3, retrying: 1, unanswered: 1 });
     expect(syncStatusPhase(state)).toBe('stalled');
   });
 
@@ -149,7 +149,7 @@ describe('syncStatusState', () => {
       rejects: [{ reason: 'refused' }],
       retrying: [{}],
     });
-    expect(state).toEqual({ online: true, pending: 2, retrying: 1, unanswered: 0 });
+    expect(state).toEqual({ offline: false, pending: 2, retrying: 1, unanswered: 0 });
     expect(syncStatusPhase(state)).toBe('retrying');
   });
 });

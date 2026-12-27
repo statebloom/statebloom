@@ -2,26 +2,46 @@
 // not a fixed 24x24 lucide glyph, so it does not fit the icon() shape (variable viewBox, dynamic
 // `points`, no stroke-width/currentColor convention). Views use it instead of raw inline `<svg>`
 // markup, which the design-token-inline-svg guardrail forbids outside sanctioned modules.
+import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
   html,
   ifDefined,
+  nothing,
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
-import { TemplateElement } from './configuration-element.js';
+import { cn } from './cn.js';
 
 const WIDTH = 200;
 const HEIGHT = 32;
 
+/** What `<sb-sparkline>` takes: its attributes, its property and the shared options of
+ * `sparkline()`. */
+export const sparklineDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /**
+     * Accessible name. Given, the chart is exposed as an image with this name (`role="img"`, also on
+     * the placeholder shown without enough data); omitted, the drawing is hidden from assistive
+     * technology and the caller describes the data in adjacent text.
+     */
+    label: { type: 'string' },
+    /** The line's CSS colour, such as `var(--accent-strong)`. */
+    color: { type: 'string' },
+  },
+  properties: {
+    /** The samples, oldest first. Fewer than two finite ones render a dimmed empty bar. */
+    data: undefined as readonly number[] | undefined,
+  },
+  required: ['color', 'data'],
+  rootClass: true,
+});
+
 /** Options for `sparkline()`. */
-export interface SparklineOptions {
-  /**
-   * Accessible name. Given, the chart is exposed as an image with this name (`role="img"`, also on
-   * the placeholder shown without enough data); omitted, the drawing is hidden from assistive
-   * technology and the caller describes the data in adjacent text.
-   */
-  readonly label?: string;
+export interface SparklineOptions extends FactoryOptions<typeof sparklineDeclaration> {
+  /** Extra classes on the drawing, merged last through `cn`. */
+  readonly class?: string | undefined;
 }
 
 /**
@@ -29,15 +49,24 @@ export interface SparklineOptions {
  * line.
  *
  * ```ts
- * sparkline(config.rollup?.trends.created ?? [], 'var(--accent-strong)');
- * sparkline(series, 'var(--accent-strong)', { label: 'Tasks created, last 30 days' });
+ * sparkline({ data: config.rollup?.trends.created ?? [], color: 'var(--accent-strong)' });
+ * sparkline({ data: series, color: 'var(--accent-strong)', label: 'Tasks created, last 30 days' });
  * ```
  */
-export function sparkline(
-  data: readonly number[],
-  color: string,
-  { label }: SparklineOptions = {}
-): TemplateResult {
+export function sparkline(options: SparklineOptions): TemplateResult {
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const {
+    color,
+    data,
+    label,
+    testId,
+  }: {
+    readonly color: string;
+    readonly data: readonly number[];
+    readonly label?: string | undefined;
+    readonly testId?: string | undefined;
+  } = options;
   const role = label === undefined ? undefined : 'img';
   // Non-finite samples (NaN/±Infinity) are dropped so one bad point cannot blank the line.
   const values = (data ?? []).filter(Number.isFinite);
@@ -45,7 +74,8 @@ export function sparkline(
     return html`<div
       role=${ifDefined(role)}
       aria-label=${ifDefined(label)}
-      class="h-8 bg-[color:var(--surface-muted)] rounded-sm opacity-30"
+      class=${cn('h-8 bg-[color:var(--surface-muted)] rounded-sm opacity-30', options.class)}
+      data-testid=${testId ?? nothing}
     ></div>`;
   }
   // Scale to the data's own [min, max] so negatives stay inside the viewBox and 0..1 ratio series
@@ -69,7 +99,8 @@ export function sparkline(
       aria-hidden=${ifDefined(label === undefined ? 'true' : undefined)}
       role=${ifDefined(role)}
       aria-label=${ifDefined(label)}
-      class="w-full h-8"
+      class=${cn('w-full h-8', options.class)}
+      data-testid=${testId ?? nothing}
       preserveAspectRatio="none"
       viewBox="0 0 ${WIDTH} ${HEIGHT}"
     >
@@ -84,18 +115,16 @@ export function sparkline(
   `;
 }
 
-/** Configuration for `<sb-sparkline>`: the arguments of {@link sparkline}. */
-export interface SparklineConfiguration extends SparklineOptions {
-  /** The line's CSS colour, e.g. `var(--accent-strong)`. */
-  readonly color: string;
-  /** The samples, oldest first. Fewer than two finite ones render a dimmed empty bar. */
-  readonly data: readonly number[];
-}
-
 /** `<sb-sparkline>`: {@link sparkline} as an element. */
-export class SparklineElement extends TemplateElement<SparklineConfiguration> {
-  protected template(configuration: SparklineConfiguration): TemplateResult {
-    return sparkline(configuration.data, configuration.color, configuration);
+export class SparklineElement extends /* @__PURE__ */ declaredElement(sparklineDeclaration) {
+  protected override template(): TemplateResult {
+    return sparkline({
+      class: this.rootClass,
+      color: this.color!,
+      data: this.data!,
+      label: this.label,
+      testId: this.testId,
+    });
   }
 }
 

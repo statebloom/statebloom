@@ -41,7 +41,7 @@ for (const [id, state] of Object.entries(fixtures)) {
     render(
       pagination({
         ...state,
-        onPageChange: (page) => {
+        onPageChange: ({ page }) => {
           changes.push([id, page]);
           state.page = page;
           paint();

@@ -4,8 +4,8 @@
 //
 // Each case: mount with a first configuration; let the user focus and change something; render again
 // with equal, newly built input and find element, focus and change where they were; update; add and
-// remove host-owned children; use the component and hear its events (and the callback in its
-// configuration); unmount. The runner fails a case that writes to the console.
+// remove host-owned children; use the component and hear its events (and the function the case passed
+// in); unmount. The runner fails a case that writes to the console.
 import { assertEqual, assertNotNull, assertSameNode, assertTrue } from '../spec/assert.js';
 import type { ConformanceCase } from '../spec/conformance-spec.js';
 import {
@@ -121,7 +121,7 @@ async function runComponent(
       await handle.interact(() => callback(element));
     }
     await turn();
-    assertTrue(reports > 0, 'the callback in the configuration to have been called');
+    assertTrue(reports > 0, 'the function the case passed in to have been called');
   }
 
   await handle.unmount();

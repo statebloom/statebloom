@@ -269,7 +269,7 @@ describe('a choice that is already made', () => {
       { content: 'A', value: 'a' },
       { content: 'B', value: 'b' },
     ];
-    const { el, heard } = mount('sb-tabs', configured({ selected: 'a', tabs }));
+    const { el, heard } = mount('sb-tabs', configured({ tabs, value: 'a' }));
     await userEvent.click(inside(el, '[data-tab-value="a"]'));
     expect(heard).toEqual([]);
     inside(el, '[data-tab-value="a"]').focus();

@@ -26,15 +26,15 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">With an accessible name</h3>
         <div class="gallery-row">
-          ${badge({ ariaLabel: '3 unread messages', tone: 'info' }, '3')}
-          ${badge({ ariaLabel: '12 failed jobs', tone: 'destructive' }, '12')}
+          ${badge({ label: '3 unread messages', tone: 'info' }, '3')}
+          ${badge({ label: '12 failed jobs', tone: 'destructive' }, '12')}
         </div>
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <div class="gallery-row">
-          <sb-badge .configuration=${{ tone: 'success' }}>Active</sb-badge>
-          <sb-badge .configuration=${{ ariaLabel: '5 open reviews', tone: 'info' }}>5</sb-badge>
+          <sb-badge tone="success">Active</sb-badge>
+          <sb-badge label="5 open reviews" tone="info">5</sb-badge>
         </div>
       </div>
     </div>`;

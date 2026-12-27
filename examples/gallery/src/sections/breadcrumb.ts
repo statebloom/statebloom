@@ -46,9 +46,7 @@ export const section: GallerySection = {
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
-        <sb-breadcrumb
-          .configuration=${{ items: SHORT, label: 'Project location, element' }}
-        ></sb-breadcrumb>
+        <sb-breadcrumb label="Project location, element" .items=${SHORT}></sb-breadcrumb>
       </div>
     </div>`;
   },

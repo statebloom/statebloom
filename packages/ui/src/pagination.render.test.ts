@@ -63,7 +63,7 @@ describe('pagination — zero pages', () => {
 
   it('a stale page is clamped for display and onPageChange is not called to correct it', () => {
     const calls: number[] = [];
-    const c = mount({ page: 9, pageCount: 3, onPageChange: (p) => calls.push(p) });
+    const c = mount({ page: 9, pageCount: 3, onPageChange: ({ page }) => calls.push(page) });
     expect(c.querySelector('[data-pagination-compact]')?.textContent?.trim()).toBe('Page 3 of 3');
     expect(calls).toEqual([]);
   });

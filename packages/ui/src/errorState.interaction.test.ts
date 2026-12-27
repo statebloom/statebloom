@@ -14,8 +14,9 @@ describe('error state with real input', () => {
     render(
       errorState({
         message: 'Could not load.',
-        action: { label: 'Retry', onActivate: retry },
-        secondaryAction: { label: 'Go back', onActivate: back },
+        actionLabel: 'Retry',
+        secondaryActionLabel: 'Go back',
+        onActionActivate: ({ action }) => (action === 'primary' ? retry() : back()),
       }),
       document.body
     );

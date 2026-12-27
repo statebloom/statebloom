@@ -45,7 +45,13 @@ registerIcons({ User: svg`<path d="…" />` });
 defineTabs(); // registers <sb-tabs>; pass a tag, e.g. defineTabs('app-tabs'), to rename it
 
 const tabs = document.createElement('sb-tabs');
-tabs.configuration = {/* see TabsConfiguration */};
+tabs.label = 'Sections';
+tabs.value = 'files';
+tabs.tabs = [
+  { content: 'Files', value: 'files' },
+  { content: 'Mail', value: 'mail' },
+];
+tabs.addEventListener('change', () => show(tabs.value));
 document.body.append(tabs);
 ```
 
@@ -62,8 +68,7 @@ says what it costs and when an override still loses.
 ### Components
 
 Kind: **element** = custom element, call the `define*` first, then write its attributes and
-properties (see [Attributes, properties and events](#attributes-properties-and-events)), or set
-`.configuration` on `avatar`, `tabs` and the elements for the template functions;
+properties (see [Attributes, properties and events](#attributes-properties-and-events));
 **template** = function returning a `TemplateResult`; **class** = function returning a Tailwind class
 string for your own markup; **handle** = imperative function returning a handle (mounts its own element).
 A module with two kinds has the same component in both forms; use the element where you do not write
@@ -72,14 +77,14 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 
 | Module / subpath    | Kind              | Entry point(s)                                                                                                                                                    | Default tag         |
 | ------------------- | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `avatar`            | element           | `defineAvatar`                                                                                                                                                    | `sb-avatar`         |
+| `avatar`            | element           | `defineAvatar`, `avatar`                                                                                                                                          | `sb-avatar`         |
 | `checkbox`          | element           | `defineCheckbox`, `checkbox`                                                                                                                                      | `sb-checkbox`       |
 | `date-picker`       | element           | `defineDatePicker`, `datePicker`                                                                                                                                  | `sb-date-picker`    |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
 | `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
-| `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
+| `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`           |
 | `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
 | `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
@@ -221,7 +226,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 - "Custom properties read" lists the `var(--…)` reads in the element's own module. Colours that
   arrive through utility classes (`bg-accent-strong`) are tokens from `tokens.css` and are not listed
   here.
-- `size` lists the values of the `size` option in the element's configuration.
+- `size` lists the values of the element's `size` attribute.
 - The compound elements these primitives compose (`sb-radio`, `sb-toggle`, the accordion and select
   parts, `sb-overlay`) belong to `@statebloom/view`. Their `:state()` names and events are in that
   package's `custom-elements.json`.
@@ -1520,57 +1525,70 @@ function Alerts() {
 }
 ```
 
-The other elements still take one `configuration` object, as the next section says.
-
 ## Elements for the template functions
 
-`card`, `spinner` and the other template functions each have an element that renders them. (`<sb-button>` is described above.) It needs no lit in your code: define it once, then set its
-`configuration` property to the options the function takes.
+`card`, `spinner` and the other template functions each have an element that renders them.
+(`<sb-button>` is described above.) It needs no lit in your code: define it once, then write its
+options as attributes, or as properties where they hold a list, a function or a DOM node.
 
 ```ts
 import { definePagination } from '@statebloom/ui/pagination';
 
 definePagination(); // registers <sb-pagination>
-
-const pages = document.createElement('sb-pagination');
-pages.configuration = { page: 1, pageCount: 8 };
-pages.addEventListener('page-change', (event) => show(event.detail.page));
-document.body.append(pages);
 ```
 
-In React 19: `<sb-pagination configuration={{ page, pageCount: 8 }} onpage-change={show} />`. Set a new
-`configuration` object whenever something changes. The element updates its nodes in place, so focus
-stays where it was. `configuration` is a property and has no attribute; one assigned before the tag
-is defined is applied when it is.
+```html
+<sb-pagination page="1" page-count="8"></sb-pagination>
+```
 
-**Who owns the children.** `<sb-card>` and `<sb-badge>` style their own tag, and what is inside it is
-yours: add, change and remove children on every render. Every other element renders its own content,
-so put nothing between its tags and pass the content in `configuration`:
+```ts
+const pages = document.querySelector('sb-pagination')!;
+pages.addEventListener('page-change', (event) => {
+  pages.page = event.detail.page;
+  show(event.detail.page);
+});
+```
 
-| Element          | Content fields                             | Events                                                                |
-| ---------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `sb-breadcrumb`  | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
-| `sb-data-list`   | the `values` of an item                    | none                                                                  |
-| `sb-empty-state` | `title`, `description`, `icon`, `action`   | none                                                                  |
-| `sb-error-state` | `message`                                  | `error-state-action`, detail `{ action: 'primary' \| 'secondary' }`   |
-| `sb-item`        | `title`, `description`, `media`, `actions` | none                                                                  |
-| `sb-pagination`  | none; labels are text                      | `page-change`, detail `{ page }`                                      |
+In React 19: `<sb-pagination page={page} page-count={8} onpage-change={show} />`. The page shown is
+the `page` you wrote, so keep it in step from `page-change`. The element updates its nodes in place,
+so focus stays where it was. A property assigned before the tag is defined is applied when it is.
 
-A content field takes a string, a DOM element you built, or a lit template. An element you pass stays
-yours to update; in React, `createPortal` into it. Pass one instance in one place only, since a node
-has one parent.
+| Element            | Attributes                                                                                                      | Properties only                                                      | Events                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `sb-avatar`        | `alt`, `src`, `initials`, `size`                                                                                |                                                                      |                                                                    |
+| `sb-badge`         | `tone`, `label`                                                                                                 |                                                                      |                                                                    |
+| `sb-breadcrumb`    | `label`                                                                                                         | **`items`**                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
+| `sb-card`          | `size`, `tone`                                                                                                  |                                                                      |                                                                    |
+| `sb-data-list`     |                                                                                                                 | **`items`**                                                          |                                                                    |
+| `sb-empty-state`   | **`heading`**, `description`, `heading-level`, `size`, `announce`                                               | `icon`, `action`; rich `heading` and `description`                   |                                                                    |
+| `sb-error-state`   | **`message`**, `layout`, `action-label`, `action-pending`, `secondary-action-label`, `secondary-action-pending` | `testIds`; rich `message`                                            | `action-activate`, detail `{ action: 'primary' \| 'secondary' }`   |
+| `sb-item`          | **`heading`**, `description`                                                                                    | `media`, `actions`; rich `heading` and `description`                 |                                                                    |
+| `sb-pagination`    | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                      | `page-change`, detail `{ page }`                                   |
+| `sb-progress`      | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                      |                                                                    |
+| `sb-reject-notice` |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus` |                                                                    |
+| `sb-skeleton`      | `shape`                                                                                                         |                                                                      |                                                                    |
+| `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
+| `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
+| `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
+| `sb-tabs`          | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                  | **`tabs`**                                                           | `input`, `change`                                                  |
 
-Callbacks (`onPageChange`, `onActivate`) go inside `configuration`, where a framework does
-not mistake them for event listeners. Each has an event that fires at the same moment, so use whichever
-suits the host. The events bubble. `sb-reject-notice` has no events: `reapply` and the `store` calls do
-the work and are awaited, so they are always functions.
+A bold option is required: the element renders nothing until it has it. Each element also takes
+`test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
+you built, or a lit template. An element you pass stays yours to update; in React, `createPortal`
+into it. Pass one instance in one place only, since a node has one parent. `sb-reject-notice` has no
+events: `reapply` and the `store` calls do the work and are awaited, so they are always functions.
+
+In a lit template the functions take the same options, `root-class` spelled `class`, with a callback
+for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => show(page) })`.
+`avatar()` and `tabs()` return their tag, and `tabs()` takes `onChange` and `onInput`.
 
 **The tag itself.**
 
-- The rendering elements are `display: contents`: the component is laid out as if the tag were not
-  there, so a margin on the tag does nothing. Style the component through `configuration.class`.
-- The element adds its class names to the tag beside yours, and puts them back when a framework
-  rewrites the `class` attribute.
+- `<sb-card>` and `<sb-badge>` style their own tag, and what is inside it is yours: add, change and
+  remove children on every render. `class` on the tag is yours too.
+- The other elements render their own content, so put nothing between their tags. They are
+  `display: contents`: the component is laid out as if the tag were not there, so a margin on the tag
+  does nothing. Style the component through `root-class`.
 - `hidden` on the tag hides the component.
 - The role and the name are on the component's own node, inside the tag for a rendering element, so an
   `aria-label` on the tag names nothing.
@@ -1579,11 +1597,11 @@ the work and are awaited, so they are always functions.
 
 ## Headings in `emptyState` and `item`
 
-`emptyState` renders its title as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
-follow the page outline without skipping a level. `item` renders no heading of its own. Its `title`
-and `description` take `string | TemplateResult`, as `emptyState`'s do: a string renders as a plain
-title line or a muted paragraph, and a `TemplateResult` carries your own heading at whatever level
-the outline needs.
+`emptyState` renders its `heading` as an `<h3>` unless you pass `headingLevel` (`2` to `6`), so it can
+follow the page outline without skipping a level. `item` renders no heading of its own. Its `heading`
+and `description` take text, a template or a DOM element, as `emptyState`'s do: text renders as a
+plain title line or a muted paragraph, and a template or element carries your own heading at whatever
+level the outline needs.
 
 ## Announcements from `spinner` and `emptyState`
 
@@ -1593,7 +1611,7 @@ spinners with the same label that appear together are spoken once. A spinner ins
 other text already says what is loading.
 
 `emptyState` is silent unless you pass `announce: true`. Pass it when the empty state answers
-something the user did, such as a filter that matches nothing: its title and description are then
+something the user did, such as a filter that matches nothing: its heading and description are then
 spoken once, politely, when it appears and when a render changes them. Leave it out for a list that is
 empty when the page opens.
 
@@ -1635,7 +1653,7 @@ then to `returnFocus()` once the list is empty, else to the notice's own contain
 continues from where the notice was. Pass the control the change came from as `returnFocus`.
 Focus the user moved elsewhere while the action ran stays where it is.
 
-`syncStatus({ online, pending, retrying?, unanswered?, messages? })` is one line of text: empty when
+`syncStatus({ offline?, pending?, retrying?, unanswered?, messages? })` is one line of text: empty when
 everything is saved, otherwise "Saving 2 changes.", "The server did not answer. Trying again.",
 "2 changes could not be sent." or "Offline. 3 changes will be sent when you are back online.". When
 several apply, the later one in that list is shown; `syncStatusPhase()` returns which. The line
@@ -1645,7 +1663,8 @@ politely, as is the recovery from them; the routine saving and saved of each wri
 `coordinator.snapshot().intents` with `listRetrying()` and `listRejects()`, or a local store's
 `log.intents`. In place of `intents` it takes `pending`, the count of writes not confirmed yet, so a
 sync state (`{ pending, rejects, retrying }`, from the coordinator's `syncState()` or the worker
-store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`.
+store handle's `subscribeSyncState`) fits as `syncStatusState({ online, ...state })`, which returns
+`offline`.
 `@statebloom/local-first` does not detect connectivity; `online` is the application's, for example
 `navigator.onLine` kept current by the `online` and `offline` events.
 

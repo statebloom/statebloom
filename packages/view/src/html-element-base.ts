@@ -9,9 +9,8 @@
 // examples/devtools-demo/src/local-store-todo.test.ts, which imports `@statebloom/view` under Vitest's
 // default `node` environment and never touches DOM at all).
 //
-// `packages/ui/src/html-element-base.ts` and `packages/devtools/src/html-element-base.ts` are
-// intentional mirrors of this file: this module is not on any of this package's `exports` entries,
-// and exporting it would widen the frozen public surface, so `@statebloom/ui` and
-// `@statebloom/devtools` keep their own two-line copies. Change all three together.
+// `packages/devtools/src/html-element-base.ts` is an intentional mirror of this file: this module is
+// not on any of this package's `exports` entries, and exporting it would widen the frozen public
+// surface, so `@statebloom/devtools` keeps its own two-line copy. Change both together.
 export const HTMLElementBase: typeof HTMLElement =
   typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement;

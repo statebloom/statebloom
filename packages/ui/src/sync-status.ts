@@ -15,6 +15,7 @@
 // State without a component: the previous phase is kept per rendered line in a `WeakMap`, read
 // through a `ref` callback that lit calls on every render (see `reject-notice.ts`).
 import { announce } from '@statebloom/view/announcer';
+import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
   html,
@@ -25,7 +26,6 @@ import {
 } from '@statebloom/view/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
-import { MessageTemplateElement } from './configuration-element.js';
 import type { SyncStatusMessages } from './messages.js';
 
 /**
@@ -37,7 +37,8 @@ export type SyncStatusPhase = 'offline' | 'retrying' | 'saving' | 'stalled' | 's
 
 /** The numbers `syncStatus()` shows. */
 export interface SyncStatusState {
-  readonly online: boolean;
+  /** No connection. */
+  readonly offline: boolean;
   /** Writes the server has not confirmed yet: queued, or sent and not answered. */
   readonly pending: number;
   /** Of those, the writes being retried after a failed attempt. Default `0`. */
@@ -60,25 +61,40 @@ const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messag
   },
 });
 
+/** What `<sb-sync-status>` takes: its attributes and the shared options of `syncStatus()`. */
+export const syncStatusDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  messages: syncStatusText,
+  props: {
+    /** No connection. */
+    offline: false,
+    /** Writes the server has not confirmed yet: queued, or sent and not answered. */
+    pending: 0,
+    /** Of those, the writes being retried after a failed attempt. */
+    retrying: 0,
+    /** Of those, the writes the store stopped sending after its retry cap. */
+    unanswered: 0,
+  },
+  rootClass: true,
+});
+
 /** Options for `syncStatus()`. */
-export interface SyncStatusOptions extends SyncStatusState {
+export interface SyncStatusOptions extends FactoryOptions<typeof syncStatusDeclaration> {
   /**
    * Escape-hatch extra classes, merged last through `cn`; once `@statebloom/ui/merge` is loaded, a
    * conflicting utility beats the primitive's own (§9).
    */
-  readonly class?: string;
-  /** Overrides the built-in text. */
-  readonly messages?: Partial<SyncStatusMessages>;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly class?: string | undefined;
 }
 
 /** The phase a state is in; see {@link SyncStatusPhase} for the order. */
-export function syncStatusPhase(state: SyncStatusState): SyncStatusPhase {
-  if (!state.online) return 'offline';
+export function syncStatusPhase(state: {
+  readonly [K in keyof SyncStatusState]?: SyncStatusState[K] | undefined;
+}): SyncStatusPhase {
+  if (state.offline) return 'offline';
   if ((state.unanswered ?? 0) > 0) return 'stalled';
   if ((state.retrying ?? 0) > 0) return 'retrying';
-  return state.pending > 0 ? 'saving' : 'synced';
+  return (state.pending ?? 0) > 0 ? 'saving' : 'synced';
 }
 
 /**
@@ -133,7 +149,7 @@ export function syncStatusState(source: SyncStatusSource): SyncStatusState {
     if (reject.reason === 'unanswered') unanswered++;
   }
   return {
-    online: source.online,
+    offline: !source.online,
     pending,
     retrying: source.retrying?.length ?? 0,
     unanswered,
@@ -151,7 +167,7 @@ const phaseClasses: Record<SyncStatusPhase, string> = {
 /** Compose the resolved class string for the status line (exported for callers and tests). */
 export function syncStatusClass(
   phase: SyncStatusPhase,
-  options: { readonly class?: string } = {}
+  options: { readonly class?: string | undefined } = {}
 ): string {
   // `min-h-5` is the line height of `text-sm`: the empty synced line keeps the height of a full one.
   return cn(
@@ -163,18 +179,18 @@ export function syncStatusClass(
 
 function statusText(
   phase: SyncStatusPhase,
-  state: SyncStatusState,
+  state: SyncStatusOptions,
   messages: SyncStatusMessages
 ): string {
   switch (phase) {
     case 'offline':
-      return messages.offline(state.pending);
+      return messages.offline(state.pending ?? 0);
     case 'stalled':
       return messages.stalled(state.unanswered ?? 0);
     case 'retrying':
       return messages.retrying(state.retrying ?? 0);
     case 'saving':
-      return messages.saving(state.pending);
+      return messages.saving(state.pending ?? 0);
     case 'synced':
       return messages.synced;
   }
@@ -206,11 +222,13 @@ function track(phase: SyncStatusPhase, spoken: string): (element?: Element) => v
  * The generic SyncStatus primitive:
  *
  * ```ts
- * syncStatus({ online: navigator.onLine, pending: 3 }); // "Offline. 3 changes will be sent…" when offline
+ * syncStatus({ offline: !navigator.onLine, pending: 3 }); // "Offline. 3 changes will be sent…"
  * syncStatus({ ...syncStatusState(source), messages: { synced: i18n.t('sync.saved') } });
  * ```
  */
 export function syncStatus(options: SyncStatusOptions): TemplateResult {
+  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
+  const { testId }: { readonly testId?: string | undefined } = options;
   const messages = syncStatusText.read(options.messages);
   const phase = syncStatusPhase(options);
   const text = statusText(phase, options, messages);
@@ -218,7 +236,7 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
     class=${syncStatusClass(phase, options)}
     data-sb-sync-status
     data-phase=${phase}
-    data-testid=${options.testId ?? nothing}
+    data-testid=${testId ?? nothing}
     ${ref(track(phase, text))}
   >
     ${phase === 'synced' ? nothing : text}
@@ -226,19 +244,20 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
 }
 
 /**
- * `<sb-sync-status>`: {@link syncStatus} as an element. Keep it in the page and set a new
- * configuration as the numbers change: it announces the changes between phases.
+ * `<sb-sync-status>`: {@link syncStatus} as an element. Keep it in the page and write the numbers as
+ * they change: it announces the changes between phases.
  */
-export class SyncStatusElement extends MessageTemplateElement<
-  SyncStatusOptions,
-  SyncStatusMessages
-> {
-  public constructor() {
-    super(syncStatusText);
-  }
-
-  protected template(configuration: SyncStatusOptions): TemplateResult {
-    return syncStatus(this.withMessages(configuration));
+export class SyncStatusElement extends /* @__PURE__ */ declaredElement(syncStatusDeclaration) {
+  protected override template(): TemplateResult {
+    return syncStatus({
+      class: this.rootClass,
+      messages: this.messages,
+      offline: this.offline,
+      pending: this.pending,
+      retrying: this.retrying,
+      testId: this.testId,
+      unanswered: this.unanswered,
+    });
   }
 }
 

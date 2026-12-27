@@ -19,16 +19,16 @@ export const section: GallerySection = {
           action: button({ variant: 'primary' }, 'Add a member'),
           description: 'Members you invite appear here. You can add as many as you need.',
           headingLevel: 4,
-          title: 'No members yet',
+          heading: 'No members yet',
         })}
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">Large, title only</h3>
-        ${emptyState({ headingLevel: 4, title: 'Nothing to show' })}
+        ${emptyState({ headingLevel: 4, heading: 'Nothing to show' })}
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">Small</h3>
-        ${emptyState({ headingLevel: 4, size: 'sm', title: 'No crews assigned' })}
+        ${emptyState({ headingLevel: 4, size: 'sm', heading: 'No crews assigned' })}
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">Small, with description and action, heading level 5</h3>
@@ -37,19 +37,17 @@ export const section: GallerySection = {
           description: 'No results match the current filters.',
           headingLevel: 5,
           size: 'sm',
-          title: 'No matches',
+          heading: 'No matches',
         })}
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <sb-empty-state
-          .configuration=${{
-            action: button({ size: 'sm', variant: 'outline' }, 'Reset the search'),
-            description: 'No project has this name.',
-            headingLevel: 4,
-            size: 'sm',
-            title: 'No projects found',
-          }}
+          heading="No projects found"
+          description="No project has this name."
+          heading-level="4"
+          size="sm"
+          .action=${button({ size: 'sm', variant: 'outline' }, 'Reset the search')}
         ></sb-empty-state>
       </div>
     </div>`;

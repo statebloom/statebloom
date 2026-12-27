@@ -59,10 +59,8 @@ export const section: GallerySection = {
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
-        <sb-progress .configuration=${{ label: 'Upload, 40 percent', value: 40 }}></sb-progress>
-        <sb-progress
-          .configuration=${{ label: 'Upload failed, 60 percent', tone: 'destructive', value: 60 }}
-        ></sb-progress>
+        <sb-progress label="Upload, 40 percent" value="40"></sb-progress>
+        <sb-progress label="Upload failed, 60 percent" tone="destructive" value="60"></sb-progress>
       </div>
     </div>`;
   },

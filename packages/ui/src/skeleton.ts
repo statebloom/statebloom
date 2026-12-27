@@ -3,6 +3,12 @@
 // three `shape`s cover the silhouettes a loading list/card/avatar typically needs. No domain
 // concepts, no `data-*` state (ADR-0008: purely decorative).
 import {
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
@@ -10,25 +16,30 @@ import {
   type TemplateResult,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+
+/** What `<sb-skeleton>` takes: its attribute and the shared options of `skeleton()`. */
+export const skeletonDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The silhouette. */
+    shape: { type: ['text', 'block', 'circle'], default: 'text' },
+  },
+  rootClass: true,
+});
 
 /** Shape axis: the three placeholder silhouettes a loading list/card/avatar needs. Named `shape`,
  * not `variant`: `variant` is the naming spine's visual weight (`primary`/`outline`/`ghost`/`subtle`),
  * and a skeleton has one weight and three outlines. */
-export type SkeletonShape = 'text' | 'block' | 'circle';
+export type SkeletonShape = ElementOptions<typeof skeletonDeclaration>['shape'];
 
 /** Options for `skeleton()`. */
-export interface SkeletonOptions {
+export interface SkeletonOptions extends FactoryOptions<typeof skeletonDeclaration> {
   /**
    * Escape-hatch extra classes, merged last through `cn`; once `@statebloom/ui/merge` is loaded, a
    * conflicting utility beats the primitive's own (§9). Use this to override the default
    * width/height (e.g. `class: 'h-6 w-1/2'`).
    */
-  readonly class?: string;
-  /** The silhouette; default `'text'`. */
-  readonly shape?: SkeletonShape;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly class?: string | undefined;
 }
 
 // `motion-reduce:animate-none`, as on `progress()`'s indeterminate bar: the placeholder stays a
@@ -60,7 +71,8 @@ export function skeletonClass(options: SkeletonOptions = {}): string {
  * ```
  */
 export function skeleton(options: SkeletonOptions = {}): TemplateResult {
-  const { testId } = options;
+  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
+  const { testId }: { readonly testId?: string | undefined } = options;
   return html`<div
     class=${skeletonClass(options)}
     aria-hidden="true"
@@ -68,12 +80,10 @@ export function skeleton(options: SkeletonOptions = {}): TemplateResult {
   ></div>`;
 }
 
-/** `<sb-skeleton>`: {@link skeleton} as an element; without a configuration it is one text line. */
-export class SkeletonElement extends TemplateElement<SkeletonOptions> {
-  protected override readonly defaultConfiguration = {};
-
-  protected template(configuration: SkeletonOptions): TemplateResult {
-    return skeleton(configuration);
+/** `<sb-skeleton>`: {@link skeleton} as an element; without attributes it is one text line. */
+export class SkeletonElement extends /* @__PURE__ */ declaredElement(skeletonDeclaration) {
+  protected override template(): TemplateResult {
+    return skeleton({ class: this.rootClass, shape: this.shape, testId: this.testId });
   }
 }
 

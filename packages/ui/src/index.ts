@@ -20,7 +20,7 @@ export { composeDescribedBy } from './aria.js';
 
 // Content/display primitives (function factories → `TemplateResult`), each with an element that
 // renders it (`defineBadge()` → `<sb-badge>`) for a page or framework that has no lit-html.
-export type { ElementContent } from './configuration-element.js';
+export type { ElementContent } from '@statebloom/view/element';
 // The text of this package's elements in the message catalog of `@statebloom/view/messages`.
 export type * from './messages.js';
 export * from './badge.js';

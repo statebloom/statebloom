@@ -136,21 +136,21 @@ describe('pagination — click wiring calls onPageChange with the right number',
     );
     expect(pageThree).toBeDefined();
     pageThree?.click();
-    expect(onPageChange).toHaveBeenCalledWith(3);
+    expect(onPageChange).toHaveBeenCalledWith({ page: 3 }, expect.any(MouseEvent));
   });
 
   it('clicking Previous reports page - 1', () => {
     const onPageChange = vi.fn();
     const el = mount(pagination({ page: 5, pageCount: 10, onPageChange }));
     el.querySelector<HTMLButtonElement>('[aria-label="Previous page"]')?.click();
-    expect(onPageChange).toHaveBeenCalledWith(4);
+    expect(onPageChange).toHaveBeenCalledWith({ page: 4 }, expect.any(MouseEvent));
   });
 
   it('clicking Next reports page + 1', () => {
     const onPageChange = vi.fn();
     const el = mount(pagination({ page: 5, pageCount: 10, onPageChange }));
     el.querySelector<HTMLButtonElement>('[aria-label="Next page"]')?.click();
-    expect(onPageChange).toHaveBeenCalledWith(6);
+    expect(onPageChange).toHaveBeenCalledWith({ page: 6 }, expect.any(MouseEvent));
   });
 
   it('a disabled Previous/Next never fires a click handler', () => {

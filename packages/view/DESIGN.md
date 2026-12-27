@@ -325,8 +325,9 @@ An unconfigured optional callback is the common case. A check that warned for it
 so the check stays silent unless a derived-name listener exists.
 
 The override sits on the definition's own prototype and is installed only for a definition that
-declares a callback-property, which is rare: every published primitive takes its callbacks inside
-one `configuration` object. React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
+declares a callback-property, which is rare: no published element takes one. Elements report through
+events (ADR-0041), and the view elements that still take one `configuration` object hold their
+callbacks in it. React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
 element's listener by calling `element.addEventListener(...)` directly, so every measured host path
 reaches the override. The callback-prop interception case in `examples/framework-interop-conformance`
 drives the positive arm through each real host, because a hand-written listener would only prove that

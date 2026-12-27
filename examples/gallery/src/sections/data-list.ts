@@ -31,7 +31,7 @@ export const section: GallerySection = {
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
-        <sb-data-list .configuration=${{ items: ITEMS }}></sb-data-list>
+        <sb-data-list .items=${ITEMS}></sb-data-list>
       </div>
     </div>`;
   },

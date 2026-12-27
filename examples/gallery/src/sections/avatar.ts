@@ -1,4 +1,4 @@
-import { defineAvatar, type AvatarConfiguration } from '@statebloom/ui/avatar';
+import { type AvatarSize, defineAvatar } from '@statebloom/ui/avatar';
 import { html } from '@statebloom/view/view';
 import type { GallerySection } from '../section.js';
 
@@ -15,7 +15,7 @@ function silhouetteSrc(): string {
   )}`;
 }
 
-const SIZES: ReadonlyArray<[AvatarConfiguration['size'], string]> = [
+const SIZES: ReadonlyArray<[AvatarSize, string]> = [
   ['sm', 'Small'],
   ['md', 'Medium'],
   ['lg', 'Large'],
@@ -37,7 +37,9 @@ export const section: GallerySection = {
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar, a generic silhouette`, size, src }}
+                alt="${label} avatar, a generic silhouette"
+                size=${size}
+                src=${src}
               ></sb-avatar>`
           )}
         </div>
@@ -48,7 +50,9 @@ export const section: GallerySection = {
           ${SIZES.map(
             ([size, label]) =>
               html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar of Daniel Reyes`, initials: 'DR', size }}
+                alt="${label} avatar of Daniel Reyes"
+                initials="DR"
+                size=${size}
               ></sb-avatar>`
           )}
         </div>
@@ -58,16 +62,14 @@ export const section: GallerySection = {
         <div class="gallery-row">
           ${SIZES.map(
             ([size, label]) =>
-              html`<sb-avatar
-                .configuration=${{ alt: `${label} avatar of a guest`, size }}
-              ></sb-avatar>`
+              html`<sb-avatar alt="${label} avatar of a guest" size=${size}></sb-avatar>`
           )}
         </div>
       </div>
       <div class="gallery-stack">
         <h3 class="gallery-label">Decorative, beside a visible name</h3>
         <div class="gallery-row">
-          <sb-avatar .configuration=${{ initials: 'PN' }}></sb-avatar>
+          <sb-avatar initials="PN"></sb-avatar>
           <span>Priya Nair</span>
         </div>
       </div>

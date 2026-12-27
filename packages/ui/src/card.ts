@@ -10,6 +10,13 @@
 // arbitrary `data-*` map. A call site that needs extra domain data-attributes on the same node wraps
 // the card in a plain (visually transparent) element carrying them.
 import {
+  type Additions,
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
@@ -17,26 +24,34 @@ import {
   type TemplateResult,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
-import { ConfigurationElement } from './configuration-element.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 
+/** What `<sb-card>` takes: its attributes and the shared options of `card()`. */
+export const cardDeclaration = /* @__PURE__ */ declareElement({
+  children: 'content',
+  display: 'block',
+  props: {
+    /** The padding. */
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    /** Semantic intent. */
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'], default: 'neutral' },
+  },
+});
+
 /** Semantic intent: the industry-norm tone set (§1). */
-export type CardTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+export type CardTone = ElementOptions<typeof cardDeclaration>['tone'];
 /** One size scale everywhere (§1); same vocabulary as `ButtonSize` (button.ts). */
-export type CardSize = 'sm' | 'md' | 'lg';
+export type CardSize = ElementOptions<typeof cardDeclaration>['size'];
 
 /** Options for `card()`. */
-export interface CardOptions {
+export interface CardOptions extends FactoryOptions<typeof cardDeclaration> {
   /**
    * Escape-hatch extra classes: **the override contract** (§2/§9). Merged last through `cn`. Once
    * `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically beats the
    * primitive's own default (`card({ class: 'shadow-none' })` drops the `shadow-raised` default;
    * `card({ size: 'lg', class: 'p-0' })` drops the `size` default's padding the same way).
    */
-  readonly class?: string;
-  readonly size?: CardSize;
-  readonly testId?: string;
-  readonly tone?: CardTone;
+  readonly class?: string | undefined;
 }
 
 // `print:break-inside-avoid`: a card is never split across printed pages.
@@ -83,22 +98,22 @@ export function cardClass(options: CardOptions = {}): string {
  * ```
  */
 export function card(options: CardOptions = {}, ...children: unknown[]): TemplateResult {
-  const { testId } = options;
+  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
+  const { testId }: { readonly testId?: string | undefined } = options;
   return html`<div class=${cardClass(options)} data-testid=${testId ?? nothing}>${children}</div>`;
 }
 
 /**
  * `<sb-card>`: {@link card} as an element. The tag itself is the card and its children belong to the
- * page, which can add, change and remove them at any time. Classes for the tag can go in its `class`
- * attribute or, to replace a default, in `configuration.class`.
+ * page, which can add, change and remove them at any time. Classes of your own go in its `class`
+ * attribute.
  */
-export class CardElement extends ConfigurationElement<CardOptions> {
-  protected readonly displayClass = 'block';
-
-  protected update(): void {
-    const options = this.configuration ?? {};
-    this.writeTagClasses(cn(this.displayClass, cardClass(options)));
-    this.writeTagAttribute('data-testid', options.testId);
+export class CardElement extends /* @__PURE__ */ declaredElement(cardDeclaration) {
+  protected override decorateTag(): Additions {
+    return {
+      attributes: { 'data-testid': this.testId },
+      class: cardClass({ size: this.size, tone: this.tone }),
+    };
   }
 }
 

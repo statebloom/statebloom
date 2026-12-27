@@ -3,7 +3,7 @@
 import './test-setup.js';
 import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/announcer';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mountElement } from './elements.test.support.js';
+import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './emptyState.js';
 import { defineRejectNotice, type RejectNoticeReject } from './reject-notice.js';
 import { defineSpinner } from './spinner.js';
@@ -42,14 +42,14 @@ describe('<sb-spinner>', () => {
   it('speaks its label when it appears and when it changes, not when it moves', async () => {
     const element = mountElement('sb-spinner', { label: 'Loading mail' });
     expect(await spoken()).toBe('Loading mail');
-    element.configuration = { label: 'Loading mail', size: 'sm' };
+    await update(element, { size: 'sm' });
     move(element);
     expect(await spoken()).toBe('');
-    element.configuration = { label: 'Still loading' };
+    await update(element, { label: 'Still loading' });
     expect(await spoken()).toBe('Still loading');
   });
 
-  it('says "Loading" without a configuration', async () => {
+  it('says "Loading" without a label', async () => {
     document.body.append(document.createElement('sb-spinner'));
     expect(await spoken()).toBe('Loading');
   });
@@ -64,29 +64,33 @@ describe('<sb-spinner>', () => {
 
 describe('<sb-empty-state>', () => {
   it('speaks only when asked to', async () => {
-    const element = mountElement('sb-empty-state', { title: 'No members' });
+    const element = mountElement('sb-empty-state', { heading: 'No members' });
     expect(await spoken()).toBe('');
-    element.configuration = { announce: true, description: 'Clear a filter.', title: 'No matches' };
+    await update(element, {
+      announce: true,
+      description: 'Clear a filter.',
+      heading: 'No matches',
+    });
     expect(await spoken()).toBe('No matches Clear a filter.');
   });
 });
 
 describe('<sb-sync-status>', () => {
   it('speaks when it goes offline and when it recovers, not for routine saves', async () => {
-    const element = mountElement('sb-sync-status', { online: true, pending: 0 });
-    element.configuration = { online: true, pending: 1 };
+    const element = mountElement('sb-sync-status', { pending: 0 });
+    await update(element, { pending: 1 });
     expect(await spoken()).toBe('');
-    element.configuration = { online: false, pending: 1 };
+    await update(element, { offline: true });
     expect(await spoken()).toBe('Offline. 1 change will be sent when you are back online.');
     move(element);
     expect(await spoken()).toBe('');
-    element.configuration = { online: true, pending: 0 };
+    await update(element, { offline: false, pending: 0 });
     expect(await spoken()).toBe('All changes saved.');
   });
 
-  it('says what it shows when a configuration was set before it entered the page', async () => {
+  it('says what it shows when it was set up before it entered the page', async () => {
     const element = document.createElement('sb-sync-status');
-    element.configuration = { online: false, pending: 0 };
+    element.offline = true;
     expect(await spoken()).toBe('');
     document.body.append(element);
     expect(await spoken()).toBe('Offline. Changes are kept on this device.');
@@ -100,10 +104,10 @@ describe('<sb-reject-notice>', () => {
   it('speaks once per new reject, not when it moves', async () => {
     const element = mountElement('sb-reject-notice', { ...options, rejects: [reject('a')] });
     expect(await spoken()).toBe('A change was not saved.');
-    element.configuration = { ...options, rejects: [reject('a')] };
+    await update(element, { rejects: [reject('a')] });
     move(element);
     expect(await spoken()).toBe('');
-    element.configuration = { ...options, rejects: [reject('a'), reject('b'), reject('c')] };
+    await update(element, { rejects: [reject('a'), reject('b'), reject('c')] });
     expect(await spoken()).toBe('2 changes were not saved.');
   });
 });

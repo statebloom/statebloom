@@ -56,18 +56,16 @@ export const section: GallerySection = {
         (series) =>
           html`<div class="gallery-stack">
             <h3 class="gallery-label">${series.title}</h3>
-            ${sparkline(series.data, series.color, { label: series.description })}
+            ${sparkline({ color: series.color, data: series.data, label: series.description })}
             <p>${series.description}</p>
           </div>`
       )}
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <sb-sparkline
-          .configuration=${{
-            color: 'var(--accent-strong)',
-            data: [3, 4, 4, 6, 9, 8, 12],
-            label: 'Sign-ups rose from 3 to 12 over seven days.',
-          }}
+          color="var(--accent-strong)"
+          label="Sign-ups rose from 3 to 12 over seven days."
+          .data=${[3, 4, 4, 6, 9, 8, 12]}
         ></sb-sparkline>
         <p>Sign-ups rose from 3 to 12 over seven days.</p>
       </div>

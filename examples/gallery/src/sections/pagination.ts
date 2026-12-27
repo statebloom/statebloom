@@ -6,18 +6,22 @@ import type { GallerySection } from '../section.js';
 function paged(initial: number, pageCount: number, label: string): HTMLElement {
   const page = signal(initial);
   return live(() =>
-    pagination({ label, onPageChange: (next) => page.set(next), page: page(), pageCount })
+    pagination({
+      label,
+      onPageChange: (detail) => page.set(detail.page),
+      page: page(),
+      pageCount,
+    })
   );
 }
 
 /** `<sb-pagination>` in a host that owns the page and listens for `page-change`. */
 function pagedElement(initial: number, pageCount: number, label: string): HTMLElement {
   const element = document.createElement('sb-pagination');
-  const show = (page: number): void => {
-    element.configuration = { label, page, pageCount };
-  };
-  element.addEventListener('page-change', (event) => show(event.detail.page));
-  show(initial);
+  Object.assign(element, { label, page: initial, pageCount });
+  element.addEventListener('page-change', (event) => {
+    element.page = event.detail.page;
+  });
   return element;
 }
 

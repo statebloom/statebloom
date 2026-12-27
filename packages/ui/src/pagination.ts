@@ -20,8 +20,10 @@
 //     "Page N of M" `<li>` are both always rendered; container-query variants hide one with
 //     `display: none`, never `visibility: hidden`. Previous/Next stay visible at every width. The
 //     compact label is text, not a button.
+import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
+  eventType,
   html,
   ifDefined,
   keyedRepeat,
@@ -31,7 +33,6 @@ import {
 } from '@statebloom/view/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
-import { MessageTemplateElement } from './configuration-element.js';
 import { buttonClass } from './button.js';
 import type { PaginationMessages } from './messages.js';
 
@@ -151,48 +152,73 @@ function integerRange(start: number, end: number): number[] {
 const wordsOf = (text: string | undefined): string | undefined =>
   text !== undefined && /[\p{L}\p{N}]/u.test(text) ? text : undefined;
 
-/** Options for `pagination()`. */
-export interface PaginationOptions {
+/** Detail of the `page-change` event of `<sb-pagination>`. */
+export interface PaginationPageChangeDetail {
+  /** The page the user chose, 1-based. */
+  readonly page: number;
+}
+
+/** What `<sb-pagination>` takes: its attributes, its properties, its event and the shared options of
+ * `pagination()`. */
+export const paginationDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  events: {
+    /** The user chose a page. The page shown stays `page` until the host writes it. */
+    'page-change': eventType<PaginationPageChangeDetail>(),
+  },
+  messages: paginationText,
+  props: {
+    /** Current page, 1-based. Clamped into `[1, pageCount]` for display. */
+    page: { type: 'number' },
+    /** Total pages. `0` (no results) renders the controls disabled with no "Page N of M" text. */
+    pageCount: { type: 'number' },
+    /** Pages shown on each side of the current one. */
+    siblingCount: 1,
+    /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
+    label: { type: 'string' },
+  },
+  properties: {
+    /**
+     * Accessible label for a page button. Default: the `page` message, "Page 3"; the current page
+     * carries `aria-current="page"` rather than restating "current" in the label text.
+     */
+    pageLabel: undefined as ((page: number) => string) | undefined,
+    /**
+     * Compact current-page context shown in place of the numbered page range at narrow container
+     * widths: plain text with no interactive control, so its wording supplies context rather than an
+     * action. Default: the `compactPage` message, "Page 3 of 12".
+     */
+    compactPageLabel: undefined as ((page: number, pageCount: number) => string) | undefined,
+  },
+  required: ['page', 'pageCount'],
+  rootClass: true,
+});
+
+/**
+ * Options for `pagination()`. Of its `messages`: the accessible name of a button has to contain its
+ * visible text (WCAG 2.5.3), so one of `next` and `nextPage` alone sets both: `nextPage` is then
+ * also the text, and `next` also the name. A symbol such as `›` as `next` keeps the name.
+ * `previous` and `previousPage` work the same way.
+ */
+export interface PaginationOptions extends Omit<
+  FactoryOptions<typeof paginationDeclaration>,
+  'onPageChange'
+> {
   /**
    * Escape-hatch extra classes: the override contract (§2/§9). Merged last through `cn` onto the
    * `<nav>`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
    * deterministically wins.
    */
-  readonly class?: string;
+  readonly class?: string | undefined;
   /**
-   * Compact current-page context shown in place of the numbered page range at narrow container
-   * widths: plain text with no interactive control, so its wording supplies context rather than an action.
-   * Default: the `compactPage` message, "Page 3 of 12".
+   * Called with the page the user chose and the native click. The neighbour is computed from the
+   * clamped current page, so if `page` is out of `[1, pageCount]` (e.g. the data shrank) the UI
+   * shows the nearest valid page as current and nothing is reported to correct it; the caller owns
+   * reconciling `page`.
    */
-  readonly compactPageLabel?: (page: number, pageCount: number) => string;
-  /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Pagination". */
-  readonly label?: string;
-  /**
-   * Overrides the built-in text. The accessible name of a button has to contain its visible text (WCAG
-   * 2.5.3), so one of `next` and `nextPage` alone sets both: `nextPage` is then also the text, and
-   * `next` also the name. A symbol such as `›` as `next` keeps the name. `previous` and
-   * `previousPage` work the same way.
-   */
-  readonly messages?: Partial<PaginationMessages>;
-  /**
-   * Called with the page the user chose. The neighbour is computed from the clamped current page, so
-   * if `page` is out of `[1, pageCount]` (e.g. the data shrank) the UI shows the nearest valid page as
-   * current and `onPageChange` is not called to correct it; the caller owns reconciling `page`.
-   */
-  readonly onPageChange?: (page: number) => void;
-  /** Current page, 1-based. Clamped into `[1, pageCount]` for display. */
-  readonly page: number;
-  /** Total pages. `0` (no results) renders the controls disabled with no "Page N of M" text. */
-  readonly pageCount: number;
-  /**
-   * Accessible label for a page button. Default: the `page` message, "Page 3"; the current page carries
-   * `aria-current="page"` rather than restating "current" in the label text, so copy stays uniform and
-   * calm across every page button.
-   */
-  readonly pageLabel?: (page: number) => string;
-  readonly siblingCount?: number;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
+  readonly onPageChange?:
+    | ((detail: PaginationPageChangeDetail, event: MouseEvent) => void)
+    | undefined;
 }
 
 // `@container` (Tailwind v4) sets `container-type: inline-size` on the nav itself; `flex w-full` makes
@@ -225,24 +251,32 @@ const compactItemClass = '@sb-sm:hidden';
  * The generic Pagination primitive:
  *
  * ```ts
- * pagination({ page: 3, pageCount: 12, onPageChange: (p) => (page = p) });
+ * pagination({ page: 3, pageCount: 12, onPageChange: (detail) => (page = detail.page) });
  * pagination({ page: 1, pageCount: 3 }); // small pageCount — every page shown, no ellipsis
  * ```
  */
 export function pagination(options: PaginationOptions): TemplateResult {
   const { messages: own } = options;
   const text = paginationText.read(own);
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const {
+    page,
+    pageCount,
+    testId,
+  }: {
+    readonly page: number;
+    readonly pageCount: number;
+    readonly testId?: string | undefined;
+  } = options;
   const {
     class: extra,
     compactPageLabel = text.compactPage,
-    label = text.label,
     onPageChange,
-    page,
-    pageCount,
     pageLabel = text.page,
     siblingCount = 1,
-    testId,
   } = options;
+  const label = options.label ?? text.label;
 
   const prevLabel = own?.previousPage ?? wordsOf(own?.previous) ?? text.previousPage;
   const nextLabel = own?.nextPage ?? wordsOf(own?.next) ?? text.nextPage;
@@ -267,7 +301,11 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isFirst}
           type="button"
-          @click=${isFirst ? nothing : () => onPageChange?.(clampedPage - 1)}
+          @click=${
+            isFirst
+              ? nothing
+              : (event: MouseEvent) => onPageChange?.({ page: clampedPage - 1 }, event)
+          }
         >
           ${prevText}
         </button>
@@ -291,7 +329,7 @@ export function pagination(options: PaginationOptions): TemplateResult {
                   })}
                   ?data-current=${item === clampedPage}
                   type="button"
-                  @click=${() => onPageChange?.(item)}
+                  @click=${(event: MouseEvent) => onPageChange?.({ page: item }, event)}
                 >
                   ${item}
                 </button>
@@ -311,7 +349,11 @@ export function pagination(options: PaginationOptions): TemplateResult {
           class=${buttonClass({ class: endButtonDisabledClass, size: 'sm', variant: 'ghost' })}
           ?data-disabled=${isLast}
           type="button"
-          @click=${isLast ? nothing : () => onPageChange?.(clampedPage + 1)}
+          @click=${
+            isLast
+              ? nothing
+              : (event: MouseEvent) => onPageChange?.({ page: clampedPage + 1 }, event)
+          }
         >
           ${nextText}
         </button>
@@ -320,38 +362,28 @@ export function pagination(options: PaginationOptions): TemplateResult {
   </nav>`;
 }
 
-/** Detail of the `page-change` event of `<sb-pagination>`. */
-export interface PaginationPageChangeDetail {
-  /** The page the user chose, 1-based. */
-  readonly page: number;
-}
-
 /**
- * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it calls
- * `configuration.onPageChange` and dispatches `page-change`; the page shown stays
- * `configuration.page` until the host sets a new configuration.
+ * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it fires
+ * `page-change`; the page shown stays `page` until the host writes it.
  */
-export class PaginationElement extends MessageTemplateElement<
-  PaginationOptions,
-  PaginationMessages
-> {
-  public constructor() {
-    super(paginationText);
+export class PaginationElement extends /* @__PURE__ */ declaredElement(paginationDeclaration) {
+  protected override template(): TemplateResult {
+    return pagination({
+      class: this.rootClass,
+      compactPageLabel: this.compactPageLabel,
+      label: this.label,
+      messages: this.messages,
+      onPageChange: this.#choose,
+      page: this.page!,
+      pageCount: this.pageCount!,
+      pageLabel: this.pageLabel,
+      siblingCount: this.siblingCount,
+      testId: this.testId,
+    });
   }
 
-  protected template(configuration: PaginationOptions): TemplateResult {
-    return pagination({ ...this.withMessages(configuration), onPageChange: this.#choose });
-  }
-
-  readonly #choose = (page: number): void => {
-    this.configuration?.onPageChange?.(page);
-    this.dispatchEvent(
-      new CustomEvent<PaginationPageChangeDetail>('page-change', {
-        bubbles: true,
-        composed: true,
-        detail: { page },
-      })
-    );
+  readonly #choose = (detail: PaginationPageChangeDetail): void => {
+    this.emit('page-change', detail);
   };
 }
 

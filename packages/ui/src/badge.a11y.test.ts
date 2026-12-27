@@ -37,9 +37,7 @@ describe('badge — semantics', () => {
 
   it('applies aria-label passthrough, and omits it when absent', () => {
     expect(
-      mount(badge({ ariaLabel: 'outbox-worker state: closed' }, 'CLOSED')).getAttribute(
-        'aria-label'
-      )
+      mount(badge({ label: 'outbox-worker state: closed' }, 'CLOSED')).getAttribute('aria-label')
     ).toBe('outbox-worker state: closed');
     expect(mount(badge({}, 'x')).hasAttribute('aria-label')).toBe(false);
   });
@@ -127,8 +125,8 @@ describe('badgeClass — print tone distinguishability', () => {
 // ARIA 1.2 prohibits naming a `generic` element, so `aria-label` on a role-less `<span>` may be
 // ignored by assistive technology.
 describe('badge — a named badge carries a role that permits naming', () => {
-  it('gives a badge with ariaLabel role="img", and an unnamed badge no role', () => {
-    const named = mount(badge({ ariaLabel: 'outbox-worker state: closed' }, 'CLOSED'));
+  it('gives a badge with a label role="img", and an unnamed badge no role', () => {
+    const named = mount(badge({ label: 'outbox-worker state: closed' }, 'CLOSED'));
     expect(named.getAttribute('role')).toBe('img');
     expect(named.getAttribute('aria-label')).toBe('outbox-worker state: closed');
     expect(mount(badge({}, 'x')).hasAttribute('role')).toBe(false);

@@ -36,6 +36,12 @@
 // Tone: omitted, the fill is the accent; a named tone paints it with that family's strong colour, in
 // all three fills (determinate, indeterminate, stripes).
 import {
+  declaredElement,
+  declareElement,
+  type ElementOptions,
+  type FactoryOptions,
+} from '@statebloom/view/element';
+import {
   defineElement,
   html,
   nothing,
@@ -44,38 +50,44 @@ import {
   type TemplateResult,
 } from '@statebloom/view/view';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+
+/** What `<sb-progress>` takes: its attributes and the shared options of `progress()`. */
+export const progressDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The accessible name, written as `aria-label`; see the file header for why there is no
+     * default. */
+    label: { type: 'string' },
+    /** Determinate value; clamped to `[0, max]`. */
+    value: 0,
+    max: 100,
+    /** Indeterminate mode: ignores `value`, omits `aria-value*` and animates the fill. */
+    indeterminate: false,
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    /** Fill colour. Without it the fill is the accent colour, which is not the same as `neutral`.
+     * Colour is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent
+     * text) must carry the meaning, such as "Upload failed, 40 percent". */
+    tone: { type: ['neutral', 'info', 'success', 'warning', 'destructive'] },
+  },
+  rootClass: true,
+});
 
 /** One size scale everywhere (§1): track height only; the fill always fills the track. */
-export type ProgressSize = 'sm' | 'md' | 'lg';
+export type ProgressSize = ElementOptions<typeof progressDeclaration>['size'];
 
 /** Semantic intent: the industry-norm tone set (§1). */
-export type ProgressTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+export type ProgressTone = NonNullable<ElementOptions<typeof progressDeclaration>['tone']>;
 
 /** Options for `progress()`. */
-export interface ProgressOptions {
+export interface ProgressOptions extends FactoryOptions<typeof progressDeclaration> {
   /**
    * Escape-hatch extra classes on the track: **the override contract** (§2/§9). Merged last through
    * `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility deterministically
    * beats the primitive's own default.
    */
-  readonly class?: string;
-  /** Indeterminate mode: ignores `value`, omits `aria-value*` entirely, animates the fill. */
-  readonly indeterminate?: boolean;
-  /** Required accessible name via `aria-label`; see the file header for why there is no default. */
+  readonly class?: string | undefined;
+  /** The accessible name. */
   readonly label: string;
-  readonly max?: number;
-  readonly size?: ProgressSize;
-  /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
-  readonly testId?: string;
-  /**
-   * Fill colour. Omitted, the fill is the accent colour, which is not the same as `neutral`. Colour
-   * is not the only signal, and forced-colors mode replaces it: the `label` (or adjacent text) must
-   * carry the meaning, e.g. `'Upload failed, 40 percent'`.
-   */
-  readonly tone?: ProgressTone;
-  /** Determinate value; clamped to `[0, max]`. */
-  readonly value?: number;
 }
 
 // Forced colors replace backgrounds, so the track and fill would both turn into the page colour and
@@ -160,7 +172,11 @@ export function progressClass(
  * ```
  */
 export function progress(options: ProgressOptions): TemplateResult {
-  const { label, testId, indeterminate = false, tone } = options;
+  // The types are written out because lit-analyzer cannot read the ones derived from the
+  // declaration.
+  const { label, testId }: { readonly label: string; readonly testId?: string | undefined } =
+    options;
+  const { indeterminate = false, tone } = options;
   const fill = tone === undefined ? accentFill : toneFills[tone];
   // Non-finite / non-positive `max` falls back to 100 and a non-finite `value` to 0, so an empty
   // batch's `done / total` (NaN) never renders `aria-valuenow="NaN"` or a full-width fill.
@@ -170,7 +186,7 @@ export function progress(options: ProgressOptions): TemplateResult {
 
   if (indeterminate) {
     return html`<div
-      aria-label=${label}
+      aria-label=${label || nothing}
       class=${trackClass}
       data-state="indeterminate"
       data-testid=${testId ?? nothing}
@@ -183,7 +199,7 @@ export function progress(options: ProgressOptions): TemplateResult {
   const clamped = clamp(rawValue, max);
   const pct = (clamped / max) * 100;
   return html`<div
-    aria-label=${label}
+    aria-label=${label || nothing}
     aria-valuemax=${max}
     aria-valuemin="0"
     aria-valuenow=${clamped}
@@ -197,9 +213,18 @@ export function progress(options: ProgressOptions): TemplateResult {
 }
 
 /** `<sb-progress>`: {@link progress} as an element. The `role="progressbar"` node is inside the tag. */
-export class ProgressElement extends TemplateElement<ProgressOptions> {
-  protected template(configuration: ProgressOptions): TemplateResult {
-    return progress(configuration);
+export class ProgressElement extends /* @__PURE__ */ declaredElement(progressDeclaration) {
+  protected override template(): TemplateResult {
+    return progress({
+      class: this.rootClass,
+      indeterminate: this.indeterminate,
+      label: this.label ?? '',
+      max: this.max,
+      size: this.size,
+      testId: this.testId,
+      tone: this.tone,
+      value: this.value,
+    });
   }
 }
 

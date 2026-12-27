@@ -31,7 +31,7 @@ export const section: GallerySection = {
     return html`<div class="gallery-stack">
       ${live(() =>
         syncStatus({
-          online: !offline(),
+          offline: offline(),
           pending: pending(),
           retrying: retrying(),
           unanswered: unanswered(),
@@ -71,12 +71,10 @@ export const section: GallerySection = {
         ${live(
           () =>
             html`<sb-sync-status
-              .configuration=${{
-                online: !offline(),
-                pending: pending(),
-                retrying: retrying(),
-                unanswered: unanswered(),
-              }}
+              ?offline=${offline()}
+              pending=${pending()}
+              retrying=${retrying()}
+              unanswered=${unanswered()}
             ></sb-sync-status>`
         )}
       </div>

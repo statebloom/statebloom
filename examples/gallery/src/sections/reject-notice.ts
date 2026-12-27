@@ -40,21 +40,18 @@ function describeTask(reject: TaskReject): string {
 function elementNotice(): HTMLElement {
   const element = document.createElement('sb-reject-notice');
   let rejects: readonly RejectNoticeReject[] = [{ intentId: 'reject-notice-element' }];
-  const show = (): void => {
-    element.configuration = {
-      describe: () => 'Archiving "Old plans" was not saved.',
-      messages: { label: 'Changes not saved, element' },
-      reapply: () => undefined,
-      rejects,
-      store: {
-        acknowledgeReject: (id) => {
-          rejects = rejects.filter((reject) => reject.intentId !== id);
-          show();
-        },
+  Object.assign(element, {
+    describe: () => 'Archiving "Old plans" was not saved.',
+    messages: { label: 'Changes not saved, element' },
+    reapply: () => undefined,
+    rejects,
+    store: {
+      acknowledgeReject: (id: string) => {
+        rejects = rejects.filter((reject) => reject.intentId !== id);
+        element.rejects = rejects;
       },
-    };
-  };
-  show();
+    },
+  });
   return element;
 }
 

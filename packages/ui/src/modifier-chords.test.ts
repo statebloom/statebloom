@@ -25,20 +25,12 @@ function press(target: Element, key: string, init: KeyboardEventInit = {}): Keyb
 
 function mountTabs(orientation: 'horizontal' | 'vertical'): HTMLElement {
   const el = document.createElement('sb-tabs') as TabsElement;
+  Object.assign(el, {
+    orientation,
+    tabs: ['a', 'b'].map((value) => ({ content: value, value })),
+    value: 'a',
+  });
   document.body.append(el);
-  let selected = 'a';
-  const configure = (): void => {
-    el.configuration = {
-      onChange: (value) => {
-        selected = value;
-        configure();
-      },
-      orientation,
-      selected,
-      tabs: ['a', 'b'].map((value) => ({ content: value, value })),
-    };
-  };
-  configure();
   return el.querySelector('button')!;
 }
 

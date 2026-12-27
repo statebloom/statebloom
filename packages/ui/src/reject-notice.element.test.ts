@@ -14,7 +14,7 @@ function mountApp(ids: readonly string[], whenEmpty: 'keep' | 'remove') {
   document.body.append(origin);
   let rejects: readonly RejectNoticeReject[] = ids.map((intentId) => ({ intentId }));
   const reapply = vi.fn();
-  const configuration = () => ({
+  const element = mountElement('sb-reject-notice', {
     reapply,
     rejects,
     returnFocus: () => origin,
@@ -22,11 +22,10 @@ function mountApp(ids: readonly string[], whenEmpty: 'keep' | 'remove') {
       acknowledgeReject: (id: string) => {
         rejects = rejects.filter((reject) => reject.intentId !== id);
         if (rejects.length === 0 && whenEmpty === 'remove') element.remove();
-        else element.configuration = configuration();
+        else element.rejects = rejects;
       },
     },
   });
-  const element = mountElement('sb-reject-notice', configuration());
   const button = (id: string, label: string): HTMLButtonElement =>
     [...element.querySelectorAll<HTMLButtonElement>(`[data-reject-id="${id}"] button`)].find(
       (candidate) => candidate.textContent.trim() === label

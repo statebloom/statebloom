@@ -196,8 +196,6 @@ export const meter = /* @__PURE__ */ elementFactory(MeterElement, 'meter');
   a shared constant. `check:generated` fails when the manifests are behind.
 - `control` names the native control an author may write inside the tag; `decorate()` returns what the
   element adds to it. `packages/ui/src/switch.ts` is the complete example.
-- An element that has not moved yet extends `TemplateElement` or `ConfigurationElement` from
-  `packages/ui/src/configuration-element.ts`. Do not add one.
 
 ### Adoption is a deletion
 
@@ -753,7 +751,7 @@ returns no target instead of looping. `RadioElement`/`ToggleElement`/`AccordionT
 disabled part to `tabindex="-1"` and out of arrow navigation, and additionally emit `aria-disabled`
 (the discoverable-but-inert style APG's _Developing a Keyboard Interface_ practice describes; the Tabs
 pattern says nothing about disabled tabs); `sb-tabs` relies on the native `disabled` attribute.
-`TabsConfiguration.orientation` (`'horizontal'` default / `'vertical'`) selects the arrow-key pair, and
+`<sb-tabs>`'s `orientation` (`'horizontal'` default / `'vertical'`) selects the arrow-key pair, and
 `tabs.ts`'s `#onKeydown` holds the single orientation → key-name mapping, which inverts horizontal
 Left/Right in a right-to-left document (§5j).
 
@@ -1688,7 +1686,7 @@ layer only. For example, an application that treats color as attention rather th
 - **Keeps `destructive` reserved for genuinely destructive _actions_** (delete, revoke). It identifies
   what an action does without grading a status. That is the industry meaning.
 - **`emptyState`/`errorState` copy states a fact and an action, never assigns fault**:
-  `errorState({ title: "Couldn't load members", action: { label: 'Retry', onActivate: retry } })` gives the context and next step
+  `errorState({ message: "Couldn't load members", actionLabel: 'Retry' })` gives the context and next step
   missing from "Failed to load."
 - **Enforces its policy in its own code**: a copy scan and a review checklist gate copy and tone usage
   in the application; the generic core carries none of this.
@@ -1757,12 +1755,13 @@ card(
         ? spinner({ size: 'sm' })
         : error()
           ? errorState({
-              title: "Couldn't load members",
-              action: { label: 'Retry', onActivate: retry },
+              message: "Couldn't load members",
+              actionLabel: 'Retry',
+              onActionActivate: retry,
             })
           : members().length === 0
             ? emptyState({
-                title: 'No members yet',
+                heading: 'No members yet',
                 action: button({ onClick: invite }, 'Invite'),
               })
             : html`<ul class="@container">

@@ -36,9 +36,9 @@ export const section: GallerySection = {
       <div class="gallery-stack gallery-narrow">
         <h3 class="gallery-label">As an element</h3>
         <div class="gallery-row">
-          <sb-skeleton .configuration=${{ shape: 'circle' }}></sb-skeleton>
+          <sb-skeleton shape="circle"></sb-skeleton>
           <div class="gallery-stack">
-            <sb-skeleton .configuration=${{ class: 'w-1/2' }}></sb-skeleton>
+            <sb-skeleton root-class="w-1/2"></sb-skeleton>
             <sb-skeleton></sb-skeleton>
           </div>
         </div>
