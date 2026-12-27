@@ -16,6 +16,9 @@
 //   - `validatedControl` is a native control the element rendered whose constraints are the element's
 //     (`<input required>`). The browser validates it, so its validity is read and not repeated: a form
 //     would otherwise count and report one failure twice.
+//   - `pageShown()` runs once the browser has put back what it kept of the page's native controls, for an
+//     element that was there by then. The browser reports none of that, so an element that must not show
+//     it, or has to draw it, looks here.
 //
 // How it is built: the members of `FormControlElement` are copied onto a class between `Base` and the
 // element, except those `Base` already has. So a base that declares `name` or `disabled` as an option
@@ -342,6 +345,11 @@ export abstract class FormControlElement extends HTMLElementBase {
     this.restoreFormState(text);
   }
 
+  /** The page is shown for the first time. The browser has put text back into the native controls it
+   * kept (Back, a reload), without an event. Not called for an element connected later, which the
+   * browser leaves alone. */
+  protected pageShown(): void {}
+
   /** The element was disabled or enabled, by itself or by a `<fieldset>`. */
   protected formDisabledChanged(): void {
     this.syncForm();
@@ -454,7 +462,9 @@ export abstract class FormControlElement extends HTMLElementBase {
 /** The class {@link formControl} returns: `Base` with the members of a form control. */
 export type FormControlClass<B> = B &
   // oxlint-disable-next-line typescript/no-explicit-any -- the shape TypeScript requires of a mixin
-  (abstract new (...args: any[]) => FormControlElement) & { readonly formAssociated: true };
+  (abstract new (...args: any[]) => FormControlElement & { connectedCallback(): void }) & {
+    readonly formAssociated: true;
+  };
 
 /**
  * Give the elements that extend `Base` the members of a native form control. See the file header for
@@ -480,8 +490,19 @@ export type FormControlClass<B> = B &
 export function formControl<B extends abstract new (...args: any[]) => HTMLElement>(
   Base: B
 ): FormControlClass<B> {
-  abstract class Control extends (Base as unknown as typeof HTMLElement) {
+  abstract class Control extends (Base as unknown as abstract new () => FormControlElement & {
+    connectedCallback?(): void;
+  }) {
     static readonly formAssociated = true;
+
+    override connectedCallback(): void {
+      super.connectedCallback?.();
+      const { defaultView, readyState } = this.ownerDocument;
+      // `pageshow` always follows, so the listener does not outlive the loading of the page.
+      if (readyState !== 'complete') {
+        defaultView?.addEventListener('pageshow', () => this.pageShown(), { once: true });
+      }
+    }
   }
   const members = Object.getOwnPropertyDescriptors(FormControlElement.prototype);
   for (const [name, member] of Object.entries(members)) {

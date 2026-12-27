@@ -14,7 +14,8 @@
 //   - ADR-0008 `data-*` state contract: `aria-invalid` reaches assistive tech, but ARIA is no styling
 //     seam, so validity is also a bare-presence `data-invalid` on the tag (absent when valid).
 //   - A secret (`type="password"`, or an autofill token for one) is submitted and never handed to the
-//     browser as restorable state.
+//     browser as restorable state. Chromium also keeps the text of the inner `<input>` by itself and puts
+//     it back, into this field or the next one, so `pageShown()` writes the element's own text over it.
 //
 // The nesting contract for composing this primitive inside a form composer (which layer composes,
 // who owns the draft, which side announces errors, and why an injected renderer is the wrong seam)
@@ -168,7 +169,7 @@ export const inputDeclaration = /* @__PURE__ */ declareElement({
     /** The form needs a text here. Shows a ` *` after the label. */
     required: { default: false, reflect: true },
     disabled: { default: false, reflect: true },
-    /** The kind of text. `password` also keeps the text out of the browser's stored form state. */
+    /** The kind of text. The text of a `password` does not come back when the user goes Back. */
     type: { type: ['email', 'password', 'search', 'tel', 'text', 'url'], default: 'text' },
     /** Height, padding and type size: 32, 40 or 48 pixels high. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
@@ -409,6 +410,13 @@ export class InputElement
     if (this.control !== null) return { state: null, value: null };
     const { value } = this;
     return { state: this.#holdsSecret() ? null : value, value };
+  }
+
+  // Typed text is in `value` already, so this removes only what the browser put back. In a field that
+  // holds no secret too: Chromium matches fields without a name by their order, and can give this one the
+  // text of a password that was shown in the field before it.
+  protected override pageShown(): void {
+    this.#syncInput();
   }
 
   /** Whether the text is a password, a one-time code or a payment card. */

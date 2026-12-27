@@ -468,6 +468,33 @@ Entering `pending` adds only an `aria-hidden` spinner and keeps the label text n
 "Retrying…" would be a text change inside the alert and would re-announce the whole region, which is
 why the label must stay constant.
 
+## Secret fields and the browser's session files
+
+A browser keeps the value of a secret field in two ways that `setFormValue(value, null)` does not turn off.
+Chromium saves the native control inside the element and fills it in again, without an event, before
+`pageshow`. Chromium and Firefox write the submission value to the profile's session files.
+
+The first is answered in `pageShown()`, where a text element writes its own text over the browser's.
+It does so for every text field and not only for a secret one: Chromium matches controls without a name by
+their order, so the text of a revealed password can come back in the field after it.
+
+The second needs `autocomplete="off"` on the owning form, which belongs to the page.
+`sb-declarative-form` sets it on its own form. What that does to card and code autofill comes from these
+sources and was not tried with a real saved card or a code from a text message:
+
+- **HTML.** The token of the control decides. The form's `off` applies to a control without the attribute
+  ([autofill processing model](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#autofill-processing-model)).
+- **Chromium.** It announced in 2014 that it ignores `off` for address and card autofill
+  ([WHATWG list](https://lists.w3.org/Archives/Public/public-whatwg-archive/2014Nov/0089.html)), and it
+  neither saves nor restores the controls of a form with `off`
+  ([source](https://chromium.googlesource.com/chromium/src/+/main/third_party/blink/renderer/core/html/forms/html_form_control_element_with_state.cc)).
+- **Safari.** It ignores `autocomplete="off"`
+  ([Safari autofill](https://developer.apple.com/documentation/safari-developer-tools/autofill)), and
+  recognises a one-time code by the token of the control
+  ([password autofill](https://developer.apple.com/documentation/security/enabling-password-autofill-on-an-html-input-element)).
+- **Firefox.** Card autofill reads the token of the control first
+  ([source](https://github.com/mozilla-firefox/firefox/blob/main/toolkit/components/formautofill/shared/FormAutofillHeuristics.sys.mjs)).
+
 ## input-otp.ts
 
 The usual multi-box OTP is N separate `<input maxlength="1">` elements. It is not used here, for three

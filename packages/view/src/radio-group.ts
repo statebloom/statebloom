@@ -193,7 +193,8 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     return null;
   }
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
+    super.connectedCallback();
     // The authored `value` seeds the first connect only; a later re-insertion must keep a
     // selection the user (or `value = ''`) cleared rather than resurrect the attribute.
     if (!this.#initialised) {

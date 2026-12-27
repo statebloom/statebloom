@@ -723,7 +723,7 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
      * the text under the field, because a placeholder goes as soon as typing starts. */
     placeholder: { type: 'string' },
     /** What the browser may fill in to the text fields, such as `bday`. A password, one-time code or
-     * payment card token also keeps the date out of the browser's stored form state. */
+     * payment card token also leaves the picker empty after the user goes Back. */
     autocomplete: { type: 'string' } as TextOption<AutocompleteToken>,
     /** Adds a text field, or two for a range, beside a calendar button. A field reads `YYYY-MM-DD` and the
      * numeric date in the order `locale` writes it (`20/06/2026` for `fr-FR`), in any decimal digits. */
@@ -1523,6 +1523,11 @@ export class DatePickerElement
     const empty = next === '' || String(next) === String(NO_RANGE);
     if (range ? !rangeOutOfBounds(range, this.#bounds) : empty)
       this.value = next as DatePickerValue;
+  }
+
+  // As in `input.ts`: removes what the browser put back into a text field.
+  protected override pageShown(): void {
+    this.#restoreEntryText();
   }
 
   /** Text the browser fills in counts as typed, also in a field whose value is never restored. */

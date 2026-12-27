@@ -1056,14 +1056,8 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
     const calls = recorded.get(element)!;
     const [value, state] = calls.at(-1)!;
     expect(JSON.parse(ownState(state) as string)).toEqual({ note: 'hello', user: 'ada' });
-    // The submission value keeps every field.
-    expect(JSON.parse(value as string)).toEqual({
-      code: '123456',
-      next: 'correct-horse',
-      note: 'hello',
-      password: 'hunter2',
-      user: 'ada',
-    });
+    // No form submits it, so the browser gets no value to keep either.
+    expect(value).toBeNull();
     for (const [, each] of calls) {
       expect(String(each)).not.toMatch(/hunter2|correct-horse|123456/u);
     }
@@ -1083,7 +1077,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
       user: 'ada',
     });
     const [submitted, submittedState] = calls.at(-1)!;
-    expect(String(submitted)).toContain('hunter2');
+    expect(submitted).toBeNull();
     expect(JSON.parse(submittedState as string)).toEqual({ note: 'hello', user: 'ada' });
   });
 
@@ -1242,6 +1236,51 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
       await configure(written.element, { ...written.options, fields: [secretNumber] });
       expect(JSON.parse(written.element.value)).toMatchObject({ num: '6011' });
     });
+  });
+});
+
+describe('DeclarativeFormElement — the submission value of a form with a secret field', () => {
+  it('is there only while another form submits it, and holds the whole draft then', async () => {
+    const setFormValue = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const element = document.createElement(
+      'sb-declarative-form-label-test'
+    ) as DeclarativeFormElement;
+    const last = (): unknown =>
+      setFormValue.mock.calls.findLast((_, call) => setFormValue.mock.contexts[call] === own)![0];
+    configure(element, {
+      commit: vi.fn(),
+      fields: [
+        { autocomplete: 'cc-csc', kind: 'input', label: 'Code', name: 'csc' },
+        { kind: 'input', label: 'Street', name: 'street' },
+      ],
+      initialValues: { csc: '4000', street: 'Elm' },
+      parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
+      submitLabel: 'Save',
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer, element);
+    await element.updateComplete;
+    const own = setFormValue.mock.contexts.find(
+      (_, call) => typeof setFormValue.mock.calls[call]![1] === 'string'
+    );
+    expect(last()).toBeNull();
+    expect(element.querySelector('form')!.getAttribute('autocomplete')).toBe('off');
+
+    element.name = 'payment';
+    expect(last()).toBeNull();
+    outer.append(element);
+    expect(JSON.parse(new FormData(outer).get('payment') as string)).toEqual({
+      csc: '4000',
+      street: 'Elm',
+    });
+    element.name = '';
+    expect(last()).toBeNull();
+    element.name = 'payment';
+    expect(last()).not.toBeNull();
+    document.body.append(element);
+    expect(last()).toBeNull();
+    outer.remove();
+    setFormValue.mockRestore();
   });
 });
 

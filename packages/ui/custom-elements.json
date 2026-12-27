@@ -1666,7 +1666,7 @@
               "type": {
                 "text": "string"
               },
-              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also keeps the date out of the browser's stored form state.",
+              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also leaves the picker empty after the user goes Back.",
               "fieldName": "autocomplete"
             },
             {
@@ -1880,7 +1880,7 @@
               "type": {
                 "text": "string | undefined"
               },
-              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also keeps the date out of the browser's stored form state."
+              "description": "What the browser may fill in to the text fields, such as `bday`. A password, one-time code or payment card token also leaves the picker empty after the user goes Back."
             },
             {
               "kind": "field",
@@ -3261,7 +3261,7 @@
               "type": {
                 "text": "'email' | 'password' | 'search' | 'tel' | 'text' | 'url'"
               },
-              "description": "The kind of text. `password` also keeps the text out of the browser's stored form state.",
+              "description": "The kind of text. The text of a `password` does not come back when the user goes Back.",
               "default": "'text'",
               "fieldName": "type"
             },
@@ -3449,7 +3449,7 @@
               "type": {
                 "text": "'email' | 'password' | 'search' | 'tel' | 'text' | 'url'"
               },
-              "description": "The kind of text. `password` also keeps the text out of the browser's stored form state.",
+              "description": "The kind of text. The text of a `password` does not come back when the user goes Back.",
               "default": "'text'"
             },
             {

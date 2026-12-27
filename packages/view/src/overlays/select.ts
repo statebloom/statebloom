@@ -325,7 +325,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     return this.#computeFormValue();
   }
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
+    super.connectedCallback();
     // A property written before the element was defined wins over the attribute the upgrade has
     // already applied.
     this.upgradeProperties('multiple');

@@ -20,8 +20,10 @@
 //     focus-moving code. The highlighted boxes are derived from that input's own caret and selection
 //     (`selectionchange`), which its transparent paint hides, and are display only.
 //
-// The code lives only in memory: never persisted, never logged. It is submitted, but never handed to the
-// browser as restorable form state, and a restored state is ignored.
+// The element never stores or logs the code. It is submitted, but never handed to the browser as
+// restorable form state, and a restored state is ignored. Chromium also keeps the text of the inner
+// `<input>` and puts it back, so `pageShown()` empties the field again. The browser still writes the
+// submission value to its session files, unless the owning form has `autocomplete="off"`.
 import { declaredElement, declareElement, elementFactory } from '@statebloom/view/element';
 import { formControl, type FormSubmission } from '@statebloom/view/forms';
 import {
@@ -155,7 +157,7 @@ let inputOtpSeq = 0;
  *
  * It takes typed, pasted and autofilled digits in any script and drops everything else. It submits the
  * code under `name`, fires `input` for every change and `change` when the field is left or takes Enter,
- * and never lets the browser store the code.
+ * and is empty after Back.
  */
 export class InputOtpElement
   extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(inputOtpDeclaration))
@@ -214,6 +216,10 @@ export class InputOtpElement
 
   protected override autofillFormValue(text: string): void {
     this.value = text;
+  }
+
+  protected override pageShown(): void {
+    this.#syncInput();
   }
 
   /** The code is never offered to the browser as restorable state, and `restoreFormState()` is not

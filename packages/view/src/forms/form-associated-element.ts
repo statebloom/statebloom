@@ -539,7 +539,8 @@ export abstract class FormAssociatedElement<
     this.configurationChanged(value);
   }
 
-  public connectedCallback(): void {
+  public override connectedCallback(): void {
+    super.connectedCallback();
     this.replayPreUpgradeWrites();
     this.instanceMessages.connect();
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
@@ -854,9 +855,11 @@ export abstract class FormAssociatedElement<
    * (`ElementInternals.setFormValue(value, state)`), which it persists with the session-history entry
    * and gives back through `formStateRestoreCallback` ({@link restoreDraft}). `formValue` is what
    * {@link serializeFormValue} just returned for `draft`, and the default returns it, so the draft is
-   * serialised once per change. Return `null` for a value that must never be persisted, such as a
-   * password or a one-time code: the browser then stores nothing for this control, while the
-   * submission value is unchanged. Re-read after every draft change and configuration push, so it
+   * serialised once per change. Return `null` for a value that must not come back, such as a
+   * password or a one-time code. That alone does not keep it off the disk: Chromium and Firefox also
+   * write the submission value to their session files, unless the owning form has
+   * `autocomplete="off"`. A form that nothing submits overrides {@link formSubmission} to pass no
+   * value. Re-read after every draft change and configuration push, so it
    * may depend on `currentConfiguration`; a submit stores the last result again. Not called while
    * {@link restoresFormState} returns `false`.
    */
@@ -869,7 +872,7 @@ export abstract class FormAssociatedElement<
    * draft should never come back on Back, tab reopen, session restore or autofill: the browser is
    * then given no state ({@link restorableState} is not called, so a costly one is not computed on
    * each edit) and a state it hands back anyway, one stored before, is ignored. The submission value
-   * is unchanged. Default `true`. Read at every draft change and configuration push, so it may
+   * is unchanged, and the browser may keep it on disk; see {@link restorableState}. Default `true`. Read at every draft change and configuration push, so it may
    * depend on `currentConfiguration`.
    */
   protected restoresFormState(): boolean {

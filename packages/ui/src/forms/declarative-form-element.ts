@@ -54,6 +54,7 @@ import {
   formMessageSource,
   type FormSchemaIssue,
   type FormSchemaResult,
+  type FormSubmission,
 } from '@statebloom/view/forms';
 import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
@@ -90,7 +91,8 @@ interface AutofillFieldBase extends FieldBase {
    * WCAG 2.2 SC 1.3.5 Identify Input Purpose. Forwarded verbatim to the rendered control's
    * `autocomplete`, so browsers and password managers can offer a stored value and platforms can
    * offer an emailed one-time code for one-tap fill; see {@link AutocompleteToken}. A field whose
-   * token marks a password, one-time code or payment card is submitted but never restored.
+   * token marks a password, one-time code or payment card is submitted but never restored, and turns
+   * `autocomplete="off"` on for the whole form.
    */
   autocomplete?: AutocompleteToken;
 }
@@ -574,6 +576,20 @@ export class DeclarativeFormElement
     return super.serializeFormValue(this.#shownDraft(draft));
   }
 
+  /** The browser writes a submission value to its session files, so a form that has or had a secret field
+   * passes one only while another form submits it. */
+  protected override formSubmission(): FormSubmission {
+    const submission = super.formSubmission();
+    return this.secretNames === undefined || (this.name !== '' && this.form !== null)
+      ? submission
+      : { ...submission, value: null };
+  }
+
+  /** The element came into a form, or left one. */
+  public formAssociatedCallback(): void {
+    this.syncSubmission();
+  }
+
   /** The draft without its secret fields, past ones included: they are submitted, but never handed to the browser as
    * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
    * a select's value that no option holds, which the submission value leaves out. With neither, this
@@ -799,6 +815,7 @@ export class DeclarativeFormElement
     const busy = this.submitting ? 'true' : undefined;
     return html`
       <form
+        autocomplete=${this.secretNames === undefined ? nothing : 'off'}
         class="space-y-4 @container"
         data-testid=${this.currentConfiguration.testId ?? nothing}
         novalidate

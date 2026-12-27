@@ -1335,12 +1335,10 @@ string. A disabled control contributes nothing.
 The tag submits under its `name`, and the field it renders has no name of its own. A field you wrote inside
 an `sb-input` or `sb-textarea` submits itself, and the tag submits nothing.
 
-## Passwords, one-time codes and card numbers are not restored
+## Passwords, one-time codes and card numbers are empty after Back
 
-A form-associated control hands the browser two things through `ElementInternals.setFormValue`: the
-value a form submits, and a restorable state that the browser keeps with the session-history entry
-and gives back on Back, tab reopen or session restore. A native `<input type="password">` is never
-restored that way, and these controls follow the same rule:
+When the user goes Back, the browser fills in the form fields of the page again. These fields are empty
+instead, in Chromium, Firefox and WebKit:
 
 - `input` with `type="password"`;
 - `input`, `textarea` and `date-picker` with an `autocomplete` value that contains
@@ -1350,18 +1348,59 @@ restored that way, and these controls follow the same rule:
 - a `DeclarativeFormElement` field with one of those `autocomplete` tokens. The other fields of
   the same form are still restored.
 
-The value is still submitted, so a password reaches `new FormData(form)` as before. A restored state
-never refills such a field, including one stored before the field became a secret: the check reads
-the options at the time of the restore, so switching `type` to `'password'` takes effect at
-once. The secret is latched: once its options have made an `input` a secret, it stays one for the
-element's lifetime, and so does a `textarea`. A field behind a show/hide-password toggle therefore stays unrestorable while
-revealed as `type="text"`, with or without a credential `autocomplete`, and a field reused as plain
-text after it was a password never restores.
+The value is still submitted, so a password reaches `new FormData(form)` as before. The element gives
+the browser no state to restore for such a field, and ignores one stored before the field became a
+secret. Chromium also keeps the text of the `<input>` inside by itself and puts it back while the page
+loads. The element then writes its own value over it, so the field shows what the form submits.
+
+The secret is latched: once its options have made an `input` a secret, it stays one for the
+element's lifetime, and so does a `textarea`. A field behind a show/hide-password toggle therefore stays
+unrestorable while revealed as `type="text"`, with or without a credential `autocomplete`, and a field
+reused as plain text after it was a password never restores.
+
+### Keep secrets out of the browser's session files
+
+An empty field does not mean that the browser kept nothing. Chromium and Firefox write the value a control
+submits to the session files of the profile, on disk. To keep it out, set `autocomplete="off"` on the form
+that holds a secret field:
+
+```html
+<form autocomplete="off" method="post">
+  <sb-input label="Card number" name="card" autocomplete="cc-number"></sb-input>
+</form>
+```
+
+- **Other fields of that form.** Chromium and WebKit do not restore them either, and a field without an
+  `autocomplete` of its own gets no suggestions from what the user typed before. Give each field its own
+  token, or put the secret fields in a form of their own.
+- **Card and code autofill.** A field's own token decides whether the browser offers a saved card or a
+  code, and the form's `off` applies to fields without one. This follows from the HTML standard and the
+  browsers' documentation and source ([sources](./DESIGN.md#secret-fields-and-the-browsers-session-files)).
+  It was not tried with a saved card or with a code from a text message.
+- **`sb-declarative-form`** sets the attribute on the form it renders once it has had a secret field. It
+  then hands the browser its values only while it has a `name` and a form around it to submit them. That
+  outer form needs `autocomplete="off"` too.
+
+### A field you wrote yourself
+
+An `<input>` or `<textarea>` you write inside `sb-input` or `sb-textarea` behaves as in plain HTML. After
+Back, the browser fills in one with a card or code token:
+
+| Your field                                        | Chromium  | Firefox   | WebKit                                  |
+| ------------------------------------------------- | --------- | --------- | --------------------------------------- |
+| `type="password"`                                 | empty     | empty     | empty                                   |
+| with a card or code token                         | filled in | filled in | filled in                               |
+| with such a token, in `<form autocomplete="off">` | empty     | empty     | `<input>` filled in, `<textarea>` empty |
+| with `autocomplete="off"` on the field itself     | empty     | empty     | empty                                   |
+
+WebKit fills in an `<input>` whatever the form says. Use the attribute form of the tag for a secret, or set
+`autocomplete="off"` on your field, which also turns its autofill off.
 
 A subclass of `FormAssociatedElement` chooses its own restorable state by overriding the protected
 `restorableState(draft, formValue)` hook and reads it back in `restoreDraft(draft, state)`. The
 default returns `formValue`, the `serializeFormValue(draft)` result the submission value was just
-built from, so the draft is serialised once per edit; return `null` to store nothing. A form whose
+built from, so the draft is serialised once per edit; return `null` to restore nothing. The browser may
+still write the submission value to its session files. A form whose
 draft should never be restored overrides `restoresFormState()` to return `false`: the browser is
 given no state, `restorableState` is not called, and a state handed back is ignored.
 
@@ -1535,7 +1574,7 @@ are until the release, and the first click submits or cancels. Leaving the field
 shows the error at once.
 
 A field whose `autocomplete` token marks a password, one-time code or payment card is submitted and
-never stored as restorable state. The element remembers the name for as long as it lives, so this holds
+[never restored](#passwords-one-time-codes-and-card-numbers-are-empty-after-back). The element remembers the name for as long as it lives, so this holds
 after a later `fields` leaves the field out or changes its token. If a stored state had filled a field
 before a later `fields` marked it, the field goes back to its `initialValues` entry unless the user or
 your code has changed it since.

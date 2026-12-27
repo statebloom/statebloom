@@ -177,6 +177,11 @@ export class TextareaElement
     return { state: this.#holdsSecret() ? null : value, value };
   }
 
+  // As in `input.ts`: removes what the browser put back.
+  protected override pageShown(): void {
+    this.#syncTextarea();
+  }
+
   #holdsSecret(): boolean {
     this.#secret ||= isSecretAutocomplete(this.autocomplete);
     return this.#secret;
