@@ -15,3 +15,23 @@ export function renderInto(template: TemplateResult): HTMLElement {
   render(template, host);
   return host;
 }
+
+/** The controls that still take their options through `configuration`. */
+const CONFIGURED = new Set([
+  'sb-avatar',
+  'sb-checkbox',
+  'sb-checkbox-group',
+  'sb-combobox',
+  'sb-command',
+  'sb-date-picker',
+  'sb-declarative-form',
+  'sb-input-otp',
+  'sb-overlay',
+  'sb-slider',
+  'sb-tabs',
+]);
+
+/** Set the options of `el`, also before its tag is defined. */
+export function setOptions(el: HTMLElement, options: object): void {
+  Object.assign(el, CONFIGURED.has(el.localName) ? { configuration: options } : options);
+}

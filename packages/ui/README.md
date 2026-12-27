@@ -61,8 +61,8 @@ says what it costs and when an override still loses.
 
 ### Components
 
-Kind: **element** = custom element, call the `define*` first, then set `.configuration` (`button` and
-`switch` take attributes and properties instead, see
+Kind: **element** = custom element, call the `define*` first, then set `.configuration` (`button`,
+`input`, `switch` and `textarea` take attributes and properties instead, see
 [Attributes, properties and events](#attributes-properties-and-events));
 **template** = function returning a `TemplateResult`; **class** = function returning a Tailwind class
 string for your own markup; **handle** = imperative function returning a handle (mounts its own element).
@@ -75,12 +75,12 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `avatar`            | element           | `defineAvatar`                                                                                                                                                    | `sb-avatar`         |
 | `checkbox`          | element           | `defineCheckbox`                                                                                                                                                  | `sb-checkbox`       |
 | `date-picker`       | element           | `defineDatePicker`                                                                                                                                                | `sb-date-picker`    |
-| `input`             | element           | `defineInput`                                                                                                                                                     | `sb-input`          |
+| `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
 | `slider`            | element           | `defineSlider`                                                                                                                                                    | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
-| `textarea`          | element           | `defineTextarea`                                                                                                                                                  | `sb-textarea`       |
+| `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
 | `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
 | `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`         |
@@ -198,7 +198,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--border` `--surface-muted`                                                                                                   | none           |
 | `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `lg` `sm`      |
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
-| `sb-input`            | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
+| `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
 | `sb-input-otp`        | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                           | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | none           |
 | `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
@@ -211,7 +211,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
 | `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                           | none           |
 | `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
-| `sb-textarea`         | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
+| `sb-textarea`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
 
 <!-- /generated:ui-styling-hooks -->
 
@@ -1092,8 +1092,7 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
   has one. In a `sb-declarative-form`, `parse` decides.
 - **A slider moves a value into `min` and `max`**, and a date picker keeps a date outside them and
   reports `rangeUnderflow` or `rangeOverflow`, as the native controls do.
-- **With a native control you wrote inside the tag**, such as an `<input type="checkbox">` in
-  `<sb-switch>`, these members read and write that control. It submits and validates itself, and the
+- **With a native control you wrote inside the tag**, such as an `<input>` in `<sb-input>`, these members read and write that control. It submits and validates itself, and the
   element submits nothing.
 - **Back and a restored session.** The element takes back the value it held. Firefox can give an element
   the state of another one on a page that renders its controls with a script. The element ignores such
@@ -1182,8 +1181,6 @@ phone.configuration = {
 
 ## `input`: max length, focus, and ids
 
-Three API questions for this primitive, two of them settled by **not** adding API.
-
 **`maxLength` is supported**. `@statebloom/view`'s sibling form primitive `DeclarativeField`
 (`kind: 'input'`) carries `maxLength` as a plain presentational affordance too. Native `maxlength` is
 a **hard input truncation** (the browser refuses the keystroke), which prevents an impossible value
@@ -1194,7 +1191,7 @@ consumer's schema, and this attribute is the DOM's echo of it. **Authoring rule:
 known accessibility complaint, and `hint` is the persistent `aria-describedby`-wired channel that
 answers it. Documented and unenforced, matching the `invalid` + `errorMessage` pairing.
 
-**`required` is visible.** `required: true` on `input`, `textarea` and `input-otp` sets the native
+**`required` is visible.** `required` on `input`, `textarea` and `input-otp` sets the native
 `required` attribute and adds an `aria-hidden` ` *` inside the `<label>` (the marker `field()` in
 `@statebloom/view/forms` renders), so sighted users see which fields are required before a failed
 submit. Assistive tech hears "required" from the control itself. `checkbox` and `switch`
@@ -1209,17 +1206,12 @@ entry fields, `combobox`, and `formClasses.input`/`select`/`textarea` use `text-
 16px on narrow viewports and 14px from `md` up. A `class` override that sets its own text size
 replaces the narrow-viewport size, so keep it at 16px or larger on touch devices.
 
-**There is no `autofocus` property; `focus()` works instead.** The host is a light-DOM element with
-no `tabindex`, so a bare `autofocus` attribute on it could never focus the inner control anyway (the
-platform's autofocus algorithm needs the attribute-carrying element to be focusable, and there is no
-shadow root for `delegatesFocus`). The deciding argument is not mechanical: focus-on-load steals
-the caret and pushes a screen-reader's cursor past the headings and errors that explain the form,
-the classic WCAG 3.2.1 "On Focus" complaint. So the primitive overrides the inherited
-`HTMLElement.focus()` to delegate to its native `<input>` and leaves the _timing_ with the consumer,
-which is where a legitimate focus move (after a failed submit, on a deliberate step change)
-belongs.
+**`focus()`, `autofocus` and a click on an outside `<label for>` reach the inner field.** The tag itself
+has no `tabindex`. Use `autofocus` with care: focus on load moves a screen reader past the headings and
+errors that explain the form (WCAG 3.2.1). Calling `focus()` after a failed submit or a deliberate step
+change is the better moment.
 
-`focus()` is overridden the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
+`focus()` works the same way on `sb-textarea`, `sb-input-otp`, `sb-slider` (the first thumb),
 `sb-date-picker` (the text-entry input, or the trigger button without `textEntry`) and
 `sb-declarative-form` (the first enabled control). Clicking a slider's label, or a picker-only date
 picker's label, focuses that same target; a click on the label of a text-entry date picker already
@@ -1231,42 +1223,29 @@ that appears on the first keystroke, or an icon that comes and goes, no longer r
 input and drops the caret. The wrapper `<div>` around the `<input>` is always present; without an
 addon it carries no classes and the `<input>` keeps its own border.
 
-**There is no id override, and callers should not need one.** The generated `sb-input-{n}` id is
-internal wiring for `<label for>` and `aria-describedby`. Pinning a caller-chosen id turns into a
-duplicate-id defect the moment one configuration renders twice, which breaks the very association
-the id exists to make correct. The supported external hooks are `testId`, `name`, and the accessible
-name; "focus this field", the one real reason to want an id, is served by `focus()`.
+**An `id` goes on the tag.** The generated id of the inner field (`sb-input-{n}`) is internal wiring for
+`<label for>` and `aria-describedby`; one id for both would be a duplicate. Find the field in a test by
+`test-id`, by `name`, or by its accessible name.
 
-## `input`: `controlled` mode
+## A starting value or a driven one
 
-By default `configuration.value` seeds the draft **once** and the user's typing wins from then on.
-That is the `FormAssociatedElement` default (`configurationIdentity()` returns `undefined`, i.e.
-"always the same entity"), and for a text control it is the right default: the draft is in-progress
-user content, and a caller re-rendering for an unrelated reason must not clobber it. This package's
-own gallery demonstrates the case: a show/hide-password toggle flips `type` on a live element while
-the typed password stays put.
+`defaultValue` starts a field and `value` drives it, as on the native controls:
 
-Some callers need the opposite: a search box whose value has an external source of truth (a
-URL), where "Clear filters" and the browser Back button both have to be able to put text back into
-the control. `controlled: true` serves exactly that. It makes `value` authoritative on **every**
-configuration assignment, so an external write replaces what is displayed even after the user has
-typed.
+```ts
+input({ label: 'Name', defaultValue: user.name });
+input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
+```
 
-**It is opt-in.** Folding `value` into the identity _unconditionally_ would make the password toggle
-above wipe the password on every reveal, because a changed `type` would be a changed configuration
-and would rebuild the draft. Omit the flag and `value` only seeds the draft.
+- **`defaultValue`** (the `value` attribute in HTML) shows until the user types, and again after a form
+  reset. A render that changes other options, such as the `type` of a password field with a Show button,
+  leaves the typed text alone.
+- **`value`** always replaces what the field shows. A function such as `input()` writes it on every
+  render, so an edit the host did not accept is undone. In plain DOM code, `el.value = ''` clears the
+  field.
+- React skips a property whose value did not change, so `value` on the tag cannot reject an edit there.
+  Write the `<input>` inside the tag for that: React controls it like any other.
 
-Two properties worth knowing before wiring it:
-
-- **An unchanged value does not interrupt typing.** A controlled host usually round-trips each
-  keystroke through its own state, so it re-pushes the _previous_ value while later keystrokes are
-  still arriving. Identity is a composite of the value, so an echo of the same value is the same
-  identity and takes the cheap in-place path. Only a value that actually _differs_ rebuilds.
-- **Flipping the flag rebuilds, in both directions.** The identity carries a fixed `controlled|`
-  segment rather than being the bare value, so a controlled configuration that omits `value` can
-  never be mistaken for an uncontrolled one (otherwise `uncontrolled -> controlled-with-no-value`
-  would compare equal and the caller's assertion of control would be silently ignored). The cost is
-  that `controlled -> uncontrolled` also rebuilds once, from the new (final) configuration.
+`checked` and `defaultChecked` work the same way on a switch.
 
 ## `input-otp`: `controlled` mode and `length`
 
@@ -1280,22 +1259,11 @@ digits than it has boxes.
 
 These elements put the raw string in `new FormData(form)`, like a native text control: the typed text
 for `input` and `textarea`, the code for `input-otp`. An empty value is an entry with an empty
-string; the entry is never missing. A control disabled through `configuration.disabled` contributes
-nothing.
+string. A disabled control contributes nothing.
 
-- **A `name` attribute on the host element** (`<sb-input name="email">`) makes the host the only
-  submitter: it submits the raw string under that name, through `ElementInternals`, and the inner
-  native control is rendered without a `name`. `value` holds that string too. Adding or removing the attribute later updates the inner control at once.
-  An empty `name=""` counts as no host name: the platform submits nothing for a form-associated
-  custom element with an empty name, so the inner control keeps `configuration.name`.
-- **`configuration.name`** is set on the inner native `<input>` (`<textarea>` for `textarea`) when
-  the host has no `name`, and that control submits the string under it. This is the usual way to
-  name the control.
-- **Both set** gives one entry, under the host's `name`. `configuration.name` is not submitted, even
-  when it differs from the host's `name`, so `FormData.getAll(name)` returns one value.
-
-The restorable state is a separate value (next section). For `input` and `textarea` it stays the
-serialised draft, so a state stored by an earlier version still restores.
+With `sb-input` and `sb-textarea` the tag submits under its `name`, and the field it renders has no name
+of its own. A field you wrote inside the tag submits itself, and the tag submits nothing. `sb-input-otp`
+takes `name` from its attribute, or from `configuration.name`.
 
 ## Passwords, one-time codes and card numbers are not restored
 
@@ -1304,7 +1272,7 @@ value a form submits, and a restorable state that the browser keeps with the ses
 and gives back on Back, tab reopen or session restore. A native `<input type="password">` is never
 restored that way, and these controls follow the same rule:
 
-- `input` with `type: 'password'`;
+- `input` with `type="password"`;
 - `input`, `textarea` and `date-picker` with an `autocomplete` value that contains
   `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`, alone or in a longer
   value such as `section-login current-password`;
@@ -1314,10 +1282,10 @@ restored that way, and these controls follow the same rule:
 
 The value is still submitted, so a password reaches `new FormData(form)` as before. A restored state
 never refills such a field, including one stored before the field became a secret: the check reads
-the configuration at the time of the restore, so switching `type` to `'password'` takes effect at
-once. The secret is latched: once a configuration has made an `input` a secret, it stays one for the
+the options at the time of the restore, so switching `type` to `'password'` takes effect at
+once. The secret is latched: once its options have made an `input` a secret, it stays one for the
 element's lifetime, and so does a `textarea`. A field behind a show/hide-password toggle therefore stays unrestorable while
-revealed as `type: 'text'`, with or without a credential `autocomplete`, and a field reused as plain
+revealed as `type="text"`, with or without a credential `autocomplete`, and a field reused as plain
 text after it was a password never restores.
 
 A subclass of `FormAssociatedElement` chooses its own restorable state by overriding the protected
@@ -1325,9 +1293,7 @@ A subclass of `FormAssociatedElement` chooses its own restorable state by overri
 default returns `formValue`, the `serializeFormValue(draft)` result the submission value was just
 built from, so the draft is serialised once per edit; return `null` to store nothing. A form whose
 draft should never be restored overrides `restoresFormState()` to return `false`: the browser is
-given no state, `restorableState` is not called, and a state handed back is ignored. `input`,
-`input-otp` and `textarea` submit the raw string, so they do not use the default: `input` and
-`textarea` store the serialised draft as their state, and `input-otp` stores none.
+given no state, `restorableState` is not called, and a state handed back is ignored.
 
 The default `restoreDraft` asks the protected `restoresMember(name, value, draft)` hook about each
 member of the saved state, because an older version of the page may have stored it. By default a

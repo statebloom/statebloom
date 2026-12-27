@@ -224,7 +224,7 @@ export const COMPONENT_MAP = {
   },
   input: {
     elements: ['sb-input'],
-    exports: { '@statebloom/ui/input': ['defineInput', 'InputConfiguration'] },
+    exports: { '@statebloom/ui/input': ['defineInput', 'input'] },
     related: ['textarea', 'declarative-form'],
   },
   item: {
@@ -442,7 +442,7 @@ export const COMPONENT_MAP = {
   },
   textarea: {
     elements: ['sb-textarea'],
-    exports: { '@statebloom/ui/textarea': ['defineTextarea', 'TextareaConfiguration'] },
+    exports: { '@statebloom/ui/textarea': ['defineTextarea', 'textarea'] },
     related: ['input'],
   },
   toast: {

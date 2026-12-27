@@ -131,31 +131,34 @@ describe('DeclarativeFormElement — live email validation (reward early, punish
   }
 
   const emailInput = (element: DeclarativeFormElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    element.querySelector<HTMLInputElement>('[name="email"] input')!;
   const type = (input: HTMLInputElement, value: string): void => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const blur = (input: HTMLInputElement): void =>
-    void input.dispatchEvent(new Event('focusout', { bubbles: true }));
+  const blur = async (input: HTMLInputElement): Promise<void> => {
+    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    await flush();
+  };
 
-  it('an email input auto-opts-in: silent while typed, flagged on blur, cleared live once fixed', () => {
+  it('an email input auto-opts-in: silent while typed, flagged on blur, cleared live once fixed', async () => {
     const element = mountEmailForm();
 
     type(emailInput(element), 'jane'); // malformed, but not blurred → no nagging
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('false');
 
-    blur(emailInput(element)); // malformed on blur → flagged
+    await blur(emailInput(element)); // malformed on blur → flagged
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('true');
 
     type(emailInput(element), 'jane@example.com'); // fixed → clears live, no re-blur needed
+    await flush();
     expect(emailInput(element).getAttribute('aria-invalid')).toBe('false');
   });
 
-  it('a non-email input stays submit-only (blur does not flag it)', () => {
+  it('a non-email input stays submit-only (blur does not flag it)', async () => {
     const element = mountEmailForm();
-    const name = element.querySelector<HTMLInputElement>('input[name="name"]')!;
-    blur(name);
+    const name = element.querySelector<HTMLInputElement>('[name="name"] input')!;
+    await blur(name);
     expect(name.getAttribute('aria-invalid')).toBe('false');
   });
 });
@@ -195,13 +198,15 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
   }
 
   const valueInput = (element: DeclarativeFormElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="value"]')!;
+    element.querySelector<HTMLInputElement>('[name="value"] input')!;
   const type = (input: HTMLInputElement, value: string): void => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  const blur = (input: HTMLInputElement): void =>
-    void input.dispatchEvent(new Event('focusout', { bubbles: true }));
+  const blur = async (input: HTMLInputElement): Promise<void> => {
+    input.dispatchEvent(new Event('focusout', { bubbles: true }));
+    await flush();
+  };
 
   it('a pristine field with an invalid value carries no native or aria invalid state', () => {
     const element = mountLiveValidatedForm();
@@ -212,11 +217,11 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.matches(':invalid')).toBe(false);
   });
 
-  it('mirrors the field message onto native constraint validity once blurred, matching aria-invalid', () => {
+  it('mirrors the field message onto native constraint validity once blurred, matching aria-invalid', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
 
-    blur(input);
+    await blur(input);
 
     expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(input.validity.customError).toBe(true);
@@ -224,12 +229,13 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.matches(':invalid')).toBe(true);
   });
 
-  it('clears native constraint validity once the field is fixed, matching aria-invalid', () => {
+  it('clears native constraint validity once the field is fixed, matching aria-invalid', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
-    blur(input);
+    await blur(input);
 
     type(input, 'good');
+    await flush();
 
     expect(input.getAttribute('aria-invalid')).toBe('false');
     expect(input.validity.customError).toBe(false);
@@ -278,14 +284,14 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
     expect(input.className).toContain('user-invalid:');
   });
 
-  it('drives the delegated kind’s paint from the same validity map, via the primitive’s data-invalid seam', () => {
+  it('drives the delegated kind’s paint from the same validity map, via the primitive’s data-invalid seam', async () => {
     const element = mountLiveValidatedForm();
     const input = valueInput(element);
     const host = element.querySelector('sb-input')!;
 
     expect(host.hasAttribute('data-invalid')).toBe(false);
 
-    blur(input);
+    await blur(input);
 
     // One map, two reflections: the primitive's styling seam and the native constraint validity the
     // base mirrors onto the very same control.
@@ -317,7 +323,7 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
       submitLabel: 'Submit',
     } as unknown as DeclarativeFormConfiguration;
     document.body.append(element);
-    return element.querySelector<HTMLInputElement>('input[name="value"]')!;
+    return element.querySelector<HTMLInputElement>('[name="value"] input')!;
   }
 
   it('forwards autocomplete to the rendered input', () => {
@@ -358,7 +364,7 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
     document.body.append(element);
     const token = (selector: string): string | null =>
       element.querySelector(selector)!.getAttribute('autocomplete');
-    expect(token('textarea[name="address"]')).toBe('street-address');
+    expect(token('[name="address"] textarea')).toBe('street-address');
     expect(token('select[name="country"]')).toBe('country');
     expect(token('input[name="year"]')).toBe('bday-year');
     expect(token('input[name="csc"]')).toBe('cc-csc');
@@ -461,7 +467,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     const host = element.querySelector('sb-input');
     expect(host).not.toBeNull();
     // The native control still exists: it is the primitive's own, nested inside the host.
-    const native = element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const native = element.querySelector<HTMLInputElement>('[name="email"] input')!;
     expect(native).not.toBeNull();
     expect(native.closest('sb-input')).toBe(host);
   });
@@ -471,7 +477,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const host = element.querySelector('sb-textarea');
     expect(host).not.toBeNull();
-    const native = element.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+    const native = element.querySelector<HTMLTextAreaElement>('[name="reason"] textarea')!;
     expect(native).not.toBeNull();
     expect(native.closest('sb-textarea')).toBe(host);
     // The composer defaults `rows` to 3 (the primitive would otherwise fall through to the browser
@@ -484,7 +490,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const input = element.querySelector<HTMLInputElement>('[data-testid="input.email"]')!;
     expect(input.tagName.toLowerCase()).toBe('input');
-    expect(input.getAttribute('name')).toBe('email');
+    expect(input.closest('[name]')!.getAttribute('name')).toBe('email');
     expect(input.getAttribute('type')).toBe('email');
     expect(input.getAttribute('autocomplete')).toBe('email');
     expect(input.getAttribute('inputmode')).toBe('email');
@@ -493,14 +499,14 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
     const textarea = element.querySelector<HTMLTextAreaElement>('[data-testid="input.reason"]')!;
     expect(textarea.tagName.toLowerCase()).toBe('textarea');
-    expect(textarea.getAttribute('name')).toBe('reason');
+    expect(textarea.closest('[name]')!.getAttribute('name')).toBe('reason');
     expect(textarea.value).toBe('because');
   });
 
   it('gives the primitive its own <label>, and does not wrap it in a second one (§5k Rule 4)', () => {
     const element = mountDelegatingForm();
 
-    const input = element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="email"] input')!;
     const host = element.querySelector('sb-input')!;
     const label = host.querySelector('label')!;
     expect(label.getAttribute('for')).toBe(input.getAttribute('id'));
@@ -510,7 +516,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     expect(element.querySelectorAll('label').length).toBe(2); // one per delegated field
   });
 
-  it('never passes errorMessage into the primitive, so the form keeps exactly one announcer (§5k Rule 3)', () => {
+  it('never passes errorMessage into the primitive, so the form keeps exactly one announcer (§5k Rule 3)', async () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
@@ -537,6 +543,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
     };
 
     submit(element.querySelector('form')!);
+    await flush();
 
     // Both fields are invalid, so both carry the composer's own inline slot …
     expect(
@@ -554,8 +561,8 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
 
   it('propagates a form reset into each nested primitive (§5k Rule 2 — there is no implicit path)', () => {
     const element = mountDelegatingForm();
-    const input = element.querySelector<HTMLInputElement>('input[name="email"]')!;
-    const textarea = element.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="email"] input')!;
+    const textarea = element.querySelector<HTMLTextAreaElement>('[name="reason"] textarea')!;
 
     input.value = 'typed@example.com';
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -587,7 +594,7 @@ describe('DeclarativeFormElement — delegates input/textarea to the @statebloom
       parse: (draft): FormSchemaResult<unknown> => ({ data: draft, success: true }),
       submitLabel: 'Save',
     };
-    const control = configured.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const control = configured.querySelector<HTMLInputElement>('[name="email"] input')!;
     control.value = 'grace@example.com';
     control.dispatchEvent(new Event('input', { bubbles: true }));
     submit(configured.querySelector('form')!);
@@ -608,7 +615,7 @@ describe('DeclarativeForm — nested control renders per keystroke', () => {
     const el = mountForm({ fields, initialValues } as never);
     const proto = InputElement.prototype as unknown as { template(): unknown };
     const spy = vi.spyOn(proto, 'template');
-    const input = el.querySelector<HTMLInputElement>('input[name="f0"]')!;
+    const input = el.querySelector<HTMLInputElement>('[name="f0"] input')!;
     input.value = 'x';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     // Field 0's own draft render + the composer's re-push of its changed value; never the other nine.
@@ -649,9 +656,9 @@ describe('DeclarativeFormElement — re-baselines on changed initialValues', () 
     return { config, element };
   }
   const titleInput = (element: HTMLElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="title"]')!;
+    element.querySelector<HTMLInputElement>('[name="title"] input')!;
   const notesInput = (element: HTMLElement): HTMLTextAreaElement =>
-    element.querySelector<HTMLTextAreaElement>('textarea[name="notes"]')!;
+    element.querySelector<HTMLTextAreaElement>('[name="notes"] textarea')!;
   function type(control: HTMLInputElement | HTMLTextAreaElement, value: string): void {
     control.value = value;
     control.dispatchEvent(new Event('input', { bubbles: true }));
@@ -735,7 +742,7 @@ describe('DeclarativeFormElement — onCommitError', () => {
       onCommit,
       onCommitError: () => [{ message: 'Another task already uses this name.', path: ['name'] }],
     });
-    const input = element.querySelector<HTMLInputElement>('input[name="name"]')!;
+    const input = element.querySelector<HTMLInputElement>('[name="name"] input')!;
     input.value = 'Grace';
     input.dispatchEvent(new Event('input', { bubbles: true }));
 
@@ -783,7 +790,7 @@ describe('DeclarativeFormElement — onCommitError', () => {
 
     expect(alertText(unmapped)).toBe(saveFailed);
     expect(alertText(observedOnly)).toBe(saveFailed);
-    expect(unmapped.querySelector('input[name="name"]')!.getAttribute('aria-invalid')).not.toBe(
+    expect(unmapped.querySelector('[name="name"] input')!.getAttribute('aria-invalid')).not.toBe(
       'true'
     );
   });
@@ -834,7 +841,7 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
   }
 
   const controls = (element: HTMLElement): HTMLElement[] => [
-    ...element.querySelectorAll<HTMLElement>('[name], button'),
+    ...element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
   ];
 
   it('marks every control aria-disabled instead of disabling it, and unmarks it afterwards', async () => {
@@ -847,8 +854,8 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
       expect(control.matches(':disabled'), control.outerHTML).toBe(false);
       expect(control.getAttribute('aria-disabled'), control.outerHTML).toBe('true');
     }
-    expect(element.querySelector('input[name="name"]')!.hasAttribute('readonly')).toBe(true);
-    expect(element.querySelector('textarea[name="notes"]')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="name"] input')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="notes"] textarea')!.hasAttribute('readonly')).toBe(true);
     expect(element.querySelector('input[name="count"]')!.hasAttribute('readonly')).toBe(true);
 
     resolve();
@@ -897,7 +904,7 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
     reject();
     await flush();
 
-    expect(document.activeElement).toBe(element.querySelector('input[name="name"]'));
+    expect(document.activeElement).toBe(element.querySelector('[name="name"] input'));
   });
 
   it('a failed commit with no field to fix focuses the summary', async () => {
@@ -936,7 +943,7 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
     });
   }
   const input = (element: HTMLElement, name: string): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+    element.querySelector<HTMLInputElement>(`[name="${name}"] input`)!;
   const type = (element: HTMLElement, name: string, value: string): void => {
     input(element, name).value = value;
     input(element, name).dispatchEvent(new Event('input', { bubbles: true }));
@@ -944,12 +951,14 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
   const summaryText = (element: HTMLElement): string =>
     element.querySelector('[role="alert"]')?.textContent?.trim() ?? '';
 
-  it('typing in one invalid field leaves the others invalid and the summary in place', () => {
+  it('typing in one invalid field leaves the others invalid and the summary in place', async () => {
     const element = mountRequired();
     submit(element.querySelector('form')!);
+    await flush();
     expect(summaryText(element)).toBe('Review the highlighted fields.');
 
     type(element, 'first', 'a');
+    await flush();
 
     expect(input(element, 'first').getAttribute('aria-invalid')).not.toBe('true');
     expect(input(element, 'second').getAttribute('aria-invalid')).toBe('true');
@@ -957,17 +966,20 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
     expect(summaryText(element)).toBe('Review the highlighted fields.');
   });
 
-  it('once one invalid field remains, the summary names it', () => {
+  it('once one invalid field remains, the summary names it', async () => {
     const element = mountRequired();
     submit(element.querySelector('form')!);
+    await flush();
 
     type(element, 'first', 'a');
     type(element, 'second', 'b');
+    await flush();
 
     expect(summaryText(element)).toBe('Third is not valid.');
     expect(input(element, 'third').getAttribute('aria-invalid')).toBe('true');
 
     type(element, 'third', 'c');
+    await flush();
     expect(element.querySelector('[role="alert"]')).toBeNull();
   });
 });
@@ -1166,9 +1178,9 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
   }
 
   const nameInput = (element: HTMLElement): HTMLInputElement =>
-    element.querySelector<HTMLInputElement>('input[name="name"]')!;
+    element.querySelector<HTMLInputElement>('[name="name"] input')!;
   const notesArea = (element: HTMLElement): HTMLTextAreaElement =>
-    element.querySelector<HTMLTextAreaElement>('textarea[name="notes"]')!;
+    element.querySelector<HTMLTextAreaElement>('[name="notes"] textarea')!;
 
   it('restored state is shown in nested input and textarea', async () => {
     const element = mountRestorable();
@@ -1210,11 +1222,11 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
     nameInput(element).dispatchEvent(new Event('input', { bubbles: true }));
     const before = nameInput(element);
     const nested = element.querySelector('sb-input') as InputElement;
-    const configure = vi.spyOn(nested, 'configuration', 'set');
+    const written = vi.spyOn(nested, 'value', 'set');
     element.formStateRestoreCallback('not json', 'restore');
     element.formStateRestoreCallback(null, 'restore');
     await flush();
-    expect(configure).not.toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
     expect(nameInput(element)).toBe(before);
     expect(nameInput(element).value).toBe('typed');
     // A later re-render (an edit elsewhere) must not consume a stale mark either.
@@ -1251,7 +1263,7 @@ describe('DeclarativeFormElement — a restored state reaches the nested control
 
   it('a secret field is neither restored nor cleared by the resync', async () => {
     const element = mountRestorable();
-    const password = element.querySelector<HTMLInputElement>('input[name="password"]')!;
+    const password = element.querySelector<HTMLInputElement>('[name="password"] input')!;
     password.value = 'hunter2';
     password.dispatchEvent(new Event('input', { bubbles: true }));
     element.formStateRestoreCallback(
@@ -1367,7 +1379,7 @@ describe('DeclarativeFormElement — field names', () => {
 
   it('keeps the previous configuration when a later one is rejected', async () => {
     const element = mountForm();
-    const previous = element.querySelector('input[name="name"]');
+    const previous = element.querySelector('[name="name"] input');
     expect(previous).not.toBeNull();
     expect(() => {
       element.configuration = {
@@ -1381,7 +1393,7 @@ describe('DeclarativeFormElement — field names', () => {
       };
     }).toThrowError(/surrogate/);
     await flush();
-    expect(element.querySelector('input[name="name"]')).toBe(previous);
+    expect(element.querySelector('[name="name"] input')).toBe(previous);
   });
 
   it('renders names with spaces, percent signs and astral characters with distinct control ids', () => {

@@ -1584,50 +1584,269 @@
           "tagName": "sb-input",
           "description": "Default tag registered by `defineInput()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "FormAssociatedElement"
+            "name": "DeclaredElement"
           },
           "attributes": [
             {
-              "name": "disabled",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible `<label>` of the field, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "hide-label",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
-              "fieldName": "disabled"
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+              "default": "false",
+              "fieldName": "hideLabel"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the field.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "hint",
+              "type": {
+                "text": "string"
+              },
+              "description": "Help that is always there, under the field and in its description.",
+              "fieldName": "hint"
+            },
+            {
+              "name": "error-message",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown under the field while `invalid` is set, and announced when it appears.",
+              "fieldName": "errorMessage"
+            },
+            {
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false",
+              "fieldName": "invalid"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form submits the text under.",
+              "default": "''",
               "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
             },
             {
               "name": "required",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "description": "The form needs a text here. Shows a ` *` after the label.",
+              "default": "false",
               "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "type",
+              "type": {
+                "text": "'email' | 'password' | 'search' | 'tel' | 'text' | 'url'"
+              },
+              "description": "The kind of text. `password` also keeps the text out of the browser's stored form state.",
+              "default": "'text'",
+              "fieldName": "type"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Height, padding and type size: 32, 40 or 48 pixels high.",
+              "default": "'md'",
+              "fieldName": "size"
+            },
+            {
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "placeholder"
+            },
+            {
+              "name": "autocomplete",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the browser may fill in: `on`, `off` or an autofill token such as `email`.",
+              "fieldName": "autocomplete"
+            },
+            {
+              "name": "inputmode",
+              "type": {
+                "text": "'decimal' | 'email' | 'none' | 'numeric' | 'search' | 'tel' | 'text' | 'url'"
+              },
+              "description": "The on-screen keyboard a touch device shows.",
+              "fieldName": "inputMode"
+            },
+            {
+              "name": "enterkeyhint",
+              "type": {
+                "text": "'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send'"
+              },
+              "description": "The label of the Enter key on an on-screen keyboard.",
+              "fieldName": "enterKeyHint"
+            },
+            {
+              "name": "maxlength",
+              "type": {
+                "text": "number"
+              },
+              "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`.",
+              "fieldName": "maxLength"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             }
           ],
           "members": [
             {
               "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible `<label>` of the field, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "hideLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense toolbar.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the field."
+            },
+            {
+              "kind": "field",
+              "name": "hint",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Help that is always there, under the field and in its description."
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown under the field while `invalid` is set, and announced when it appears."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form submits the text under.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "string"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
             },
             {
               "kind": "field",
@@ -1635,7 +1854,116 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+              "description": "The form needs a text here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'email' | 'password' | 'search' | 'tel' | 'text' | 'url'"
+              },
+              "description": "The kind of text. `password` also keeps the text out of the browser's stored form state.",
+              "default": "'text'"
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Height, padding and type size: 32, 40 or 48 pixels high.",
+              "default": "'md'"
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "autocomplete",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "What the browser may fill in: `on`, `off` or an autofill token such as `email`."
+            },
+            {
+              "kind": "field",
+              "name": "inputMode",
+              "type": {
+                "text": "'decimal' | 'email' | 'none' | 'numeric' | 'search' | 'tel' | 'text' | 'url' | undefined"
+              },
+              "description": "The on-screen keyboard a touch device shows."
+            },
+            {
+              "kind": "field",
+              "name": "enterKeyHint",
+              "type": {
+                "text": "'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send' | undefined"
+              },
+              "description": "The label of the Enter key on an on-screen keyboard."
+            },
+            {
+              "kind": "field",
+              "name": "maxLength",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`."
+            },
+            {
+              "kind": "field",
+              "name": "prefixAddon",
+              "type": {
+                "text": "InputAddon | undefined"
+              },
+              "description": "An icon, a text or a control before the field, inside its border."
+            },
+            {
+              "kind": "field",
+              "name": "suffixAddon",
+              "type": {
+                "text": "InputAddon | undefined"
+              },
+              "description": "An icon, a text or a control after the field, inside its border."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -1681,64 +2009,6 @@
               },
               "description": "Whether the element takes part in validation: `false` while it is disabled.",
               "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "readOnly",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "string"
-              },
-              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "string"
-              },
-              "description": "What a form reset restores, and what shows until something changes the value."
-            },
-            {
-              "kind": "field",
-              "name": "isDirty",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "InputConfiguration"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
-            },
-            {
-              "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<FormMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
-              "name": "type",
-              "type": {
-                "text": "InputType"
-              },
-              "description": "The kind of text the field takes.",
-              "readonly": true
             }
           ],
           "events": [
@@ -1747,30 +2017,20 @@
               "type": {
                 "text": "InputEvent"
               },
-              "description": "The value changes."
+              "description": "The native event."
             },
             {
               "name": "change",
               "type": {
                 "text": "Event"
               },
-              "description": "The value is committed."
+              "description": "The native event."
             }
           ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": [
-            {
-              "name": "loading"
-            },
-            {
-              "name": "readonly"
-            },
-            {
-              "name": "dirty"
-            }
-          ]
+          "cssStates": []
         }
       ],
       "exports": [
@@ -2805,50 +3065,252 @@
           "tagName": "sb-textarea",
           "description": "Default tag registered by `defineTextarea()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "FormAssociatedElement"
+            "name": "DeclaredElement"
           },
           "attributes": [
             {
-              "name": "disabled",
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The visible `<label>` of the field, and its name.",
+              "fieldName": "label"
+            },
+            {
+              "name": "hide-label",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
-              "fieldName": "disabled"
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense layout.",
+              "default": "false",
+              "fieldName": "hideLabel"
+            },
+            {
+              "name": "labelledby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`.",
+              "fieldName": "labelledby"
+            },
+            {
+              "name": "describedby",
+              "type": {
+                "text": "string"
+              },
+              "description": "Ids of elements that describe the field.",
+              "fieldName": "describedby"
+            },
+            {
+              "name": "hint",
+              "type": {
+                "text": "string"
+              },
+              "description": "Help that is always there, under the field and in its description.",
+              "fieldName": "hint"
+            },
+            {
+              "name": "error-message",
+              "type": {
+                "text": "string"
+              },
+              "description": "Shown under the field while `invalid` is set, and announced when it appears.",
+              "fieldName": "errorMessage"
+            },
+            {
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false",
+              "fieldName": "invalid"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "description": "The name the form submits the text under.",
+              "default": "''",
               "fieldName": "name"
+            },
+            {
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''",
+              "fieldName": "defaultValue"
             },
             {
               "name": "required",
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "description": "The form needs a text here. Shows a ` *` after the label.",
+              "default": "false",
               "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "rows",
+              "type": {
+                "text": "number"
+              },
+              "description": "The lines of text it is high to start with. The browser takes 2.",
+              "fieldName": "rows"
+            },
+            {
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Least height, padding and type size.",
+              "default": "'md'",
+              "fieldName": "size"
+            },
+            {
+              "name": "placeholder",
+              "type": {
+                "text": "string"
+              },
+              "fieldName": "placeholder"
+            },
+            {
+              "name": "autocomplete",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the browser may fill in: `on`, `off` or an autofill token such as `street-address`.",
+              "fieldName": "autocomplete"
+            },
+            {
+              "name": "maxlength",
+              "type": {
+                "text": "number"
+              },
+              "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`.",
+              "fieldName": "maxLength"
+            },
+            {
+              "name": "root-class",
+              "type": {
+                "text": "string"
+              },
+              "description": "Classes for the root the element renders.",
+              "fieldName": "rootClass"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
             }
           ],
           "members": [
             {
               "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The visible `<label>` of the field, and its name."
+            },
+            {
+              "kind": "field",
+              "name": "hideLabel",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Hides `label` visually and keeps it as the accessible name, for a dense layout.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "labelledby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of the elements that name the field, in place of `label`."
+            },
+            {
+              "kind": "field",
+              "name": "describedby",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Ids of elements that describe the field."
+            },
+            {
+              "kind": "field",
+              "name": "hint",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Help that is always there, under the field and in its description."
+            },
+            {
+              "kind": "field",
+              "name": "errorMessage",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Shown under the field while `invalid` is set, and announced when it appears."
+            },
+            {
+              "kind": "field",
+              "name": "invalid",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Marks the field as invalid. The page decides when; say why with `errorMessage`.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
               "name": "name",
               "type": {
                 "text": "string"
               },
-              "description": "The name the value is submitted under. Reflects the `name` attribute."
+              "description": "The name the form submits the text under.",
+              "default": "''",
+              "reflects": true
             },
             {
               "kind": "field",
-              "name": "disabled",
+              "name": "value",
               "type": {
-                "text": "boolean"
+                "text": "string"
               },
-              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+              "description": "The text in the field. The attribute sets `defaultValue`, which a form reset restores.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `value` until it is changed, and after a form reset.",
+              "default": "''"
             },
             {
               "kind": "field",
@@ -2856,7 +3318,83 @@
               "type": {
                 "text": "boolean"
               },
-              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+              "description": "The form needs a text here. Shows a ` *` after the label.",
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "default": "false",
+              "reflects": true
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The lines of text it is high to start with. The browser takes 2."
+            },
+            {
+              "kind": "field",
+              "name": "size",
+              "type": {
+                "text": "'sm' | 'md' | 'lg'"
+              },
+              "description": "Least height, padding and type size.",
+              "default": "'md'"
+            },
+            {
+              "kind": "field",
+              "name": "placeholder",
+              "type": {
+                "text": "string | undefined"
+              }
+            },
+            {
+              "kind": "field",
+              "name": "autocomplete",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "What the browser may fill in: `on`, `off` or an autofill token such as `street-address`."
+            },
+            {
+              "kind": "field",
+              "name": "maxLength",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The browser refuses text past this length and says nothing, so state the limit in `hint`."
+            },
+            {
+              "kind": "field",
+              "name": "rootClass",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "Classes for the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             },
             {
               "kind": "field",
@@ -2905,55 +3443,6 @@
             },
             {
               "kind": "field",
-              "name": "readOnly",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
-            },
-            {
-              "kind": "field",
-              "name": "value",
-              "type": {
-                "text": "string"
-              },
-              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
-            },
-            {
-              "kind": "field",
-              "name": "defaultValue",
-              "type": {
-                "text": "string"
-              },
-              "description": "What a form reset restores, and what shows until something changes the value."
-            },
-            {
-              "kind": "field",
-              "name": "isDirty",
-              "type": {
-                "text": "boolean"
-              },
-              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
-              "readonly": true
-            },
-            {
-              "kind": "field",
-              "name": "configuration",
-              "type": {
-                "text": "TextareaConfiguration"
-              },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
-            },
-            {
-              "kind": "field",
-              "name": "messages",
-              "type": {
-                "text": "Partial<FormMessages> | undefined"
-              },
-              "description": "Overrides the built-in text for this element."
-            },
-            {
-              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'textarea'"
@@ -2968,30 +3457,20 @@
               "type": {
                 "text": "InputEvent"
               },
-              "description": "The value changes."
+              "description": "The native event."
             },
             {
               "name": "change",
               "type": {
                 "text": "Event"
               },
-              "description": "The value is committed."
+              "description": "The native event."
             }
           ],
           "slots": [],
           "cssParts": [],
           "cssProperties": [],
-          "cssStates": [
-            {
-              "name": "loading"
-            },
-            {
-              "name": "readonly"
-            },
-            {
-              "name": "dirty"
-            }
-          ]
+          "cssStates": []
         }
       ],
       "exports": [

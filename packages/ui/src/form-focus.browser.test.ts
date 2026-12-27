@@ -49,7 +49,7 @@ defineDeclarativeForm();
 window.submits = 0;
 const form = document.getElementById('form');
 form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
-document.getElementById('input').configuration = { label: 'Name' };
+document.getElementById('input').label = 'Name';
 document.getElementById('slider').configuration = { label: 'Volume', value: 5 };
 document.getElementById('range').configuration = { label: 'Price', value: [2, 8] };
 document.getElementById('dp-entry').configuration = { label: 'Start date', textEntry: true };
@@ -163,13 +163,12 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
   it('keeps the same focused <input> and caret when an addon appears and disappears', async () => {
     await page.focus('#input input');
     await page.keyboard.type('abc');
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
       input.__mark = true;
-      const host = document.getElementById('input') as HTMLElement & {
-        configuration: unknown;
-      };
-      host.configuration = { label: 'Name', suffixAddon: { content: 'kg', kind: 'text' } };
+      const host = document.querySelector('sb-input')!;
+      host.suffixAddon = { content: 'kg', kind: 'text' };
+      await host.updateComplete;
     });
     const withAddon = await page.evaluate(() => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
@@ -182,9 +181,10 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     });
     expect(withAddon).toEqual({ caret: 3, focused: true, marked: true, value: 'abc' });
 
-    await page.evaluate(() => {
-      (document.getElementById('input') as HTMLElement & { configuration: unknown }).configuration =
-        { label: 'Name' };
+    await page.evaluate(async () => {
+      const host = document.querySelector('sb-input')!;
+      host.suffixAddon = undefined;
+      await host.updateComplete;
     });
     const withoutAddon = await page.evaluate(() => {
       const input = document.querySelector('#input input') as HTMLInputElement & { __mark?: true };
@@ -259,9 +259,7 @@ describe.each(engines)('form control focus in %s', (_name, type) => {
     await blur();
     await page.evaluate(() => (document.getElementById('decl') as HTMLElement).focus());
     expect(
-      await page.evaluate(() =>
-        (document.activeElement as HTMLInputElement | null)?.getAttribute('name')
-      )
+      await page.evaluate(() => document.activeElement?.closest('sb-input')?.getAttribute('name'))
     ).toBe('first');
   });
 

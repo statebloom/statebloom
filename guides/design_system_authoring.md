@@ -474,14 +474,12 @@ export const defineMemberPicker = (tag = 'app-member-picker') =>
     tag,
     state: () => ({ query: signal(''), open: signal(false) }),
     template: ({ query, open }) => html`
-      <sb-input
-        .configuration=${{
-          label: 'Filter members',
-          hideLabel: true,
-          placeholder: 'Filter members…',
-          onInput: (v: string) => query.set(v),
-        }}
-      ></sb-input>
+      ${input({
+        hideLabel: true,
+        label: 'Filter members',
+        onInput: (text) => query.set(text),
+        placeholder: 'Filter members…',
+      })}
       ${open() ? renderResults(query()) : nothing}
     `,
   });
@@ -1414,8 +1412,8 @@ host whose catalog registers a glyph as a bare fragment gets it unmirrored, and 
 
 A form-associated primitive (`InputElement`, `TextareaElement`) can nest inside a form-associated
 **composer** (`DeclarativeFormElement`, or any `FormAssociatedElement` subclass with its own `draft`).
-Both sides derive from `FormAssociatedElement`, so both have an `ElementInternals`, a draft, a validity
-map, and a render loop. Left unspecified, they fight. This section is the nesting contract.
+Both sides have an `ElementInternals`, a value and a render loop, and the composer a draft and a validity
+map as well. Left unspecified, they fight. This section is the nesting contract.
 
 ### Rule 1: the composer lives in `@statebloom/ui`, never the reverse
 
@@ -1441,13 +1439,9 @@ A schema-driven form is a _composer of primitives_, the same category as `dialog
   category that routes a `@statebloom/ui` element into `@statebloom/view` at runtime; the dependency
   edge the layering rule forbids, merely deferred to call time, and invisible to the module graph that
   is supposed to enforce it.
-- **The composer takes the nested tags.** It cannot render literal `sb-input`/`sb-textarea` tags. The
-  Custom Elements spec forbids one constructor under two tag names and `defineElement` fails loud on
-  it, so a host that has already bound `InputElement`/`TextareaElement` to non-default tags would throw
-  at boot. `defineDeclarativeForm(tag, options)` therefore takes `inputTag`/`textareaTag`, exactly as
-  `dialog()` takes `options.tag`. The composer
-  creates the nested elements with `document.createElement` and hands lit the node, since a dynamic tag
-  NAME is not expressible in a lit template without `lit-html/directives/static.js`.
+- **The composer renders the primitives through their factories** (`input()`, `textarea()`). A factory
+  registers its element on the first call, or uses the tag the host has bound the class to, so the
+  composer names no tag. The Custom Elements spec forbids one constructor under two tag names.
 
 If a shared _convention_ (not an element) is needed by both layers, it moves **down** into
 `@statebloom/view` (the `visuallyHiddenClass` precedent) never injected upward.
@@ -1455,45 +1449,18 @@ If a shared _convention_ (not an element) is needed by both layers, it moves **d
 ### Rule 2: the composer owns the draft; the primitive is a controlled renderer
 
 The nested primitive does **not** participate in the outer form on its own behalf. The composer keeps
-its single authoritative `draft`, and the primitive receives value + state as configuration and
+its single authoritative `draft`, and the primitive receives value + state as options and
 reports edits back through `onInput`. Concretely, the composer passes `invalid`, `value`, `disabled`,
 and the presentational metadata; the primitive never becomes a second source of truth.
 
-The base class requires this ownership model. `FormAssociatedElement.configurationIdentity()` defaults to `undefined` ("always the same entity") so after the first assignment every `.configuration =` **keeps** the
-existing draft. That default is deliberate and documented as load-bearing for _content-shaped_
-primitives, naming `input`/`textarea` explicitly: a caller re-rendering for an unrelated reason must
-not clobber the user's in-progress typing. The consequence for nesting is that a nested primitive's
-draft is **not** re-derivable from a pushed configuration, so the composer cannot use configuration as
-a write channel for value. Two obligations follow:
-
-- **Every draft replacement must be propagated explicitly.** There are three paths: a reset, a
-  re-baseline that changes a field, and a restored form state (`formStateRestoreCallback`). Each one
-  replaces the composer's draft without touching the primitive's. `DeclarativeFormElement` marks its
-  nested primitives for a rebuild from the new draft on all three: `resetDraft()`, the re-baseline in
-  `configurationChanged`, and `restoreDraft` (only when the restored state yields a draft; an ignored
-  state marks nothing). Without the restore mark the inputs show stale text while the form submits
-  the restored values. The reset case in detail:
-- **Reset must be propagated explicitly.** `FormAssociatedElement.resetDraft()` (and
-  `formResetCallback`) rebuilds only the composer's own draft. A nested primitive holds a stale value
-  until the composer calls the primitive's public `resetDraft()` too: an uncontrolled configuration
-  re-pushed with the freshly reset value keeps the primitive's draft, so there is no implicit path.
-  `DeclarativeFormElement` keeps an instance map of its mounted nested primitives, and its
-  `resetDraft()` iterates it.
-- **Do not "fix" this by overriding `configurationIdentity` on the primitive.** That would restore
-  configuration-as-write-channel at the cost of discarding typed input on every unrelated re-render;
-  the exact regression the default exists to prevent, and one a caller would hit immediately if it
-  pushes a refreshed `DeclarativeFormConfiguration` onto an open, half-filled form on every store tick.
-  - **`controlled: true` is not a loophole.** `InputElement` overrides `configurationIdentity()`, but
-    only to honour an explicit `controlled: true` on the configuration; every configuration that omits
-    the flag still returns the base's `undefined` sentinel, so the default above holds. `controlled` is
-    for a caller whose value has an external source of truth (a URL-derived search box). A composer
-    must **not** use it to make configuration a write channel for a nested primitive's value; the
-    every-tick re-push is precisely the traffic that would then clobber a half-filled form.
-    `DeclarativeFormElement` does not use it; explicit reset propagation is the supported path.
-    The inner native `<input name="…">` remains a light-DOM descendant of the composer's `<form>`, so it
-    is still matched by the base's `querySelectorAll('[name]')` reconciliation pass
-    (`form-associated-element.ts`) exactly as a hand-rolled `<input>` is. That is what makes the
-    controlled-renderer model work at all, and it is why `name` must keep reaching the inner control.
+- **Pass `value`, never `defaultValue`.** A factory writes `value` on every render, so every replacement
+  of the draft (a reset, a new record, a restored form state) reaches the field with the next render, and
+  the edit that comes back through `onInput` is what the next render writes.
+- **Key the fields by name.** A field that takes the element of another one takes its focus and its
+  latched secret with it. `DeclarativeFormElement` uses `keyedRepeat`.
+- **`name` goes on the primitive's tag.** The base finds a control by `[name]` and, for a primitive,
+  writes the error's id and the invalid state to its `describedby` and `invalid` options. A raw control
+  gets `aria-describedby` and `aria-invalid`.
 
 ### Rule 3: one announcer, and the composer owns `aria-describedby`
 
@@ -1506,30 +1473,16 @@ The composer's per-field error slot wins; the primitive's does not render.
   primitive therefore introduces a second announcer and is prohibited.** Pass `invalid` only: it
   drives `aria-invalid`, the `data-invalid` styling seam, and the border treatment, which is the whole
   visual/assistive signal the primitive legitimately owns.
-- The composer's `fieldErrorId` merge policy stays authoritative. Note the ordering hazard it
-  creates: the base writes `aria-invalid`/`aria-describedby` imperatively on the matched control and
-  _then_ the caller re-renders (`handleSubmit` → `applyValidationIssues` → `requestRender`;
-  `onFocusOut` → `refreshTouchedValidation` → `requestRender`). A nested primitive that re-renders
-  those same attributes from its own configuration will **wipe** the imperatively-written values. So a
-  primitive used as a controlled renderer must either be given the same `aria-describedby` the base
-  would write, or the base's write must be the only writer. Whichever is chosen, it must be chosen;
-  the failure mode is silent and only shows up in assistive tech.
-- **The nested primitive's own validation sweep.** The nested primitive is itself a
-  `FormAssociatedElement`, so its inherited `clearValidation()` sweeps `[aria-invalid="true"]`
-  **inside its own host**: which is the very native control the composer's base is managing, and it
-  runs on the primitive's `updateDraft()`, i.e. BEFORE the `onInput` callback reaches the composer. It
-  therefore strips the `aria-invalid="true"` marker the composer's base keys its describedby walk-back
-  off, stranding a `declarative-form-<seq>-<field>-error` token pointing at a slot the same re-render
-  removes: a dangling idref, visible only in assistive tech. `DeclarativeFormElement.updateDraft()`
-  overrides to restore that marker for every still-invalid field before delegating to `super`, handing
-  the base the DOM state it wrote and expects to find. **Any composer nesting a form-associated
-  primitive inherits this hazard**: it is a property of two `FormAssociatedElement`s sharing one native
-  control, including other pairs of elements.
+- The composer's `fieldErrorId` merge policy stays authoritative. The base edits single ids in the
+  description of a control, before the caller re-renders (`handleSubmit` → `applyValidationIssues` →
+  `requestRender`). So a composer's template must not bind `aria-describedby` on a raw control or
+  `describedby` on a primitive: the binding would **wipe** those ids. The failure is silent and only
+  shows up in assistive tech.
 
 ### Rule 4: `id` is internal; `testId` and `name` are the contract
 
-`InputElement` refuses a caller-chosen `id` by design (`packages/ui/src/input.ts`): a
-pinned caller id becomes a duplicate-id defect the moment the same configuration renders twice.
+The id of the field inside `InputElement` is generated (`packages/ui/src/input.ts`): one the caller
+chose would be a duplicate as soon as the same form is on the page twice.
 A composer must therefore not depend on the control's id. `DeclarativeFormElement`'s
 `declarative-form-control-{seq}-{name}` control id of a select or number field
 (`declarative-form-element.ts`) is _not_ part of any external contract and may change; its

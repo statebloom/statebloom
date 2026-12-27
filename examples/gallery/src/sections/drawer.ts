@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { drawer, type DrawerPlacement } from '@statebloom/ui/drawer';
-import { defineInput } from '@statebloom/ui/input';
+import { input } from '@statebloom/ui/input';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -27,7 +27,6 @@ export const section: GallerySection = {
     { keys: 'Escape', action: 'Close the drawer and return focus to the button that opened it.' },
   ],
   render: () => {
-    defineInput(); // registers <sb-input>
     const applied = signal('No filter applied.');
 
     function open(placement: DrawerPlacement): void {
@@ -36,16 +35,14 @@ export const section: GallerySection = {
         placement,
         title: 'Filter tasks',
         description: 'Show only tasks whose title contains the text.',
-        body: html`<sb-input
-          .configuration=${{
-            autocomplete: 'off',
-            label: 'Title contains',
-            name: `drawer-filter-${placement}`,
-            onInput: (value: string) => {
-              draft = value;
-            },
-          }}
-        ></sb-input>`,
+        body: input({
+          autocomplete: 'off',
+          label: 'Title contains',
+          name: `drawer-filter-${placement}`,
+          onInput: (value) => {
+            draft = value;
+          },
+        }),
         actions: [
           { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
           {

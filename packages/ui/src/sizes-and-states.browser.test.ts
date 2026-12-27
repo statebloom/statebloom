@@ -41,8 +41,8 @@ render(
     \${button({ testId: 'primary', variant: 'primary' }, 'Primary')}
     \${skeleton({ testId: 'skeleton' })}
     <sb-declarative-form .configuration=\${{ cancelLabel: 'Cancel', fields: [], initialValues: {}, onCancel: () => {}, onCommit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' }}></sb-declarative-form>
-    \${sizes.map((size) => html\`<sb-input data-size=\${size} .configuration=\${{ label: 'Name ' + size, size }}></sb-input>\`)}
-    \${sizes.map((size) => html\`<sb-textarea data-size=\${size} .configuration=\${{ label: 'Note ' + size, size }}></sb-textarea>\`)}
+    \${sizes.map((size) => html\`<sb-input data-size=\${size} label=\${'Name ' + size} size=\${size}></sb-input>\`)}
+    \${sizes.map((size) => html\`<sb-textarea data-size=\${size} label=\${'Note ' + size} size=\${size}></sb-textarea>\`)}
     \${sizes.map((size) => html\`<div data-select-size=\${size} class=\${selectTriggerClass({ size })}>Choose</div>\`)}
   \`,
   document.getElementById('root')

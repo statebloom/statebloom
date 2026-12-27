@@ -60,7 +60,7 @@ const control = (tag: string, configuration: object): Row => ({
 
 /** They have `messages` from `FormAssociatedElement` and no text of their own: their value is checked by
  * the native control inside, in the language of the browser. */
-const VALIDATED_BY_THE_BROWSER = ['sb-input', 'sb-input-otp', 'sb-textarea'];
+const VALIDATED_BY_THE_BROWSER = ['sb-input-otp'];
 
 const grid = {
   columns: [{ cell: (row: string) => row, header: 'Name', key: 'name', sortable: true }],

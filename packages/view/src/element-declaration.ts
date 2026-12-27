@@ -58,6 +58,16 @@ export interface ElementPropDeclaration<T extends ViewPropValue = ViewPropValue>
   readonly type?: 'number' | 'string' | readonly [string, ...string[]];
 }
 
+declare const textType: unique symbol;
+/**
+ * A `{ type: 'string' }` option whose text has a narrower type than `string`, too large a set to list
+ * as choices: `{ type: 'string' } as TextOption<AutocompleteToken>`. Only the type checker sees it.
+ */
+export interface TextOption<T extends string> extends ElementPropDeclaration<string> {
+  readonly [textType]: T;
+  readonly type: 'string';
+}
+
 /** The `props` of an element declaration: an option name mapped to its default or its declaration. */
 export type ElementProps = Record<string, ElementPropDeclaration | ViewPropValue>;
 
@@ -95,6 +105,9 @@ export interface ElementDeclaration<
   readonly children?: 'content';
   /** The control that takes focus, label clicks and, when an author wrote it, the element's styles. */
   readonly control?: ElementControl;
+  /** Options besides {@link formValue} that the user changes too, such as `indeterminate`. The factory
+   * writes them on every render, as it does the value. */
+  readonly current?: readonly string[];
   /** The utility class that gives the tag its `display`. It is left out while the tag is `hidden`. */
   readonly display?: string;
   readonly events?: E;
@@ -121,15 +134,17 @@ type HasDefault<E> = E extends { readonly type: unknown }
     ? true
     : false
   : true;
-type BaseValue<E> = E extends { readonly type: readonly (infer V)[] }
-  ? V
-  : E extends { readonly type: 'string' }
-    ? string
-    : E extends { readonly type: 'number' }
-      ? number
-      : E extends { readonly default: infer T }
-        ? WidenPropLiteral<T>
-        : WidenPropLiteral<E>;
+type BaseValue<E> = E extends { readonly [textType]: infer T }
+  ? T
+  : E extends { readonly type: readonly (infer V)[] }
+    ? V
+    : E extends { readonly type: 'string' }
+      ? string
+      : E extends { readonly type: 'number' }
+        ? number
+        : E extends { readonly default: infer T }
+          ? WidenPropLiteral<T>
+          : WidenPropLiteral<E>;
 /** The value one `props` entry holds. */
 type OptionValue<E> =
   | BaseValue<E>
@@ -267,7 +282,7 @@ export interface ResolvedDeclaration {
   readonly observedAttributes: readonly string[];
 }
 
-const property = (name: string, initial: unknown): ResolvedOption => ({
+const property = (name: string, initial: unknown, native = false): ResolvedOption => ({
   attribute: undefined,
   choices: undefined,
   conversion: undefined,
@@ -275,7 +290,7 @@ const property = (name: string, initial: unknown): ResolvedOption => ({
   fallback: undefined,
   kind: 'property',
   name,
-  native: false,
+  native,
   pair: undefined,
   reflect: false,
   rich: false,
@@ -349,7 +364,9 @@ export function resolveDeclaration(declaration: AnyElementDeclaration): Resolved
   for (const [name, entry] of Object.entries(props)) {
     resolveProp(name, entry, native.includes(name)).forEach(add);
   }
-  for (const [name, initial] of Object.entries(properties)) add(property(name, initial));
+  for (const [name, initial] of Object.entries(properties)) {
+    add(property(name, initial, native.includes(name)));
+  }
   if (declaration.messages !== undefined) add(property('messages', undefined));
   if (declaration.rootClass === true) resolveProp('rootClass', { type: 'string' }).forEach(add);
   resolveProp('testId', { type: 'string' }).forEach(add);

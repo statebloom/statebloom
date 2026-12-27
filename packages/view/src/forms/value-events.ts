@@ -3,7 +3,7 @@
 // the validity are updated. A `callback` of a `configuration` runs after the event.
 
 /** What an `input` event takes over from the platform event behind it. */
-type InputSource = Partial<Pick<InputEvent, 'data' | 'inputType' | 'isComposing'>>;
+export type InputSource = Partial<Pick<InputEvent, 'data' | 'inputType' | 'isComposing'>>;
 
 /** A new `input` or `change` event, bubbling as the platform's. */
 export function valueEvent(type: 'change' | 'input', original?: InputSource): Event {

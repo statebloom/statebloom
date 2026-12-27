@@ -39,7 +39,7 @@ import {
   type ResolvedDeclaration,
   type ResolvedOption,
 } from './element-declaration.js';
-import { valueEvent } from './forms/value-events.js';
+import { valueEvent, type InputSource } from './forms/value-events.js';
 import { HTMLElementBase } from './html-element-base.js';
 import type { MessageSource } from './messages.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
@@ -224,16 +224,16 @@ export abstract class DeclaredElement<
    * `input` takes the platform event behind it, if there is one, in place of a detail. */
   protected emit<K extends keyof EventsOf<D> & string>(
     name: K,
-    ...detail: ViewEventDetailArgs<
-      EventsOf<D>[K] extends ViewEventDeclaration<unknown> ? EventsOf<D>[K] : ViewEventDeclaration
-    >
+    ...detail: EventsOf<D>[K] extends ViewEventDeclaration<unknown>
+      ? ViewEventDetailArgs<EventsOf<D>[K]>
+      : [original?: InputSource]
   ): boolean {
     const declared = this.#definition.declaration.events?.[name];
     if (declared === undefined) throw new Error(`<${this.localName}> declares no event "${name}".`);
     return this.dispatchEvent(
       declared === 'native'
         ? name === 'input' || name === 'change'
-          ? valueEvent(name as 'change' | 'input', detail[0] as InputEvent | undefined)
+          ? valueEvent(name as 'change' | 'input', detail[0] as InputSource | undefined)
           : new Event(name, { bubbles: true })
         : new CustomEvent(name, {
             bubbles: declared.bubbles ?? true,
@@ -433,8 +433,10 @@ export abstract class DeclaredElement<
   }
 
   #writeControl(control: HTMLElement, option: ResolvedOption, value: unknown): void {
-    const next = value ?? option.default ?? '';
-    Reflect.set(control, option.name, typeof next === 'number' ? String(next) : next);
+    const next = value ?? option.default;
+    // An empty text is no neutral value for every member: `maxLength = ''` allows no character.
+    if (next === undefined) control.removeAttribute(option.attribute!);
+    else Reflect.set(control, option.name, typeof next === 'number' ? String(next) : next);
   }
 
   #reflect({ attribute, name }: ResolvedOption, value: unknown): void {

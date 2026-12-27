@@ -6,6 +6,7 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineAvatar } from './avatar.js';
 import { defineCheckbox } from './checkbox.js';
 import { defineDatePicker } from './date-picker.js';
+import { setOptions } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
@@ -13,14 +14,6 @@ import { defineSlider } from './slider.js';
 import { defineSwitch } from './switch.js';
 import { defineTabs } from './tabs.js';
 import { defineTextarea } from './textarea.js';
-
-type Configurable = HTMLElement & { configuration: unknown };
-
-/** Give `element` its options: as properties of its own, or through `configuration`. */
-const configure = (element: Configurable, options: object): void => {
-  if (element.localName === 'sb-switch') Object.assign(element, options);
-  else element.configuration = options;
-};
 
 const noop = (): void => {};
 /** Each tag with two configurations and the text or value only that one shows. */
@@ -105,12 +98,12 @@ function formOf(label: string): object {
   };
 }
 
-const early = new Map<string, Configurable>();
+const early = new Map<string, HTMLElement>();
 
 beforeAll(() => {
   for (const { first, tag } of CONTROLS) {
-    const element = document.createElement(tag) as Configurable;
-    configure(element, first[0]);
+    const element = document.createElement(tag);
+    setOptions(element, first[0]);
     document.body.append(element);
     early.set(tag, element);
   }
@@ -122,9 +115,9 @@ afterEach(() => document.body.replaceChildren());
 const shown = (element: HTMLElement): boolean => element.getClientRects().length > 0;
 
 describe.each(CONTROLS)('<$tag>', ({ first, second, tag }) => {
-  const mount = (prepare: (element: Configurable) => void = noop): Configurable => {
-    const element = document.createElement(tag) as Configurable;
-    configure(element, first[0]);
+  const mount = (prepare: (element: HTMLElement) => void = noop): HTMLElement => {
+    const element = document.createElement(tag);
+    setOptions(element, first[0]);
     prepare(element);
     document.body.append(element);
     return element;
@@ -134,7 +127,7 @@ describe.each(CONTROLS)('<$tag>', ({ first, second, tag }) => {
     const element = early.get(tag)!;
     document.body.append(element);
     await expect.poll(() => element.textContent).toContain(first[1]);
-    configure(element, second[0]);
+    setOptions(element, second[0]);
     await expect.poll(() => element.textContent).toContain(second[1]);
   });
 

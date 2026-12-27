@@ -313,6 +313,32 @@ const labelledControl = (
     },
   ],
 });
+/** A form control with a label the host changes. */
+const field = (
+  define: () => void,
+  control: string,
+  triggers: NonNullable<ComponentCase['triggers']>,
+  keeps: NonNullable<ComponentCase['keeps']>,
+  properties: Readonly<Record<string, unknown>> = {}
+): ComponentCase => ({
+  define,
+  focus: control,
+  keeps,
+  read: text('label'),
+  states: () => [
+    {
+      attributes: { name: 'field' },
+      properties: { ...properties, label: 'First' },
+      shows: 'First',
+    },
+    {
+      attributes: { name: 'field' },
+      properties: { ...properties, label: 'Second' },
+      shows: 'Second',
+    },
+  ],
+  triggers,
+});
 /** A component that only shows what it is given. */
 const shown = (
   define: () => void,
@@ -543,14 +569,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ],
     triggers: { 'error-state-action': click('button') },
   },
-  'sb-input': labelledControl(
-    defineInput,
-    {},
-    'onInput',
-    'input',
-    valueTriggers(type('Bergen'), commit('Tromso')),
-    { change: type('Oslo'), read: property('value', 'input') }
-  ),
+  'sb-input': field(defineInput, 'input', valueTriggers(type('Bergen'), commit('Tromso')), {
+    change: type('Oslo'),
+    read: property('value', 'input'),
+  }),
   'sb-input-otp': labelledControl(
     defineInputOtp,
     {},
@@ -744,20 +766,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ label: 'Loading mail' }, 'mail'],
     [{ label: 'Loading files' }, 'files']
   ),
-  'sb-switch': {
-    define: defineSwitch,
-    focus: '[role="switch"]',
-    keeps: {
-      change: click('[role="switch"]'),
-      read: attribute('aria-checked', '[role="switch"]'),
-    },
-    read: text('label'),
-    states: () => [
-      { attributes: { name: 'alerts' }, properties: { label: 'First' }, shows: 'First' },
-      { attributes: { name: 'alerts' }, properties: { label: 'Second' }, shows: 'Second' },
-    ],
-    triggers: valueTriggers(click('[role="switch"]')),
-  },
+  'sb-switch': field(defineSwitch, '[role="switch"]', valueTriggers(click('[role="switch"]')), {
+    change: click('[role="switch"]'),
+    read: attribute('aria-checked', '[role="switch"]'),
+  }),
   'sb-sync-status': shown(
     defineSyncStatus,
     text('p'),
@@ -784,14 +796,10 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       })) as unknown as readonly [ComponentState, ComponentState],
     triggers: valueTriggers(click('[data-tab-value="a"]'), click('[data-tab-value="b"]')),
   },
-  'sb-textarea': labelledControl(
-    defineTextarea,
-    {},
-    'onInput',
-    'textarea',
-    valueTriggers(type('More'), commit('Less')),
-    { change: type('Notes'), read: property('value', 'textarea') }
-  ),
+  'sb-textarea': field(defineTextarea, 'textarea', valueTriggers(type('More'), commit('Less')), {
+    change: type('Notes'),
+    read: property('value', 'textarea'),
+  }),
   'sb-toaster': {
     define: () => defineToaster(),
     keeps: {

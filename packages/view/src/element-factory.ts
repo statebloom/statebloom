@@ -64,7 +64,10 @@ class OptionsDirective extends Directive {
     }
     for (const [name, value] of Object.entries(options)) {
       // A current value is written on every render, which undoes an edit the host did not accept.
-      const current = definition.byName.get(name)?.fallback !== undefined && value !== undefined;
+      const current =
+        value !== undefined &&
+        (definition.byName.get(name)?.fallback !== undefined ||
+          definition.declaration.current?.includes(name) === true);
       if (current || !Object.is(previous[name], value)) this.#set(element, definition, name, value);
     }
     return noChange;

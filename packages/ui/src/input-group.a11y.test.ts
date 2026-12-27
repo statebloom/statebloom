@@ -3,22 +3,14 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { html } from '@statebloom/view';
-import { InputElement, type InputAddon, type InputConfiguration } from './input.js';
+import { defineInput, type InputAddon, type InputElement } from './input.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
-// Guard registration: the transform may prune the module-level `defineElement` side effect when
-// the element is only referenced in erased type positions, leaving an un-upgraded element
-//. `input.a11y.test.ts` carries the identical guard.
-beforeAll(() => {
-  if (!customElements.get('sb-input')) {
-    customElements.define('sb-input', InputElement);
-  }
-});
+beforeAll(() => defineInput());
 
-function mount(config: Partial<InputConfiguration> = {}): InputElement {
-  const el = document.createElement('sb-input') as InputElement;
+function mount(options: Partial<InputElement> = {}): InputElement {
+  const el = Object.assign(document.createElement('sb-input'), { label: 'Full name', ...options });
   document.body.append(el);
-  el.configuration = { label: 'Full name', ...config };
   return el;
 }
 
@@ -60,10 +52,6 @@ describe('InputElement addons', () => {
   // covers that markup. `template()` renders one template for both shapes, so the wrapper `<div>` is
   // always there, and these are the structural assertions a unit test can make on top of that.
   describe('safety property — no addon configured', () => {
-    // `exactOptionalPropertyTypes` means a real caller cannot construct `{ prefixAddon: undefined }`
-    // against `InputConfiguration`: omitting the key is the only way to reach the no-addon shape, so
-    // the safety property collapses to one case, asserted directly against the exact literal class
-    // string `inputBase` (input.ts) produces.
     it('renders the exact plain-input class string on the <input> — no addon classes', () => {
       const el = mount();
       const input = inputOf(el);
@@ -82,31 +70,28 @@ describe('InputElement addons', () => {
   });
 
   describe('the <input> node is stable across addon changes', () => {
-    it('keeps the same <input> node when an addon is added, changed and removed', () => {
+    it('keeps the same <input> node when an addon is added, changed and removed', async () => {
       const el = mount();
       const input = inputOf(el);
-      const configure = (config: Partial<InputConfiguration>): void => {
-        el.configuration = { label: 'Full name', ...config };
+      const configure = async (options: Partial<InputElement>): Promise<void> => {
+        await Object.assign(el, options).updateComplete;
+        expect(inputOf(el)).toBe(input);
       };
-      configure({ suffixAddon: currencyText });
-      expect(inputOf(el)).toBe(input);
-      configure({ prefixAddon: decorativeIcon, suffixAddon: protocolText });
-      expect(inputOf(el)).toBe(input);
-      configure({});
-      expect(inputOf(el)).toBe(input);
+      await configure({ suffixAddon: currencyText });
+      await configure({ prefixAddon: decorativeIcon, suffixAddon: protocolText });
+      await configure({ prefixAddon: undefined, suffixAddon: undefined });
     });
 
-    it('keeps focus, the caret and the typed value when a clear button appears on the first keystroke', () => {
+    it('keeps focus, the caret and the typed value when a clear button appears on the first keystroke', async () => {
       const el = mount();
       const input = inputOf(el);
       input.focus();
       input.value = 'abc';
       input.setSelectionRange(2, 2);
       input.dispatchEvent(new Event('input', { bubbles: true }));
-      el.configuration = {
-        label: 'Full name',
-        suffixAddon: actionAddon(() => undefined),
-      };
+      el.suffixAddon = actionAddon(() => undefined);
+      await el.updateComplete;
+      expect(el.querySelector('[data-testid="fixture-clear"]')).not.toBeNull();
       expect(inputOf(el)).toBe(input);
       expect(document.activeElement).toBe(input);
       expect(input.value).toBe('abc');

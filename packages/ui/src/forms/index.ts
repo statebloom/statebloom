@@ -14,5 +14,4 @@ export {
   defineDeclarativeForm,
   type DeclarativeField,
   type DeclarativeFormConfiguration,
-  type DeclarativeFormOptions,
 } from './declarative-form-element.js';

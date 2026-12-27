@@ -33,6 +33,7 @@ import {
   defineElement,
   html,
   ifDefined,
+  keyedRepeat,
   live,
   nothing,
   tag as resolveTag,
@@ -49,10 +50,10 @@ import {
 import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
 import { fieldLabel, requiredMarker } from '../field-label.js';
-import { defineInput, InputElement, type InputConfiguration } from '../input.js';
+import { input, type InputElement } from '../input.js';
 import type { DeclarativeFormMessages } from '../messages.js';
 import { isSecretAutocomplete } from '../secret-autocomplete.js';
-import { defineTextarea, TextareaElement, type TextareaConfiguration } from '../textarea.js';
+import { textarea, type TextareaElement } from '../textarea.js';
 
 const declarativeFormText: MessageSource<DeclarativeFormMessages & FormMessages> =
   /* @__PURE__ */ messageSource(
@@ -75,10 +76,6 @@ function sameDraftValue(a: DraftValue | undefined, b: DraftValue | undefined): b
     ? a.length === b.length && a.every((item, index) => item === b[index])
     : a === b;
 }
-
-/** The two `@statebloom/ui` primitives this composer nests (§5k Rules 2–4). Kept as one named union so
- * the nested-control cache and the reset propagation below both speak about exactly this set. */
-type NestedControl = InputElement | TextareaElement;
 
 interface AutofillFieldBase extends FieldBase {
   /**
@@ -250,37 +247,6 @@ function inputValue(event: Event): string {
   return (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
 }
 
-// The tags this composer renders its nested `input`/`textarea` primitives under.
-//
-// These are configurable, not literal `sb-input`/`sb-textarea`, because of a hard constraint: the
-// Custom Elements spec forbids binding one constructor to two tag names, and `defineElement`
-// (`packages/view/src/define-element.ts`) enforces that by failing loud in dev/test when it sees the
-// same constructor registered under a second tag. A host that has already bound `InputElement` and
-// `TextareaElement` to its own tags (an application that registers them under its own prefix)
-// would otherwise either throw at boot (whichever registration ran second) or render a tag that is
-// never defined. `dialog()` takes `options.tag` and documents "a host that has already bound
-// `OverlayElement` to its own tag must pass that tag" (`packages/ui/src/dialog.ts`) for the same
-// reason; {@link DeclarativeFormOptions} is that rule here.
-//
-// Module-level (not per-configuration) because the tag choice is a registration-time fact about the
-// application (one composer registration per app), like `configureTagPrefix`'s module-wide
-// source of truth. Threading it through `DeclarativeFormConfiguration` would force every call site
-// to repeat it. The nested tags resolve through the prefix at call time; only an explicit
-// `options.*Tag` (the host-already-bound case above) is remembered.
-let explicitInputTag: `${string}-${string}` | undefined;
-let explicitTextareaTag: `${string}-${string}` | undefined;
-const nestedInputTag = (): `${string}-${string}` => explicitInputTag ?? resolveTag('input');
-const nestedTextareaTag = (): `${string}-${string}` =>
-  explicitTextareaTag ?? resolveTag('textarea');
-
-/** Registration-time options for {@link defineDeclarativeForm}: the tags its nested `@statebloom/ui`
- * primitives are registered and rendered under. See the note above {@link nestedInputTag} for why a
- * host that has already bound these constructors to its own tags must pass them here. */
-export interface DeclarativeFormOptions {
-  readonly inputTag?: `${string}-${string}`;
-  readonly textareaTag?: `${string}-${string}`;
-}
-
 /** A concrete {@link FormAssociatedElement} whose entire shape (fields, labels, parse, commit) comes
  * from its {@link DeclarativeFormConfiguration}, so the element itself carries no domain knowledge.
  * Not self-registering (see file header); register it via {@link defineDeclarativeForm}.
@@ -305,45 +271,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   protected override get messageSource(): MessageSource<DeclarativeFormMessages & FormMessages> {
     return declarativeFormText;
   }
-  /**
-   * The nested `input`/`textarea` primitive rendered for each delegated field, keyed by
-   * `<tag>:<field name>`.
-   *
-   * Why an instance cache rather than a `ref()` directive (§5k Rule 2's "reset must be propagated
-   * explicitly"). Two problems have to be solved at once, and one answer solves both:
-   *
-   *  1. The rendered tag is dynamic (see {@link nestedInputTag}), and lit-html cannot interpolate a
-   *     tag name into a template without `lit-html/directives/static.js`, which this package
-   *     does not depend on (`@statebloom/view` curates the directive surface, and
-   *     `static` is not in it). Creating the element with `document.createElement(tag)` and handing
-   *     the NODE to lit as a child value sidesteps that entirely; lit's `ChildPart` accepts a `Node`
-   *     and, because the identical node is returned on every render, re-commits nothing.
-   *  2. `resetDraft()` does not propagate implicitly. `FormAssociatedElement.configurationIdentity()`
-   *     defaults to `undefined` ("always the same entity"), so re-pushing a configuration whose
-   *     `value` is the freshly reset draft keeps the nested primitive's existing draft (by design,
-   *     so an unrelated re-render cannot clobber in-progress typing). The composer must therefore
-   *     rebuild each nested primitive's draft itself (`resetDraft()`, {@link #configureNested}). That
-   *     needs a live handle on every mounted instance, which this map already is: no second
-   *     mechanism, and no stale-ref bookkeeping (a `ref()` callback fires with `undefined` on
-   *     disconnect and would need its own reconciliation).
-   *
-   * Bounded by the number of distinct `<tag>:<name>` pairs this instance has ever rendered, so a
-   * field that disappears from the configuration leaves one detached element behind until the whole
-   * composer is discarded. It is not pruned, because a field re-appearing (e.g. a login form's
-   * email <-> verify step swap) should get its element back rather than a fresh, empty one.
-   */
-  readonly #nestedControls = new Map<string, NestedControl>();
-  readonly #nestedConfigurations = new WeakMap<
-    NestedControl,
-    readonly (readonly [string, unknown])[]
-  >();
   /** The `initialValues` the current baseline was built from. A clone, so a host that mutates
    * its object in place and pushes it again still registers as a change. */
   #initialValues: DeclarativeDraft | undefined;
-  /** Nested controls whose own draft must be rebuilt from this form's draft on their next render: a
-   * reset, or a re-baseline that changed their field's value (see {@link #configureNested}). */
-  readonly #resyncControls = new Set<NestedControl>();
-
   /** Rejects an invalid field name (see {@link assertFieldNames}) before any state changes, so a
    * rejected configuration leaves the previous one in place. */
   public override set configuration(value: DeclarativeFormConfiguration) {
@@ -396,25 +326,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     );
   }
 
-  /**
-   * §5k Rule 2: propagate the reset into every nested primitive, because nothing else does.
-   *
-   * The base rebuilds only this element's draft and re-renders; the re-render re-pushes each nested
-   * primitive's configuration, but an unflagged (uncontrolled) configuration deliberately keeps the
-   * primitive's existing draft, so without this the user's typed text would survive a form reset.
-   * Each primitive is marked before `super`, so the re-render rebuilds its draft from this form's
-   * reset draft (see {@link #configureNested}). Rebuilding from this form's draft, rather than calling
-   * the primitive's own `resetDraft()`, matters after a re-baseline: the primitive's own
-   * baseline is still the value of the record it was first configured with. A primitive not rendered
-   * by this pass keeps its mark and is rebuilt when it is next rendered.
-   *
-   * `formResetCallback()` (the outer-native-form reset path) and `handleReset` (this form's own
-   * `reset` event) both funnel through here, so one override covers both.
-   */
   public override resetDraft(): void {
-    for (const control of this.#nestedControls.values()) {
-      this.#resyncControls.add(control);
-    }
     this.#clearPartialNumbers();
     super.resetDraft();
   }
@@ -472,47 +384,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
         merged[name] = value;
       }
     }
-    for (const name of names) {
-      if (sameDraftValue(draft[name], merged[name])) {
-        continue;
-      }
-      for (const tag of [nestedInputTag(), nestedTextareaTag()]) {
-        const control = this.#nestedControls.get(`${tag}:${name}`);
-        if (control !== undefined) {
-          this.#resyncControls.add(control);
-        }
-      }
-    }
     this.rebaseDraft(next, merged);
-  }
-
-  /**
-   * Repair one consequence of nesting that §5k Rule 3 does not name, because it is
-   * imperative-vs-imperative rather than the render-vs-imperative hazard the rule describes.
-   *
-   * `InputElement`/`TextareaElement` are themselves `FormAssociatedElement`s, so each one inherits a
-   * `clearValidation()` that sweeps `this.querySelectorAll('[aria-invalid="true"]')`, and `this` is
-   * the primitive's own host, whose light-DOM child is the same native control this form's base is
-   * managing. The primitive's `#handleInput` calls its own `updateDraft()` (hence that sweep) before
-   * it invokes the `onInput` callback that reaches this class, so by the time `super.updateDraft`
-   * runs its own cleanup pass the `aria-invalid="true"` marker it keys that pass off has already
-   * been stripped by the nested element. The base would then skip the control, and the
-   * `declarative-form-<seq>-<field>-error` token it wrote would survive, pointing at an inline slot the
-   * same re-render removes: a dangling `aria-describedby` idref, visible only in assistive tech.
-   *
-   * Restoring the marker for every field this form still considers invalid hands `super` the DOM
-   * state it wrote and expects to find, so its own merge policy walks the tokens back itself. This
-   * does not re-implement that policy here (`fieldErrorId`'s doc is clear that the base owns it); it
-   * only repairs the precondition the nested element broke.
-   */
-  protected override updateDraft(patch: Partial<DeclarativeDraft>): void {
-    for (const control of this.querySelectorAll<HTMLElement>('[name]')) {
-      const name = control.getAttribute('name');
-      if (name !== null && this.isFieldInvalid(name)) {
-        control.setAttribute('aria-invalid', 'true');
-      }
-    }
-    super.updateDraft(patch);
   }
 
   /** Fields that validate live (blur-then-live). Email inputs opt in automatically (it is the field
@@ -610,25 +482,12 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     }
   }
 
-  /**
-   * §5k Rule 2: a restore that yields a draft is the third draft replacement, after `resetDraft()` and
-   * a re-baseline, so every nested primitive is marked for a rebuild from the restored draft before the
-   * base applies it; the primitive keeps its own stale text otherwise. `restoreDraft` is the single
-   * funnel for both restore timings (before the first configuration no primitive exists yet, so the
-   * marks are empty and the primitives are created from the restored draft), and ordinary typing never
-   * reaches it. An ignored state (`null`) marks nothing. A secret field is rebuilt from its unchanged
-   * current value, so the resync neither restores nor clears it. */
   protected override restoreDraft(
     draft: DeclarativeDraft,
     state: string | null
   ): DeclarativeDraft | null {
     const restored = super.restoreDraft(draft, state);
-    if (restored !== null) {
-      for (const control of this.#nestedControls.values()) {
-        this.#resyncControls.add(control);
-      }
-      this.#clearPartialNumbers();
-    }
+    if (restored !== null) this.#clearPartialNumbers();
     return restored;
   }
 
@@ -649,9 +508,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
    * select change are undone, Cancel does nothing, and a second submit is refused by `handleSubmit`.
    * `disabled` (the configuration's, or a disabled ancestor `<fieldset>`) still disables natively.
    *
-   * The nested `input`/`textarea` primitives get no configuration for this, so their native control
-   * is marked here, after the render that created it; the primitives bind neither attribute, so
-   * their own renders leave the marks alone.
+   * The nested `input`/`textarea` primitives have no option for this, so their native control is marked
+   * here, after the render that created it; the primitives bind neither attribute, so their own renders
+   * leave the marks alone.
    */
   protected override requestRender(): void {
     super.requestRender();
@@ -697,9 +556,9 @@ export class DeclarativeFormElement extends FormAssociatedElement<
 
   /**
    * Add each hinted field's hint to its control's `aria-describedby`, and take it away when the hint
-   * goes. Like the error token the base writes, this edits single tokens on the rendered control
-   * (see Rule 3 above {@link fieldTemplate}). A template binding, or the nested primitive's own
-   * `hint`, rewrites the whole attribute when a hint appears or goes, which drops the error token.
+   * goes. Like the error token the base writes, this edits single tokens on the rendered control: a
+   * template binding rewrites the whole attribute when a hint appears or goes, which drops the error
+   * token.
    */
   #syncHints(): void {
     const controls = this.querySelectorAll<HTMLElement>('form [name]');
@@ -719,16 +578,23 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     for (const control of controls) {
       const name = control.getAttribute('name')!;
       const hintId = this.#fieldHintId(name);
-      const tokens = (control.getAttribute('aria-describedby') ?? '').split(/\s+/u).filter(Boolean);
+      const field = 'describedby' in control ? (control as InputElement | TextareaElement) : null;
+      const described =
+        field === null ? control.getAttribute('aria-describedby') : field.describedby;
+      const tokens = (described ?? '').split(/\s+/u).filter(Boolean);
       const wanted = hinted.has(name);
       if (tokens.includes(hintId) === wanted) {
         continue;
       }
-      const next = wanted ? [...tokens, hintId] : tokens.filter((token) => token !== hintId);
-      if (next.length === 0) {
+      const next = (wanted ? [...tokens, hintId] : tokens.filter((token) => token !== hintId)).join(
+        ' '
+      );
+      if (field !== null) {
+        field.describedby = next || undefined;
+      } else if (next === '') {
         control.removeAttribute('aria-describedby');
       } else {
-        control.setAttribute('aria-describedby', next.join(' '));
+        control.setAttribute('aria-describedby', next);
       }
     }
   }
@@ -739,10 +605,10 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       return;
     }
     this.#nestedBusy = busy;
-    for (const control of this.#nestedControls.values()) {
+    for (const control of this.querySelectorAll('form [name]')) {
       const native = control.querySelector('input, textarea');
       if (native === null) {
-        continue;
+        continue; // a native control itself
       }
       native.toggleAttribute('readonly', busy);
       if (busy) {
@@ -777,7 +643,12 @@ export class DeclarativeFormElement extends FormAssociatedElement<
         @submit=${this.handleSubmit}
       >
         ${this.currentConfiguration.content ?? nothing} ${this.validationSummary()}
-        ${this.currentConfiguration.fields.map((field) => this.fieldTemplate(field, disabled))}
+        ${keyedRepeat(
+          this.currentConfiguration.fields,
+          // Its own element per field: a field for a secret stays one as long as it lives.
+          (field) => `${field.kind}:${field.name}`,
+          (field) => this.fieldTemplate(field, disabled)
+        )}
         <div class="flex flex-col gap-2 pt-4 @sb-md:flex-row @sb-md:justify-end">
           ${
             this.currentConfiguration.hideCancel
@@ -880,91 +751,20 @@ export class DeclarativeFormElement extends FormAssociatedElement<
     </p>`;
   }
 
-  /**
-   * Whether `configuration` differs from the last one pushed onto `control`. Callers assign it only
-   * then, and this records it as the new baseline. Every composer render rebuilds each field's configuration, and every assignment makes the
-   * primitive re-render; unchanged fields would otherwise re-render on every keystroke in any field.
-   * Function-valued members (`onInput`) are fresh closures per render but capture only the field name
-   * (part of the control's identity), so they are excluded from the comparison.
-   */
-  #nestedConfigurationChanged(
-    control: NestedControl,
-    configuration: InputConfiguration | TextareaConfiguration
-  ): boolean {
-    const previous = this.#nestedConfigurations.get(control);
-    const entries = Object.entries(configuration).filter(([, v]) => typeof v !== 'function');
-    if (
-      previous !== undefined &&
-      previous.length === entries.length &&
-      entries.every(([k, v], i) => previous[i]![0] === k && Object.is(previous[i]![1], v))
-    ) {
-      return false;
-    }
-    this.#nestedConfigurations.set(control, entries);
-    return true;
-  }
-
-  /**
-   * Push `configuration` onto `control` when it changed, or unconditionally when `control`
-   * is marked for a rebuild (a reset, or a re-baseline). The rebuild goes through the
-   * primitive's documented `controlled` transitions: uncontrolled -> controlled rebuilds its draft
-   * (and its own baseline) from `value`, and the immediate flip back rebuilds once more from the same
-   * final configuration, leaving the primitive uncontrolled with the composer's value. The native
-   * control is re-rendered in place, so focus stays where it was.
-   */
-  #configureNested<C extends InputConfiguration | TextareaConfiguration>(
-    control: NestedControl & { configuration: C },
-    configuration: C
-  ): void {
-    const changed = this.#nestedConfigurationChanged(control, configuration);
-    const resync = this.#resyncControls.delete(control);
-    if (resync) {
-      control.configuration = { ...configuration, controlled: true };
-    }
-    if (changed || resync) {
-      control.configuration = configuration;
-    }
-  }
-
-  /**
-   * The live nested-primitive instance for `field`, created on first use. See {@link #nestedControls}
-   * for why the element is created imperatively and handed to lit as a node rather than authored as a
-   * tag inside the template.
-   */
-  #nestedControl(tag: `${string}-${string}`, field: string): NestedControl {
-    const key = `${tag}:${field}`;
-    const existing = this.#nestedControls.get(key);
-    if (existing !== undefined) {
-      return existing;
-    }
-    const created = document.createElement(tag) as NestedControl;
-    this.#nestedControls.set(key, created);
-    return created;
-  }
-
   // §5k Rules 2–4: how the two delegated kinds (`input`, `textarea`) are wired, since the failure
   // modes here are silent and only show up in assistive tech:
   //
-  //   Rule 2 (draft ownership). This composer keeps the single authoritative draft; the primitive is
-  //     a controlled renderer. It receives `value`/`invalid`/`disabled`/`name`/`testId` as
-  //     configuration and reports edits back through `onInput`. It is not given `controlled: true`:
-  //     that flag exists for a caller whose value has an external source of truth, and using it here
-  //     would make every store-tick re-push clobber a half-filled form (the regression
-  //     `configurationIdentity()`'s `undefined` default exists to prevent). Reset is propagated
-  //     explicitly instead; see `resetDraft()` above.
-  //   Rule 3 (one announcer). Neither `errorMessage` nor `hint` is passed. That matters twice over:
-  //     it keeps `fieldErrorTemplate` the only error text (no second `role="alert"`), and it makes
-  //     the primitive's `aria-describedby` binding resolve to lit's `nothing` on every render; an
-  //     attribute part whose committed value never changes from its initial `nothing` sentinel never
-  //     touches the attribute at all. That is what lets the base's imperative
-  //     `aria-invalid`/`aria-describedby` writes (`applyValidityFromIssues`, which runs before the
-  //     re-render) survive instead of being wiped, and the describedby-merge tests pin it.
-  //   Rule 4 (id is internal). `InputElement`/`TextareaElement` refuse a caller-chosen id by design,
-  //     so no `<label for=...>` wrapper is rendered around them here; the primitive renders its own
-  //     self-contained `<label>`/control pair from `label`. `name` and `data-testid` are the stable
-  //     external hooks and are forwarded verbatim, landing on the inner native control. That inner
-  //     `<input name="…">`/`<textarea name="…">` stays a light-DOM descendant of this form, so the
-  //     base's `querySelectorAll('[name]')` reconciliation pass finds it.
+  //   Rule 2 (draft ownership). This composer keeps the single authoritative draft, and the primitive is
+  //     a controlled renderer: `value` is written on every render, so a reset, a restore and a new record
+  //     reach it like any other change of the draft, and an edit comes back through `onInput`.
+  //   Rule 3 (one announcer). Neither `errorMessage` nor `hint` is passed, which keeps
+  //     `fieldErrorTemplate` the only error text (no second `role="alert"`). The base finds the primitive
+  //     by its `name` and gives it the id of the error through its `describedby` option, and
+  //     {@link #syncHints} adds the hint's. No render passes that option, which would drop those ids.
+  //   Rule 4 (id is internal). The primitives refuse a caller-chosen id by design, so no
+  //     `<label for=...>` wrapper is rendered around them here; each renders its own self-contained
+  //     `<label>`/control pair from `label`. `name` is on the primitive's tag, and `data-testid` on the
+  //     native control inside.
   //
   // The `checkbox`/`checkboxes`/`select`/`number` branches render raw markup: there is no
   // `@statebloom/ui` primitive in this catalog with a matching contract for them.
@@ -1056,52 +856,31 @@ export class DeclarativeFormElement extends FormAssociatedElement<
       `;
     }
 
-    if (field.kind === 'input') {
-      const control = this.#nestedControl(nestedInputTag(), field.name) as InputElement;
-      // Conditional spreads rather than `autocomplete: field.autocomplete`: `exactOptionalPropertyTypes`
-      // (enabled in this repository's tsconfig) rejects assigning an explicit `undefined` to an optional property, and the
-      // primitive's own `ifDefined`/omission behavior is what a missing key is supposed to select.
-      const configuration: InputConfiguration = {
+    if (field.kind === 'input' || field.kind === 'textarea') {
+      const shared = {
+        autocomplete: field.autocomplete,
         disabled,
         invalid,
         label: field.label,
         name: field.name,
         onInput: (next: string) => this.updateDraft({ [field.name]: next }),
-        type: field.type ?? 'text',
+        placeholder: field.placeholder,
+        required: field.required,
+        testId: field.testId,
         value: typeof value === 'string' ? value : '',
-        ...(field.autocomplete === undefined ? {} : { autocomplete: field.autocomplete }),
-        ...(field.inputmode === undefined ? {} : { inputMode: field.inputmode }),
-        ...(field.maxLength === undefined ? {} : { maxLength: field.maxLength }),
-        ...(field.placeholder === undefined ? {} : { placeholder: field.placeholder }),
-        ...(field.required === undefined ? {} : { required: field.required }),
-        ...(field.testId === undefined ? {} : { testId: field.testId }),
       };
-      this.#configureNested(control, configuration);
       return html`<div class="space-y-2">
-        ${control}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
-      </div>`;
-    }
-
-    if (field.kind === 'textarea') {
-      const control = this.#nestedControl(nestedTextareaTag(), field.name) as TextareaElement;
-      const configuration: TextareaConfiguration = {
-        disabled,
-        invalid,
-        label: field.label,
-        name: field.name,
-        onInput: (next: string) => this.updateDraft({ [field.name]: next }),
-        ...(field.autocomplete === undefined ? {} : { autocomplete: field.autocomplete }),
-        // Default to `rows="3"`; the primitive would otherwise fall through to the browser default
-        // of 2.
-        rows: field.rows ?? 3,
-        value: typeof value === 'string' ? value : '',
-        ...(field.placeholder === undefined ? {} : { placeholder: field.placeholder }),
-        ...(field.required === undefined ? {} : { required: field.required }),
-        ...(field.testId === undefined ? {} : { testId: field.testId }),
-      };
-      this.#configureNested(control, configuration);
-      return html`<div class="space-y-2">
-        ${control}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
+        ${
+          field.kind === 'input'
+            ? input({
+                ...shared,
+                inputMode: field.inputmode,
+                maxLength: field.maxLength,
+                type: field.type,
+              })
+            : // The browser default is 2 rows.
+              textarea({ ...shared, rows: field.rows ?? 3 })
+        }${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
       </div>`;
     }
 
@@ -1189,31 +968,17 @@ export class DeclarativeFormElement extends FormAssociatedElement<
 export const DECLARATIVE_FORM_DEFAULT_TAG = 'sb-declarative-form';
 
 /**
- * Register {@link DeclarativeFormElement} under `tag` (default {@link DECLARATIVE_FORM_DEFAULT_TAG}),
- * together with the nested `input`/`textarea` primitives it composes.
+ * Register {@link DeclarativeFormElement} under `tag` (default {@link DECLARATIVE_FORM_DEFAULT_TAG}).
+ * The `<sb-input>` and `<sb-textarea>` it renders register themselves when it first renders one, or keep
+ * the tag they have.
  *
  * Registration is caller-invoked rather than a module-load side effect, so the module stays
  * tree-shakeable; mirrors `defineInput()`. Guarded and idempotent via
  * `defineElement`, so calling it more than once no-ops after the first.
- *
- * Registration-on-compose mirrors `dialog()`'s `defineOverlay(tag)`: a consumer that only ever
- * calls this function gets working nested primitives without separately remembering to register
- * them. **A host that has already bound `InputElement`/`TextareaElement` to its own tags must pass
- * those tags** via `options`; see the note above `nestedInputTag` for why the spec leaves no
- * alternative.
  */
 export function defineDeclarativeForm(
-  tag: `${string}-${string}` = resolveTag('declarative-form'),
-  options: DeclarativeFormOptions = {}
+  tag: `${string}-${string}` = resolveTag('declarative-form')
 ): void {
-  if (options.inputTag !== undefined) {
-    explicitInputTag = options.inputTag;
-  }
-  if (options.textareaTag !== undefined) {
-    explicitTextareaTag = options.textareaTag;
-  }
-  defineInput(nestedInputTag());
-  defineTextarea(nestedTextareaTag());
   defineElement(tag, DeclarativeFormElement);
 }
 

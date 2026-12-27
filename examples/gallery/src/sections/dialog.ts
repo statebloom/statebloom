@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { alertDialog, dialog } from '@statebloom/ui/dialog';
-import { defineInput } from '@statebloom/ui/input';
+import { input } from '@statebloom/ui/input';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
@@ -21,7 +21,6 @@ export const section: GallerySection = {
     { keys: 'Escape', action: 'Close the dialog and return focus to the button that opened it.' },
   ],
   render: () => {
-    defineInput(); // registers <sb-input>
     const projectName = signal('Quarterly report');
     const deleted = signal(false);
 
@@ -31,17 +30,15 @@ export const section: GallerySection = {
         title: 'Rename project',
         description: 'Pick a name your team will recognise.',
         message: 'The new name shows in every list that mentions the project.',
-        body: html`<sb-input
-          .configuration=${{
-            autocomplete: 'off',
-            label: 'Project name',
-            name: 'project-name',
-            onInput: (value: string) => {
-              draft = value;
-            },
-            value: draft,
-          }}
-        ></sb-input>`,
+        body: input({
+          autocomplete: 'off',
+          defaultValue: draft,
+          label: 'Project name',
+          name: 'project-name',
+          onInput: (value) => {
+            draft = value;
+          },
+        }),
         actions: [
           { label: 'Cancel', variant: 'outline', onSelect: () => handle.destroy() },
           {

@@ -160,7 +160,7 @@ const focused = (page: Page): Promise<string> =>
     const el = document.activeElement as HTMLElement | null;
     if (el === null || el === document.body) return 'body';
     if (el.getAttribute('role') === 'alert') return 'alert';
-    return el.getAttribute('name') ?? el.dataset.testid ?? el.tagName;
+    return el.closest('[name]')?.getAttribute('name') ?? el.dataset.testid ?? el.tagName;
   });
 
 /** Hold the next commit in flight; when it fails, `onCommitError` returns `issues`. */
@@ -213,64 +213,64 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     const { port } = server.address() as AddressInfo;
     await page.goto(`http://127.0.0.1:${port}/`);
     await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
-    await page.waitForSelector('input[name="email"]');
+    await page.waitForSelector('[name="email"] input');
   }, scaled(30_000));
 
   it('the first click on Submit after typing an invalid email submits the form', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await clickWhereItWas(page, '[data-testid="submit"]');
 
     expect(await calls(page), await trail(page)).toEqual(['submit']);
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
     expect(await page.locator('[role="alert"]').count()).toBe(1);
   });
 
   it('the first click on Cancel after typing an invalid email cancels', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await clickWhereItWas(page, '[data-testid="cancel"]');
 
     expect(await calls(page), await trail(page)).toEqual(['cancel']);
     // The blur still validates the field, once the press has ended.
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
   });
 
   it('a blur from the keyboard still shows the error at once', async () => {
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane');
 
     await page.keyboard.press('Tab');
 
-    expect(await page.getAttribute('input[name="email"]', 'aria-invalid')).toBe('true');
+    expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
     expect(await calls(page)).toEqual([]);
   });
 
   it('Enter in a field keeps focus there while the commit is in flight, which takes no typing', async () => {
     await holdCommit(page, [{ message: 'Taken.', path: ['name'] }]);
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane@example.com');
 
     await page.keyboard.press('Enter');
-    await page.waitForSelector('input[name="email"][aria-disabled="true"]');
+    await page.waitForSelector('[name="email"] input[aria-disabled="true"]');
 
     expect(await calls(page)).toEqual(['submit', 'commit']);
     expect(await focused(page)).toBe('email');
     await page.keyboard.type('x');
-    expect(await page.inputValue('input[name="email"]')).toBe('jane@example.com');
+    expect(await page.inputValue('[name="email"] input')).toBe('jane@example.com');
 
     // The failure names `name`, so focus moves there.
     await failCommit(page);
-    await page.waitForSelector('input[name="name"][aria-invalid="true"]');
+    await page.waitForSelector('[name="name"] input[aria-invalid="true"]');
     expect(await focused(page)).toBe('name');
-    expect(await page.getAttribute('input[name="email"]', 'aria-disabled')).toBeNull();
+    expect(await page.getAttribute('[name="email"] input', 'aria-disabled')).toBeNull();
   });
 
   it('Enter on Submit keeps focus on Submit, and a failure with no field focuses the summary', async () => {
     await holdCommit(page, []);
-    await page.click('input[name="email"]');
+    await page.click('[name="email"] input');
     await page.keyboard.type('jane@example.com');
     await page.focus('[data-testid="submit"]');
 

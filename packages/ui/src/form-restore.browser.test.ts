@@ -2,8 +2,7 @@
 //
 // What the browser itself writes into a form: a real Back navigation in each engine, and Chromium's real
 // autofill. Each runs over a control the author wrote inside the tag and one the element rendered. After
-// it, what a control shows, reads and submits has to agree. `zz-text` is a text field made with the same
-// parts as `sb-switch`, for an authored `<input>`.
+// it, what a control shows, reads and submits has to agree.
 import { createRequire } from 'node:module';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -33,32 +32,14 @@ const shared = (entry: string): string =>
 
 const entry = `
 import { defineCombobox } from ${shared('/overlays')};
-import { defineElement, defineRadioGroup } from ${shared('')};
-import { declaredElement, declareElement } from ${shared('/element')};
-import { formControl } from ${shared('/forms')};
+import { defineRadioGroup } from ${shared('')};
 import { defineInput } from ${local('input.ts')};
 import { defineSwitch } from ${local('switch.ts')};
-const declaration = declareElement({
-  props: {
-    name: '',
-    required: false,
-    value: { default: '', defaultProperty: 'defaultValue' },
-  },
-  control: { authored: 'input', native: ['name', 'required', 'value'], rendered: 'input' },
-});
-class TextElement extends formControl(declaredElement(declaration)) {
-  get authoredControl() { return this.control; }
-}
-defineElement('zz-text', TextElement);
 defineCombobox();
 defineInput();
 defineRadioGroup();
 defineSwitch();
 const byId = (id) => document.getElementById(id);
-byId('number').configuration = { autocomplete: 'cc-number', label: 'Card number' };
-byId('month').configuration = { autocomplete: 'cc-exp-month', label: 'Expiry month' };
-byId('year').configuration = { autocomplete: 'cc-exp-year', label: 'Expiry year' };
-byId('note').configuration = { label: 'Note' };
 byId('city').configuration = {
   label: 'City',
   options: [{ label: 'Athens', value: 'ath' }, { label: 'Berlin', value: 'ber' }],
@@ -71,7 +52,7 @@ window.read = () => ({
     const control = el.querySelector('input, button');
     return [el.id, control.checked ?? control.getAttribute('aria-checked') === 'true'];
   })),
-  text: Object.fromEntries([...document.querySelectorAll('zz-text, sb-input, sb-combobox')].map(
+  text: Object.fromEntries([...document.querySelectorAll('sb-input, sb-combobox')].map(
     (el) => [el.id, el.querySelector('input').value]
   )),
   values: Object.fromEntries([...document.querySelectorAll('[id]')].map(
@@ -87,11 +68,11 @@ const page = `<!doctype html><meta charset="utf-8"><title>restore</title>
   <sb-switch id="rendered" name="rendered" label="Rendered" checked></sb-switch>
   <sb-switch id="disabled" name="disabled" label="Disabled" checked></sb-switch>
   <sb-switch id="off" name="off" label="Off"></sb-switch>
-  <zz-text id="holder"><label>Name on card <input name="ccname" autocomplete="cc-name"></label></zz-text>
-  <sb-input id="number" name="cardnumber"></sb-input>
-  <sb-input id="month" name="expmonth"></sb-input>
-  <sb-input id="year" name="expyear"></sb-input>
-  <sb-input id="note" name="note"></sb-input>
+  <sb-input id="holder"><label>Name on card <input name="ccname" autocomplete="cc-name"></label></sb-input>
+  <sb-input id="number" name="cardnumber" label="Card number" autocomplete="cc-number"></sb-input>
+  <sb-input id="month" name="expmonth" label="Expiry month" autocomplete="cc-exp-month"></sb-input>
+  <sb-input id="year" name="expyear" label="Expiry year" autocomplete="cc-exp-year"></sb-input>
+  <sb-input id="note" name="note" label="Note"></sb-input>
   <sb-combobox id="city" name="city"></sb-combobox>
   <sb-radio-group id="plan" name="plan" value="a" aria-label="Plan">
     <sb-radio value="a">A</sb-radio><sb-radio value="b">B</sb-radio>

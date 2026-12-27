@@ -5,6 +5,7 @@ import { defineAccordion, defineRadioGroup, defineResizable } from '@statebloom/
 import { defineCombobox, defineCommand } from '@statebloom/view/overlays';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
+import { setOptions } from './declared.test.support.js';
 import * as ui from './index.js';
 
 beforeAll(() => {
@@ -22,7 +23,7 @@ beforeAll(() => {
 });
 afterEach(() => document.body.replaceChildren());
 
-type Configured = HTMLElement & { configuration: object; value: unknown };
+type Configured = HTMLElement & { value: unknown };
 
 /** A `<tag>` in a form, and every `input` and `change` the form hears, with the value at that moment. */
 function mount<T extends HTMLElement = Configured>(
@@ -47,7 +48,7 @@ function mount<T extends HTMLElement = Configured>(
 }
 
 const configured = (configuration: object) => (el: Configured) => {
-  el.configuration = configuration;
+  setOptions(el, configuration);
 };
 const inside = <T extends HTMLElement = HTMLElement>(el: Element, selector: string): T => {
   const found = el.querySelector<T>(selector);
@@ -155,7 +156,7 @@ describe('<sb-slider>', () => {
     'with %s, reports input while it is dragged and one change on release',
     async (_name, value) => {
       const { el, heard } = mount('sb-slider', (slider: Configured) => {
-        slider.configuration = { label: 'Level', value };
+        setOptions(slider, { label: 'Level', value });
       });
       const track = inside(el, '[data-slider-track]');
       // No stylesheet in a test: the track has no box of its own.

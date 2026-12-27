@@ -13,6 +13,7 @@ import viewManifest from '../../view/custom-elements.json' with { type: 'json' }
 import uiManifest from '../custom-elements.json' with { type: 'json' };
 import * as view from '@statebloom/view';
 import * as overlays from '@statebloom/view/overlays';
+import { setOptions } from './declared.test.support.js';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
 
@@ -83,9 +84,10 @@ const press = (selector: string, keys: string) => async (el: FormControl) => {
   inside(el, selector).focus();
   await userEvent.keyboard(keys);
 };
-const configured = (options: object) => (el: FormControl) => {
-  el.configuration = { label: LABEL, ...options };
-};
+const configured =
+  (options: object = {}) =>
+  (el: FormControl) =>
+    setOptions(el, { label: LABEL, ...options });
 const choices = [
   { label: 'A', value: 'a' },
   { label: 'B', value: 'b' },
@@ -144,7 +146,7 @@ const rows: readonly Row[] = [
   {
     act: fill('input', 'two'),
     commit: () => userEvent.tab(),
-    configure: configured({}),
+    configure: configured(),
     default: 'one',
     empty: '',
     entries: single,
@@ -156,7 +158,7 @@ const rows: readonly Row[] = [
   {
     act: fill('textarea', 'two'),
     commit: () => userEvent.tab(),
-    configure: configured({}),
+    configure: configured(),
     default: 'one',
     empty: '',
     entries: single,
@@ -165,6 +167,19 @@ const rows: readonly Row[] = [
     tag: 'sb-textarea',
     type: 'textarea',
   },
+  ...(['input', 'textarea'] as const).map((native): Row => ({
+    act: fill(native, 'two'),
+    commit: () => userEvent.tab(),
+    default: 'one',
+    empty: '',
+    entries: single,
+    html: `<label>${LABEL} <${native}>${native === 'input' ? '' : `</${native}>`}</label>`,
+    name: `sb-${native} around its field`,
+    next: 'two',
+    restores: false,
+    tag: `sb-${native}`,
+    type: native === 'input' ? 'text' : 'textarea',
+  })),
   {
     act: fill('input', '654321'),
     commit: () => userEvent.tab(),
@@ -382,7 +397,7 @@ describe.each(rows)('$name', (row) => {
     const { el, form } = mount(withDefault);
     await el.updateComplete;
     // An authored control reports for itself: the element adds nothing to it.
-    const source = row.html?.startsWith('<label') ? inside(el, 'input') : el;
+    const source = row.html?.startsWith('<label') ? inside(el, 'input, textarea') : el;
     const heard: unknown[] = [];
     for (const type of ['input', 'change']) {
       form.addEventListener(type, (event) => {
@@ -404,7 +419,7 @@ describe.each(rows)('$name', (row) => {
           entries: expected(value),
           from: true,
           // A native checkbox fires a plain `Event` for `input`.
-          inputEvent: type === 'input' && source === el,
+          inputEvent: type === 'input' && (source === el || row.property === undefined),
           type,
           valid: true,
           value,

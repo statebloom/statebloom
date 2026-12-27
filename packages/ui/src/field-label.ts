@@ -4,7 +4,14 @@
 // the label carries a visible asterisk. It is the marker `field()` in `@statebloom/view/forms`
 // renders: an `aria-hidden` ` *` inside the label, so a screen reader hears "required" once, from
 // the control, not "star" as well. One template here keeps the primitives from drifting apart.
-import { html, ifDefined, nothing, type TemplateResult } from '@statebloom/view/view';
+import type { OutsideLabel } from '@statebloom/view/element';
+import {
+  html,
+  ifDefined,
+  nothing,
+  type TemplateResult,
+  visuallyHiddenClass,
+} from '@statebloom/view/view';
 
 /** The visible required marker: an `aria-hidden` ` *`, or nothing when the control is not required. */
 export function requiredMarker(required: boolean | undefined): TemplateResult | typeof nothing {
@@ -33,6 +40,43 @@ export function fieldLabel(options: FieldLabelOptions): TemplateResult {
   >`;
 }
 
+/** The naming options of a field. */
+export interface FieldNaming {
+  readonly hideLabel?: boolean;
+  readonly label: string | undefined;
+  readonly labelledby: string | undefined;
+  readonly required: boolean;
+}
+
+/** How a rendered native control gets its name: the `<label>` of the element, or attributes. */
+export interface OwnFieldLabel {
+  readonly ariaLabel: string | undefined;
+  readonly ariaLabelledby: string | undefined;
+  readonly label: TemplateResult | typeof nothing;
+}
+
+/** The label of the native control `id`, or else the attributes that take its name from the page. */
+export function ownFieldLabel(
+  id: string,
+  { hideLabel = false, label, labelledby, required }: FieldNaming,
+  outside: OutsideLabel | undefined
+): OwnFieldLabel {
+  return {
+    ariaLabel: outside !== undefined && outside.ids === undefined ? outside.text : undefined,
+    ariaLabelledby: labelledby ?? outside?.ids,
+    label:
+      label === undefined
+        ? nothing
+        : fieldLabel({
+            // Never `hidden`, which would take it out of the accessibility tree.
+            class: hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg',
+            for: id,
+            label,
+            required,
+          }),
+  };
+}
+
 /**
  * The text a control's `aria-describedby` points at while its error is shown: a hidden copy, beside the
  * visible `role="alert"` that announces the error when it appears. VoiceOver leaves out a description
@@ -50,4 +94,34 @@ export function fieldErrorMessage(id: string, message: string, extraClass = ''):
     <p class="mt-1 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
       ${message}
     </p>`;
+}
+
+/** The options that say something under a field. */
+export interface FieldNoteOptions {
+  readonly errorMessage: string | undefined;
+  readonly hint: string | undefined;
+  readonly invalid: boolean;
+}
+
+/** The hint and the error under the control `id`, and the ids its `aria-describedby` needs, the hint
+ * first: it explains the rule, and the error the way it is broken. The hint stays while an error shows. */
+export function fieldNotes(
+  id: string,
+  { errorMessage, hint, invalid }: FieldNoteOptions
+): {
+  readonly content: TemplateResult;
+  readonly errorId: string | undefined; // parse-once-exempt: the id of a DOM element
+  readonly hintId: string | undefined; // parse-once-exempt: the id of a DOM element
+} {
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = invalid && errorMessage ? `${id}-error` : undefined;
+  return {
+    content: html`${
+      hintId === undefined
+        ? nothing
+        : html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${hint}</p>`
+    }${errorId === undefined ? nothing : fieldErrorMessage(errorId, errorMessage!)}`,
+    errorId,
+    hintId,
+  };
 }

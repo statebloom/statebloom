@@ -1,17 +1,20 @@
-// Input primitive. It holds real state, so, per D2 (§3), it is a custom element rather than a
-// template function: it needs lifecycle + form participation. It is built on the
-// `FormAssociatedElement` base (ElementInternals / `formAssociated = true`) and registers through
-// the guarded `defineElement(...)` path (ADR-0006 §2), like the other form elements.
+// Input primitive: a single-line text field, `<sb-input>`. It styles an `<input>` the author wrote, or
+// renders one from its attributes and submits through `ElementInternals` (ADR-0041 §4).
 //
-// Fully generic: a plain single-line text control (`text`/`email`/`password`/`search`/`tel`/`url`). It
-// commits a plain `string` and carries no domain concept.
+// Fully generic: a plain text control (`text`/`email`/`password`/`search`/`tel`/`url`). Its value is a
+// `string` and carries no domain concept.
 //
-// ADR-0008 `data-*` state contract: its one UI state with no native/ARIA styling home is
-// *validity*. `aria-invalid` reaches assistive tech, but (per ADR-0008's rejected alternative "style
-// off aria-*") ARIA is not a styling seam, so the element also mirrors validity as a bare-presence
-// `data-invalid` attribute (`toggleAttribute`, absent when valid), the neutral styling seam a
-// consumer keys off (`[data-invalid]` / `data-[invalid]:…`). Both channels are emitted together so
-// they cannot drift, the same pattern the flagship grid uses for `aria-selected` + `data-selected`.
+// Rules:
+//   - In the rendered form the host is the only submitter: the inner `<input>` has no `name`. It has the
+//     constraints, so the browser validates it, and `validity` reads it.
+//   - A write of `value`, `required`, `disabled` or `type` reaches that `<input>` in the same call. The rest
+//     waits for the render.
+//   - Typing stores the text as `value`. A later write of `value` replaces it, one of `defaultValue`
+//     does not.
+//   - ADR-0008 `data-*` state contract: `aria-invalid` reaches assistive tech, but ARIA is no styling
+//     seam, so validity is also a bare-presence `data-invalid` on the tag (absent when valid).
+//   - A secret (`type="password"`, or an autofill token for one) is submitted and never handed to the
+//     browser as restorable state.
 //
 // The nesting contract for composing this primitive inside a form composer (which layer composes,
 // who owns the draft, which side announces errors, and why an injected renderer is the wrong seam)
@@ -19,52 +22,29 @@
 // `@statebloom/ui` (the dependency runs one way only), so a composer that renders this primitive
 // lives in this package (see `forms/`).
 import {
+  type ControlAdditions,
+  declaredElement,
+  declareElement,
+  elementFactory,
+  type ElementOptions,
+  type TextOption,
+} from '@statebloom/view/element';
+import { formControl, type FormSubmission } from '@statebloom/view/forms';
+import {
+  defineElement,
   html,
   ifDefined,
+  live,
   nothing,
-  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
-  visuallyHiddenClass,
 } from '@statebloom/view/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
-import { fieldErrorMessage, fieldLabel } from './field-label.js';
-import { defineElement } from '@statebloom/view/view';
-import {
-  type ConfiguredControl,
-  FormAssociatedElement,
-  type FormSchemaResult,
-  type NativeFormControl,
-  reportInput,
-  reportChange,
-} from '@statebloom/view/forms';
+import { fieldNotes, ownFieldLabel } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
-
-/** The `type` values `<sb-input>` accepts. */
-export type InputType = 'email' | 'password' | 'search' | 'tel' | 'text' | 'url';
-
-/**
- * The full WHATWG `inputmode` enumeration
- * (https://html.spec.whatwg.org/multipage/interaction.html#input-modalities:-the-inputmode-attribute)
- * Small and closed, so typed exhaustively rather than curated.
- */
-export type InputMode =
-  | 'decimal'
-  | 'email'
-  | 'none'
-  | 'numeric'
-  | 'search'
-  | 'tel'
-  | 'text'
-  | 'url';
-
-/**
- * The full WHATWG `enterkeyhint` enumeration: small and closed, typed exhaustively.
- */
-export type InputEnterKeyHint = 'done' | 'enter' | 'go' | 'next' | 'previous' | 'search' | 'send';
 
 // -------------------------------------------------------------------------------------------------
 // Input Group addons: prefix/suffix composition.
@@ -135,8 +115,7 @@ export type InputEnterKeyHint = 'done' | 'enter' | 'go' | 'next' | 'previous' | 
 // -------------------------------------------------------------------------------------------------
 
 /**
- * A single prefix/suffix addon composed onto {@link InputConfiguration.prefixAddon} /
- * {@link InputConfiguration.suffixAddon}. See the file section above this type for the design
+ * A single prefix/suffix addon composed onto `prefixAddon` / `suffixAddon`. See the file section above this type for the design
  * rationale: each `kind` carries a different a11y contract, so a discriminated union replaces
  * the combination of a `TemplateResult` and separate booleans.
  */
@@ -164,143 +143,94 @@ export type InputAddon =
       readonly kind: 'action';
     };
 
-/** Configuration for `<sb-input>`. */
-export interface InputConfiguration {
-  /**
-   * Forwarded verbatim to the native `autocomplete` attribute; see {@link AutocompleteToken} for the
-   * accepted values. Native browser/password-manager autofill assistance; has no effect on
-   * validation or the committed value.
-   */
-  readonly autocomplete?: AutocompleteToken;
-  /**
-   * Escape-hatch extra classes on the `<input>`: **the override contract** (§2/§9). Merged last
-   * through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
-   * deterministically beats the primitive's own default (e.g. `class: 'h-20'` drops the `size`
-   * height).
-   */
-  readonly class?: string;
-  /**
-   * Opt in to controlled mode: {@link InputConfiguration.value} becomes authoritative on
-   * **every** configuration assignment, so an external write replaces what is displayed even after
-   * the user has typed into the control.
-   *
-   * **Omit it for an uncontrolled field.** The default (uncontrolled) is the right answer for an
-   * ordinary form field, where the draft is the user's in-progress content and a caller re-rendering
-   * for an unrelated reason must not clobber it: the gallery's password-visibility toggle flips `type` on
-   * a live element while the typed password stays put, and would wipe that password if `value` were
-   * unconditionally authoritative. See `FormAssociatedElement.configurationIdentity()`'s doc for the
-   * content-shaped/state-shaped distinction this flag straddles, and
-   * {@link InputElement.configurationIdentity} for exactly what the flag does.
-   *
-   * Set it when the value has an external source of truth the user's typing is only one input to:
-   * a URL-derived search box, where "Clear filters" and the browser Back button both have to be able
-   * to put text back into the control. A controlled host that round-trips each keystroke through its
-   * own state may safely re-push an unchanged value while later keystrokes are still arriving: an
-   * unchanged value is an unchanged identity, so the echo takes the in-place path and does not
-   * interrupt typing. Only a value that actually differs rebuilds the draft.
-   */
-  readonly controlled?: boolean;
-  readonly disabled?: boolean;
-  /**
-   * Forwarded verbatim to the native `enterkeyhint` attribute: hints the on-screen keyboard's Enter
-   * key label/icon (e.g. "Search", "Go") on touch devices. See {@link InputEnterKeyHint} for the
-   * closed WHATWG enumeration. Purely a rendering hint to the platform; has no effect on submission.
-   */
-  readonly enterKeyHint?: InputEnterKeyHint;
-  /**
-   * Message shown (and wired via `aria-describedby`) when `invalid` is true. **Always pass this
-   * alongside `invalid`**: the border's color+width change is not sufficient on its own; literal
-   * text is the most robust, universally accessible channel explaining what is wrong.
-   */
-  readonly errorMessage?: string;
-  /**
-   * Visually hides the self-owned `label` (`sr-only`) while keeping it in the accessibility tree,
-   * for dense inline/toolbar layouts where a visible label would crowd the row. Matches
-   * `combobox`/`checkbox`/`switch`/`slider`/`date-picker`'s `hideLabel`. `class` cannot express
-   * this, since it applies only to the `<input>` and leaves the label unchanged.
-   *
-   * Not a licence to drop the label: {@link InputConfiguration.label} stays required, stays
-   * `<label for>`-associated, and stays announced. A visible label is the default, and the better
-   * choice wherever the layout can carry one.
-   */
-  readonly hideLabel?: boolean;
-  /**
-   * Persistent help text, always visible (unlike `errorMessage`, which only shows while `invalid`).
-   * Rendered as its own `<p>` directly below the control, above any error message, and folded into
-   * `aria-describedby` alongside the error id, via {@link composeDescribedBy}, hint id first, so
-   * neither source silently replaces the other. Persists across `invalid` toggling:
-   * the constraint the hint explains stays visible even while the error is also showing.
-   */
-  readonly hint?: string;
-  /**
-   * Forwarded verbatim to the native `inputmode` attribute: hints which virtual keyboard layout a
-   * touch device should present (e.g. `'numeric'` for a numeric-only pad). See {@link InputMode} for
-   * the closed WHATWG enumeration. Purely a rendering hint to the platform; has no effect on what the
-   * control accepts or validates; pair with a real `type`/consumer-owned validation for that.
-   */
-  readonly inputMode?: InputMode;
-  /**
-   * Consumer-owned validity. Drives `aria-invalid` (a11y) and `data-invalid` (styling seam), and
-   * thickens the border alongside its color swap (`border-2` vs the default 1px `border`) so the
-   * signal does not depend on color perception. Always pair with `errorMessage`; see its doc.
-   */
-  readonly invalid?: boolean;
-  /** Required accessible label, rendered as an associated `<label>`. */
-  readonly label: string;
-  /**
-   * Forwarded verbatim to the native `maxlength` attribute: the browser **refuses** the keystroke
-   * past the limit. `@statebloom/view`'s `DeclarativeField` (`kind: 'input'`) carries `maxLength` as
-   * a presentational affordance too. Native `maxlength` is a *hard input truncation* that prevents an
-   * impossible state from being typed: it produces no message, no `:invalid`, and no submit-time
-   * feedback, so it is not validation in the contract-first sense. The
-   * authoritative constraint lives in the consumer's schema (e.g. a six-digit login code pinned by
-   * `/^[0-9]{6}$/`); this attribute is the DOM's *echo* of it, never its source of truth. Optional;
-   * omit it for no limit.
-   *
-   * **Authoring rule: always pair `maxLength` with a `hint` that states the limit.** A silently
-   * swallowed keystroke with no explanation is a well-known accessibility complaint; `hint` is the
-   * persistent, `aria-describedby`-wired channel that answers it, and it is visible *before* the user
-   * reaches the limit. This rule is documented without enforcement, as with the `invalid` + `errorMessage`
-   * pairing, so the primitive keeps one consistent authoring-rule model.
-   */
-  readonly maxLength?: number;
-  readonly name?: string;
-  readonly onInput?: (value: string) => void;
-  readonly placeholder?: string;
-  /**
-   * A prefix addon composed immediately before the `<input>`: an icon, meaningful text, or a
-   * caller-wired interactive control. See the file section above {@link InputAddon} for the
-   * kind-by-kind a11y contract and the segmented-layout decision. Configuring either `prefixAddon`
-   * or `suffixAddon` moves the border from the `<input>` to its wrapper `<div>`, which owns the
-   * border instead; with neither configured, the `<input>` keeps its own border. The `<input>` node
-   * is the same either way, so adding or removing an addon keeps focus and the caret.
-   */
-  readonly prefixAddon?: InputAddon;
-  /** Sets the native `required` attribute and shows a visible ` *` after the label text (hidden
-   * from assistive tech, which hears "required" from the control). */
-  readonly required?: boolean;
-  /** Control height, padding and type size; see {@link InputSize}. Defaults to `'md'`. */
-  readonly size?: InputSize;
-  /**
-   * A suffix addon composed immediately after the `<input>`; see
-   * {@link InputConfiguration.prefixAddon} for the full contract; this is its trailing counterpart.
-   * Also the last entry in the composed `aria-describedby` order; see {@link InputAddon}'s
-   * file-header ordering note.
-   */
-  readonly suffixAddon?: InputAddon;
-  readonly testId?: string;
-  readonly type?: InputType;
-  readonly value?: string;
-}
+/** What `<sb-input>` and `input()` take. */
+export const inputDeclaration = /* @__PURE__ */ declareElement({
+  display: 'block',
+  props: {
+    /** The visible `<label>` of the field, and its name. */
+    label: { type: 'string' },
+    /** Hides `label` visually and keeps it as the accessible name, for a dense toolbar. */
+    hideLabel: false,
+    /** Ids of the elements that name the field, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the field. */
+    describedby: { type: 'string' },
+    /** Help that is always there, under the field and in its description. */
+    hint: { type: 'string' },
+    /** Shown under the field while `invalid` is set, and announced when it appears. */
+    errorMessage: { type: 'string' },
+    /** Marks the field as invalid. The page decides when; say why with `errorMessage`. */
+    invalid: false,
+    /** The name the form submits the text under. */
+    name: { default: '', reflect: true },
+    /** The text in the field. The attribute sets `defaultValue`, which a form reset restores. */
+    value: { default: '', defaultProperty: 'defaultValue' },
+    /** The form needs a text here. Shows a ` *` after the label. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    /** The kind of text. `password` also keeps the text out of the browser's stored form state. */
+    type: { type: ['email', 'password', 'search', 'tel', 'text', 'url'], default: 'text' },
+    /** Height, padding and type size: 32, 40 or 48 pixels high. */
+    size: { type: ['sm', 'md', 'lg'], default: 'md' },
+    placeholder: { type: 'string' },
+    /** What the browser may fill in: `on`, `off` or an autofill token such as `email`. */
+    autocomplete: { type: 'string' } as TextOption<AutocompleteToken>,
+    /** The on-screen keyboard a touch device shows. */
+    inputMode: {
+      type: ['decimal', 'email', 'none', 'numeric', 'search', 'tel', 'text', 'url'],
+      attribute: 'inputmode',
+      platform: true,
+    },
+    /** The label of the Enter key on an on-screen keyboard. */
+    enterKeyHint: {
+      type: ['done', 'enter', 'go', 'next', 'previous', 'search', 'send'],
+      attribute: 'enterkeyhint',
+      platform: true,
+    },
+    /** The browser refuses text past this length and says nothing, so state the limit in `hint`. */
+    maxLength: { type: 'number', attribute: 'maxlength' },
+  },
+  properties: {
+    /** An icon, a text or a control before the field, inside its border. */
+    prefixAddon: undefined as InputAddon | undefined,
+    /** An icon, a text or a control after the field, inside its border. */
+    suffixAddon: undefined as InputAddon | undefined,
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  rootClass: true,
+  control: {
+    // Any text-like field, also a date or a number. A control beside it is not the field.
+    authored:
+      'input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="hidden"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])',
+    markup: '<label>… <input></label>',
+    native: [
+      'name',
+      'value',
+      'required',
+      'disabled',
+      'type',
+      'placeholder',
+      'autocomplete',
+      'inputMode',
+      'enterKeyHint',
+      'maxLength',
+    ],
+    rendered: 'input[id^="sb-input-"]',
+  },
+});
 
+type InputOptions = ElementOptions<typeof inputDeclaration>;
+/** The `type` values `<sb-input>` renders. A field you write yourself can have any other. */
+export type InputType = InputOptions['type'];
+/** The values of the native `inputmode` attribute. */
+export type InputMode = NonNullable<InputOptions['inputMode']>;
+/** The values of the native `enterkeyhint` attribute. */
+export type InputEnterKeyHint = NonNullable<InputOptions['enterKeyHint']>;
 /** One size scale everywhere (§1): `sm` is 32px tall, `md` (the default) 40px, `lg` 48px, the
  * same steps as `textarea`'s and `selectTriggerClass()`'s `size`, so a row of mixed controls lines
  * up. */
-export type InputSize = 'sm' | 'md' | 'lg';
-
-interface InputDraft {
-  value: string;
-}
+export type InputSize = InputOptions['size'];
 
 // SC 1.4.12 (Text Spacing, AA): a fixed `h-*` is correct here. The value text this class sizes lives
 // inside a native `<input>`, which never wraps its own content (overflow scrolls horizontally inside
@@ -369,6 +299,14 @@ const inputGroupWrapperBase = 'flex w-full items-center rounded-control border b
 const inputGroupControlBase =
   'font-[family-name:inherit] flex min-w-0 flex-1 border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
+// `forced-colors:border-dashed`: `border-destructive` vs. `border-border-control` is a color-only
+// distinction, and both resolve to the same forced-colors border color once the author's palette is
+// replaced. `border-style` is not color-adjusted, so a dashed border stays the invalid signal even when
+// the color channel collapses (`aria-invalid` carries it for the accessibility tree). The border sits
+// on the `<input>` without an addon and on the wrapper with one.
+const borderClass = (invalid: boolean): string =>
+  invalid ? 'border-2 border-destructive forced-colors:border-dashed' : 'border-border-control';
+
 /**
  * Id used for a `kind: 'text'` addon's `aria-describedby` entry (see the ordering note above
  * `InputAddon`). `undefined` for `'icon'`/`'action'` addons, or when `addon` itself is `undefined`:
@@ -413,44 +351,116 @@ function renderInputAddon(
 
 let inputSeq = 0;
 
-/** `<sb-input>`: a form-associated text input. */
-export class InputElement extends FormAssociatedElement<InputConfiguration, InputDraft, string> {
-  /**
-   * Per-instance, monotonically unique id. **There is no caller-chosen id override in
-   * `InputConfiguration`**: this id is internal wiring for `<label for>` and
-   * `aria-describedby` and is unavailable as a public hook. A pinned caller id becomes a *duplicate-id* defect the
-   * instant the same configuration renders twice (two mounts of one form, a list of rows, a
-   * gallery), and duplicate ids silently break the label/description association this id
-   * exists to make correct. The supported external hooks are `testId` (`data-testid`, for tests),
-   * `name` (FormData/`ElementInternals` participation), and the accessible name (`label`) for
-   * role/name queries, none of which need a literal id. The one legitimate use a caller might
-   * reach for an id for — "focus this field" — is served by {@link InputElement.focus} instead.
-   */
+/**
+ * `<sb-input>`: a text field for a form, in one of two forms.
+ *
+ * ```html
+ * <sb-input hint="We never share it"><label>Email <input name="email" type="email"></label></sb-input>
+ * <sb-input hint="We never share it" label="Email" name="email" type="email"></sb-input>
+ * ```
+ *
+ * In the first the author writes the `<input>`, which owns its text, its events and its form value; the
+ * element styles it and adds the hint and the error. In the second the element renders the field,
+ * submits the text under `name`, and fires `input` while the user types and `change` when the text is
+ * committed. `value` reads and writes the text in both.
+ */
+export class InputElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(inputDeclaration))
+{
+  /** Internal wiring for `<label for>` and `aria-describedby`; an id the page chose would be a
+   * duplicate as soon as one form is on the page twice. */
   readonly #inputId = `sb-input-${(inputSeq += 1)}`;
+  readonly #typed = new TypedCommit();
+  /** Set for good once the field was a secret, so that showing a password does not store it. */
+  #secret = false;
+  /** The `type` whose inner parts {@link #buildParts} had WebKit build; another type starts over. */
+  #partsBuiltFor: string | undefined;
 
-  public override connectedCallback(): void {
-    // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size to
-    // its container. Set imperatively (no shared stylesheet edit) so the primitive stays self-contained.
-    setDefaultDisplay(this, 'block');
-    super.connectedCallback();
+  /** The `<input>` an author wrote owns its text, validity and submission. */
+  protected override get authoredControl(): HTMLInputElement | null {
+    return this.control as HTMLInputElement | null;
   }
 
-  /** The `type` whose inner parts {@link requestRender} had WebKit build; another type starts over. */
-  #partsBuiltFor: string | undefined = undefined;
+  /** The browser validates the `<input>` inside, whoever wrote it. */
+  protected override get validatedControl(): HTMLInputElement | null {
+    return this.focusTarget as HTMLInputElement | null;
+  }
+
+  protected override formDisabledChanged(): void {
+    this.requestUpdate();
+  }
+
+  // The browser empties the inner field before it tells the element, so the text is written again even
+  // when `value` did not change.
+  protected override resetFormValue(): void {
+    this.resetValues();
+    this.#syncInput();
+  }
+
+  protected override restoreFormState(state: string | null): void {
+    if (state !== null && !this.#holdsSecret()) this.value = state;
+  }
+
+  protected override autofillFormValue(text: string): void {
+    this.value = text;
+  }
+
+  protected override formSubmission(): FormSubmission {
+    if (this.control !== null) return { state: null, value: null };
+    const { value } = this;
+    return { state: this.#holdsSecret() ? null : value, value };
+  }
+
+  /** Whether the text is a password, a one-time code or a payment card. */
+  #holdsSecret(): boolean {
+    this.#secret ||= this.type === 'password' || isSecretAutocomplete(this.autocomplete);
+    return this.#secret;
+  }
+
+  protected override constrainOption(name: string, value: unknown): unknown {
+    // A native field without a `maxlength` says -1.
+    return name === 'maxLength' && (value as number) < 0 ? undefined : value;
+  }
+
+  protected override optionChanged(): void {
+    if (this.isActive) this.#syncInput();
+  }
+
+  /** Bring the text and the constraints of the rendered field up to date, and tell the form. */
+  #syncInput(): void {
+    const input = this.control === null ? this.validatedControl : null;
+    if (input !== null) {
+      const { required, type, value } = this;
+      const disabled = this.isDisabled();
+      if (input.type !== type) input.type = type;
+      if (input.required !== required) input.required = required;
+      if (input.disabled !== disabled) input.disabled = disabled;
+      if (input.value !== value) input.value = value;
+    }
+    this.syncForm();
+  }
+
+  protected override updated(): void {
+    this.toggleAttribute(
+      'data-invalid',
+      this.control === null ? this.invalid : this.control.hasAttribute('data-invalid')
+    );
+    if (this.control === null) this.#buildParts();
+    this.syncForm();
+  }
 
   /**
-   * After the render, has WebKit build the wrapper around the text of a filled field before its first
-   * focus. Safari otherwise builds it when it adds its AutoFill button to the focused field, and then
-   * selects the text again without saying that this came with the focus: VoiceOver says "Maya selected"
-   * over the label (#467). A `list` that names nothing builds the wrapper, which stays. Not while the
-   * field has the focus, where it would select again too.
+   * Has WebKit build the wrapper around the text of a filled field before its first focus. Safari
+   * otherwise builds it when it adds its AutoFill button to the focused field, and then selects the text
+   * again without saying that this came with the focus: VoiceOver says "Maya selected" over the label
+   * (#467). A `list` that names nothing builds the wrapper, which stays. Not while the field has the
+   * focus, where it would select again too.
    *
    * A `list` the app set on the inner field is the app's: the workaround neither overwrites nor
    * removes it, and tries again on a later render. Only the `none` it sets itself is removed.
    */
-  protected override requestRender(): void {
-    super.requestRender();
-    const input = this.querySelector('input');
+  #buildParts(): void {
+    const input = this.validatedControl;
     if (!input?.value || input.type === this.#partsBuiltFor || input.matches(':focus')) return;
     if (input.hasAttribute('list')) return;
     this.#partsBuiltFor = input.type;
@@ -458,229 +468,80 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     input.removeAttribute('list');
   }
 
-  /**
-   * Make the inherited `HTMLElement.focus()` actually do something.
-   *
-   * This host is a light-DOM custom element with no `tabindex`, so it is not itself focusable: a
-   * bare `focus()` on it silently no-ops, and for the same reason a bare `autofocus` *attribute*
-   * on the host would never focus the inner control either (the platform's autofocus algorithm
-   * requires the attribute-carrying element to be focusable itself, and there is no shadow root to
-   * hang `delegatesFocus` off). Delegating here makes `focus()` work without adding any config
-   * surface.
-   *
-   * There is **no `autofocus` configuration property**. Focus-on-load steals the
-   * caret from wherever the user was, moves a screen-reader's virtual cursor past everything above
-   * the field (skipping the very error/heading context that explains the form), and is the classic
-   * WCAG 3.2.1 "On Focus" disorientation complaint. An imperative call keeps the *timing* decision
-   * with the consumer (after a validation failure, on a deliberate step transition) instead of
-   * baking "steal focus whenever I render" into the primitive.
-   */
-  public override focus(options?: FocusOptions): void {
-    const input = this.querySelector('input');
-    if (input === null) {
-      // Not rendered yet (no configuration assigned, or called pre-connect): fall back to the
-      // inherited behavior rather than throwing, so an early call is a harmless no-op.
-      super.focus(options);
-      return;
-    }
-    input.focus(options);
+  protected override decorate(): ControlAdditions {
+    const { content, errorId, hintId } = fieldNotes(this.#inputId, this);
+    return {
+      attributes: { 'aria-invalid': this.invalid ? 'true' : undefined },
+      // `font-normal`: a CSS reset lets a control inherit the weight of the `<label>` around it.
+      class: cn(
+        inputBase,
+        'font-normal',
+        inputSizes[this.size],
+        borderClass(this.invalid),
+        this.rootClass
+      ),
+      content,
+      describedBy: [this.describedby, hintId, errorId],
+      labelClass: 'block text-sm font-semibold text-app-fg',
+    };
   }
 
-  /**
-   * Native `form.reset()` empties this light-DOM `<input>` (its native default is empty) before
-   * the queued `formResetCallback` runs (custom-element reactions flush when `reset()` returns). When the
-   * draft already equals the baseline, lit's `.value=${draft}` binding sees the same last-committed value
-   * and skips the write, leaving the control empty (and natively submitted empty) while the draft keeps
-   * the seed. Write the restored draft back whenever the live DOM value disagrees with it. A differing
-   * edited value is already rewritten by the re-render, so this is a no-op there.
-   */
-  public override formResetCallback(): void {
-    super.formResetCallback();
-    const input = this.querySelector('input');
-    if (input !== null && input.value !== this.draft.value) {
-      input.value = this.draft.value;
-    }
-  }
-
-  /** The kind of text the field takes. */
-  public get type(): InputType {
-    return this.configurationOrNull?.type ?? 'text';
-  }
-
-  protected override configuredControl(): ConfiguredControl {
-    return this.configurationOrNull ?? {};
-  }
-
-  /** The native control inside has the constraints, so the browser validates it. */
-  protected override get validatedControl(): NativeFormControl | null {
-    return this.querySelector('input');
-  }
-
-  protected override draftValueOf(draft: InputDraft): string {
-    return draft.value;
-  }
-
-  protected override draftWithValue(_draft: InputDraft, value: unknown): InputDraft {
-    return { value: value as string };
-  }
-
-  protected createDraft(configuration: InputConfiguration): InputDraft {
-    return { value: configuration.value ?? '' };
-  }
-
-  /**
-   * The `controlled` opt-in, and nothing else. Returns the base's `undefined` sentinel for
-   * every configuration that omits {@link InputConfiguration.controlled}, so the default path is the
-   * inherited behaviour: after the first assignment every `.configuration =` keeps the existing
-   * draft, and a re-render for an unrelated reason cannot clobber in-progress typing.
-   *
-   * `value` is not folded into the identity unconditionally. `input` is a content-shaped primitive
-   * (unlike `checkbox`/`switch`, which are state-shaped and override this unconditionally): its draft
-   * is the user's own text. Under an unconditional fold, the show/hide-password toggle (a supported
-   * `kind: 'action'` addon) would flip `type`, produce a new configuration, rebuild the draft, and
-   * wipe the password the user just typed.
-   *
-   * The composite adds a fixed leading segment to the value. `value` alone would return
-   * `undefined` for a controlled configuration that omits `value`, which is exactly the uncontrolled
-   * sentinel: flipping uncontrolled -> controlled-with-no-value would then compare equal, take the
-   * fast path, and silently ignore the caller's assertion of control. `controlled|…` is never
-   * `undefined`, so the two modes can never be confused for one another. At the two transitions:
-   *   - uncontrolled -> controlled: `undefined` vs `controlled|…`, always unequal, so the draft is
-   *     rebuilt from `value`. Correct: the caller has just declared `value` authoritative.
-   *   - controlled -> uncontrolled: `controlled|…` vs `undefined`, also always unequal, so the flip
-   *     rebuilds once from the final configuration and the draft is preserved from then on.
-   *     Preserving across the flip instead would leave the control displaying a value the new
-   *     configuration never asked for.
-   * Absent `value` and `value: ''` collapse to the same key: `createDraft` maps both to
-   * `''`, so distinguishing them could only ever produce a spurious rebuild.
-   *
-   * A primitive, never an object: the base compares with `Object.is`, so a fresh object literal is
-   * reference-unequal on every call and would force an unconditional draft rebuild, the behaviour
-   * this override exists to avoid making the default.
-   */
-  protected override configurationIdentity(configuration: InputConfiguration): unknown {
-    return configuration.controlled === true
-      ? `controlled|${configuration.value ?? ''}`
-      : undefined;
-  }
-
-  /** Whether the value is a secret (`type: 'password'`, or an autocomplete value that
-   * `isSecretAutocomplete` accepts). Latched: once any configuration has made the field a
-   * secret it stays one for the element's lifetime, so a show/hide toggle that switches a password
-   * field to `type: 'text'` does not make the typed password restorable. Every configuration
-   * assignment reads this (through `refreshFormValue` and `restoreDraft`), so each one is seen. */
-  #holdsSecret(): boolean {
-    const config = this.currentConfiguration;
-    if (config.type === 'password' || isSecretAutocomplete(config.autocomplete)) {
-      this.#secretLatched = true;
-    }
-    return this.#secretLatched;
-  }
-
-  #secretLatched = false;
-
-  /** The host submits the raw string, like a native text control: an empty value is an empty
-   * entry, and a configuration-disabled control contributes nothing. */
-  protected override serializeFormValue(draft: InputDraft): string | null {
-    return this.currentConfiguration.disabled === true ? null : draft.value;
-  }
-
-  /** The restorable state is the serialised draft, the shape `restoreDraft` reads back (and the one
-   * older versions stored). It excludes the raw submission value. A secret is submitted but never
-   * handed to the browser as restorable state, like a native password input. */
-  protected override restorableState(draft: InputDraft): string | null {
-    return this.#holdsSecret() ? null : JSON.stringify(draft);
-  }
-
-  /** A restored state never repopulates a secret, including one stored before it was a secret. */
-  protected override restoreDraft(draft: InputDraft, state: string | null): InputDraft | null {
-    return this.#holdsSecret() ? null : super.restoreDraft(draft, state);
-  }
-
-  protected fieldLabel(): string {
-    return this.currentConfiguration.label;
-  }
-
-  // A plain text control has no internal domain rules; validity is consumer-owned (`invalid`). Parsing
-  // always succeeds; the committed value is the raw string.
-  protected parseDraft(draft: InputDraft): FormSchemaResult<string> {
-    return { data: draft.value, success: true };
-  }
-
-  protected commitValue(): void {
-    // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base class does it). Nothing to do here.
-  }
-
-  /** The `name` for the inner native control. A host with a non-empty `name` is the only
-   * submitter, so the inner control carries none; an empty host `name` submits nothing, so it does
-   * not count. */
-  #controlName(configuration: InputConfiguration): string | undefined {
-    const hostName = this.getAttribute('name');
-    return hostName === null || hostName === '' ? configuration.name : undefined;
-  }
-
-  protected template(): TemplateResult {
-    const config = this.currentConfiguration;
-    const invalid = config.invalid === true;
-    // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
-    this.toggleAttribute('data-invalid', invalid);
-
-    const disabled = this.isDisabled() || config.disabled === true;
-    const size = config.size ?? 'md';
-    const hintId = `${this.#inputId}-hint`;
-    const errorId = `${this.#inputId}-error`;
-    const showHint = Boolean(config.hint);
-    const showError = invalid && Boolean(config.errorMessage);
-    // `visuallyHiddenClass()` (never `hidden`) keeps the label in the accessibility tree.
-    const labelClass =
-      config.hideLabel === true ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg';
-
+  protected override template(): TemplateResult {
+    const { invalid, labelledby, prefixAddon, required, size, suffixAddon } = this;
+    // The types are written out because lit-analyzer cannot read the ones derived from the declaration.
+    const {
+      autocomplete,
+      enterKeyHint,
+      inputMode,
+      maxLength,
+      placeholder,
+    }: {
+      readonly autocomplete: string | undefined;
+      readonly enterKeyHint: InputEnterKeyHint | undefined;
+      readonly inputMode: InputMode | undefined;
+      readonly maxLength: number | undefined;
+      readonly placeholder: string | undefined;
+    } = this;
+    const disabled = this.isDisabled();
+    const id = this.#inputId;
+    const { ariaLabel, ariaLabelledby, label } = ownFieldLabel(
+      id,
+      this,
+      labelledby === undefined && this.label === undefined ? this.outsideLabel() : undefined
+    );
     // One template for both shapes. A second template literal for the addon path would make
     // lit-html discard the rendered nodes when the first addon appears or disappears, replacing the
     // focused `<input>` (focus and caret lost, e.g. by a clear button shown only while the field has
     // a value). The wrapper `<div>` and the two addon slots are therefore always present; only
     // their content and classes change.
-    const hasAddon = config.prefixAddon !== undefined || config.suffixAddon !== undefined;
+    const hasAddon = prefixAddon !== undefined || suffixAddon !== undefined;
     // A `kind: 'text'` addon needs a stable id folded into aria-describedby; `'icon'`/`'action'`
     // addons do not describe anything of their own, so they get no id (`addonTextId` returns
     // `undefined` for both; see its doc).
-    const prefixTextId = addonTextId(config.prefixAddon, `${this.#inputId}-prefix`);
-    const suffixTextId = addonTextId(config.suffixAddon, `${this.#inputId}-suffix`);
+    const prefixTextId = addonTextId(prefixAddon, `${id}-prefix`);
+    const suffixTextId = addonTextId(suffixAddon, `${id}-suffix`);
+    const { content: notes, errorId, hintId } = fieldNotes(id, this);
     // Ordering: prefix (leading, most primary context) -> hint -> error -> suffix (trailing,
     // supplementary); see the aria-describedby ordering note above `InputAddon`'s declaration. Hint
     // before error is the ordering convention of `packages/view/src/forms/field.ts`'s `fieldA11y()`
     // (help before error): the hint explains the constraint, the error reports the current
     // violation of it, so a screen reader hears the context before the problem.
     const describedBy = composeDescribedBy(
+      this.describedby,
       prefixTextId,
-      showHint ? hintId : undefined,
-      showError ? errorId : undefined,
+      hintId,
+      errorId,
       suffixTextId
     );
-    // `forced-colors:border-dashed`: `border-destructive` vs. `border-border-control` is a
-    // color-only distinction, and both resolve to the same forced-colors border color once the
-    // author's palette is replaced. `border-style` is not color-adjusted, so a dashed border
-    // stays the invalid signal even when the color channel collapses (`aria-invalid` carries it for
-    // the accessibility tree). The border sits on the `<input>` without an addon and on the wrapper
-    // with one.
-    const borderClass = invalid
-      ? 'border-2 border-destructive forced-colors:border-dashed'
-      : 'border-border-control';
 
     return html`
-      ${fieldLabel({
-        class: labelClass,
-        for: this.#inputId,
-        label: config.label,
-        required: this.required,
-      })}
+      ${label}
       <div
         class=${ifDefined(
           hasAddon
             ? cn(
                 inputGroupWrapperBase,
-                borderClass,
+                borderClass(invalid),
                 // Cursor only, never `opacity-50` here. See `inputGroupControlBase`'s note: a
                 // wrapper-level opacity fades the addon spans (which are not disabled) and fails
                 // the axe contrast sweep at 2.26:1. The dimming lives on the natively disabled
@@ -690,75 +551,67 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
             : undefined
         )}
       >
-        ${
-          config.prefixAddon !== undefined
-            ? renderInputAddon(config.prefixAddon, prefixTextId, size)
-            : nothing
-        }
+        ${prefixAddon === undefined ? nothing : renderInputAddon(prefixAddon, prefixTextId, size)}
         <input
           aria-describedby=${describedBy ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
-          autocomplete=${ifDefined(config.autocomplete)}
+          aria-label=${ariaLabel ?? nothing}
+          aria-labelledby=${ariaLabelledby ?? nothing}
+          autocomplete=${ifDefined(autocomplete)}
           class=${
             hasAddon
-              ? cn(inputGroupControlBase, inputSizes[size], config.class)
-              : cn(inputBase, inputSizes[size], borderClass, config.class)
+              ? cn(inputGroupControlBase, inputSizes[size], this.rootClass)
+              : cn(inputBase, inputSizes[size], borderClass(invalid), this.rootClass)
           }
-          data-testid=${config.testId ?? nothing}
+          data-testid=${this.testId ?? nothing}
+          ?autofocus=${this.autofocus}
           ?disabled=${disabled}
-          enterkeyhint=${ifDefined(config.enterKeyHint)}
-          id=${this.#inputId}
-          inputmode=${ifDefined(config.inputMode)}
-          maxlength=${ifDefined(config.maxLength)}
-          name=${ifDefined(this.#controlName(config))}
-          placeholder=${ifDefined(config.placeholder)}
-          ?required=${this.required}
-          type=${config.type ?? 'text'}
-          .value=${this.draft.value}
-          @blur=${this.#handleCommit}
-          @change=${this.#handleCommit}
-          @input=${this.#handleInput}
-          @keydown=${this.#handleEnter}
+          enterkeyhint=${ifDefined(enterKeyHint)}
+          id=${id}
+          inputmode=${ifDefined(inputMode)}
+          maxlength=${ifDefined(maxLength)}
+          placeholder=${ifDefined(placeholder)}
+          ?required=${required}
+          type=${this.type}
+          .value=${live(this.value)}
+          @blur=${this.#onCommit}
+          @change=${this.#onCommit}
+          @input=${this.#onInput}
+          @keydown=${this.#onKeydown}
         />
-        ${
-          config.suffixAddon !== undefined
-            ? renderInputAddon(config.suffixAddon, suffixTextId, size)
-            : nothing
-        }
+        ${suffixAddon === undefined ? nothing : renderInputAddon(suffixAddon, suffixTextId, size)}
       </div>
-      ${
-        showHint
-          ? html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${config.hint}</p>`
-          : nothing
-      }
-      ${showError ? fieldErrorMessage(errorId, config.errorMessage!) : nothing}
+      ${notes}
     `;
   }
 
-  readonly #typed = new TypedCommit();
-
-  readonly #handleInput = (event: Event): void => {
+  readonly #onInput = (event: InputEvent): void => {
     event.stopPropagation();
     const before = this.value;
-    const value = (event.currentTarget as HTMLInputElement).value;
-    this.updateDraft({ value });
-    this.#typed.edit(this, before, () =>
-      reportInput(this, event as InputEvent, () => this.currentConfiguration.onInput?.(value))
-    );
+    this.value = (event.currentTarget as HTMLInputElement).value;
+    this.#typed.edit(this, before, () => this.emit('input', event));
   };
 
-  readonly #handleCommit = (event: Event): void => {
+  readonly #onCommit = (event: Event): void => {
     event.stopPropagation();
-    if (this.#typed.take(this)) reportChange(this);
+    if (this.#typed.take(this)) this.emit('change');
   };
 
   /** Enter commits. The browser fires no `change` for it once a script has written the field. */
-  readonly #handleEnter = (event: KeyboardEvent): void => {
-    if (event.key === 'Enter' && !event.isComposing && event.keyCode !== 229) {
-      if (this.#typed.take(this)) reportChange(this);
-    }
+  readonly #onKeydown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229) return;
+    if (this.#typed.take(this)) this.emit('change');
   };
 }
+
+/**
+ * `<sb-input>` for a lit template. `onInput` and `onChange` receive the text:
+ *
+ * ```ts
+ * input({ label: 'Search', onInput: (text) => query.set(text), type: 'search', value: query() });
+ * ```
+ */
+export const input = /* @__PURE__ */ elementFactory(InputElement, 'input');
 
 /** StateBloom's default tag for the input (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineInput} to register under another. */

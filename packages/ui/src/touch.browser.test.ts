@@ -52,7 +52,7 @@ show('one');
 document.querySelector('sb-command').configuration = { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
   items: [{ id: 'new', label: 'New project', run: record('command') }] };
 document.querySelector('sb-input-otp').configuration = { label: 'Code', length: 4 };
-document.querySelector('sb-textarea').configuration = { label: 'Notes', name: 'notes' };
+document.querySelector('sb-textarea').label = 'Notes';
 document.addEventListener('click', (event) => {
   const item = event.target.closest('[data-menu-item], [data-context-menu-item]');
   if (item) window.log.push(item.textContent.trim());

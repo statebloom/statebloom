@@ -9,6 +9,7 @@ import { html, render } from '@statebloom/view/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
+import { setOptions } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
@@ -49,9 +50,9 @@ function mount(content: unknown): HTMLElement {
 }
 
 function configured(host: HTMLElement, tag: string, configuration: object): HTMLElement {
-  const element = document.createElement(tag) as HTMLElement & { configuration: object };
+  const element = document.createElement(tag);
+  setOptions(element, configuration);
   host.append(element);
-  element.configuration = configuration;
   return element;
 }
 

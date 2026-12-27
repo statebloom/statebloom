@@ -420,16 +420,18 @@ describe('the committed manifests', () => {
   });
 
   it('give a form control its attributes', () => {
-    const ui = JSON.parse(readFileSync(resolve(ROOT, 'packages/ui/custom-elements.json'), 'utf8'));
-    const input = ui.modules
+    const view = JSON.parse(
+      readFileSync(resolve(ROOT, 'packages/view/custom-elements.json'), 'utf8')
+    );
+    const combobox = view.modules
       .flatMap(
         (m: { declarations: Array<{ attributes: unknown[]; tagName: string }> }) => m.declarations
       )
-      .find((d: { tagName: string }) => d.tagName === 'sb-input');
-    expect(input.attributes).toMatchObject([
-      { name: 'disabled', type: { text: 'boolean' } },
+      .find((d: { tagName: string }) => d.tagName === 'sb-combobox');
+    expect(combobox.attributes).toMatchObject([
       { name: 'name', type: { text: 'string' } },
       { name: 'required', type: { text: 'boolean' } },
+      { name: 'disabled', type: { text: 'boolean' } },
     ]);
   });
 });

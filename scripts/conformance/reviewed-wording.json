@@ -100,11 +100,6 @@
     "reason": "Says what an option writes to the live region."
   },
   {
-    "file": "packages/ui/src/input.ts",
-    "text": "**Always pass this alongside **: the border's color+width change is not sufficient on its own; literal text is the most robust, universally accessible channel explaining what is wrong.",
-    "reason": "Advice to pass an error message with the invalid state."
-  },
-  {
     "file": "packages/ui/src/pagination.ts",
     "text": "When passed, it is also the button's visible text unless is given, so the accessible name always contains the visible text (WCAG 2.5.3) and a localised label localises the button.",
     "reason": "Cites the criterion an option keeps; \"passed\" is the option."

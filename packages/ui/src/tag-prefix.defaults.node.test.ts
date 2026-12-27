@@ -60,7 +60,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineSyncStatus, ['sync-status']],
   [defineCheckbox, ['checkbox']],
   [defineDatePicker, ['date-picker']],
-  [defineDeclarativeForm, ['declarative-form', 'input', 'textarea']],
+  [defineDeclarativeForm, ['declarative-form']],
   [defineInput, ['input']],
   [defineInputOtp, ['input-otp']],
   [defineSlider, ['slider']],

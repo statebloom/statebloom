@@ -50,8 +50,12 @@ describe('DeclarativeFormElement required fields', () => {
     expect(markers(element)).toHaveLength(1);
     expect(markers(element)[0]).toHaveAttribute('aria-hidden', 'true');
     expect(markers(element)[0]!.closest('label')).toBeVisible();
-    const exposed = element.querySelectorAll('[required], [aria-required="true"]');
-    expect([...exposed].map((control) => control.getAttribute('name'))).toEqual(['topic']);
+    // Only the control: the `<sb-input>` around it has the option of the same name.
+    const exposed = element.querySelectorAll(
+      ':is(input, select, textarea):is([required], [aria-required="true"])'
+    );
+    expect(exposed).toHaveLength(1);
+    expect(exposed[0]!.closest('[name]')).toHaveAttribute('name', 'topic');
     // The accessible name is the label alone, so the state is not read out twice.
     expect(page.getByLabelText('Topic', { exact: false }).element()).toBe(exposed[0]);
   });

@@ -61,8 +61,30 @@ let formInstanceSeq = 0;
  * token list rather than a single string; the merge policy on `fieldErrorId` depends on telling this
  * form's own tokens apart from a consumer's. */
 function describedByTokens(element: HTMLElement): readonly string[] {
-  return (element.getAttribute('aria-describedby') ?? '').split(/\s+/u).filter(Boolean);
+  const ids = takesDescription(element)
+    ? element.describedby
+    : element.getAttribute('aria-describedby');
+  return (ids ?? '').split(/\s+/u).filter(Boolean);
 }
+
+function writeDescribedBy(element: HTMLElement, tokens: readonly string[]): void {
+  const ids = tokens.join(' ');
+  if (takesDescription(element)) element.describedby = ids || undefined;
+  else if (ids === '') element.removeAttribute('aria-describedby');
+  else element.setAttribute('aria-describedby', ids);
+}
+
+function writeInvalid(element: HTMLElement, invalid: boolean): void {
+  if ('invalid' in element) (element as { invalid: boolean }).invalid = invalid;
+  else if (invalid) element.setAttribute('aria-invalid', 'true');
+  else element.removeAttribute('aria-invalid');
+}
+
+/** Whether a named control is a published field such as `<sb-input>`. Its native control is inside it
+ * and has no name, so it gets its description and its validity as options. */
+const takesDescription = (
+  element: HTMLElement
+): element is HTMLElement & { describedby: string | undefined } => 'describedby' in element;
 
 /**
  * Equality over the values `structuredClone` preserves (the pristine baseline is one), so `isDirty`
@@ -708,7 +730,9 @@ export abstract class FormAssociatedElement<
     if (!this.draftValue) {
       return;
     }
-    const name = (event.target as HTMLElement | null)?.getAttribute('name') ?? null;
+    // The control that lost focus, or the published field around it, which has the name.
+    const control = (event.target as Element | null)?.closest('[name]');
+    const name = control?.getAttribute('name') ?? null;
     if (!name || !this.liveValidatedFields().includes(name)) {
       return;
     }
@@ -1201,7 +1225,7 @@ export abstract class FormAssociatedElement<
           name,
           this.fieldErrorId(name) ?? this.validationSummaryId
         );
-        element.setAttribute('aria-invalid', 'true');
+        writeInvalid(element, true);
         this.baseInvalidElements.add(element);
         // Mirror the same per-field message onto the control's native Constraint Validation API,
         // which `:invalid`/`:user-invalid` need to match in CSS. `aria-invalid` above stays the a11y
@@ -1211,7 +1235,7 @@ export abstract class FormAssociatedElement<
         anchor ??= element;
       } else if (name && this.describedByThisForm(element, name)) {
         // Only walk back aria this class itself wrote, whichever managed id the field is carrying.
-        element.removeAttribute('aria-invalid');
+        writeInvalid(element, false);
         this.baseInvalidElements.delete(element);
         this.syncFieldDescribedBy(element, name, null);
         this.syncNativeCustomValidity(element, '');
@@ -1265,12 +1289,7 @@ export abstract class FormAssociatedElement<
   ): void {
     const managed = new Set(this.managedDescribedByIds(field));
     const foreign = describedByTokens(element).filter((token) => !managed.has(token));
-    const next = activeTarget === null ? foreign : [activeTarget, ...foreign];
-    if (next.length === 0) {
-      element.removeAttribute('aria-describedby');
-      return;
-    }
-    element.setAttribute('aria-describedby', next.join(' '));
+    writeDescribedBy(element, activeTarget === null ? foreign : [activeTarget, ...foreign]);
   }
 
   private clearValidation(): void {
@@ -1281,7 +1300,7 @@ export abstract class FormAssociatedElement<
     this.reflectSummary();
     for (const element of this.baseInvalidElements) {
       const field = element.getAttribute('name');
-      element.removeAttribute('aria-invalid');
+      writeInvalid(element, false);
       this.syncNativeCustomValidity(element, '');
       if (field !== null) {
         this.syncFieldDescribedBy(element, field, null);

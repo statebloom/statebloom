@@ -19,6 +19,8 @@ import {
 } from './declarative-form-element.js';
 import { type FormSchemaResult } from '@statebloom/view/forms';
 import { defineElement } from '@statebloom/view/view';
+import { taskEnd } from '../declared.test.support.js';
+import type { InputElement } from '../input.js';
 
 defineDeclarativeForm('sb-declarative-form-a11y-test');
 
@@ -77,14 +79,20 @@ function mountForm(initialValues: Record<string, string>): DeclarativeFormElemen
   return element;
 }
 
-function submit(element: DeclarativeFormElement): void {
+/** Submit, and wait for the render of the nested `<sb-input>` and `<sb-textarea>`. */
+async function submit(element: DeclarativeFormElement): Promise<void> {
   element
     .querySelector('form')!
     .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await taskEnd();
 }
 
+/** The native control of a field: the element with the name, or the one inside it. */
 function control(element: DeclarativeFormElement, name: string): HTMLElement {
-  return element.querySelector<HTMLElement>(`[name="${name}"]`)!;
+  const named = [...element.querySelectorAll<HTMLElement>('[name]')].find(
+    (node) => node.getAttribute('name') === name
+  )!;
+  return named.querySelector<HTMLElement>('input, textarea') ?? named;
 }
 
 /** The text of whatever element(s) `control`'s `aria-describedby` actually resolves to. */
@@ -97,24 +105,28 @@ function describedByText(element: DeclarativeFormElement, name: string): string 
     .join(' | ');
 }
 
+/** The `<sb-input>` of a field. */
+const nested = (element: DeclarativeFormElement, name: string): InputElement =>
+  element.querySelector<InputElement>(`sb-input[name="${name}"]`)!;
+
 afterEach(() => {
   document.body.replaceChildren();
 });
 
 describe('DeclarativeFormElement — per-field validation messages', () => {
-  it('surfaces each invalid field its own message when 2+ fields are invalid', () => {
+  it('surfaces each invalid field its own message when 2+ fields are invalid', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
 
-    submit(element);
+    await submit(element);
 
     expect(describedByText(element, 'email')).toBe('Email is not valid.');
     expect(describedByText(element, 'fullName')).toBe('Full name is not valid.');
   });
 
-  it('associates the per-field message with its own control, not the shared summary', () => {
+  it('associates the per-field message with its own control, not the shared summary', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
 
-    submit(element);
+    await submit(element);
 
     expect(control(element, 'email').getAttribute('aria-describedby')).toBe(
       errorId(element, 'email')
@@ -128,27 +140,27 @@ describe('DeclarativeFormElement — per-field validation messages', () => {
     );
   });
 
-  it('renders the per-field slot for a non-input kind too (textarea)', () => {
+  it('renders the per-field slot for a non-input kind too (textarea)', async () => {
     const element = mountForm({ email: '', fullName: 'Ada', reason: '' });
 
-    submit(element);
+    await submit(element);
 
     expect(describedByText(element, 'reason')).toBe('Reason is not valid.');
   });
 
-  it('keeps exactly one live region so a failure is announced once', () => {
+  it('keeps exactly one live region so a failure is announced once', async () => {
     const element = mountForm({ email: '', fullName: '', reason: '' });
 
-    submit(element);
+    await submit(element);
 
     expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(element.querySelectorAll('[aria-live]')).toHaveLength(0);
   });
 
-  it('shows the message under a single invalid field too, described by that slot only', () => {
+  it('shows the message under a single invalid field too, described by that slot only', async () => {
     const element = mountForm({ email: '', fullName: 'Ada', reason: 'ok' });
 
-    submit(element);
+    await submit(element);
 
     expect(element.querySelector(idSelector(summaryId(element)))?.textContent?.trim()).toBe(
       'Email is not valid.'
@@ -160,15 +172,15 @@ describe('DeclarativeFormElement — per-field validation messages', () => {
     expect(element.querySelectorAll('[role="alert"]')).toHaveLength(1);
   });
 
-  it('drops the per-field slot and its describedby token once the field becomes valid', () => {
+  it('drops the per-field slot and its describedby token once the field becomes valid', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    submit(element);
+    await submit(element);
     expect(element.querySelector(idSelector(errorId(element, 'email')))).not.toBeNull();
 
     const email = control(element, 'email') as HTMLInputElement;
     email.value = 'ada@example.com';
     email.dispatchEvent(new Event('input', { bubbles: true }));
-    submit(element);
+    await submit(element);
 
     expect(element.querySelector(idSelector(errorId(element, 'email')))).toBeNull();
     expect(email.getAttribute('aria-describedby')).toBeNull();
@@ -177,35 +189,35 @@ describe('DeclarativeFormElement — per-field validation messages', () => {
 });
 
 describe('DeclarativeFormElement — aria-describedby merge policy', () => {
-  it('preserves a foreign describedby token and puts the error id first', () => {
+  it('preserves a foreign describedby token and puts the error id first', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    control(element, 'email').setAttribute('aria-describedby', 'consumer-help');
+    nested(element, 'email').describedby = 'consumer-help';
 
-    submit(element);
+    await submit(element);
 
     expect(control(element, 'email').getAttribute('aria-describedby')).toBe(
       `${errorId(element, 'email')} consumer-help`
     );
   });
 
-  it('removes only its own token when the field recovers, leaving the foreign one', () => {
+  it('removes only its own token when the field recovers, leaving the foreign one', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    control(element, 'email').setAttribute('aria-describedby', 'consumer-help');
-    submit(element);
+    nested(element, 'email').describedby = 'consumer-help';
+    await submit(element);
 
     const email = control(element, 'email') as HTMLInputElement;
     email.value = 'ada@example.com';
     email.dispatchEvent(new Event('input', { bubbles: true }));
-    submit(element);
+    await submit(element);
 
     expect(email.getAttribute('aria-describedby')).toBe('consumer-help');
   });
 
-  it('keeps one error token when a single invalid field remains', () => {
+  it('keeps one error token when a single invalid field remains', async () => {
     // Two invalid fields, then one: the summary takes over that field's text, but the control stays
     // described by its own slot alone, so its description is not read twice.
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    submit(element);
+    await submit(element);
     expect(control(element, 'email').getAttribute('aria-describedby')).toBe(
       errorId(element, 'email')
     );
@@ -213,7 +225,7 @@ describe('DeclarativeFormElement — aria-describedby merge policy', () => {
     const fullName = control(element, 'fullName') as HTMLInputElement;
     fullName.value = 'Ada';
     fullName.dispatchEvent(new Event('input', { bubbles: true }));
-    submit(element);
+    await submit(element);
 
     expect(control(element, 'email').getAttribute('aria-describedby')).toBe(
       errorId(element, 'email')
@@ -296,7 +308,7 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
       submitLabel: 'Save',
     };
 
-    const email = element.querySelector<HTMLInputElement>('input[name="email"]')!;
+    const email = element.querySelector<HTMLInputElement>('[name="email"] input')!;
 
     // Pristine: bad value present from the start, never touched, so no inline slot and no
     // aria-invalid.
@@ -326,9 +338,9 @@ describe('DeclarativeFormElement — fieldErrorId stays validity-independent', (
 // `aria-describedby` pointing at the id that slot had. A dangling idref is silent everywhere except
 // in a screen reader, which is the failure mode §5k Rule 3 warns is unobservable.
 describe('DeclarativeFormElement — no dangling describedby after editing an invalid field', () => {
-  it('drops the per-field token as soon as its slot stops rendering, without a blur or a re-submit', () => {
+  it('drops the per-field token as soon as its slot stops rendering, without a blur or a re-submit', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    submit(element);
+    await submit(element);
 
     // Two invalid fields: each carries its own inline slot and its own token.
     expect(control(element, 'email').getAttribute('aria-describedby')).toBe(
@@ -339,6 +351,7 @@ describe('DeclarativeFormElement — no dangling describedby after editing an in
     const email = control(element, 'email') as HTMLInputElement;
     email.value = 'ada@example.com';
     email.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
 
     expect(element.querySelector(idSelector(errorId(element, 'email')))).toBeNull();
     expect(email.getAttribute('aria-describedby')).toBeNull();
@@ -349,14 +362,15 @@ describe('DeclarativeFormElement — no dangling describedby after editing an in
     expect(describedByText(element, 'fullName')).toBe('Full name is not valid.');
   });
 
-  it('preserves a foreign describedby token through the same edit', () => {
+  it('preserves a foreign describedby token through the same edit', async () => {
     const element = mountForm({ email: '', fullName: '', reason: 'ok' });
-    control(element, 'email').setAttribute('aria-describedby', 'consumer-help');
-    submit(element);
+    nested(element, 'email').describedby = 'consumer-help';
+    await submit(element);
 
     const email = control(element, 'email') as HTMLInputElement;
     email.value = 'ada@example.com';
     email.dispatchEvent(new Event('input', { bubbles: true }));
+    await taskEnd();
 
     expect(email.getAttribute('aria-describedby')).toBe('consumer-help');
   });
@@ -437,14 +451,14 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
     expect(control(b, 'qty').getAttribute('aria-describedby')).not.toBe(errorId(a, 'qty'));
   });
 
-  it('keeps every id stable across re-renders of one instance', () => {
+  it('keeps every id stable across re-renders of one instance', async () => {
     const element = mountPair();
     const before = { error: errorId(element, 'qty'), summary: summaryId(element) };
     const selectId = element.querySelector('select')!.id;
-    submit(element);
+    await submit(element);
     (control(element, 'qty') as HTMLInputElement).value = '5';
     control(element, 'qty').dispatchEvent(new Event('input', { bubbles: true }));
-    submit(element);
+    await submit(element);
 
     expect(errorId(element, 'qty')).toBe(before.error);
     expect(summaryId(element)).toBe(before.summary);
@@ -497,65 +511,65 @@ const collidingFields = [
 describe.each([
   ['declared in order', collidingFields],
   ['declared in reverse', [...collidingFields].reverse()],
-])('DeclarativeFormElement — ids never collide across fields and roles, %s', (_order, fields) => {
-  function mountColliding(): ExposedFieldErrorIdForm {
-    const element = document.createElement(
-      'sb-declarative-form-field-error-id-test'
-    ) as ExposedFieldErrorIdForm;
-    document.body.append(element);
-    element.configuration = {
-      cancelLabel: 'Cancel',
-      fields: [...fields],
-      initialValues: Object.fromEntries(fields.map((field) => [field.name, ''])),
-      onCancel: vi.fn(),
-      onCommit: vi.fn(),
-      parse: (draft): FormSchemaResult<unknown> => {
-        const issues = Object.keys(draft).map((name) => ({ message: '', path: [name] }));
-        return { error: { issues }, success: false };
-      },
-      submitLabel: 'Save',
-    };
-    submit(element);
-    return element;
+])(
+  'DeclarativeFormElement — ids never collide across fields and roles, %s',
+  async (_order, fields) => {
+    async function mountColliding(): Promise<ExposedFieldErrorIdForm> {
+      const element = document.createElement(
+        'sb-declarative-form-field-error-id-test'
+      ) as ExposedFieldErrorIdForm;
+      document.body.append(element);
+      element.configuration = {
+        cancelLabel: 'Cancel',
+        fields: [...fields],
+        initialValues: Object.fromEntries(fields.map((field) => [field.name, ''])),
+        onCancel: vi.fn(),
+        onCommit: vi.fn(),
+        parse: (draft): FormSchemaResult<unknown> => {
+          const issues = Object.keys(draft).map((name) => ({ message: '', path: [name] }));
+          return { error: { issues }, success: false };
+        },
+        submitLabel: 'Save',
+      };
+      await submit(element);
+      return element;
+    }
+
+    it('renders no duplicate id', async () => {
+      const element = await mountColliding();
+      const ids = [...element.querySelectorAll('[id]')].map((node) => node.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      for (const field of fields) {
+        expect(errorId(element, field.name)).not.toMatch(/\s/u);
+      }
+    });
+
+    it("each control's aria-describedby resolves to its own field's error slot", async () => {
+      const element = await mountColliding();
+      for (const field of fields) {
+        const tokens = (control(element, field.name).getAttribute('aria-describedby') ?? '')
+          .split(/\s+/u)
+          .filter(Boolean);
+        expect(tokens).toEqual([errorId(element, field.name)]);
+        const target = document.getElementById(tokens[0]!);
+        expect(target?.tagName).toBe('P');
+        expect(target?.textContent?.trim()).toBe(`${field.label} is not valid.`);
+      }
+    });
+
+    it("each label[for] resolves to its own field's control", async () => {
+      const element = await mountColliding();
+      for (const field of fields.filter((candidate) => candidate.kind === 'number')) {
+        // The filter above leaves `kind: 'number'` fields, which render a raw `<input>`.
+        const native = control(element, field.name) as HTMLInputElement;
+        expect([...native.labels!].map((label) => label.textContent?.trim())).toEqual([
+          field.label,
+        ]);
+        expect(document.getElementById(native.id)).toBe(native);
+      }
+    });
   }
-
-  const controlOf = (element: DeclarativeFormElement, name: string): HTMLElement =>
-    [...element.querySelectorAll<HTMLElement>('[name]')].find(
-      (node) => node.getAttribute('name') === name
-    )!;
-
-  it('renders no duplicate id', () => {
-    const element = mountColliding();
-    const ids = [...element.querySelectorAll('[id]')].map((node) => node.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const field of fields) {
-      expect(errorId(element, field.name)).not.toMatch(/\s/u);
-    }
-  });
-
-  it("each control's aria-describedby resolves to its own field's error slot", () => {
-    const element = mountColliding();
-    for (const field of fields) {
-      const tokens = (controlOf(element, field.name).getAttribute('aria-describedby') ?? '')
-        .split(/\s+/u)
-        .filter(Boolean);
-      expect(tokens).toEqual([errorId(element, field.name)]);
-      const target = document.getElementById(tokens[0]!);
-      expect(target?.tagName).toBe('P');
-      expect(target?.textContent?.trim()).toBe(`${field.label} is not valid.`);
-    }
-  });
-
-  it("each label[for] resolves to its own field's control", () => {
-    const element = mountColliding();
-    for (const field of fields.filter((candidate) => candidate.kind === 'number')) {
-      // The filter above leaves `kind: 'number'` fields, which render a raw `<input>`.
-      const control = controlOf(element, field.name) as HTMLInputElement;
-      expect([...control.labels!].map((label) => label.textContent?.trim())).toEqual([field.label]);
-      expect(document.getElementById(control.id)).toBe(control);
-    }
-  });
-});
+);
 
 describe('DeclarativeFormElement — field hints', () => {
   const fields: readonly DeclarativeField[] = [
@@ -597,33 +611,34 @@ describe('DeclarativeFormElement — field hints', () => {
     return { configuration, element };
   }
 
-  it('describes every kind of control by its hint, with and without an error', () => {
+  it('describes every kind of control by its hint, with and without an error', async () => {
     const { element } = mountHinted(fields);
     for (const { hint, name } of fields) {
       expect(describedByText(element, name)).toBe(hint);
     }
 
-    submit(element);
+    await submit(element);
 
     for (const { hint, name } of fields) {
       expect(describedByText(element, name)).toBe(`Wrong. | ${hint}`);
     }
   });
 
-  it('keeps the error described when a hint is added or removed while it shows', () => {
+  it('keeps the error described when a hint is added or removed while it shows', async () => {
     const plain: DeclarativeField = { kind: 'input', label: 'Email', name: 'email' };
     const { configuration, element } = mountHinted([plain]);
-    submit(element);
+    await submit(element);
 
     element.configuration = { ...configuration, fields: [{ ...plain, hint: 'Work address' }] };
-    submit(element);
+    await submit(element);
     expect(describedByText(element, 'email')).toBe('Wrong. | Work address');
 
     element.configuration = { ...configuration, fields: [{ ...plain, hint: 'Home address' }] };
+    await taskEnd();
     expect(describedByText(element, 'email')).toContain('Home address');
 
     element.configuration = { ...configuration, fields: [plain] };
-    submit(element);
+    await submit(element);
     expect(describedByText(element, 'email')).toBe('Wrong.');
   });
 });

@@ -1,11 +1,13 @@
 import { button } from '@statebloom/ui/button';
-import { defineInput, type InputConfiguration } from '@statebloom/ui/input';
+import { defineInput, input } from '@statebloom/ui/input';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
-const FIELDS: ReadonlyArray<[string, InputConfiguration]> = [
+type Options = Parameters<typeof input>[0];
+
+const FIELDS: ReadonlyArray<[string, Options]> = [
   [
     'Default',
     {
@@ -23,7 +25,7 @@ const FIELDS: ReadonlyArray<[string, InputConfiguration]> = [
       name: 'email',
       type: 'email',
       autocomplete: 'email',
-      value: 'maya@example',
+      defaultValue: 'maya@example',
       invalid: true,
       errorMessage: 'Enter an email address with a domain, such as name@example.com.',
     },
@@ -33,14 +35,14 @@ const FIELDS: ReadonlyArray<[string, InputConfiguration]> = [
     {
       label: 'Workspace',
       name: 'workspace',
-      value: 'Research',
+      defaultValue: 'Research',
       disabled: true,
       hint: 'Set by your administrator.',
     },
   ],
 ];
 
-const TYPES: ReadonlyArray<[string, InputConfiguration]> = [
+const TYPES: ReadonlyArray<[string, Options]> = [
   ['Text', { label: 'Project name', name: 'project', placeholder: 'Analytical engine' }],
   [
     'Email',
@@ -75,7 +77,7 @@ const TYPES: ReadonlyArray<[string, InputConfiguration]> = [
       autocomplete: 'nickname',
       maxLength: 12,
       hint: 'Up to 12 characters.',
-      value: 'Maya',
+      defaultValue: 'Maya',
     },
   ],
   [
@@ -85,55 +87,40 @@ const TYPES: ReadonlyArray<[string, InputConfiguration]> = [
   ['Hidden label', { label: 'Filter', name: 'filter', hideLabel: true, placeholder: 'Filter' }],
 ];
 
-/** A password field whose Show/Hide button flips `type`; the typed text stays (uncontrolled). */
+/** A password field whose Show/Hide button flips `type`; the typed text stays. */
 function passwordField(): HTMLElement {
   const revealed = signal(false);
-  return live(
-    () =>
-      html`<sb-input
-        .configuration=${
-          {
-            // `autocomplete` keeps the field secret while it is shown as text.
-            autocomplete: 'new-password',
-            hint: 'Use at least 12 characters.',
-            label: 'Password',
-            name: 'password',
-            suffixAddon: {
-              content: button(
-                {
-                  onClick: () => revealed.set(!revealed()),
-                  size: 'sm',
-                  variant: 'ghost',
-                },
-                revealed() ? 'Hide' : 'Show'
-              ),
-              kind: 'action',
-            },
-            type: revealed() ? 'text' : 'password',
-          } satisfies InputConfiguration
-        }
-      ></sb-input>`
+  return live(() =>
+    input({
+      // `autocomplete` keeps the field secret while it is shown as text.
+      autocomplete: 'new-password',
+      hint: 'Use at least 12 characters.',
+      label: 'Password',
+      name: 'password',
+      suffixAddon: {
+        content: button(
+          { onClick: () => revealed.set(!revealed()), size: 'sm', variant: 'ghost' },
+          revealed() ? 'Hide' : 'Show'
+        ),
+        kind: 'action',
+      },
+      type: revealed() ? 'text' : 'password',
+    })
   );
 }
 
-/** A controlled field: the Reset button pushes a new value into the control. */
-function controlledField(): HTMLElement {
+/** A field driven by a signal: the Reset button writes a new `value` into the control. */
+function drivenField(): HTMLElement {
   const value = signal('Maya Okafor');
   const wrapper = document.createElement('div');
   wrapper.className = 'gallery-stack gallery-narrow';
-  const field = live(
-    () =>
-      html`<sb-input
-        .configuration=${
-          {
-            autocomplete: 'nickname',
-            controlled: true,
-            label: 'Display name',
-            onInput: (next: string) => value.set(next),
-            value: value(),
-          } satisfies InputConfiguration
-        }
-      ></sb-input>`
+  const field = live(() =>
+    input({
+      autocomplete: 'nickname',
+      label: 'Display name',
+      onInput: (next) => value.set(next),
+      value: value(),
+    })
   );
   const actions = live(
     () =>
@@ -150,7 +137,7 @@ function controlledField(): HTMLElement {
   return wrapper;
 }
 
-const SIZES: ReadonlyArray<[string, InputConfiguration]> = [
+const SIZES: ReadonlyArray<[string, Options]> = [
   [
     'Small',
     {
@@ -188,7 +175,7 @@ export const section: GallerySection = {
   group: 'Forms',
   module: '@statebloom/ui/input',
   summary:
-    'A labelled single-line text field, form-associated, with hint text and an error message wired to the control.',
+    'A labelled single-line text field with hint text and an error message, rendered by the element or around your own <input>.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous field.' },
     { keys: 'Enter', action: 'Submit the form the field is in, when it has one.' },
@@ -196,10 +183,10 @@ export const section: GallerySection = {
   render: () => {
     // Registers <sb-input>. Idempotent, so another section may call it too.
     defineInput();
-    const cell = ([label, configuration]: [string, InputConfiguration]) =>
+    const cell = ([label, options]: [string, Options]) =>
       html`<div class="gallery-stack gallery-narrow">
         <h3 class="gallery-label">${label}</h3>
-        <sb-input .configuration=${configuration}></sb-input>
+        ${input(options)}
       </div>`;
     return html`<div class="gallery-stack">
       <div class="gallery-grid">${FIELDS.map(cell)}</div>
@@ -213,8 +200,14 @@ export const section: GallerySection = {
           ${passwordField()}
         </div>
         <div class="gallery-stack gallery-narrow">
-          <h3 class="gallery-label">Controlled</h3>
-          ${controlledField()}
+          <h3 class="gallery-label">Driven by a value</h3>
+          ${drivenField()}
+        </div>
+        <div class="gallery-stack gallery-narrow">
+          <h3 class="gallery-label">Your own field</h3>
+          <sb-input hint="We only write about your account.">
+            <label>Contact <input type="email" name="own-email" autocomplete="email" /></label>
+          </sb-input>
         </div>
       </div>
     </div>`;

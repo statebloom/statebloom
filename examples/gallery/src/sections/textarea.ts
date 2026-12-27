@@ -1,10 +1,10 @@
-import { defineTextarea, type TextareaConfiguration } from '@statebloom/ui/textarea';
+import { defineTextarea, textarea } from '@statebloom/ui/textarea';
 import { html, signal } from '@statebloom/view/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 
-const FIELDS: ReadonlyArray<[string, TextareaConfiguration]> = [
+const FIELDS: ReadonlyArray<[string, Parameters<typeof textarea>[0]]> = [
   [
     'Default, with a hint',
     {
@@ -22,7 +22,7 @@ const FIELDS: ReadonlyArray<[string, TextareaConfiguration]> = [
       name: 'bio',
       maxLength: 80,
       hint: 'Up to 80 characters.',
-      value: 'Mathematician and writer.',
+      defaultValue: 'Mathematician and writer.',
     },
   ],
   [
@@ -30,7 +30,7 @@ const FIELDS: ReadonlyArray<[string, TextareaConfiguration]> = [
     {
       label: 'Feedback',
       name: 'feedback',
-      value: 'ok',
+      defaultValue: 'ok',
       invalid: true,
       errorMessage: 'Write at least 10 characters so the team can act on it.',
     },
@@ -40,7 +40,7 @@ const FIELDS: ReadonlyArray<[string, TextareaConfiguration]> = [
     {
       label: 'Audit log',
       name: 'audit',
-      value: 'Locked while the review is open.',
+      defaultValue: 'Locked while the review is open.',
       disabled: true,
     },
   ],
@@ -55,7 +55,7 @@ export const section: GallerySection = {
   group: 'Forms',
   module: '@statebloom/ui/textarea',
   summary:
-    'A labelled multi-line text field, form-associated, with hint text and an error message wired to the control.',
+    'A labelled multi-line text field with hint text and an error message, rendered by the element or around your own <textarea>.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous field.' },
     { keys: 'Enter', action: 'Start a new line.' },
@@ -66,29 +66,25 @@ export const section: GallerySection = {
     return html`<div class="gallery-stack">
       <div class="gallery-grid">
         ${FIELDS.map(
-          ([title, configuration]) =>
+          ([title, options]) =>
             html`<div class="gallery-stack gallery-narrow">
               <h3 class="gallery-label">${title}</h3>
-              <sb-textarea .configuration=${configuration}></sb-textarea>
+              ${textarea(options)}
             </div>`
         )}
       </div>
       <div class="gallery-stack gallery-narrow">
-        <h3 class="gallery-label">Controlled, with the current value</h3>
-        ${live(
-          () =>
-            html`<sb-textarea
-              .configuration=${
-                {
-                  controlled: true,
-                  label: 'Reply',
-                  onInput: (value: string) => text.set(value),
-                  value: text(),
-                } satisfies TextareaConfiguration
-              }
-            ></sb-textarea>`
+        <h3 class="gallery-label">Driven by a value, with its length</h3>
+        ${live(() =>
+          textarea({ label: 'Reply', onInput: (value) => text.set(value), value: text() })
         )}
         ${readout('Characters', () => String(text().length))}
+      </div>
+      <div class="gallery-stack gallery-narrow">
+        <h3 class="gallery-label">Your own field</h3>
+        <sb-textarea hint="Only the team sees this.">
+          <label>Internal note <textarea name="own-note" rows="3"></textarea></label>
+        </sb-textarea>
       </div>
     </div>`;
   },
