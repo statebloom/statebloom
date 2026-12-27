@@ -300,7 +300,13 @@ export abstract class DeclaredElement<
   protected requestUpdate(): void {
     if (this.#pending || !this.#active) return;
     this.#pending = true;
-    this.#update = settled.then(() => this.#flush());
+    this.#update = settled.then(() => this.flushUpdate());
+  }
+
+  /** Do a pending render now, for an element that goes on with what it rendered: it measures it, or
+   * moves focus into it. */
+  protected flushUpdate(): void {
+    if (this.#pending) this.#render();
   }
 
   /** Fire one of the declaration's events from the tag. Returns `false` when it was cancelled. A native
@@ -405,7 +411,7 @@ export abstract class DeclaredElement<
   // ── Focus ──────────────────────────────────────────────────────────────────
 
   public override focus(options?: FocusOptions): void {
-    this.#flush();
+    this.flushUpdate();
     const target = this.focusTarget;
     if (target === null) super.focus(options);
     else target.focus(options);
@@ -418,7 +424,7 @@ export abstract class DeclaredElement<
   }
 
   public override click(): void {
-    this.#flush();
+    this.flushUpdate();
     const target = this.focusTarget;
     if (target === null) super.click();
     else target.click();
@@ -438,7 +444,7 @@ export abstract class DeclaredElement<
       if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return;
     }
     event.stopImmediatePropagation();
-    host.#flush();
+    host.flushUpdate();
     const target = host.focusTarget;
     target?.focus();
     if (host.#definition.declaration.control?.labelClick !== 'focus') target?.click();
@@ -532,10 +538,6 @@ export abstract class DeclaredElement<
     this.#part?.setConnected(true);
     this.#unsubscribe = declaration.messages?.subscribe(() => this.requestUpdate());
     this.#render();
-  }
-
-  #flush(): void {
-    if (this.#pending) this.#render();
   }
 
   #render(records: readonly MutationRecord[] = this.#observer?.takeRecords() ?? []): void {

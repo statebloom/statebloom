@@ -13,8 +13,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(configuration: PickerOptions): DatePickerElement {
-  const el = mountPicker(configuration);
+function mount(options: PickerOptions): DatePickerElement {
+  const el = mountPicker(options);
   return el;
 }
 

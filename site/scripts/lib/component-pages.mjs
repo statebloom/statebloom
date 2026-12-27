@@ -95,7 +95,7 @@ export const COMPONENT_MAP = {
   combobox: {
     elements: ['sb-combobox'],
     exports: {
-      '@statebloom/view/overlays': ['defineCombobox', 'ComboboxConfiguration', 'ComboboxOption'],
+      '@statebloom/view/overlays': ['defineCombobox', 'combobox', 'ComboboxOption'],
     },
     height: 480,
     related: ['select'],
@@ -106,8 +106,9 @@ export const COMPONENT_MAP = {
       '@statebloom/view/overlays': [
         'defineCommand',
         'command',
+        'mountCommand',
         'filterCommandItems',
-        'CommandConfiguration',
+        'CommandOptions',
         'CommandHandle',
         'CommandItem',
       ],

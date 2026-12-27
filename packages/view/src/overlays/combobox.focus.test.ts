@@ -3,26 +3,26 @@
 // says, so the first group checks the two conditions the runs with VoiceOver showed to matter.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { server, userEvent } from 'vitest/browser';
-import { ComboboxElement, type ComboboxConfiguration } from './combobox.js';
+import { ComboboxElement } from './combobox.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-combobox')) customElements.define('sb-combobox', ComboboxElement);
 });
 afterEach(() => document.body.replaceChildren());
 
-function mount(extra: Partial<ComboboxConfiguration> = {}) {
+function mount(extra: Partial<ComboboxElement> = {}) {
   const before = document.createElement('button');
   before.textContent = 'Before';
   const el = document.createElement('sb-combobox') as ComboboxElement;
-  document.body.append(before, el);
-  el.configuration = {
+  Object.assign(el, {
     label: 'City',
     options: [
       { label: 'Athens', value: 'ath' },
       { label: 'Berlin', value: 'ber' },
     ],
     ...extra,
-  };
+  });
+  document.body.append(before, el);
   return { before, el, input: el.querySelector<HTMLInputElement>('[data-combobox-input]')! };
 }
 
@@ -71,11 +71,12 @@ describe.skipIf(server.browser !== 'webkit')('ComboboxElement: the label in Voic
     expect(written).toHaveLength(2);
   });
 
-  it('writes the value again when the field had the focus only while it was empty', () => {
+  it('writes the value again when the field had the focus only while it was empty', async () => {
     const { before, el, input } = mount();
     input.focus();
     before.focus();
-    el.configuration = { ...el.configuration!, value: 'ber' };
+    el.value = 'ber';
+    await el.updateComplete;
     const written = writes(input);
     input.focus();
     expect(written).toEqual(['', 'Berlin']);
@@ -93,7 +94,8 @@ describe.skipIf(server.browser !== 'webkit')('ComboboxElement: the label in Voic
 describe('ComboboxElement: focus on a filled field', () => {
   it('by script keeps the value and the caret after it, and reports no input', async () => {
     const onChange = vi.fn();
-    const { input } = mount({ onChange, value: 'ber' });
+    const { el, input } = mount({ value: 'ber' });
+    el.addEventListener('change', onChange);
     const onInput = vi.fn();
     input.addEventListener('input', onInput);
     input.focus();

@@ -21,16 +21,16 @@ const stylesheet = ['styles.css', 'themes/catppuccin.css']
 const entry = `
 import { defineCommand } from ${overlaySource('command-element.ts')};
 defineCommand();
-document.getElementById('palette').configuration = {
+Object.assign(document.getElementById('palette'), {
   label: 'Commands',
-  items: ['one', 'two', 'three'].map((id) => ({ id, label: id, run: () => {} })),
-};
-document.getElementById('disabled').configuration = {
+  items: ['one', 'two', 'three'].map((id) => ({ id, label: id })),
+});
+Object.assign(document.getElementById('disabled'), {
   label: 'Unavailable commands',
   items: ['four', 'five'].map((id) => ({
-    id, label: id, disabled: true, shortcut: 'K', group: 'Group', run: () => {},
+    id, label: id, disabled: true, shortcut: 'K', group: 'Group',
   })),
-};
+});
 window.ready = true;
 `;
 

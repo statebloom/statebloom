@@ -34,8 +34,8 @@ export { ToasterElement, TOASTER_DEFAULT_TAG, defineToaster } from './toaster-el
 export {
   ComboboxElement,
   COMBOBOX_DEFAULT_TAG,
+  combobox,
   defineCombobox,
-  type ComboboxConfiguration,
   type ComboboxOption,
 } from './combobox.js';
 // The generic command primitive: a filtered, keyboard-navigated command list (combobox input +
@@ -47,9 +47,13 @@ export {
   command,
   defineCommand,
   filterCommandItems,
-  type CommandConfiguration,
+  mountCommand,
+  type CommandFilter,
   type CommandHandle,
   type CommandItem,
+  type CommandItemActivateDetail,
+  type CommandOptions,
+  type CommandQueryChangeDetail,
 } from './command-element.js';
 export {
   SelectElement,

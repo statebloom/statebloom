@@ -158,7 +158,7 @@ model (`guides/design_system_authoring.md`):
 
 - Factories emit **Tailwind-v4 utility class strings** bridged to `@theme` design tokens (e.g.
   `bg-success-strong`, `text-app-fg`, `data-[highlighted]:bg-accent-soft`, `border-border-control`).
-- Elements render into the **light DOM** (no shadow root) and expose state through **two channels,
+- Elements render into the **light DOM** (the text of `<sb-select-trigger>` is the one exception) and expose state through **two channels,
   chosen by what kind of node carries the state** (ADR-0008 §6 and §7):
   - **A real custom element** exposes its own state as a **custom state** on
     `ElementInternals.states`, styled `:state(name)`. It cannot be forged from consumer code, because the
@@ -1742,7 +1742,9 @@ register those and write their markup, then put one class function on each part.
 `select` styles the compound Select of `@statebloom/view/overlays` (`defineSelect()`); you register
 it and write its markup. Put `selectClass()` on `<sb-select>`, `selectTriggerClass()` on
 `<sb-select-trigger>`, `selectContentClass()` on `<sb-select-content>` and `selectItemClass()` on
-each `<sb-select-item>`. The trigger is a `combobox` and the content a `listbox`, and neither takes
+each `<sb-select-item>`. The text you write in the trigger is the placeholder, and it stays as you wrote
+it: the trigger shows the selected label in its place, and an icon beside it stays. So `textContent` of
+the trigger is the placeholder also after a choice; read `value` of the `<sb-select>`. The trigger is a `combobox` and the content a `listbox`, and neither takes
 its name from its text, so give both an `aria-labelledby` that points at your visible label. The
 chevron on the trigger and the check mark on a selected item are drawn by the parts' own
 pseudo-elements; you add no icon. A disabled select is styled from the `disabled` attribute on

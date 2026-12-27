@@ -40,10 +40,10 @@ defineInput();
 defineRadioGroup();
 defineSwitch();
 const byId = (id) => document.getElementById(id);
-byId('city').configuration = {
+Object.assign(byId('city'), {
   label: 'City',
   options: [{ label: 'Athens', value: 'ath' }, { label: 'Berlin', value: 'ber' }],
-};
+});
 // A page kept alive in the back/forward cache has nothing to restore; this keeps it out.
 addEventListener('unload', () => {});
 window.read = () => ({

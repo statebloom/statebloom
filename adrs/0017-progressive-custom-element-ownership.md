@@ -6,8 +6,9 @@
   four profiles and the one-writer rule are unchanged.
 - Amended: 2026-12-26: [ADR-0041](0041-component-contract.md) §4 adds a fifth profile for published
   elements: the author keeps the children, and the element adds only its own classes, ids and nodes.
+- Amended: 2026-12-27: `<sb-select-trigger>` is the first shipped element of profile 4 (#629).
 - Scope: which DOM regions StateBloom owns, and when, in each of the four ways to author a component.
-  Three of the four are in use. The fourth, Shadow DOM, is possible but no shipped element uses it.
+  One shipped element uses the fourth, Shadow DOM.
 - Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive
   Controller protocol, which profile 3 uses), [ADR-0010](./0010-compound-parts.md) (light DOM for
   compound primitives, which is why profile 4 is the exception), and
@@ -203,9 +204,17 @@ component neither creates nor replaces.
 ### Profile 4: Encapsulated exception
 
 Shadow DOM is an **opt-in** choice for a component with a demonstrated need for encapsulation, never
-the default. No shipped StateBloom element uses it: in `packages/view/src` and `packages/ui/src`, only
-tests call `attachShadow`. The profile is therefore available but has no precedent here. A
-hand-written custom element may call `this.attachShadow(...)` and render into its shadow root.
+the default. One shipped StateBloom element uses it.
+
+**`<sb-select-trigger>`** shows the selected label where its author wrote the placeholder. ADR-0041 §4
+forbids changing that text, and CSS cannot hide a text node. So the trigger has an open shadow root with
+manual slots: the author's elements show through two slots, and a text node between them holds the label
+or a copy of the author's text. The boundary is narrow. The role, the ARIA attributes, the focus and the
+form side stay on the tag, so no ARIA reference crosses into the shadow root, and it has no style, so page
+styles and a strict `style-src` policy work as before. `textContent` of the trigger stays the
+placeholder. Every other published element renders into the light DOM.
+
+A hand-written custom element may call `this.attachShadow(...)` and render into its shadow root.
 `defineView` always renders into the element itself and has no shadow DOM option, so a profile 4
 component is always hand-written.
 

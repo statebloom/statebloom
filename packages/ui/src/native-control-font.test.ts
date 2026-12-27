@@ -49,9 +49,9 @@ function mount(content: unknown): HTMLElement {
   return host;
 }
 
-function configured(host: HTMLElement, tag: string, configuration: object): HTMLElement {
+function configured(host: HTMLElement, tag: string, options: object): HTMLElement {
   const element = document.createElement(tag);
-  setOptions(element, configuration);
+  setOptions(element, options);
   host.append(element);
   return element;
 }
@@ -144,9 +144,9 @@ describe('native controls take the parent font', () => {
   it.each([
     { label: 'Due', textEntry: true },
     { label: 'Stay', mode: 'range', textEntry: true },
-  ])('the date picker text entry ($label)', (configuration) => {
+  ])('the date picker text entry ($label)', (options) => {
     const host = mount(html``);
-    configured(host, 'sb-date-picker', configuration);
+    configured(host, 'sb-date-picker', options);
     expectParentFont(host, '[data-dp-input]', '[data-dp-trigger]');
   });
 
@@ -187,7 +187,6 @@ describe('native controls take the parent font', () => {
     configured(host, 'sb-command', {
       items: [{ id: 'new', label: 'New file' }],
       label: 'Commands',
-      onSelect: () => {},
     });
     expectParentFont(host, 'input[role="combobox"]', 'button[role="gridcell"]');
   });

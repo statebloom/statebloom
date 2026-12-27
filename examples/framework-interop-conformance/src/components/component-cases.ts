@@ -294,28 +294,6 @@ const grid = (define: () => void, name: 'caption' | 'label'): ComponentCase => (
       : gridTriggers,
 });
 
-/** A control whose callback has no event, with a label the host changes. */
-const labelledControl = (
-  define: () => void,
-  configuration: object,
-  callbackName: string,
-  control: string,
-  triggers: NonNullable<ComponentCase['triggers']>,
-  keeps?: ComponentCase['keeps']
-): ComponentCase => ({
-  define,
-  triggers,
-  focus: control,
-  ...(keeps && { keeps }),
-  read: (element) => (text()(element).includes('Second') ? 'Second' : text()(element).slice(0, 5)),
-  states: (report) => [
-    { configuration: { ...configuration, [callbackName]: report, label: 'First' }, shows: 'First' },
-    {
-      configuration: { ...configuration, [callbackName]: report, label: 'Second' },
-      shows: 'Second',
-    },
-  ],
-});
 /** A form control with a label the host changes. */
 const field = (
   define: () => void,
@@ -360,6 +338,7 @@ const shown = (
 });
 
 const noop = (): void => {};
+const COMMANDS = [{ id: 'open', label: 'Open' }];
 
 export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> = {
   'sb-accordion': {
@@ -458,33 +437,31 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ),
     read: text('legend'),
   },
-  'sb-combobox': labelledControl(
+  'sb-combobox': field(
     defineCombobox,
-    {
-      options: [
-        { label: 'Ada', value: 'ada' },
-        { label: 'Bea', value: 'bea' },
-      ],
-    },
-    'onChange',
     '[role="combobox"]',
     valueTriggers(
       then(type('Be', '[role="combobox"]'), click('[role="option"]')),
       then(type('Ad', '[role="combobox"]'), click('[role="option"]'))
     ),
-    { change: type('Ad', '[role="combobox"]'), read: property('value', '[role="combobox"]') }
+    { change: type('Ad', '[role="combobox"]'), read: property('value', '[role="combobox"]') },
+    {
+      options: [
+        { label: 'Ada', value: 'ada' },
+        { label: 'Bea', value: 'bea' },
+      ],
+    }
   ),
   'sb-command': {
-    callback: click('[role="gridcell"]'),
-    define: defineCommand,
+    ...shown(
+      defineCommand,
+      attribute('aria-label', 'input'),
+      [{ items: COMMANDS, label: 'Commands' }, 'Commands'],
+      [{ items: COMMANDS, label: 'Actions' }, 'Actions']
+    ),
     focus: 'input',
     keeps: { change: type('op', 'input'), read: property('value', 'input') },
-    read: attribute('aria-label', 'input'),
-    states: (report) =>
-      ['Commands', 'Actions'].map((label) => ({
-        configuration: { items: [{ id: 'open', label: 'Open', run: report }], label },
-        shows: label,
-      })) as unknown as readonly [ComponentState, ComponentState],
+    triggers: { 'item-activate': click('[role="gridcell"]'), 'query-change': type('ope', 'input') },
   },
   'sb-context-menu': {
     children: menuChildren('context-menu'),

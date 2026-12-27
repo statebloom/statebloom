@@ -12,8 +12,8 @@ import { defineTooltip } from './tooltip-element.js';
 const noop = (): void => {};
 const early = new Map<string, HTMLElement>();
 const EARLY: ReadonlyArray<readonly [tag: string, properties: object]> = [
-  ['sb-combobox', { configuration: { label: 'City', options: [] } }],
-  ['sb-command', { configuration: { items: [], label: 'Actions' } }],
+  ['sb-combobox', { label: 'City', options: [] }],
+  ['sb-command', { items: [], label: 'Actions' }],
   ['sb-overlay', { configuration: { content: html`Body`, onClose: noop, title: 'Rename' } }],
   ['sb-popover', { align: 'end' }],
   ['sb-tooltip', { placement: 'bottom' }],
@@ -37,14 +37,16 @@ afterEach(() => document.body.replaceChildren());
 const shown = (element: HTMLElement): boolean => element.getClientRects().length > 0;
 
 describe('properties assigned before the tag is defined', () => {
-  it('configure a combobox and a command list, which take later ones too', () => {
+  it('set up a combobox and a command list, which take later ones too', async () => {
     const combobox = early.get('sb-combobox') as HTMLElementTagNameMap['sb-combobox'];
     expect(combobox.querySelector('label')?.textContent).toContain('City');
-    combobox.configuration = { label: 'Town', options: [] };
+    combobox.label = 'Town';
+    await combobox.updateComplete;
     expect(combobox.querySelector('label')?.textContent).toContain('Town');
     const command = early.get('sb-command') as HTMLElementTagNameMap['sb-command'];
     expect(command.querySelector('input')?.getAttribute('aria-label')).toBe('Actions');
-    command.configuration = { items: [], label: 'Commands' };
+    command.label = 'Commands';
+    await command.updateComplete;
     expect(command.querySelector('input')?.getAttribute('aria-label')).toBe('Commands');
   });
 
@@ -79,8 +81,8 @@ describe('an overlay configured before it is in the document', () => {
 });
 
 describe.each([
-  ['sb-combobox', { configuration: { label: 'City', options: [] } }],
-  ['sb-command', { configuration: { items: [], label: 'Actions' } }],
+  ['sb-combobox', { label: 'City', options: [] }],
+  ['sb-command', { items: [], label: 'Actions' }],
   ['sb-resizable', { innerHTML: '<div data-resizable-pane>a</div>', ariaLabel: 'Panes' }],
 ] as const)('the display of <%s>', (tag, properties) => {
   const mount = (prepare: (element: HTMLElement) => void = noop): HTMLElement => {

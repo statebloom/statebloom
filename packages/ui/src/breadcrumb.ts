@@ -221,11 +221,14 @@ export function defineBreadcrumb(tag: `${string}-${string}` = resolveTag('breadc
   defineElement(tag, BreadcrumbElement);
 }
 
+declare module '@statebloom/view/element' {
+  interface ItemActivateDetails {
+    readonly breadcrumb: BreadcrumbItemActivateDetail;
+  }
+}
+
 // The default-prefix tag (see `avatar.ts`).
 declare global {
-  interface HTMLElementEventMap {
-    'item-activate': CustomEvent<BreadcrumbItemActivateDetail>;
-  }
   interface HTMLElementTagNameMap {
     'sb-breadcrumb': BreadcrumbElement;
   }

@@ -23,7 +23,6 @@ export {
 } from './form-associated-element.js';
 export {
   formControl,
-  type ConfiguredControl,
   type ConstraintViolation,
   type FormControlClass,
   type FormControlElement,

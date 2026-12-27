@@ -42,10 +42,10 @@ for (const [tag, id, className] of [
   element.className = className;
   fields.append(element);
 }
-document.getElementById('combo').configuration = {
+Object.assign(document.getElementById('combo'), {
   label: 'Fruit',
   options: [{ value: 'apple', label: 'Apple' }],
-};
+});
 document.body.dataset.ready = 'true';
 `;
 

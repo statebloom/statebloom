@@ -15,8 +15,8 @@ The new entry `@statebloom/view/element` has what the two are made with: `declar
 `declaredElement()` and `elementFactory()`. The element manifests and web-types now list the attributes
 of both elements with their types, defaults and descriptions.
 
-**Breaking:** `<sb-button>` and `<sb-switch>` have no `configuration` property, and `ButtonConfiguration`
-and `SwitchConfiguration` are gone. Migration: set each option as an attribute or a property.
+**Breaking:** the options object of `<sb-button>` and `<sb-switch>` is gone, with `ButtonConfiguration` and
+`SwitchConfiguration`. Migration: set each option as an attribute or a property.
 `content` of a button is now a `<button>` you write inside the tag, or `label` for text. `class` is
 `root-class`. A callback is now a listener for `click` on the button, or for `input` and `change` on the
 switch.

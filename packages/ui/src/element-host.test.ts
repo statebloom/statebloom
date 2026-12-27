@@ -1,5 +1,5 @@
-// The tag of every control in this package as a host sees it: a configuration assigned before the tag
-// is defined is used, `hidden` hides the tag, and a `display` the host writes itself is kept. The
+// The tag of every control in this package as a host sees it: options assigned before the tag is
+// defined is used, `hidden` hides the tag, and a `display` the host writes itself is kept. The
 // elements that wrap a template function have the same test in `elements.test.ts`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +16,7 @@ import { defineTabs } from './tabs.js';
 import { defineTextarea } from './textarea.js';
 
 const noop = (): void => {};
-/** Each tag with two configurations and the text or value only that one shows. */
+/** Each tag with two sets of options and the text or value only that one shows. */
 const CONTROLS: ReadonlyArray<{
   readonly define: () => void;
   readonly first: readonly [object, string];
@@ -121,7 +121,7 @@ describe.each(CONTROLS)('<$tag>', ({ first, second, tag }) => {
     return element;
   };
 
-  it('applies a configuration set before the tag was defined, and later ones', async () => {
+  it('applies options set before the tag was defined, and later ones', async () => {
     const element = early.get(tag)!;
     document.body.append(element);
     await expect.poll(() => element.textContent).toContain(first[1]);

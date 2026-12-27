@@ -18,16 +18,17 @@ import * as ui from './index.js';
 import { de } from './messages.de.test.support.js';
 import type { MessageCatalog } from './messages.js';
 
-type TextElement = HTMLElement & { configuration?: object; messages: object | undefined };
+type TextElement = HTMLElement & { messages: object | undefined };
 
 interface Row {
-  readonly configuration?: object;
   /** What the element says in English, and the same in German. */
   readonly english: string;
   readonly german: string;
   readonly html?: string;
   /** Bring the text on the page, once the element is there. */
   readonly open?: (el: TextElement) => void;
+  /** The options of the element beside `messages`. */
+  readonly options?: object;
   readonly own: object;
   /** What the element says with `own`. */
   readonly ownText: string;
@@ -48,8 +49,8 @@ const validity = (el: TextElement): string =>
   (el as unknown as { validationMessage: string }).validationMessage;
 
 /** A row for a control whose only built-in text is the one for a missing value. */
-const control = (tag: string, configuration: object): Row => ({
-  configuration,
+const control = (tag: string, options: object): Row => ({
+  options,
   english: 'Terms is not valid.',
   german: 'Terms ist ungültig.',
   open: required,
@@ -69,7 +70,7 @@ const grid = {
 
 const rows: readonly Row[] = [
   {
-    configuration: { items: [{ href: '/', label: 'Home' }] },
+    options: { items: [{ href: '/', label: 'Home' }] },
     english: 'Breadcrumb',
     german: 'Navigationspfad',
     own: { label: 'Trail' },
@@ -79,7 +80,7 @@ const rows: readonly Row[] = [
   },
   control('sb-checkbox', { label: 'Terms' }),
   {
-    configuration: { items: [{ label: 'Free', value: 'free' }], label: 'Plans' },
+    options: { items: [{ label: 'Free', value: 'free' }], label: 'Plans' },
     english: 'Select all',
     german: 'Alle auswählen',
     own: { selectAll: 'Every plan' },
@@ -88,7 +89,7 @@ const rows: readonly Row[] = [
     tag: 'sb-checkbox-group',
   },
   {
-    configuration: {
+    options: {
       label: 'City',
       options: [{ label: 'Berlin', value: 'b' }],
     },
@@ -105,7 +106,7 @@ const rows: readonly Row[] = [
     tag: 'sb-combobox',
   },
   {
-    configuration: { items: [], label: 'Commands' },
+    options: { items: [], label: 'Commands' },
     english: 'No matching commands',
     german: 'Keine passenden Befehle',
     own: { empty: 'Nothing to run' },
@@ -114,7 +115,7 @@ const rows: readonly Row[] = [
     tag: 'sb-command',
   },
   {
-    configuration: { label: 'Start' },
+    options: { label: 'Start' },
     english: 'Choose date',
     german: 'Datum wählen',
     own: { chooseDate: 'Pick a day' },
@@ -123,7 +124,7 @@ const rows: readonly Row[] = [
     tag: 'sb-date-picker',
   },
   {
-    configuration: {
+    options: {
       fields: [],
       initialValues: {},
       commit: () => {},
@@ -138,7 +139,7 @@ const rows: readonly Row[] = [
     tag: 'sb-declarative-form',
   },
   {
-    configuration: {
+    options: {
       content: document.createElement('p'),
       onClose: () => {},
       title: 'Settings',
@@ -151,7 +152,7 @@ const rows: readonly Row[] = [
     tag: 'sb-overlay',
   },
   {
-    configuration: { page: 2, pageCount: 3 },
+    options: { page: 2, pageCount: 3 },
     english: 'Next',
     german: 'Weiter',
     own: { next: 'Older' },
@@ -160,7 +161,7 @@ const rows: readonly Row[] = [
     tag: 'sb-pagination',
   },
   {
-    configuration: { reapply: () => {}, rejects: [{ intentId: 'a' }], store: {} },
+    options: { reapply: () => {}, rejects: [{ intentId: 'a' }], store: {} },
     english: 'Discard',
     german: 'Verwerfen',
     own: { discard: 'Forget' },
@@ -178,7 +179,7 @@ const rows: readonly Row[] = [
     tag: 'sb-resizable',
   },
   {
-    configuration: { label: 'Price', mode: 'range' },
+    options: { label: 'Price', mode: 'range' },
     english: 'Minimum',
     german: 'Minimum (von)',
     own: { lower: 'From' },
@@ -202,7 +203,7 @@ const rows: readonly Row[] = [
     },
   },
   {
-    configuration: { online: true, pending: 1 },
+    options: { online: true, pending: 1 },
     english: 'Saving 1 change.',
     german: 'Wird gespeichert: 1 Änderung.',
     own: { saving: () => 'Busy.' },
@@ -211,7 +212,7 @@ const rows: readonly Row[] = [
     tag: 'sb-sync-status',
   },
   {
-    configuration: { ...grid, caption: 'People' },
+    options: { ...grid, caption: 'People' },
     english: 'Activate to sort',
     german: 'Zum Sortieren aktivieren',
     own: { sort: 'Press to sort' },
@@ -231,7 +232,7 @@ const rows: readonly Row[] = [
     tag: 'sb-toaster',
   },
   {
-    configuration: { ...grid, label: 'People' },
+    options: { ...grid, label: 'People' },
     english: 'Row 2 of 2',
     german: 'Zeile 2 von 2',
     own: { row: (position: number) => `Person ${position}` },
@@ -247,12 +248,12 @@ const rows: readonly Row[] = [
   },
 ];
 
-function mount({ configuration, html = '', open, tag }: Row): TextElement {
+function mount({ html = '', open, options, tag }: Row): TextElement {
   const form = document.createElement('form');
   document.body.append(form);
   const el = document.createElement(tag) as TextElement;
   el.innerHTML = html;
-  if (configuration !== undefined) setOptions(el, configuration);
+  if (options !== undefined) setOptions(el, options);
   form.append(el);
   open?.(el);
   return el;
@@ -397,7 +398,7 @@ describe('the errors of a form', () => {
   it('change language with it, and stay on the same fields', () => {
     provideMessages((locale) => (locale === 'de' ? de : undefined));
     const el = mount({
-      configuration: {
+      options: {
         fields: [
           {
             kind: 'select',

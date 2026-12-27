@@ -29,11 +29,9 @@ const keydown = (input: HTMLElement, key: string): void =>
 
 function mount() {
   const el = document.createElement('sb-combobox') as ComboboxElement;
+  el.label = 'x';
+  el.options = Array.from({ length: 50 }, (_, i) => ({ label: `Option ${i}`, value: String(i) }));
   document.body.append(el);
-  el.configuration = {
-    label: 'x',
-    options: Array.from({ length: 50 }, (_, i) => ({ label: `Option ${i}`, value: String(i) })),
-  };
   return { el, input: el.querySelector<HTMLInputElement>('[data-combobox-input]')! };
 }
 

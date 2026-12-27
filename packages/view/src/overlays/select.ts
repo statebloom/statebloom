@@ -26,6 +26,8 @@
 // (which selects) matches enabled options only (APG, "Focusability of disabled controls").
 //
 // Invariants:
+//   - The children of every part stay as the author wrote them. The trigger shows the selected label from
+//     a shadow root of its own.
 //   - The root (`SelectElement`) owns all state and provides it through one `ContextProvider` over
 //     `SELECT_CONTEXT`: a stable handle whose reactive fields are `ReadonlySignal`s.
 //   - Parts own only their own DOM (role, aria-*, `:state()`). A part never reaches into a sibling;
@@ -818,35 +820,71 @@ abstract class SelectPartElement extends CompoundHostElement {
  * its authored light-DOM text as the placeholder), and carries the APG select-only-combobox aria
  * wiring. DOM focus lives here the whole time. Exposes `:state(open)`, `:state(disabled)` (the root
  * is disabled) and `:state(placeholder)` (no selected value resolves to a label).
+ *
+ * The children stay the author's (ADR-0041 §4), so `textContent` is the placeholder whatever is
+ * selected; read `value` on the `<sb-select>`. What shows is an open shadow root, the only one in this
+ * package, because CSS cannot hide a text node: the author's elements in two slots, and between them the
+ * label, in the place of the author's text. It holds no style and nothing with a role: everything else is on
+ * the tag itself (ADR-0017).
  */
 export class SelectTriggerElement extends SelectPartElement {
-  // Captured once: `sync` overwrites the label text node with the selected label, so re-reading it
-  // on a reconnect (a move) would mistake that label for the authored placeholder.
-  #placeholder: string | null = null;
-  // The one text node `sync` writes the label into. Writing `textContent` instead would destroy
-  // author children (an icon, a chevron) on the first selection.
-  #labelNode: Text | null = null;
+  readonly #beforeLabel: HTMLSlotElement = document.createElement('slot');
+  /** The selected label, or a copy of the author's text. Never the author's text in a slot: Firefox sends
+   * no touch event for a tap on slotted text. */
+  readonly #labelNode: Text = document.createTextNode('');
+  readonly #afterLabel: HTMLSlotElement = document.createElement('slot');
+  #placeholder = '';
+  /** The selected label, or `null` while there is none. */
+  #label: string | null = null;
+  readonly #childObserver = new MutationObserver(() => this.#readChildren());
   // The author's own `tabindex` (or `null`), restored when the root is re-enabled.
   #authoredTabindex: string | null = null;
   #labelText: Computed<string | null> | undefined = undefined;
 
-  protected override onContext(context: SelectContext): () => void {
-    if (this.#placeholder === null) {
-      // The authored direct text forms the placeholder; it collapses into a single label node so
-      // element children stay untouched.
-      const texts = [...this.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE);
-      this.#placeholder = texts
-        .map((t) => t.data)
-        .join('')
-        .trim();
-      let label = texts.find((t) => t.data.trim() !== '') ?? null;
-      for (const t of texts) if (t !== label) t.remove();
-      if (label === null) {
-        label = document.createTextNode('');
-        this.append(label);
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open', slotAssignment: 'manual' }).append(
+      this.#beforeLabel,
+      this.#labelNode,
+      this.#afterLabel
+    );
+  }
+
+  public override connectedCallback(): void {
+    this.#readChildren();
+    this.#childObserver.observe(this, { characterData: true, childList: true, subtree: true });
+    super.connectedCallback();
+  }
+
+  public override disconnectedCallback(): void {
+    this.#childObserver.disconnect();
+    super.disconnectedCallback();
+  }
+
+  /** Slot the author's elements around the first text there is, and take the text as the placeholder. */
+  #readChildren(): void {
+    const before: Element[] = [];
+    const after: Element[] = [];
+    let text = '';
+    for (const node of this.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE) text += (node as Text).data;
+      else if (node.nodeType === Node.ELEMENT_NODE) {
+        (text.trim() === '' ? before : after).push(node as Element);
       }
-      this.#labelNode = label;
     }
+    // A simulated DOM has no manual slots.
+    this.#beforeLabel.assign?.(...before);
+    this.#afterLabel.assign?.(...after);
+    this.#placeholder = text.trim();
+    this.#showLabel();
+  }
+
+  #showLabel(): void {
+    const text = this.#label ?? this.#placeholder;
+    if (this.#labelNode.data !== text) this.#labelNode.data = text;
+  }
+
+  protected override onContext(context: SelectContext): () => void {
     this.#authoredTabindex = this.getAttribute('tabindex');
     // Static aria/role + focusability (APG "Select-Only Combobox": the trigger is the combobox).
     this.ariaDefaults.set('role', 'combobox');
@@ -907,10 +945,8 @@ export class SelectTriggerElement extends SelectPartElement {
     // `aria-disabled` is not a styling seam (ADR-0008), so both get a custom state.
     this.customStates.set('disabled', disabled);
     this.customStates.set('placeholder', label === null);
-    const text = label ?? this.#placeholder ?? '';
-    // Skip the write (and its text-node churn) when the label is unchanged.
-    const node = this.#labelNode;
-    if (node && node.data !== text) node.data = text;
+    this.#label = label;
+    this.#showLabel();
   }
 
   readonly #onClick = (): void => {

@@ -20,14 +20,14 @@ const stylesheet = readFileSync(
 const entry = `
 import { defineCombobox } from ${overlaySource('combobox.ts')};
 defineCombobox();
-document.querySelector('sb-combobox').configuration = {
+Object.assign(document.querySelector('sb-combobox'), {
   label: 'Assignee',
   onChange: () => {},
   options: [
     { label: 'Ada', value: 'ada' },
     { label: 'Alan', value: 'alan', disabled: true },
   ],
-};
+});
 window.ready = true;
 `;
 

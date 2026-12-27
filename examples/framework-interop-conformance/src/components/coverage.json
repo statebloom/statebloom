@@ -11,7 +11,7 @@
   "sb-checkbox": { "events": ["change", "input"] },
   "sb-checkbox-group": { "events": ["change", "input"] },
   "sb-combobox": { "events": ["change", "input"] },
-  "sb-command": {},
+  "sb-command": { "events": ["item-activate", "query-change"] },
   "sb-context-menu": {},
   "sb-data-list": {},
   "sb-date-picker": { "events": ["change", "input"] },

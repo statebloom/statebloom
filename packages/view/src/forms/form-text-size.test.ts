@@ -24,8 +24,8 @@ describe('text-entry classes are 16px below md', () => {
 
   it('the combobox input', () => {
     const el = document.createElement('sb-combobox') as ComboboxElement;
+    Object.assign(el, { label: 'Assignee', options: [] });
     document.body.append(el);
-    el.configuration = { label: 'Assignee', onChange: () => {}, options: [] };
     const list = tokens(el.querySelector('[data-combobox-input]')!.getAttribute('class') ?? '');
     expect(list).toContain('text-base');
     expect(list).toContain('md:text-sm');
@@ -34,8 +34,8 @@ describe('text-entry classes are 16px below md', () => {
 
   it('the command palette input', () => {
     const el = document.createElement(COMMAND_DEFAULT_TAG) as CommandElement;
+    Object.assign(el, { items: [], label: 'Commands' });
     document.body.append(el);
-    el.configuration = { idPrefix: 'size-test', items: [], label: 'Commands' };
     const list = tokens(el.querySelector('input')!.getAttribute('class') ?? '');
     expect(list).toContain('text-base');
     expect(list).toContain('md:text-sm');

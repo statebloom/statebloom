@@ -7,8 +7,8 @@ every primitive, so the three options that used it for something else are rename
 
 | Old                                                      | New                                            |
 | -------------------------------------------------------- | ---------------------------------------------- |
-| `CheckboxConfiguration.variant: 'default'`               | `CheckboxConfiguration.layout: 'inline'`       |
-| `CheckboxConfiguration.variant: 'card'`                  | `CheckboxConfiguration.layout: 'card'`         |
+| `variant: 'default'` of `<sb-checkbox>`                  | `layout: 'inline'`                             |
+| `variant: 'card'` of `<sb-checkbox>`                     | `layout: 'card'`                               |
 | `CheckboxGroupOptions.variant`                           | `CheckboxGroupOptions.layout` (same values)    |
 | `CheckboxVariant`                                        | `CheckboxLayout`                               |
 | `ErrorStateOptions.variant: 'page' \| 'banner'`          | `ErrorStateOptions.layout: 'page' \| 'banner'` |
@@ -23,5 +23,5 @@ current look) or `lg`: `input` and the select trigger are 32px, 40px and 48px ta
 button moves down 1px while pressed and takes its hover background, and the menubar item, the
 accordion trigger and the resizable step button take their hover background while pressed.
 `skeleton()` stops pulsing under `prefers-reduced-motion: reduce`. Migration: rename `variant` to
-`layout` on `<sb-checkbox>` configurations, `checkboxGroup()` and `errorState()`, and to `shape` on
+`layout` on `<sb-checkbox>`, `checkboxGroup()` and `errorState()`, and to `shape` on
 `skeleton()`; replace a checkbox `variant: 'default'` with `layout: 'inline'` or drop it (#84).

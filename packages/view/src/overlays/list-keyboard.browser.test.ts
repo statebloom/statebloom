@@ -26,25 +26,28 @@ import { defineSelect } from ${path('select.ts')};
 defineCombobox();
 defineCommand();
 defineSelect('sb');
-document.getElementById('combo').configuration = {
+Object.assign(document.getElementById('combo'), {
   label: 'City',
-  onChange: (value) => { window.picked = value; },
   options: ['Berlin', 'Bergen', 'Madrid'].map((label) => ({ label, value: label.toLowerCase() })),
-};
-document.getElementById('big').configuration = {
+});
+Object.assign(document.getElementById('big'), {
   label: 'Big',
-  onChange: (value) => { window.pickedBig = value; },
   options: Array.from({ length: 5000 }, (_, i) => ({ label: 'Option ' + i, value: 'v' + i })),
-};
-document.getElementById('palette').configuration = {
+});
+Object.assign(document.getElementById('palette'), {
   label: 'Command palette',
   items: ['Open file', 'Settings', 'Export as CSV', 'Search files', 'Set theme'].map((label, i) => ({
     id: String(i),
     label,
     disabled: label === 'Export as CSV',
-    run: () => { window.ran = String(i); },
   })),
-};
+});
+document.getElementById('big').addEventListener('change', (event) => {
+  window.pickedBig = event.target.value;
+});
+document.getElementById('palette').addEventListener('item-activate', (event) => {
+  window.ran = event.detail.item.id;
+});
 window.ready = true;
 `;
 
@@ -55,7 +58,7 @@ const fixture = `<!doctype html><meta charset="utf-8"><title>list keyboard fixtu
 <sb-combobox id="combo"></sb-combobox>
 <sb-combobox id="big"></sb-combobox>
 <sb-select id="sel" value="pt">
-  <sb-select-trigger>Choose a country</sb-select-trigger>
+  <sb-select-trigger aria-label="Country">Choose a country</sb-select-trigger>
   <sb-select-content>
     <sb-select-item value="de">Germany</sb-select-item>
     <sb-select-item value="pt">Portugal</sb-select-item>
@@ -198,6 +201,22 @@ describe('select', () => {
       await page.evaluate(() => (document.getElementById('sel') as { value?: string }).value)
     ).toBe('de');
     expect(await trigger.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('is announced with its name and the chosen label, or the text of its author', async () => {
+    const client = await context!.newCDPSession(page);
+    const announced = async (): Promise<unknown> => {
+      const { nodes } = await client.send('Accessibility.getFullAXTree');
+      return nodes.find(({ name }) => name?.value === 'Country')?.value?.value;
+    };
+    expect(await announced()).toBe('Germany');
+    const select = (value: string): Promise<void> =>
+      page.evaluate((next) => {
+        (document.getElementById('sel') as HTMLElement & { value: string }).value = next;
+      }, value);
+    await select('');
+    expect(await announced()).toBe('Choose a country');
+    await select('de');
   });
 
   it('Escape closes without committing', async () => {

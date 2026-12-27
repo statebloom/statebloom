@@ -19,15 +19,14 @@ types are gone. Migration: read `value`, `values` or `pressed` from `event.targe
 accordion or a resizable also hears `change` from fields inside it, so check `event.target`.
 
 **Breaking:** `<sb-checkbox-group>` fires no `items-change`, and `CheckboxGroupItemsChangeDetail` is gone.
-Migration: listen for `change` and read `value`, or use `configuration.onChange` for the items.
+Migration: listen for `change` and read `value`.
 
-**Breaking:** `<sb-slider>`, `<sb-date-picker>` and `<sb-combobox>` no longer call `onChange` on a form
-reset or a restore. Migration: a host that keeps the value in its `configuration` listens for the form's
-`reset` event.
+**Breaking:** `<sb-slider>`, `<sb-date-picker>` and `<sb-combobox>` report nothing on a form reset or a
+restore. Migration: a host that keeps the value listens for the form's `reset` event.
 
 `<sb-resizable>` no longer fires `change` when its `value` is written from code. `<sb-radio-group>` fires
 nothing when the user picks the radio that is already selected. `<sb-tabs>` has a `value`, and shows
-the tab the user picks until the next `configuration`.
+the tab the user picks until the host writes another one.
 
 `@statebloom/view/forms` exports `reportInput()`, `reportChange()` and `reportChoice()`, which fire these
 events from an element of your own.

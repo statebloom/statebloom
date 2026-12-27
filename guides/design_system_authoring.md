@@ -98,7 +98,8 @@ same padding and type size per step with a taller starting height.
 
 ## 2. The CSS substrate (what everything sits on)
 
-The system uses **Tailwind v4**, logical properties, and a light-DOM (no Shadow DOM, no `::part`) model: the same
+The system uses **Tailwind v4**, logical properties, and a light-DOM model (no `::part`, and no shadow root but the one in
+`<sb-select-trigger>`): the same
 open, consumer-styles-everything substrate as shadcn/Radix. The system commits to these modern-CSS foundations so
 the generic layer is portable and the styled layer is overridable without specificity wars:
 
@@ -668,7 +669,7 @@ A **compound** primitive is one the consumer builds from several coordinated sub
 a content popover, a set of items) that must share state and coordinate keyboard/focus/positioning
 across their boundaries (Select, RadioGroup, ToggleGroup, Accordion). Dialog and Tabs are not compound-parts
 primitives. These do **not** use
-the one-`configuration`-setter shape of §5b's `combobox`; they use **native compound parts** (the full
+the one-element shape of §5b's `combobox`, which takes its options as a property; they use **native compound parts** (the full
 decision, rationale, and rejected alternatives (slots-only and `asChild`) are in
 [ADR-0010](../adrs/0010-compound-parts.md)). The reference implementation is the headless **Select**
 (`packages/view/src/overlays/select.ts`); the other compounds copy its shape.
@@ -1746,10 +1747,7 @@ card(
       <!-- neutral/info, not a verdict -->
     </header>
 
-    <sb-combobox
-      .configuration=${{ label: 'Add a member', options: candidates(), placeholder: 'Add a member…', onChange: addMember }}
-    ></sb-combobox>
-
+    ${combobox({ label: 'Add a member', options: candidates(), placeholder: 'Add a member…', onChange: addMember })}
     ${
       loading()
         ? spinner({ size: 'sm' })
@@ -1819,7 +1817,7 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 | `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
 | `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
 | `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
-| props                           | options object + `data-*` state                                     | inputs crossing an element boundary use the `el.configuration` setter                                                                                                                                                                                                              |
+| props                           | options object + `data-*` state                                     | an element takes attributes and properties of its own                                                                                                                                                                                                                              |
 | `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **callbacks vs. events** is a ratified decision (events on elements, callbacks in factories, with a typed-augmentation recipe) see [the authoring contract](./statebloom_runtime_authoring_contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
 | `key` on lists                  | lit `repeat(items, keyFn, tpl)`                                     | use `repeat` for keyed lists, not `.map`, to avoid DOM churn                                                                                                                                                                                                                       |
 

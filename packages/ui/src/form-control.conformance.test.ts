@@ -699,8 +699,8 @@ const others: readonly Other[] = [
     act: click('[data-tab-value="b"]'),
     configure: (el) => {
       setOptions(el, {
-        ariaLabel: LABEL,
-        selected: 'a',
+        label: LABEL,
+        value: 'a',
         tabs: [
           { content: 'A', value: 'a' },
           { content: 'B', value: 'b' },

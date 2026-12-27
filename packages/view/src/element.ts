@@ -3,6 +3,28 @@
 // design system built the same way can use it. An application component uses `defineView`.
 //
 // It is on no other entry point: `/view` and the root barrel stay as large as an application needs.
+
+/**
+ * What the event `item-activate` carries, by element. `<sb-command>` adds its entry, and a package with
+ * another element that fires the event adds its own:
+ *
+ * ```ts
+ * declare module '@statebloom/view/element' {
+ *   interface ItemActivateDetails {
+ *     readonly breadcrumb: BreadcrumbItemActivateDetail;
+ *   }
+ * }
+ * ```
+ */
+// oxlint-disable-next-line typescript/no-empty-object-type -- filled by declaration merging
+export interface ItemActivateDetails {}
+
+declare global {
+  interface HTMLElementEventMap {
+    'item-activate': CustomEvent<ItemActivateDetails[keyof ItemActivateDetails]>;
+  }
+}
+
 export {
   declaredElement,
   type ControlAdditions,

@@ -1,6 +1,7 @@
-// Headless Combobox / searchable-select shell. Like a form input it is stateful (query + open +
-// active option), so, per D2, it is a real custom element rather than a template function. It carries
-// no domain concept: it takes a flat `{ value, label, disabled? }[]` and commits a selected `value` string.
+// Headless Combobox / searchable-select shell, `<sb-combobox>`. Like a form input it is stateful (query +
+// open + active option), so, per D2, it is a real custom element, and `combobox()` returns its tag. It
+// carries no domain concept: it takes a flat `{ value, label, disabled? }[]` as `options` and commits a
+// selected `value` string. It has the attribute form only (ADR-0041 §4): no native control holds the same value.
 // Registration is the caller-invoked {@link defineCombobox} helper, never a module-load side-effect
 // (which would defeat tree-shaking).
 //
@@ -21,12 +22,12 @@
 import { html, nothing, type TemplateResult } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { cx } from '../cx.js';
-import { render } from '../render.js';
 import { AnchorController } from '../anchor-controller.js';
+import { declaredElement } from '../declared-element.js';
 import { setDefaultDisplay } from '../default-display.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
-import { upgradeProperties } from '../upgrade-properties.js';
-import { HTMLElementBase } from '../html-element-base.js';
+import { declareElement } from '../element-declaration.js';
+import { elementFactory } from '../element-factory.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import {
   clampedStep,
@@ -34,7 +35,6 @@ import {
   scrollActiveIntoView,
 } from './list-active-index.js';
 import {
-  type ConfiguredControl,
   type ConstraintViolation,
   formControl,
   type FormSubmission,
@@ -43,7 +43,6 @@ import { formMessageSource } from '../forms/form-text.js';
 import {
   type ComboboxMessages,
   type ControlMessages,
-  InstanceMessages,
   messageSource,
   type MessageSource,
 } from '../messages.js';
@@ -58,32 +57,6 @@ export interface ComboboxOption {
   readonly disabled?: boolean;
   readonly label: string;
   readonly value: string;
-}
-
-/** The `configuration` object a caller assigns to {@link ComboboxElement}: its option list, current
- * (controlled) value, label, and the `onChange` callback fired when the selection commits. */
-export interface ComboboxConfiguration {
-  /** Escape-hatch extra classes on the `<input>`, appended after the primitive's own. */
-  readonly class?: string;
-  readonly disabled?: boolean;
-  /** Visually hides the label (`sr-only`) while keeping it in the accessibility tree, for dense
-   * inline/toolbar layouts where a visible label would crowd the row. */
-  readonly hideLabel?: boolean;
-  /** Required accessible label, rendered as an associated `<label>`. */
-  readonly label: string;
-  /** Form field name. The committed option `value` (never the visible label or an in-progress query)
-   * is submitted under it. A non-empty `name` attribute on the tag takes precedence; without one this
-   * name is copied there. */
-  readonly name?: string;
-  /** Text shown, and spoken, when nothing matches the query. Default: the `empty` message. */
-  readonly noMatchLabel?: string;
-  /** Called with the chosen option's `value` when the user chooses it. */
-  readonly onChange?: (value: string) => void;
-  readonly options: readonly ComboboxOption[];
-  readonly placeholder?: string;
-  readonly testId?: string;
-  /** The currently-selected option value (controlled). */
-  readonly value?: string;
 }
 
 // SC 1.4.12 Text Spacing (AA): a fixed `h-10`, for the same reason as
@@ -146,23 +119,62 @@ const comboboxText: MessageSource<ComboboxMessages & ControlMessages> =
     formMessageSource
   );
 
+/** What `<sb-combobox>` and `combobox()` take. */
+export const comboboxDeclaration = /* @__PURE__ */ declareElement({
+  props: {
+    /** The visible `<label>` of the field, and its name. */
+    label: { type: 'string' },
+    /** Hides `label` visually and keeps it as the accessible name, for a dense toolbar. */
+    hideLabel: false,
+    /** Ids of the elements that name the field, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the field. */
+    describedby: { type: 'string' },
+    /** The name the form submits the chosen option's `value` under. */
+    name: { default: '', reflect: true },
+    /** The `value` of the chosen option, or `''` for none. The attribute sets `defaultValue`, which a
+     * form reset restores. Writing the property chooses that option and drops the text being typed. */
+    value: { default: '', defaultProperty: 'defaultValue' },
+    /** The form needs a choice here. Shows a ` *` after the label. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    placeholder: { type: 'string' },
+    /** Shown and spoken when nothing matches the query. Default: the `empty` message. */
+    emptyLabel: { type: 'string' },
+  },
+  properties: {
+    /** The options, in display order. Assign a new array to change them. */
+    options: undefined as readonly ComboboxOption[] | undefined,
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'value',
+  messages: comboboxText,
+  required: ['options'],
+  // On the `<input>`.
+  rootClass: true,
+  control: { rendered: '[data-combobox-input]' },
+});
+
 const stopEvent = (event: Event): void => event.stopPropagation();
 
 let comboboxSeq = 0;
 
-/** The combobox element: a text input filtering a listbox of `ComboboxConfiguration.options`, which
- * commits the chosen option's `value`. Register it with {@link defineCombobox}. */
-export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
-  /** Observed so that a host's `name` or `required` written later takes effect at once. */
-  public static readonly observedAttributes: readonly string[] = ['name', 'required'];
-
+/**
+ * `<sb-combobox>`: a text field that filters a list of options, for a form.
+ *
+ * ```html
+ * <sb-combobox label="City" name="city" required></sb-combobox>
+ * ```
+ *
+ * Set `options` as a property. It submits the chosen option's `value` under `name`, never the text in
+ * the field, and fires `input` and `change` when the user chooses another option.
+ */
+export class ComboboxElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(comboboxDeclaration))
+{
   readonly #baseId = `sb-combobox-${(comboboxSeq += 1)}`;
-  readonly #messages = new InstanceMessages(comboboxText, () => {
-    if (this.#config === null) return;
-    if (this.#status !== '') this.#scheduleStatus();
-    this.#renderView();
-  });
-  #config: ComboboxConfiguration | null = null;
+  /** The options the state below was worked out for. */
+  #options: readonly ComboboxOption[] = NO_OPTIONS;
   #query = '';
   /** Whether the user has edited the text since it last named the selection: only then it filters. */
   #edited = false;
@@ -170,13 +182,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   #disposeOutside: Dispose | null = null;
   /** Index into the *filtered* option list; -1 when nothing is active. */
   #activeIndex = -1;
-  #value = '';
-  /** What a form reset restores: the first configured value until a host writes a default. */
-  #default: string | undefined;
-  /** Whether the value was written, chosen or restored since it last showed the default. */
-  #changed = false;
-  /** The text of the live region: empty until the debounce settles, and again once the list closes. */
-  #status = '';
+  /** The match count in the live region: `null` until the debounce settles, and once the list closes. */
+  #announced: number | null = null;
   #statusTimer: ReturnType<typeof setTimeout> | null = null;
   // Filter memo: one keystroke asks for the matches from the key handler, the template and the
   // status timer, so the result is kept per (query, options identity). `options` is readonly, so an
@@ -194,163 +201,109 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     reference: () => this.querySelector<HTMLElement>('[data-combobox-input]'),
   });
 
-  /** Overrides the built-in text for this element. */
-  public get messages(): Partial<ComboboxMessages & ControlMessages> | undefined {
-    return this.#messages.override;
+  public override connectedCallback(): void {
+    setDefaultDisplay(this, 'block');
+    this.#options = this.options ?? NO_OPTIONS;
+    this.#nameSelection();
+    super.connectedCallback();
   }
 
-  public set messages(messages: Partial<ComboboxMessages & ControlMessages> | undefined) {
-    this.#messages.override = messages;
-  }
-
-  /** The value of the selected option, or `''` for none. Writing it selects that option, drops text
-   * the user was typing and leaves {@link defaultValue} alone. */
-  public get value(): string {
-    return this.#value;
-  }
-
-  public set value(value: string) {
-    this.#changed = true;
-    this.#show(String(value ?? ''));
-  }
-
-  /** What a form reset restores, and what shows until something changes the value. */
-  public get defaultValue(): string {
-    return this.#default ?? '';
-  }
-
-  public set defaultValue(value: string) {
-    this.#default = String(value ?? '');
-    if (!this.#changed) this.#show(this.#default);
-  }
-
-  /** Select `value` outside a user gesture. The text field is written directly as well: a form reset
-   * has already blanked it, and lit skips a field whose bound value did not change. */
-  #show(value: string): void {
-    this.#value = value;
-    if (this.#config === null) return;
-    this.#closeList();
-    this.#query = this.#selectedLabel();
-    this.#edited = false;
-    this.#renderView();
-    const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
-    if (input !== null && input.value !== this.#query) input.value = this.#query;
-  }
-
-  /** The label of the selected option, or `''`. */
-  #selectedLabel(): string {
-    return this.#config?.options.find((option) => option.value === this.#value)?.label ?? '';
-  }
-
-  public set configuration(config: ComboboxConfiguration) {
-    const previous = this.#config;
-    const previousLabel = previous?.options.find((o) => o.value === this.#value)?.label ?? null;
-    const previousValue = this.#value;
-    const highlighted = this.#filtered()[this.#activeIndex]?.value;
-    this.#config = config;
-    if (config.value !== undefined) {
-      if (previous !== null && config.value !== this.#value) this.#changed = true;
-      this.#value = config.value;
-    }
-    if (previous === null) this.#default ??= config.value ?? '';
-    // A control disabled while its list is open must not keep an interactive list.
-    if (this.#isInert()) this.#closeList();
-    // Reflect the controlled selection into the query when it changes externally (including to
-    // empty/unmatched, or when the selected option disappears), but leave an in-progress search query
-    // alone on unrelated configuration updates.
-    const selected = config.options.find((option) => option.value === this.#value);
-    if (
-      previous === null ||
-      this.#value !== previousValue ||
-      (selected?.label ?? null) !== previousLabel
-    ) {
-      this.#query = selected ? selected.label : '';
-      this.#edited = false;
-    }
-    // The highlight follows its option, not its position, so Enter never commits a neighbour. A new
-    // value takes the highlight to itself.
-    if (this.#open) {
-      this.#activeIndex = this.#indexOf(this.#value === previousValue ? highlighted : this.#value);
-    }
-    this.#renderView();
-    const pending = this.takePendingState();
-    if (pending !== null) this.restoreFormState(pending.state);
-  }
-
-  public get configuration(): ComboboxConfiguration | null {
-    return this.#config;
-  }
-
-  public attributeChangedCallback(name: string): void {
-    if ((name !== 'name' || this.hostWroteName()) && this.#config) this.#renderView();
-  }
-
-  /** Whether the user can do nothing here. */
-  #isInert(): boolean {
-    return this.#config?.disabled === true || this.isDisabled();
-  }
-
-  protected override configuredControl(): ConfiguredControl {
-    return this.#config ?? {};
-  }
-
-  protected override get formReady(): boolean {
-    return this.#config !== null;
+  public override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    // Come back closed, like the menus (which re-init closed on connect). Left `true`, `#open` would
+    // make the next `#openList` skip reinstalling the outside listener disposed below, so the list
+    // could no longer be dismissed by an outside press. The render on connect shows it closed.
+    // WebKit sends no `blur` when a focused field is removed, so text being edited is settled there.
+    this.#open = false;
+    this.#activeIndex = -1;
+    this.#cancelStatus();
+    this.#disposeOutside?.();
+    this.#disposeOutside = null;
+    this.#anchor.stop();
   }
 
   protected override get formAnchor(): HTMLElement | null {
-    return this.querySelector<HTMLElement>('[data-combobox-input]');
+    return this.focusTarget;
   }
 
   protected override formSubmission(): FormSubmission {
-    if (this.#config === null) return { state: null, value: null };
-    this.submitName();
-    return { state: this.#value, value: this.#isInert() ? null : this.#value };
+    return { state: this.value, value: this.value };
   }
 
   protected override formViolation(): ConstraintViolation | null {
-    return this.#config === null || this.#value !== ''
+    // Without options nothing is rendered that the browser could point at.
+    return this.options === undefined || this.value !== ''
       ? null
-      : this.missingValue(this.#config.label, this.#messages.text);
+      : this.missingValue(this.label, this.text);
   }
 
   protected override formDisabledChanged(): void {
-    if (this.#config === null) return;
-    if (this.#isInert()) this.#closeList();
-    this.#renderView();
+    // A control disabled while its list is open must not keep an interactive list.
+    if (this.isDisabled()) this.#closeList();
+    this.requestUpdate();
   }
 
   protected override resetFormValue(): void {
-    this.value = this.defaultValue;
-    this.#changed = false;
+    this.resetValues();
+    this.#showSelection();
   }
 
   protected override restoreFormState(state: string | null): void {
     if (state !== null) this.value = state;
   }
 
-  public connectedCallback(): void {
-    setDefaultDisplay(this, 'block');
-    this.#messages.connect();
-    upgradeProperties(this, ['messages', 'configuration']);
-    this.upgradeFormProperties();
-    if (this.#config) this.#renderView();
+  protected override optionChanged(name: string): void {
+    if (name === 'options') this.#takeOptions(this.options ?? NO_OPTIONS);
+    else if (name === 'value' || name === 'defaultValue') this.#showSelection();
+    else if (name === 'disabled') this.formDisabledChanged();
+    if (this.isActive) this.syncForm();
   }
 
-  public disconnectedCallback(): void {
-    this.#messages.disconnect();
-    // Come back closed, like the menus (which re-init closed on connect). Left `true`, `#open` would
-    // make the next `#openList` skip reinstalling the outside listener disposed below, so the list
-    // could no longer be dismissed by an outside press. `connectedCallback` re-renders closed.
-    this.#open = false;
-    this.#activeIndex = -1;
-    // WebKit sends no `blur` when a focused field is removed, so text being edited is settled here.
-    this.#edited = false;
+  protected override updated(): void {
+    this.syncForm();
+    if (!this.#wrapperBuilt) this.#buildWrapper();
+  }
+
+  /** The label of the chosen option, or `''`. */
+  #selectedLabel(): string {
+    const { value } = this;
+    return this.#options.find((option) => option.value === value)?.label ?? '';
+  }
+
+  /** Have the text name the chosen option. */
+  #nameSelection(): void {
     this.#query = this.#selectedLabel();
-    this.#cancelStatus();
-    this.#disposeOutside?.();
-    this.#disposeOutside = null;
-    this.#anchor.stop();
+    this.#edited = false;
+  }
+
+  /** Show the chosen option in place of what the user was typing. The text field is written directly as
+   * well: a form reset has already blanked it, and lit skips a field whose bound value did not change. */
+  #showSelection(): void {
+    this.#closeList();
+    this.#nameSelection();
+    const input = this.#input;
+    if (input !== null && input.value !== this.#query) input.value = this.#query;
+    this.requestUpdate();
+  }
+
+  #takeOptions(options: readonly ComboboxOption[]): void {
+    const highlighted = this.#filtered()[this.#activeIndex]?.value;
+    const label = this.#selectedLabel();
+    this.#options = options;
+    // The chosen option was renamed, went away or arrived. Otherwise text being typed is left alone.
+    if (this.#selectedLabel() !== label) this.#nameSelection();
+    // The highlight follows its option, not its position, so Enter never commits a neighbour.
+    if (this.#open) this.#activeIndex = this.#indexOf(highlighted);
+  }
+
+  get #input(): HTMLInputElement | null {
+    return this.querySelector<HTMLInputElement>('[data-combobox-input]');
+  }
+
+  /** Render what a user's action changed, before the action goes on. */
+  #renderView(): void {
+    this.requestUpdate();
+    this.flushUpdate();
   }
 
   /** Speak the match count once the user pauses: the live region is always in the DOM, and only its
@@ -360,11 +313,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     this.#cancelStatus();
     this.#statusTimer = setTimeout(() => {
       this.#statusTimer = null;
-      const config = this.#config;
-      if (!config || !this.#open) return;
-      const count = this.#filtered().length;
-      const { text } = this.#messages;
-      this.#status = count === 0 ? (config.noMatchLabel ?? text.empty) : text.results(count);
+      if (!this.#open) return;
+      this.#announced = this.#filtered().length;
       this.#renderView();
     }, RESULTS_ANNOUNCE_DELAY_MS);
   }
@@ -372,16 +322,14 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   #cancelStatus(): void {
     if (this.#statusTimer !== null) clearTimeout(this.#statusTimer);
     this.#statusTimer = null;
-    this.#status = '';
+    this.#announced = null;
   }
 
   /** Options whose label contains what the user typed (case-insensitive). An empty query, or a field
    * the user has not edited, shows all. Memoized per (query, options identity); never mutate the result. */
   #filtered(): readonly ComboboxOption[] {
-    const config = this.#config;
-    if (!config) return [];
     const query = this.#edited ? this.#query.trim().toLowerCase() : '';
-    const { options } = config;
+    const options = this.#options;
     if (this.#filterOptions === options && this.#filterQuery === query) return this.#filterResult;
     let result = options;
     if (query !== '') {
@@ -414,16 +362,16 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
 
   /** The index to highlight on opening: the selection an unedited field shows, else `fallback`. */
   #currentIndex(fallback: number): number {
-    return this.#edited ? fallback : this.#indexOf(this.#value, fallback);
+    return this.#edited ? fallback : this.#indexOf(this.value, fallback);
   }
 
   #openList(activeIndex: number): void {
-    if (this.#isInert()) return;
+    if (this.isDisabled()) return;
     if (!this.#open) {
       this.#open = true;
       this.#disposeOutside ??= listenOutsidePointer(
         (target) => this.contains(target),
-        () => this.#closeList()
+        () => this.#dismiss()
       );
       // Subscribe positioning once per closed→open transition, not on every highlight move.
       this.#activeIndex = activeIndex;
@@ -463,32 +411,31 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     this.#disposeOutside?.();
     this.#disposeOutside = null;
     this.#anchor.stop();
-    this.#renderView();
+    this.requestUpdate();
+  }
+
+  /** Close the list for a gesture of the user. */
+  #dismiss(): void {
+    this.#closeList();
+    this.flushUpdate();
   }
 
   #selectOption(option: ComboboxOption): void {
-    if (this.#isInert() || option.disabled === true) return;
-    const changed = option.value !== this.#value;
-    this.#value = option.value;
-    this.#changed = true;
-    this.#query = option.label;
-    this.#edited = false;
-    this.#closeList();
-    this.#renderView();
-    const report = (): void => this.#config?.onChange?.(option.value);
-    if (changed) reportChoice(this, report);
-    else report();
-    this.querySelector<HTMLInputElement>('[data-combobox-input]')?.focus();
+    if (this.isDisabled() || option.disabled === true) return;
+    const changed = option.value !== this.value;
+    if (changed) this.value = option.value;
+    else this.#showSelection();
+    this.flushUpdate();
+    if (changed) reportChoice(this);
+    this.#input?.focus();
   }
 
   /** Restore the input text to a valid state: the selected option's label, or empty when nothing is
    * selected (item [2] above). Called on focus-out so a dangling unmatched query never lingers. */
   #reconcileQuery(): void {
-    if (!this.#config) return;
-    const resolved = this.#selectedLabel();
     this.#edited = false;
-    if (this.#query === resolved) return;
-    this.#query = resolved;
+    if (this.#query === this.#selectedLabel()) return;
+    this.#nameSelection();
     this.#renderView();
   }
 
@@ -526,7 +473,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     // is not a real focus-out: leave the open list and in-progress query alone.
     const next = event.relatedTarget as Node | null;
     if (next && this.contains(next)) return;
-    this.#closeList();
+    this.#dismiss();
     this.#reconcileQuery();
   };
 
@@ -553,8 +500,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   };
 
   readonly #onToggleClick = (): void => {
-    this.querySelector<HTMLInputElement>('[data-combobox-input]')?.focus();
-    if (this.#open) this.#closeList();
+    this.#input?.focus();
+    if (this.#open) this.#dismiss();
     else this.#openList(this.#currentIndex(-1));
   };
 
@@ -587,7 +534,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     if (hasCommandModifier(event) && !isListAltArrow(event, this.#open)) return;
     const filtered = this.#filtered();
     const count = this.#renderedCount(filtered);
-    // Only a rendered option: a configuration update can leave the index past the cap.
+    // Only a rendered option: new `options` can leave the index past the cap.
     const active = this.#activeIndex < count ? filtered[this.#activeIndex] : undefined;
     switch (event.key) {
       case 'ArrowDown':
@@ -605,7 +552,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
         } else if (event.altKey) {
           if (active) this.#selectOption(active);
           // A disabled option is refused above, and this key closes regardless.
-          this.#closeList();
+          this.#dismiss();
         } else {
           this.#openList(clampedStep(this.#activeIndex, -1, count));
         }
@@ -620,7 +567,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
       case 'Escape':
         if (this.#open) {
           event.preventDefault();
-          this.#closeList();
+          this.#dismiss();
         }
         break;
       default:
@@ -628,45 +575,77 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     }
   };
 
-  #template(): TemplateResult {
-    const config = this.#config;
-    if (!config) return html`${nothing}`;
+  protected override template(): TemplateResult {
     // A closed list renders no options, so it does not filter.
     const filtered = this.#open ? this.#filtered() : NO_OPTIONS;
     const capped = filtered.length > MAX_RENDERED_OPTIONS;
     const visible = capped ? filtered.slice(0, MAX_RENDERED_OPTIONS) : filtered;
     const listboxId = `${this.#baseId}-listbox`;
     // Only an index that names a rendered option: ArrowUp on an empty list steps from -1 to 0, and a
-    // `configuration` update can shrink the list under a stale index; either would point at no element.
+    // new `options` can shrink the list under a stale index; either would point at no element.
     const activeId =
       this.#open && this.#activeIndex >= 0 && this.#activeIndex < visible.length
         ? `${this.#baseId}-opt-${this.#activeIndex}`
         : nothing;
-    const disabled = this.#isInert();
-    const required = this.required;
+    const disabled = this.isDisabled();
+    const text = this.text;
+    // The types are written out because lit-analyzer cannot read the ones derived from the
+    // declaration.
+    const {
+      describedby,
+      hideLabel,
+      label,
+      labelledby,
+      placeholder,
+      required,
+      testId,
+    }: {
+      readonly describedby?: string | undefined;
+      readonly hideLabel: boolean;
+      readonly label?: string | undefined;
+      readonly labelledby?: string | undefined;
+      readonly placeholder?: string | undefined;
+      readonly required: boolean;
+      readonly testId?: string | undefined;
+    } = this;
+    const outside =
+      label === undefined && labelledby === undefined ? this.outsideLabel() : undefined;
+    const nameIds = labelledby ?? outside?.ids;
+    // What the button and the list are called. The field has its own `<label>`, if there is one.
+    const name = nameIds === undefined ? (label ?? outside?.text) : undefined;
+    const emptyLabel = this.emptyLabel ?? text.empty;
+    const announced = this.#announced;
 
     return html`
-      <label
-        class=${cx(config.hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg')}
-        for=${this.#baseId}
-      >
-        ${config.label}${required ? html`<span aria-hidden="true"> *</span>` : nothing}
-      </label>
+      ${
+        label === undefined
+          ? nothing
+          : html`<label
+              class=${hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg'}
+              for=${this.#baseId}
+            >
+              ${label}${required ? html`<span aria-hidden="true"> *</span>` : nothing}
+            </label>`
+      }
       <div class="flex">
         <input
           aria-activedescendant=${activeId}
           aria-autocomplete="list"
           aria-controls=${listboxId}
+          aria-describedby=${ifDefined(describedby)}
           aria-expanded=${this.#open ? 'true' : 'false'}
           aria-haspopup="listbox"
+          aria-label=${ifDefined(label === undefined ? name : undefined)}
+          aria-labelledby=${ifDefined(nameIds)}
           aria-required=${ifDefined(required ? 'true' : undefined)}
           autocomplete="off"
-          class=${cx(inputBase, 'min-w-0 pe-10', config.class)}
+          ?autofocus=${this.autofocus}
+          class=${cx(inputBase, 'min-w-0 pe-10', this.rootClass)}
           data-combobox-input
-          data-testid=${config.testId ?? nothing}
+          data-testid=${ifDefined(testId)}
           ?disabled=${disabled}
           id=${this.#baseId}
-          placeholder=${ifDefined(config.placeholder)}
+          placeholder=${ifDefined(placeholder)}
           role="combobox"
           type="text"
           .value=${this.#query}
@@ -681,7 +660,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
         <button
           aria-controls=${listboxId}
           aria-expanded=${this.#open ? 'true' : 'false'}
-          aria-label=${config.label}
+          aria-label=${ifDefined(name)}
+          aria-labelledby=${ifDefined(nameIds)}
           class=${toggleBase}
           data-combobox-toggle
           ?disabled=${disabled}
@@ -693,12 +673,13 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
         ></button>
       </div>
       <div aria-live="polite" class=${visuallyHiddenClass()} data-combobox-status role="status">
-        ${this.#status}
+        ${announced === null ? '' : announced === 0 ? emptyLabel : text.results(announced)}
       </div>
       ${
         this.#open
           ? html`<ul
-              aria-label=${config.label}
+              aria-label=${ifDefined(name)}
+              aria-labelledby=${ifDefined(nameIds)}
               class=${listboxBase}
               data-combobox-listbox
               data-state="open"
@@ -713,12 +694,10 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
                 filtered.length === 0
                   ? // Hidden from assistive technology: a listbox may hold only options, and the live
                     // region says the same.
-                    html`<li aria-hidden="true" class="px-3 py-2 text-text-soft">
-                      ${config.noMatchLabel ?? this.#messages.text.empty}
-                    </li>`
+                    html`<li aria-hidden="true" class="px-3 py-2 text-text-soft">${emptyLabel}</li>`
                   : visible.map((option, index) => {
                       const isActive = index === this.#activeIndex;
-                      const isSelected = option.value === this.#value;
+                      const isSelected = option.value === this.value;
                       return html`<li
                         aria-disabled=${ifDefined(option.disabled ? 'true' : undefined)}
                         aria-posinset=${capped ? index + 1 : nothing}
@@ -743,7 +722,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
                       data-combobox-more
                       role="presentation"
                     >
-                      ${this.#messages.text.more(filtered.length - visible.length)}
+                      ${text.more(filtered.length - visible.length)}
                     </li>`
                   : nothing
               }
@@ -751,12 +730,6 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
           : nothing
       }
     `;
-  }
-
-  #renderView(): void {
-    render(this.#template(), this);
-    this.syncForm();
-    if (!this.#wrapperBuilt) this.#buildWrapper();
   }
 
   #wrapperBuilt = false;
@@ -770,13 +743,22 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
    * `list` the app set on the field.
    */
   #buildWrapper(): void {
-    const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
+    const input = this.#input;
     if (!input?.value || input.matches(':focus') || input.hasAttribute('list')) return;
     this.#wrapperBuilt = true;
     input.setAttribute('list', 'none');
     input.removeAttribute('list');
   }
 }
+
+/**
+ * `<sb-combobox>` for a lit template. `onChange` and `onInput` receive the chosen `value`:
+ *
+ * ```ts
+ * combobox({ label: 'City', options: CITIES, value: city(), onChange: (value) => city.set(value) });
+ * ```
+ */
+export const combobox = /* @__PURE__ */ elementFactory(ComboboxElement, 'combobox');
 
 /** StateBloom's default tag for the combobox (the `sb-*` prefix, ADR-0006 §2). A host registers
  * under another tag by passing it to {@link defineCombobox}. */

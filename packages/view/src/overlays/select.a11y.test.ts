@@ -7,6 +7,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AriaDefaults } from '../aria-defaults.js';
 import type { CompoundHostElement } from '../compound-host-element.js';
 import { defineSelect, SelectElement } from './select.js';
+import { shownText } from './select.test.support.js';
 
 beforeAll(() => {
   // Idempotent + guarded (defineElement): registers sb-select / -trigger / -content / -item.
@@ -275,7 +276,7 @@ describe('Select — single selection', () => {
     expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
     expect(content.hidden).toBe(true);
-    expect(trigger.textContent).toBe('Beta'); // label reflects the selection
+    expect(shownText(trigger)).toBe('Beta'); // label reflects the selection
     expect(items[1]!.getAttribute('aria-selected')).toBe('true');
     expect(items[1]!.hasCustomState('selected')).toBe(true);
   });
@@ -291,7 +292,7 @@ describe('Select — single selection', () => {
     expect(el.value).toBe('a');
     expect(changes).toEqual([{ value: 'a', values: ['a'] }]);
     expect(content.hidden).toBe(true);
-    expect(trigger.textContent).toBe('Alpha');
+    expect(shownText(trigger)).toBe('Alpha');
     expect(items[0]!.getAttribute('aria-selected')).toBe('true');
   });
 
@@ -356,7 +357,7 @@ describe('Select — single selection', () => {
     const { trigger, items } = mount({ value: 'c' });
     expect(items[2]!.getAttribute('aria-selected')).toBe('true');
     expect(items[2]!.hasCustomState('selected')).toBe(true);
-    expect(trigger.textContent).toBe('Gamma');
+    expect(shownText(trigger)).toBe('Gamma');
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -401,13 +402,13 @@ describe('Select — multiple selection', () => {
     trigger.click(); // open
 
     items[0]!.click(); // select Alpha
-    expect(trigger.textContent).toBe('Alpha');
+    expect(shownText(trigger)).toBe('Alpha');
 
     items[2]!.click(); // add Gamma: the trigger shows both, in selection order
-    expect(trigger.textContent).toBe('Alpha, Gamma');
+    expect(shownText(trigger)).toBe('Alpha, Gamma');
 
     items[0]!.click(); // toggle Alpha off: the trigger drops it and shows the remaining selection
-    expect(trigger.textContent).toBe('Gamma');
+    expect(shownText(trigger)).toBe('Gamma');
   });
 
   it('contributes a FormData of name=value entries in multiple mode', () => {
@@ -772,7 +773,7 @@ describe('Select — native form lifecycle', () => {
     key(trigger, 'Enter');
     expect(el.value).toBe('b');
     expect(submitted.at(-1)).toBe('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
 
     el.formResetCallback();
 
@@ -780,7 +781,7 @@ describe('Select — native form lifecycle', () => {
     expect(el.formValue).toBe('a');
     expect(submitted.at(-1)).toBe('a');
     expect(selected(items)).toEqual(['true', 'false', 'false']);
-    expect(trigger.textContent).toBe('Alpha');
+    expect(shownText(trigger)).toBe('Alpha');
     expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
   });
 
@@ -795,7 +796,7 @@ describe('Select — native form lifecycle', () => {
     expect(el.formValue).toBeNull();
     expect(submitted.at(-1)).toBeNull();
     expect(selected(items)).toEqual(['false', 'false', 'false']);
-    expect(trigger.textContent).toBe('Choose…');
+    expect(shownText(trigger)).toBe('Choose…');
   });
 
   it('multiple: form reset restores a multi-value default as FormData entries, with no change event', () => {
@@ -898,8 +899,8 @@ describe('Select — native form lifecycle', () => {
   });
 });
 
-// (a) The trigger's label write must not replace its whole `textContent`, which would destroy an
-// authored icon; (b) re-picking the selected value must not emit a second `change` (a native
+// (a) The trigger shows the label and leaves its children, the text among them, as the author wrote
+// them; (b) re-picking the selected value must not emit a second `change` (a native
 // `<select>` does not).
 describe('Select — trigger children and re-picking the selected value', () => {
   const mountWithIcon = () => {
@@ -918,14 +919,56 @@ describe('Select — trigger children and re-picking the selected value', () => 
     el.querySelector<HTMLElement>(`sb-select-item[value="${value}"]`)!.click();
   };
 
-  it('keeps author-authored trigger children while it shows the selected label', () => {
+  it('leaves the children as they were written while it shows the selected label', () => {
     const { el, trigger } = mountWithIcon();
+    const children = [...trigger.childNodes];
+    const markup = trigger.innerHTML;
+    const writes = new MutationObserver(() => {});
+    writes.observe(trigger, { characterData: true, childList: true, subtree: true });
     pick(el, 'a');
-    expect(trigger.querySelector('[data-icon]')).not.toBeNull();
-    expect(trigger.textContent?.trim()).toBe('Alpha');
+    expect(shownText(trigger)).toBe('Alpha');
+    expect(trigger.querySelector('[data-icon]')!.assignedSlot).not.toBeNull();
     el.value = '';
-    expect(trigger.querySelector('[data-icon]')).not.toBeNull();
-    expect(trigger.textContent?.trim()).toBe('Choose'); // the placeholder comes back
+    expect(shownText(trigger)).toBe('Choose'); // the placeholder comes back
+    expect(writes.takeRecords()).toEqual([]);
+    expect([...trigger.childNodes]).toEqual(children);
+    expect(trigger.innerHTML).toBe(markup);
+  });
+
+  it('puts the label where the text is, between the elements around it', async () => {
+    const { el, trigger } = mountWithIcon();
+    trigger.insertAdjacentHTML('beforeend', '<b></b> or type <i></i>');
+    await vi.waitFor(() => expect(shownText(trigger)).toBe('Choose or type'));
+    pick(el, 'a');
+    const shown = [...trigger.shadowRoot!.childNodes].flatMap((node) =>
+      node.nodeName === 'SLOT'
+        ? (node as HTMLSlotElement).assignedNodes().map(({ nodeName }) => nodeName.toLowerCase())
+        : [node.textContent]
+    );
+    expect(shown).toEqual(['svg', 'Alpha', 'b', 'i']);
+  });
+
+  it('has no style of its own, for a page whose policy refuses inline styles', () => {
+    const root = mountWithIcon().trigger.shadowRoot!;
+    expect(root.querySelector('style, [style]')).toBeNull();
+    expect(root.adoptedStyleSheets).toEqual([]);
+  });
+
+  it('follows text and elements that a framework changes later', async () => {
+    const { el, trigger } = mountWithIcon();
+    const text = trigger.lastChild as Text;
+    pick(el, 'a');
+    text.data = 'Pick one';
+    trigger.append(document.createElement('b'));
+    trigger.querySelector('svg')!.remove();
+    await vi.waitFor(() => expect(trigger.querySelector('b')!.assignedSlot).not.toBeNull());
+    expect(shownText(trigger)).toBe('Alpha');
+    el.value = '';
+    expect(shownText(trigger)).toBe('Pick one');
+    text.data = 'Pick another';
+    await vi.waitFor(() => expect(shownText(trigger)).toBe('Pick another'));
+    text.replaceWith('Choose again');
+    await vi.waitFor(() => expect(shownText(trigger)).toBe('Choose again'));
   });
 
   it('choosing the already-selected value closes the listbox without a second change', () => {
@@ -1109,7 +1152,7 @@ describe('Select — only an enabled item’s value is submitted', () => {
     items[1]!.setAttribute('disabled', '');
     expect(el.formValue).toBeNull();
     expect(el.value).toBe('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
 
     items[1]!.removeAttribute('disabled');
     expect(el.formValue).toBe('b');
@@ -1165,7 +1208,7 @@ describe('Select — form state restore', () => {
     el.formStateRestoreCallback('b', 'restore');
     expect(el.value).toBe('b');
     expect(el.formValue).toBe('b');
-    expect(trigger.textContent).toBe('Beta');
+    expect(shownText(trigger)).toBe('Beta');
     el.formStateRestoreCallback(null, 'restore');
     expect(el.value).toBe('b');
     el.formStateRestoreCallback('', 'restore');
@@ -1232,7 +1275,7 @@ describe('Select — trigger :state(disabled) and :state(placeholder)', () => {
     late.textContent = 'Delta';
     content.append(late);
     expect(states(trigger)).toEqual([false, false]);
-    expect(trigger.textContent).toBe('Delta');
+    expect(shownText(trigger)).toBe('Delta');
     late.remove();
     expect(states(trigger)).toEqual([false, true]);
   });

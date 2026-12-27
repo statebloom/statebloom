@@ -44,8 +44,9 @@ render(button({ onClick: record('button') }, 'Save'), document.getElementById('b
 render(checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email' }] }), document.getElementById('checkboxes'));
 Object.assign(document.querySelector('sb-tabs'), { label: 'Sections', value: 'one',
   tabs: [{ content: 'One', value: 'one' }, { content: 'Two', value: 'two' }] });
-document.querySelector('sb-command').configuration = { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
-  items: [{ id: 'new', label: 'New project', run: record('command') }] };
+Object.assign(document.querySelector('sb-command'), { label: 'Commands', placeholder: 'Type', emptyLabel: 'None',
+  items: [{ id: 'new', label: 'New project' }] });
+document.querySelector('sb-command').addEventListener('item-activate', record('command'));
 document.querySelector('sb-textarea').label = 'Notes';
 document.addEventListener('click', (event) => {
   const item = event.target.closest('[data-menu-item], [data-context-menu-item]');

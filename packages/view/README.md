@@ -456,8 +456,8 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-accordion-item`    | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                    |
 | `sb-accordion-panel`   | `:state(open)`                                          | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                    |
 | `sb-accordion-trigger` | `:state(open)` `:state(disabled)`                       | none                                                                                                        | `data-accordion` `data-accordion-item` `data-accordion-trigger` `data-accordion-panel`                                                                                                        | none                                                                                                                                                    |
-| `sb-combobox`          | none                                                    | `input` `change`                                                                                            | `data-combobox-listbox` `data-combobox-input` `data-highlighted` `data-index` `data-combobox-toggle` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | none                                                                                                                                                    |
-| `sb-command`           | none                                                    | none                                                                                                        | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                                           | `--border` `--surface-muted` `--border-control` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
+| `sb-combobox`          | none                                                    | `input` `change`                                                                                            | `data-combobox-input` `data-combobox-listbox` `data-highlighted` `data-index` `data-combobox-toggle` `data-combobox-status` `data-state` `data-disabled` `data-selected` `data-combobox-more` | none                                                                                                                                                    |
+| `sb-command`           | none                                                    | `query-change` `item-activate`                                                                              | `data-index` `data-command-more` `data-disabled` `data-highlighted`                                                                                                                           | `--border` `--surface-muted` `--border-control` `--surface` `--app-fg` `--focus-ring` `--text-soft` `--text-muted` `--accent-soft` `--accent-soft-text` |
 | `sb-context-menu`      | none                                                    | none                                                                                                        | `data-context-menu-trigger` `data-context-menu-content` `data-context-menu-item` `data-context-menu-open`                                                                                     | none                                                                                                                                                    |
 | `sb-menu`              | none                                                    | none                                                                                                        | `data-menu-trigger` `data-menu-content` `data-menu-item`                                                                                                                                      | none                                                                                                                                                    |
 | `sb-menubar`           | none                                                    | none                                                                                                        | `data-menubar-item` `data-menu-content` `data-menu-item` `data-highlighted`                                                                                                                   | none                                                                                                                                                    |
@@ -1189,6 +1189,45 @@ click alone. `aria-selected` then marks the cursor row, as in any single-select 
 grid also ignores keys from any other element inside the container, such as a search field beside the
 rows, and keys pressed during IME composition.
 
+## Combobox and command
+
+```ts
+import { defineCombobox, defineCommand } from '@statebloom/view/overlays';
+
+defineCombobox(); // registers <sb-combobox>
+defineCommand(); // registers <sb-command>
+```
+
+```html
+<sb-combobox label="City" name="city" required></sb-combobox>
+<sb-command label="Commands" placeholder="Type a command"></sb-command>
+```
+
+```ts
+document.querySelector('sb-combobox')!.options = [
+  { label: 'Bergen', value: 'bgo' },
+  { label: 'Oslo', value: 'osl' },
+];
+const palette = document.querySelector('sb-command')!;
+palette.items = [{ id: 'new', label: 'New project', shortcut: 'Ctrl+N' }];
+palette.addEventListener('item-activate', (event) => run(event.detail.item.id));
+```
+
+| Element       | Attributes                                                                                                                                             | Properties only       | Events                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- | ----------------------------------------------------------------------------- |
+| `sb-combobox` | `label`, `hide-label`, `labelledby`, `describedby`, `name`, `value`, `required`, `disabled`, `placeholder`, `empty-label`, `root-class` (on the field) | **`options`**         | `input`, `change`                                                             |
+| `sb-command`  | **`label`**, `placeholder`, `empty-label`                                                                                                              | **`items`**, `filter` | `query-change`, detail `{ query }`; `item-activate`, detail `{ item, index }` |
+
+A bold option is required: the element renders nothing until it has it. Both also take `test-id` and
+`messages`. The combobox submits the `value` of the chosen option under `name`, never the text in the
+field, and has the members of a native form control. `input` and `change` fire when the user chooses
+another option.
+
+In a lit template use `combobox()` and `command()`, with a callback for each event:
+`command({ items, label: 'Commands', onItemActivate: ({ item }) => run(item.id) })`. An element of your own
+that shows the list as its content calls `mountCommand(host, options)`, which renders without a tag
+around the list and returns `configure()` and `focus()`.
+
 ## Combobox, select and command keyboard
 
 A click or tap on a combobox's field, or on its label, opens the list. The button at the end of the
@@ -1218,6 +1257,10 @@ options: the command palette's result buttons carry `tabindex="-1"` and stay cli
 | Command  | Arrow Up/Down    | Move the highlighted result.                                                                                 |
 | Command  | Enter            | Run the highlighted result.                                                                                  |
 
+`<sb-select-trigger>` shows the selected label in the place of the text you wrote in it and leaves that
+text alone, so its `textContent` is the placeholder whatever is selected. Read `value` of the
+`<sb-select>`.
+
 A `multiple` select keeps the list open on Enter and Space, and Tab and Alt + Arrow Up only close it:
 leaving the control never adds or removes a value.
 
@@ -1244,7 +1287,7 @@ The combobox and the command palette each have a visually hidden `role="status"`
 the match count, and the combobox's listbox is named by its `label`. Both wait 400 ms after the last
 keystroke (the combobox also after its list opens) before they speak, so typing a word is one
 announcement. The `results` message of either changes the wording. A combobox says
-"No matches" (the `empty` message, or its `noMatchLabel`) for zero results.
+"No matches" (the `empty` message, or its `empty-label`) for zero results.
 
 Both render at most 100 matches, then one "N more" line that is not an option (the `more` message has
 the wording). Typing narrows the list; the arrow keys and Enter stay within the rendered options, and
@@ -1504,8 +1547,8 @@ _runtime behavior_.
   `ProjectionSource`) as types only.
 - No app-specific components, controllers, or business logic: the consuming application owns domain
   views and app components; this package only supplies the primitives they are built from.
-- No shadow DOM / encapsulation by default (the v0.1 headless verdict, ADR-0006 §2): light DOM only;
-  scoped registries are an explicit future opt-in tier that this package does not ship.
+- No shadow DOM / encapsulation by default (the v0.1 headless verdict, ADR-0006 §2). One element has a
+  shadow root, `<sb-select-trigger>`, to show the selected label and leave your text alone; scoped registries are an explicit future opt-in tier that this package does not ship.
 - No general-purpose data-grid row model: `applyTableQuery` is deliberately minimal and stops short
   of column resize/reorder/pin, grouping/aggregation, cell selection/spanning, and any server-side
   row-model contract. Compose a row model instead; see "Beyond `applyTableQuery`" above.

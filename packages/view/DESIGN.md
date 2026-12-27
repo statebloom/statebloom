@@ -37,7 +37,7 @@ matches ToggleGroup's toolbar model and not RadioGroup's move-and-select model. 
 focus model, so the Root has its own small keydown handler.
 
 The trigger is a custom element rather than a `<button type="button">`. Rendering an internal native
-button would need either shadow DOM (the package is light-DOM only, ADR-0006 constraint 2) or a
+button would need either a shadow root (ADR-0017 keeps those for the exception) or a
 wrapper around the consumer's content that the consumer's classes and `:focus-visible` styling would
 not reach. `RadioElement`, `ToggleElement` and `SelectTriggerElement` make the same choice. The
 browser does not fire `click` on Enter or Space for a non-native button, so both are wired by hand.
@@ -326,8 +326,7 @@ so the check stays silent unless a derived-name listener exists.
 
 The override sits on the definition's own prototype and is installed only for a definition that
 declares a callback-property, which is rare: no published element takes one. Elements report through
-events (ADR-0041), and the view elements that still take one `configuration` object hold their
-callbacks in it. React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
+events (ADR-0041). React 19, Vue 3, Svelte 5, Solid 1.9 and Angular 22 all register a custom
 element's listener by calling `element.addEventListener(...)` directly, so every measured host path
 reaches the override. The callback-prop interception case in `examples/framework-interop-conformance`
 drives the positive arm through each real host, because a hand-written listener would only prove that
@@ -1124,9 +1123,9 @@ The primitive reuses the sibling `formClasses.button`, `buttonOutline`, `buttonG
 
 ## overlays/command-element.ts
 
-The module is the generic half of a command palette. An application keeps its command registry, its `formatShortcut(spec, isMac)` platform formatting, its i18n copy and its query debounce on its own side, and composes `command` for everything else. A host supplies each item as a label, already-formatted shortcut text and a `run` thunk.
+The module is the generic half of a command palette. An application keeps its command registry, its `formatShortcut(spec, isMac)` platform formatting, its i18n copy and its query debounce on its own side, and composes `<sb-command>` or `mountCommand()` for everything else. A host supplies each item as a label and already-formatted shortcut text, and runs what `item-activate` names.
 
-The input carries `aria-label=${config.label}`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate config field. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
+The input carries `label` as its `aria-label`, the same string the results grid uses. A combobox and its popup sharing one accessible name is a normal ARIA pattern, and it avoids a separate option. `placeholder` alone is not enough: HTML-AAM accepts it as a last-resort name, so axe passes it, but it stops contributing once the field has a value, which is the entire interaction after the first keystroke.
 
 The results popup is a grid rather than a listbox for two reasons. Grid is a legitimate WAI-ARIA APG combobox popup type (the pattern permits `listbox`, `grid`, `tree` or `dialog`), and it is the right one here: each row carries more than one meaningful piece of content, a label and a keyboard shortcut or group, which is the condition under which APG points at `grid`. Because a combobox popup is taken to be a listbox unless the input says otherwise, the input sets `aria-haspopup="grid"`, and `aria-expanded` follows whether the grid is shown (it is hidden when nothing matches). Switching to listbox would also change what assistive technology announces for existing consumers, and `command-element.a11y.test.ts` pins the grid semantics. Keeping focus in the input, with active-descendant rather than roving tabindex, is what lets the user keep typing.
 
@@ -1234,7 +1233,9 @@ Scrolling by keyboard. Popover content may hold only text, or text after its las
 
 ## overlays/select.ts
 
-Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from a `configuration` object, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design_system_authoring.md §5d.
+Where `ComboboxElement`, the closest analog, is a single stateful element rendering its whole subtree from its own properties, a Select is a family of coordinated parts. The parts and context convention is documented in full in ADR-0010 and design_system_authoring.md §5d.
+
+The trigger shows its label from an open shadow root, the only one in the package (ADR-0017, profile 4). The author's text is the placeholder and has to give way to the label, but an element never changes its author's nodes (ADR-0041 §4), and CSS can hide elements and not text. The shadow root has manual slots for the author's elements and one text node, a copy of the author's text or the label. The text itself is never slotted, because Firefox drops the touch events of a tap on slotted text. The accessibility trees of Chromium, Firefox and WebKit are the same as when the label was written into the light DOM.
 
 The root owns all state: the selected value or values, open, the highlighted value, and the registered item set. The provided context value is a stable handle object whose reactive fields are signals, so the provider hands down one object with no re-notify churn, and each part re-syncs through its own `effect()` reading only the signals it cares about. This is the signals-first reactivity the package uses everywhere; as `context.ts` puts it, signals cover the value-changes-over-time need that `ContextRoot` is otherwise reached for. The parts (`SelectTriggerElement`, `SelectContentElement`, `SelectItemElement`) consume the context through a one-shot `ContextConsumer`, taking the stable handle once on connect.
 

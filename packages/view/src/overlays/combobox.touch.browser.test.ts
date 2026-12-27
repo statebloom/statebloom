@@ -21,11 +21,11 @@ const stylesheet = readFileSync(resolve(here, '../../../ui/styles.css'), 'utf8')
 const entry = `
 import { defineCombobox } from ${JSON.stringify(resolve(here, 'combobox.ts'))};
 defineCombobox();
-document.getElementById('combo').configuration = {
+Object.assign(document.getElementById('combo'), {
   label: 'City',
   options: ['Amsterdam', 'Berlin', 'Madrid'].map((label) => ({ label, value: label })),
   value: 'Berlin',
-};
+});
 document.body.dataset.ready = 'true';
 `;
 

@@ -47,8 +47,8 @@ function mount<T extends HTMLElement = Configured>(
   return { el, events, heard };
 }
 
-const configured = (configuration: object) => (el: Configured) => {
-  setOptions(el, configuration);
+const configured = (options: object) => (el: Configured) => {
+  setOptions(el, options);
 };
 const inside = <T extends HTMLElement = HTMLElement>(el: Element, selector: string): T => {
   const found = el.querySelector<T>(selector);

@@ -52,13 +52,6 @@ export interface FormSubmission {
   readonly value: FormData | string | null;
 }
 
-/** Name and constraints an element takes from somewhere other than its attributes. */
-export interface ConfiguredControl {
-  readonly disabled?: boolean | undefined;
-  readonly name?: string | undefined;
-  readonly required?: boolean | undefined;
-}
-
 type FormInternals = Pick<
   ElementInternals,
   | 'checkValidity'
@@ -133,10 +126,6 @@ interface ControlState {
   /** Set with `setCustomValidity()` and not handed to a native control. */
   customError: string;
   internals?: ElementInternals | null;
-  /** The `name` attribute is a copy of the configured name, written by this file. */
-  nameReflected: boolean;
-  /** True while this file writes the attribute, so the change it causes is not the host's. */
-  nameWriting: boolean;
   pending: { readonly state: string | null } | null;
   /** Whether the element reports a failure now, so that a valid control costs no call. */
   reported: boolean;
@@ -150,8 +139,6 @@ function stateOf(host: HTMLElement): ControlState {
   if (state === undefined) {
     state = {
       customError: '',
-      nameReflected: false,
-      nameWriting: false,
       pending: null,
       reported: false,
     };
@@ -174,8 +161,6 @@ function formInternalsOf(host: HTMLElement, internals: ElementInternals | null):
 /** Between the element a stored state belongs to and the state itself. */
 const OWNER_END = '\u001f';
 
-const NOT_CONFIGURED: ConfiguredControl = {};
-
 /** The members a host can write before the tag is defined, in the order they are applied again. */
 const FORM_PROPERTIES = [
   'name',
@@ -196,7 +181,7 @@ export abstract class FormControlElement extends HTMLElementBase {
   public get name(): string {
     const control = this.authoredControl;
     if (control !== null) return control.name;
-    return this.getAttribute('name') || (this.configuredControl().name ?? '');
+    return this.getAttribute('name') ?? '';
   }
 
   public set name(value: string) {
@@ -219,10 +204,7 @@ export abstract class FormControlElement extends HTMLElementBase {
 
   /** Whether the form needs a value here. Setting it writes the `required` attribute. */
   public get required(): boolean {
-    return (
-      this.authoredControl?.required ??
-      (this.hasAttribute('required') || this.configuredControl().required === true)
-    );
+    return this.authoredControl?.required ?? this.hasAttribute('required');
   }
 
   public set required(value: boolean) {
@@ -254,7 +236,7 @@ export abstract class FormControlElement extends HTMLElementBase {
 
   /** Whether the element takes part in validation: `false` while it is disabled. */
   public get willValidate(): boolean {
-    return this.configuredControl().disabled !== true && this.validation.willValidate;
+    return this.validation.willValidate;
   }
 
   /** Whether the value satisfies its constraints. Fires `invalid` when it does not. */
@@ -334,11 +316,6 @@ export abstract class FormControlElement extends HTMLElementBase {
     return null;
   }
 
-  /** The name and constraints of the element's options object, under the attributes. */
-  protected configuredControl(): ConfiguredControl {
-    return NOT_CONFIGURED;
-  }
-
   /** What the element submits now. */
   protected formSubmission(): FormSubmission {
     return { state: null, value: null };
@@ -374,7 +351,7 @@ export abstract class FormControlElement extends HTMLElementBase {
 
   /** Whether the element is disabled by its own `disabled` attribute or by an ancestor
    * `<fieldset disabled>`. An element renders and guards its controls by this, since
-   * {@link disabled} leaves the fieldset out. `configuration.disabled` is not included. */
+   * {@link disabled} leaves the fieldset out. */
   protected isDisabled(): boolean {
     // The attribute too: a simulated DOM may not match `:disabled` on a custom element.
     return this.disabled || this.matches(':disabled');
@@ -434,9 +411,7 @@ export abstract class FormControlElement extends HTMLElementBase {
     messages: ControlMessages = untrack(() => formMessageSource.read()),
     member: 'checked' | 'value' = 'value'
   ): ConstraintViolation | null {
-    if (!this.required || this.isDisabled() || this.configuredControl().disabled === true) {
-      return null;
-    }
+    if (!this.required || this.isDisabled()) return null;
     return {
       flags: { valueMissing: true },
       message:
@@ -461,35 +436,6 @@ export abstract class FormControlElement extends HTMLElementBase {
     const [owner, ...state] = pending?.state?.split(OWNER_END) ?? [];
     if (state.length === 0) return pending;
     return owner === this.stateOwner ? { state: state.join(OWNER_END) } : null;
-  }
-
-  /**
-   * The name the entries carry, or `''` for none. A non-empty `name` attribute the host wrote wins;
-   * otherwise the configured name is copied onto the tag, because the platform submits under the
-   * attribute. An empty `name=""` submits nothing on the platform, so it counts as no name.
-   */
-  protected submitName(): string {
-    const state = stateOf(this);
-    const current = this.getAttribute('name') ?? '';
-    if (!state.nameReflected && current !== '') return current;
-    const name = this.configuredControl().name ?? '';
-    if (name === '' ? state.nameReflected : current !== name) {
-      state.nameWriting = true;
-      if (name === '') this.removeAttribute('name');
-      else this.setAttribute('name', name);
-      state.nameWriting = false;
-    }
-    state.nameReflected = name !== '';
-    return name;
-  }
-
-  /** Call from `attributeChangedCallback` for `name`: whether the host made the change, and not
-   * {@link submitName}. Such a name stays in charge until the host changes it again. */
-  protected hostWroteName(): boolean {
-    const state = stateOf(this);
-    if (state.nameWriting) return false;
-    state.nameReflected = false;
-    return true;
   }
 
   /** Apply the form members a host wrote before the tag was defined; see `upgrade-properties.ts`. */

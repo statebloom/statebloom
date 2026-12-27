@@ -93,6 +93,11 @@ export const section: GallerySection = {
     const country = signal('fr');
     const topics = signal<readonly string[]>(['security']);
     return html`<div class="gallery-grid">
+      <p>
+        The trigger shows the label of the chosen option in place of the text written in it. Its
+        <code>textContent</code> stays that text, so read <code>value</code> of the
+        <code>&lt;sb-select&gt;</code>.
+      </p>
       <div class="gallery-stack">
         <h3 class="gallery-label">Single, with a disabled option</h3>
         <span id="select-country-label">Country</span>

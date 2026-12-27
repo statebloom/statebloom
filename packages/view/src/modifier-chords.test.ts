@@ -9,6 +9,7 @@ import { defineContextMenu } from './overlays/context-menu-element.js';
 import { defineMenu } from './overlays/menu-element.js';
 import { defineMenubar } from './overlays/menubar-element.js';
 import { defineSelect } from './overlays/select.js';
+import { shownText } from './overlays/select.test.support.js';
 import { defineRadioGroup } from './radio-group.js';
 import { MountHost } from './reactive-controller.js';
 import { defineResizable } from './resizable.js';
@@ -65,22 +66,17 @@ function focused(el: HTMLElement): HTMLElement {
 
 function mountCombobox(): HTMLElement {
   const el = document.createElement('sb-combobox') as ComboboxElement;
+  el.label = 'City';
+  el.options = ['Berlin', 'Madrid'].map((label) => ({ label, value: label }));
   document.body.append(el);
-  el.configuration = {
-    label: 'City',
-    onChange: () => {},
-    options: ['Berlin', 'Madrid'].map((label) => ({ label, value: label })),
-  };
   return focused(el.querySelector('input')!);
 }
 
 function mountCommand(): HTMLElement {
   const el = document.createElement('sb-command') as CommandElement;
+  el.items = ['One', 'Two'].map((label) => ({ id: label, label }));
+  el.label = 'Commands';
   document.body.append(el);
-  el.configuration = {
-    items: ['One', 'Two'].map((label) => ({ id: label, label, run: () => {} })),
-    label: 'Commands',
-  };
   return focused(el.querySelector('input')!);
 }
 
@@ -293,6 +289,6 @@ describe('Option+Tab, which moves focus in Safari', () => {
     press(trigger, 'ArrowDown');
     press(trigger, 'Tab', { altKey: true });
     expect(trigger.getAttribute('aria-expanded')).toBe('false');
-    expect(trigger.textContent).toBe('A');
+    expect(shownText(trigger)).toBe('A');
   });
 });

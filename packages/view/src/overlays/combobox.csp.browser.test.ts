@@ -34,14 +34,14 @@ const CSP = "style-src 'self'";
 const entry = `
 import { defineCombobox } from ${JSON.stringify(comboboxPath)};
 defineCombobox();
-document.getElementById('fruit').configuration = {
+Object.assign(document.getElementById('fruit'), {
   label: 'Fruit',
   options: [
     { value: 'apple', label: 'Apple' },
     { value: 'banana', label: 'Banana' },
     { value: 'cherry', label: 'Cherry' },
   ],
-};
+});
 window.ready = true;
 `;
 
