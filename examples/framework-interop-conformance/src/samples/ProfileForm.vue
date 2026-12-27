@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 
-defineProps<{ save: (name: string) => void; user: { name: string }; }>();
+defineProps<{ save: (name: string) => void; user: { name: string } }>();
 const query = ref('');
 const page = ref(1);
 </script>
