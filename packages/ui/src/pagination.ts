@@ -163,7 +163,7 @@ export interface PaginationPageChangeDetail {
 export const paginationDeclaration = /* @__PURE__ */ declareElement({
   display: 'contents',
   events: {
-    /** The user chose a page. The page shown stays `page` until the host writes it. */
+    /** The user chose a page. `page` is that page already. */
     'page-change': eventType<PaginationPageChangeDetail>(),
   },
   messages: paginationText,
@@ -363,8 +363,8 @@ export function pagination(options: PaginationOptions): TemplateResult {
 }
 
 /**
- * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it fires
- * `page-change`; the page shown stays `page` until the host writes it.
+ * `<sb-pagination>`: {@link pagination} as an element. When the user chooses a page it sets `page`
+ * and then fires `page-change`. A write of `page` always applies, so a host can go back in the event.
  */
 export class PaginationElement extends /* @__PURE__ */ declaredElement(paginationDeclaration) {
   protected override template(): TemplateResult {
@@ -383,6 +383,7 @@ export class PaginationElement extends /* @__PURE__ */ declaredElement(paginatio
   }
 
   readonly #choose = (detail: PaginationPageChangeDetail): void => {
+    this.page = detail.page;
     this.emit('page-change', detail);
   };
 }

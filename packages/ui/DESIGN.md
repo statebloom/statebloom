@@ -605,8 +605,10 @@ A submenu needs none of its own: its popup takes `menuContentClass()` and its ow
 
 Pagination is a template function: its render is a pure function of `page`, `pageCount` and
 `siblingCount`, and it has no interactive state of its own, unlike `input`, `slider`, `switch` or
-`checkbox`. Page changes go out through `onPageChange`, the same controlled idiom as `slider.ts` and
-`date-picker.ts`.
+`checkbox`. Page changes go out through `onPageChange`, and the caller renders the new page.
+`<sb-pagination>` works from HTML alone, where no caller renders again: it sets its own `page` and
+then fires `page-change`. A write of `page` always applies, as with every option the user can change
+(ADR-0041 §3).
 
 Every button uses `buttonClass`, so the tone, variant and size matrix and the override contract stay
 in one place. The `button()` template cannot be used because the current page needs

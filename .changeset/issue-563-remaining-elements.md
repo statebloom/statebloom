@@ -19,6 +19,10 @@ option is a property of its own, and an attribute when it is text, a number, a b
 `onItemActivate` or the `item-activate` event, which can be cancelled and is not fired for a modified
 or middle click. `onPageChange` of `pagination()` receives `({ page }, event)`.
 
+**Breaking:** `sb-pagination` goes to the page the user chose: it sets its own `page` and then fires
+`page-change`. It therefore works from HTML alone. A `page` you write always applies, so write the
+previous one in the listener to stay on it.
+
 **Breaking:** `sb-tabs` uses `value` and `defaultValue` in place of `selected`, takes `label` and
 `labelledby` in place of `ariaLabel` and `ariaLabelledby`, and `root-class` in place of the tablist's
 `class`. It fires `input` and `change` when the selection changes. Choosing the selected tab again

@@ -15,14 +15,10 @@ function paged(initial: number, pageCount: number, label: string): HTMLElement {
   );
 }
 
-/** `<sb-pagination>` in a host that owns the page and listens for `page-change`. */
+/** `<sb-pagination>`, which goes to the chosen page itself. */
 function pagedElement(initial: number, pageCount: number, label: string): HTMLElement {
   const element = document.createElement('sb-pagination');
-  Object.assign(element, { label, page: initial, pageCount });
-  element.addEventListener('page-change', (event) => {
-    element.page = event.detail.page;
-  });
-  return element;
+  return Object.assign(element, { label, page: initial, pageCount });
 }
 
 export const section: GallerySection = {

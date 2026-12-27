@@ -618,6 +618,8 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
   'sb-pagination': {
     define: definePagination,
     focus: 'button:not([disabled])',
+    // The element goes to the chosen page itself, and a render with the same `page` leaves it there.
+    keeps: { change: click('[aria-label*="4"]'), read: property('page') },
     read: attribute('aria-current', '[aria-label*="2"]'),
     states: () => [
       { properties: { page: 1, pageCount: 4 }, shows: '' },

@@ -1544,14 +1544,14 @@ definePagination(); // registers <sb-pagination>
 ```ts
 const pages = document.querySelector('sb-pagination')!;
 pages.addEventListener('page-change', (event) => {
-  pages.page = event.detail.page;
   show(event.detail.page);
 });
 ```
 
-In React 19: `<sb-pagination page={page} page-count={8} onpage-change={show} />`. The page shown is
-the `page` you wrote, so keep it in step from `page-change`. The element updates its nodes in place,
-so focus stays where it was. A property assigned before the tag is defined is applied when it is.
+In React 19: `<sb-pagination page={page} page-count={8} onpage-change={show} />`. The element goes to
+the page the user chose, sets its `page` and then fires `page-change`. A `page` you write always
+applies, so write the previous one to stay there. The element updates its nodes in place, so focus
+stays where it was. A property assigned before the tag is defined is applied when it is.
 
 | Element            | Attributes                                                                                                      | Properties only                                                      | Events                                                             |
 | ------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
