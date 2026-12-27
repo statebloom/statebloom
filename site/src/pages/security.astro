@@ -267,7 +267,8 @@ const value = policyHeader({
   <p>
     <code>inputs.content</code> in <code>defineView</code> holds the element's existing <a href="/glossary/#light-dom">light-DOM</a>
     child nodes, moved at the first connect (see <a href="/content-projection/">Content &amp; Slots</a>).
-    It is not a string, and nothing parses it. Whatever markup the page already parsed into those
+    With the <a href="/shadow-root/"><code>shadow</code></a> option it is a slot, and the children stay
+    where they are. It is not a string, and nothing parses it. Whatever markup the page already parsed into those
     children is what renders, so it is as trustworthy as the markup that authored the element's
     children.
   </p>

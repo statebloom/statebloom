@@ -7,12 +7,13 @@
 //   - No separate "api" argument to the template. It receives what `state()` returns (plus the
 //     read-tracked prop accessors), and a `Signal<T>` carries `.set`, so handlers colocate as
 //     `@click=${() => count.set(count() + 1)}`.
-//   - Light DOM, no shadow root (the core is headless, so page CSS has to reach it): `render()` targets the element itself.
+//   - Light DOM by default (the core is headless, so page CSS has to reach it): `render()` targets the
+//     element itself. Capability 5 below is the exception.
 //   - Registration is explicit and caller-driven, never a module side effect. Passing `tag`
 //     registers inside the `defineView(...)` call through the guarded `defineElement` (ADR-0006
 //     §2, §3); omit `tag` to get the class back and register it yourself.
 //
-// Four optional capabilities, each additive:
+// Five optional capabilities, each additive:
 //   1. External inputs. `props` (a record of defaults) makes each input an observed kebab-cased
 //      attribute, a settable property, and a read-tracked `ReadonlySignal` for `state()` and
 //      `template()`. The element owns the write: consumers write the property or the attribute,
@@ -30,16 +31,20 @@
 //   4. Form association. `formAssociated: formValue({ default })` makes the element a form control.
 //      The code is in `forms/form-value.ts` and reaches a bundle only with `formValue`: this module
 //      hands it the generated class and registers the class it returns.
+//   5. Shadow root. `shadow: shadowRoot({ styles })` renders into a shadow root with live slots. The code
+//      is in `shadow.ts` and reaches a bundle in the same way.
 //
 // Module layout: this file holds `defineView`, `enumProp` and `eventType` and re-exports the types
 // (`define-view-types.ts`), the two error classes (`define-view-errors.ts`) and the dev hook setters
 // (`define-view-hooks.ts`). `defineView` sequences definition validation
 // (`define-view-definition.ts`, `define-view-form-check.ts`), the element class
 // (`define-view-element.ts`, `define-view-inputs.ts`, `define-view-attributes.ts`,
-// `define-view-inspection.ts`), the class `formAssociated` makes of it, the reserved-name guard, the dev
-// diagnostic and registration.
+// `define-view-inspection.ts`), the classes `shadow` and `formAssociated` make of it, the reserved-name
+// guard, the dev diagnostics and registration.
 //
 // Rejected alternatives and trade-offs: packages/view/DESIGN.md, `define-view.ts`.
+// Dev-only, like the check below.
+import { installCapturedChildrenCheck } from './captured-children-check.js';
 import { defineElement } from './define-element.js';
 // The dev-only callback-prop interception diagnostic. Reached only from the bare
 // `process.env.NODE_ENV` branch near the end of `defineView`, so a production bundle drops it.
@@ -158,8 +163,9 @@ export function eventType<D>(init: ViewEventInit = {}): ViewEventDeclaration<D> 
 /**
  * Build (and optionally register) a custom-element class from a `{ state, template }` pair (plus an
  * optional `props` input channel). The generated element creates its state once on first connect,
- * renders the template into its own light DOM through an {@link effect} so signal writes re-render it,
- * and disposes that effect on disconnect so a post-removal write never touches detached DOM. It also
+ * renders the template into its own light DOM (or, with `shadow`, its shadow root) through an
+ * {@link effect} so signal writes re-render it, and disposes that effect on disconnect so a
+ * post-removal write never touches detached DOM. It also
  * implements {@link ReactiveControllerHost}, so reactive controllers attach directly. Returns the class
  * for direct `new`/registration, typed from the definition: its instances carry the declared
  * `props`/`properties` as typed properties and the declared `events` as typed listeners (see
@@ -193,11 +199,16 @@ export function defineView<
   // `ReferenceError: HTMLElement is not defined` the generated class would raise here.
   if (typeof HTMLElement === 'undefined')
     return inertViewClass<P & ViewPropsOf<V>, R, E, T>(options.tag);
-  const View = createDefinedViewClass(definition);
-  const DefinedView = (options.formAssociated?.extend(
-    View as CustomElementConstructor,
-    definition
-  ) ?? View) as typeof View;
+  let DefinedView = createDefinedViewClass(definition);
+  // The shadow root first: a field looks for its control in it.
+  for (const option of [options.shadow, options.formAssociated]) {
+    if (option !== undefined) {
+      DefinedView = option.extend(
+        DefinedView as CustomElementConstructor,
+        definition
+      ) as typeof DefinedView;
+    }
+  }
   const { eventDeclarationOf, propEntries, propertyEntries } = definition;
 
   // Reject an input name that collides with a reserved element member (a DefinedView internal
@@ -231,6 +242,7 @@ export function defineView<
   try {
     if (process.env.NODE_ENV !== 'production') {
       installCallbackCollisionCheck(DefinedView, propertyEntries, eventDeclarationOf);
+      if (options.shadow === undefined) installCapturedChildrenCheck(DefinedView);
     }
   } catch (error) {
     if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {

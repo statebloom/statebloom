@@ -58,6 +58,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB310: { anchor: 'unusable-children', name: 'UNUSABLE_CHILDREN' },
   SB311: { anchor: 'option-of-authored-control', name: 'OPTION_OF_AUTHORED_CONTROL' },
   SB312: { anchor: 'form-associated-option', name: 'FORM_ASSOCIATED_OPTION' },
+  SB313: { anchor: 'captured-children-changed', name: 'CAPTURED_CHILDREN_CHANGED' },
   SB401: { anchor: 'virtual-list-row-identity', name: 'VLIST_RANK_IDENTITY' },
   SB402: { anchor: 'unregistered-icon', name: 'UNREGISTERED_ICON' },
   SB403: { anchor: 'hand-built-overlay', name: 'HAND_BUILT_OVERLAY' },

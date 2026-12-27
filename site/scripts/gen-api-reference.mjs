@@ -100,6 +100,7 @@ const SUBPATHS = {
     { entryRelative: 'src/forms/index.ts', slug: 'forms', summary: 'The day-one form primitives — `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, `formControl`, `FormAssociatedElement`.' },
     { entryRelative: 'src/virtual-list-entry.ts', slug: 'virtual-list', summary: 'The `createVirtualList` renderer, the `<sb-virtual-list>` element over it, and `bindProjection`, which feeds either from a live query.' },
     { entryRelative: 'src/table-entry.ts', slug: 'table', summary: 'The headless `createTable`, the `<sb-table>` element over it and the opt-in `applyTableQuery` row model.' },
+    { entryRelative: 'src/shadow.ts', slug: 'shadow', summary: '`shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.' },
     { entryRelative: 'src/context.ts', slug: 'context', summary: 'The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.' },
     { entryRelative: 'src/announcer.ts', slug: 'announcer', summary: 'The screen-reader announcer: `announce`, `mountAnnouncer`, `teardownAnnouncer` and their options and timing constants.' },
     { entryRelative: 'src/anchor-controller.ts', slug: 'anchor', summary: 'Anchored positioning: `AnchorController`, its engine and options, and `Placement`. Loads `@floating-ui/dom`.' },

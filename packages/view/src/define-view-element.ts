@@ -170,7 +170,7 @@ interface ViewElement<
    * back.
    */
   capturedContent: readonly Node[] | undefined;
-  commitRender(): void;
+  commitRender(runCommit?: RunCommit): void;
   /** Whether a commit is already scheduled. With `latestTemplate`, the coalescing point: N rapid
    * writes recompute the template N times but schedule at most once. */
   commitScheduled: boolean;
@@ -258,7 +258,8 @@ interface ViewElement<
 
 /**
  * Build the element class for one definition. It creates its state once on first connect, renders
- * the template into its own light DOM through an {@link effect} so signal writes re-render it, and
+ * the template into its own light DOM through an {@link effect} so signal writes re-render it (or into
+ * the shadow root that `shadow.ts` gives the element), and
  * disposes that effect on disconnect so a post-removal write never touches detached DOM. It also
  * implements `ReactiveControllerHost`, so reactive controllers attach directly.
  */
@@ -325,8 +326,8 @@ export function createDefinedViewClass<
       scheduleCommit(this, def);
     }
 
-    commitRender(): void {
-      commitRender(this);
+    commitRender(runCommit?: RunCommit): void {
+      commitRender(this, runCommit);
     }
 
     attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
@@ -510,6 +511,9 @@ function connectView<
   // The capture moves nodes rather than cloning them, so the original nodes (their event listeners,
   // ARIA attributes, ids, and any already-upgraded custom-element instances) survive intact; that
   // is what makes interactive descendants and accessible names/focus work with no extra wiring.
+  //
+  // With the `shadow` option the children stay where they are: `shadow.ts` sets `capturedContent` in the
+  // constructor, so neither the wait above nor the capture below happens.
   //
   // Dynamic child changes: this is a one-time snapshot, not a live binding. A mutation to the
   // element's own children after this point (`el.appendChild(...)`, `el.innerHTML = ...`) is not
@@ -1107,7 +1111,7 @@ function scheduleCommit<
   def.schedule(
     tracer === undefined || trace === undefined
       ? () => el.commitRender()
-      : () => tracer.run(trace, {}, (runCommit) => commitRender(el, runCommit))
+      : () => tracer.run(trace, {}, (runCommit) => el.commitRender(runCommit))
   );
 }
 
@@ -1153,8 +1157,7 @@ function commitRender<
     // Inside the render effect's run (the synchronous scheduler), the effect tracks what lit-html
     // reads while committing; a commit the scheduler deferred tracks it in a reaction of its own.
     if (!el.flushing) trackDeferredCommit(el, template, runCommit);
-    else if (runCommit === undefined) render(template, el);
-    else runCommit(() => render(template, el));
+    else commitTemplate(el, template, runCommit);
     el.controllers.run('hostUpdated');
     committed = true;
   } finally {
@@ -1162,6 +1165,17 @@ function commitRender<
     el.resolveUpdate = undefined;
     resolve?.(committed);
   }
+}
+
+/** Render `template` into the element, or into its shadow root (`shadow.ts`). */
+function commitTemplate(
+  el: HTMLElement,
+  template: Renderable,
+  runCommit: RunCommit | undefined
+): void {
+  const root = el.shadowRoot ?? el;
+  if (runCommit === undefined) render(template, root);
+  else runCommit(() => render(template, root));
 }
 
 /**
@@ -1196,8 +1210,7 @@ function trackDeferredCommit<
       }
       committed = true;
       try {
-        if (runCommit === undefined) render(template, el);
-        else runCommit(() => render(template, el));
+        commitTemplate(el, template, runCommit);
       } catch (error) {
         failure = { error };
       }

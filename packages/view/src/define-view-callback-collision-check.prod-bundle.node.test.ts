@@ -101,6 +101,9 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     // Nor is the check of `formAssociated`, which `defineView` calls the same way.
     expect(output).not.toContain('assertFormAssociation');
     expect(output).not.toContain('SB312');
+    // Nor the check of children a host changes.
+    expect(output).not.toContain('installCapturedChildrenCheck');
+    expect(output).not.toContain('SB313');
   });
 
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
@@ -110,5 +113,7 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     expect(output).toContain('SB301');
     expect(output).toContain('assertFormAssociation');
     expect(output).toContain('SB312');
+    expect(output).toContain('installCapturedChildrenCheck');
+    expect(output).toContain('SB313');
   });
 });

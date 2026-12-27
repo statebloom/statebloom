@@ -54,6 +54,13 @@ export const HOW_DO_I = [
     from: '@statebloom/view',
   },
   {
+    need: 'Children that a framework adds and removes, or named slots',
+    guide: { title: 'Shadow root and slots', path: '/shadow-root/' },
+    example: { label: 'shadow-view.ts', repoPath: 'examples/devtools-demo/src/docs/shadow-view.ts' },
+    exports: ['shadowRoot'],
+    from: '@statebloom/view/shadow',
+  },
+  {
     need: "A list that keeps each row's identity",
     guide: { title: 'Lists: .map() and keyedRepeat', path: '/templates/#lists' },
     example: null,

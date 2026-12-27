@@ -188,9 +188,9 @@ const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-int
       shallow, and a nested value is one whole signal replaced on write. Nested fields are not tracked individually.
     </li>
     <li>
-      <strong>Named/multiple slots.</strong> Vue's <code>&lt;slot name="header"&gt;</code> has no
-      StateBloom equivalent yet: <code>inputs.content</code> is exactly one unnamed zone. Compose it
-      with <code>properties</code> entries for additional projected regions in the meantime.
+      <strong>Slots are not the default.</strong> <code>inputs.content</code> is one unnamed zone whose
+      children are taken once. For <code>&lt;slot name="header"&gt;</code>, or children that Vue changes
+      later, give the component a <a href="/shadow-root/">shadow root</a>; page styles then stop at it.
     </li>
     <li>
       <strong>Single-file-component compiler.</strong> There is no template DSL, no

@@ -35,7 +35,7 @@ export const GLOSSARY = [
     id: 'content-projection',
     term: 'content projection',
     definition:
-      "The children an author writes between an element's tags, available to its template as `inputs.content`. The nodes are captured once when the element first connects and moved into the template without cloning; later changes to the children are not observed.",
+      "The children an author writes between an element's tags, available to its template as `inputs.content`. The nodes are captured once when the element first connects and moved into the template without cloning; later changes to the children are not observed. In a component with a shadow root the children stay in place and a `<slot>` shows them.",
     see: { title: 'Content & Slots', path: '/content-projection/#not-reactive' },
   },
   {
@@ -91,7 +91,7 @@ export const GLOSSARY = [
     id: 'light-dom',
     term: 'light DOM',
     definition:
-      "Rendering into the element itself, with no shadow root. The page's CSS, `querySelector` and the accessibility tree all see the rendered markup, and a native `<slot>` does nothing there. `defineView` components always render this way.",
+      "Rendering into the element itself, with no shadow root. The page's CSS, `querySelector` and the accessibility tree all see the rendered markup, and a native `<slot>` does nothing there. `defineView` components render this way unless they have the `shadow` option.",
     see: { title: 'Content & Slots: where is my `<slot>`?', path: '/content-projection/#light-dom' },
   },
   {
@@ -112,7 +112,7 @@ export const GLOSSARY = [
     id: 'ownership-profile',
     term: 'ownership profile',
     definition:
-      'One of four answers to which side writes a given DOM region: a self-rendering view, a content-projecting view, behavior attached to markup you own, or an encapsulated shadow-DOM element. `defineView` covers the first two; the others are hand-authored.',
+      'One of four answers to which side writes a given DOM region: a self-rendering view, a content-projecting view, behavior attached to markup you own, or an encapsulated shadow-DOM element. `defineView` covers the first two, and the last with its `shadow` option.',
     see: { title: 'Content & Slots: choosing an ownership profile', path: '/content-projection/#ownership-profiles' },
   },
   {

@@ -12,6 +12,7 @@
     "./overlays": 50550,
     "./virtual-list": 30100,
     "./table": 31350,
+    "./shadow": 440,
     "./context": 3000,
     "./announcer": 1400,
     "./anchor": 7700,

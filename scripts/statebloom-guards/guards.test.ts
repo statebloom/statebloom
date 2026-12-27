@@ -786,6 +786,7 @@ describe('docs-site-build-output', () => {
           'api/view/overlays',
           'api/view/pre-upgrade',
           'api/view/primitives',
+          'api/view/shadow',
           'api/view/signals',
           'api/view/table',
           'api/view/virtual-list',

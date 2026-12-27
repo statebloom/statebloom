@@ -728,6 +728,25 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <a href="/forms/#own-field">A field of your own</a>.
   </p>
 
+  <h3 id="captured-children-changed"><span id="SB313"></span>Children changed after the element took them <code class="diag-code">{codeOf('captured-children-changed')}</code></h3>
+
+  <p>
+    A <code>defineView</code> element in the light DOM moves the children between its tags into its
+    template when it first connects. A framework or a script that adds, moves or removes one later still
+    looks for them where it put them. <code>removeChild</code> and <code>insertBefore</code> then throw
+    <code>NotFoundError</code>, a node appended to the element lands after its template, and a change that
+    does reach the right place is undone when the template shows the children again. Development builds
+    report the first such change of each component. They do not report attributes, text inside a child, or
+    what the template itself renders.
+  </p>
+  <p>
+    <strong>Fix:</strong> give the component <code>shadow: shadowRoot()</code>, with
+    <code>shadowRoot</code> from <code>@statebloom/view/shadow</code>. The children then stay in place, and
+    a slot shows them (<a href="/shadow-root/">Shadow root and slots</a>). Or take the content that changes
+    as a <code>properties</code> entry of type <code>Renderable</code>
+    (<a href="/content-projection/#not-reactive">Content &amp; Slots</a>).
+  </p>
+
   <h2 id="widgets">Widgets</h2>
 
   <h3 id="virtual-list-row-identity"><span id="SB401"></span>Virtual list without a row identity <code class="diag-code">{codeOf('virtual-list-row-identity')}</code></h3>

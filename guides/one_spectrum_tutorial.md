@@ -525,8 +525,8 @@ lowest to highest ceremony:
 5. **Eject cases** — with `properties` covering rich inputs, stage 3 is for: a contract complex
    enough that a named options type reviewed at a call site is clearer than either a closure
    or a flat set of `properties` entries; a component that must extend a specific base class, which
-   `defineView`'s generated element cannot do (it does not expose one); or SSR/declarative-shadow-DOM
-   needs that fall outside `defineView`'s light-DOM rendering model.
+   `defineView`'s generated element cannot do (it does not expose one); or server rendering, which
+   `defineView` does not do. A shadow root is no reason: `defineView` has the `shadow` option for it.
 
 **Referential stability.** Because rich `properties` dedupe by `Object.is`, pass _stable_ references
 for logically unchanged inputs (a memoized array/object; a fresh literal recomputed every render defeats the dedupe)

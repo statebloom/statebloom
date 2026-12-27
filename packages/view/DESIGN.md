@@ -345,7 +345,8 @@ The template receives the object `state()` returns rather than a separate "api" 
 there is nothing extra to thread through. This is the Solid-style colocation argument: state and the
 handlers that mutate it live in one lexical scope, in one file.
 
-Light DOM means host CSS applies and there is no encapsulation boundary to configure.
+Light DOM means host CSS applies and there is no encapsulation boundary to configure. The `shadow` option
+is the exception an author asks for; see `shadow.ts` below.
 
 Registration happens inside the `defineView(...)` call the consumer writes, which is reachable code a
 bundler cannot tree-shake. A module-level side-effect registration risks the "silently never
@@ -1156,6 +1157,43 @@ before the render that creates or replaces it.
 The `input` and `change` of the rendered control are stopped below the host by a listener that is added
 while the event travels down. A listener on the host itself would run after one the page added before
 the upgrade, so that page would hear both events.
+
+## shadow.ts
+
+`shadow` takes a value for the reason `formAssociated` does: a page that loads the root entry from an import
+map fetches its whole graph, so a flag would bring this module to every page. The class `shadowRoot()`
+returns extends the generated one and changes two things. Its constructor attaches the root and marks the
+children as captured, which turns off the parser wait and the capture without a branch in the lifecycle.
+Its `deriveState()` adopts the styles, because that is the one step a hot update repeats. The generated class
+renders into `el.shadowRoot ?? el`. With the loop in `defineView` that added 19 bytes to the root entry,
+from 20,358 to 20,377 (minified and gzipped), and this entry is 408.
+
+`content` could have been left empty, with a diagnostic for a template that still reads it. As a slot it
+makes the option the whole fix that SB313 names.
+
+The stylesheets are parsed on the first connect and not in `shadowRoot()`, so that a module with text styles
+loads in Node. They are kept by their text: the utility sheet of a page is over 100 kB, and each component of
+an application would otherwise parse its own copy. An element that moves to another document (a popup
+window) loses adopted sheets, because the platform binds a constructed sheet to one document.
+
+The field code reads the control, the focus and the source of an event from the shadow root when there is
+one. An event that comes out of a shadow root has the element as its target, so `takeLabelClick` and the
+listener that ends the inner `input` look at the first node of `composedPath()`.
+
+## captured-children-check.ts
+
+A host fails in two ways, and neither a wrapper around the DOM methods nor a `MutationObserver` sees both. A
+call that names a moved child throws and changes nothing, so an observer has no record of it. `before()` and
+`remove()` on the child itself are not methods of the element, so a wrapper on its prototype does not see
+them.
+
+The commits of the view are kept out by emptying the observer around each one. An async directive writes
+outside a commit, so the rest goes by what lit-html does: it removes one node at a time, puts a marker on
+both sides of each captured node, and never leaves its last marker without a next node. The records say
+enough to tell the two apart without knowing the host.
+
+An observer exists only for an element whose template reads `inputs.content`. Another one has not said that it
+takes children, and browser extensions add nodes to any element.
 
 ## forms/field-array.ts
 

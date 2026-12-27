@@ -40,6 +40,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `@statebloom/view/async`                   | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent` and `createDebouncedCallback`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@statebloom/view/context`                 | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@statebloom/view/shadow`                  | `shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `@statebloom/view/controllers`             | The Reactive Controller protocol (`ReactiveController`, `ReactiveControllerHost`), `MountHost` to attach a controller to an element `defineView` did not make, and `RovingTabindexController`.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `@statebloom/view/anchor`                  | `AnchorController` and its engine, options and `Placement` types, for anchored positioning. Loads `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | `@statebloom/view/animation`               | `AnimationController`, `springTransition` and their types. Loads `motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -144,7 +145,8 @@ This package needs these parts of it:
   attribute: inline styles (overlay height caps, grid cells, anchored positions) go through the CSSOM
   (`element.style.setProperty`), which `style-src 'self'` allows, and the package injects no `<style>`
   element. Your own templates keep that by using `styleProperties` (see "Curated template directives"
-  below) instead of a `style` attribute.
+  below) instead of a `style` attribute. The styles of a component with a shadow root are adopted
+  stylesheets, which the policy allows too.
 
 The module is in this package because this package decides which Trusted Types policy a page needs, and
 an application has it installed already. `STORE_WORKER_POLICY` is for the worker of a
@@ -195,6 +197,13 @@ of this package should use `defineView` for components and `ReactiveController` 
 With `formAssociated: formValue({ default: '' })`, where `formValue` comes from
 `@statebloom/view/forms`, the element is a form control and `host.field` holds its value:
 [A field of your own](https://docs.statebloom.dev/forms/#own-field).
+
+With `shadow: shadowRoot({ styles })`, where `shadowRoot` comes from `@statebloom/view/shadow`, the
+element renders into an open shadow root. Its children stay where the page put them, named slots show
+them, and a framework can add, move and remove them at any time. Without the option the element renders
+into its light DOM and takes the children once; a development build reports a host that changes them
+afterwards (SB313). [Shadow root and slots](https://docs.statebloom.dev/shadow-root/) covers styles, form
+fields, labels and ARIA references.
 
 A template that reads only inputs names the first parameter anyway: `template: (_state, { label }) => …`.
 
@@ -1640,7 +1649,8 @@ _runtime behavior_.
   `ProjectionSource`) as types only.
 - No app-specific components, controllers, or business logic: the consuming application owns domain
   views and app components; this package only supplies the primitives they are built from.
-- No shadow DOM / encapsulation by default (the v0.1 headless verdict, ADR-0006 §2). One element has a
+- No shadow DOM / encapsulation by default (the v0.1 headless verdict, ADR-0006 §2). A component of your
+  own can opt in with `/shadow`. One element of this package has a
   shadow root, `<sb-select-trigger>`, to show the selected label and leave your text alone; scoped registries are an explicit future opt-in tier that this package does not ship.
 - No general-purpose data-grid row model: `applyTableQuery` is deliberately minimal and stops short
   of column resize/reorder/pin, grouping/aggregation, cell selection/spanning, and any server-side

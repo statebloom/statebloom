@@ -68,7 +68,11 @@ export const NAV = [
       { href: '/translation/', title: 'Translating built-in text' },
       { href: '/tools/', title: 'Hot reloading and devtools' },
       { href: '/no-build/', title: 'Without a build step' },
-      { href: '/content-projection/', title: 'Content & Slots' },
+      {
+        href: '/content-projection/',
+        title: 'Content & Slots',
+        children: [{ href: '/shadow-root/', title: 'Shadow root and slots' }],
+      },
       {
         href: '/theming/',
         title: 'Theming & Tokens',

@@ -398,7 +398,9 @@ export abstract class FormControlElement extends HTMLElementBase {
       { ...violation?.flags, ...(state.customError !== '' && { customError: true }) },
       state.customError || violation!.message,
       // An anchor outside the element throws, and a render may have replaced this one.
-      anchor !== null && this.contains(anchor) ? anchor : undefined
+      anchor !== null && (this.contains(anchor) || this.shadowRoot?.contains(anchor))
+        ? anchor
+        : undefined
     );
     state.reported = true;
   }

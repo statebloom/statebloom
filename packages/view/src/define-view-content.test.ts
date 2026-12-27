@@ -346,6 +346,8 @@ describe('defineView — declarative content projection', () => {
     it('leaves no observer behind once parsing passes the element or it disconnects', async () => {
       const observe = vi.spyOn(MutationObserver.prototype, 'observe');
       const disconnect = vi.spyOn(MutationObserver.prototype, 'disconnect');
+      // The development check of the children (SB313) observes the element, not the document.
+      const waits = (): number => observe.mock.calls.filter(([node]) => node === document).length;
       const tag = defineCard();
       simulateLoading();
       const container = document.createElement('div');
@@ -356,7 +358,7 @@ describe('defineView — declarative content projection', () => {
       container.append(document.createTextNode('\n'));
       await Promise.resolve();
       // parsing passed the element: its observer is gone.
-      expect(observe).toHaveBeenCalledTimes(1);
+      expect(waits()).toBe(1);
       expect(disconnect).toHaveBeenCalledTimes(1);
       expect(passed.querySelector('section.card')).not.toBeNull();
 
@@ -364,7 +366,7 @@ describe('defineView — declarative content projection', () => {
       container.append(removed);
       removed.remove();
       // disconnected while waiting: its observer is gone, and it never rendered.
-      expect(observe).toHaveBeenCalledTimes(2);
+      expect(waits()).toBe(2);
       expect(disconnect).toHaveBeenCalledTimes(2);
       expect(removed.querySelector('section')).toBeNull();
     });

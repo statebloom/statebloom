@@ -54,6 +54,9 @@ interface RegistryEntry {
   readonly propDeclarations: ReadonlyMap<string, ResolvedPropDeclaration>;
   readonly propertyKeys: readonly string[];
   readonly propKeys: readonly string[];
+  /** `delegatesFocus` of the shadow root, or `undefined` without one: an element attaches its root once.
+   * The styles are read from the active options, so an edit to them swaps. */
+  readonly shadow: boolean | undefined;
   readonly stableClass: CustomElementConstructor;
 }
 
@@ -219,7 +222,8 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * result is `reload`. Two more declaration channels gate the same way: an added/removed `events`
  * key, or an altered `bubbles`/`cancelable`/`composed` init on an unchanged event name (compared by
  * resolved value, with `emit`'s own defaults applied, so re-spelling a default is not a change);
- * an added/removed `cssStates` key; and an added/removed `formAssociated`. A `cssStates`
+ * an added/removed `cssStates` key; an added/removed `formAssociated`; and an added/removed `shadow`, or
+ * another `delegatesFocus` in it. A `cssStates`
  * initial-presence value changed on an unchanged name is not gated (see
  * {@link RegistryEntry.cssStateKeys}) and still swaps. When
  * nothing incompatible changed, every live instance is swapped in place, preserving prop values and
@@ -300,12 +304,17 @@ export function applyDefineViewHotUpdate<
     };
   }
 
-  if ((newOptions.formAssociated !== undefined) !== entry.formAssociated) {
+  // The platform reads whether a class is form-associated once, when its tag is defined, and an element
+  // attaches its shadow root once and cannot drop it.
+  if (
+    (newOptions.formAssociated !== undefined) !== entry.formAssociated ||
+    newOptions.shadow?.delegatesFocus !== entry.shadow
+  ) {
     return {
       kind: 'reload',
       reason:
-        `defineView("${tag}"): formAssociated was added or removed — a full reload is required because ` +
-        `the platform reads whether a class is form-associated once, when its tag is defined.`,
+        `defineView("${tag}"): formAssociated or shadow was added or removed, or delegatesFocus ` +
+        `changed — a full reload is required because the platform fixes them once.`,
     };
   }
 
@@ -365,6 +374,7 @@ const hook: DefineViewHotReloadHook = (
       eventInits: resolveEventInits(registration.events),
       cssStateKeys: Object.keys(registration.cssStates),
       formAssociated: options.formAssociated !== undefined,
+      shadow: options.shadow?.delegatesFocus,
       stableClass: registration.stableClass,
       applyOptions: registration.applyOptions,
       instances: registration.instances,

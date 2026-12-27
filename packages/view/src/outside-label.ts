@@ -92,7 +92,8 @@ export class LabelName {
  * not one: the label's click keeps the pointer's place, which is outside.
  */
 export function takeLabelClick(host: HTMLElement, event: MouseEvent): boolean {
-  if (event.target !== host) return false;
+  // The first of the path: an event from the shadow root of `host` has `host` as its target too.
+  if (event.composedPath()[0] !== host) return false;
   const { clientX: x, clientY: y } = event;
   for (const box of host.getClientRects()) {
     if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return false;

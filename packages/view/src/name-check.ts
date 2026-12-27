@@ -22,6 +22,8 @@ export interface NameCheckSpec {
   /** Look for the name on the controls inside, also in a field: the template of a `defineView` element
    * is its author's, and may not put the label there. */
   readonly nameArrives?: boolean;
+  /** Where the controls inside are, if not among the children: the shadow root of a view. */
+  readonly root?: HTMLElement | ShadowRoot;
   /** The controls of the element that need a name: the element itself, and what matches inside it.
    * Without it, the element alone, if its role takes a name. */
   readonly targets?: string | undefined;
@@ -121,7 +123,8 @@ function targetsOf(host: HTMLElement, spec: NameCheckSpec): readonly HTMLElement
     return HOST_ROLES[host.getAttribute('role') ?? ''] === true ? [host] : [];
   }
   // An element inside this one checks its own controls.
-  const found = [...host.querySelectorAll<HTMLElement>(spec.targets)].filter((element) => {
+  const root = spec.root ?? host;
+  const found = [...root.querySelectorAll<HTMLElement>(spec.targets)].filter((element) => {
     for (let at = element.parentElement; at !== null && at !== host; at = at.parentElement) {
       if (at.localName.includes('-')) return false;
     }
@@ -300,8 +303,10 @@ function isShown(element: Element): boolean {
   if (typeof element.checkVisibility !== 'function') return true;
   // An element without a box of its own is as visible as what holds it.
   let box = element;
-  while (box.parentElement !== null && getComputedStyle(box).display === 'contents') {
-    box = box.parentElement;
+  while (getComputedStyle(box).display === 'contents') {
+    const outer = box.parentElement ?? (box.getRootNode() as Partial<ShadowRoot>).host;
+    if (outer === undefined) break;
+    box = outer;
   }
   return box.checkVisibility({ visibilityProperty: true });
 }
@@ -314,20 +319,22 @@ function wait(host: HTMLElement, spec: NameCheckSpec, target: HTMLElement): void
     schedule();
   };
   mutations ??= new MutationObserver(again);
-  mutations.observe(host.getRootNode(), {
-    attributeFilter: [
-      'aria-hidden',
-      'class',
-      'defer-hydration',
-      'hidden',
-      'inert',
-      'open',
-      'style',
-    ],
-    attributes: true,
-    childList: true,
-    subtree: true,
-  });
+  for (const root of new Set([host.getRootNode(), target.getRootNode()])) {
+    mutations.observe(root, {
+      attributeFilter: [
+        'aria-hidden',
+        'class',
+        'defer-hydration',
+        'hidden',
+        'inert',
+        'open',
+        'style',
+      ],
+      attributes: true,
+      childList: true,
+      subtree: true,
+    });
+  }
   // A popover, a media query or a stylesheet shows an element without an attribute on it.
   if (typeof ResizeObserver !== 'function') return;
   sizes ??= new ResizeObserver(again);

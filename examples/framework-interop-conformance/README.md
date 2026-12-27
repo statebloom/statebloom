@@ -25,6 +25,14 @@ nothing reported on the console.
 does not type-check the templates of the `.vue`, `.svelte` and Angular samples: the tests compile and
 run them. The Vue, Solid and Svelte compilers run as Vite plugins (`sample-compilers.ts`).
 
+## Live children
+
+`src/live-children.test.ts` runs in the three engines and mounts one `defineView` element with
+`shadow: shadowRoot()` in each of the eight hosts. The host adds, moves and removes the children, and each
+time the slots show what the host rendered, with the same nodes for the items it kept. React also hydrates
+children the server sent. In an element without the option the same updates make a development build
+report SB313, in every host.
+
 ## Verified versions
 
 Recorded so an upgrade is a deliberate act. The real-browser leg prints the resolved versions on
@@ -307,8 +315,9 @@ Two more channel facts the matrix pins:
   uses a one-item `@for` tracked by a field (`track item.key`). Tracking the bare key by identity
   makes Angular's dev build warn NG0956 on exactly this replacement, which scenario 9's
   clean-console rule fails on.
-- **Projection is one-time.** Author-provided children are moved into the rendered region on first
-  connect and never re-captured; a host that re-renders _into_ that region is outside the contract.
+- **Projection is one-time in the light DOM.** Author-provided children are moved into the rendered region
+  on first connect and never re-captured; a host that re-renders _into_ that region is outside the
+  contract, and development says so (SB313). An element with the `shadow` option leaves them to the host.
 - **No adapter, no wrapper.** Nothing here ships a framework binding layer. Where a framework needs
   an escape hatch, the escape hatch is three lines of adopter code and is documented above. One
   framework does impose a compiler requirement (Angular's `CUSTOM_ELEMENTS_SCHEMA`), and it is
@@ -328,5 +337,6 @@ src/spec/runner.ts                what counts as a pass, defined once
 src/hosts/*                       the eight hosts
 src/components/*                  one case per shipped component, and the hosts that render them
 src/conformance.test.ts           happy-dom driver
+src/live-children.test.ts         changing children, with and without a shadow root, in real browsers
 src/browser/run-in-page.ts        real-browser driver
 ```

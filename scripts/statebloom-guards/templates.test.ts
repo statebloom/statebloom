@@ -243,6 +243,28 @@ declare global { interface HTMLElementTagNameMap { 'my-rating': ElementOf<typeof
   });
 });
 
+describe('a component with a shadow root', () => {
+  it('has its slots and parts checked as any markup', () => {
+    const [clean, wrong] = ['part="body"', 'part=${5}'].map((part) =>
+      check({
+        'src/panel.ts': `import { defineView, html } from '@statebloom/view';
+import { shadowRoot } from '@statebloom/view/shadow';
+defineView({
+  tag: 'my-panel',
+  shadow: shadowRoot({ styles: ':host { display: block }' }),
+  state: () => ({}),
+  template: (_state, { content }) =>
+    html\`<div ${part} @slotchange=\${() => {}}><slot name="title" @slotchange=\${() => {}}></slot>\${content}</div>
+      <p .hiden=\${true} slott="x"></p>\`,
+});
+`,
+      }).map(({ rule }) => rule)
+    );
+    expect(clean).toEqual(['unknown-property', 'unknown-attribute']);
+    expect(wrong).toEqual(['unknown-property', 'unknown-attribute']);
+  });
+});
+
 describe('the props of a component', () => {
   // The forms packages/view/README.md documents.
   const volume = `import {

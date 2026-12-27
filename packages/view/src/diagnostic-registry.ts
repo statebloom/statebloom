@@ -416,6 +416,18 @@ export const FORM_ASSOCIATED_OPTION = {
   url: 'https://docs.statebloom.dev/diagnostics/#form-associated-option',
 } as const satisfies DiagnosticEntry;
 
+/** SB313: a host changed the children of a light DOM view after the view had captured them. */
+export const CAPTURED_CHILDREN_CHANGED = {
+  anchor: 'captured-children-changed',
+  code: 'SB313',
+  name: 'CAPTURED_CHILDREN_CHANGED',
+  rewrite:
+    'Give the defineView call shadow: shadowRoot(), with shadowRoot from @statebloom/view/shadow, or take the content that changes as a property of type Renderable.',
+  sources: ['packages/view/src/captured-children-check.ts'],
+  title: 'Children changed after the element took them',
+  url: 'https://docs.statebloom.dev/diagnostics/#captured-children-changed',
+} as const satisfies DiagnosticEntry;
+
 /** SB401: `createVirtualList` selection or edits keyed by rank because `rowId` is missing. */
 export const VLIST_RANK_IDENTITY = {
   anchor: 'virtual-list-row-identity',
@@ -557,6 +569,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNUSABLE_CHILDREN,
   OPTION_OF_AUTHORED_CONTROL,
   FORM_ASSOCIATED_OPTION,
+  CAPTURED_CHILDREN_CHANGED,
   VLIST_RANK_IDENTITY,
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,

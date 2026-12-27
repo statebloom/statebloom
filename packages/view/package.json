@@ -92,6 +92,10 @@
       "types": "./dist/table-entry.d.ts",
       "default": "./dist/table-entry.js"
     },
+    "./shadow": {
+      "types": "./dist/shadow.d.ts",
+      "default": "./dist/shadow.js"
+    },
     "./context": {
       "types": "./dist/context.d.ts",
       "default": "./dist/context.js"

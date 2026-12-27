@@ -3,7 +3,8 @@
 // the same call as a write, reset, restore, disabling and validation. After them come the events every value
 // control reports a change with (§5), also those of the controls that take no part in a form.
 //
-// The rating of the docs site is a row too: a field written with `defineView`, as an author would.
+// Two samples of the docs site are rows too: fields written with `defineView`, as an author would, the
+// second one in a shadow root.
 //
 // To add a tag, add one row to `rows`. The last test fails for a registered form-associated tag without one.
 // A tag without form association that has a value gets a row in `others`; the test before fails for a tag
@@ -20,15 +21,17 @@ import * as virtualList from '@statebloom/view/virtual-list';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
 
-/** The sample of the Forms page. Vite resolves the glob: an import would put the example in this package's
- * TypeScript project. */
+/** The samples of the pages about forms and the shadow root. Vite resolves the glob: an import would put
+ * the examples in this package's TypeScript project. */
 declare global {
   interface ImportMeta {
     glob(pattern: string, options: { readonly eager: true }): Readonly<Record<string, unknown>>;
   }
 }
-const SAMPLE = 'docs-star-rating';
-import.meta.glob('../../../examples/devtools-demo/src/docs/star-rating.ts', { eager: true });
+const SAMPLES = ['docs-star-rating', 'docs-code-field'];
+import.meta.glob('../../../examples/devtools-demo/src/docs/{shadow-field,star-rating}.ts', {
+  eager: true,
+});
 
 /** The members of a native control. */
 interface FormControl extends HTMLElement {
@@ -89,7 +92,7 @@ const NOTHING = (): void => {};
 const single = (value: string): Entries => [['field', value]];
 const token = (checked: boolean): Entries => (checked ? [['field', 'on']] : []);
 const inside = (el: HTMLElement, selector: string): HTMLElement => {
-  const found = el.querySelector<HTMLElement>(selector);
+  const found = (el.shadowRoot ?? el).querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`<${el.localName}> has no ${selector}`);
   return found;
 };
@@ -364,7 +367,18 @@ const rows: readonly Row[] = [
     name: 'the rating of the docs, written with defineView',
     named: '[role="radiogroup"]',
     next: 3,
-    tag: SAMPLE,
+    tag: 'docs-star-rating',
+  },
+  {
+    act: fill('input', 'two'),
+    commit: () => userEvent.tab(),
+    configure: configured(),
+    default: 'one',
+    empty: '',
+    entries: single,
+    name: 'the field of the docs in a shadow root',
+    next: 'two',
+    tag: 'docs-code-field',
   },
 ];
 
@@ -553,8 +567,8 @@ describe.each(rows)('$name', (row) => {
     });
     await el.updateComplete;
     await userEvent.click(label);
-    const focused = document.activeElement as HTMLElement;
-    expect(el.contains(focused)).toBe(true);
+    expect(el.contains(document.activeElement)).toBe(true);
+    const focused = (el.shadowRoot ?? document).activeElement!;
     const named = row.named === undefined ? focused : (el.querySelector(row.named) ?? el);
     await expect.element(page.elementLocator(named)).toHaveAccessibleName(/Outside/);
     // The label's click reaches the control; it chooses nothing.
@@ -657,7 +671,10 @@ describe.each(rows)('$name', (row) => {
     });
     await el.updateComplete;
     expect(form.reportValidity()).toBe(false);
-    await vi.waitFor(() => expect(el.contains(document.activeElement)).toBe(true));
+    await vi.waitFor(() => {
+      expect(el.contains(document.activeElement)).toBe(true);
+      if (el.shadowRoot) expect(el.shadowRoot.activeElement).toBe(inside(el, 'input'));
+    });
     // Firefox spends the next click on closing its message.
     await userEvent.click(document.body);
   });
@@ -862,6 +879,6 @@ it('covers every form-associated tag of both packages', () => {
   const tags = registered
     .filter(([, type]) => 'formAssociated' in type && type.formAssociated === true)
     .map(([tag]) => tag);
-  expect(new Set(rows.map(({ tag }) => tag))).toEqual(new Set([...tags, SAMPLE]));
+  expect(new Set(rows.map(({ tag }) => tag))).toEqual(new Set([...tags, ...SAMPLES]));
   expect(tags.length).toBeGreaterThan(0);
 });

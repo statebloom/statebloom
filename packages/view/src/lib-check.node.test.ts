@@ -47,6 +47,7 @@ import * as messages from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
 import * as preUpgrade from '@statebloom/view/pre-upgrade';
 import * as primitives from '@statebloom/view/primitives';
+import * as shadow from '@statebloom/view/shadow';
 import * as signals from '@statebloom/view/signals';
 import * as table from '@statebloom/view/table';
 import * as virtualList from '@statebloom/view/virtual-list';
@@ -66,6 +67,7 @@ export const entries = [
   overlays,
   preUpgrade,
   primitives,
+  shadow,
   signals,
   table,
   virtualList,

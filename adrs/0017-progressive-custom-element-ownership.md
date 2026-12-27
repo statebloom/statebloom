@@ -8,6 +8,9 @@
   elements: the author keeps the children, and the element adds only its own classes, ids and nodes.
 - Amended: 2026-12-27: `<sb-select-trigger>` is the first shipped element of profile 4 (#629).
 - Amended: 2026-12-27: an optional stylesheet covers the time before an element is defined (#568).
+- Amended: 2026-12-27: `defineView` has a `shadow` option for profile 4, with the rules for styles, labels
+  and ARIA references at the boundary, and development reports a host that changes captured children
+  (#572).
 - Scope: which DOM regions StateBloom owns, and when, in each of the four ways to author a component.
   One shipped element uses the fourth, Shadow DOM.
 - Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive
@@ -135,8 +138,9 @@ defineView({
 - **First connect.** The children belong to the consumer until `connectView` calls `captureContent`,
   which happens before `state()` and before the first render.
 - **The capture is a snapshot.** A later change to the element's own children (`appendChild`,
-  `innerHTML =`) is deliberately not observed, and `inputs.content` stays the original nodes ("does
-  not observe a child mutation after connect"). An element without children captures an empty array,
+  `innerHTML =`) does not reach the template, and `inputs.content` stays the original nodes ("does
+  not observe a child mutation after connect"). Development reports the first one (SB313,
+  `captured-children-check.ts`). An element without children captures an empty array,
   which renders as nothing ("renders empty content as nothing when there is no original content").
 - **Conditional rendering.** `inputs.content` is an array of live nodes, so a template may stop
   rendering it and render it again later, and the same nodes return ("keeps the projected nodes when
@@ -158,8 +162,9 @@ defineView({
   (`define-view-content.nested.test.ts`). The move is a normal DOM move, so a nested custom element
   that was already connected gets its `disconnectedCallback` and `connectedCallback` again.
 
-**If content must change after connect, this profile is the wrong tool.** Declare a `properties` entry
-typed `Renderable` instead. It is interpolated in the same way, is reactive, and can be written from
+**If content must change after connect, this profile is the wrong tool.** Where a host owns the children
+and changes them, use the `shadow` option (profile 4). Where the content comes from JavaScript, declare a
+`properties` entry typed `Renderable` instead. It is interpolated in the same way, is reactive, and can be written from
 JavaScript at any time. The [Content & Slots page](../site/src/pages/content-projection.astro) has a
 worked example.
 
@@ -204,8 +209,9 @@ component neither creates nor replaces.
 
 ### Profile 4: Encapsulated exception
 
-Shadow DOM is an **opt-in** choice for a component with a demonstrated need for encapsulation, never
-the default. One shipped StateBloom element uses it.
+Shadow DOM is an **opt-in** choice for a component whose children a host must be able to change, or that
+needs its styles and structure apart from the page. It is never the default. One shipped StateBloom
+element uses it.
 
 **`<sb-select-trigger>`** shows the selected label where its author wrote the placeholder. ADR-0041 §4
 forbids changing that text, and CSS cannot hide a text node. So the trigger has an open shadow root with
@@ -215,28 +221,97 @@ form side stay on the tag, so no ARIA reference crosses into the shadow root, an
 styles and a strict `style-src` policy work as before. `textContent` of the trigger stays the
 placeholder. Every other published element renders into the light DOM.
 
-A hand-written custom element may call `this.attachShadow(...)` and render into its shadow root.
-`defineView` always renders into the element itself and has no shadow DOM option, so a profile 4
-component is always hand-written.
+**The `shadow` option of `defineView`** is for the authors of application components. It changes no
+published element: the reasons ADR-0041 §4 gives against slots for the catalog still hold.
 
-**Minimal example** (it shows the platform mechanism and is not a shipped element):
+**Minimal example:**
 
 ```ts
-class EncapsulatedWidget extends HTMLElement {
-  connectedCallback() {
-    if (!this.shadowRoot) {
-      const root = this.attachShadow({ mode: 'open' });
-      root.innerHTML = `<style>:host{display:block}</style><slot></slot>`;
-    }
-  }
-}
-customElements.define('sb-encapsulated-widget', EncapsulatedWidget);
+import { defineView, html } from '@statebloom/view';
+import { shadowRoot } from '@statebloom/view/shadow';
+
+defineView({
+  tag: 'my-panel',
+  shadow: shadowRoot({ styles: ':host { display: block }' }),
+  state: () => ({}),
+  template: () =>
+    html`<header><slot name="title"></slot></header>
+      <slot></slot>`,
+});
 ```
+
+A hand-written element may call `this.attachShadow(...)` itself, under the same ownership rules.
+
+What was decided about the option, and why:
+
+- **It takes a value, not `true`.** `shadowRoot()` brings its code with it, as `formValue()` does, so a view
+  without the option costs one property read per commit.
+- **The root is open.** The snapshots and the focus helpers of `@statebloom/testing`,
+  `statebloom-verify`, axe-core, browser tests and dev tools read an open root. A closed one hides the
+  template from them and protects nothing, since page scripts can replace `attachShadow`.
+- **`delegatesFocus` is off unless the author asks for it**, as on the platform. With it, a click on any
+  part that takes no focus moves the focus to the first control. A form-associated view does not need it:
+  its `focus()` and its label reach the control already.
+- **`inputs.content` is a `<slot>` without a name**, so a template written for profile 2 keeps working
+  when the option is added.
+- **The element attaches its root in the constructor and does not wait for the parser**, because it takes
+  no children. `state()` can therefore run before there are any; `slotchange` tells when they come.
+- **Server markup is replaced, not adopted.** `defineView` has no hydration. A server may send a
+  declarative open root to show something early. `attachShadow()` empties that root, and the view renders
+  into it. When the tag is defined before the parser reaches the element, the root exists already, and
+  the parser leaves the `<template>` as an inert child. The light DOM children are never touched, so a
+  framework that hydrates them finds what its server sent.
+
+#### Styles at the boundary
+
+- **Styles of the component** are the `styles` option: text, a `CSSStyleSheet` or a list. They become
+  `adoptedStyleSheets`, which `style-src 'self'` and Trusted Types allow. A `<style>` element or a `style`
+  attribute in the template would be blocked.
+- **Tokens** are custom properties and inherit into the shadow tree, with the theme.
+- **Rules of the page do not reach the template**, utility classes and the `class` override contract
+  included. An author who wants the utilities passes the stylesheet of the page to `styles`; views with
+  the same text share one parsed sheet. `@property` and `@font-face` rules count only in the document, so
+  the page keeps the sheet too.
+- **From outside** a page styles the tag, a part the template names with `part`, and the states of ADR-0008
+  as `my-panel:state(open)`. Inside, the same state is `:host(:state(open))`.
+- **Forced colors** apply inside. A page rule for that mode does not, so the component brings its own.
+- **The children** are styled by the page. `::slotted()` in the component sets defaults the page overrides.
+
+#### Labels and ARIA references at the boundary
+
+An id is looked up in one tree. What an application can rely on in Chromium, Firefox and WebKit, checked on
+2026-12-27 by `shadow.browser.test.ts`:
+
+| From     | To                   | By id | By element property (`ariaLabelledByElements` and the like) |
+| -------- | -------------------- | ----- | ----------------------------------------------------------- |
+| Template | The same template    | Yes   | Yes                                                         |
+| A child  | A child, or the page | Yes   | Yes; slots change nothing                                   |
+| Template | The page or a child  | No    | Yes: the platform allows a reference to an enclosing tree   |
+| The page | Template             | No    | No: the property reads back empty                           |
+
+The element properties are Baseline newly available since April 2025, below the floor of ADR-0011, so
+StateBloom uses none of them for an author. In Chromium the test reads the resulting name from the accessibility
+tree. Firefox and WebKit give their tree to no test, so there it reads the reference back.
+`ShadowRoot.referenceTarget`, which would let the page point at a node inside, exists only in Chromium.
+
+What an author does instead:
+
+- **A `<label>` outside a form-associated view** names the element. Its text arrives as
+  `host.field.label().text`, which the template puts on the control as `aria-label`. `ids` is absent, since an
+  id of the page means nothing inside. A click on the label focuses the control.
+- **A name or a description** comes as text in a prop.
+- **A label and its control as children in slots** stay connected, because both are in the light DOM.
+- **A reference from the page** points at the element, which carries the role and the state
+  (`host.ariaDefaults`), as `<sb-select-trigger>` does.
+
+**The form side.** The element submits, resets and validates, and the browser shows its message at the
+control inside. The form does not see that control: Enter in it and a submit button in the template submit
+nothing, so the component calls `host.form.requestSubmit()`.
 
 **Ownership.** The component owns everything inside the shadow root. The consumer owns the element's
 light-DOM children, which a real `<slot>` projects with native, live slot behavior. The one-time
-capture of `inputs.content` does not apply. **Use this profile only when the component needs style or
-structure isolation that light DOM cannot give.**
+capture of `inputs.content` does not apply. **Use this profile only for children that must stay live, or
+for style or structure isolation that light DOM cannot give.**
 
 ## The one-writer rule (normative, applies to every profile)
 
@@ -255,9 +330,9 @@ After an element connects, each DOM region under it has exactly one writer:
 
 Breaking the rule, for example when a host changes StateBloom's rendered output or a `defineView`
 template moves the structure a profile 3 controller enhances, voids every guarantee in this document.
-Nothing enforces the rule at run time: `defineView` does not detect a host writing into its output.
-The consumer has to uphold it, in the same way that React expects code holding a ref to leave the DOM
-that React manages alone.
+Nothing enforces the rule at run time. Development reports one case, a host that changes the children a
+profile 2 element has captured (SB313), once per component. The consumer has to uphold the rest, in the
+same way that React expects code holding a ref to leave the DOM that React manages alone.
 
 ## Attribute-backed props vs. rich property-only inputs
 
@@ -326,7 +401,8 @@ write new values to the element's public properties and attributes. Those writes
 `defineView`'s accessors, which schedule a StateBloom render, so they respect the one-writer rule.
 
 A host must **not** rerender **into** the element by replacing or patching nodes that the element's
-`template()` produced or the children it captured.
+`template()` produced or the children it captured. A host that has to change the children needs an element
+with the `shadow` option, whose children stay the host's.
 
 Embedding an element in a host once does not prove this rule. An earlier proof of concept mounted a
 StateBloom element in a React component, but it never rerendered the parent after mount and never
@@ -389,18 +465,18 @@ markup as content.
 
 The page for React developers tells adopters the same: StateBloom "does not render on a server and has
 no hydration" ([Client-rendered islands](../site/src/pages/coming-from-react.astro), `#no-ssr`). The
-[tutorial](../guides/one_spectrum_tutorial.md) lists server rendering and declarative shadow DOM among
-the reasons to write an element by hand instead of using `defineView`.
+[tutorial](../guides/one_spectrum_tutorial.md) lists server rendering among the reasons to write an
+element by hand instead of using `defineView`.
 
 ## Non-goals
 
 This ADR does not promise the following, and StateBloom does not implement them:
 
 - **SSR or hydration.** See the previous section.
-- **Live child binding.** `inputs.content` is captured once by design. `defineView` does use a
-  `MutationObserver` while the document is loading, but only to learn that the parser has passed an
-  element's end tag before the capture. If named content zones are added later, they would change the
-  shape of what is captured and keep the one-time timing.
+- **Live child binding in the light DOM.** `inputs.content` is captured once by design. `defineView` does
+  use a `MutationObserver` while the document is loading, but only to learn that the parser has passed an
+  element's end tag before the capture, and in development to report a change (SB313). Live children and
+  named zones are what the `shadow` option is for.
 - **A server-patch protocol.** There is no format or mechanism for a server to push DOM patches into a
   region StateBloom renders.
 - **Shadow DOM by default.** Profile 4 is the explicit exception. The other profiles use light DOM.
@@ -452,7 +528,11 @@ Not proven by a test:
   `define-view-content.test.ts` simulates that order, and the native-upgrade suite covers only late
   definition.
 - How an element looks before its upgrade without the pre-upgrade stylesheet.
-- The shadow DOM path of profile 4.
+- The accessible name that a reference out of a shadow root gives in Firefox and WebKit.
+
+Profile 4 is covered by `shadow.test.ts` and `shadow.browser.test.ts` in the three engines, by a row of
+`packages/ui/src/form-control.conformance.test.ts`, and by `live-children.test.ts` of the interop example, in
+which each of the eight hosts adds, moves and removes the children.
 
 ### Host-boundary findings from the conformance matrix
 
@@ -498,11 +578,11 @@ Positive:
 
 Tradeoffs:
 
-- The one-writer rule is a contract without run-time enforcement. Nothing detects a host that writes
-  into StateBloom's output. Detection would need new runtime machinery, such as freezing rendered
-  subtrees, which this ADR does not propose.
-- Profile 4 is documented without a real example. The first component that needs encapsulation may
-  show that this section has to change.
+- The one-writer rule is a contract without run-time enforcement. Development detects a host that changes
+  captured children and nothing else. Detecting every write into StateBloom's output would need new
+  runtime machinery, such as freezing rendered subtrees, which this ADR does not propose.
+- A component of profile 4 gives up what the light DOM has for free: page styles, ids that cross, and
+  controls the form can see. The rules above say what an author does instead.
 
 ## Rejected alternatives
 

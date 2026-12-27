@@ -253,7 +253,7 @@ function formView<T>(
     }
 
     override blur(): void {
-      const focused = this.querySelector<HTMLElement>(':focus');
+      const focused = this.#root.querySelector<HTMLElement>(':focus');
       if (focused === null) super.blur();
       else focused.blur();
     }
@@ -391,13 +391,20 @@ function formView<T>(
       return missing === null ? null : { flags: missing.flags, message: missing.message };
     }
 
+    /** What the template renders into. */
+    get #root(): HTMLElement | ShadowRoot {
+      return this.shadowRoot ?? this;
+    }
+
     #control(selector = options().control ?? CONTROL): HTMLElement | null {
-      return this.querySelector<HTMLElement>(selector);
+      return this.#root.querySelector<HTMLElement>(selector);
     }
 
     #readLabel(): void {
       this.#labels ??= new OutsideLabelWatch(this, () => this.#readLabel());
-      const label = this.#labels.read(this.labels);
+      let label = this.#labels.read(this.labels);
+      // An id outside means nothing to a control in the shadow root.
+      if (label && this.shadowRoot) label = { ids: undefined, text: label.text };
       const known = this.#label.peek();
       if (label?.text !== known?.text || label?.ids !== known?.ids) this.#label.set(label);
     }
@@ -421,6 +428,7 @@ function formView<T>(
       if (!this.validity.valid) this.syncValidity();
       nameCheck?.(this, {
         nameArrives: true,
+        root: this.#root,
         targets: `${options().control ?? CONTROL}, ${NAMED_GROUPS}`,
       });
     }
@@ -436,8 +444,12 @@ function formView<T>(
     static #stopInner(this: HTMLElement, event: Event): void {
       const host = this as FormView;
       const target = event.target as Node;
-      if (target === host || host.capturedContent?.some((node) => node.contains(target))) return;
       const path = event.composedPath();
+      // What comes out of the shadow root has the element as its target; a child in a slot keeps its own.
+      const rendered = host.shadowRoot
+        ? target === host
+        : !host.capturedContent?.some((node) => node.contains(target));
+      if (path[0] === host || !rendered) return;
       path[path.indexOf(host) - 1]?.addEventListener(event.type, stop, { once: true });
     }
 

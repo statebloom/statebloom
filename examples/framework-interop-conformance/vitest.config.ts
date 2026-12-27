@@ -9,8 +9,9 @@ import { solidSamples, vueSamples } from './sample-compilers.ts';
 // with the Svelte plugin, since React and Vue are driven there through plain `createElement`/`h`
 // render functions, and a Svelte component has no runtime authoring form. `samples.test.ts`, the
 // framework samples of the docs, runs in Vitest Browser Mode, in each engine of STATEBLOOM_ENGINES:
-// the elements are form controls, which happy-dom cannot host (it has no `attachInternals`).
-const SAMPLES = 'src/samples.test.ts';
+// the elements are form controls, which happy-dom cannot host (it has no `attachInternals`). So does
+// `live-children.test.ts`, because ADR-0017 does not accept happy-dom as proof of slots.
+const IN_BROWSERS = ['src/samples.test.ts', 'src/live-children.test.ts'];
 
 const node = mergeConfig(
   rootConfig,
@@ -39,7 +40,7 @@ const node = mergeConfig(
   })
 );
 
-// The browser project of the shared setup, for the samples alone.
+// The browser project of the shared setup, for those files alone.
 const browser = browserModeConfig(import.meta.url, playwright()).test!.projects![1] as ReturnType<
   typeof defineConfig
 >;
@@ -47,10 +48,29 @@ const browser = browserModeConfig(import.meta.url, playwright()).test!.projects!
 export default defineConfig({
   test: {
     projects: [
-      { ...node, test: { ...node.test, name: 'node', exclude: [...node.test!.exclude!, SAMPLES] } },
+      {
+        ...node,
+        test: { ...node.test, name: 'node', exclude: [...node.test!.exclude!, ...IN_BROWSERS] },
+      },
       mergeConfig(
-        { ...browser, test: { ...browser.test, include: [SAMPLES] } },
-        { plugins: [svelte(), vueSamples(), solidSamples()] }
+        { ...browser, test: { ...browser.test, include: IN_BROWSERS } },
+        {
+          // Found late, these would make Vite reload the page in the middle of a run.
+          optimizeDeps: {
+            include: [
+              'lit',
+              'lit/directives/keyed.js',
+              'lit/directives/ref.js',
+              'lit/directives/repeat.js',
+              'lit/static-html.js',
+              'preact',
+              'preact/hooks',
+              'preact/test-utils',
+              'solid-js/h',
+            ],
+          },
+          plugins: [svelte(), vueSamples(), solidSamples()],
+        }
       ),
     ],
   },

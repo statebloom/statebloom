@@ -17,7 +17,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 ---
 <DocsLayout
   title="Content & Slots"
-  description="How StateBloom passes content between a component's tags without slots: the inputs.content contract, which composition mechanism to use and when."
+  description="How StateBloom passes content between a component's tags: the inputs.content contract, slots in a shadow root, and which composition mechanism to use when."
 >
   <h1>Content & Slots</h1>
 
@@ -30,18 +30,16 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <h2 id="light-dom">Coming from Lit / web components: where's my <code>&lt;slot&gt;</code>?</h2>
 
   <p>
-    Short answer: there isn't one, on purpose. A native <code>&lt;slot&gt;</code> only has
-    projection behavior <strong>inside a shadow tree</strong> — in <a href="/glossary/#light-dom">light DOM</a> it's inert, plain
-    markup with no special meaning. <code>defineView</code> components are light DOM with
-    <strong>no shadow root at all</strong> (the same headless-light-DOM choice the
-    <a href="https://github.com/statebloom/statebloom/blob/main/adrs/0010-compound-parts.md">compound-parts decision record</a>
-    made for compound primitives: "Named slots additionally imply shadow DOM, which the headless
-    light-DOM verdict deliberately avoids"). So reintroducing <code>&lt;slot&gt;</code> would mean
-    reintroducing shadow DOM — off the table.
+    A native <code>&lt;slot&gt;</code> only shows children <strong>inside a shadow root</strong>. In
+    <a href="/glossary/#light-dom">light DOM</a> it is plain markup with no special meaning, and
+    <code>defineView</code> components are light DOM by default, so that the CSS of the page reaches them.
+    For slots, give the component a shadow root with
+    <a href="/shadow-root/"><code>shadow: shadowRoot()</code></a>: its children then stay live, and page
+    styles stop at it.
   </p>
 
   <p>
-    StateBloom's single-zone equivalent is <code>inputs.content</code>: the element's light-DOM
+    In the light DOM, StateBloom's single-zone equivalent is <code>inputs.content</code>: the element's light-DOM
     children, captured once at first connect and interpolated wherever the template chooses. For the
     one-shot case it behaves like a slot — real DOM nodes are <em>moved</em> into the template, never
     cloned, so listeners/ARIA/ids/already-upgraded custom elements survive completely intact. Where
@@ -62,10 +60,13 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     element's first real connect. A later <code>el.appendChild(...)</code>, <code>el.innerHTML =
     ...</code>, or any other mutation of the host's children after that point is <em>not</em>
     observed — <code>inputs.content</code> stays the original one-time snapshot. This is the #1
-    surprise adopters hit: "I passed new children and nothing updated."
+    surprise adopters hit: "I passed new children and nothing updated." A framework that later removes
+    one of the children can throw. Development reports both as
+    <a href="/diagnostics/#captured-children-changed">SB313</a>.
     <br /><br />
     <strong>If your content needs to change after connect, don't use
-    <code>inputs.content</code> for it.</strong> Use a <a href="/glossary/#props-and-properties"><code>properties</code></a> entry typed
+    <code>inputs.content</code> for it.</strong> If a framework or the page owns the children, use the
+    <a href="/shadow-root/"><code>shadow</code> option</a>. If the content comes from JavaScript, use a <a href="/glossary/#props-and-properties"><code>properties</code></a> entry typed
     <code>Renderable</code> instead — it's handed from JS, reactive, and interpolated into the
     template exactly like <code>inputs.content</code> is:
   </aside>
@@ -154,11 +155,14 @@ banner.message = html\`<strong>Saved with 2 warnings</strong>\`;
         </td>
       </tr>
       <tr>
-        <td>Named projection zones (header/body/footer) on a single leaf component</td>
-        <td><strong>not yet supported</strong></td>
         <td>
-          Compose <code>inputs.content</code> with one or more <code>properties</code> entries
-          to cover more than one projected region on a single component.
+          Named zones (header/body/footer) on one component, or children that a framework adds, moves and
+          removes
+        </td>
+        <td>slots, with the <a href="/shadow-root/"><code>shadow</code></a> option</td>
+        <td>
+          The children stay where the page put them. Styles of the page do not reach the template, and ids
+          do not cross into it.
         </td>
       </tr>
     </tbody>
@@ -167,7 +171,8 @@ banner.message = html\`<strong>Saved with 2 warnings</strong>\`;
   <p>
     Rule of thumb: reach for <code>inputs.content</code> when the consumer is authoring markup
     declaratively and a one-time capture is fine; reach for a <code>Renderable</code>
-    <code>properties</code> entry the moment that content needs to change after connect; reach for
+    <code>properties</code> entry when that content comes from JavaScript and changes after connect, and
+    for a shadow root when its owner changes the children themselves; reach for
     the compound-parts convention the moment you're building more than one coordinated
     element. A single element accepting opaque content uses content projection.
   </p>
@@ -226,20 +231,17 @@ host.connect();
 
   <h3 id="profile-4">4. Encapsulated exception</h3>
   <p>
-    Shadow DOM, opt-in, for a component with a genuine encapsulation need — never the default.
-    No shipped StateBloom primitive uses it today; <code>defineView</code> itself only renders
-    light DOM. Reach for this only when style or DOM-structure isolation a light-DOM primitive
-    cannot get is the actual requirement, by hand-authoring the element yourself:
+    Shadow DOM, opt-in, for a component whose children must stay live or whose styles and markup must
+    be apart from the page. It is never the default. The component owns what is in the shadow root, and
+    the page keeps the children. <a href="/shadow-root/">Shadow root and slots</a> covers styles, forms,
+    labels and ARIA references.
   </p>
-  <CodeBlock lang="ts" code={`class EncapsulatedWidget extends HTMLElement {
-  connectedCallback() {
-    if (!this.shadowRoot) {
-      const root = this.attachShadow({ mode: 'open' });
-      root.innerHTML = \`<style>:host{display:block}</style><slot></slot>\`;
-    }
-  }
-}
-customElements.define('sb-encapsulated-widget', EncapsulatedWidget);`} />
+  <CodeBlock lang="ts" code={`defineView({
+  tag: 'my-panel',
+  shadow: shadowRoot({ styles: ':host { display: block }' }),
+  state: () => ({}),
+  template: () => html\`<slot name="title"></slot><slot></slot>\`,
+});`} />
 
   <p>
     Full lifecycle-by-lifecycle detail for all four profiles — including exactly what happens on

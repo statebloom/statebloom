@@ -189,7 +189,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
       you override <code>createRenderRoot()</code>. <code>defineView</code> renders into the element
       itself, so page styles apply to it, and content is passed through
       <a href="/content-projection/"><code>inputs.content</code></a> rather than
-      <code>&lt;slot&gt;</code>. A hand-written element can still attach a shadow root.
+      <code>&lt;slot&gt;</code>. A component can opt in to a
+      <a href="/shadow-root/">shadow root with slots</a>.
     </li>
     <li>
       <strong>More in the box.</strong> Lit's core ships the element base and the template engine;

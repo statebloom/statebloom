@@ -12,6 +12,7 @@ import type {
   UpdateScheduler,
 } from './reactive-controller.js';
 import type { FormAssociation, FormViewHost, FormViewMembers } from './forms/form-value-types.js';
+import type { ViewShadow } from './shadow.js';
 import type { AttributeName, TemplateSurface } from './template-checks.js';
 
 /** The value types a `defineView` prop may default to: the web-platform attribute-coercion set. An
@@ -238,10 +239,9 @@ export interface ViewEventDeclaration<D = void> {
   readonly cancelable?: boolean;
   /**
    * Whether the event crosses a shadow boundary. Defaults to `true`, matching `bubbles` above and
-   * `overlay-close`'s init. A `defineView` element has no shadow root of its own
-   * (`define-view.ts`'s header, "light DOM, no shadow root"), so this never affects the element's
-   * own boundary; it decides whether a consumer who places the element inside their shadow root can
-   * still hear the event from outside it.
+   * `overlay-close`'s init. The event starts at the element itself, so this never affects the element's
+   * own shadow root, if it has one; it decides whether a consumer who places the element inside their
+   * shadow root can still hear the event from outside it.
    */
   readonly composed?: boolean;
   /**
@@ -319,12 +319,12 @@ export type Renderable =
   | ReadonlyArray<Renderable>;
 
 // Design decision: declarative light-DOM content projection, via capture-and-relocate into
-// `InputAccessors.content` below, not a native `<slot>`. `defineView` is light DOM with no shadow
-// root (`define-view.ts`'s header, "light DOM, no shadow root"), and a real `<slot>` element only
+// `InputAccessors.content` below, not a native `<slot>`. `defineView` is light DOM unless its `shadow`
+// option is set (`shadow.ts`, where `content` is a slot), and a real `<slot>` element only
 // projects inside a shadow tree; in light DOM it is inert, plain markup. ADR-0010
 // (`adrs/0010-compound-parts.md`, "Rejected alternatives") settles this for the
 // whole project: "Named slots additionally imply shadow DOM, which the headless light-DOM verdict
-// (ADR-0006 constraint 2) deliberately avoids." Do not reintroduce `<slot>` here.
+// (ADR-0006 constraint 2) deliberately avoids." Do not reintroduce `<slot>` in the light DOM.
 //
 // This is not the problem ADR-0010 solves. ADR-0010 is for a StateBloom-authored family of
 // coordinated custom elements (a Root + part elements sharing state via `context.ts`, e.g.
@@ -367,6 +367,9 @@ export type InputAccessors<
    * Not a signal: nothing changes it after capture (see the "dynamic child changes" rule on
    * `DefinedView`'s `connectedCallback`), so there is no `.peek()`/`.set()`/subscription to offer.
    * It is a plain value, read directly (`inputs.content`, not `inputs.content()`).
+   *
+   * With the `shadow` option it is a `<slot>` without a name instead: the children stay where they are,
+   * and what a host changes about them shows.
    *
    * A single fixed field. It leaves room for a possible "named content zones" extension, for which
    * no metadata machinery exists.
@@ -673,6 +676,13 @@ export interface DefineViewOptions<
    * `template()`. `hostUpdated` reads stay untracked when the commit is deferred.
    */
   schedule?: UpdateScheduler;
+  /**
+   * Render into an open shadow root: `shadow: shadowRoot({ styles })`, with `shadowRoot` from
+   * `@statebloom/view/shadow`. The children written between the tags are then not moved. A `<slot>` in
+   * the template shows them, and a host can add, move and remove them at any time. Styles of the page do
+   * not reach into the template. Without the option the element renders into its light DOM.
+   */
+  shadow?: ViewShadow;
   /**
    * Per-instance state factory, invoked once the first time each element connects. Typically returns
    * an object of `signal(...)`s (and any derived `computed`s); the same object is passed to every
