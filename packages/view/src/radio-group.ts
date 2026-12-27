@@ -1,7 +1,7 @@
 // Headless compound RadioGroup, following ADR-0010's "native compound parts" convention in the same
 // shape as `overlays/select.ts`:
 //
-//   <sb-radio-group value=${v} name="plan" @change=${onChange}>
+//   <sb-radio-group aria-label="Plan" value=${v} name="plan" @change=${onChange}>
 //     <sb-radio value="a">Alpha</sb-radio>
 //     <sb-radio value="b">Beta</sb-radio>
 //   </sb-radio-group>

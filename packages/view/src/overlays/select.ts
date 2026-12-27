@@ -3,7 +3,8 @@
 // implementation of ADR-0010's "native compound parts" convention. Rationale (the parts + context
 // convention, why no `asChild`) is in packages/view/DESIGN.md.
 //
-//   <sb-select value=${v} @change=${onChange}>
+//   <label for="greek">Letter</label>
+//   <sb-select id="greek" value=${v} @change=${onChange}>
 //     <sb-select-trigger>Choose…</sb-select-trigger>
 //     <sb-select-content>
 //       <sb-select-item value="a">Alpha</sb-select-item>

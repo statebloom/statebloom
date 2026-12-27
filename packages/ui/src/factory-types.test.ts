@@ -414,15 +414,18 @@ const rejected: { [F in Factory]: () => void } = {
     syncStatus({ pending: 'none' });
   },
   tabs: () => {
-    tabs({ defaultValue: 'a', tabs: [] });
+    tabs({ defaultValue: 'a', label: 'Views', tabs: [] });
+    tabs({ labelledby: 'heading', tabs: [], value: 'a' });
     // @ts-expect-error -- no such option
-    tabs({ nope: 1, tabs: [], value: 'a' });
+    tabs({ label: 'Views', nope: 1, tabs: [], value: 'a' });
     // @ts-expect-error -- not a string
-    tabs({ tabs: [], value: 1 });
+    tabs({ label: 'Views', tabs: [], value: 1 });
     // @ts-expect-error -- `tabs` is required
-    tabs({ value: 'a' });
+    tabs({ label: 'Views', value: 'a' });
     // @ts-expect-error -- `value` or `defaultValue` is required
-    tabs({ tabs: [] });
+    tabs({ label: 'Views', tabs: [] });
+    // @ts-expect-error -- `label` or `labelledby` names the tablist
+    tabs({ tabs: [], value: 'a' });
   },
   textarea: () => {
     // @ts-expect-error -- no such option

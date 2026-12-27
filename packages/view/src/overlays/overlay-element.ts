@@ -84,6 +84,7 @@ export type OverlayPlacement = 'block-end' | 'center' | 'inline-end' | 'inline-s
 
 /** What `<sb-overlay>` takes. */
 export const overlayDeclaration = /* @__PURE__ */ declareElement({
+  names: 'dialog',
   props: {
     /** Whether the dialog is shown. Set it to open the dialog. It is cleared once the user has closed it;
      * clearing it from code closes the dialog at once, without `overlay-close`. */

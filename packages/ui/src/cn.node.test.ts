@@ -36,6 +36,8 @@ async function bundle(entry: string, only?: string): Promise<string> {
     mode: 'production',
     logLevel: 'silent',
     root,
+    // A library build leaves this for the application's bundler, which drops the development checks.
+    define: { 'process.env.NODE_ENV': '"production"' },
     plugins: [
       {
         name: 'one-export',

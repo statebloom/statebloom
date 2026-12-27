@@ -43,6 +43,7 @@ import {
 import { valueEvent, type InputSource } from './forms/value-events.js';
 import { HTMLElementBase } from './html-element-base.js';
 import type { MessageSource } from './messages.js';
+import { nameCheck } from './name-check-gate.js';
 import { OutsideLabelWatch, takeLabelClick, type OutsideLabel } from './outside-label.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import { render } from './render.js';
@@ -526,6 +527,8 @@ export abstract class DeclaredElement<
     if (authored !== undefined) this.#watch(control);
     if (checks !== undefined && !this.#checking) this.#scheduleCheck();
     this.updated();
+    const { names = declared?.rendered } = this.#definition.declaration;
+    nameCheck?.(this, { control, internals: () => this.#internals, targets: names });
   }
 
   /** The author's children: all of them but what this element rendered. */

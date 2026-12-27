@@ -61,7 +61,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB402: { anchor: 'unregistered-icon', name: 'UNREGISTERED_ICON' },
   SB403: { anchor: 'hand-built-overlay', name: 'HAND_BUILT_OVERLAY' },
   SB404: { anchor: 'nested-menu', name: 'NESTED_MENU' },
-  SB405: { anchor: 'unnamed-separator', name: 'UNNAMED_SEPARATOR' },
+  SB405: { anchor: 'unnamed-control', name: 'UNNAMED_CONTROL' },
   SB406: { anchor: 'control-role-conflict', name: 'CONTROL_ROLE_CONFLICT' },
   SB407: { anchor: 'untranslated-text', name: 'UNTRANSLATED_TEXT' },
   SB501: { anchor: 'store-data-any-cast', name: 'STORE_DATA_ANY_CAST' },

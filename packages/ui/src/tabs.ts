@@ -29,6 +29,7 @@ import {
   declareElement,
   elementFactory,
   type ElementOptions,
+  type FactoryOptions,
 } from '@statebloom/view/element';
 import {
   cx,
@@ -71,6 +72,7 @@ export const tabsDeclaration = /* @__PURE__ */ declareElement({
   display: 'contents',
   events: { input: 'native', change: 'native' },
   formValue: 'value',
+  names: '[role="tablist"], [role="tab"]',
   props: {
     /** The selected tab's `value`. The attribute sets the default, as on `<input>`; a choice of the
      * user or a write of the property replaces it. */
@@ -259,13 +261,16 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
 }
 
 /**
- * `<sb-tabs>` for a lit template. `onChange` and `onInput` receive the selected `value`:
+ * `<sb-tabs>` for a lit template. `onChange` and `onInput` receive the selected `value`. It takes a
+ * `label` or a `labelledby`: the tabs cannot name the tablist, and no `<label>` can.
  *
  * ```ts
  * tabs({ label: 'Sections', value: section, tabs: SECTIONS, onChange: (value) => show(value) });
  * ```
  */
-export const tabs = /* @__PURE__ */ elementFactory(TabsElement, 'tabs');
+export const tabs = /* @__PURE__ */ elementFactory(TabsElement, 'tabs') as (
+  options: FactoryOptions<typeof tabsDeclaration> & ({ label: string } | { labelledby: string })
+) => TemplateResult;
 
 /** StateBloom's default tag for the tabs (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag to
  * {@link defineTabs} to register under another. */

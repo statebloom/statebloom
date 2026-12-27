@@ -426,7 +426,7 @@ describe('an authored control', () => {
   });
 
   it('reports options that belong to the control, and a role it cannot work with', async () => {
-    mount('<zz-field name="n" value="v"><input role="textbox"></zz-field>');
+    mount('<zz-field name="n" value="v"><input role="textbox" aria-label="City"></zz-field>');
     await task();
     expect(codes()).toEqual(['SB311', 'SB406']);
     expect(diagnostics.events[0]!.message).toContain('"name", "value"');
@@ -446,7 +446,9 @@ describe('children it cannot use', () => {
 
   it('are not reported when a control follows in the same task', async () => {
     const element = mount('<zz-field>');
-    element.append('City ', document.createElement('input'));
+    const input = document.createElement('input');
+    input.setAttribute('aria-label', 'City');
+    element.append('City ', input);
     await task();
     expect(codes()).toEqual([]);
   });

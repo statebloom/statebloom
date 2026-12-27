@@ -30,6 +30,7 @@ import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { hasCommandModifier } from '../modifier-keys.js';
+import { nameCheck } from '../name-check-gate.js';
 import { checkNestedMenu } from '../nested-menu-check.js';
 import type { Dispose } from '../signals.js';
 import { MenuTree, setOpenerState } from './menu-tree.js';
@@ -128,6 +129,8 @@ export class MenuElement extends HTMLElementBase {
       itemSelector: '[data-menu-item]',
       root: this.content,
     });
+    // The popup takes its name from the trigger.
+    nameCheck?.(this, { targets: '[data-menu-trigger], [role^="menuitem"]' });
   }
 
   public disconnectedCallback(): void {

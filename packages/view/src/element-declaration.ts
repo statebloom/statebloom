@@ -120,6 +120,9 @@ export interface ElementDeclaration<
   readonly formValue?: F;
   /** The built-in text. The element gets a `messages` property that overrides it for one instance. */
   readonly messages?: MessageSource<M>;
+  /** Selector of the rendered controls that need an accessible name, where that is not
+   * `control.rendered`. Development reports one without a name (SB405). */
+  readonly names?: string;
   /** Options without an attribute, mapped to their default, as in `defineView`. A `value` that is the
    * {@link formValue} and has a `defaultValue` beside it shows that default until it is written. */
   readonly properties?: R;

@@ -541,7 +541,7 @@ Set `role="group"` on a toggle group inside another toolbar; it then gets no `ar
 
 Name the separator with `aria-label` or `aria-labelledby` on `<sb-resizable>`. A handle with no name
 of its own takes the element's and follows later changes, such as a locale switch. Development builds
-warn about an unnamed separator (SB405).
+warn about an unnamed separator, as about every control without a name (SB405).
 
 A pane that scrolls (`overflow: auto` or `scroll`) is a Tab stop while its content does not fit, so the
 arrow keys can scroll it, and takes `role="group"` when it has no role. Set `role="group"` and an
@@ -1302,6 +1302,18 @@ the announced count and `aria-rowcount` are the full match count. A capped combo
 reused until the query, the options array or, for the command palette, the `filter` function changes,
 so a custom `filter` must be a pure function of `items` and `query`. Options and rows share one
 delegated click handler each, keyed by a `data-index` attribute.
+
+## Name every control
+
+A development build warns once about each element of `@statebloom/view` and `@statebloom/ui` that is
+interactive, or a composite widget, and has no accessible name (SB405), and says how to name that
+element. It looks after the task in which the element arrived, so a name added in the same task or by
+a framework's effect counts, and it looks at a hidden or `inert` element when that is shown.
+Production builds contain none of it.
+
+A `<label>` around a form control or `<label for>` that points at it names it, as do `aria-label` and
+`aria-labelledby`. Buttons, toggles, radios and tabs are named by their text, an image's `alt` or an
+icon's `<title>`. The text of `<sb-select-trigger>` is its placeholder or value and does not name it.
 
 ## Name every virtual list
 

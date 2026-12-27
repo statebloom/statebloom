@@ -7,6 +7,7 @@ import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { nameCheck } from '../name-check-gate.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
 import {
@@ -148,6 +149,8 @@ export class PopoverElement extends HTMLElementBase {
       this.trigger.addEventListener('click', this.toggle);
     }
     this.addEventListener('focusout', this.onFocusout);
+    // The content takes its name from the trigger.
+    nameCheck?.(this, { targets: '[data-popover-trigger]' });
   }
 
   public disconnectedCallback(): void {

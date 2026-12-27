@@ -450,15 +450,16 @@ export const NESTED_MENU = {
   url: 'https://docs.statebloom.dev/diagnostics/#nested-menu',
 } as const satisfies DiagnosticEntry;
 
-/** SB405: an `sb-resizable` separator with no accessible name. */
-export const UNNAMED_SEPARATOR = {
-  anchor: 'unnamed-separator',
+/** SB405: an interactive element or composite widget with no accessible name. */
+export const UNNAMED_CONTROL = {
+  anchor: 'unnamed-control',
   code: 'SB405',
-  name: 'UNNAMED_SEPARATOR',
-  rewrite: 'Set aria-label or aria-labelledby on sb-resizable.',
-  sources: ['packages/view/src/resizable-name-check.ts'],
-  title: 'Resizable separator without a name',
-  url: 'https://docs.statebloom.dev/diagnostics/#unnamed-separator',
+  name: 'UNNAMED_CONTROL',
+  rewrite:
+    'Name the control with a label, a <label for>, text content, aria-label or aria-labelledby; the message says which fits the element.',
+  sources: ['packages/view/src/name-check.ts'],
+  title: 'Control without a name',
+  url: 'https://docs.statebloom.dev/diagnostics/#unnamed-control',
 } as const satisfies DiagnosticEntry;
 
 /** SB406: an authored control with a role its element cannot work with. */
@@ -547,7 +548,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,
   NESTED_MENU,
-  UNNAMED_SEPARATOR,
+  UNNAMED_CONTROL,
   CONTROL_ROLE_CONFLICT,
   UNTRANSLATED_TEXT,
   STORE_DATA_ANY_CAST,

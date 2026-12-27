@@ -226,7 +226,7 @@
   },
   {
     "file": "site/src/pages/diagnostics.astro",
-    "text": "With no aria-label or aria-labelledby on the element or the handle, a screen reader announces a value with no name.",
+    "text": "A button, field, slider, grid, menu, dialog or another control of @statebloom/ui and @statebloom/view has no accessible name, so a screen reader announces only its role or its value.",
     "reason": "Says what goes wrong without a name."
   },
   {

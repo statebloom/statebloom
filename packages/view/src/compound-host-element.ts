@@ -14,6 +14,7 @@ import { AriaDefaults } from './aria-defaults.js';
 import { ControllerRegistry } from './controller-registry.js';
 import { CustomStates } from './custom-states.js';
 import { HTMLElementBase } from './html-element-base.js';
+import { nameCheck } from './name-check-gate.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
 import { upgradeProperties } from './upgrade-properties.js';
 
@@ -45,6 +46,7 @@ export abstract class CompoundHostElement
    * afterwards (an `AggregateError` when several throw). */
   protected connectHost(): void {
     this.#controllers.connect();
+    nameCheck?.(this, { internals: () => this.#ariaDefaults?.internals });
   }
 
   /**

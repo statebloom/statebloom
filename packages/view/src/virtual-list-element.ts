@@ -33,6 +33,7 @@ export const virtualListDeclaration = /* @__PURE__ */ declareElement({
   },
   events: { ...gridEvents },
   messages: gridText,
+  names: '[role="grid"]',
   required: ['label', 'rowHeight', 'columns', 'rows', 'rowId'],
 });
 

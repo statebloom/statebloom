@@ -10,6 +10,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 import { CustomStates } from '../custom-states.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { nameCheck } from '../name-check-gate.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -1319,6 +1320,7 @@ export abstract class FormAssociatedElement<
     this.customStates.set('readonly', this.readOnlyValue);
     this.customStates.set('dirty', this.isDirty);
     render(this.template(), this);
+    nameCheck?.(this, { targets: 'button, input:not([type="hidden"]), select, textarea' });
     // After the render: a violation's anchor is a rendered element.
     this.syncValidity();
   }

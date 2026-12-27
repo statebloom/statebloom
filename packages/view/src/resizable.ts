@@ -56,7 +56,7 @@ import {
   type ResizableMessages,
 } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
-import { checkResizableName } from './resizable-name-check.js';
+import { nameCheck } from './name-check-gate.js';
 import { watchScrollStop } from './scroll-stop.js';
 import type { Dispose } from './signals.js';
 import { reportChange, reportChoice, reportInput } from './forms/value-events.js';
@@ -312,15 +312,7 @@ export class ResizableElement extends HTMLElementBase {
       this.#primary.id = `sb-resizable-pane-${paneIdSeq}`;
     }
     this.#nameHandle(handle);
-    // A bare `process.env.NODE_ENV` read in a `try`: only the bare expression folds in a production
-    // bundle, and a page with no `process` (an import map) gets no warning (see `flush-trace.ts`).
-    try {
-      if (process.env.NODE_ENV !== 'production') checkResizableName(this, handle);
-    } catch (error) {
-      if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
-        throw error;
-      }
-    }
+    nameCheck?.(this, { targets: '[role="separator"]' });
 
     this.#ensureStepControls(handle);
     this.#labelGeneratedSteps();

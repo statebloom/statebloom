@@ -677,7 +677,8 @@ decision, rationale, and rejected alternatives (slots-only and `asChild`) are in
 **The authored shape** (tags are prefix-neutral; `sb` is the default prefix):
 
 ```html
-<sb-select value="b">
+<label for="letter">Letter</label>
+<sb-select id="letter" value="b">
   <sb-select-trigger>Choose…</sb-select-trigger>
   <sb-select-content>
     <sb-select-item value="a">Alpha</sb-select-item>

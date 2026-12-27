@@ -773,16 +773,28 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     the next sibling.
   </p>
 
-  <h3 id="unnamed-separator"><span id="SB405"></span>Resizable separator without a name <code class="diag-code">{codeOf('unnamed-separator')}</code></h3>
+  <h3 id="unnamed-control"><span id="SB405"></span>Control without a name <code class="diag-code">{codeOf('unnamed-control')}</code></h3>
 
   <p>
-    The handle of an <code>&lt;sb-resizable&gt;</code> is a focusable separator. With no
-    <code>aria-label</code> or <code>aria-labelledby</code> on the element or the handle, a screen
-    reader announces a value with no name. Development builds warn once per such element.
+    A button, field, slider, grid, menu, dialog or another control of
+    <code>@statebloom/ui</code> and <code>@statebloom/view</code> has no accessible name, so a screen
+    reader announces only its role or its value. A name can come from the element's
+    <code>label</code>, a <code>&lt;label&gt;</code> around it or pointing at it with
+    <code>for</code>, <code>aria-label</code>, <code>aria-labelledby</code> that resolves to text,
+    <code>ElementInternals</code>, or, for a button and the like, its text, an image's
+    <code>alt</code> or an icon's <code>&lt;title&gt;</code>. A <code>title</code> attribute counts,
+    since the browser reads it; a placeholder and the text of a combobox do not name it.
   </p>
   <p>
-    <strong>Fix:</strong> set <code>aria-label</code> or <code>aria-labelledby</code> on
-    <code>&lt;sb-resizable&gt;</code>. The handle follows later changes, such as a locale switch.
+    Development builds warn once per element, after the task in which it arrived, so a name added in
+    that task or by a framework's effect counts. A hidden or <code>inert</code> element, or one with
+    <code>defer-hydration</code>, is looked at when it is shown. Production builds contain none of
+    the check.
+  </p>
+  <p>
+    <strong>Fix:</strong> do what the message says for that element, such as
+    <code>label</code> on <code>&lt;sb-slider&gt;</code>, <code>caption</code> on
+    <code>&lt;sb-table&gt;</code> or text for screen readers inside an icon-only button.
   </p>
 
   <h3 id="control-role-conflict"><span id="SB406"></span>Authored control with another role <code class="diag-code">{codeOf('control-role-conflict')}</code></h3>

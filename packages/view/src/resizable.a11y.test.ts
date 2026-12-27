@@ -686,17 +686,19 @@ describe('resizable separator name (#399)', () => {
 
   it('reports an unnamed separator once, and not a named one', async () => {
     const diagnostics = capture();
+    vi.useFakeTimers();
     try {
       mount();
       const { el } = mount();
       el.removeAttribute('aria-label');
-      await Promise.resolve();
+      await vi.runAllTimersAsync();
       el.remove();
       document.body.append(el);
-      await Promise.resolve();
+      await vi.runAllTimersAsync();
       expect(diagnostics.events.map((event) => event.code)).toEqual(['SB405']);
     } finally {
       diagnostics.stop();
+      vi.useRealTimers();
     }
   });
 });

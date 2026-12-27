@@ -61,6 +61,7 @@ export const tableDeclaration = /* @__PURE__ */ declareElement({
     'sort-change': eventType<SortChangeDetail>(),
   },
   messages: tableText,
+  names: '[role="grid"]',
   required: ['caption', 'rowHeight', 'columns', 'rows', 'rowId'],
 });
 

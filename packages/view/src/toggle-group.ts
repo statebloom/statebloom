@@ -4,13 +4,13 @@
 //   <!-- standalone -->
 //   <sb-toggle pressed @change=${onChange}>Bold</sb-toggle>
 //   <!-- grouped -->
-//   <sb-toggle-group type="single" value="left" @change=${onChange}>
+//   <sb-toggle-group aria-label="Alignment" type="single" value="left" @change=${onChange}>
 //     <sb-toggle value="left">Left</sb-toggle>
 //     <sb-toggle value="center">Center</sb-toggle>
 //     <sb-toggle value="right">Right</sb-toggle>
 //   </sb-toggle-group>
 //   <!-- grouped, multiple: a comma-separated value presses each listed toggle -->
-//   <sb-toggle-group type="multiple" value="bold,italic" @change=${onChange}>
+//   <sb-toggle-group aria-label="Text style" type="multiple" value="bold,italic" @change=${onChange}>
 //     <sb-toggle value="bold">Bold</sb-toggle>
 //     <sb-toggle value="italic">Italic</sb-toggle>
 //     <sb-toggle value="underline">Underline</sb-toggle>

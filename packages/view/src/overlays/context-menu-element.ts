@@ -65,6 +65,7 @@ import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement, type VirtualElement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { nameCheck } from '../name-check-gate.js';
 import type { Dispose } from '../signals.js';
 import { MenuTree } from './menu-tree.js';
 import {
@@ -219,6 +220,10 @@ export class ContextMenuElement extends HTMLElementBase {
       idPrefix: 'sb-context-menu-content',
       itemSelector: '[data-context-menu-item]',
       root: this.content,
+    });
+    nameCheck?.(this, {
+      // A trigger that takes `role="button"` is a control this element makes.
+      targets: '[data-context-menu-trigger][role="button"], [role^="menu"]',
     });
   }
 
