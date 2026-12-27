@@ -9,7 +9,10 @@ with a name like `--border` or `--surface` no longer restyles the components. Th
 for an old name.
 
 The components of `@statebloom/ui` and `@statebloom/view`, the Catppuccin themes and the devtools
-overlays read the new names. Utility classes such as `bg-surface` and `text-app-fg`, the Tailwind
+overlays read the new names. The overlays also stop reading `--surface-elevated`,
+`--surface-sunken`, `--surface-warning`, `--text-primary` and `--text-warning`, which nothing
+defined: on a page with `tokens.css` they follow its theme, and on a page without it their colors
+stay as they were. Utility classes such as `bg-surface` and `text-app-fg`, the Tailwind
 keys (`--color-surface`, `--radius-control`, `--text-2xs`) and the `--sb-radius-*` steps do not
 change.
 

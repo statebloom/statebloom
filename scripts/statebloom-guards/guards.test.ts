@@ -120,6 +120,11 @@ describe('design-tokens', () => {
     ],
     ['design-token-undefined', 'packages/ui/src/x.ts', "export const c = 'bg-(--sb-surfce)';"],
     ['design-token-undefined', 'examples/x/src/a.ts', "style.getPropertyValue('--sb-surfce');"],
+    [
+      'design-token-page-name',
+      'packages/devtools/src/x.ts',
+      'export const c = `a { color: var(--ink, #eee) }`;',
+    ],
   ])('fails on %s in %s', (id, rel, content) => {
     const result = guard('design-tokens', ['--root', fixture({ ...ok, [rel]: `${content}\n` })]);
     expect(result.status).toBe(1);
@@ -136,6 +141,10 @@ describe('design-tokens', () => {
         '',
       ].join('\n'),
       'examples/x/dist/a.css': 'a { color: var(--sb-surfce) }\n',
+      // A property the package sets itself, and Tailwind's and tokens.css's theme keys.
+      'packages/devtools/src/x.ts':
+        "el.style.setProperty('--cols', '1fr');\n" +
+        'export const c = `a { grid: var(--cols); z-index: var(--z-index-dev, 1); gap: var(--spacing) }`;\n',
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);
   });

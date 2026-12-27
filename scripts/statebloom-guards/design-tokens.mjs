@@ -34,6 +34,11 @@
 //                                   `sb-surface`);
 //   design-token-undefined          var(--sb-*), Tailwind's (--sb-*) or getPropertyValue('--sb-*') of
 //                                   a property no scanned file declares.
+// The last rule covers the shipped source of every package, devtools included:
+//   design-token-page-name          a read of a property without the prefix that neither
+//                                   tokens.css, Tailwind's default theme nor a package's own source
+//                                   declares. A page may use that name, and would restyle the
+//                                   component by accident.
 //
 // The whole tree is scanned on every run. The published layer carries none of these patterns, so no
 // file is grandfathered: a file that has one is a finding, whenever it was introduced.
@@ -56,6 +61,7 @@ import {
 const UI_SRC = 'packages/ui/src';
 const VIEW_SRC = 'packages/view/src';
 const UI_TOKENS_CSS = 'packages/ui/tokens.css';
+const PACKAGE_SRC = /^packages\/[^/]+\/src\/.*\.tsx?$/;
 const SVG_EXEMPT = new Set([`${VIEW_SRC}/icon.ts`, `${UI_SRC}/sparkline.ts`]);
 const LAYER_TIERS = 'z-base/z-raised/z-sticky/z-overlay/z-toast/z-dev';
 
@@ -145,6 +151,16 @@ export function hasRule(css, cls) {
   return false;
 }
 
+/** A `require` that finds the Tailwind of @tailwindcss/cli. */
+function requireTailwind() {
+  const uiPackage = join(REPO_ROOT, 'packages/ui/package.json');
+  return createRequire(createRequire(uiPackage).resolve('@tailwindcss/cli/package.json'));
+}
+
+/** The CSS text of Tailwind's default theme. */
+export const tailwindTheme = () =>
+  readFileSync(requireTailwind().resolve('tailwindcss/theme.css'), 'utf8');
+
 /**
  * Tailwind's CSS for `candidates`, compiled from its default theme followed by `stylesheets` (CSS
  * text, such as tokens.css and variants.css) and the utilities layer. Tailwind is the copy
@@ -152,12 +168,8 @@ export function hasRule(css, cls) {
  * stylesheet and an adopter's build get.
  */
 export async function compileTailwind(candidates, stylesheets) {
-  const uiPackage = join(REPO_ROOT, 'packages/ui/package.json');
-  const cli = createRequire(uiPackage).resolve('@tailwindcss/cli/package.json');
-  const require = createRequire(cli);
-  const { compile } = require('tailwindcss');
-  const theme = readFileSync(require.resolve('tailwindcss/theme.css'), 'utf8');
-  const source = [theme, ...stylesheets, '@tailwind utilities;'].join('\n');
+  const { compile } = requireTailwind()('tailwindcss');
+  const source = [tailwindTheme(), ...stylesheets, '@tailwind utilities;'].join('\n');
   const compiler = await compile(source, { base: REPO_ROOT });
   return compiler.build([...candidates]);
 }
@@ -219,6 +231,37 @@ export function findPaintViolations(files, tokensCss) {
     }
   }
   return hits;
+}
+
+const ANY_DECLARATION = /(--[\w-]+)\s*:|setProperty\(\s*['"`](--[\w-]+)/g;
+/** As `READ`, for the names without the prefix. Tailwind sets its own `--tw-*` where it reads them. */
+const PAGE_NAME_READ =
+  /(?:var\(\s*|-\((?:[a-z-]+:)?|getPropertyValue\(\s*['"`])(--(?!sb-|tw-)[\w-]*\w)(?=[\s),'"`])/g;
+
+/**
+ * Findings of `design-token-page-name` over the shipped sources in `files`. `themeCss` is the CSS
+ * whose properties a package may read: tokens.css and Tailwind's default theme.
+ */
+export function findPageNames(files, themeCss) {
+  const sources = files
+    .filter(({ rel }) => PACKAGE_SRC.test(rel) && !isTestFile(rel))
+    .map(({ rel, source }) => ({ rel, code: blankComments(source) }));
+  const declared = new Set();
+  for (const { code } of [...sources, { code: themeCss }]) {
+    for (const m of code.matchAll(ANY_DECLARATION)) declared.add(m[1] ?? m[2]);
+  }
+  return sources.flatMap(({ rel, code }) =>
+    [...code.matchAll(PAGE_NAME_READ)]
+      .filter((m) => !declared.has(m[1]))
+      .map((m) => ({
+        id: 'design-token-page-name',
+        rel,
+        line: lineOf(code, m.index),
+        match: m[1],
+        detail:
+          'property that is no token, so a page that uses the name restyles this; read a --sb-* token',
+      }))
+  );
 }
 
 /** Findings for one file's source text: `{ id, line, match }`, in rule order. */
@@ -283,7 +326,11 @@ async function main(argv) {
     PAINT_ROOTS,
     (rel) => PAINT_FILE.test(rel) && !PAINT_SKIP.test(rel)
   ).map((rel) => ({ rel, source: readFileSync(join(root, rel), 'utf8') }));
-  for (const hit of findPaintViolations(painting, readFileSync(tokensPath, 'utf8'))) {
+  const tokensCss = readFileSync(tokensPath, 'utf8');
+  for (const hit of [
+    ...findPaintViolations(painting, tokensCss),
+    ...findPageNames(painting, `${tailwindTheme()}\n${tokensCss}`),
+  ]) {
     console.log(`FAIL [${hit.id}] ${hit.rel}:${hit.line}: ${hit.detail}: ${hit.match}`);
     count += 1;
   }

@@ -278,7 +278,7 @@ The policy is two-tier:
 
 **The guard:** `pnpm run check:design-tokens`. It covers `packages/ui/src` and `packages/view/src`, the
 published `@statebloom/ui` and `@statebloom/view` layer, which is held to the same standard as the app that
-consumes it (no other package is in scope). The published layer is scanned whole on every run
+consumes it. The checks of token names at the end of the list cover more. The published layer is scanned whole on every run
 (`node scripts/statebloom-guards/design-tokens.mjs`) and carries no grandfathered violation. Its checks:
 
 - **Palette color** — raw Tailwind palette-color utilities, per rule 1 above, including `black` and
@@ -302,6 +302,11 @@ consumes it (no other package is in scope). The published layer is scanned whole
 - **Logical properties** — physical `ml-*`/`mr-*`/`pl-*`/`pr-*` utilities in the primitive layer
   (`packages/ui/src`); use `ms-*`/`me-*`/`ps-*`/`pe-*`.
   `packages/view/src` is excluded: it is headless behaviour and holds no styled primitives.
+- **Token names**: in the packages, the site, the examples and the guides, a token by its name from before
+  the `--sb-` prefix, and a read of a `--sb-` property that no file declares.
+- **Page names**: in the shipped source of every package, `@statebloom/devtools` included, a read of a
+  property without the prefix that neither `tokens.css`, Tailwind's default theme nor a package declares.
+  A page may use that name for its own purpose, and would restyle the component by accident.
 
 Every check matches against comment-blanked source (the comment/string-aware scanner in
 `scripts/lib/blank-js-comments.mjs`), so a comment that merely

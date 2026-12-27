@@ -5,9 +5,9 @@
 // never reaches a production bundle.
 //
 // The overlays render into the light DOM (no shadow root), so a single global `<style>` styles
-// them. Theme custom properties (`--surface-elevated`, …) are referenced with literal fallbacks so
-// the overlays are legible in a bare adopter that ships none of the `@theme` tokens; when
-// those tokens are present they win. `--z-index-dev` has a very high literal
+// them. The tokens of `@statebloom/ui` (`--sb-surface`, …) are read with literal fallbacks, so the
+// overlays are legible on a page without `tokens.css` and follow its theme on a page with it.
+// `check:design-tokens` fails on a property that nothing here defines: a page could own that name. `--z-index-dev` has a very high literal
 // fallback so a standalone adopter's overlays still float above app UI.
 
 /**
@@ -52,8 +52,8 @@ const INSPECTOR_CSS = `
   overflow: hidden;
   border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
-  background: var(--surface-elevated, #1b1b1f);
-  color: var(--text-primary, #eee);
+  background: var(--sb-surface, #1b1b1f);
+  color: var(--sb-app-fg, #eee);
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
@@ -70,7 +70,7 @@ const INSPECTOR_CSS = `
   cursor: pointer;
 }
 .sb-inspector__tab[aria-selected='true'] {
-  background: var(--surface-sunken, #2a2a30);
+  background: var(--sb-surface-muted, #2a2a30);
   font-weight: 600;
 }
 @media (forced-colors: active) {
@@ -140,8 +140,8 @@ const RENDER_HUD_CSS = `
   padding: 8px 10px;
   border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
-  background: var(--surface-elevated, #1b1b1f);
-  color: var(--text-primary, #eee);
+  background: var(--sb-surface, #1b1b1f);
+  color: var(--sb-app-fg, #eee);
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
@@ -217,8 +217,8 @@ const TIME_TRAVEL_CSS = `
   overflow: hidden;
   border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
-  background: var(--surface-elevated, #1b1b1f);
-  color: var(--text-primary, #eee);
+  background: var(--sb-surface, #1b1b1f);
+  color: var(--sb-app-fg, #eee);
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
@@ -235,7 +235,7 @@ const TIME_TRAVEL_CSS = `
   width: 100%;
   height: 18px;
   border-radius: 4px;
-  background: var(--surface-sunken, #2a2a30);
+  background: var(--sb-surface-muted, #2a2a30);
   outline-offset: 2px;
   position: relative;
 }
@@ -245,7 +245,7 @@ const TIME_TRAVEL_CSS = `
   bottom: 2px;
   width: 8px;
   border-radius: 3px;
-  background: var(--text-primary, #eee);
+  background: var(--sb-app-fg, #eee);
   transform: translateX(-50%);
 }
 @media (forced-colors: active) {
@@ -278,13 +278,13 @@ const TIME_TRAVEL_CSS = `
   opacity: 0.9;
 }
 .sb-time-travel__diff {
-  color: var(--text-warning, #f90);
+  color: var(--sb-warning-soft-text, #f90);
 }
 .sb-time-travel__notice {
   margin: 0 0 6px;
   padding: 4px 6px;
-  background: var(--surface-warning, #3a2a00);
-  border-left: 3px solid var(--text-warning, #f90);
+  background: var(--sb-warning-soft, #3a2a00);
+  border-left: 3px solid var(--sb-warning-soft-text, #f90);
   font-size: 11px;
 }
 .sb-time-travel__section-title {
@@ -307,8 +307,8 @@ const SIGNAL_GRAPH_CSS = `
   overflow: hidden;
   border: 1px solid var(--sb-border, #55555c);
   border-radius: 8px;
-  background: var(--surface-elevated, #1b1b1f);
-  color: var(--text-primary, #eee);
+  background: var(--sb-surface, #1b1b1f);
+  color: var(--sb-app-fg, #eee);
   font: 12px/1.4 ui-monospace, monospace;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
 }
