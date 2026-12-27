@@ -56,7 +56,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   <p>
     Every custom element the package registers, in both <code>@statebloom/view</code> and
     <code>@statebloom/ui</code>. For each one: its default tag, its observed attributes, its
-    property-only configuration surface (the members you set as JS properties, never as attributes),
+    property-only options (the members you set as JS properties, never as attributes),
     the custom events it dispatches, its CSS <code>:state()</code> hooks and the CSS custom
     properties its module reads. A generator reads all of it from the element sources, so a change
     to an element's attributes, properties, events or states changes the manifest in the same
@@ -64,9 +64,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
 
   <p>
-    Fidelity follows what the source actually declares. An element whose configuration is one typed
-    <code>configuration</code> property shows exactly that one property, which is most of the
-    <code>@statebloom/ui</code> elements. Events are the <code>CustomEvent</code>s an element
+    Each option is listed as the attribute and the property it has. Events are the <code>CustomEvent</code>s an element
     dispatches (such as <code>change</code> on <code>sb-select</code> and
     <code>overlay-close</code> on <code>sb-overlay</code>, or <code>page-change</code> on
     <code>sb-pagination</code>). CSS custom properties are the <code>var(--…)</code> reads

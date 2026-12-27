@@ -356,7 +356,7 @@ guard in `defineElement` makes a double define of the same class a no-op rather 
 `props` supports string, number and boolean inputs: the web platform's attribute-coercion set.
 
 Controller hosting lets `RovingTabindexController`, `AnchorController` and `AnimationController`
-attach directly, without falling back to the element, `mount*` and configuration split. Because
+attach directly, without falling back to the element, `mount*` and options split. Because
 `requestUpdate()` bumps a tick signal the render effect reads unconditionally, an ordinary signal
 write and an explicit `requestUpdate()` both go through the one effect.
 
@@ -1018,14 +1018,15 @@ and `closePreview()` keeps it in step with a host that dismisses its own preview
 matched by `KeyboardEvent.code`, since `key` changes when Shift goes up first. A blur ends the press
 because the key up would go to another element.
 
-`aria-multiselectable` stays on a list without `keymap` whether or not it has `onSelectionChange`, for
-compatibility: `selectedRanks` makes such a selection readable. `keymap` opts into the stricter rule.
+`multiselectable` is the one switch for selecting several rows, with or without a `keymap`. An earlier rule
+read it from `keymap` and `onSelectionChange`, so adding a listener changed the keys of the grid, and an
+element, whose listeners it cannot see, could not follow it.
 
-## virtual-list-element.ts
+## grid-view.ts
 
-The element is one `configuration` because the alternative, an `apply()` method beside it, would give a
-host two ways to say what the rows are. What a host has after a change is
-its new rows, so the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
+`GridView` is what `<sb-virtual-list>` and `<sb-table>` share: they are declared elements, and this drives the
+list inside from their options after each render. A host has the new rows after a change and no delta, so
+the delta is derived by comparing the arrays, and only two kinds are used. Rows that keep their ids and ranks
 are a `patch`, which slides nothing and touches only the edited rows. Everything else is a `reset`, which
 already moves the cursor, selection, editor and focus by id. `insert` and `remove` deltas would add only
 the slide animation, and finding them needs a diff of the whole result on every render.
@@ -1033,9 +1034,9 @@ the slide animation, and finding them needs a diff of the whole result on every 
 `rowId` is required here, although it is optional in `createVirtualList`: without ids every new array
 would drop the selection, and a host that renders often would lose it at once.
 
-The list keeps one options object for its life. Its functions read the current configuration, and the
-rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A framework that builds the
-configuration in its render function hands over new closures every time; with this, only a new `columns`
+The list keeps one options object for its life. Its functions read the current options, and the
+rendered cells read `columns`, `rowAttrs` and `rowTestId` through signals. A framework that builds its
+options in its render function hands over new closures every time; with this, only a new `columns`
 array renders cells again.
 
 What the list reads once (`rowHeight`, the columns and their headers, the keymap) is compared as a string,
@@ -1047,9 +1048,10 @@ removed, which also lets a blur handler in the cell run while its row still exis
 new cell gets it back in a microtask: inside a `batch()`, which every template event handler is, the new
 rows render only when the handler ends.
 
-`selection` and `sort` are compared with the previous configuration and never with the grid. A host whose
-state lags behind the user by a render would otherwise undo the user's action, and an event would be
-needed for every correction.
+`selection` and `sort` are states both sides write, as `value` is on a control. The element stores what the
+user did before it fires the event, and any write by the host applies. Rows and a selection written together
+are shown together, and the report of a selected row that left with the old rows is dropped, because a
+listener that stores what it hears would put the old selection back.
 
 The tag and the grid are two nodes. The live region has to sit beside the grid, since a `role="grid"` may
 own only rows, and it has to leave the document with the element.

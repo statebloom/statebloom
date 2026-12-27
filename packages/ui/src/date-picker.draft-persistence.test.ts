@@ -31,7 +31,7 @@ async function keydown(target: Element, key: string): Promise<void> {
   await taskEnd();
 }
 
-describe('typed draft survives an unchanged-value configuration re-push', () => {
+describe('typed draft survives an unchanged value written again', () => {
   it('single: typing, an equal-value re-push, then blur commits the typed date', async () => {
     const onChange = vi.fn();
     const config: PickerOptions = {

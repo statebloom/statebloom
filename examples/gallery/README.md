@@ -168,9 +168,8 @@ that shows it, defined as described below.
 
 `src/sections/input.ts` is the complete example. Element primitives (the "element" kind in
 `packages/ui/README.md`) are inert until registered. Call the module's `define*()` with no
-argument as the first statement of `render()`, then use the default tag. An element declared with
-`declareElement()` takes attributes and properties, and has a factory; the others take one
-`.configuration` object as a property binding:
+argument as the first statement of `render()`, then use the default tag with its attributes and
+properties, or its factory:
 
 ```ts
 import { defineSwitch, switchControl } from '@statebloom/ui/switch';

@@ -104,7 +104,7 @@ export interface VListState<Row> {
   /** What every row and cell id of this list starts with. */
   readonly rowIdPrefix: string;
   rows: (Row | null)[];
-  /** False for a grid with a `keymap` and no `onSelectionChange`: it takes no selection gesture. */
+  /** `VirtualListOptions.multiselectable`: without it the grid takes no selection gesture. */
   readonly selectable: boolean;
   /** Roving cursor (focus): `aria-activedescendant`. */
   readonly selected: Signal<number>;

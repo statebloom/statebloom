@@ -136,27 +136,30 @@ export {
   type TableSortState,
 } from './table.js';
 // The two as elements, for a page or framework that does not render lit templates: `<sb-virtual-list>`
-// and `<sb-table>` are the containers, driven by one `configuration` property.
+// and `<sb-table>` are the containers. `virtualList()` and `table()` are their functions for lit.
 export {
   VIRTUAL_LIST_DEFAULT_TAG,
   VirtualListElement,
   defineVirtualList,
-  type CursorChangeDetail,
-  type EditCommitDetail,
-  type GridConfiguration,
-  type GridKeymap,
-  type RowActivateDetail,
-  type RowPreviewDetail,
-  type SelectionChangeDetail,
-  type VirtualListConfiguration,
-  type WindowChangeDetail,
+  virtualList,
+  type VirtualListFactoryOptions,
 } from './virtual-list-element.js';
+export type {
+  CursorChangeDetail,
+  EditCommitDetail,
+  GridKeymap,
+  RowActivateDetail,
+  RowPreviewDetail,
+  SelectionChangeDetail,
+  WindowChangeDetail,
+} from './grid-view.js';
 export {
   TABLE_DEFAULT_TAG,
   TableElement,
   defineTable,
+  table,
   type SortChangeDetail,
-  type TableConfiguration,
+  type TableFactoryOptions,
 } from './table-element.js';
 // `applyTableQuery`: the opt-in in-memory row model for Table's `TableQuery`. Table itself never
 // calls this. It is a separate resolver for a consumer whose data lives in memory rather than a

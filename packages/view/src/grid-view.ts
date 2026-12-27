@@ -1,0 +1,551 @@
+// `GridView`: the list or table inside `<sb-virtual-list>` (virtual-list-element.ts) and `<sb-table>`
+// (table-element.ts). `createVirtualList` needs a container that is already in the document and
+// takes changes through its handle; the elements take options. This turns the one into the other. Design
+// reasoning: packages/view/DESIGN.md, `grid-view.ts`.
+//
+// How written options become an update, once per render of the element:
+//   - The list is created once and handed stable options that read the current ones, so new
+//     formatters and cell functions never need a new list. Rendered rows run their cell functions
+//     again only when the `columns` array (or `rowAttrs`/`rowTestId`) is a new one.
+//   - `rows`, `start` and `count` are compared with those shown. Nothing changed: nothing is applied.
+//     Rows edited in place at their rank: a patch. Anything else: a reset, which `rowId` turns into
+//     moves, so the cursor, active cell, selection, open editor and scroll position all follow.
+//   - What the list reads once (row height, overscan, the set of columns, the keymap) is compared too;
+//     a change creates the list again on the same container, with its state carried over. Focus in a
+//     cell goes to the same control of the new cell, or to the grid when there is none.
+//   - `selection` is a state both sides write: the element stores what the user chose before it reports
+//     it, and what the host writes is applied.
+//
+// Rules:
+//   - The tag is a flex column and the container inside it fills it, so the host sizes the tag. Without a
+//     height every row renders, as in `createVirtualList`.
+//   - Everything the element renders is its own (ADR-0017). A cell that returns a DOM node leaves that
+//     node's content to the host.
+//   - No event fires for what the host itself changed, other than what the list reports after new rows
+//     (a selected row that is gone, a preview that shows another row).
+//   - A move in the document keeps the list. One that stays out is destroyed, with its observers,
+//     listeners and row effects, and created again on reconnect with its state.
+import { batch, signal } from './signals.js';
+import type { ProjectionDelta } from '@statebloom/boundaries';
+import { eventType } from './define-view.js';
+import type { FactoryOptions } from './element-declaration.js';
+import {
+  type Column,
+  type EditCommit,
+  type VirtualList,
+  type VirtualListKeymap,
+  type VirtualListOptions,
+  type VirtualListSelection,
+  type VirtualListSnapshot,
+} from './virtual-list.js';
+import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
+
+/** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, with a preview that
+ * the event `row-preview` reports. */
+export interface GridKeymap extends Omit<VirtualListKeymap<unknown>, 'preview'> {
+  /** The key that previews the cursor row. */
+  readonly preview?: { readonly key: string };
+}
+
+/** Detail of `row-activate`. */
+export interface RowActivateDetail<Row = unknown> {
+  readonly rank: number;
+  readonly row: Row | null;
+}
+
+/** Detail of `cursor-change`. */
+export interface CursorChangeDetail<Row = unknown> {
+  readonly rank: number;
+  readonly row: Row | null;
+}
+
+/** Detail of `selection-change`. */
+export interface SelectionChangeDetail<Row = unknown> {
+  /** Set after a select-all: every row of the result but these is selected. */
+  readonly all?: { readonly except: readonly string[] };
+  /** The ids of the selected rows; after a select-all, only of those in the current window. */
+  readonly ids: readonly string[];
+  readonly ranks: readonly number[];
+  readonly rows: ReadonlyArray<Row | null>;
+}
+
+/** Detail of `edit-commit`. */
+export type EditCommitDetail<Row = unknown> = Readonly<EditCommit<Row>>;
+
+/** Detail of `window-change`. */
+export interface WindowChangeDetail {
+  readonly end: number;
+  readonly start: number;
+}
+
+/** Detail of `row-preview`. */
+export interface RowPreviewDetail<Row = unknown> {
+  readonly open: boolean;
+  readonly rank: number;
+  readonly row: Row | null;
+}
+
+/** The options with an attribute that both grid elements have. */
+export const gridProps = {
+  /** The height of a row in CSS pixels. Every row has this height. */
+  rowHeight: { type: 'number' },
+  /** The height of the scrolling part in CSS pixels, for an environment without layout. Without it the
+   * element measures itself. */
+  viewportHeight: { type: 'number' },
+  /** How many rows are rendered beyond each edge of the visible part. Default 8. */
+  overscan: { type: 'number' },
+  /** Lets the user select several rows. Without it a click or an arrow key moves the one current row. */
+  multiselectable: false,
+  /** How many rows the whole result has. Default: `start` plus the rows given. */
+  count: { type: 'number' },
+  /** The rank of the first of `rows` in the whole result. */
+  start: 0,
+} as const;
+
+/** The options without an attribute that both grid elements have. */
+export const gridProperties = {
+  /** The rows, in order: all of them, or a window of a larger result with `start` and `count`. `null`
+   * holds the place of a row that is not loaded. Pass a new array to change them; the same array again
+   * is taken as unchanged. */
+  rows: undefined as readonly unknown[] | undefined,
+  /** The id of a row, which stays the same when the row changes or moves. The cursor, the selection and
+   * an open editor follow it from one array of `rows` to the next. */
+  rowId: undefined as ((row: never) => string) | undefined,
+  /** Attributes for a row, such as `data-task-id`. */
+  rowAttrs: undefined as ((row: never) => Record<string, string | undefined>) | undefined,
+  /** The `data-testid` of a row. */
+  rowTestId: undefined as ((row: never) => string | undefined) | undefined,
+  /** The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to
+   * select from code, which fires no event. */
+  selection: undefined as VirtualListSelection | undefined,
+  /** Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when
+   * the cursor moves. */
+  keymap: undefined as GridKeymap | undefined,
+  /** The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such
+   * as `minmax(0, 2fr)`. Default: columns of equal width. */
+  gridTemplateColumns: undefined as string | undefined,
+  /** What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default:
+   * the `row` message. */
+  announce: undefined as ((rank: number, count: number) => string) | undefined,
+};
+
+/** The events of both grid elements. */
+export const gridEvents = {
+  /** The user opened a row, with Enter or a click. */
+  'row-activate': eventType<RowActivateDetail>(),
+  /** The cursor moved to another row. */
+  'cursor-change': eventType<CursorChangeDetail>(),
+  /** Other rows are selected, or a selected row left the result. */
+  'selection-change': eventType<SelectionChangeDetail>(),
+  /** The user chose another value in a cell editor. */
+  'edit-commit': eventType<EditCommitDetail>(),
+  /** Other rows are in view, for a host that loads them as they are needed. */
+  'window-change': eventType<WindowChangeDetail>(),
+  /** The preview key opened or closed the preview of a row, or the preview shows another row. */
+  'row-preview': eventType<RowPreviewDetail>(),
+};
+
+/** The options and callbacks of the factories `virtualList()` and `table()` that depend on the row. */
+export interface GridRowOptions<Row, ColumnType extends Column<Row>> {
+  readonly columns: ReadonlyArray<ColumnType>;
+  readonly onCursorChange?: GridCallback<CursorChangeDetail<Row>>;
+  readonly onEditCommit?: GridCallback<EditCommitDetail<Row>>;
+  readonly onRowActivate?: GridCallback<RowActivateDetail<Row>>;
+  readonly onRowPreview?: GridCallback<RowPreviewDetail<Row>>;
+  readonly onSelectionChange?: GridCallback<SelectionChangeDetail<Row>>;
+  readonly rowAttrs?: ((row: Row) => Record<string, string | undefined>) | undefined;
+  readonly rowId: (row: Row) => string;
+  readonly rows: ReadonlyArray<Row | null>;
+  readonly rowTestId?: ((row: Row) => string | undefined) | undefined;
+}
+type GridCallback<Detail> = ((detail: Detail, event: CustomEvent<Detail>) => void) | undefined;
+
+/** The options object of a grid factory for rows of type `Row`. */
+export type GridFactoryOptions<D, Row, ColumnType extends Column<Row>> = GridRowOptions<
+  Row,
+  ColumnType
+> &
+  Omit<FactoryOptions<D>, keyof GridRowOptions<Row, ColumnType>>;
+
+/** What {@link GridView} reads from its element. */
+export interface GridOptions<Row, ColumnType extends Column<Row>> {
+  readonly announce: ((rank: number, count: number) => string) | undefined;
+  readonly columns: ReadonlyArray<ColumnType> | undefined;
+  readonly count: number | undefined;
+  readonly gridTemplateColumns: string | undefined;
+  readonly keymap: GridKeymap | undefined;
+  readonly multiselectable: boolean;
+  readonly overscan: number | undefined;
+  readonly rowAttrs: ((row: Row) => Record<string, string | undefined>) | undefined;
+  readonly rowHeight: number | undefined;
+  readonly rowId: ((row: Row) => string) | undefined;
+  readonly rows: ReadonlyArray<Row | null> | undefined;
+  readonly rowTestId: ((row: Row) => string | undefined) | undefined;
+  readonly selection: VirtualListSelection | undefined;
+  readonly start: number;
+  readonly testId: string | undefined; // parse-once-exempt: the text of a DOM attribute
+  readonly viewportHeight: number | undefined;
+}
+
+/** The options one update shows, with the required ones there. */
+interface Applied<Row, ColumnType extends Column<Row>> extends GridOptions<Row, ColumnType> {
+  readonly columns: ReadonlyArray<ColumnType>;
+  readonly rowHeight: number;
+  readonly rowId: (row: Row) => string;
+  readonly rows: ReadonlyArray<Row | null>;
+}
+
+/** The list or table a {@link GridView} drives. */
+export interface GridParts<Row> {
+  apply(delta: ProjectionDelta<Row>): void;
+  destroy(): void;
+  readonly list: VirtualList<Row>;
+}
+
+/** What an element gives its {@link GridView}. */
+export interface GridHost<Row, ColumnType extends Column<Row>, Parts extends GridParts<Row>> {
+  /** Create the list or table on `options.container`. */
+  create(options: VirtualListOptions<Row> & { readonly columns: ReadonlyArray<ColumnType> }): Parts;
+  /** Fire the event `name` from the element. */
+  emit(name: string, detail: unknown): void;
+  /** The built-in text for a row, by 1-based position. */
+  rowText(position: number, count: number): string;
+  /** Store the selection the user made. */
+  select(selection: VirtualListSelection): void;
+  /** What the list or table reads only when it is created, beside what every grid does. */
+  shape?(columns: ReadonlyArray<ColumnType>): unknown;
+}
+
+/** A control by the row and column it belongs to, which can have another place in the new list. */
+interface HeldControl {
+  readonly columnKey: string;
+  readonly place: CellControl;
+  readonly rowId: string; // parse-once-exempt: the consumer's own row id, as `rowId` returns it
+}
+
+/** Where the rows are in the result. */
+function windowOf<Row, ColumnType extends Column<Row>>({
+  count,
+  rows,
+  start,
+}: Applied<Row, ColumnType>) {
+  return { count: count ?? start + rows.length, rows: rows as Row[], start };
+}
+
+const resetTo = <Row, ColumnType extends Column<Row>>(
+  options: Applied<Row, ColumnType>
+): ProjectionDelta<Row> => ({ result: windowOf(options), type: 'reset' });
+
+/** The delta that takes the list from `before` to `next`, or `null` when they show the same. */
+function deltaBetween<Row, ColumnType extends Column<Row>>(
+  before: Applied<Row, ColumnType>,
+  next: Applied<Row, ColumnType>
+): ProjectionDelta<Row> | null {
+  const { count, start } = windowOf(next);
+  const old = windowOf(before);
+  if (start === old.start && count === old.count) {
+    if (next.rows === before.rows) return null;
+    if (next.rows.length === before.rows.length) {
+      const changes: Array<{ pos: number; row: Row | null }> = [];
+      let moved = false;
+      for (const [i, row] of next.rows.entries()) {
+        const was = before.rows[i] ?? null;
+        if (Object.is(was, row)) continue;
+        if (was === null || row === null || before.rowId(was) !== next.rowId(row)) {
+          moved = true;
+          break;
+        }
+        changes.push({ pos: start + i, row });
+      }
+      if (!moved) return changes.length === 0 ? null : { changes, count, type: 'patch' };
+    }
+  }
+  return resetTo(next);
+}
+
+/** The list or table of one element. See the file header. */
+export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridParts<Row>> {
+  /** What the element renders: the `role="grid"`. */
+  public readonly container: HTMLElement;
+  readonly #host: GridHost<Row, ColumnType, Parts>;
+  /** The options the list shows. */
+  #applied: Applied<Row, ColumnType> | null = null;
+  /** The options of the update under way, or of the last one. */
+  #next: Applied<Row, ColumnType> | null = null;
+  #parts: Parts | null = null;
+  /** The selection the list has, as the host wrote it or the user made it. */
+  #selection: VirtualListSelection | undefined;
+  /** Whether the update under way replaces the selection, so a report about the old one is void. */
+  #replacesSelection = false;
+  /** What the list was created from; see {@link #shapeOf}. */
+  #shape = '';
+  #snapshot: VirtualListSnapshot | undefined;
+  /** The control that had focus when its list was destroyed, until the new one has rendered. */
+  #heldControl: HeldControl | null = null;
+  #scrollLeft = 0;
+  #scrollTop = 0;
+  // Read by the rendered cells, so that a new array renders them again.
+  readonly #columns = signal<ReadonlyArray<ColumnType>>([]);
+  readonly #rowAttrs = signal<Applied<Row, ColumnType>['rowAttrs']>(undefined);
+  readonly #rowTestId = signal<Applied<Row, ColumnType>['rowTestId']>(undefined);
+
+  public constructor(host: GridHost<Row, ColumnType, Parts>) {
+    this.#host = host;
+    const container = (this.container = document.createElement('div'));
+    // The list makes it focusable, and undoes that when it is destroyed; with one of its own the grid
+    // keeps focus while a list is replaced by another.
+    container.tabIndex = 0;
+    container.style.flex = '1 1 auto';
+    container.style.minHeight = '0';
+    container.addEventListener('scroll', this.#onScroll, { passive: true });
+  }
+
+  /** The list or table, while there is one. */
+  public get parts(): Parts | null {
+    return this.#parts;
+  }
+
+  /** Show the options of the element, named `label`. The element calls it after each render. Without the
+   * container in the page, because a required option is gone, it forgets the user's place. */
+  public update(options: GridOptions<Row, ColumnType>, label: string): void {
+    const { container } = this;
+    if (!container.isConnected) {
+      this.#destroy();
+      this.#applied = null;
+      this.#snapshot = undefined;
+      this.#selection = undefined;
+      this.#scrollTop = 0;
+      this.#scrollLeft = 0;
+      return;
+    }
+    const next = (this.#next = {
+      announce: options.announce,
+      columns: options.columns!,
+      count: options.count,
+      gridTemplateColumns: options.gridTemplateColumns,
+      keymap: options.keymap,
+      multiselectable: options.multiselectable,
+      overscan: options.overscan,
+      rowAttrs: options.rowAttrs,
+      rowHeight: options.rowHeight!,
+      rowId: options.rowId!,
+      rowTestId: options.rowTestId,
+      rows: options.rows!,
+      selection: options.selection,
+      start: options.start,
+      testId: options.testId,
+      viewportHeight: options.viewportHeight,
+    });
+    const before = this.#applied;
+    const shape = JSON.stringify(this.#shapeOf(next));
+    const recreate = this.#parts === null || shape !== this.#shape;
+    if (recreate) {
+      this.#holdFocus();
+      // A blur handler in the cell had the element show newer options.
+      if (this.#next !== next) return;
+    }
+    // One flush, so no rendered row meets the new cell functions with its old data.
+    batch(() => {
+      if (recreate) this.#destroy();
+      this.#columns.set(next.columns);
+      this.#rowAttrs.set(next.rowAttrs);
+      this.#rowTestId.set(next.rowTestId);
+      this.#applied = next;
+      const parts = (this.#parts ??= this.#host.create(this.#optionsFor(next)));
+      this.#shape = shape;
+      container.setAttribute('aria-label', label);
+      if (next.testId === undefined) delete container.dataset['testid'];
+      else container.dataset['testid'] = next.testId;
+      if (next.gridTemplateColumns === undefined) container.style.removeProperty('--vlist-cols');
+      else container.style.setProperty('--vlist-cols', next.gridTemplateColumns);
+      this.#replacesSelection = next.selection !== this.#selection;
+      // A new list gets the rows its carried state belongs to first, so the state follows them.
+      if (recreate && before !== null) parts.apply(resetTo(before));
+      const delta = before === null ? resetTo(next) : deltaBetween(before, next);
+      if (delta !== null) parts.apply(delta);
+      if (this.#replacesSelection) {
+        this.#replacesSelection = false;
+        this.#selection = next.selection;
+        parts.list.setSelection(next.selection ?? []);
+      }
+    });
+    if (recreate) this.restoreScroll();
+  }
+
+  /** The element left the document. A move disconnects and connects again in one go; only an element
+   * that stays out lets go. */
+  public disconnected(): void {
+    queueMicrotask(() => {
+      if (!this.container.isConnected) this.#destroy();
+    });
+  }
+
+  /** Put the scroll position back, which the browser drops when an element is moved. */
+  public restoreScroll(): void {
+    const { container } = this;
+    // Setting them also notifies `#onScroll`, so read both first.
+    const [top, left] = [this.#scrollTop, this.#scrollLeft];
+    container.scrollTop = top;
+    container.scrollLeft = left;
+  }
+
+  #shapeOf(options: Applied<Row, ColumnType>): unknown[] {
+    const { columns, keymap, multiselectable, overscan, rowHeight, viewportHeight } = options;
+    return [
+      rowHeight,
+      overscan,
+      viewportHeight,
+      multiselectable,
+      columns.map((column) => [column.key, column.header, column.edit !== undefined]),
+      keymap && [keymap.keepSelection, keymap.preview?.key, keymap.toggleSelection],
+      this.#host.shape?.(columns),
+    ];
+  }
+
+  /** The column at `index`, as the list keeps it: it reads the current options' column. */
+  #column(index: number, column: ColumnType): ColumnType {
+    const columns = this.#columns;
+    const current = (): ColumnType => columns()[index] ?? column;
+    return {
+      ...column,
+      cell: (row: Row) => current().cell(row),
+      ...(column.edit && {
+        edit: {
+          get options() {
+            return (current().edit ?? column.edit!).options;
+          },
+          value: (row: Row) => (current().edit ?? column.edit!).value(row),
+        },
+      }),
+    };
+  }
+
+  /**
+   * Before the rows go, move focus from a cell to the grid, which stays, and remember the control.
+   * {@link #returnFocus} runs in a microtask, since the new rows are not there yet when the
+   * options were written inside a `batch()`, as in any template event handler.
+   */
+  #holdFocus(): void {
+    const { container } = this;
+    const before = this.#applied;
+    if (this.#parts === null || before === null) return;
+    this.#parts.list.cancelEdit(); // gives focus back to the grid itself
+    const focused = focusedIn(container);
+    if (focused === null || focused === container || !container.contains(focused)) return;
+    const place = locateControl(container, focused);
+    const row = place && before.rows[place.rank - before.start];
+    if (place && row) {
+      const { key: columnKey } = before.columns[place.column]!;
+      this.#heldControl = { columnKey, place, rowId: before.rowId(row) };
+      queueMicrotask(this.#returnFocus);
+    }
+    container.focus({ preventScroll: true });
+  }
+
+  /** Focus the held control's counterpart, unless focus has left the grid since. */
+  readonly #returnFocus = (): void => {
+    const held = this.#heldControl;
+    this.#heldControl = null;
+    const applied = this.#applied;
+    const { container } = this;
+    if (held === null || applied === null || this.#parts === null) return;
+    if (focusedIn(container) !== container) return;
+    const { columns, rowId, rows, start } = applied;
+    const at = rows.findIndex((row) => row !== null && rowId(row) === held.rowId);
+    const column = columns.findIndex(({ key }) => key === held.columnKey);
+    if (at === -1 || column === -1) return;
+    // The list renders the rows at the restored scroll position on its scroll event, which is later.
+    this.#parts.apply(resetTo(applied));
+    focusControl(container, { ...held.place, column, rank: start + at });
+  };
+
+  /** The options the list keeps for its whole life; every function reads the current options. */
+  #optionsFor({
+    columns,
+    keymap,
+    multiselectable,
+    overscan,
+    rowHeight,
+    viewportHeight,
+  }: Applied<Row, ColumnType>): VirtualListOptions<Row> & {
+    readonly columns: ReadonlyArray<ColumnType>;
+  } {
+    const host = this.#host;
+    const current = (): Applied<Row, ColumnType> => this.#applied!;
+    return {
+      announce: (rank, count) => current().announce?.(rank, count) ?? host.rowText(rank + 1, count),
+      columns: columns.map((column, index) => this.#column(index, column)),
+      container: this.container,
+      multiselectable,
+      onActivate: (rank, row) =>
+        host.emit('row-activate', { rank, row } satisfies RowActivateDetail<Row>),
+      onEditCommit: (commit) => host.emit('edit-commit', commit satisfies EditCommitDetail<Row>),
+      onSelect: (rank, row) =>
+        host.emit('cursor-change', { rank, row } satisfies CursorChangeDetail<Row>),
+      onSelectionChange: (ranks, rows, ids = [], all) => {
+        if (this.#replacesSelection) return;
+        this.#selection = all ?? ids;
+        host.select(this.#selection);
+        host.emit('selection-change', {
+          ids,
+          ranks,
+          rows,
+          ...(all && { all }),
+        } satisfies SelectionChangeDetail<Row>);
+      },
+      onWindowChange: (start, end) =>
+        host.emit('window-change', { end, start } satisfies WindowChangeDetail),
+      rowAttrs: (row) => this.#rowAttrs()?.(row) ?? {},
+      rowHeight,
+      rowId: (row) => current().rowId(row),
+      rowTestId: (row) => this.#rowTestId()?.(row),
+      ...(keymap && { keymap: this.#keymap(keymap) }),
+      ...(overscan !== undefined && { overscan }),
+      ...(this.#snapshot && { restore: this.#snapshot }),
+      ...(viewportHeight !== undefined && { viewportHeight }),
+    };
+  }
+
+  #keymap({ preview, ...keymap }: GridKeymap): VirtualListKeymap<Row> {
+    return {
+      ...keymap,
+      ...(preview && {
+        preview: {
+          key: preview.key,
+          onPreview: (rank, row, open) =>
+            this.#host.emit('row-preview', { open, rank, row } satisfies RowPreviewDetail<Row>),
+        },
+      }),
+    };
+  }
+
+  #destroy(): void {
+    const parts = this.#parts;
+    if (parts === null) return;
+    this.#onScroll(); // a scroll whose event has not been delivered yet
+    parts.list.cancelEdit();
+    this.#snapshot = parts.list.snapshot();
+    this.#parts = null;
+    parts.destroy();
+  }
+
+  readonly #onScroll = (): void => {
+    const { container } = this;
+    // Leaving the document resets the position; that is not the user's scroll.
+    if (!container.isConnected || this.#parts === null) return;
+    this.#scrollTop = container.scrollTop;
+    this.#scrollLeft = container.scrollLeft;
+  };
+}
+
+// The events both grid elements fire.
+declare global {
+  interface HTMLElementEventMap {
+    'cursor-change': CustomEvent<CursorChangeDetail>;
+    'edit-commit': CustomEvent<EditCommitDetail>;
+    'row-activate': CustomEvent<RowActivateDetail>;
+    'row-preview': CustomEvent<RowPreviewDetail>;
+    'selection-change': CustomEvent<SelectionChangeDetail>;
+    'window-change': CustomEvent<WindowChangeDetail>;
+  }
+}

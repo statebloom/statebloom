@@ -18,6 +18,7 @@ export {
   TABLE_DEFAULT_TAG,
   TableElement,
   defineTable,
+  table,
   type SortChangeDetail,
-  type TableConfiguration,
+  type TableFactoryOptions,
 } from './table-element.js';

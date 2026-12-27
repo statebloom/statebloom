@@ -39,6 +39,7 @@ function mount(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {})
     overscan: 2,
     rowHeight: ROW_H,
     viewportHeight: 100,
+    multiselectable: true,
     ...opts,
   });
   const rows = Array.from({ length: 6 }, (_, i) => ({

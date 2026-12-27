@@ -42,7 +42,7 @@ export async function mountVueComponent(
           tag,
           {
             ...inputs.value.attributes,
-            // `:configuration.prop="value"`
+            // `:options.prop="value"`
             ...Object.fromEntries(
               Object.entries(inputs.value.properties).map(([name, value]) => [`.${name}`, value])
             ),

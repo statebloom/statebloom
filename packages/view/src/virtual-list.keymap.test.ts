@@ -32,6 +32,7 @@ function mount(opts: Partial<VirtualListOptions<Row>> = {}, rows = FIVE): Virtua
     columns: [{ key: 'title', cell: (r) => r.title }],
     viewportHeight: 200,
     rowId: (r) => r.id,
+    multiselectable: true,
     ...opts,
   });
   destroy = () => list.destroy();
@@ -278,20 +279,23 @@ describe('VirtualList keymap: selection', () => {
 });
 
 describe('VirtualList keymap: a grid nothing selects in', () => {
-  it('sets aria-multiselectable only with onSelectionChange; without a keymap always', () => {
+  it('is what every grid is without `multiselectable`', () => {
+    for (const opts of [{}, { keymap: {} }, { onSelectionChange: () => {} }]) {
+      mount({ ...opts, multiselectable: false });
+      expect(container.hasAttribute('aria-multiselectable')).toBe(false);
+      destroy?.();
+    }
     mount({ keymap: {} });
-    expect(container.hasAttribute('aria-multiselectable')).toBe(false);
-    destroy?.();
-    mount({ keymap: {}, onSelectionChange: () => {} });
-    expect(container.getAttribute('aria-multiselectable')).toBe('true');
-    destroy?.();
-    mount();
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });
 
   it('takes no selection key and no modifier click, and still moves and activates', () => {
     const onActivate = vi.fn();
-    const list = mount({ keymap: { toggleSelection: ['x'] }, onActivate });
+    const list = mount({
+      keymap: { toggleSelection: ['x'] },
+      multiselectable: false,
+      onActivate,
+    });
     list.selectIndex(1);
     for (const [k, init] of [
       ['x', {}],
@@ -388,7 +392,7 @@ describe('createTable keymap', () => {
       viewportHeight: 200,
       columns: [{ key: 'title', cell: (r) => r.title, sortable: true }],
       rowId: (r) => r.id,
-      onSelectionChange: () => {},
+      multiselectable: true,
       keymap: { preview: { key: 'p', onPreview }, toggleSelection: ['x'] },
     });
     destroy = () => table.destroy();

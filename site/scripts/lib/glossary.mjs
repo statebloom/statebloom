@@ -105,7 +105,7 @@ export const GLOSSARY = [
     id: 'mount-star',
     term: '`mount*`',
     definition:
-      'Functions shaped `mount*(container, …) => Dispose` that put a hand-written element into a container and return a function that removes it. They belong to the eject path, where an element takes its inputs through one typed configuration; `@statebloom/view` exports none, and new components use `defineView`.',
+      'Functions shaped `mount*(container, …) => Dispose` that put a hand-written element into a container and return a function that removes it. They belong to the eject path, where an element takes its inputs through one typed options object; `@statebloom/view` exports none, and new components use `defineView`.',
     see: { title: 'Tutorial: Stage 2 to Stage 3, the eject', path: '/tutorial/#stage-2--stage-3-the-eject' },
   },
   {

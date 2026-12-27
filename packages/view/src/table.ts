@@ -152,6 +152,8 @@ export interface TableOptions<Row> {
   keymap?: VirtualListOptions<Row>['keymap'];
   /** Overrides the built-in text of the header. `announce` is the text of the rows. */
   messages?: Partial<TableMessages>;
+  /** See `VirtualListOptions.multiselectable`. */
+  multiselectable?: boolean;
   onActivate?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
   onSelect?: (rank: number, row: Row | null) => void;

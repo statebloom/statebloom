@@ -1,6 +1,6 @@
 // Shared data for the "one spectrum" tutorial: a single filterable member picker component walks
 // through all three authoring stages (`defineView`, `defineView` + a controller, and the ejected
-// element + `mount*` + configuration split), and every stage reads from this same `Member[]` +
+// element + `mount*` + options split), and every stage reads from this same `Member[]` +
 // `filterMembers` pair. That is what makes "the same component" a literal claim rather than three
 // components that look alike: the data and the filter logic never change, only the authoring shape
 // around them.

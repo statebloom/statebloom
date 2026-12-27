@@ -4,7 +4,6 @@ import {
   defineTable,
   type SortDirection,
   type TableColumn,
-  type TableSortState,
 } from '@statebloom/view/table';
 import { html, signal } from '@statebloom/view/view';
 import { mountInto } from '../mount.js';
@@ -41,24 +40,20 @@ function elementDemo(): HTMLElement {
   const tasks = makeTasks(200);
   const element = document.createElement('sb-table');
   element.className = 'gallery-vlist';
-  const show = (sort: TableSortState | null): void => {
-    const query = { columnFilters: {}, globalFilter: '', sort };
-    element.configuration = {
-      caption: 'Tasks, element',
-      columns: ELEMENT_COLUMNS,
-      gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
-      overscan: 0,
-      rowHeight: 36,
-      rowId: (row: Task) => row.id,
-      rows: applyTableQuery(tasks, query, ELEMENT_COLUMNS),
-      sort,
-      viewportHeight: 216,
-    };
-  };
-  element.addEventListener('sort-change', ({ detail: { columnKey, direction } }) =>
-    show(direction === 'none' ? null : { columnKey, direction })
-  );
-  show(null);
+  Object.assign(element, {
+    caption: 'Tasks, element',
+    columns: ELEMENT_COLUMNS,
+    gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)',
+    overscan: 0,
+    rowHeight: 36,
+    rowId: (row: Task) => row.id,
+    rows: tasks,
+    viewportHeight: 216,
+  });
+  element.addEventListener('sort-change', () => {
+    const query = { columnFilters: {}, globalFilter: '', sort: element.sort ?? null };
+    element.rows = applyTableQuery(tasks, query, ELEMENT_COLUMNS);
+  });
   return element;
 }
 
@@ -132,6 +127,7 @@ export const section: GallerySection = {
         ],
         container,
         gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)',
+        multiselectable: true,
         onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onSelectionChange: (ranks, _rows, _ids, all) =>
           selected.set(all === undefined ? `${ranks.length} rows` : 'every row'),

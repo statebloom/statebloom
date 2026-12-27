@@ -46,3 +46,10 @@ gone. Migration: set the options as properties and `open = true`; close it with 
 **Breaking:** `dialog()`, `alertDialog()` and `drawer()` take `heading` in place of `title`, and `persistent: true`
 in place of `dismissable: false`. `update()` shows the new options at the end of the current task, and
 `destroy()` during the exit animation of a drawer no longer calls `onClose`.
+
+`<sb-virtual-list>` and `<sb-table>` take each option as an attribute or a property, and render once for all
+writes of one task. `selection` and `sort` follow the user and can be read at any time.
+
+**Breaking:** `createVirtualList()`, `createTable()` and the two elements let the user select several rows only
+with `multiselectable`. Before, every grid without a `keymap` did, and one with a `keymap` did when it had
+`onSelectionChange`. Migration: add `multiselectable: true` where users select several rows.

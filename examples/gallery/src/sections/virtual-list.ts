@@ -21,30 +21,27 @@ function elementDemo(): TemplateResult {
       edit: { options: TASK_STATUSES, value: (row: Task) => row.status },
     },
   ];
-  const show = (): void => {
-    element.configuration = {
-      columns,
-      label: 'Tasks, element',
-      overscan: 0,
-      rowHeight: 36,
-      rowId: (row: Task) => row.id,
-      rows,
-      selection: chosen(),
-      viewportHeight: 216,
-    };
-  };
+  Object.assign(element, {
+    columns,
+    label: 'Tasks, element',
+    multiselectable: true,
+    overscan: 0,
+    rowHeight: 36,
+    rowId: (row: Task) => row.id,
+    rows,
+    viewportHeight: 216,
+  });
   element.addEventListener('edit-commit', ({ detail }) => {
     const status = TASK_STATUSES.find(({ value }) => value === detail.value)!.value;
     rows = rows.with(detail.rank, { ...(detail.row as Task), status });
-    show();
+    element.rows = rows;
   });
   element.addEventListener('selection-change', ({ detail }) => {
     if (detail.all === undefined) chosen.set(detail.ids);
   });
-  show();
   const pick = (): void => {
     chosen.set(['task-2', 'task-4']);
-    show();
+    element.selection = chosen();
   };
   return html`${element}
     <div class="gallery-row">
@@ -128,6 +125,7 @@ export const section: GallerySection = {
           },
         ],
         container,
+        multiselectable: true,
         onActivate: (_rank, row) => opened.set(row?.title ?? 'none'),
         onEditCommit: ({ columnKey, rank, row, value }) => {
           const next = { ...row, [columnKey]: value } as Task;

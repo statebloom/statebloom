@@ -168,10 +168,6 @@ the user pauses. It sits in the middle of the commonly cited 150-400ms search-as
 which the factory attaches as a listener on the tag. There is one channel on the element, so a host
 framework and a same-runtime application hear the same thing.
 
-The elements that still take a `configuration` object with callbacks keep them until each moves to
-properties. They fire the events below already, so a callback there is the second channel and goes
-with `configuration`.
-
 ### Why not callback properties
 
 **No framework host delivers an `on*`-named property to an element as a DOM property.** Measured against

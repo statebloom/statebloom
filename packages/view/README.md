@@ -34,8 +34,8 @@ independent halves that compose but do not depend on each other beyond the share
 | `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, and `formControl()`, which gives an element the members of a native form control. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                                                                                                                                                                                 | Stable — subpath only; not in the root barrel.                     |
 | `@statebloom/view/messages`       | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Subpath only; not in the root barrel.                              |
 | `@statebloom/view/overlays`       | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                                                                                                                                        | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`) and their types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`) and `applyTableQuery`, with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Stable; a tree-shakeable subset of the root export, graph-checked. |
+| `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`) and their types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Stable; a tree-shakeable subset of the root export, graph-checked. |
+| `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/context`        | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/announcer`      | `announce`, `mountAnnouncer` and `teardownAnnouncer`, the screen-reader announcer, with its options and timing constants. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/anchor`         | `AnchorController` and its engine, options and `Placement` types, for anchored positioning without `AnimationController`. Its only third-party import is `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable; a tree-shakeable subset of the root export, graph-checked. |
@@ -132,7 +132,7 @@ StateBloom's authoring surface is exactly **two idioms**:
 
 1. **`defineView`** (`src/define-view.ts`): the low-ceremony factory for components. One call
    generates the custom-element class, its render effect, and its `props` external-input channel,
-   replacing a three-unit split (element class + `mount*` controller + `el.configuration` setter
+   replacing a three-unit split (element class + `mount*` controller + `el.options` setter
    handshake) with one call.
 2. **The `ReactiveController` protocol** (ADR-0006): the unit of composable _behavior_. A controller
    implements the `hostConnected`/`hostDisconnected`/`hostUpdate`/`hostUpdated` lifecycle edges against
@@ -470,12 +470,12 @@ tags, `:state()` names, events and `data-*` names in the table follow the stabil
 | `sb-select-content`    | `:state(open)`                                          | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                    |
 | `sb-select-item`       | `:state(selected)` `:state(disabled)`                   | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                    |
 | `sb-select-trigger`    | `:state(open)` `:state(disabled)` `:state(placeholder)` | none                                                                                                        | `data-select-trigger` `data-select-content` `data-select-item` `data-highlighted`                                                                                                             | none                                                                                                                                                    |
-| `sb-table`             | none                                                    | `sort-change` `row-activate` `edit-commit` `cursor-change` `window-change` `selection-change` `row-preview` | none                                                                                                                                                                                          | none                                                                                                                                                    |
+| `sb-table`             | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview` `sort-change` | none                                                                                                                                                                                          | none                                                                                                                                                    |
 | `sb-toaster`           | none                                                    | none                                                                                                        | `data-toast-id` `data-toast-persistent` `data-toast-type`                                                                                                                                     | none                                                                                                                                                    |
 | `sb-toggle`            | `:state(on)` `:state(disabled)`                         | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                    |
 | `sb-toggle-group`      | none                                                    | `input` `change`                                                                                            | `data-toggle-item`                                                                                                                                                                            | none                                                                                                                                                    |
 | `sb-tooltip`           | none                                                    | none                                                                                                        | `data-tooltip-trigger` `data-tooltip-content`                                                                                                                                                 | none                                                                                                                                                    |
-| `sb-virtual-list`      | none                                                    | `row-activate` `edit-commit` `cursor-change` `window-change` `selection-change` `row-preview`               | none                                                                                                                                                                                          | none                                                                                                                                                    |
+| `sb-virtual-list`      | none                                                    | `row-activate` `cursor-change` `selection-change` `edit-commit` `window-change` `row-preview`               | none                                                                                                                                                                                          | none                                                                                                                                                    |
 
 <!-- /generated:view-element-hooks -->
 
@@ -944,15 +944,20 @@ warning.
 ## Grids as elements
 
 `<sb-virtual-list>` and `<sb-table>` are `createVirtualList` and `createTable` for a page or framework
-that does not render lit templates. The tag is the container: give it a height, register it, and set one
-`configuration` property.
+that has no container to hand over. The tag is the container: give it a height and register it. Text and
+numbers are attributes; rows, columns and functions are properties.
+
+```html
+<sb-table caption="Tasks" row-height="36" multiselectable></sb-table>
+```
 
 ```js
 import { applyTableQuery, defineTable } from '@statebloom/view/table';
 
 defineTable(); // registers <sb-table>
 
-const columns = [
+const table = document.querySelector('sb-table');
+table.columns = [
   {
     cell: (row) => row.title,
     header: 'Task',
@@ -961,56 +966,55 @@ const columns = [
     value: (row) => row.title,
   },
 ];
-const table = document.querySelector('sb-table');
-function show(sort) {
-  table.configuration = {
-    caption: 'Tasks',
-    columns,
-    rowHeight: 36,
-    rowId: (row) => row.id,
-    rows: applyTableQuery(tasks, { columnFilters: {}, globalFilter: '', sort }, columns),
-    sort,
-  };
-}
-table.addEventListener('sort-change', ({ detail: { columnKey, direction } }) =>
-  show(direction === 'none' ? null : { columnKey, direction })
-);
-show(null);
+table.rowId = (row) => row.id;
+table.rows = tasks;
+table.addEventListener('sort-change', () => {
+  const query = { columnFilters: {}, globalFilter: '', sort: table.sort };
+  table.rows = applyTableQuery(tasks, query, table.columns);
+});
 ```
 
-`configuration` takes the options of the function without `container`, plus the data and state that the
-handle's methods take otherwise. To change anything, set a new `configuration`:
+In a lit template, `virtualList()` and `table()` take the same options and a callback for each event:
 
-| Field                             | Meaning                                                                                                                     |
+```ts
+table({ caption: 'Tasks', columns, onSortChange: load, rowHeight: 36, rowId, rows: rows() });
+```
+
+`caption` (`label` on `sb-virtual-list`), `row-height`, `columns`, `rows` and `rowId` are required; until
+they are there the element shows nothing. Writes in one task show together, and `updateComplete` resolves
+after them. `selectIndex()` and the other methods show them first.
+
+| Option                            | Meaning                                                                                                                     |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `rows`                            | The rows in order. `null` holds the place of a row that is not loaded. The same array again is taken as unchanged.          |
 | `start`, `count`                  | For a window of a larger result: the rank of the first row, and the length of the result. Answer `window-change` with them. |
-| `rowId`                           | Required. The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                      |
-| `selection`                       | The selected ids, or `{ except }` for all but those. Omit it to leave the selection to the user.                            |
-| `multiselectable`                 | With a `keymap`: whether several rows can be selected. Default: whether there is an `onSelectionChange`.                    |
+| `rowId`                           | The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                                |
+| `multiselectable`                 | Lets the user select several rows. Without it only the cursor row is marked.                                                |
+| `selection`                       | The selected ids, or `{ except }` for all but those.                                                                        |
 | `sort`, `filters`, `globalFilter` | `sb-table` only: what the headers show. The element does not sort or filter `rows`.                                         |
 
-`selection` and `sort` are applied when they differ from the previous configuration's, so rendering again
-before you stored the user's choice does not undo it. Cells render again when `columns` is a new array;
-keep the array when nothing in it changed. Adding, removing or renaming a column, and changing the row
-height or the keymap, builds the grid anew with its cursor, selection and scroll position. Focus in a
-cell returns to the same control of that row and column, or to the grid when it is gone. Setting
-`configuration` to `null` forgets all of this.
+`selection` and `sort` follow the user, and are current when their event fires. A write always applies and
+fires no event, so write them only to change them: a new array with the ids from before the user's choice
+undoes that choice. Cells render again when `columns` is a new array; keep the array when nothing in it
+changed. Adding, removing or renaming a column, and changing the row height or the keymap, builds the grid
+anew with its cursor, selection and scroll position. Focus in a cell returns to the same control of that
+row and column, or to the grid when it is gone. Taking a required option away removes the grid with its
+cursor and scroll position.
 
 A cell returns a string, a number, a DOM node or a lit template. Return the same node for the same row
 each time, or its state is lost when the cell renders again.
 
-Each callback also has an event, which bubbles:
+The events bubble:
 
-| Event              | Callback             | Detail                            |
-| ------------------ | -------------------- | --------------------------------- |
-| `row-activate`     | `onActivate`         | `{ rank, row }`                   |
-| `cursor-change`    | `onSelect`           | `{ rank, row }`                   |
-| `selection-change` | `onSelectionChange`  | `{ ranks, rows, ids, all }`       |
-| `edit-commit`      | `onEditCommit`       | `{ columnKey, rank, row, value }` |
-| `window-change`    | `onWindowChange`     | `{ start, end }`                  |
-| `row-preview`      | `keymap`'s `preview` | `{ rank, row, open }`             |
-| `sort-change`      | `onSort`             | `{ columnKey, direction }`        |
+| Event              | Detail                            |
+| ------------------ | --------------------------------- |
+| `row-activate`     | `{ rank, row }`                   |
+| `cursor-change`    | `{ rank, row }`                   |
+| `selection-change` | `{ ranks, rows, ids, all }`       |
+| `edit-commit`      | `{ columnKey, rank, row, value }` |
+| `window-change`    | `{ start, end }`                  |
+| `row-preview`      | `{ rank, row, open }`             |
+| `sort-change`      | `{ columnKey, direction }`        |
 
 `focus()`, `selectIndex(rank)`, `beginEdit(columnKey?)` and `closePreview()` are methods. In TypeScript,
 name the row type where you hold the element: `VirtualListElement<Task>`, `TableElement<Task>`.
@@ -1020,7 +1024,7 @@ it is inserted again.
 
 ## Grid selection by row identity
 
-With `rowId` set, `createVirtualList`'s multi-selection is a set of row **ids**. A selected
+Pass `multiselectable: true` to let the user select several rows. With `rowId` set, `createVirtualList`'s multi-selection is a set of row **ids**. A selected
 row stays selected (as itself) while it is out of view, through any insert, delete or re-rank, and
 leaves the selection only when a delta delivers the whole result without it. `onSelectionChange`'s
 `ids` is therefore the selection; `ranks` and `rows` cover only the selected rows whose position the
@@ -1058,7 +1062,8 @@ one in a custom element's open shadow root. Give a custom clickable element one 
 
 `createVirtualList` and `createTable` are one Tab stop. They keep focus on the grid container and name
 the focused row or cell with `aria-activedescendant`. Arrow Left/Right reach every cell of the row;
-selection is always of whole rows.
+selection is always of whole rows. The keys that extend, toggle or clear a selection work with
+`multiselectable`; see [the keymap](#grid-keymap) for a grid without it.
 
 | Key                              | Action                                                                                                                            |
 | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -1152,6 +1157,7 @@ import { createVirtualList } from '@statebloom/view/virtual-list';
 const list = createVirtualList<Task>({
   columns,
   container,
+  multiselectable: true,
   rowHeight: 36,
   rowId: (row) => row.id,
   onSelectionChange: (_ranks, _rows, ids) => showBulkActions(ids),
@@ -1183,7 +1189,7 @@ const list = createVirtualList<Task>({
 A key is named by its `KeyboardEvent.key` (`Space` for the space bar) with an optional `Shift+`
 prefix; letter case is ignored, and Ctrl, Cmd and Alt chords cannot be named.
 
-With a keymap and no `onSelectionChange`, the grid sets no `aria-multiselectable` and leaves Space,
+Without `multiselectable`, with or without a keymap, the grid sets no `aria-multiselectable` and leaves Space,
 Escape, Ctrl/Cmd + A, Ctrl/Cmd + Space, Ctrl/Cmd + Arrow, Shift + a move key and Ctrl/Cmd/Shift +
 click alone. `aria-selected` then marks the cursor row, as in any single-select grid. With a keymap the
 grid also ignores keys from any other element inside the container, such as a search field beside the
@@ -1302,7 +1308,7 @@ delegated click handler each, keyed by a `data-index` attribute.
 A `role="grid"` needs an accessible name. Pass `label` to `createVirtualList`, or set `aria-label` or
 `aria-labelledby` on the container; `createTable` takes `caption`. `label` is read once, so on a
 locale switch set `aria-label` on the container again. `<sb-virtual-list>` and `<sb-table>` follow the
-`label` or `caption` of each configuration.
+`label` or `caption` as you change it.
 
 ## Grid column layout needs no stylesheet
 

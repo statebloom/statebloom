@@ -125,7 +125,7 @@ describe('scanElements', () => {
         static readonly observedAttributes = ['name'];
         public get value(): number { return 0; }
       }
-      class NoteElement extends FormAssociatedElement<NoteConfiguration, NoteDraft, string> {
+      class NoteElement extends FormAssociatedElement<NoteOptions, NoteDraft, string> {
         /** The text. */
         public override get value(): string { return ''; }
       }
@@ -203,36 +203,6 @@ describe('scanElements', () => {
     ]);
     expect(names(element.events)).toEqual(['user-save']);
     expect(element.cssStates).toEqual(['dirty']);
-  });
-
-  it('follows a base class into another file that registers an element', () => {
-    const grid = `
-      export abstract class GridElement<Row, C, Configuration> extends HTMLElementBase {
-        public get configuration(): Configuration | null { return null; }
-        fire(): void { this.dispatchEvent(new CustomEvent<number>('row-activate', { bubbles: true })); }
-      }
-      class ListElement extends GridElement<Row, C, ListConfiguration<Row>> {}
-      export function defineList(tag = resolveTag('list')): void { defineElement(tag, ListElement); }
-    `;
-    const table = `
-      class TableElement extends GridElement<Row, C, TableConfiguration<Row>> {
-        sort(): void { this.dispatchEvent(new CustomEvent<string>('sort-change')); }
-      }
-      export function defineTable(tag = resolveTag('table')): void { defineElement(tag, TableElement); }
-    `;
-    const modules = scanElements([
-      { path: 'src/table.ts', text: table },
-      { path: 'src/list.ts', text: grid },
-    ]);
-    const [element] = modules[0].elements;
-    expect(element.events.map((event: { name: string }) => event.name)).toEqual([
-      'sort-change',
-      'row-activate',
-    ]);
-    expect(element.members).toMatchObject([
-      { name: 'configuration', type: { text: 'TableConfiguration<Row>' } },
-      { name: 'messages', type: { text: 'Partial<GridMessages> | undefined' } },
-    ]);
   });
 
   it('fails on a tag it cannot evaluate instead of dropping the element', () => {

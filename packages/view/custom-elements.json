@@ -1972,10 +1972,248 @@
           "tagName": "sb-table",
           "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "GridElement"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "caption",
+              "type": {
+                "text": "string"
+              },
+              "description": "The accessible name of the grid.",
+              "fieldName": "caption"
+            },
+            {
+              "name": "row-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "fieldName": "rowHeight"
+            },
+            {
+              "name": "viewport-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself.",
+              "fieldName": "viewportHeight"
+            },
+            {
+              "name": "overscan",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8.",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false",
+              "fieldName": "multiselectable"
+            },
+            {
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given.",
+              "fieldName": "count"
+            },
+            {
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0",
+              "fieldName": "start"
+            },
+            {
+              "name": "global-filter",
+              "type": {
+                "text": "string"
+              },
+              "description": "The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`.",
+              "default": "''",
+              "fieldName": "globalFilter"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
+            {
+              "kind": "field",
+              "name": "caption",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The accessible name of the grid."
+            },
+            {
+              "kind": "field",
+              "name": "rowHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of a row in CSS pixels. Every row has this height."
+            },
+            {
+              "kind": "field",
+              "name": "viewportHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+            },
+            {
+              "kind": "field",
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given."
+            },
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "globalFilter",
+              "type": {
+                "text": "string"
+              },
+              "description": "The search term the rows are filtered by. It marks the headers of the `searchable` columns; the element does not filter `rows`.",
+              "default": "''"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "ReadonlyArray<TableColumn<never>> | undefined"
+              },
+              "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "readonly unknown[] | undefined"
+              },
+              "description": "The rows, in order: all of them, or a window of a larger result with `start` and `count`. `null` holds the place of a row that is not loaded. Pass a new array to change them; the same array again is taken as unchanged."
+            },
+            {
+              "kind": "field",
+              "name": "rowId",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next."
+            },
+            {
+              "kind": "field",
+              "name": "rowAttrs",
+              "type": {
+                "text": "((row: never) => Record<string, string | undefined>) | undefined"
+              },
+              "description": "Attributes for a row, such as `data-task-id`."
+            },
+            {
+              "kind": "field",
+              "name": "rowTestId",
+              "type": {
+                "text": "((row: never) => string | undefined) | undefined"
+              },
+              "description": "The `data-testid` of a row."
+            },
+            {
+              "kind": "field",
+              "name": "selection",
+              "type": {
+                "text": "VirtualListSelection | undefined"
+              },
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+            },
+            {
+              "kind": "field",
+              "name": "keymap",
+              "type": {
+                "text": "GridKeymap | undefined"
+              },
+              "description": "Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when the cursor moves."
+            },
+            {
+              "kind": "field",
+              "name": "gridTemplateColumns",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width."
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "((rank: number, count: number) => string) | undefined"
+              },
+              "description": "What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default: the `row` message."
+            },
+            {
+              "kind": "field",
+              "name": "sort",
+              "type": {
+                "text": "TableSortState | null | undefined"
+              },
+              "description": "The sort the headers show, or `null` for none. It follows the user; the element does not sort `rows`."
+            },
+            {
+              "kind": "field",
+              "name": "filters",
+              "type": {
+                "text": "TableColumnFilters | undefined"
+              },
+              "description": "The values each column is filtered by. They mark the headers of the `filterable` columns; the element does not filter `rows`."
+            },
             {
               "kind": "field",
               "name": "messages",
@@ -1986,39 +2224,48 @@
             },
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "testId",
               "type": {
-                "text": "TableConfiguration<Row>"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
           "events": [
             {
-              "name": "sort-change",
-              "type": {
-                "text": "CustomEvent<SortChangeDetail>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
               "name": "row-activate",
               "type": {
-                "text": "CustomEvent<RowActivateDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
-              "name": "edit-commit",
-              "type": {
-                "text": "CustomEvent<EditCommitDetail<Row>>"
+                "text": "CustomEvent<RowActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
               "name": "cursor-change",
               "type": {
-                "text": "CustomEvent<CursorChangeDetail<Row>>"
+                "text": "CustomEvent<CursorChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -2030,16 +2277,16 @@
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "selection-change",
+              "name": "row-preview",
               "type": {
-                "text": "CustomEvent<SelectionChangeDetail<Row>>"
+                "text": "CustomEvent<RowPreviewDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "row-preview",
+              "name": "sort-change",
               "type": {
-                "text": "CustomEvent<RowPreviewDetail<Row>>"
+                "text": "CustomEvent<SortChangeDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }
@@ -2258,10 +2505,214 @@
           "tagName": "sb-virtual-list",
           "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "GridElement"
+            "name": "DeclaredElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "label",
+              "type": {
+                "text": "string"
+              },
+              "description": "The accessible name of the grid.",
+              "fieldName": "label"
+            },
+            {
+              "name": "row-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of a row in CSS pixels. Every row has this height.",
+              "fieldName": "rowHeight"
+            },
+            {
+              "name": "viewport-height",
+              "type": {
+                "text": "number"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself.",
+              "fieldName": "viewportHeight"
+            },
+            {
+              "name": "overscan",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8.",
+              "fieldName": "overscan"
+            },
+            {
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false",
+              "fieldName": "multiselectable"
+            },
+            {
+              "name": "count",
+              "type": {
+                "text": "number"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given.",
+              "fieldName": "count"
+            },
+            {
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0",
+              "fieldName": "start"
+            },
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
           "members": [
+            {
+              "kind": "field",
+              "name": "label",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The accessible name of the grid."
+            },
+            {
+              "kind": "field",
+              "name": "rowHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of a row in CSS pixels. Every row has this height."
+            },
+            {
+              "kind": "field",
+              "name": "viewportHeight",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "The height of the scrolling part in CSS pixels, for an environment without layout. Without it the element measures itself."
+            },
+            {
+              "kind": "field",
+              "name": "overscan",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows are rendered beyond each edge of the visible part. Default 8."
+            },
+            {
+              "kind": "field",
+              "name": "multiselectable",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Lets the user select several rows. Without it a click or an arrow key moves the one current row.",
+              "default": "false"
+            },
+            {
+              "kind": "field",
+              "name": "count",
+              "type": {
+                "text": "number | undefined"
+              },
+              "description": "How many rows the whole result has. Default: `start` plus the rows given."
+            },
+            {
+              "kind": "field",
+              "name": "start",
+              "type": {
+                "text": "number"
+              },
+              "description": "The rank of the first of `rows` in the whole result.",
+              "default": "0"
+            },
+            {
+              "kind": "field",
+              "name": "columns",
+              "type": {
+                "text": "ReadonlyArray<Column<never>> | undefined"
+              },
+              "description": "The columns. Rendered cells run again when this is a new array, so keep it across renders when nothing in it changed."
+            },
+            {
+              "kind": "field",
+              "name": "rows",
+              "type": {
+                "text": "readonly unknown[] | undefined"
+              },
+              "description": "The rows, in order: all of them, or a window of a larger result with `start` and `count`. `null` holds the place of a row that is not loaded. Pass a new array to change them; the same array again is taken as unchanged."
+            },
+            {
+              "kind": "field",
+              "name": "rowId",
+              "type": {
+                "text": "((row: never) => string) | undefined"
+              },
+              "description": "The id of a row, which stays the same when the row changes or moves. The cursor, the selection and an open editor follow it from one array of `rows` to the next."
+            },
+            {
+              "kind": "field",
+              "name": "rowAttrs",
+              "type": {
+                "text": "((row: never) => Record<string, string | undefined>) | undefined"
+              },
+              "description": "Attributes for a row, such as `data-task-id`."
+            },
+            {
+              "kind": "field",
+              "name": "rowTestId",
+              "type": {
+                "text": "((row: never) => string | undefined) | undefined"
+              },
+              "description": "The `data-testid` of a row."
+            },
+            {
+              "kind": "field",
+              "name": "selection",
+              "type": {
+                "text": "VirtualListSelection | undefined"
+              },
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+            },
+            {
+              "kind": "field",
+              "name": "keymap",
+              "type": {
+                "text": "GridKeymap | undefined"
+              },
+              "description": "Changes to the keys of the grid: a preview key, other keys that select, a selection that stays when the cursor moves."
+            },
+            {
+              "kind": "field",
+              "name": "gridTemplateColumns",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The widths of the columns, as `grid-template-columns`. Use widths that do not depend on content, such as `minmax(0, 2fr)`. Default: columns of equal width."
+            },
+            {
+              "kind": "field",
+              "name": "announce",
+              "type": {
+                "text": "((rank: number, count: number) => string) | undefined"
+              },
+              "description": "What a screen reader hears when the cursor moves, from the 0-based rank and the row count. Default: the `row` message."
+            },
             {
               "kind": "field",
               "name": "messages",
@@ -2272,32 +2723,48 @@
             },
             {
               "kind": "field",
-              "name": "configuration",
+              "name": "testId",
               "type": {
-                "text": "VirtualListConfiguration<Row>"
+                "text": "string | undefined"
               },
-              "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
             }
           ],
           "events": [
             {
               "name": "row-activate",
               "type": {
-                "text": "CustomEvent<RowActivateDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
-              "name": "edit-commit",
-              "type": {
-                "text": "CustomEvent<EditCommitDetail<Row>>"
+                "text": "CustomEvent<RowActivateDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
               "name": "cursor-change",
               "type": {
-                "text": "CustomEvent<CursorChangeDetail<Row>>"
+                "text": "CustomEvent<CursorChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "selection-change",
+              "type": {
+                "text": "CustomEvent<SelectionChangeDetail>"
+              },
+              "description": "bubbles: true, cancelable: false, composed: true"
+            },
+            {
+              "name": "edit-commit",
+              "type": {
+                "text": "CustomEvent<EditCommitDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             },
@@ -2309,16 +2776,9 @@
               "description": "bubbles: true, cancelable: false, composed: true"
             },
             {
-              "name": "selection-change",
-              "type": {
-                "text": "CustomEvent<SelectionChangeDetail<Row>>"
-              },
-              "description": "bubbles: true, cancelable: false, composed: true"
-            },
-            {
               "name": "row-preview",
               "type": {
-                "text": "CustomEvent<RowPreviewDetail<Row>>"
+                "text": "CustomEvent<RowPreviewDetail>"
               },
               "description": "bubbles: true, cancelable: false, composed: true"
             }

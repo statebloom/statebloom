@@ -484,7 +484,7 @@ export const defineMemberPicker = (tag = 'app-member-picker') =>
   });
 ```
 
-**Eject path**: the explicit `element + mount* + el.configuration` split for a surface that needs auditing.
+**Eject path**: the explicit `element + mount* + el.options` split for a surface that needs auditing.
 Same `signal`/`html`/`render`/`effect` primitives, so a view authored low-ceremony can be rewritten as the
 audited split with **no paradigm switch**. Floating behavior stays on-grammar: `tooltip`, `menu`,
 `combobox` all anchor through one `AnchorController` (single `@floating-ui/dom` import site), and CSS
@@ -1821,10 +1821,10 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 | `onClick={}`                    | `@click=${}` / `CustomEvent`                                        | native DOM events; **callbacks vs. events** is a ratified decision (events on elements, callbacks in factories, with a typed-augmentation recipe) see [the authoring contract](./statebloom_runtime_authoring_contract.md#2-events-the-decision-and-the-typed-augmentation-recipe) |
 | `key` on lists                  | lit `repeat(items, keyFn, tpl)`                                     | use `repeat` for keyed lists, not `.map`, to avoid DOM churn                                                                                                                                                                                                                       |
 
-If you only read one thing before deciding whether "props → `el.configuration`" or "no paradigm switch"
+If you only read one thing before deciding whether "props → `el.options`" or "no paradigm switch"
 are real, read [`one_spectrum_tutorial.md`](./one_spectrum_tutorial.md): the same filterable member
 picker component, moved through `defineView` → `defineView` + a controller → the ejected element +
-`mount*` + `configuration` split, with every code sample extracted from a tested example package.
+`mount*` + options split, with every code sample extracted from a tested example package.
 
 ### The honest limits: and what addresses each
 

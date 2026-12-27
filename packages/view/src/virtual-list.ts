@@ -167,7 +167,7 @@ export function createVirtualList<Row>(options: VirtualListOptions<Row>): Virtua
     const noEnv = typeof process !== 'undefined' && process.env == null;
     if (!noProcess && !noEnv) throw error;
   }
-  const selectable = !keymap || options.onSelectionChange !== undefined;
+  const selectable = options.multiselectable === true;
   const scaffold = mountVirtualListScaffold(
     container,
     columns,

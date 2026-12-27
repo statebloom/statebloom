@@ -57,7 +57,7 @@ template: ({ count }) => html`
 
 One call generates the custom-element class, its render effect, and its external "props" input
 channel — collapsing what would otherwise be a three-piece split (element class + controller +
-configuration setter) into one:
+options setter) into one:
 
 ```ts
 export const HelloCounter = defineView({

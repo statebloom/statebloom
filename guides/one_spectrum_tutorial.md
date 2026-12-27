@@ -28,7 +28,7 @@ keyboard navigation), taken through three stages:
 1. **`defineView`** — one file, one call, internal state. No controller, no class, no `mount*`.
 2. **`defineView` + a controller** — the exact same component hosts a real `RovingTabindexController`.
    Nothing else changes.
-3. **Eject** — rewritten as the explicit element + `mount*` + configuration split for a surface that
+3. **Eject** — rewritten as the explicit element + `mount*` + options split for a surface that
    needs an audited input boundary. `signal`, `html`, `render`, `effect`, and the controller all carry
    over verbatim.
 
@@ -39,7 +39,7 @@ every stage imports the same `Member[]` and the same `filterMembers()` pure help
 ```ts
 // Shared data for the "one spectrum" tutorial: a single filterable member picker component walks
 // through all three authoring stages (`defineView`, `defineView` + a controller, and the ejected
-// element + `mount*` + configuration split), and every stage reads from this same `Member[]` +
+// element + `mount*` + options split), and every stage reads from this same `Member[]` +
 // `filterMembers` pair. That is what makes "the same component" a literal claim rather than three
 // components that look alike: the data and the filter logic never change, only the authoring shape
 // around them.
@@ -275,7 +275,7 @@ Full file, `examples/devtools-demo/src/member-picker-stage3.ts`:
 
 ```ts
 // Stage 3 of the "one spectrum" tutorial: the eject. Rewritten as the explicit element + `mount*` +
-// configuration split (the shape `ToasterElement.ts` + `mountToaster.ts` use), for a surface whose
+// options split (the shape `ToasterElement.ts` + `mountToaster.ts` use), for a surface whose
 // input (which members to show, what selecting one means) needs to cross an audited boundary
 // instead of staying internal state.
 //
@@ -314,7 +314,7 @@ let pickerCount = 0;
 
 /**
  * The audited input this ejected element takes: which members to show, and what a selection means.
- * Crossing this handshake (`el.configuration = {...}`) is the one new concept stage 3 introduces:
+ * Crossing this handshake (`el.options = {...}`) is the one new concept stage 3 introduces:
  * `defineView`'s internal-state path (stages 1-2) never needed an input channel at all.
  */
 export interface MemberPickerConfig {
@@ -330,8 +330,8 @@ export class MemberPickerElement extends HTMLElement {
   private dispose: Dispose | undefined;
   private readonly host = new MountHost(() => {});
 
-  /** The configuration setter (the audited input handshake). */
-  set configuration(config: MemberPickerConfig) {
+  /** The options setter (the audited input handshake). */
+  set options(config: MemberPickerConfig) {
     this.config = config;
     this.requestRender();
   }
@@ -343,7 +343,7 @@ export class MemberPickerElement extends HTMLElement {
     // ordering note below).
     this.host.connect();
     // The same effect→render wiring as `defineView`'s internal render effect: reads `this.query()`
-    // (subscribing) and repaints whenever it or `configuration` changes. Runs synchronously here,
+    // (subscribing) and repaints whenever it or `options` changes. Runs synchronously here,
     // so real light-DOM children exist by the time the controller below reads them.
     this.dispose = effect(() => this.requestRender());
     // The same controller and the same container/items accessors as stage 2; only the host it
@@ -420,7 +420,7 @@ if (!customElements.get(MEMBER_PICKER_STAGE3_TAG)) {
 // The mount* façade.
 export function mountMemberPicker(container: HTMLElement, config: MemberPickerConfig): Dispose {
   const el = document.createElement(MEMBER_PICKER_STAGE3_TAG) as MemberPickerElement;
-  el.configuration = config;
+  el.options = config;
   container.append(el);
   return () => {
     el.remove();
@@ -450,9 +450,9 @@ export function mountMemberPicker(container: HTMLElement, config: MemberPickerCo
 Stage 3 adds three things that were not choices in stages 1-2. All three are real costs of the audited
 boundary:
 
-1. **The configuration handshake.** `defineView`'s internal-state path has no input
+1. **The options handshake.** `defineView`'s internal-state path has no input
    channel; ejecting for an audited surface means the caller hands in `{ members, onSelect }`
-   through an explicit `el.configuration = {...}` setter, rather than the component owning fixed
+   through an explicit `el.options = {...}` setter, rather than the component owning fixed
    internal data.
 2. **Supplying the `ReactiveControllerHost`.** `RovingTabindexController`'s constructor calls
    `host.addController(this)` unconditionally, so it requires a real `ReactiveControllerHost`. A
@@ -478,7 +478,7 @@ boundary:
 **Test** (`member-picker.test.ts`, "stage 3" describe block): the same render/filter assertions as
 stages 1-2, the same `role="listbox"`/`role="option"`/`tabindex` assertions as stage 2
 (`RovingTabindexController` behaves identically through the composed `MountHost`), a click-driven
-assertion that `onSelect` fires with the clicked `Member` (the configuration handshake carries data
+assertion that `onSelect` fires with the clicked `Member` (the options handshake carries data
 across the boundary), keyboard cases that Enter and Space on the focused option call `onSelect` with the
 member shown there, in the filtered list and once per press, and a teardown case asserting that `mountMemberPicker`'s returned disposer
 removes the element.
@@ -492,11 +492,11 @@ Neither end is preferred in general. It is a spectrum with a decision point:
 - **Default to `defineView`** (stage 1, optionally + a controller as stage 2 shows) for a
   self-contained unit whose state is entirely internal, or whose only external inputs are simple
   `props` values. One file, one call, no lifecycle wiring to review.
-- **Eject to the explicit element + `mount*` + configuration split** (stage 3) once a component's
+- **Eject to the explicit element + `mount*` + options split** (stage 3) once a component's
   _inputs cross a boundary that needs auditing_ — a callback contract (`onSelect`), a data shape a
   reviewer needs to see named and typed at a call site, or a surface complex enough that separating
   "what this component needs" (`MemberPickerConfig`) from "how it renders" earns its own review
-  attention. The signal to look for is not line count but whether an `el.configuration = {...}`
+  attention. The signal to look for is not line count but whether an `el.options = {...}`
   boundary makes the component's contract easier to review than reading a closure.
 
 Both ends read, test, and behave the same way because they share the same runtime primitives; moving
@@ -521,7 +521,7 @@ lowest to highest ceremony:
    is the production
    reference for this: six individually typed `properties` entries (`labels`, `members`,
    `projects`, `selectedIds` as arrays/objects, and `onBulkUpdate`, `onClearSelection` as callbacks)
-   instead of a single `el.configuration = {...}` setter on a hand-written element.
+   instead of a single `el.options = {...}` setter on a hand-written element.
 3. **Events (`CustomEvent`)** — the bubbling, composed DOM boundary a component uses to notify
    ancestors it doesn't know about, as opposed to a `properties` callback aimed at the specific caller
    that mounted it (see the callback-vs-event decision in
@@ -530,14 +530,14 @@ lowest to highest ceremony:
    `RovingTabindexController`). Controllers never carry input values: a controller is how a component
    acquires a capability.
 5. **Eject cases** — with `properties` covering rich inputs, stage 3 is for: a contract complex
-   enough that a named `configuration` type reviewed at a call site is clearer than either a closure
+   enough that a named options type reviewed at a call site is clearer than either a closure
    or a flat set of `properties` entries; a component that must extend a specific base class, which
    `defineView`'s generated element cannot do (it does not expose one); or SSR/declarative-shadow-DOM
    needs that fall outside `defineView`'s light-DOM rendering model.
 
 **Referential stability.** Because rich `properties` dedupe by `Object.is`, pass _stable_ references
 for logically unchanged inputs (a memoized array/object; a fresh literal recomputed every render defeats the dedupe)
-to avoid needless re-renders. A `configuration` blob, by contrast, is usually re-allocated on every
+to avoid needless re-renders. An options object, by contrast, is usually re-allocated on every
 parent update and cannot skip a re-render at all. Do not hand-roll deep equality or a custom `equals`
 to chase this: use the render profiler to find out whether a component is over-rendering before
 optimizing for it, and use `defineView`'s `schedule` option to coalesce commits on high-frequency
@@ -560,14 +560,14 @@ Counted from the real files (imports through the closing brace; file-header comm
 in the same way for every stage). `member-data.ts` (28 authoring LOC) is shared infrastructure, counted once for all
 stages.
 
-|                                      | Stage 1 — `defineView`                       | Stage 2 — `defineView` + controller                                                                                            | Stage 3 — eject                                                                                                                                                 |
-| ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| File                                 | `member-picker-stage1.ts`                    | `member-picker-stage2.ts`                                                                                                      | `member-picker-stage3.ts`                                                                                                                                       |
-| Files / units                        | 1                                            | 1                                                                                                                              | 3 (element class, `customElements.define` guard, `mount*` façade) — 1 file                                                                                      |
-| Authoring LOC                        | ~39                                          | ~45 (+6 over stage 1)                                                                                                          | ~92                                                                                                                                                             |
-| Lifecycle wiring written by hand     | none                                         | none (controller self-attaches via `host`)                                                                                     | connect/disconnect, `MountHost` composition, render-effect wiring, `customElements.define` guard                                                                |
-| New concepts vs. the prior stage     | `defineView`, `signal`, `html` (3, baseline) | `host` param + controller self-attach (2 new: "controller hosting," `RovingTabindexController`'s own container/items contract) | `ReactiveControllerHost` requirement + `MountHost` composition, `connectedCallback`/`disconnectedCallback`, `configuration` setter, `mount*` convention (4 new) |
-| Controller identical to prior stage? | n/a (none attached)                          | n/a (first attach)                                                                                                             | **yes** — same constructor call shape, same `container`/`items` accessors                                                                                       |
+|                                      | Stage 1 — `defineView`                       | Stage 2 — `defineView` + controller                                                                                            | Stage 3 — eject                                                                                                                                           |
+| ------------------------------------ | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| File                                 | `member-picker-stage1.ts`                    | `member-picker-stage2.ts`                                                                                                      | `member-picker-stage3.ts`                                                                                                                                 |
+| Files / units                        | 1                                            | 1                                                                                                                              | 3 (element class, `customElements.define` guard, `mount*` façade) — 1 file                                                                                |
+| Authoring LOC                        | ~39                                          | ~45 (+6 over stage 1)                                                                                                          | ~92                                                                                                                                                       |
+| Lifecycle wiring written by hand     | none                                         | none (controller self-attaches via `host`)                                                                                     | connect/disconnect, `MountHost` composition, render-effect wiring, `customElements.define` guard                                                          |
+| New concepts vs. the prior stage     | `defineView`, `signal`, `html` (3, baseline) | `host` param + controller self-attach (2 new: "controller hosting," `RovingTabindexController`'s own container/items contract) | `ReactiveControllerHost` requirement + `MountHost` composition, `connectedCallback`/`disconnectedCallback`, `options` setter, `mount*` convention (4 new) |
+| Controller identical to prior stage? | n/a (none attached)                          | n/a (first attach)                                                                                                             | **yes** — same constructor call shape, same `container`/`items` accessors                                                                                 |
 
 The stage 1 → 2 delta is the smallest possible: **+6 LOC**, zero new lifecycle concepts, because
 `defineView` absorbs the controller-hosting machinery. The stage 2 → 3 delta is the real cost of

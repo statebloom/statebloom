@@ -69,6 +69,7 @@ function mount(
     overscan: 1,
     rowHeight: ROW_H,
     rowId: (r) => r.id,
+    multiselectable: true,
     ...opts,
   });
   list.apply(reset(rows));

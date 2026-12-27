@@ -60,9 +60,6 @@ import type { ElementNode, HostNode } from './types.js';
 /** What the host sets, and what {@link ComponentCase.read} then answers. */
 export interface ComponentState {
   readonly attributes?: Readonly<Record<string, string | true>>;
-  /** Passed as the `configuration` property. */
-  readonly configuration?: object;
-  /** Other properties. */
   readonly properties?: Readonly<Record<string, unknown>>;
   readonly shows: string;
 }
@@ -223,7 +220,7 @@ const TASKS: readonly Task[] = Array.from({ length: 60 }, (_, i) => ({
   id: `t${i}`,
   status: 'open',
 }));
-const gridConfiguration = {
+const gridOptions = {
   columns: [
     { cell: (row: Task) => row.id, header: 'Task', key: 'id', sortable: true },
     {
@@ -278,10 +275,10 @@ const grid = (define: () => void, name: 'caption' | 'label'): ComponentCase => (
   read: (element) =>
     `${attribute('aria-label', '[role="grid"]')(element)}: ${text(row(0))(element)}`,
   states: () => [
-    { configuration: { ...gridConfiguration, [name]: 'Tasks' }, shows: 'Tasks: t0open' },
+    { properties: { ...gridOptions, [name]: 'Tasks' }, shows: 'Tasks: t0open' },
     {
-      configuration: {
-        ...gridConfiguration,
+      properties: {
+        ...gridOptions,
         [name]: 'Work',
         rows: TASKS.with(0, { id: 't0', status: 'done' }),
       },

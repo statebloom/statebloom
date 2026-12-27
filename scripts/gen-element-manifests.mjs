@@ -33,11 +33,8 @@
 //   - for any other class, `static observedAttributes` (a getter or a property whose value is an array of string
 //     literals): the attributes. A class that does not declare one inherits its same-file base's.
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
-//     properties. A getter without a setter is `readonly`. A class that extends one of the
-//     `CONFIGURATION_BASES` (`GridElement<…, Config>`) without
-//     its own `configuration` gets one typed `Config`, and one of the `MESSAGE_BASES` types `messages`
-//     the same way. A base class in another file is followed when that file registers an element too
-//     (`GridElement`, which `sb-table` shares).
+//     properties. A getter without a setter is `readonly`. One of the
+//     `MESSAGE_BASES` types `messages` with a type argument.
 //   - a class that extends `formControl(Base)` is read as one that extends `Base`. Such a class, and one
 //     that extends `FormAssociatedElement`, also gets the public members of `FormControlElement` (and
 //     of that base) and the form attributes, unless its declaration lists them.
@@ -92,18 +89,10 @@ export const ELEMENT_MANIFEST_ARTIFACTS = [
 const DEFAULT_PREFIX = 'sb';
 const SUFFIX_NOTE =
   'The tag is configurable — pass a different value to the factory to override it.';
-const CONFIGURATION_NOTE =
-  "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.";
-
-/** Generic base classes, with the index of the type argument that types their `configuration`. */
-const CONFIGURATION_BASES = new Map([['GridElement', 2]]);
 
 /** Generic base classes with a `messages` property: the index of the type argument that types it, and
  * its default. */
-const MESSAGE_BASES = new Map([
-  ['FormAssociatedElement', { index: 3, initial: 'FormMessages' }],
-  ['GridElement', { index: 4, initial: 'GridMessages' }],
-]);
+const MESSAGE_BASES = new Map([['FormAssociatedElement', { index: 3, initial: 'FormMessages' }]]);
 const MESSAGES_NOTE = 'Overrides the built-in text for this element.';
 
 /** The mixin that adds the form members, the class that has them, and the base class made with it. */
@@ -656,7 +645,6 @@ function membersOf(chain) {
     if (entry.description !== undefined) member.description = entry.description;
     if (entry.default !== undefined) member.default = entry.default;
     if (!entry.setter) member.readonly = true;
-    if (entry.name === 'configuration') member.description = CONFIGURATION_NOTE;
     return member;
   });
 }
@@ -771,7 +759,6 @@ function scanParsed(parsed, parsedBases) {
   const registering = parsed
     .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(sf) }))
     .filter(({ registrations }) => registrations.length > 0);
-  const shared = registering.flatMap(({ sf }) => classesOf(sf));
   // Classes of another package, by name: their custom states and members are read.
   const external = new Map(parsedBases.flatMap(({ sf }) => classesOf(sf)));
   const formMembers = new Map([...external, ...parsed.flatMap(({ sf }) => classesOf(sf))]).get(
@@ -781,7 +768,7 @@ function scanParsed(parsed, parsedBases) {
   const modules = [];
   const seenTags = new Map();
   for (const { path, sf, registrations } of registering) {
-    const classes = new Map([...shared, ...classesOf(sf)]);
+    const classes = new Map(classesOf(sf));
     const literals = moduleLiterals(sf);
     // A module's own constant wins over one of the same name elsewhere.
     const local = new Map([...constants, ...constantsOf(sf)]);
@@ -811,23 +798,6 @@ function scanParsed(parsed, parsedBases) {
         const { description } = members.find((member) => member.name === name);
         const attribute = { name, type: { text: type }, description, fieldName: name };
         attributes.splice(index === -1 ? attributes.length : index, 1, attribute);
-      }
-      const base = chain
-        .map((link) => superclassOf(link))
-        .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
-      const config = base?.type.typeArguments?.[CONFIGURATION_BASES.get(base.name)];
-      const own = members.find((member) => member.name === 'configuration');
-      if (config !== undefined && (own === undefined || /^Configuration\b/.test(own.type?.text))) {
-        const type = { text: squash(config.getText()) };
-        if (own !== undefined) own.type = type;
-        else {
-          members.unshift({
-            kind: 'field',
-            name: 'configuration',
-            type,
-            description: CONFIGURATION_NOTE,
-          });
-        }
       }
       const textBase = chain
         .map((link) => superclassOf(link))

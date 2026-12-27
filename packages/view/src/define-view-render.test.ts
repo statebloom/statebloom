@@ -23,7 +23,7 @@ afterEach(cleanup);
 
 // A `defineView` element is a ReactiveControllerHost, so the same controllers the `mount*` graph
 // uses (RovingTabindex, Anchor, Animation) attach directly, without ejecting to the element +
-// mount* + configuration split.
+// mount* + options split.
 describe('defineView — ReactiveControllerHost', () => {
   it('exposes the ReactiveControllerHost surface on the element', () => {
     const tag = freshTag();

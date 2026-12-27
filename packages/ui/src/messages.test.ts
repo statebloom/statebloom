@@ -211,7 +211,7 @@ const rows: readonly Row[] = [
     tag: 'sb-sync-status',
   },
   {
-    options: { configuration: { ...grid, caption: 'People' } },
+    options: { ...grid, caption: 'People' },
     english: 'Activate to sort',
     german: 'Zum Sortieren aktivieren',
     own: { sort: 'Press to sort' },
@@ -231,7 +231,7 @@ const rows: readonly Row[] = [
     tag: 'sb-toaster',
   },
   {
-    options: { configuration: { ...grid, label: 'People' } },
+    options: { ...grid, label: 'People' },
     english: 'Row 2 of 2',
     german: 'Zeile 2 von 2',
     own: { row: (position: number) => `Person ${position}` },

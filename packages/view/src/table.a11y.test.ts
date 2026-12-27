@@ -51,6 +51,7 @@ function mount(opts: Partial<Parameters<typeof createTable<Row>>[0]> = {}): Tabl
     overscan: 2,
     rowHeight: ROW_H,
     viewportHeight: 100,
+    multiselectable: true,
     ...opts,
   });
   return current;
@@ -445,7 +446,10 @@ describe('Table — composes virtual-list for the body (not a re-implementation)
 });
 
 describe('Table — selection/keyboard are DELEGATED to virtual-list, not reinvented', () => {
-  it('keeps virtual-list’s aria-multiselectable seam', () => {
+  it('passes `multiselectable` to the virtual list', () => {
+    mount({ multiselectable: false });
+    expect(container.hasAttribute('aria-multiselectable')).toBe(false);
+    current?.destroy();
     mount();
     expect(container.getAttribute('aria-multiselectable')).toBe('true');
   });

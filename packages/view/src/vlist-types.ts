@@ -118,9 +118,8 @@ export interface VirtualListOptions<Row> {
   container: HTMLElement;
   /**
    * Opt-in key bindings: a row preview key, selection-toggle keys, a selection that survives cursor
-   * moves. With a keymap and no `onSelectionChange`, the grid is not multi-selectable: it sets no
-   * `aria-multiselectable` and leaves every selection key and modifier click alone. With a keymap
-   * the grid also takes no key from another element inside the container, or during IME composition.
+   * moves. With a keymap the grid also takes no key from another element inside the container, or
+   * during IME composition.
    */
   keymap?: VirtualListKeymap<Row>;
   /**
@@ -129,6 +128,12 @@ export interface VirtualListOptions<Row> {
    * locale switch, set `aria-label` on the container again.
    */
   label?: string;
+  /**
+   * Lets the user select several rows, with Space, Shift, Ctrl/Cmd and Ctrl/Cmd+A. Default false: the
+   * grid sets no `aria-multiselectable`, leaves those keys and modifier clicks alone, and only the
+   * cursor row is marked as selected.
+   */
+  multiselectable?: boolean;
   /**
    * Fired when a row is activated (Enter while the row itself, or a cell with no control and no
    * editor, has focus; or a pointer press); the host opens its detail. A press activates on

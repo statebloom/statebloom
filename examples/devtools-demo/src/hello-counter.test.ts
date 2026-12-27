@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The "hello world" defineView demonstration: one file, one unit, no separate mount* controller
-// and no el.configuration handshake. The baseline it is compared against is the ToasterElement +
+// and no el.options handshake. The baseline it is compared against is the ToasterElement +
 // mountToaster split.
 import { afterEach, describe, expect, it } from 'vitest';
 import { HelloCounter } from './hello-counter.js';

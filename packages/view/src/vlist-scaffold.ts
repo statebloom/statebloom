@@ -49,9 +49,8 @@ export interface VListScaffold {
 }
 
 /**
- * ARIA grid semantics. Multi-selection is real (Ctrl/Cmd+click, Ctrl/Cmd+Arrow then Space,
- * Shift-range, Ctrl+A), so `aria-multiselectable` is advertised, except on a list that is not
- * `selectable` (see `VListState.selectable`). `aria-colcount`/`aria-colindex` give each gridcell
+ * ARIA grid semantics. A `selectable` list has multi-selection (Ctrl/Cmd+click, Ctrl/Cmd+Arrow then
+ * Space, Shift-range, Ctrl+A) and advertises it with `aria-multiselectable`. `aria-colcount`/`aria-colindex` give each gridcell
  * real column identity. A `role="columnheader"` header row is built below: it lives outside
  * `layer` (the recycled data-row pool) as its own sticky, normal-flow sibling, so `layer`'s
  * per-row `translateY(pos * rowHeight)` formula is untouched; only `layer`'s own `top` gets a

@@ -45,6 +45,7 @@ function mount(opts: Partial<Parameters<typeof createVirtualList<Row>>[0]> = {})
     columns: plainColumns,
     viewportHeight: 200,
     overscan: 2,
+    multiselectable: true,
     ...opts,
   });
   return currentList;
@@ -249,7 +250,7 @@ describe('VirtualList keyboard: active cell', () => {
   );
 
   it('Ctrl+Home/End move the cursor of a grid nothing selects in, and select nothing', () => {
-    const list = mount({ keymap: {} });
+    const list = mount({ multiselectable: false });
     list.apply(reset(mkRows(6)));
     key('End', { ctrlKey: true });
     expect(list.selectedRank).toBe(5);

@@ -66,11 +66,11 @@ The 18 cases above use a fixture element and measure the hosts. `src/components/
 component: one case for each `sb-*` element of `@statebloom/ui` and `@statebloom/view`, in each host. The
 elements of a compound (accordion, radio group, select, toggle group) are one case. The case
 
-1. mounts the component with a first configuration, through the host's property syntax, and with the
+1. mounts the component with first options, through the host's property syntax, and with the
    children the host owns, if it has any;
 2. focuses a control and changes something as a user would, then renders the host again with equal, newly
    built input, and expects the same element, the same focus and the user's change;
-3. sets a second configuration, and expects it to show with focus where it was;
+3. sets other options, and expects them to show with focus where it was;
 4. adds and removes host-owned children, and expects the others to stay the same nodes;
 5. acts as a user behind every event the component declares, and expects the host's own event syntax to
    hear each exactly once; a function the component takes that has no event is checked through that

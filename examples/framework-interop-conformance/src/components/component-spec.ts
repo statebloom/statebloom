@@ -2,7 +2,7 @@
 // page goes through. The components are data (`component-cases.ts`), and so are the children the host
 // renders; the host's own syntax is in `hosts/`.
 //
-// Each case: mount with a first configuration; let the user focus and change something; render again
+// Each case: mount with first options; let the user focus and change something; render again
 // with equal, newly built input and find element, focus and change where they were; update; add and
 // remove host-owned children; use the component and hear its events (and the function the case passed
 // in); unmount. The runner fails a case that writes to the console.
@@ -29,11 +29,7 @@ async function settlesTo(read: () => string, expected: string, what: string): Pr
 const inputsOf = (state: ComponentState, items: readonly string[]): ComponentInputs => ({
   attributes: state.attributes ?? {},
   items,
-  properties: {
-    ...state.properties,
-    // A new object each time, as a render function builds one.
-    ...(state.configuration && { configuration: { ...state.configuration } }),
-  },
+  properties: state.properties ?? {},
 });
 
 const itemsOf = (element: HTMLElement): string =>
@@ -61,7 +57,7 @@ async function runComponent(
     tag,
   });
   const element = assertNotNull(handle.element(), `<${tag}>`);
-  await settlesTo(() => read(element), first.shows, 'what the first configuration shows');
+  await settlesTo(() => read(element), first.shows, 'what the first options show');
   if (children.length > 0) assertEqual(itemsOf(element), 'a,b', "the host's children");
 
   // The user's focus and change survive a render with equal input.
@@ -93,7 +89,7 @@ async function runComponent(
   );
 
   await handle.update(inputsOf(second, ['a', 'b']));
-  await settlesTo(() => read(element), second.shows, 'what the second configuration shows');
+  await settlesTo(() => read(element), second.shows, 'what the second options show');
   assertKept('after an update');
 
   if (children.length > 0) {

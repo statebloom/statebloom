@@ -50,7 +50,7 @@ export * from './skeleton.js';
 export * from './sparkline.js';
 export * from './spinner.js';
 
-// Interactive primitives (owned custom elements + their configuration/option types).
+// Interactive primitives (owned custom elements + their option types).
 export * from './avatar.js';
 export * from './checkbox.js';
 export * from './checkbox-group.js';

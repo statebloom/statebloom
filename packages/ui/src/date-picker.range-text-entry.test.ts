@@ -119,7 +119,7 @@ describe('date-picker range typed entry — two fields, one canonical format', (
     expect(el.querySelectorAll('[data-dp-input]')).toHaveLength(2);
     const group = el.querySelector('[data-dp-group]');
     expect(group).toHaveAttribute('role', 'group');
-    // The group carries the configuration's `label`; each field carries its own endpoint label.
+    // The group carries the element's `label`; each field carries its own endpoint label.
     const groupLabelId = group?.getAttribute('aria-labelledby') ?? '';
     expect(el.querySelector(`#${groupLabelId}`)?.textContent).toContain('Reporting window');
     expect(el.querySelector(`label[for="${start.id}"]`)?.textContent).toContain('Start');

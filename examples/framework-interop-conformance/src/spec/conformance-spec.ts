@@ -879,7 +879,7 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
       // Non-vacuity. A host that loses its event-subscription capability must fail this case, not
       // make it disappear: an `if (support === undefined) return` here would be a case that passes
       // by measuring nothing. Every host in the roster declares one, so an absence is a regression
-      // rather than a configuration.
+      // rather than an option.
       const support = assertNotNull(
         adapter.eventSubscription,
         `${adapter.name} to declare an eventSubscription capability`

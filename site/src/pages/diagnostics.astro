@@ -43,6 +43,7 @@ const undeclaredEvent = `defineView({
 });`;
 const rowId = `createVirtualList({
   // ...
+  multiselectable: true,
   rowId: (row) => row.id, // selection and edits follow the row, not its rank
   onSelectionChange: (selection) => {},
 });`;
@@ -124,10 +125,10 @@ export function mountPicker(container: HTMLElement) {
   ...
 }
 
-// Right: the element's class owns its MountHost; the function creates it, configures it and places it.
+// Right: the element's class owns its MountHost; the function creates it, sets its options and places it.
 export function mountPicker(container: HTMLElement, config: PickerConfig): Dispose {
   const el = document.createElement('app-picker') as PickerElement;
-  el.configuration = config;
+  Object.assign(el, config);
   container.append(el);
   return () => el.remove();
 }`;
