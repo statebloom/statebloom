@@ -1434,6 +1434,12 @@ keymap's row preview. Choose a `rowHeight` of at least one line at a line height
 14 px text), plus any cell padding. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
+Give the grid a height. Without one every row renders. Every column renders too, also one scrolled
+out of view. A grid with more than 4,000 cells rendered (rows times columns) is slow, and
+development builds warn about it once
+([SB408](https://docs.statebloom.dev/diagnostics/#too-many-cells)): give it a height, or show fewer
+columns.
+
 These styles are written through the CSSOM, so they apply under a strict `style-src` CSP.
 Everything else is theme: style it under the container's `[data-vlist]` attribute (gaps, padding,
 borders, the sticky header's background, `[data-selected]`/`[data-cursor]` rows). Inline styles win

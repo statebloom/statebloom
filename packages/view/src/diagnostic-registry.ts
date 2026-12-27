@@ -509,6 +509,17 @@ export const UNTRANSLATED_TEXT = {
   url: 'https://docs.statebloom.dev/diagnostics/#untranslated-text',
 } as const satisfies DiagnosticEntry;
 
+/** SB408: a list or table with more cells rendered than it stays quick with. */
+export const TOO_MANY_CELLS = {
+  anchor: 'too-many-cells',
+  code: 'SB408',
+  name: 'TOO_MANY_CELLS',
+  rewrite: 'Give the grid a height, so that only the rows in view render, or show fewer columns.',
+  sources: ['packages/view/src/vlist-rows.ts'],
+  title: 'Too many rendered cells',
+  url: 'https://docs.statebloom.dev/diagnostics/#too-many-cells',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -577,6 +588,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNNAMED_CONTROL,
   CONTROL_ROLE_CONFLICT,
   UNTRANSLATED_TEXT,
+  TOO_MANY_CELLS,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

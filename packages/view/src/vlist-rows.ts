@@ -4,6 +4,8 @@
 import { html, nothing } from 'lit-html';
 import { type ChildPart, Directive, directive } from 'lit-html/directive.js';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
+import { TOO_MANY_CELLS } from './diagnostic-registry.js';
+import { emitDiagnostic } from './diagnostics.js';
 import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 // The package's own batching `render()` wrapper, not lit-html's raw export, so each row's per-row
 // render effect gets the same auto-batched `@event=` handlers every consumer does.
@@ -340,6 +342,44 @@ function enteredRowLeaves<Row>(s: VListState<Row>, { start, end }: VisibleRange)
   return s.rows.includes(before) || s.pool.some((e) => e.data.peek() === after);
 }
 
+/** A grid with more cells than this rendered is reported in development. */
+const CELL_LIMIT = 4000;
+
+// By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
+const reportedCells = new WeakSet<HTMLElement>();
+
+function reportCellCount<Row>(s: VListState<Row>, rows: number): void {
+  const cells = rows * s.columns.length;
+  if (cells <= CELL_LIMIT || reportedCells.has(s.container)) return;
+  reportedCells.add(s.container);
+  // The elements render the grid into a `<div>` of their own, so the tag around it names it.
+  const parent = s.container.parentElement;
+  const owner = parent?.localName.includes('-') ? parent : null;
+  const tag = (owner ?? s.container).localName;
+  emitDiagnostic({
+    code: TOO_MANY_CELLS.code,
+    message:
+      `${owner ? 'The grid of ' : ''}<${tag}> renders ${cells} cells (${rows} rows of ` +
+      `${s.columns.length} columns), more than ${CELL_LIMIT}, which makes it slow. Fix: give the ` +
+      'grid a height, or every row is in view and renders; or show fewer columns. ' +
+      `See: ${TOO_MANY_CELLS.url}.`,
+    nodeName: tag,
+    severity: 'warn',
+  });
+}
+
+// As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
+// with no `process` at all the page takes the development posture.
+let cellCountReport: typeof reportCellCount | undefined;
+try {
+  if (process.env.NODE_ENV !== 'production') cellCountReport = reportCellCount;
+} catch (error) {
+  if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
+    throw error;
+  }
+  cellCountReport = reportCellCount;
+}
+
 /**
  * Grow the pool to `size` hosts. A host is bound to a rank modulo the pool's size, so each rendered
  * row's host moves to its rank's new slot: the row stays in the element it is in, with its focus.
@@ -382,6 +422,8 @@ function renderRows<Row>(s: VListState<Row>): void {
     // A spare host takes another row, so a running slide could land on it.
     finishReorderAnimations(s);
     growPool(s, end - start, range);
+    // Here only: the columns are fixed for a list, so more cells than before means more hosts.
+    cellCountReport?.(s, end - start);
   }
   const size = s.pool.length;
   const bound = new Array<boolean>(size).fill(false);

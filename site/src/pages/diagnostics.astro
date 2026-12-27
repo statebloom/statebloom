@@ -859,6 +859,18 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     shows both. If the page is in English after all, correct its <code>lang</code>.
   </p>
 
+  <h3 id="too-many-cells"><span id="SB408"></span>Too many rendered cells <code class="diag-code">{codeOf('too-many-cells')}</code></h3>
+
+  <p>
+    A list or table has more than 4,000 cells (rows times columns) in the page at once, which makes
+    scrolling and updates slow. Development builds warn once per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> first give the grid a height. Without one, every row is in view and renders.
+    With a height, only the rows in view and a few around them render. If the grid has one, it has too
+    many columns, since every column renders: show fewer.
+  </p>
+
   <h2 id="store-data">Store data</h2>
 
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>
