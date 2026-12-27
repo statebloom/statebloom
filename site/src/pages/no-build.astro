@@ -48,6 +48,30 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     is the esm.sh address itself.
   </p>
 
+  <h2 id="before-defined">Before the elements load</h2>
+
+  <p>
+    Until the module has registered them, custom element tags are unknown to the browser. Popup content
+    written inside a menu, popover, tooltip or select shows on the page, a field written as attributes
+    takes no room, and the page jumps when the elements appear. <code>@statebloom/ui</code> has an
+    optional stylesheet for that time. Link it in the page, so it does not wait for the script:
+  </p>
+  <CodeBlock lang="html" code={'<link rel="stylesheet" href="/statebloom/pre-upgrade.css" />'} />
+  <p>
+    It keeps room where the size is known from the tag, its attributes and the tokens, and hides closed
+    popup content. It hides no other control or text, shows the popup content again after ten seconds
+    if the module never arrives, and does nothing once an element is defined or with JavaScript off.
+    Its <a href={publicSourceUrl('packages/ui/README.md', { suffix: '#before-the-elements-are-defined' })}>README
+    section</a> lists the elements it covers and shows how to use it with another tag prefix. An
+    application that uses only <code>@statebloom/view</code> has
+    <code>@statebloom/view/pre-upgrade.css</code>.
+  </p>
+  <p>
+    A page that must work without scripts writes the native control inside the element, such as a
+    <code>&lt;label&gt;</code> with its <code>&lt;input&gt;</code> inside <code>&lt;sb-input&gt;</code>.
+    The form written as attributes alone shows nothing until the script has run.
+  </p>
+
   <h2 id="production">For a production page</h2>
 
   <p>

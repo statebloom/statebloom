@@ -126,6 +126,16 @@ directives" below) instead of a `style` attribute.
 What this package does not cover: a stylesheet you load needs a `style-src` that allows it, and
 `@statebloom/devtools` injects a `<style>` that needs the page's nonce (see its README).
 
+## Before the elements are defined
+
+`@statebloom/view/pre-upgrade.css` is an optional stylesheet for the time before your module has
+registered the elements, and for a page whose scripts fail. It hides the popup content you wrote in
+`sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`, `sb-tooltip` and `sb-select`, shows it
+again if the element is still not defined after ten seconds, and keeps room for `sb-combobox`. No
+rule applies to a defined element or with JavaScript off. With another tag prefix, write your own
+file at build time with `preUpgradeCss(prefix)` from `@statebloom/view/pre-upgrade`. The sheet of
+`@statebloom/ui` includes these rules; see that package's README.
+
 ## Public API surface story
 
 StateBloom's authoring surface is exactly **two idioms**:

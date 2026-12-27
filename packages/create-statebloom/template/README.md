@@ -134,6 +134,14 @@ moves focus, sets ARIA, shows or hides content, or announces its own `<name>.a11
 this one. happy-dom has no layout, so color contrast, reflow and target size still need a browser.
 The StateBloom docs page "Accessible components" covers each rule and when a test is required.
 
+## When scripts do not run
+
+The app renders in the browser, so `index.html` says what happened when it cannot. With JavaScript
+off, a `<noscript>` message asks for it. When the module does not load, or throws before the app has
+mounted, `public/load-failure.js` shows the message `#app-failed`, and `src/app.ts` removes that
+message once the app has mounted. Both work under a policy of `script-src 'self'`: the page has no
+inline script or style.
+
 ## No-build CDN snippet
 
 This scaffold's default path (`npm install && npm run dev`) runs through Vite. StateBloom's custom
@@ -421,4 +429,5 @@ in the same way.
   accessibility test.
 - `src/app.ts` — mounts all three into `index.html` and adds the skip link that moves focus to
   `<main id="main-content" tabindex="-1">`.
+- `public/load-failure.js` — the message for an app that did not start.
 - `no-build.html` — the no-build CDN snippet described above.

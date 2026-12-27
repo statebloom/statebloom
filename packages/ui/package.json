@@ -36,6 +36,7 @@
     "./tokens.json": "./tokens.json",
     "./variants.css": "./variants.css",
     "./styles.css": "./styles.css",
+    "./pre-upgrade.css": "./pre-upgrade.css",
     "./themes/catppuccin.css": "./themes/catppuccin.css",
     "./package.json": "./package.json",
     "./custom-elements.json": "./custom-elements.json",
@@ -47,6 +48,7 @@
   },
   "files": [
     "dist",
+    "pre-upgrade.css",
     "tokens.css",
     "tokens.json",
     "themes",

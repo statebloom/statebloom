@@ -4,6 +4,7 @@
   "files": [
     "bin",
     "dist",
+    "pre-upgrade.css",
     "API.md",
     "help-exports.json",
     "README.md",
@@ -39,7 +40,9 @@
   "types": "./dist/index.d.ts",
   "customElements": "custom-elements.json",
   "web-types": "./web-types.json",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -92,7 +95,12 @@
     "./anchor": {
       "types": "./dist/anchor-controller.d.ts",
       "default": "./dist/anchor-controller.js"
-    }
+    },
+    "./pre-upgrade": {
+      "types": "./dist/pre-upgrade.d.ts",
+      "default": "./dist/pre-upgrade.js"
+    },
+    "./pre-upgrade.css": "./pre-upgrade.css"
   },
   "scripts": {
     "build": "tsc",

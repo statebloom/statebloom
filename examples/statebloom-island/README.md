@@ -14,6 +14,9 @@ that wants a few dynamic elements without adopting a build toolchain.
 - **Real styling with one `<link>`.** `@statebloom/ui/styles.css` (see the package's own README
   for how it is built) ships every utility class this element needs, pre-resolved, so the
   consumer needs no Tailwind pipeline.
+- **No jump when the script arrives.** `@statebloom/ui/pre-upgrade.css` keeps room for the fields
+  until `<sb-input>` is defined, and has no effect afterwards. It uses no `:not(:defined)` rule that
+  hides the field or its label.
 - **A plain-CSS override.** The page's own `<style>` colours the field's label with
   `sb-input label { color: var(--accent-strong); }`. It sits before the stylesheet `<link>` and
   still wins: `styles.css` puts its utilities in `@layer statebloom.components`, and a rule outside

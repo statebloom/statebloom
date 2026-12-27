@@ -17,6 +17,11 @@
     </style>
     <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/styles.css" />
     <!--
+      Before the element is defined, and if its script never loads: this sheet keeps the room the
+      attribute form will take, so the page below does not jump.
+    -->
+    <link rel="stylesheet" href="https://esm.sh/@statebloom/ui@0.1.0/pre-upgrade.css" />
+    <!--
       This import map is the entire toolchain: no bundler, no framework. The page imports only
       @statebloom/ui/input (through the "@statebloom/ui/" key), whose modules reach the /view and
       /forms entries of @statebloom/view, so the browser fetches neither motion nor

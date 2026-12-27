@@ -417,22 +417,20 @@ async function stageServerRoot(scratchRoot, uiTarballPath) {
     `<script type="importmap">${JSON.stringify({ imports: importMapImports })}</script>`
   );
 
-  // The shipped page's <link rel="stylesheet"> points at a CDN URL for the published no-build
-  // story; this harness rewrites it to the local extracted styles.css too, so the proof does not
-  // depend on network reachability. Guarded like the import-map rewrite above: `String.replace`
-  // returns the input unchanged on a non-match, which would leave the CDN URL in place and make
-  // this script fetch it over the network, against its own offline design (and produce a
-  // misleading "styles.css likely failed to load" error if that fetch failed).
-  const stylesheetLinkPattern = /<link rel="stylesheet" href="[^"]*" \/>/;
-  if (!stylesheetLinkPattern.test(originalHtml)) {
-    throw new Error(
-      `${ISLAND_HTML_SRC} has no <link rel="stylesheet" href="..." /> tag to rewrite`
-    );
-  }
-  const rewrittenHtmlWithLocalStyles = rewrittenHtml.replace(
+  // The shipped page's stylesheet links point at CDN URLs for the published no-build story; this
+  // harness rewrites them to the local extracted files, so the proof does not depend on network
+  // reachability. Guarded like the import-map rewrite above: `String.replace` returns the input
+  // unchanged on a non-match, which would leave a CDN URL in place and make this script fetch it
+  // over the network, against its own offline design.
+  const stylesheetLinkPattern =
+    /(<link rel="stylesheet" href=")https:\/\/esm\.sh\/@statebloom\/ui@[^/"]+\/([^"]+\.css)/g;
+  const rewrittenHtmlWithLocalStyles = rewrittenHtml.replaceAll(
     stylesheetLinkPattern,
-    '<link rel="stylesheet" href="/ui-package/package/styles.css" />'
+    '$1/ui-package/package/$2'
   );
+  if (/<link rel="stylesheet" href="https?:/.test(rewrittenHtmlWithLocalStyles)) {
+    throw new Error(`${ISLAND_HTML_SRC} links a stylesheet this harness did not rewrite`);
+  }
 
   await writeFile(join(serverRoot, 'index.html'), rewrittenHtmlWithLocalStyles, 'utf8');
 

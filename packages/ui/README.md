@@ -642,6 +642,55 @@ over the primitives.
 StateBloom's colour custom properties and author your own CSS against them — components render
 structurally correct but unstyled beyond whatever you write.
 
+## Before the elements are defined
+
+Until your module has loaded and registered them, `<sb-…>` tags are plain unknown elements: popup
+content you wrote shows on the page, fields written as attributes take no room, and the page jumps
+when they appear. `pre-upgrade.css` is an optional stylesheet for that time:
+
+```html
+<link rel="stylesheet" href="/statebloom/pre-upgrade.css" />
+```
+
+```ts
+// or, with a bundler
+import '@statebloom/ui/pre-upgrade.css';
+```
+
+Load it after `styles.css` or your own Tailwind entry, and in a way that does not wait for your
+JavaScript, such as a `<link>` in the page.
+
+- It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
+  `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-input`,
+  `sb-input-otp`, `sb-progress`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
+  `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
+  skeleton. A button or a badge gets its height; its width depends on its text.
+- It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
+  `sb-tooltip` and `sb-select`. It hides nothing else. If the element is still not defined after ten
+  seconds, the content shows again.
+- It keeps no room for elements whose size depends on data or free text (`sb-table`,
+  `sb-virtual-list`, `sb-data-list`, `sb-tabs`, `sb-empty-state` and the rest), and a long hint or
+  error message that wraps still moves what is below it.
+- It has no effect on a defined element, or with JavaScript off. It needs no inline style, so
+  `style-src 'self'` allows it.
+
+The reserved sizes are those of `styles.css`. Any rule of yours that sets the same property wins.
+`@statebloom/view/pre-upgrade.css` holds the rules for the `@statebloom/view` elements alone; this
+package's sheet includes them.
+
+With another tag prefix (`configureTagPrefix('acme')`), write your own copy at build time and link
+that file in place of the shipped one:
+
+```js
+// write-pre-upgrade.mjs: node write-pre-upgrade.mjs
+import { writeFileSync } from 'node:fs';
+import { preUpgradeCss } from '@statebloom/ui/pre-upgrade';
+
+writeFileSync('public/pre-upgrade.css', preUpgradeCss('acme'));
+```
+
+An element you register under a tag of its own, such as `defineButton('app-save')`, gets no rule.
+
 ## Content Security Policy
 
 `@statebloom/ui` works under `Content-Security-Policy: style-src 'self'` with no

@@ -7,6 +7,7 @@
 - Amended: 2026-12-26: [ADR-0041](0041-component-contract.md) §4 adds a fifth profile for published
   elements: the author keeps the children, and the element adds only its own classes, ids and nodes.
 - Amended: 2026-12-27: `<sb-select-trigger>` is the first shipped element of profile 4 (#629).
+- Amended: 2026-12-27: an optional stylesheet covers the time before an element is defined (#568).
 - Scope: which DOM regions StateBloom owns, and when, in each of the four ways to author a component.
   One shipped element uses the fourth, Shadow DOM.
 - Related: [ADR-0006](./0006-reactive-controller-protocol-scoped-registry.md) (the Reactive
@@ -339,9 +340,44 @@ Until a `defineView` module loads and registers its tag, an element with that ta
 `HTMLElement`. It has no behavior and shows only the children written in the markup: an unregistered
 `<sb-user-card>` shows its `<button>Edit</button>` without the card around it.
 
-StateBloom ships no styling convention for this state. No stylesheet or component in `packages/` or
-`site/src` uses `:defined`. An adopter who wants a visible fallback without JavaScript has to write
-one. This is a limitation. StateBloom renders on the client and requires JavaScript.
+The attribute form of a published element shows nothing in this state, so a page that must work
+without scripts uses the authored form of
+[ADR-0041](0041-component-contract.md) §4. StateBloom renders on the client and requires JavaScript.
+
+### The pre-upgrade stylesheet
+
+`@statebloom/ui/pre-upgrade.css`, and `@statebloom/view/pre-upgrade.css` for an application that uses
+only that package, are optional stylesheets for this state. They follow these rules:
+
+- Every selector contains `:not(:defined)`, so no rule applies to a defined element. An element that
+  waits under `defer-hydration` is defined, so it gets no rule.
+- Every rule is inside `@media (scripting: enabled)`. With JavaScript off, the page is plain HTML.
+- Space is reserved only where CSS can know the size from the tag, its attributes, the author's
+  `<label>` and the spacing tokens. An element whose size comes from data a script sets, from free
+  text that wraps or from the width of the page is left alone, and a comment in `src/pre-upgrade.ts`
+  of each package says why. The reservations are in the `statebloom.base` cascade layer with no specificity,
+  so any rule of the application wins. They describe the sizes of `@statebloom/ui/styles.css`; an
+  application that restyles an element's size overrides the reservation too.
+- A popup the author wrote (the content of a menu, menubar, context menu, popover, tooltip or
+  select) is hidden so that it does not flash. No other authored control or text is hidden. The
+  popup is hidden by a CSS animation that ends after ten seconds, so a page whose module never
+  arrives shows the content again instead of losing it.
+- There is no inline style, so the sheet works under `style-src 'self'`.
+
+The shipped sheet names the `sb-` tags. An application that calls `configureTagPrefix()` writes its
+own file at build time with `preUpgradeCss(prefix)` from `@statebloom/ui/pre-upgrade` or
+`@statebloom/view/pre-upgrade`; a stylesheet cannot match a tag prefix it was not given. An element
+registered under a tag of its own gets no rule.
+
+`src/pre-upgrade.node.test.ts` of `@statebloom/ui` holds the tables to both element manifests, so a
+new element needs rules or a reason for none, and checks that the two `.css` files are what the
+functions write. `src/pre-upgrade.browser.test.ts` loads the component gallery with its definitions
+held back and requires, in all three engines, that no section changes height by more than 8 CSS px
+when they arrive.
+
+The `create-statebloom` scaffold does not use the sheet. Its `index.html` says when the app cannot
+run: a `<noscript>` message, and a message that `public/load-failure.js` shows when the module does
+not load or throws before the app has mounted.
 
 ## Why this is not SSR hydration
 
@@ -415,7 +451,7 @@ Not proven by a test:
 - Capture when the definition is registered before a real parser reaches the element.
   `define-view-content.test.ts` simulates that order, and the native-upgrade suite covers only late
   definition.
-- How an element looks before its upgrade.
+- How an element looks before its upgrade without the pre-upgrade stylesheet.
 - The shadow DOM path of profile 4.
 
 ### Host-boundary findings from the conformance matrix

@@ -46,6 +46,11 @@ declare global {
   }
 }
 
+// The app has mounted, so the message index.html keeps for a failed start goes. It stays when an
+// element threw on the way here and public/load-failure.js is already showing it.
+const failure = document.getElementById('app-failed');
+if (failure?.hidden) failure.remove();
+
 // Dev-only safety net: a component registers only when a module that calls `defineView` is imported,
 // so forgetting that import (or a typo'd tag) renders as a silent empty box with no error. This
 // installs a check that warns once in the console for any `sb-*` element in the DOM with no
