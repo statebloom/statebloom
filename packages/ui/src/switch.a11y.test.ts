@@ -151,14 +151,16 @@ describe('SwitchElement a11y', () => {
       expect(el.serializedFormValue).toBe('on');
     });
 
-    it('honors formDisabledCallback (base-provided): a fieldset-disabled switch blocks toggling', () => {
-      const { control, el, onChange } = mount({ checked: false });
-      el.formDisabledCallback(true);
+    it('blocks toggling in a disabled fieldset', () => {
+      const fieldset = document.createElement('fieldset');
+      document.body.append(fieldset);
+      const { control, onChange } = mount({ checked: false }, fieldset);
+      fieldset.disabled = true;
       expect(control).toHaveAttribute('data-disabled');
       key(control, ' ');
       expect(onChange).not.toHaveBeenCalled();
 
-      el.formDisabledCallback(false);
+      fieldset.disabled = false;
       key(control, ' ');
       expect(onChange).toHaveBeenLastCalledWith(true);
     });

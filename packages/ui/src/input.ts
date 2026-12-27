@@ -604,7 +604,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
     this.toggleAttribute('data-invalid', invalid);
 
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const size = config.size ?? 'md';
     const hintId = `${this.#inputId}-hint`;
     const errorId = `${this.#inputId}-error`;

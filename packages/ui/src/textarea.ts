@@ -317,7 +317,7 @@ export class TextareaElement extends FormAssociatedElement<
 
     // The repo's disabled contract (`aria-disabled` on role-based/non-native controls) does not apply
     // here: `disabled` drives the native `disabled` attribute on a real `<textarea>`.
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const hintId = `${this.#textareaId}-hint`;
     const errorId = `${this.#textareaId}-error`;
     const showHint = Boolean(config.hint);

@@ -259,7 +259,7 @@ export class SwitchElement extends FormAssociatedElement<
   protected template(): TemplateResult {
     const config = this.currentConfiguration;
     const checked = this.draft.checked;
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const state = checked ? 'on' : 'off';
     const labelId = `${this.#switchId}-label`;
     const errorId = `${this.#switchId}-error`;
@@ -314,7 +314,7 @@ export class SwitchElement extends FormAssociatedElement<
 
   readonly #toggle = (): void => {
     const config = this.currentConfiguration;
-    if (this.disabled || config.disabled) return;
+    if (this.isDisabled() || config.disabled) return;
     const next = !this.draft.checked;
     this.updateDraft({ checked: next });
     config.onChange?.(next);

@@ -30,7 +30,7 @@ class NameForm extends FormAssociatedElement<NameConfiguration, NameDraft, NameD
     return { data: draft, success: true };
   }
   protected template(): TemplateResult {
-    return html`<input name="name" .value=${this.draft.name} />`;
+    return html`<input name="name" ?disabled=${this.isDisabled()} .value=${this.draft.name} />`;
   }
 }
 
@@ -72,6 +72,36 @@ describe('FormAssociatedElement — inputs assigned before upgrade', () => {
     expect(el.matches(':state(readonly)')).toBe(true); //
     expect(Object.prototype.hasOwnProperty.call(el, 'readOnly')).toBe(false);
   });
+
+  it.each([
+    { fieldset: false, value: true },
+    { fieldset: false, value: false },
+    { fieldset: true, value: true },
+    { fieldset: true, value: false },
+  ])(
+    'applies `disabled = $value` assigned before the element upgrades, in a disabled fieldset: $fieldset',
+    ({ fieldset, value }) => {
+      const tag = `zz-late-form-${tagSeq++}` as const;
+      const el = document.createElement(tag) as HTMLElement & {
+        configuration?: NameConfiguration;
+        disabled?: boolean;
+      };
+      el.toggleAttribute('disabled', !value); // the assignment wins over the markup
+      const parent = document.createElement('fieldset');
+      parent.disabled = fieldset;
+      parent.append(el);
+      document.body.append(parent);
+      el.disabled = value;
+      el.configuration = { name: 'Ada' };
+
+      defineElement(tag, class extends NameForm {});
+
+      expect(Object.prototype.hasOwnProperty.call(el, 'disabled')).toBe(false);
+      expect(el.disabled).toBe(value);
+      expect(el.hasAttribute('disabled')).toBe(value);
+      expect(el.querySelector('input')?.disabled).toBe(value || fieldset);
+    }
+  );
 
   it('applies the values to an element upgraded while disconnected, by the next microtask', async () => {
     const tag = `zz-late-form-${tagSeq++}` as const;

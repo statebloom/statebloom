@@ -746,7 +746,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   };
 
   protected template() {
-    const disabled = this.disabled || (this.currentConfiguration.disabled ?? false);
+    const disabled = this.isDisabled() || (this.currentConfiguration.disabled ?? false);
     const busy = this.submitting ? 'true' : undefined;
     return html`
       <form

@@ -257,7 +257,7 @@ export class CheckboxElement extends FormAssociatedElement<
 
   protected template(): TemplateResult {
     const config = this.currentConfiguration;
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const state = stateOf(this.draft);
     const labelId = `${this.#checkboxId}-label`;
     const errorId = `${this.#checkboxId}-error`;
@@ -364,7 +364,7 @@ export class CheckboxElement extends FormAssociatedElement<
 
   readonly #toggle = (): void => {
     const config = this.currentConfiguration;
-    if (this.disabled || config.disabled) return;
+    if (this.isDisabled() || config.disabled) return;
     // Native parity (see the file header on activation semantics): an indeterminate checkbox always
     // resolves to checked on activation; otherwise it is a plain checked/unchecked flip. Either way,
     // `indeterminate` is cleared: a user activation always yields a concrete boolean.
@@ -383,7 +383,7 @@ export class CheckboxElement extends FormAssociatedElement<
     if (event.key === 'Enter') {
       // Cancels the native button activation click, which would otherwise reach `#toggle`.
       event.preventDefault();
-      if (!event.isComposing && !this.disabled && !this.currentConfiguration.disabled) {
+      if (!event.isComposing && !this.isDisabled() && !this.currentConfiguration.disabled) {
         this.associatedForm?.requestSubmit();
       }
       return;

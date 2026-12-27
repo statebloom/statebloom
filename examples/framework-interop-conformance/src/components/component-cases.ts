@@ -369,14 +369,21 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ testId: 'bill' }, 'bill'],
     { children: [each('p', {})] }
   ),
-  'sb-checkbox': labelledControl(
-    defineCheckbox,
-    { checked: false },
-    'onChange',
-    '[role="checkbox"]',
-    click('[role="checkbox"]'),
-    { change: click('[role="checkbox"]'), read: attribute('aria-checked', '[role="checkbox"]') }
-  ),
+  // The host's `disabled` binding: on at mount, off after an update. No `focus`, which a disabled
+  // control cannot take; `sb-switch` covers focus.
+  'sb-checkbox': {
+    callback: click('[role="checkbox"]'),
+    define: defineCheckbox,
+    read: (element) => String(element.querySelector('[role="checkbox"]')?.hasAttribute('disabled')),
+    states: (report) => {
+      const state = (disabled: boolean): ComponentState => ({
+        configuration: { checked: false, label: 'Done', onChange: report },
+        properties: { disabled },
+        shows: String(disabled),
+      });
+      return [state(true), state(false)];
+    },
+  },
   'sb-checkbox-group': {
     callback: click('[role="checkbox"]'),
     define: defineCheckboxGroup,

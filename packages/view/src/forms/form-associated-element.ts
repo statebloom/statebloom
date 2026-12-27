@@ -444,7 +444,6 @@ export abstract class FormAssociatedElement<
 > extends HTMLElementBase {
   public static readonly formAssociated = true;
 
-  protected disabled = false;
   protected submitting = false;
   // `attachInternals()` may be called once, so the form port and the state writer share the handle.
   private readonly elementInternals = this.attachInternals();
@@ -475,9 +474,11 @@ export abstract class FormAssociatedElement<
   private pressDocument: Document | null = null;
   // A blur of a live-validated field whose validation render is waiting for the press to end.
   private blurRefreshPending = false;
-  // `readOnly`/`configuration` written on the element before its class was registered (a lazy chunk,
-  // a late `defineElement`): captured by the constructor, replayed by `replayPreUpgradeWrites`.
+  // `readOnly`/`disabled`/`configuration` written on the element before its class was registered (a
+  // lazy chunk, a late `defineElement`): captured by the constructor, replayed by
+  // `replayPreUpgradeWrites`.
   private preUpgradeReadOnly: PreUpgradeWrite | undefined;
+  private preUpgradeDisabled: PreUpgradeWrite | undefined;
   private preUpgradeConfiguration: PreUpgradeWrite | undefined;
 
   /** A number unique to this instance, allocated once at construction (so it is stable across
@@ -500,8 +501,13 @@ export abstract class FormAssociatedElement<
     // it through the setter on first connect (not now, while a subclass's fields are not initialised)
     // or, for an element upgraded while disconnected, at the next microtask.
     this.preUpgradeReadOnly = takeOwnProperty(this, 'readOnly');
+    this.preUpgradeDisabled = takeOwnProperty(this, 'disabled');
     this.preUpgradeConfiguration = takeOwnProperty(this, 'configuration');
-    if (this.preUpgradeReadOnly !== undefined || this.preUpgradeConfiguration !== undefined) {
+    if (
+      this.preUpgradeReadOnly !== undefined ||
+      this.preUpgradeDisabled !== undefined ||
+      this.preUpgradeConfiguration !== undefined
+    ) {
       queueMicrotask(() => this.replayPreUpgradeWrites());
     }
   }
@@ -524,6 +530,16 @@ export abstract class FormAssociatedElement<
     }
     this.readOnlyValue = value;
     this.requestRender();
+  }
+
+  /** Whether the element has the `disabled` attribute; setting it writes the attribute. It does not
+   * report a disabled ancestor `<fieldset>` or `configuration.disabled`, and neither changes it. */
+  public get disabled(): boolean {
+    return this.hasAttribute('disabled');
+  }
+
+  public set disabled(value: boolean) {
+    this.toggleAttribute('disabled', Boolean(value));
   }
 
   /** Form-level unsaved-changes flag: true when the current draft differs from the
@@ -600,8 +616,10 @@ export abstract class FormAssociatedElement<
     this.flushBlurRefresh();
   }
 
-  public formDisabledCallback(disabled: boolean): void {
-    this.disabled = disabled;
+  // The browser calls this when the `disabled` attribute or an ancestor `<fieldset>` changes whether
+  // the element is disabled. The argument is not kept: when the attribute is removed while the
+  // element upgrades, WebKit reports `false` and then a stale `true`.
+  public formDisabledCallback(_disabled: boolean): void {
     this.requestRender();
   }
 
@@ -692,6 +710,14 @@ export abstract class FormAssociatedElement<
     this.syncFormValue();
     this.draftChanged(this.draftValue); // a reset is a draft replacement like any other
     this.requestRender();
+  }
+
+  /** Whether the element is disabled by its own `disabled` attribute or by an ancestor
+   * `<fieldset disabled>`. A subclass renders and guards its controls by this, since
+   * {@link disabled} leaves the fieldset out. `configuration.disabled` is not included. */
+  protected isDisabled(): boolean {
+    // The attribute too: a simulated DOM may not match `:disabled` on a custom element.
+    return this.disabled || this.matches(':disabled');
   }
 
   protected get currentConfiguration(): Configuration {
@@ -1066,7 +1092,7 @@ export abstract class FormAssociatedElement<
 
   protected readonly handleSubmit = async (event: Event): Promise<void> => {
     event.preventDefault();
-    if (this.disabled || this.submitting) {
+    if (this.isDisabled() || this.submitting) {
       return;
     }
 
@@ -1319,15 +1345,19 @@ export abstract class FormAssociatedElement<
     }
   }
 
-  /** Apply the captured pre-upgrade writes once (`readOnly` first, so the configuration's first
-   * render already reflects it). Validated-boundary casts: the values were assigned before any type
-   * governed the element; the public contract is what promises they have the declared types. */
+  /** Apply the captured pre-upgrade writes once (`readOnly` and `disabled` first, so the
+   * configuration's first render already reflects them). Validated-boundary casts: the values were
+   * assigned before any type governed the element; the public contract is what promises they have the
+   * declared types. */
   private replayPreUpgradeWrites(): void {
     const readOnly = this.preUpgradeReadOnly;
+    const disabled = this.preUpgradeDisabled;
     const configuration = this.preUpgradeConfiguration;
     this.preUpgradeReadOnly = undefined;
+    this.preUpgradeDisabled = undefined;
     this.preUpgradeConfiguration = undefined;
     if (readOnly !== undefined) this.readOnly = readOnly.value as boolean;
+    if (disabled !== undefined) this.disabled = disabled.value as boolean;
     if (configuration !== undefined) this.configuration = configuration.value as Configuration;
   }
 

@@ -342,7 +342,7 @@ export class InputOtpElement extends FormAssociatedElement<
     // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
     this.toggleAttribute('data-invalid', invalid);
 
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const length = config.length ?? DEFAULT_INPUT_OTP_LENGTH;
     const value = this.draft.value;
     const shown = this.#composing ?? value;
