@@ -160,8 +160,10 @@ describe('a store stopped anywhere in a revocation', () => {
         for (const sql of log.slice(0, reads)) {
           expect(sql).toMatch(/^SELECT (?:value FROM statebloom_meta|to_regclass)/);
         }
-        // Until it is finished, no table is created or dropped, no log loaded and nothing sent.
-        const rest = /^(?:CREATE|DROP|INSERT|UPDATE|submit)|SELECT .*audit_label/s;
+        // Until it is finished, no table is created or dropped, no log loaded and nothing sent. The
+        // rows a snapshot had staged go with the project's.
+        const rest =
+          /^(?:CREATE|DROP(?!.* statebloom_staged_rows)|INSERT|UPDATE|submit)|SELECT .*audit_label/s;
         expect(log.slice(0, finished).filter((sql) => rest.test(sql))).toEqual([]);
         expect(log.findIndex((sql) => rest.test(sql))).toBeGreaterThan(finished);
       } else if (isDone) seen.finished += 1;

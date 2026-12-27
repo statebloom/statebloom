@@ -5,8 +5,24 @@ import { QUARANTINE_TABLE } from './intent/quarantine.js';
 import { INTENTS_TABLE } from './intent/table.js';
 import { readStamp, SCHEMA_TABLES_KEY, tableExists } from './store-meta.js';
 
+/**
+ * The rows of a snapshot that has more than one chunk, until they replace those of its table
+ * (`sync/base-table-sink.ts`). It has the columns of that table and exists only while such a batch is
+ * applied, so it is in no inventory. One left by a batch that failed or was interrupted is dropped by
+ * the next snapshot, a boot, a wipe and a takeover. A revocation drops it too, because it may hold the
+ * rows to delete; the batch that was writing it then fails.
+ */
+export const STAGED_ROWS_TABLE = 'statebloom_staged_rows';
+
+export const DROP_STAGED_ROWS = `DROP TABLE IF EXISTS ${STAGED_ROWS_TABLE};`;
+
 /** The tables the library creates and upgrades itself, which a `ClientSchema` must not declare. */
-export const LIBRARY_TABLES = [INTENTS_TABLE, 'statebloom_meta', QUARANTINE_TABLE];
+export const LIBRARY_TABLES = [
+  INTENTS_TABLE,
+  'statebloom_meta',
+  QUARANTINE_TABLE,
+  STAGED_ROWS_TABLE,
+];
 
 /** `name` as a double-quoted Postgres identifier. */
 export function quoteIdent(name: string): string {

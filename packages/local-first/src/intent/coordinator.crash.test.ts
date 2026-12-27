@@ -12,8 +12,10 @@ import { optimisticEntity } from '../projection/entity-overlay.js';
 import { recordRevocation } from '../revocation.js';
 import { evictProject, revokeWorkspace } from '../revoke.js';
 import { bootSchema } from '../schema-loader.js';
+import { tableExists } from '../store-meta.js';
+import { STAGED_ROWS_TABLE } from '../store-tables.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
-import type { RowChange, SyncSink } from '../sync/sync-source.js';
+import type { ChunkedSyncSink, RowChange } from '../sync/sync-source.js';
 import { Disk, type Files } from '../test/disk.js';
 import { watched } from '../test/watched-engine.js';
 import { bootCoordinator, createSyncBackSinks, wipeStore } from './bindings.js';
@@ -104,7 +106,7 @@ interface Store {
   flushing: Promise<void>;
   /** Starts a flush and waits until the server has the write, without an answer. */
   send(): Promise<void>;
-  readonly sink: SyncSink;
+  readonly sink: ChunkedSyncSink;
 }
 
 async function tableRows(engine: PgliteEngine): Promise<SeedRows<Row>> {
@@ -119,6 +121,9 @@ async function tableRows(engine: PgliteEngine): Promise<SeedRows<Row>> {
   }
   return rows;
 }
+
+/** Rows per chunk: no case but those of a chunked batch has more in a batch. */
+const CHUNK = 2;
 
 async function openStore(engine: PgliteEngine): Promise<Store> {
   let answered = Promise.withResolvers<ServerResult<Row>>();
@@ -155,10 +160,14 @@ async function openStore(engine: PgliteEngine): Promise<Store> {
       await Promise.race([received.promise, store.flushing]);
     },
     sink: createSyncBackSinks<Row>(
-      createBaseTableSink(engine, [
-        { columns, table: 'tasks' },
-        { columns, table: 'notes' },
-      ]),
+      createBaseTableSink(
+        engine,
+        [
+          { columns, table: 'tasks' },
+          { columns, table: 'notes' },
+        ],
+        { chunkRows: CHUNK }
+      ),
       [
         { coordinator, overlayTable: 'tasks' },
         { coordinator, overlayTable: 'notes' },
@@ -167,6 +176,14 @@ async function openStore(engine: PgliteEngine): Promise<Store> {
   };
   return store;
 }
+
+const LARGE = ['7', '10', '11', '12', '13'];
+/** Leaves out task 8, and task 9, which is a confirmed create. */
+const SNAPSHOT: ReadonlyArray<RowChange> = [
+  { op: 'reset' },
+  ...LARGE.map((id) => row(id, 3, `snapshot ${id}`)),
+  { op: 'snapshot-end' },
+];
 
 interface Case {
   /** The step under test. Run again after a failure, it finishes the step. */
@@ -325,6 +342,16 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
       resumes: true,
     },
   ],
+  stage: [
+    {
+      act: (store) => store.sink.applyChanges('tasks', SNAPSHOT),
+      async arrange(store) {
+        await settle(store, create('i1', 'new'), CREATED);
+        await store.coordinator.emit(edit('i2', 'a note', { entityTable: 'notes' }));
+      },
+      name: 'a snapshot of several chunks replaces the table',
+    },
+  ],
   sync: [
     {
       act: (store) => store.sink.applyChanges('tasks', [row('7', 2, 'mine'), row('8', 2, 'new')]),
@@ -458,6 +485,7 @@ const statuses = async (engine: PgliteEngine) =>
 async function booted(files: Files, schema: typeof SCHEMA) {
   const engine = await new Disk(files).open();
   await bootSchema(engine, schema, USER);
+  expect(await tableExists(engine, STAGED_ROWS_TABLE)).toBe(false);
   const stored = await statuses(engine);
   const sent: unknown[] = [];
   const coordinator = await bootCoordinator<Row, Table>({
@@ -639,6 +667,157 @@ describe.each(cases)('$name', ({ it: step, schema, transition }) => {
       await step.goOn?.(store);
       expect(await booted(disk.files, schema)).toEqual(after);
       await engine.close();
+    }
+  });
+});
+
+describe('a batch of several chunks', () => {
+  const LOADED: Case = { act: async () => {}, name: 'a store with rows' };
+  const titles = async (engine: PgliteEngine, of = 'tasks') =>
+    (await engine.query<{ title: string }>(`SELECT title FROM ${of} ORDER BY title`)).rows.map(
+      (it) => it.title
+    );
+
+  it('is there up to a whole chunk, wherever the store stops, and delivered again gives the same', async () => {
+    const { disk, engine, store } = await arranged(LOADED);
+    const batch = [
+      ...LARGE.map((id) => row(id, 3, `new ${id}`)),
+      { key: { id: '8' }, op: 'delete' } as const,
+    ];
+    const stops = new Set<Files>([disk.files]);
+    disk.onFlush = async (write) => {
+      await write();
+      stops.add(disk.files);
+    };
+    await store.sink.applyChanges('tasks', batch);
+    const whole = await titles(engine);
+    await engine.close();
+
+    const found: string[][] = [];
+    for (const files of stops) {
+      const next = await new Disk(files).open();
+      const again = await openStore(next);
+      const now = await titles(next);
+      if (JSON.stringify(now) !== JSON.stringify(found.at(-1))) found.push(now);
+      await again.sink.applyChanges('tasks', batch);
+      expect(await titles(next)).toEqual(whole);
+      await next.close();
+    }
+    expect(found).toEqual([
+      ['tasks 7', 'tasks 8'],
+      ['new 10', 'new 7', 'tasks 8'],
+      ['new 10', 'new 11', 'new 12', 'new 7', 'tasks 8'],
+      ['new 10', 'new 11', 'new 12', 'new 13', 'new 7'],
+    ]);
+  });
+
+  /** Runs `revoke` after chunk `after` of the snapshot, and gives how the batch ended. */
+  async function revokedAfter(after: number, revoke: (store: Store) => Promise<void>) {
+    const { disk, engine, store } = await arranged(LOADED);
+    let chunks = 0;
+    const outcome = await store.sink
+      .applyChanges('tasks', SNAPSHOT, async () => {
+        chunks += 1;
+        if (chunks === after) await revoke(store);
+      })
+      .then(
+        () => 'applied',
+        (error: Error) => error.message
+      );
+    return { disk, engine, outcome, store };
+  }
+  const revokeProject = ({ coordinator, engine }: Store) =>
+    evictProject({
+      coordinator,
+      engine,
+      projectId: asProjectId(PROJECT),
+      scopedTables: PROJECT_TABLES,
+    });
+
+  // The snapshot has three chunks of rows and the one that puts them in place.
+  it.each([1, 2, 3])(
+    'never brings back the rows of a project revoked after chunk %i',
+    async (after) => {
+      const { disk, engine, outcome, store } = await revokedAfter(after, revokeProject);
+      expect(outcome).toMatch(/access was revoked/);
+      // Task 8 is of the other project: the table keeps it, as it was.
+      expect(await titles(engine)).toEqual(['tasks 8']);
+      expect(await tableExists(engine, STAGED_ROWS_TABLE)).toBe(false);
+      expect(store.coordinator.project('tasks', asEntityId('7'))).toBeUndefined();
+      const next = await booted(disk.files, SCHEMA);
+      expect(next.entities).toMatchObject({
+        'tasks 7': undefined,
+        'tasks 8': { title: 'tasks 8' },
+      });
+
+      await store.sink.applyChanges('tasks', [{ op: 'reset' }, row('8', 4, 'allowed')]);
+      expect(await titles(engine)).toEqual(['allowed']);
+      await engine.close();
+    }
+  );
+
+  it('never brings back the rows of a revoked workspace, or of a wiped store', async () => {
+    const revoked = await revokedAfter(2, ({ coordinator, engine }) =>
+      revokeWorkspace({
+        coordinator,
+        engine,
+        schema: SCHEMA,
+        scopedTables: SCOPED,
+        workspaceId: WS,
+      })
+    );
+    expect(revoked.outcome).toMatch(/access was revoked/);
+    expect(await titles(revoked.engine)).toEqual([]);
+    expect(await tableExists(revoked.engine, STAGED_ROWS_TABLE)).toBe(false);
+    await revoked.engine.close();
+
+    const wiped = await revokedAfter(2, ({ coordinator, engine }) =>
+      wipeStore({ coordinator, engine, schema: SCHEMA })
+    );
+    expect(wiped.outcome).toMatch(/access was revoked/);
+    for (const name of [...TABLES, STAGED_ROWS_TABLE]) {
+      expect(await tableExists(wiped.engine, name)).toBe(false);
+    }
+    await wiped.engine.close();
+  });
+
+  it('ends the same way for a table that takes no writes', async () => {
+    const { engine, store } = await arranged(LOADED);
+    const columns = ['workspace_id', 'project_id', 'title', 'note'];
+    const { coordinator } = store;
+    const sink = createSyncBackSinks<Row>(
+      createBaseTableSink(engine, [{ columns, table: 'notes' }], { chunkRows: CHUNK }),
+      [{ coordinator, overlayTable: 'tasks' }]
+    );
+    let chunks = 0;
+    await expect(
+      sink.applyChanges('notes', SNAPSHOT.slice(1, -1), async () => {
+        chunks += 1;
+        if (chunks === 1) await revokeProject(store);
+      })
+    ).rejects.toThrow(/access was revoked/);
+    // The first chunk had moved note 7 to the revoked project.
+    expect(await titles(engine, 'notes')).toEqual(['notes 8']);
+    await engine.close();
+  });
+
+  it('leaves nothing for a takeover, or for a boot whose schema the application loaded', async () => {
+    const { disk, engine, store } = await arranged(LOADED);
+    let staged: Files | undefined;
+    await store.sink.applyChanges('tasks', SNAPSHOT, async () => {
+      staged ??= disk.files;
+    });
+    await engine.close();
+    if (staged === undefined) throw new Error('the batch had one chunk');
+    for (const boot of [
+      (next: PgliteEngine) => bootSchema(next, SCHEMA, 'user-2', true),
+      (next: PgliteEngine) => openStore(next),
+    ]) {
+      const next = await new Disk(staged).open();
+      expect(await tableExists(next, STAGED_ROWS_TABLE)).toBe(true);
+      await boot(next);
+      expect(await tableExists(next, STAGED_ROWS_TABLE)).toBe(false);
+      await next.close();
     }
   });
 });

@@ -307,7 +307,12 @@ describe('requests sent while no leader is listening', () => {
       await settle();
 
       expect(nextLeader.isLeader()).toBe(true);
-      expect(nextLeader.handled.filter((r) => r.kind !== 'boot')).toEqual(held);
+      // The flush is in the sync's lane, which waits for the user's.
+      const isFlush = (r: StoreRequest): boolean => r.kind === 'flush';
+      expect(nextLeader.handled.filter((r) => r.kind !== 'boot')).toEqual([
+        ...held.filter((r) => !isFlush(r)),
+        ...held.filter(isFlush),
+      ]);
       expect(served(a)).toEqual(['dispose']);
       expect(b.events.filter((e) => e.kind === 'inspection')).toHaveLength(1);
     }

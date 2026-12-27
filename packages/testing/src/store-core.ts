@@ -154,8 +154,9 @@ const deltaOf =
  *   expectStoreCore(createMyStoreCore, { boot, emit, projection, sync }));
  * ```
  *
- * It asks for one request at a time, as `createMultiTabRuntime` does. It does not send a `flush`, whose
- * answer waits for the server, and it cannot see that a revocation or a wipe left nothing on disk.
+ * It asks for one request at a time and, as `createMultiTabRuntime` does, for a write while a `sync` is
+ * under way. It does not send a `flush`, whose answer waits for the server, and it cannot see
+ * that a revocation or a wipe left nothing on disk, nor whether a large batch holds up a write.
  */
 export async function expectStoreCore(
   createCore: (emit: (event: StoreCoreEvent) => void) => StoreCoreLike,
@@ -193,6 +194,22 @@ export async function expectStoreCore(
       broken.push('a query made after a `synced` reads the rows of the batch');
     }
     await expectEvent(since, deltaOf('live'), 'an open subscription is told of a synced batch');
+
+    if (broken.length === 0) {
+      // The same batch and the same write again, which change nothing, at once.
+      const [batch, write] = await Promise.all([
+        ask({ ...sync, kind: 'sync' }),
+        ask({ kind: 'emit', spec: emit }),
+      ]);
+      const isAnswered =
+        batch.answers.some((it) => it.kind === 'synced') &&
+        write.answers.some((it) => it.kind === 'emitted');
+      if (!isAnswered) {
+        broken.push(
+          'a write asked for while a `sync` is handled, and the `sync`, are each answered'
+        );
+      }
+    }
     if (events.slice(since).some((it) => deltaOf('closed')(fieldsOf(it)))) {
       broken.push('a subscription is told nothing after its `unsubscribe`');
     }

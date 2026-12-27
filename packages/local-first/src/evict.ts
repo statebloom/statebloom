@@ -13,7 +13,7 @@ import type { PgliteTransaction } from './engine.js';
 import { evictHeldWrites, projectNamer, type EvictedEntity } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
 import { clearQuarantine } from './intent/quarantine.js';
-import { dropRetiredTables, quoteIdent } from './store-tables.js';
+import { DROP_STAGED_ROWS, dropRetiredTables, quoteIdent } from './store-tables.js';
 
 /**
  * Project-granular eviction.
@@ -413,6 +413,9 @@ export async function probeProject(
  * the current one does not: an application that retires a project-scoped table drops it in the same
  * version.
  *
+ * The rows of a snapshot that is being applied (`STAGED_ROWS_TABLE`) go whole, whichever project they
+ * are of: its batch fails, and the table keeps the rows it had.
+ *
  * Idempotent, like {@link deleteWorkspace}.
  */
 export async function deleteProject(
@@ -422,6 +425,8 @@ export async function deleteProject(
 ): Promise<EvictedWrites> {
   const order = projectEvictionOrder(scopedTables);
   const project = idKey(projectId);
+  // A snapshot being applied may hold rows of the project. Without them its batch cannot be finished.
+  await tx.exec(DROP_STAGED_ROWS);
   let pivots = await unsyncedPivots(tx, project, new Map(), scopedTables);
   let evicted: EvictedKeys = { pivots, project };
   let known = await projectEntities(tx, evicted, scopedTables);
@@ -514,7 +519,7 @@ export async function probeWorkspace(
 
 /**
  * Delete everything of the workspace: its rows in `intents` and in the tables `scopedTables` gives a
- * column for, the whole intent quarantine, and the tables an earlier schema version defined and the
+ * column for, the whole intent quarantine, the rows of a snapshot being applied, and the tables an earlier schema version defined and the
  * current one, whose tables are `defined`, does not. False when it left a table that nothing accounts
  * for.
  */
@@ -526,6 +531,7 @@ export async function deleteWorkspace(
 ): Promise<boolean> {
   const complete = await dropRetiredTables(tx, defined, Object.keys(scopedTables));
   await clearQuarantine(tx);
+  await tx.exec(DROP_STAGED_ROWS);
   for (const [table, column] of await workspaceTables(tx, scopedTables)) {
     const params = new Params();
     const ofWorkspace = params.isAnyOf(`${quoteIdent(column)}::text`, [idKey(workspaceId)]);

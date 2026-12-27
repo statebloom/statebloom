@@ -19,11 +19,13 @@ import {
 } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
 import {
+  DROP_STAGED_ROWS,
   dropTables,
   holdsUnknownTable,
   LIBRARY_TABLES,
   managedTables,
   quoteLiteral,
+  STAGED_ROWS_TABLE,
 } from './store-tables.js';
 
 /**
@@ -269,7 +271,7 @@ async function createBootTables(
 
 /**
  * Load the boot-critical schema (the library's `intents`, the tables + unique indexes, then the
- * version stamp) and return the deferrable non-unique index statements for the caller to create off
+ * version stamp), drop what an interrupted sync batch left beside its table, and return the deferrable non-unique index statements for the caller to create off
  * the cold-boot path.
  * Tables are exec'd as per-table blocks, never one giant exec; see splitSchemaBlocks. `engine` may
  * be a `PgliteTransaction`.
@@ -280,6 +282,7 @@ export async function loadSchemaBoot(
 ): Promise<string[]> {
   checkSchema(schema);
   await ensureIntentsTable(engine);
+  await engine.exec(DROP_STAGED_ROWS);
   const deferred = await createBootTables(engine, schema);
   await stampSchema(engine, schema);
   return deferred;
@@ -352,7 +355,7 @@ export async function claimStoreOwner(
     if (takeOver === undefined) throw new StoreOwnerError();
     const { complete, tables } = await managedTables(engine, definedTables(takeOver));
     if (!complete) throw new StoreOwnerError();
-    await dropTables(engine, [...tables, INTENTS_TABLE]);
+    await dropTables(engine, [...tables, STAGED_ROWS_TABLE, INTENTS_TABLE]);
     await engine.exec(DROP_QUARANTINE_TABLE);
     await engine.exec('DROP TABLE statebloom_meta CASCADE;');
   }
@@ -515,7 +518,7 @@ export async function bootSchema(
 export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   await engine.transaction(async (tx) => {
     const { complete, tables } = await managedTables(tx, definedTables(schema));
-    await dropTables(tx, [...tables, INTENTS_TABLE]);
+    await dropTables(tx, [...tables, STAGED_ROWS_TABLE, INTENTS_TABLE]);
     await tx.exec(DROP_QUARANTINE_TABLE);
     if (complete) {
       await tx.exec('DROP TABLE IF EXISTS statebloom_meta CASCADE;');

@@ -101,7 +101,14 @@ export {
 export type { BootTiming } from './boot.js';
 
 // ── Sync source/sink contracts + sync replication ──────────────────────
-export type { RowChange, SyncSink, SyncSource, TransactionalSyncSink } from './sync/sync-source.js';
+export type {
+  ChunkedSyncSink,
+  RowChange,
+  SyncChunk,
+  SyncSink,
+  SyncSource,
+  TransactionalSyncSink,
+} from './sync/sync-source.js';
 
 // ── Intent machine ──────────────────────────────────────────────────────────
 export {
@@ -189,7 +196,11 @@ export {
   type WipeStoreOptions,
 } from './intent/bindings.js';
 export type { FinishedRevocation } from './revocation.js';
-export { createBaseTableSink, type BaseTableSinkEntry } from './sync/base-table-sink.js';
+export {
+  createBaseTableSink,
+  SYNC_CHUNK_ROWS,
+  type BaseTableSinkEntry,
+} from './sync/base-table-sink.js';
 
 // ── Schema loader ────────────────────────────────────────────────────────────
 export {

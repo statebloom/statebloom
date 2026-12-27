@@ -187,7 +187,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       <code>sink.applyChanges(table, changes)</code> with each batch. <code>createSyncBackSink</code>
       builds that sink: it writes the batch into the local table through the sink you give it,
       usually <code>createBaseTableSink</code>, and deletes the writes the new rows confirm in the
-      same transaction. The coordinator then stops showing them.
+      same transaction. The coordinator then stops showing them. A large batch is written in several
+      transactions, so that a click does not wait for all of it.
     </li>
   </ul>
 

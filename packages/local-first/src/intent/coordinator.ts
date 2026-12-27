@@ -349,6 +349,7 @@ export type Transition =
   | 'dismiss'
   | 'emit'
   | 'evict'
+  | 'stage'
   | 'sync';
 
 /** What one durable step changed, told once it is stored and the log has it. */
@@ -373,13 +374,15 @@ interface CoordinatorInternals<V> {
   /**
    * `applySyncBatch` with the reset of a table. `store` writes the batch's rows and, in the same
    * transaction, runs the function it is given, which deletes the intents the batch collects. Without
-   * it the rows are written already, and only the intents are left to delete.
+   * it the rows are written already, and only the intents are left to delete. `since` is as for
+   * `storeRows`.
    */
   applySynced(
     batch: SyncedBatch<V>,
     store?: (
       removeIntents: (tx?: Pick<PgliteTransaction, 'query'>) => Promise<void>
-    ) => Promise<void>
+    ) => Promise<void>,
+    since?: number
   ): Promise<void>;
   /**
    * Collects the `confirmed` creates of `entityIds` in `entityTable` alone, for a base sink that
@@ -415,6 +418,15 @@ interface CoordinatorInternals<V> {
    * run from then on sees the step. The listener must not throw.
    */
   onCommit(listener: (committed: Committed) => void): void;
+  /** How many revocations and wipes the store has had since it was opened. */
+  revocations(): number;
+  /**
+   * Runs `store`, which writes synced rows that no write is made to, behind every durable step already
+   * under way: rows of `table`, or without one, rows a later chunk of the batch puts in place. Rejects
+   * and stores nothing when `revocations()` is no longer `since`, what it was when the batch arrived:
+   * the rest of the batch may hold what was revoked.
+   */
+  storeRows(store: () => Promise<void>, since: number, table?: string): Promise<void>;
   readonly workspaceId: WorkspaceId;
 }
 const internals = new WeakMap<object, CoordinatorInternals<never>>();
@@ -533,6 +545,8 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // Bumped by every `discard`: an emit whose turn on the chain comes after one it was made before
   // stores nothing, since the store it belonged to has been emptied.
   let discards = 0;
+  // Bumped by every `discard` and `evict`, once it is stored.
+  let revocations = 0;
   // Writes a project eviction dropped while their emit was waiting on the chain to store them.
   const evictedUnstored = new Set<IntentId>();
   let commitListener: ((committed: Committed) => void) | undefined;
@@ -551,8 +565,9 @@ export function createWritePathCoordinator<V extends object, Table extends strin
 
   // Every durable step runs here, one at a time and in call order, so rows change in the order the
   // log does, and nothing is reported before it is stored. Three shapes:
-  //  - disk first (an answer, a dismissal, a sync batch, a collection, an eviction, a discard): `plan`
-  //    reads the change from the log at its turn, and the log takes it once it is stored;
+  //  - disk first (an answer, a dismissal, a chunk of a sync batch, a collection, an eviction, a
+  //    discard): `plan` reads the change from the log at its turn, and the log takes it once it is
+  //    stored;
   //  - append first (`emit`): the log has the write already, since later writes of the same task read
   //    it, and `undo` takes it back when it is not stored;
   //  - claim (`flush`): the write is taken in `claimed`, and the log says `pending` once the row does.
@@ -636,11 +651,22 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   // none of its writes is unanswered any more. In memory only: a reload forgets it.
   const deletedWhileUnanswered = new Set<string>();
 
+  // A batch is applied in several steps, and a revocation can come between two of them.
+  function refuseRevoked(since: number): void {
+    if (revocations !== since) {
+      throw new Error(
+        '[sync] access was revoked while the batch was applied: the rest of it was not stored'
+      );
+    }
+  }
+
   const applySynced: CoordinatorInternals<V>['applySynced'] = async (
     { entries, reset },
-    store = (removeIntents) => removeIntents()
+    store = (removeIntents) => removeIntents(),
+    since = revocations
   ) => {
     await commit('sync', () => {
+      refuseRevoked(since);
       const generation = evictionGeneration;
       const held = (key: string): SyncBaseRow<V> | undefined => {
         const row = log.base.get(key);
@@ -1332,6 +1358,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         apply() {
           dropLog();
           discards += 1;
+          revocations += 1;
         },
         changed: { entities: [], tables: 'all' },
       }));
@@ -1343,7 +1370,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
         async store() {
           evicted = await purge();
         },
-        apply: () => dropEvicted(evicted),
+        apply() {
+          dropEvicted(evicted);
+          revocations += 1;
+        },
         // A project has rows in link tables too, which are no entities.
         get changed() {
           return { entities: evicted.entities, tables: 'all' } as const;
@@ -1354,6 +1384,16 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     onCommit(listener) {
       commitListener = listener;
     },
+    revocations: () => revocations,
+    storeRows: (store, since, table) =>
+      commit(table === undefined ? 'stage' : 'sync', () => {
+        refuseRevoked(since);
+        return {
+          store,
+          apply() {},
+          changed: { entities: [], tables: table === undefined ? [] : [table] },
+        };
+      }),
     workspaceId,
   };
   internals.set(coordinator, own);

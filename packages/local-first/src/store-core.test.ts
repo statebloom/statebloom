@@ -290,6 +290,44 @@ describe('createStoreCore', () => {
     );
   });
 
+  it('is held to the rule that two requests at once each get their own answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { spec } = write('00000000-0000-4000-8000-000000000001', '1', 'written', 0) as Extract<
+      StoreRequest,
+      { kind: 'emit' }
+    >;
+    const answersTheLast = expectStoreCore(
+      (emit) => {
+        let last: string | undefined;
+        const core = createStoreCore<Note, 'notes'>({
+          projections: projectionsCounting({}),
+          schema: SCHEMA,
+          submit: () => ({ submit: () => new Promise(() => {}) }),
+          tables: TABLES,
+        })((event) => {
+          const isAnswer = event.requestId !== undefined && last !== undefined;
+          emit(isAnswer ? ({ ...event, requestId: last } as StoreEvent) : event);
+        });
+        return {
+          handle(req) {
+            last = req.requestId;
+            return core.handle(storeRequestSchema.parse(req));
+          },
+        };
+      },
+      {
+        boot: { userId: 'user-a', workspaceId: WS },
+        emit: spec,
+        projection: { name: 'notes' },
+        sync: { changes: [row(2, 'synced')], table: 'notes' },
+        timeoutMs: 200,
+      }
+    );
+    await expect(answersTheLast).rejects.toThrow(
+      /handle:\n- a write asked for while a `sync` is handled, and the `sync`, are each answered$/
+    );
+  });
+
   it('answers every kind of request under its id', async () => {
     const it = await booted();
     const id = 'i1';

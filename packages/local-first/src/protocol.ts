@@ -96,8 +96,9 @@ export type TraceCarrier = z.infer<typeof traceCarrierSchema>;
 // it too. An event that answers no request, such as the `delta` a sync causes, has none. The multi-tab
 // leader namespaces it per tab and routes the answer by it. Two answers may lack it: a `closed`, which
 // ends every request of the tab, and that of a core that does not copy it, which the leader hands to
-// the tab whose request is in flight. A `setWindow` that a later one replaced before it started gets no
-// answer. Optional, because a tab or a leader of another version may not send it.
+// the tab whose request started last; with two in flight that can be the wrong one. A `setWindow` that a
+// later one replaced before it started gets no answer, and neither does a `subscribe` whose `unsubscribe`
+// arrived before it started. Optional, because a tab or a leader of another version may not send it.
 const messageSchema = z.extend(traceCarrierSchema, { requestId: z.exactOptional(z.string()) });
 
 /** One message kind: its own fields plus the optional ones every request and event may carry. */
@@ -322,8 +323,23 @@ export interface StoreCore {
    */
   dispose(): Promise<void>;
   /**
-   * Handle one request. The multi-tab leader calls it for one request at a time, in arrival order,
-   * a `boot` first.
+   * Handle one request, a `boot` first. The multi-tab leader has two lanes, and calls this for one
+   * request of each at a time, in the order they arrived in that lane:
+   *
+   * - `sync` and `flush` are in the sync's lane;
+   * - `boot`, `evict`, `evict-project`, `setAuth`, `dispose` and `wipe` are handled alone, with no other
+   *   call under way;
+   * - every other request is in the user's lane, and may be handled while a `sync` or a `flush` is.
+   *
+   * So a write can be handled before a batch that arrived first, and during it, but not across a request
+   * that is handled alone. A `flush` starts after every write that arrived before it. A core that cannot
+   * do two things at once has to queue them itself; the order in which it then runs them is as good.
+   *
+   * `betweenChunks` is for a `sync` that the core stores in several transactions: await it before each
+   * one after the first. It resolves when no user request is waiting, or after a fixed number of them
+   * (`multitab/lanes.ts`), so that neither side starves the other. `ChunkedSyncSink.applyChanges` takes it as it
+   * is. A core that stores a batch in one transaction ignores it, and a write then waits for the batch.
+   * It is absent when no leader drives the core.
    *
    * Every request with a `requestId` is answered, before this call resolves, with an event that
    * carries the same `requestId`:
@@ -334,7 +350,7 @@ export interface StoreCore {
    * - `setWindow`: the `delta` it causes, or `answered` when the window did not change.
    * - `emit`: `{ kind: 'emitted', intentId }`, once the coordinator's `emit` resolved. It is sent for a
    *   request without a `requestId` too.
-   * - `sync`: `synced`, once a query reads the batch.
+   * - `sync`: `synced`, once a query reads the whole batch, so after its last chunk.
    * - `inspect`: `inspection`.
    * - `subscribeSyncState`: a `syncState`, then one more after each change until the
    *   `unsubscribeSyncState` of its id: `createSyncStateFeed` does both from the core's coordinator.
@@ -361,5 +377,5 @@ export interface StoreCore {
    * follower tab's `emit` is not acknowledged as handled, so that tab does not replay it to a later
    * leader.
    */
-  handle(req: StoreRequest): Promise<void>;
+  handle(req: StoreRequest, betweenChunks?: () => Promise<void>): Promise<void>;
 }

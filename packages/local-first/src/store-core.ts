@@ -5,13 +5,16 @@
 // When a subscription is read again: the coordinator tells of every step it stored, with the tables it
 // changed (`onCommit`), whether a request caused the step or not. So an answer of the server or a delayed
 // retry reaches the page as a write does. Each subscription whose projection reads one of the tables is
-// then due. A batch for a table that takes no writes does not pass through the coordinator, so its
-// request says so itself. A projection over the coordinator also follows its sync state, part of which
-// (a failed attempt, a write listed as unanswered) is in no table.
+// then due. A sync batch is stored in chunks, and makes them due once, after its last one. A projection
+// over the coordinator also follows its sync state, part of which (a failed attempt, a write listed as
+// unanswered) is in no table.
 //
 // The due subscriptions are read one after another, outside the request that caused it. A request that
 // comes in meanwhile waits for one query at most, and a subscription changed again before its turn is
 // read once. Closing the store waits for the one query that runs.
+//
+// Two requests can be handled at once, one of each lane (`multitab/lanes.ts`). What a request changed
+// is therefore known by the kind of step that was stored, not by which request came last.
 //
 // `writes` of a `delta`: the ids of the writes stored before its query ran. A write is noted on each
 // subscription that reads its table in the step that stores it, and named by the next event.
@@ -39,6 +42,7 @@ import {
   internalsOf,
   type Committed,
   type IntentSubmitPort,
+  type Transition,
   type WritePathCoordinator,
 } from './intent/coordinator.js';
 import { INTENTS_TABLE } from './intent/table.js';
@@ -48,13 +52,14 @@ import {
   type ProjectionWindow,
   type RegisteredProjection,
 } from './projection/registry.js';
+import { laneOf, type Lane } from './multitab/lanes.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { PROJECTION_FAILURE } from './request-failure.js';
 import { evictProject, revokeWorkspace } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
 import { OWNER_ERROR_EVENT, StoreOwnerError } from './store-owner.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
-import type { SyncSink } from './sync/sync-source.js';
+import type { ChunkedSyncSink } from './sync/sync-source.js';
 import { createSyncStateFeed, type SyncStateFeed } from './sync-state.js';
 import { traceSetup, withTracing, type BeginRequest, type StoreTraceOptions } from './trace.js';
 
@@ -126,7 +131,7 @@ interface Opened<V extends object, Table extends string> {
   readonly engine: PgliteEngine;
   readonly feed: SyncStateFeed;
   readonly registry: ProjectionRegistry;
-  readonly sink: SyncSink;
+  readonly sink: ChunkedSyncSink;
   readonly tables: CoreTables;
   readonly userId: string; // parse-once-exempt: the application's opaque user id
 }
@@ -139,6 +144,20 @@ const INTENTS_ONLY = withIntents([]);
 function changedBy({ entities, tables }: Committed): Changed {
   if (tables === 'all') return 'all';
   return withIntents([...tables, ...entities.map((it) => it.table)]);
+}
+
+/** The lane whose request stores a step of this kind; none for one the coordinator does by itself. */
+function laneStoring(transition: Transition): Lane | undefined {
+  switch (transition) {
+    case 'dismiss':
+    case 'emit':
+      return 'user';
+    case 'discard':
+    case 'evict':
+      return 'both';
+    default:
+      return undefined;
+  }
 }
 
 const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Changed): boolean =>
@@ -157,7 +176,8 @@ const reads = ({ tables }: RegisteredProjection<never, unknown>, changed: Change
  * It answers every request as `StoreCore.handle` says, and re-runs the query of an open subscription
  * when a write, an answer of the server, a sync or an eviction changed a table its projection declares
  * in `tables`; a projection that declares none is re-run after every change. A teardown keeps the synced
- * rows. `flush` does not hold up the requests behind it.
+ * rows. `flush` does not hold up the requests behind it, and neither does a large `sync`: its rows are
+ * stored in chunks (`SYNC_CHUNK_ROWS`), with the writes and queries of the page between them.
  */
 export function createStoreCore<V extends object, Table extends string>(
   options: StoreCoreOptions<V, Table>
@@ -176,8 +196,10 @@ function buildCore<V extends object, Table extends string>(
   let opened: Opened<V, Table> | undefined;
   let hasBooted = false;
   let auth: StoreAuth | undefined;
-  // The request being handled, whose trace the deltas it causes carry.
-  let handling: StoreRequest | undefined;
+  // The request being handled in each lane, whose trace the deltas it causes carry.
+  const handling: { [L in Lane]?: StoreRequest | undefined } = {};
+  // The tables the chunks of the sync under way have changed.
+  let synced: Set<string> | undefined;
   const subscriptions = new Map<string, Subscription>();
   const due = new Set<Subscription>();
   let isReading = false;
@@ -247,16 +269,20 @@ function buildCore<V extends object, Table extends string>(
     isReading = false;
   }
 
-  /** Make every subscription `isStale` selects due, and note the write `stored` on it. */
+  /**
+   * Make every subscription `isStale` selects due, for the request with this `trace`, and note the write
+   * `stored` on it.
+   */
   function refresh(
     store: Opened<V, Table>,
     isStale: (projection: RegisteredProjection<never, unknown>) => boolean,
+    trace?: string,
     stored?: string // parse-once-exempt: an intent id, as the wire has it
   ): void {
     for (const it of subscriptions.values()) {
       if (!isStale(it.projection)) continue;
       if (stored !== undefined) it.writes.push(stored);
-      it.trace = handling?.trace;
+      it.trace = trace;
       due.add(it);
     }
     if (due.size > 0) void readDue(store);
@@ -304,13 +330,22 @@ function buildCore<V extends object, Table extends string>(
         userId,
       };
       internalsOf(coordinator).onCommit((committed) => {
+        if (committed.transition === 'stage') return; // no query sees it yet
+        if (committed.transition === 'sync' && synced !== undefined) {
+          for (const table of [...committed.tables, ...committed.entities.map((it) => it.table)]) {
+            synced.add(table);
+          }
+          return;
+        }
         const changed = changedBy(committed);
+        const lane = laneStoring(committed.transition);
         // A claim turns `queued` into `pending`, which an overlay shows the same way.
         const shown = committed.transition === 'claim' ? INTENTS_ONLY : changed;
         if (committed.write !== undefined) storedNow.add(committed.write);
         refresh(
           store,
           (it) => reads(it, it.kind === 'coordinator' ? changed : shown),
+          lane && handling[lane]?.trace,
           committed.write
         );
       });
@@ -351,7 +386,10 @@ function buildCore<V extends object, Table extends string>(
     await store?.engine.close();
   }
 
-  async function run(req: StoreRequest): Promise<void> {
+  async function run(
+    req: StoreRequest,
+    betweenChunks: (() => Promise<void>) | undefined
+  ): Promise<void> {
     switch (req.kind) {
       case 'boot':
         await boot(req);
@@ -425,7 +463,7 @@ function buildCore<V extends object, Table extends string>(
         // Known already, as for a write a follower sends again to a new leader: no step stored it, but
         // its tab waits for an event that names it.
         if (!storedNow.delete(id)) {
-          refresh(store, (it) => reads(it, withIntents([entityTable])), id);
+          refresh(store, (it) => reads(it, withIntents([entityTable])), req.trace, id);
         }
         emit({ kind: 'emitted', intentId: id, ...answering(req) });
         return;
@@ -433,9 +471,18 @@ function buildCore<V extends object, Table extends string>(
       case 'sync': {
         const store = openStore();
         const { changes, table } = req;
-        await store.sink.applyChanges(table, changes);
-        if (changes.length > 0 && !Object.hasOwn(options.schema.entities, table)) {
-          refresh(store, (it) => reads(it, new Set([table])));
+        const takesWrites = Object.hasOwn(options.schema.entities, table);
+        const changed = new Set(takesWrites ? [] : [table]);
+        synced = changed;
+        try {
+          await store.sink.applyChanges(table, changes, betweenChunks);
+        } finally {
+          synced = undefined;
+          // The chunks before one that failed are stored too.
+          if (changes.length > 0 && changed.size > 0 && opened === store) {
+            if (takesWrites) changed.add(INTENTS_TABLE);
+            refresh(store, (it) => reads(it, changed), req.trace);
+          }
         }
         if (req.requestId !== undefined) emit({ kind: 'synced', requestId: req.requestId });
         return;
@@ -530,13 +577,14 @@ function buildCore<V extends object, Table extends string>(
 
   return {
     dispose: close,
-    async handle(given) {
+    async handle(given, betweenChunks) {
       const req = begin(given);
-      handling = req;
+      const lane = laneOf(req.kind);
+      handling[lane] = req;
       try {
-        await run(req);
+        await run(req, betweenChunks);
       } finally {
-        handling = undefined;
+        handling[lane] = undefined;
       }
     },
   };

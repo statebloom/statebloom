@@ -67,7 +67,7 @@ describe('the leader and the id of a request', () => {
     ask({ kind: 'inspect', requestId: 'req-2' });
     leader.handleTabRequest({ kind: 'flush', requestId: 'req-1' });
     await waitFor(() => handled.length === 4);
-    const [, flushOfB, inspectOfB, flushOfA] = handled;
+    const [, inspectOfB, flushOfB, flushOfA] = handled; // reads go ahead of a flush
     own.length = 0;
 
     // This tab's flush is the last one the core was given.

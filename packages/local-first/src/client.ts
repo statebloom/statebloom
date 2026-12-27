@@ -267,7 +267,7 @@ export interface WritePath<Table extends string = never> {
    */
   subscribeSyncState<V = unknown>(listener: (state: SyncState<V>) => void): Unsubscribe;
   /**
-   * The current {@link subscribeSyncState} state, read once, after the requests posted before it.
+   * The current {@link subscribeSyncState} state, read once, after the writes posted before it.
    * Rejects when the store closes first, or when the store core could not answer.
    */
   syncState<V = unknown>(): Promise<SyncState<V>>;

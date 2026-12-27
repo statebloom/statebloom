@@ -297,7 +297,8 @@ only if the query reads that table itself. A projection without `tables` is run 
 schema does not define fails the boot.
 
 The page first gets the whole window, then what changed in it. Changes made while a query runs are
-read by one more run. The queries run apart from the requests, so a write waits for one query at most.
+read by one more run, and a synced batch by one run after its last row. The queries run apart from the
+requests, so a write waits for one query at most.
 When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
 `context.failure` `'projection'`, and the next change runs the query again.
 
@@ -308,6 +309,7 @@ table of yours.
 ### What else it does
 
 - `flush` does not hold up the requests behind it while the server answers.
+- A large `applyChanges` does not hold up a write or a query (see "What a sync holds up").
 - `evict` with `'teardown'` keeps the synced rows. The next boot of the workspace shows them.
 - `setAuth` for another user than the store's is refused, with or without the multi-tab runtime.
 - `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
@@ -321,6 +323,41 @@ table of yours.
 An application with several APIs gives each table its port with `createDispatchingSubmitPort`:
 `createDispatchingSubmitPort(tasks, { comments })` sends the writes to `comments` through one port and
 all others through the first.
+
+### What a sync holds up
+
+A click does not wait for a sync. The engine runs one transaction at a time, so the leader and the core
+share the work out:
+
+- **Two lanes.** The leader has one lane for the page: writes, dismissals, subscriptions, windows and
+  reads. The other is for `applyChanges` and `flush`. Each lane runs one request at a time, in the order
+  they arrived. The page's lane goes first, except that a `flush` waits for the writes made before it.
+- **Alone.** `setAuth`, `evict`, `evictProject`, `wipe()` and `destroy()` wait for both lanes, and what
+  comes after them waits for them. So no write or batch moves across a revocation.
+- **Chunks.** The core stores a batch in transactions of at most 2,000 rows (`SYNC_CHUNK_ROWS`). A write
+  that arrives meanwhile is stored after the current one. `applyChanges` resolves after the last.
+- **A fair share.** While requests of the page keep coming, one chunk runs after every 32 of them, so
+  the feed goes on.
+
+A chunk costs two flushes of the engine's files, however few rows it has. For a snapshot of 50,000 rows
+(`store-core.lanes.test.ts`):
+
+|                               | Row statements | Transactions | Flushes | A write waits for at most |
+| ----------------------------- | -------------- | ------------ | ------- | ------------------------- |
+| In one transaction, as before | 50,000         | 1            | 2       | 50,000 rows               |
+| In chunks of 2,000            | 50,000         | 26           | 52      | 2,000 rows                |
+
+The snapshot has one transaction more than its rows need. A table never shows half a snapshot: when
+the rows after a `reset` are more than one chunk, they go to a table of the library's own,
+`statebloom_staged_rows`, and the last transaction puts them in place of the old ones. This happens at
+the `snapshot-end`, or at the end of a batch without one. A store that stops before that boots with the
+old rows, complete, and drops the staged ones. A batch without a `reset` shows chunk by chunk, and one
+that stops halfway keeps the chunks it has stored. In both cases, deliver the batch again
+(`intent/coordinator.crash.test.ts`).
+
+What a page can notice: a query made right after an `applyChanges` that was not awaited can run before
+the batch. Await `applyChanges` to read its rows. A `subscribe` whose `unsubscribe` arrives before it has
+run is dropped.
 
 ### A core of your own
 
@@ -370,6 +407,22 @@ it('keeps the rules of a store core', () =>
 It throws an error that lists every rule the core breaks. It does not test `flush`, whose answer waits
 for a server, nor what a revocation or a wipe leaves on disk.
 
+What the two lanes of `createMultiTabRuntime` may do to your core:
+
+- `handle` may be called for a write, a dismissal, a subscription, a window or a read while a `sync` or
+  a `flush` has not resolved. It is never called for two requests of one lane at once. `boot`, `setAuth`,
+  `evict`, `evict-project`, `dispose` and `wipe` come alone.
+- A write may reach the core before a batch that was posted first. The write carries its own revision, so
+  the server decides as it would have.
+- Every answer needs the `requestId` of its request. Without one the leader has to guess between the two
+  tabs. `expectStoreCore` asks for a write during a `sync` and checks both answers.
+- `handle` gets a second argument, a function to await between two transactions of a `sync`. Pass it on:
+  `await sink.applyChanges(req.table, req.changes, betweenChunks)`, where `sink` is what
+  `createSyncBackSinks` makes over `createBaseTableSink`. A core that ignores it may let a write wait for
+  the whole batch.
+
+A core that cannot do two things at once can queue its requests itself, in the order it gets them.
+
 ### The messages
 
 A request of the page carries a `requestId`, and the event that answers it carries the same one. The
@@ -388,11 +441,12 @@ other events, such as the `delta` a sync causes, have none.
 | the others                 | `answered`                                                       |
 | any that the core rejected | `error`                                                          |
 
-A `setWindow` that a later one replaced before it ran gets no answer. A `boot` is always first. A
+A `setWindow` that a later one replaced before it ran gets no answer, and neither does a `subscribe`
+that its `unsubscribe` overtook. A `boot` is always first. A
 `wipe` names the user who signs out, and a store of another user is left alone. A `delta` lists in `writes`
 the ids of the writes its window now takes into account, and has no `delta` field when the window stayed
 the same. A tab of another version of the application may leave out the ids and the user. The leader then
-answers the tab whose request the core is on.
+answers the tab whose request the core was given last.
 
 ## Several tabs on one data directory
 
@@ -443,8 +497,8 @@ store.onRole((isLeader) => {
 
 The library names the data directory: see "Where a store is kept".
 
-The runtime calls `createCore` in the tab that leads, and gives the core one request at a time through
-`handle`. The runtime answers `ping` itself. `onRole` reports `true`
+The runtime calls `createCore` in the tab that leads, and gives the core the requests of every tab
+through `handle`, in two lanes (see "What a sync holds up"). The runtime answers `ping` itself. `onRole` reports `true`
 once the tab leads; a tab that leads does so until it closes. Without the runtime no role is
 reported and `onRole` stays at `false`, so do not wait for it there.
 
@@ -662,10 +716,9 @@ user never gets it (see "Where a store is kept"). What follows about another use
   where `requestAnimationFrame` does not exist (or through `schedule` when given), once, with the
   latest window asked for since the last post; a window whose subscription closed before then is
   not posted (`client.source.test.ts`, suite "setWindow is posted once per frame"). The tab that
-  runs the store core hands requests to it one at a time, in the order they arrive; a `setWindow`
-  for a subscription whose previous `setWindow` has not started yet replaces that one in its place,
-  so a scroll does not leave a queue of windows nobody will see. Other requests are never
-  reordered, and a window does not move past a `subscribe` or `unsubscribe` of its subscription
+  runs the store core hands it the page's requests one at a time, in the order they arrive; a
+  `setWindow` for a subscription whose previous `setWindow` has not started yet replaces that one in
+  its place, so a scroll does not leave a queue of windows nobody will see. A window does not move past a `subscribe` or `unsubscribe` of its subscription
   (`multitab/leader.test.ts`, suite "createLeader window requests").
 
 With several tabs on one `dataDir`, sharing it through `createMultiTabRuntime` (see "Several tabs on
@@ -709,8 +762,8 @@ one data directory"):
   the engine after a rejection, and a rejected `wipe` is an `error` with `context.failure` `'wipe'`,
   after which the engine is closed and the other tabs close as for a wipe that succeeded.
 - When the leader closes or dies, a follower's requests go to the next leader, which may be the tab
-  itself. They run there once and in the order the tab made them, and a closing leader takes none
-  (`multitab/runtime.leader-change.test.ts`). What happens to a request no leader had handled
+  itself. They run there once and in the order the tab made them, a `flush` after the others. A closing
+  leader takes none (`multitab/runtime.leader-change.test.ts`). What happens to a request no leader had handled
   depends on its kind:
   - `emit`, `flush`, `evict` with `'revoked'`, `evictProject`, `resolveConflict`,
     `acknowledgeReject`, `retryUnanswered`, `discardUnanswered` and `inspect` are held and sent to
@@ -892,7 +945,8 @@ export type AppTable = keyof typeof schema.entities;
 ```
 
 The library creates its own tables in the same database: `intents`, the log of the writes made on
-this device, `statebloom_meta` and `statebloom_intent_quarantine`. Do not declare them. A schema
+this device, `statebloom_meta`, `statebloom_intent_quarantine` and, while a large snapshot is applied,
+`statebloom_staged_rows`. Do not declare them. A schema
 that does is refused with `ClientSchemaError` (`failure` `'client-schema'`), whose message says what
 to remove, and so is a name in `entities` that the `sql` does not define. Nothing in the store
 changes (`intent/table.test.ts`).
@@ -1016,7 +1070,7 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   `SyncSink` the application passes to `createSyncBackSink`, so the same rule holds there only if
   that sink applies it. `createBaseTableSink` (`sync/base-table-sink.ts`) does: it writes an upsert
   only when its revision is not lower than the stored row's, applies `delete` and `reset`, writes
-  each batch in one transaction, and refuses a batch with an upsert whose revision is not a number
+  a batch in transactions of at most 2,000 rows, and refuses a batch with an upsert whose revision is not a number
   of 1 or more (`sync/base-table-sink.test.ts`). Its table needs a primary key or unique constraint
   on the id column.
 - A hard `delete` of a row in the sync feed, through `createSyncBackSink`, also removes the
@@ -1049,14 +1103,15 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   `project(table, id)` and the `base` rows of `bootCoordinator` name the table
   (`intent/coordinator.tables.test.ts`). A `reset` drops the seeded rows of its own table that the
   new snapshot omits (`intent/bindings.sync-base.test.ts`).
-- Over `createBaseTableSink`, `createSyncBackSink` writes a batch and deletes the intents it collects
-  in one transaction, and the coordinator adopts the batch once that is stored. A store that stops at
-  any moment boots with all of the batch or none of it. When the transaction fails, `applyChanges`
-  rejects, the table, `intents` and the coordinator are as they were, and the same batch delivered
-  again does it all (`intent/coordinator.crash.test.ts`; `intent/bindings.sync-base.test.ts`).
+- Over `createBaseTableSink`, `createSyncBackSink` writes each chunk of a batch and deletes the intents
+  it collects in one transaction, and the coordinator adopts the chunk once that is stored. A store that
+  stops at any moment boots with all of a chunk or none of it, and a snapshot is there whole or not at
+  all (see "What a sync holds up"). When a transaction fails, `applyChanges` rejects, the table,
+  `intents` and the coordinator are as the chunk before left them, and the same batch delivered again
+  does the rest (`intent/coordinator.crash.test.ts`; `intent/bindings.sync-base.test.ts`).
 - A base sink of your own takes part in this with an `applyChangesWith` method
   (`TransactionalSyncSink`): it runs the function it is given in the transaction that writes the
-  batch. One without it keeps three steps, each stored by itself. First the `confirmed` creates that
+  batch, which is then one chunk. To have several, implement `ChunkedSyncSink`. One without it keeps three steps, each stored by itself. First the `confirmed` creates that
   the batch leaves deleted, or that a snapshot it completes did not deliver, are deleted, so a crash
   later cannot leave such a create showing after the next boot (`intent/bindings.test.ts`, "leaves no
   confirmed create for the next boot when the process dies after the base table wrote a delete").
@@ -1329,7 +1384,11 @@ so it never alters an existing table. It stamps the version and a hash of the DD
 - **Stop the project's feed first.** `evictProject` deletes what the store holds when it runs, and
   once it is done nothing remembers that the project was revoked. A sync batch applied after it, one
   already queued behind it included, writes the project's rows again. The host stops the project's
-  feed, waits for the batches it has sent, and then asks for the eviction.
+  feed, waits for the batches it has sent, and then asks for the eviction. With `createMultiTabRuntime` a
+  revocation waits for a batch that is being applied. When a core runs one between two chunks of a
+  batch, the rest of the batch is not stored: the staged rows are deleted with the project, and
+  `applyChanges` rejects, for every table given to `createSyncBackSinks`. So those rows do not come back
+  with the end of the snapshot (`intent/coordinator.crash.test.ts`, suite "a batch of several chunks").
 - **Tables of earlier schema versions and one project.** `evictProject` reaches the tables of the map
   it is given and no other, so the rows of a table that a new schema version no longer defines stay.
   An application that retires a project-scoped table drops it in the same version, with
@@ -1355,7 +1414,7 @@ On the worker tier the page holds the store handle and never the coordinator. Th
 `subscribeSyncState(listener)` delivers the same state: once the store core answers, then after
 each change, including the changes of a flush nobody asked for (the coordinator's own delayed
 retry). A listener added while another is subscribed receives the latest state at once, and the
-listeners of one handle share one subscription. `syncState()` reads it once, after the requests
+listeners of one handle share one subscription. `syncState()` reads it once, after the writes
 posted before it. With `createMultiTabRuntime`, a follower tab's state comes from the leader's store
 core, and a new leader sends its own: an unanswered write is held in the old leader's memory only,
 so the new leader lists it as a write not confirmed yet, and sends it again. Delivery stops when the

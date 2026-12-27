@@ -8,7 +8,10 @@ import { openEngine, type PgliteEngine } from '../engine.js';
 import { createSyncBackSink } from '../intent/bindings.js';
 import { createWritePathCoordinator } from '../intent/coordinator.js';
 import type { IntentPersistence } from '../intent/store.js';
+import { tableExists } from '../store-meta.js';
+import { quoteIdent, STAGED_ROWS_TABLE } from '../store-tables.js';
 import { createBaseTableSink } from './base-table-sink.js';
+import type { RowChange } from './sync-source.js';
 
 interface Note {
   title: string;
@@ -149,6 +152,142 @@ describe('createBaseTableSink', () => {
     await expect(
       sink.applyChanges('tasks', [{ op: 'upsert', row: note('a', 1, 'a') }])
     ).rejects.toThrow(/no entry for table "tasks"/);
+  });
+});
+
+describe('createBaseTableSink with a batch of several chunks', () => {
+  const upsert = (id: string, revision = 1, title = id): RowChange => ({
+    op: 'upsert',
+    row: note(id, revision, title),
+  });
+  const titles = async (db: PgliteEngine) => (await notes(db)).map((row) => row.title);
+
+  /** Applies `batch` in chunks of 2 rows, and gives the titles in the table between the chunks. */
+  async function between(db: PgliteEngine, batch: ReadonlyArray<RowChange>): Promise<string[][]> {
+    const seen: string[][] = [];
+    const sink = createBaseTableSink(db, [NOTES], { chunkRows: 2 });
+    await sink.applyChanges('notes', batch, async () => {
+      seen.push(await titles(db));
+    });
+    return seen;
+  }
+
+  it('shows the rows of each chunk, and awaits the pause before each after the first', async () => {
+    const db = await store();
+    const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => upsert(id));
+    expect(await between(db, rows)).toEqual([
+      ['a', 'b'],
+      ['a', 'b', 'c', 'd'],
+    ]);
+    expect(await titles(db)).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(await between(db, rows.slice(0, 2))).toEqual([]);
+  });
+
+  it('keeps the old rows until the snapshot is complete, then applies what follows it', async () => {
+    const db = await store();
+    await between(db, [upsert('old', 9), upsert('a', 9, 'old a')]);
+    const seen = await between(db, [
+      upsert('before'),
+      { op: 'reset' },
+      upsert('gone with the next reset'),
+      { op: 'reset' },
+      upsert('a', 2, 'second'),
+      upsert('a', 1, 'first'), // older: ignored among the staged rows too
+      upsert('b'),
+      { op: 'delete', key: { id: 'b' } },
+      upsert('c'),
+      { op: 'snapshot-end' },
+      { op: 'delete', key: { id: 'c' } },
+      upsert('d'),
+      upsert('e'),
+    ]);
+    const old = ['old a', 'old'];
+    expect(seen).toEqual([old, old, old, ['second', 'c'], ['second', 'd']]);
+    expect(await titles(db)).toEqual(['second', 'd', 'e']);
+    expect(await tableExists(db, STAGED_ROWS_TABLE)).toBe(false);
+  });
+
+  it('replaces the table at the end of a batch without a marker, and the next batch adds to it', async () => {
+    const db = await store();
+    await between(db, [upsert('old')]);
+    const seen = await between(db, [{ op: 'reset' }, upsert('a'), upsert('b'), upsert('c')]);
+    expect(seen).toEqual([['old'], ['old']]);
+    await between(db, [upsert('d'), { op: 'snapshot-end' }]);
+    expect(await titles(db)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('replaces the rows by those of a small snapshot in one transaction', async () => {
+    const db = await store();
+    await between(db, [upsert('old')]);
+    const seen = await between(db, [
+      { op: 'reset' },
+      upsert('a'),
+      upsert('b'),
+      { op: 'snapshot-end' },
+      upsert('c'),
+    ]);
+    expect(seen).toEqual([['a', 'b']]);
+    expect(await titles(db)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps the table when a chunk of a snapshot fails, and applies it when it is delivered again', async () => {
+    const db = await store();
+    await between(db, [upsert('old')]);
+    const snapshot = (title: string | null): RowChange[] => [
+      { op: 'reset' },
+      upsert('a'),
+      upsert('b'),
+      { op: 'upsert', row: { id: 'c', revision: 1, title } }, // `title` is NOT NULL
+    ];
+    await expect(between(db, snapshot(null))).rejects.toThrow(/title/);
+    expect(await titles(db)).toEqual(['old']);
+    await between(db, snapshot('c'));
+    expect(await titles(db)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('keeps every value of a staged row, and quotes the names', async () => {
+    const db = await store();
+    const name = 'Typed "Rows"';
+    const quoted = quoteIdent(name);
+    await db.exec(`CREATE TABLE ${quoted} (
+      "Key" uuid PRIMARY KEY, "Rev" integer NOT NULL, at timestamptz, short varchar(5),
+      tags text[], data jsonb, amount numeric(20, 3), "order" bigint, extra text DEFAULT 'default');`);
+    const batch: ReadonlyArray<RowChange> = [
+      { op: 'reset' },
+      ...[1, 2, 3].map((n): RowChange => ({
+        op: 'upsert',
+        row: {
+          Key: `00000000-0000-4000-8000-00000000000${n}`,
+          Rev: 1,
+          amount: '12345678901234567.125',
+          at: new Date(0),
+          data: { nested: ['"', null] },
+          order: 9_007_199_254_740_993n,
+          short: 'abcde',
+          tags: ['x', 'y,z'],
+        },
+      })),
+    ];
+    const columns = ['at', 'short', 'tags', 'data', 'amount', 'order'];
+    const entry = { columns, idColumn: 'Key', revisionColumn: 'Rev', table: name };
+    const apply = async (chunkRows: number) => {
+      await createBaseTableSink(db, [entry], { chunkRows }).applyChanges(name, batch);
+      return (await db.query(`SELECT * FROM ${quoted} ORDER BY "Key"`)).rows;
+    };
+    const direct = await apply(100);
+    expect(direct).toHaveLength(3);
+    expect(await apply(1)).toEqual(direct);
+  });
+
+  it('applies two batches asked for at once one after the other', async () => {
+    const db = await store();
+    const sink = createBaseTableSink(db, [NOTES], { chunkRows: 1 });
+    await Promise.all([
+      sink.applyChanges('notes', [{ op: 'reset' }, upsert('a'), upsert('b')]),
+      sink.applyChanges('notes', [{ op: 'reset' }, upsert('c'), upsert('d')]),
+      sink.applyChanges('notes', [{ op: 'delete', key: { id: 'c' } }, upsert('e')]),
+    ]);
+    expect(await titles(db)).toEqual(['d', 'e']);
   });
 });
 

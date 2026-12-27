@@ -1,8 +1,9 @@
 // The leader runtime: owns the single StoreCore and multiplexes it across every tab. Subscriptions
 // (projection and sync-state ones) and request ids are namespaced by clientId so one core serves all
-// tabs; an event routes by the subscription it is for, or else by the request it answers, and one that
-// names neither goes to the client whose request is in flight. The main-thread client and the store
-// core need no multi-tab awareness: subscriptionId and requestId are opaque strings to them.
+// tabs; an event routes by the subscription it is for, or else by the request it answers. Two requests
+// can be in flight, so one that names neither may be of either: it goes to the client whose request
+// started last. The main-thread client and the store core need no multi-tab awareness: subscriptionId
+// and requestId are opaque strings to them.
 //
 // Client liveness: a tab that dies never posts `gone`. Every LIVENESS_PROBE_MS (30 s) while any
 // client that advertised a liveness lock in its `hello` is attached, the leader runs `locks.query()`
@@ -28,8 +29,8 @@
 // tab closes, and the lock passes on, so the taking-over tab boots the emptied store when it leads.
 //
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
-// in one queue, and a rejection never stops it: the tab that sent the request gets an `error` of
-// fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
+// through its two lanes (`lanes.ts`), and a rejection never stops one: the tab that sent the request
+// gets an `error` of fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
 // package's own boot errors, that error's `failure`; a sync with a `requestId` gets a failed
 // ack, a follower's emit is not acknowledged as `emitted`, its revocation not as `handled`, so that it
 // asks the next leader again, and the next request runs. A `dispose` always reaches the core, and so
@@ -64,9 +65,10 @@
 //
 // A window request is latest-wins: a `setWindow` for a subscription whose previous `setWindow` is
 // still queued and not started replaces that one, in its place in the queue, so a fast scroll does
-// not leave a backlog of windowed queries nobody will see. Every other request keeps its place, in
-// the order it arrived; a `subscribe` or `unsubscribe` of the subscription ends the replacement, so
-// a window never moves across them.
+// not leave a backlog of windowed queries nobody will see. Every other request keeps its place in its
+// lane, in the order it arrived; a `subscribe` or `unsubscribe` of the subscription ends the
+// replacement, so a window never moves across them. An `unsubscribe` that finds its `subscribe` still
+// queued takes it out, with its window, and the core sees none of them.
 import type { BootTiming } from '../boot.js';
 import { removeDataDir } from '../data-dir.js';
 import { answering, requestFailedEvent } from '../answer.js';
@@ -75,6 +77,7 @@ import type { StoreCore } from '../protocol.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
+import { createLanes, laneOf, type Step } from './lanes.js';
 import type { StoreEntry, StoreRegistry } from '../store-registry.js';
 import {
   OWNER_ERROR_EVENT,
@@ -226,16 +229,17 @@ export function createLeader(deps: LeaderDeps): Leader {
   // This tab asked for a wipe while another tab's was running, whose outcome answers it.
   let ownWipeWaiting = false;
 
-  let activeClientId = ownId;
+  let activeClientId = ownId; // whose request the core was given last
   const sendToClient = (target: string, event: StoreEvent): void => {
     if (target === ownId) emitToTab(event);
     else channel?.postMessage({ type: 'event', clientId: target, event });
   };
 
-  // By what the event names, not by the in-flight client: a `syncState` follows a coordinator change,
-  // and a core may answer after a later request has started. An id without a prefix is this tab's own.
-  const route = (event: StoreEvent): void => {
-    let target = event.requestId === undefined ? activeClientId : ownId;
+  // By what the event names, not by who asked last: a `syncState` follows a coordinator change, and a
+  // core may answer after a later request has started. An id without a prefix is this tab's own.
+  // `asker` is for an event that names nothing.
+  const route = (event: StoreEvent, asker: string): void => {
+    let target = event.requestId === undefined ? asker : ownId;
     let local = event;
     const asked = event.requestId === undefined ? null : splitSub(event.requestId);
     if (asked) {
@@ -250,7 +254,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     sendToClient(target, local);
   };
 
-  const deliver = (event: StoreEvent): void => {
+  const deliver = (event: StoreEvent, asker = activeClientId): void => {
     if (event.kind === 'ready' && ownBoot === 'pending' && store && !isRegistered) {
       // No tab uses the store before the registry says whose it is.
       registering = store.registry.write(store.entry).then(
@@ -271,57 +275,86 @@ export function createLeader(deps: LeaderDeps): Leader {
         wipeFailure = event.message;
       }
     }
-    route(event);
+    route(event, asker);
     if (ownBoot === 'pending' && activeClientId === ownId) {
       if (event.kind === 'ready') settleOwnBoot('ready', undefined);
       else if (event.kind === 'error') settleOwnBoot('failed', event);
     }
   };
-  const core = createCore(deliver);
+  const core = createCore((event) => deliver(event));
 
-  // Every step on `q` resolves, so one request's rejection never keeps a later one from the core.
-  let q: Promise<void> = Promise.resolve();
+  const lanes = createLanes();
   // Hands `req` from tab `from` to the core and resolves whether the core handled it. A rejection
   // is reported to that tab, as an event the core could have emitted: so a rejected own boot
   // answers the waiting followers too, as a boot `error` does.
-  const run = async (from: string, req: StoreRequest): Promise<boolean> => {
+  const run = async (
+    from: string,
+    req: StoreRequest,
+    betweenChunks?: () => Promise<void>
+  ): Promise<boolean> => {
     activeClientId = from;
     try {
-      await core.handle(req);
+      await core.handle(req, betweenChunks);
       if (registering) await registering;
       return true;
     } catch (error) {
       // The thrown error stays in this worker's console; the tab gets fixed text.
       console.error('[multitab] the store core rejected a %s request:', req.kind, error);
-      deliver(rejectionEvent(req, error));
+      deliver(rejectionEvent(req, error), from);
       if (req.kind === 'sync' && req.requestId !== undefined) {
         deliver({ kind: 'synced', requestId: req.requestId, error: SYNC_REJECTED });
       }
       return false;
     }
   };
+  /** A request in its lane, which a later one may still replace. */
+  interface Queued extends Step {
+    req: StoreRequest;
+  }
   // Each subscription's queued `setWindow` that has not started, by prefixed subscription id. A
   // later `setWindow` for it overwrites `req` instead of queueing a step of its own.
-  const queuedWindows = new Map<string, { req: StoreRequest }>();
+  const queuedWindows = new Map<string, Queued>();
+  /** Each `subscribe` that has not started, by prefixed subscription id. */
+  const queuedSubscribes = new Map<string, Queued>();
+
+  /** Takes a `subscribe` that has not started, and its window, out of the lane. */
+  const dropSubscribe = (
+    subscriptionId: string // parse-once-exempt: transport id
+  ): boolean => {
+    const subscribe = queuedSubscribes.get(subscriptionId);
+    if (subscribe === undefined) return false;
+    queuedSubscribes.delete(subscriptionId);
+    lanes.drop(subscribe);
+    const window = queuedWindows.get(subscriptionId);
+    if (window !== undefined) lanes.drop(window);
+    queuedWindows.delete(subscriptionId);
+    return true;
+  };
+
   const enqueue = (from: string, req: StoreRequest, reqId?: string): void => {
-    const slot = { req };
     if (req.kind === 'setWindow') {
       const waiting = queuedWindows.get(req.subscriptionId);
       if (waiting !== undefined) {
         waiting.req = req;
         return;
       }
-      queuedWindows.set(req.subscriptionId, slot);
+    } else if (req.kind === 'unsubscribe' && dropSubscribe(req.subscriptionId)) {
+      if (req.requestId !== undefined) {
+        route({ kind: 'answered', requestId: req.requestId }, from);
+      }
+      return;
     } else if ('subscriptionId' in req) {
       queuedWindows.delete(req.subscriptionId);
     }
-    q = q.then(async () => {
-      const started = slot.req;
-      if (started.kind === 'setWindow' && queuedWindows.get(started.subscriptionId) === slot) {
-        queuedWindows.delete(started.subscriptionId);
+    const start = async (betweenChunks: () => Promise<void>): Promise<void> => {
+      const { req: started } = queued;
+      for (const waiting of [queuedSubscribes, queuedWindows]) {
+        if ('subscriptionId' in started && waiting.get(started.subscriptionId) === queued) {
+          waiting.delete(started.subscriptionId);
+        }
       }
       if (ended) return;
-      const handled = await run(from, started);
+      const handled = await run(from, started, betweenChunks);
       // A follower holds its emit until a core has handled it, to replay it to the next leader if
       // this one goes away first; this tells it to let go. An emit the core rejected is not acked:
       // the follower drops it on the rejection event instead.
@@ -331,16 +364,21 @@ export function createLeader(deps: LeaderDeps): Leader {
       } else if (reqId !== undefined && (handled || !isRevocation(started))) {
         channel?.postMessage({ type: 'handled', clientId: from, reqId });
       }
-    });
+    };
+    const queued: Queued = {
+      followsWrites: req.kind === 'flush',
+      lane: laneOf(req.kind),
+      req,
+      run: start,
+    };
+    if (req.kind === 'setWindow') queuedWindows.set(req.subscriptionId, queued);
+    else if (req.kind === 'subscribe') queuedSubscribes.set(req.subscriptionId, queued);
+    lanes.add(queued);
   };
   // Disposes of the core, once, behind every request already taken. That includes what waiting tabs
-  // sent, which joins the queue only while the leader's own boot runs, so the queue can still grow.
+  // sent, which joins the lanes while the leader's own boot runs.
   const drainAndDispose = async (): Promise<void> => {
-    let last: Promise<void>;
-    do {
-      last = q;
-      await last;
-    } while (last !== q);
+    await lanes.idle();
     ended = true;
     if (!wiped) await run(ownId, { kind: 'dispose' });
   };
@@ -478,7 +516,7 @@ export function createLeader(deps: LeaderDeps): Leader {
   function wipe(from: string, req: StoreRequest, takeover = false): void {
     closing = true;
     wipeQueued = true;
-    q = q.then(async () => {
+    const start = async (): Promise<void> => {
       if (ended) return; // the store is another user's: the core's `closed` answers the tab
       wiping = true;
       let refusal = userIsOwner || isRegistered ? undefined : NOT_OPENED;
@@ -531,7 +569,8 @@ export function createLeader(deps: LeaderDeps): Leader {
       }
       emitToTab({ kind: 'closed' });
       end();
-    });
+    };
+    lanes.add({ lane: 'both', run: start });
   }
 
   /** Hands a request of this tab, or of a follower whose boot was accepted, to the core. */

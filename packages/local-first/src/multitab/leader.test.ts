@@ -12,7 +12,7 @@ import { bootTabs, readyAtBoot, waitFor } from './testing.js';
 
 // A fast scroll sends a `setWindow` per row boundary. Only the latest window of a subscription is
 // worth a windowed query, so a queued one that has not started is replaced, in its place; the other
-// requests keep the order they arrived in.
+// requests keep the order they arrived in, in each lane.
 describe('createLeader window requests', () => {
   function parkedLeader() {
     const handled: StoreRequest[] = [];
@@ -47,7 +47,7 @@ describe('createLeader window requests', () => {
     return req.kind === 'sync' ? `sync:${req.table}` : req.kind;
   };
 
-  it('a burst of setWindow for one subscription leaves only the latest queued, and other requests keep their order', async () => {
+  it('a burst of setWindow for one subscription leaves only the latest queued, ahead of the syncs', async () => {
     const { handled, leader, release } = parkedLeader();
     await bootTabs(leader, ['tab-b']);
     leader.handleTabRequest({ kind: 'flush' });
@@ -68,10 +68,10 @@ describe('createLeader window requests', () => {
     expect(handled.map(describeRequest)).toEqual([
       'flush',
       'setWindow:tab-a:sub-1:20',
-      'sync:first',
       'setWindow:tab-a:sub-2:0',
-      'sync:second',
       'setWindow:tab-b:sub-1:15',
+      'sync:first',
+      'sync:second',
     ]);
   });
 

@@ -23,7 +23,9 @@ import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
 import {
+  isChunked,
   isTransactional,
+  type ChunkedSyncSink,
   type RowChange,
   type SyncSink,
   type TransactionalSyncSink,
@@ -60,6 +62,7 @@ import {
 import type { TraceSettings } from '../trace.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
 import { ensureIntentsTable } from './table.js';
+import { DROP_STAGED_ROWS } from '../store-tables.js';
 
 /** A transport-agnostic HTTP response the submit port maps to a ServerResult. */
 export interface MutationResponse {
@@ -359,10 +362,14 @@ interface SnapshotTracking {
  * straight through. The overlaid table is the caller's to name (`overlayTable`).
  *
  * `base` writes the table the SQL overlay reads; `createBaseTableSink` is a `base` that applies the
- * coordinator's revision, delete and reset rules to that table. It is a `TransactionalSyncSink`: the
- * rows and the deletion of the intents the batch collects are one transaction, and the coordinator
- * adopts the batch once that is stored. When it fails, `applyChanges` rejects with the table,
- * `intents` and the coordinator as they were, and the same batch delivered again does it all.
+ * coordinator's revision, delete and reset rules to that table. It is a `ChunkedSyncSink`: it splits a
+ * large batch, and each chunk is applied here as a batch of its own. The rows of a chunk and the
+ * deletion of the intents it collects are one transaction, and the coordinator adopts the chunk once
+ * that is stored. A write emitted meanwhile is stored between two chunks. When a chunk fails,
+ * `applyChanges` rejects with the table, `intents` and the coordinator as the chunk before left them, and
+ * the same batch delivered again does the rest. So it does when a revocation of a workspace or a
+ * project comes between two chunks: the chunks left may hold what was revoked. With a base sink that is
+ * a `TransactionalSyncSink` only, the batch is one chunk.
  *
  * A `base` without `applyChangesWith` writes on its own, so the batch takes three steps. The confirmed
  * creates of the entities it leaves deleted, or that a snapshot it completes did not deliver, are
@@ -379,6 +386,16 @@ interface SnapshotTracking {
  * whole batch reconciles against a single copy of the base map. Applying row by row would copy the
  * full base map per row: O(current base size) per row, O(n²) to ingest a table of n rows.
  */
+export function createSyncBackSink<V extends object>(
+  base: ChunkedSyncSink,
+  coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>,
+  options: SyncBackSinkOptions
+): ChunkedSyncSink;
+export function createSyncBackSink<V extends object>(
+  base: SyncSink,
+  coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>,
+  options: SyncBackSinkOptions
+): SyncSink;
 export function createSyncBackSink<V extends object>(
   base: SyncSink,
   coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>,
@@ -397,9 +414,22 @@ export function createSyncBackSink<V extends object>(
       : base.applyChanges(entityTable, changes);
   }
 
-  // Applies a batch of the overlaid table. `also` is what a sink around this one adds to the
-  // transaction, so only when `base` has one.
-  async function applyOverlaid(changes: ReadonlyArray<RowChange>, also?: AlsoWrite): Promise<void> {
+  /** The creates a snapshot in `changes` may collect: those confirmed when its `reset` arrives. */
+  function eligibleIn(changes: ReadonlyArray<RowChange>): ReadonlySet<EntityId> {
+    return changes.some((change) => change.op === 'reset')
+      ? (own?.confirmedCreates(entityTable) ?? new Set())
+      : new Set();
+  }
+
+  // Applies a batch of the overlaid table, or a chunk of one. `store` writes the rows. `also` is what a
+  // sink around this one adds to the transaction, so only when `base` has one.
+  async function adopt(
+    changes: ReadonlyArray<RowChange>,
+    eligible: ReadonlySet<EntityId>,
+    store: (also?: AlsoWrite) => Promise<void>,
+    also?: AlsoWrite,
+    since?: number
+  ): Promise<void> {
     // Read the batch in order: the snapshot it continues or starts, the entities it leaves
     // deleted, and those a snapshot it completes did not deliver. A `reset` empties the table,
     // so what came before it in the batch no longer counts.
@@ -409,17 +439,14 @@ export function createSyncBackSink<V extends object>(
     for (const change of changes) {
       switch (change.op) {
         case 'reset':
-          tracking = {
-            delivered: new Set(),
-            eligible: own?.confirmedCreates(entityTable) ?? new Set(),
-          };
+          tracking = { delivered: new Set(), eligible };
           deleted.clear();
           omitted.clear();
           break;
         case 'snapshot-end':
           if (tracking !== undefined) {
-            const { delivered, eligible } = tracking;
-            for (const id of eligible) if (!delivered.has(id)) omitted.add(id);
+            const { delivered } = tracking;
+            for (const id of tracking.eligible) if (!delivered.has(id)) omitted.add(id);
           }
           tracking = undefined;
           break;
@@ -473,11 +500,14 @@ export function createSyncBackSink<V extends object>(
     }
     const batch: SyncedBatch<V> = lastReset >= 0 ? { entries, reset: entityTable } : { entries };
     if (own !== undefined && isTransactional(base)) {
-      await own.applySynced(batch, (removeIntents) =>
-        writeRows(changes, async (tx) => {
-          await removeIntents(tx);
-          await also?.(tx);
-        })
+      await own.applySynced(
+        batch,
+        (removeIntents) =>
+          store(async (tx) => {
+            await removeIntents(tx);
+            await also?.(tx);
+          }),
+        since
       );
       snapshot = tracking;
       return;
@@ -487,10 +517,13 @@ export function createSyncBackSink<V extends object>(
     // The rows first, then the other intents: a query between the two writes sees base or overlay
     // and never neither, which would flicker the row to empty (I1/I5). The entities whose creates
     // were collected above have no row once this write lands.
-    await writeRows(changes, also);
+    await store(also);
     snapshot = tracking;
     await (own === undefined ? coordinator.applySyncBatch(entries) : own.applySynced(batch));
   }
+
+  const applyOverlaid = (changes: ReadonlyArray<RowChange>, also?: AlsoWrite): Promise<void> =>
+    adopt(changes, eligibleIn(changes), (more) => writeRows(changes, more), also);
 
   const sink: SyncSink = {
     applyChanges: (table, changes) =>
@@ -504,7 +537,61 @@ export function createSyncBackSink<V extends object>(
         ? applyOverlaid(changes, also)
         : base.applyChangesWith(table, changes, also),
   };
-  return transactional;
+  if (!isChunked(base)) return transactional;
+  return chunkedSink(transactional, (table, changes, run, betweenChunks) => {
+    if (table !== entityTable) return base.applyInChunks(table, changes, run, betweenChunks);
+    // Read now: a create confirmed while the first chunks are stored is not one the feed left out.
+    const eligible = eligibleIn(changes);
+    const since = own?.revocations();
+    return base.applyInChunks(
+      table,
+      changes,
+      ({ adopts, store }) =>
+        run({
+          adopts,
+          store(also) {
+            if (adopts !== undefined) return adopt(adopts, eligible, store, also, since);
+            return own === undefined || since === undefined ? store() : own.storeRows(store, since);
+          },
+        }),
+      betweenChunks
+    );
+  });
+}
+
+function chunkedSink(
+  { applyChangesWith }: Pick<TransactionalSyncSink, 'applyChangesWith'>,
+  applyInChunks: ChunkedSyncSink['applyInChunks']
+): ChunkedSyncSink {
+  return {
+    applyChanges: (table, changes, betweenChunks) =>
+      applyInChunks(table, changes, (chunk) => chunk.store(), betweenChunks),
+    applyChangesWith,
+    applyInChunks,
+  };
+}
+
+/** `base`, with the chunks of the tables that take no writes stored in turn with the durable steps. */
+function inTurn(
+  base: ChunkedSyncSink,
+  own: NonNullable<ReturnType<typeof findInternals>>,
+  overlaid: ReadonlySet<string>
+): ChunkedSyncSink {
+  return chunkedSink(base, (table, changes, run, betweenChunks) => {
+    if (overlaid.has(table)) return base.applyInChunks(table, changes, run, betweenChunks);
+    const since = own.revocations();
+    return base.applyInChunks(
+      table,
+      changes,
+      ({ adopts, store }) =>
+        run({
+          adopts,
+          store: (also) =>
+            own.storeRows(() => store(also), since, adopts === undefined ? undefined : table),
+        }),
+      betweenChunks
+    );
+  });
 }
 
 /** One overlaid entity's slot in a `createSyncBackSinks` list: its own coordinator plus the
@@ -533,11 +620,24 @@ export interface SyncBackSinkEntry<V extends object> {
  * intents it collects (no neither-overlay-nor-base flicker). Each entry only reacts to its own
  * `overlayTable`, so entries never race or interfere with each other and list order is semantically
  * irrelevant. Name a table once per coordinator.
+ *
+ * Over a {@link ChunkedSyncSink}, a batch for a table that no entry names is stored in turn with the
+ * durable steps of the first entry's coordinator, so a revocation ends such a batch too.
  */
+export function createSyncBackSinks<V extends object>(
+  base: ChunkedSyncSink,
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+): ChunkedSyncSink;
+export function createSyncBackSinks<V extends object>(
+  base: SyncSink,
+  entries: ReadonlyArray<SyncBackSinkEntry<V>>
+): SyncSink;
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
   entries: ReadonlyArray<SyncBackSinkEntry<V>>
 ): SyncSink {
+  const own = entries[0] && findInternals(entries[0].coordinator);
+  const overlaid = new Set(entries.map((entry) => entry.overlayTable));
   return entries.reduce<SyncSink>(
     (sink, entry) =>
       createSyncBackSink(sink, entry.coordinator, {
@@ -545,7 +645,7 @@ export function createSyncBackSinks<V extends object>(
         ...(entry.idColumn !== undefined && { idColumn: entry.idColumn }),
         ...(entry.revisionColumn !== undefined && { revisionColumn: entry.revisionColumn }),
       }),
-    base
+    own !== undefined && isChunked(base) ? inTurn(base, own, overlaid) : base
   );
 }
 
@@ -711,6 +811,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
       await claimStoreOwner(tx, userId);
       const found = await finishRevocations(tx);
       await ensureIntentsTable(tx);
+      await tx.exec(DROP_STAGED_ROWS);
       return found;
     });
   }
