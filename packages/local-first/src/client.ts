@@ -349,8 +349,9 @@ export interface StoreAdmin {
    * server. `userId` must be the user the store was booted for ({@link StoreOptions.userId}).
    * With `createMultiTabRuntime`, the leader does not pass a `setAuth` for another user to the
    * core: it is reported through {@link onWorkerError} with `context.failure` `'store-owner'`, and
-   * the core keeps the credentials it had; a follower tab's `setAuth` is not forwarded at all, so
-   * every tab's writes are sent with the leader tab's credentials. A worker that hands requests
+   * the core keeps the credentials it had. A follower tab's `setAuth` is not forwarded, so every
+   * tab's writes are sent with the leader tab's credentials. The tab's worker keeps the last one in
+   * memory and uses it once the tab leads, so call it in every tab. A worker that hands requests
    * straight to its core has no such check: the core must compare `userId` with its boot's and
    * report a {@link StoreOwnerError} itself.
    */

@@ -122,6 +122,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
   </p>
   <ul>
     <li><code>store.onRole(listener)</code> says whether this tab leads. Start the server's feed in the leader only; the other tabs read its rows through the leader. Without the runtime no role is reported and the listener only ever gets <code>false</code>.</li>
+    <li>Call <code>store.setAuth(…)</code> in every tab. The tab that leads sends the writes of all tabs with its own credentials. The worker of another tab keeps its page's last ones in memory, and uses them once that tab leads (<code>multitab/runtime.handoff.test.ts</code>).</li>
     <li>When the leader closes or dies, a waiting tab leads. Writes, flushes, <code>'revoked'</code> evictions, project evictions and the user's answers to rejects that no leader had handled run on the next leader, once and in order, while the tab that made them stays open. A revocation that a leader could not do is held for the next one too. <code>applyChanges</code> rejects instead, and a <code>'teardown'</code> eviction is skipped while another tab is attached, which keeps the data (<code>multitab/runtime.leader-change.test.ts</code>).</li>
     <li>Signing out in one tab (<code>wipe()</code>) closes the store in every tab (<code>multitab/runtime.owner.test.ts</code>). A tab that was asleep then does not open the store again when it wakes up, and a wipe that was cut short is finished by the next boot (<code>multitab/runtime.registry.test.ts</code>).</li>
   </ul>

@@ -215,16 +215,21 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
     if (prior) {
       // This tab acted as a follower first (its boot was captured, not forwarded). Syncs it
       // forwarded to the old leader and has not seen acked never will be: fail them. Then drive a
-      // real (warm) boot into the fresh core, re-issue our own active subscriptions, and hand it the
-      // requests no leader handled, so a save made during the handoff is not lost. A wipe no
+      // real (warm) boot into the fresh core, give it the credentials of our own page, re-issue our
+      // own active subscriptions, and hand it the requests no leader handled, so a save made during
+      // the handoff is not lost. With credentials it then sends what waits: the core's boot had none,
+      // and the page does not know that writes were left to it. A wipe no
       // leader reported done runs last, if the boot finds the store to be this tab's user's; the
       // follower held nothing else for replay once it was sent.
       prior.releaseLiveness(); // a leader is never probed: it holds the election lock instead
       prior.failInFlightSyncs();
       const boot = prior.bootRequest();
       if (boot) leader.handleTabRequest(boot);
+      const credentials = prior.credentials();
+      if (credentials) leader.handleTabRequest(credentials);
       for (const req of prior.activeSubscriptions()) leader.handleTabRequest(req);
       for (const req of prior.heldRequests()) leader.handleTabRequest(req);
+      if (credentials) leader.handleTabRequest({ kind: 'flush' });
       const wipe = prior.pendingWipe();
       if (wipe) leader.handleTabRequest(wipe);
     }

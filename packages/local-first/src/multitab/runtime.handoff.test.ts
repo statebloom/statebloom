@@ -123,6 +123,9 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
     const handledB: StoreRequest[] = [];
     const eventsB: StoreEvent[] = [];
     const channelA = bus.open();
+    // A script of the origin that listens on the channel.
+    const overheard: unknown[] = [];
+    bus.open().onmessage = ({ data }) => overheard.push(data);
     createMultiTabRuntime({
       channel: channelA,
       dataDir: 'idb://notes',
@@ -143,6 +146,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       eventsB,
       handledA,
       handledB,
+      overheard,
       tabB,
       kill() {
         // The browser kills tab A: its channel goes silent before its lock is freed.
@@ -210,6 +214,58 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
     ]);
     expect(tabs.handledB.filter((r) => r.kind === 'emit')).toEqual([emit('unsent-2')]);
     errors.mockRestore();
+  });
+
+  const auth = (token: string, userId = 'user-1'): Extract<StoreRequest, { kind: 'setAuth' }> => ({
+    apiBaseUrl: '/api',
+    kind: 'setAuth',
+    token,
+    userId,
+    workspaceId: '7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b',
+  });
+
+  it('gives the promoted core the last credentials of its own page, then sends what waits', async () => {
+    const tabs = await twoTabs();
+    tabs.tabB.handleTabRequest({ ...auth('first'), requestId: 'req-1' });
+    tabs.tabB.handleTabRequest({ ...auth('secret-token'), requestId: 'req-2' });
+    tabs.tabB.handleTabRequest({ ...auth('of another user', 'user-2'), requestId: 'req-3' });
+    expect(tabs.eventsB.slice(-3)).toEqual([
+      { kind: 'answered', requestId: 'req-1' },
+      { kind: 'answered', requestId: 'req-2' },
+      expect.objectContaining({ context: { failure: 'store-owner' }, requestId: 'req-3' }),
+    ]);
+    tabs.kill();
+    tabs.tabB.handleTabRequest({ intentId: 'i1', kind: 'resolveConflict' });
+    tabs.promote();
+    await waitFor(() => tabs.handledB.some((r) => r.kind === 'flush'));
+
+    expect(tabs.handledB).toEqual([
+      BOOT,
+      auth('secret-token'),
+      { intentId: 'i1', kind: 'resolveConflict' },
+      { kind: 'flush' },
+    ]);
+    expect(JSON.stringify(tabs.overheard)).toContain('resolveConflict');
+    expect(JSON.stringify(tabs.overheard)).not.toContain('secret-token');
+    expect(tabs.handledA.map((r) => r.kind)).toEqual(['boot']);
+  });
+
+  it('gives the promoted core no credentials when its page set none, or is signing out', async () => {
+    const silent = await twoTabs();
+    silent.kill();
+    silent.promote();
+    await waitFor(() => silent.handledB.length > 0);
+    await waitFor(() => false, 5);
+    expect(silent.handledB).toEqual([BOOT]);
+
+    const leaving = await twoTabs();
+    leaving.kill();
+    leaving.tabB.handleTabRequest(auth('secret-token'));
+    leaving.tabB.handleTabRequest({ kind: 'wipe' });
+    leaving.promote();
+    await waitFor(() => leaving.handledB.length > 1);
+    await waitFor(() => false, 5);
+    expect(leaving.handledB.map((r) => r.kind).slice(0, 2)).toEqual(['boot', 'wipe']);
   });
 
   it('replays a subscription with the params it was made with, then its window', async () => {

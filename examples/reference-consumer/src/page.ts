@@ -56,7 +56,7 @@ function show<Params, Row>(
 }
 
 const app = {
-  async open(userId: string): Promise<void> {
+  async open(userId: string, token: string): Promise<void> {
     store = await createStore<ReferenceTable>({
       userId,
       worker: new Worker('/worker.js', { type: 'module' }),
@@ -65,11 +65,10 @@ const app = {
     store.onWorkerError((message) => errors.push(message));
     store.onRole((leads) => {
       isLeader = leads;
-      if (!leads) return;
-      // The leader sends the writes of every tab, those the last one left included.
-      opened().setAuth({ apiBaseUrl: '', token: userId, userId, workspaceId: WORKSPACE });
-      opened().flush();
     });
+    // In every tab: the one that leads sends the writes of all, and any of them may lead later.
+    store.setAuth({ apiBaseUrl: '', token, userId, workspaceId: WORKSPACE });
+    store.flush(); // what an earlier session left
     show(
       store.source<BookmarksParams, BookmarkRow>('bookmarks'),
       { folderId: FOLDER, limit: 50, start: 0, workspaceId: WORKSPACE },

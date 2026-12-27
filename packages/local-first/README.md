@@ -739,7 +739,10 @@ one data directory"):
   not checked against the schema version: the schema lives in the leader's store core, so a
   follower on an older bundle is served by the leader's.
 - A follower's `setAuth` is not forwarded: every tab's writes are sent with the leader tab's
-  credentials, which are for the store's user.
+  credentials, which are for the store's user. The follower's worker keeps the last one its page gave,
+  in memory. When the tab leads, its store core gets them and sends the writes that wait. So call
+  `setAuth` in every tab, whether it leads or not. The credentials are sent to no other tab and stored
+  nowhere (`multitab/runtime.handoff.test.ts`).
 - `wipe()` is never skipped for another attached tab. The leader removes the data directory before
   it gives up the lead, so no other tab opens the directory in between. Every other tab receives an
   `error` with `context.failure` `'store-wiped'` and its store closes, holding nothing to replay to

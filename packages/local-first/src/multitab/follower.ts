@@ -20,7 +20,9 @@
 //   - a `sync` not acked yet is failed, since the old leader may already have applied it.
 //   - a teardown `evict` is answered here and not sent: the leader skips it while another tab is
 //     attached, and its own tab always is.
-//   - `setAuth` is never forwarded: the leader uses its own tab's.
+//   - `setAuth` is never forwarded: the leader uses its own tab's. The last one for the store's user is
+//     kept here, in memory, for the core this tab runs once it leads. It is on no channel and in no
+//     storage.
 // Every request names the leader it is sent to, so another leader drops it and none runs twice
 // (`protocol.ts`). Nothing is sent before the first leader is known.
 //
@@ -39,7 +41,13 @@
 // The one exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
-import { STORE_OWNER_FAILURE, WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
+import {
+  OWNER_ERROR_EVENT,
+  STORE_OWNER_FAILURE,
+  WIPED_ERROR_EVENT,
+  wipeFailedEvent,
+} from '../store-owner.js';
+import { answering } from '../answer.js';
 import {
   isRevocation,
   type ChannelLike,
@@ -74,6 +82,8 @@ export interface Follower {
   /** The boot a new leader judges this tab by, if the tab sent one: a tab that promotes drives it
    *  into its own core. */
   bootRequest(): Extract<StoreRequest, { kind: 'boot' }> | undefined;
+  /** The last credentials this tab's page gave, for the core of a tab that promotes. */
+  credentials(): StoreRequest | undefined;
   dispose(): void;
   /**
    * Ack every forwarded sync the leader has not acked yet with an error: the leader they
@@ -173,6 +183,7 @@ export function createFollower(deps: FollowerDeps): Follower {
   let boot: Extract<StoreRequest, { kind: 'boot' }> | undefined; // sent again to every new leader
   let bootPending = false; // no leader has answered it yet
   let wipe: StoreRequest | undefined;
+  let credentials: StoreRequest | undefined;
   const bootAnswered = (): void => {
     bootPending = false;
     if (boot?.takeOver) {
@@ -245,6 +256,14 @@ export function createFollower(deps: FollowerDeps): Follower {
         forward(req);
         return;
       }
+      if (req.kind === 'setAuth') {
+        if (boot !== undefined && req.userId !== boot.userId) {
+          emitToTab({ ...OWNER_ERROR_EVENT, ...answering(req) }); // as a leader refuses it
+          return;
+        }
+        const { requestId: _answered, ...kept } = req;
+        credentials = kept;
+      }
       // The leader uses its own tab's auth, and skips a teardown.
       if (req.kind === 'setAuth' || (req.kind === 'evict' && req.reason !== 'revoked')) {
         if (req.requestId !== undefined) {
@@ -258,6 +277,7 @@ export function createFollower(deps: FollowerDeps): Follower {
         shadow = new Map();
         syncStateShadow.clear();
         held.clear();
+        credentials = undefined;
         wipe = req;
         forward(req);
         return;
@@ -353,6 +373,7 @@ export function createFollower(deps: FollowerDeps): Follower {
     replaySubscriptions: replay,
     activeSubscriptions: subscriptionRequests,
     bootRequest: () => boot,
+    credentials: () => credentials,
     heldRequests: () => [...held.values()],
     pendingWipe: () => wipe,
     dispose() {

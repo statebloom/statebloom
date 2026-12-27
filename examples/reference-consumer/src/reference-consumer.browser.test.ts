@@ -36,6 +36,7 @@ let http: Server | undefined;
 let bookmarks: FakeBookmarkServer;
 /** The credentials of each write the server received. */
 const tokens: unknown[] = [];
+let isServerDown = false;
 
 async function bodyOf(req: IncomingMessage): Promise<Record<string, unknown>> {
   let text = '';
@@ -81,6 +82,10 @@ beforeAll(async () => {
         res.end(JSON.stringify(bookmarks.rows()));
       } else {
         tokens.push(req.headers.authorization);
+        if (isServerDown) {
+          req.destroy();
+          return;
+        }
         const method = req.method === 'PATCH' ? 'PATCH' : 'POST';
         const answer = await bookmarks.send({ body: await bodyOf(req), method, path });
         res.statusCode = answer.status;
@@ -108,16 +113,17 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   beforeEach(async () => {
     bookmarks = createFakeBookmarkServer();
     tokens.length = 0;
+    isServerDown = false;
     context = await browser?.newContext();
   });
   afterEach(() => context?.close(), scaled(30_000));
 
-  async function tab(userId = USER): Promise<Page> {
+  async function tab(token: string, userId = USER): Promise<Page> {
     if (context === undefined) throw new Error(`${type.name()} did not launch`);
     const page = await context.newPage();
     await page.goto(origin);
     await page.waitForFunction(() => 'app' in globalThis);
-    await page.evaluate((user) => app.open(user), userId);
+    await page.evaluate(([user, given]) => app.open(user, given), [userId, token] as const);
     return page;
   }
   const poll = <T>(page: Page, read: () => T) =>
@@ -128,8 +134,8 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   it(
     `share one store and follow its writes, answers and conflicts, in ${type.name()}`,
     async () => {
-      const a = await tab();
-      const b = await tab();
+      const a = await tab('token of a');
+      const b = await tab('token of b');
       await poll(a, () => app.isLeader()).toBe(true);
       expect(await b.evaluate(() => app.isLeader())).toBe(false);
 
@@ -138,7 +144,7 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       await poll(a, titles).toEqual(['Kernel docs*']);
       await poll(b, titles).toEqual(['Kernel docs*']);
       await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(1);
-      expect(tokens).toEqual([`Bearer ${USER}`]);
+      expect(tokens).toEqual(['Bearer token of a']);
       await a.evaluate(() => app.sync());
       await poll(a, titles).toEqual(['Kernel docs']);
       await poll(b, titles).toEqual(['Kernel docs']);
@@ -151,19 +157,29 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       await poll(b, conflicts).toEqual(['Kernel guide']);
       await poll(b, titles).toEqual(['Kernel docs']);
 
-      // The tab that led closes: the other one leads, with what it showed and what it writes.
-      await a.evaluate(() => app.close());
-      await poll(b, () => app.isLeader()).toBe(true);
-      await b.evaluate(() => app.sync());
+      // The tab that led closes with a write the server never got. The other one leads, and sends it
+      // with the credentials its own page gave at the start. The page does nothing for it.
+      await a.evaluate(() => app.sync());
       await poll(b, titles).toEqual(['Kernel guide']);
+      isServerDown = true;
+      tokens.length = 0;
       await b.evaluate((id) => app.rename(id, 'My guide', 2), B1);
       await poll(b, titles).toEqual(['My guide*']);
+      await expect.poll(() => tokens.length, { timeout: scaled(15_000) }).toBeGreaterThan(0);
+      expect(new Set(tokens)).toEqual(new Set(['Bearer token of a']));
+      isServerDown = false;
+      tokens.length = 0;
+      await a.evaluate(() => app.close());
+      await poll(b, () => app.isLeader()).toBe(true);
       await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(3);
+      expect(tokens).toEqual(['Bearer token of b']);
+      await b.evaluate(() => app.sync());
+      await poll(b, titles).toEqual(['My guide']);
       expect(await b.evaluate(() => app.errors())).toEqual([]);
 
       // Signing out leaves nothing for the next user.
       await b.evaluate(() => app.signOut());
-      const c = await tab('user-b');
+      const c = await tab('token of c', 'user-b');
       expect(await c.evaluate(titles)).toEqual([]);
     },
     scaled(120_000)
