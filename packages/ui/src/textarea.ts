@@ -278,7 +278,13 @@ export class TextareaElement
   };
 }
 
-/** `<sb-textarea>` for a lit template. `onInput` and `onChange` receive the text. */
+/**
+ * `<sb-textarea>` for a lit template. `onInput` and `onChange` receive the text:
+ *
+ * ```ts
+ * textarea({ label: 'Note', defaultValue: task.note, onChange: (text) => save(text), rows: 4 });
+ * ```
+ */
 export const textarea = /* @__PURE__ */ elementFactory(TextareaElement, 'textarea');
 
 /** StateBloom's default tag for the textarea (the `sb-*` prefix, ADR-0006 §2). Pass an explicit

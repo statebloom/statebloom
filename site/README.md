@@ -26,6 +26,12 @@ npx astro preview          # serve dist/ locally
 
 The generated pages and `public/gallery/` are gitignored; never edit them by hand.
 
+The "Use" section of a component page is written by hand in `usage/<gallery section id>.md`: the
+HTML form, then a `## Framework` line and the framework form. `gen:components` puts the typed
+factory between the two, from the ```` ```ts ```` example in the factory's doc comment, and fails when
+a section with a factory has no file. A compound component has its markup only. `pnpm
+check:templates` checks the `html` and `ts` blocks.
+
 ## Navigation
 
 `src/nav.mjs` lists the pages in sidebar order, grouped (Start, Concepts, Guides, Coming from,

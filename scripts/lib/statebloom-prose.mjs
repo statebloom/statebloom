@@ -298,6 +298,10 @@ export function corpusOf(root) {
     }
   }
 
+  // The hand-written part of each component page (site/scripts/gen-component-pages.mjs).
+  const usage = join(root, 'site/usage');
+  for (const name of listDir(usage).toSorted()) add(`site/usage/${name}`, join(usage, name));
+
   const pages = join(root, 'site/src/pages');
   if (existsSync(pages)) {
     const generated = generatedPages(root);

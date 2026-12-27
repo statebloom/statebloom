@@ -4,6 +4,8 @@
 // Writes one page per gallery section under src/pages/components/<id>.md (gitignored; `npm run
 // gen:components`, which `pnpm build:site` runs before `astro build`). Each page has:
 //   - the section's title and one-sentence summary (examples/gallery/src/sections/<id>.ts);
+//   - how to use it (site/usage/<id>.md): HTML first, then the typed factory, whose example is read
+//     off the factory's doc comment, then the framework form (below that file's `## Framework`);
 //   - the live demo: an <iframe> onto the built gallery, `/gallery/?section=<id>`, which shows that
 //     section alone (examples/gallery/src/main.ts);
 //   - the import line, from the exports the section's COMPONENT_MAP entry names;
@@ -16,11 +18,12 @@
 //   - for each named export: its signature and doc comment, read off the compiled declarations the
 //     way gen-api-reference.mjs does (the manifests do not list the template functions).
 //
-// It fails, naming the section, element or export, when a gallery section or a manifest element has
+// It fails, naming the section, element or export, when a section with a typed factory has no usage
+// file, when a gallery section or a manifest element has
 // no page (scripts/lib/component-pages.mjs, `componentProblems`) or when a name an entry lists is
 // not a documented export of its module. It does not run the gallery: the section files are read as
 // text (scripts/lib/gallery-keys.mjs), the declarations with the TypeScript compiler API.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -33,6 +36,7 @@ import {
   parseStylingHooks,
 } from './lib/component-pages.mjs';
 import { conformanceRoute } from './lib/conformance-pages.mjs';
+import { codeBlocks } from '../../scripts/lib/doc-code.mjs';
 import { publicSourceUrl, sourceLink } from './lib/public-repo.mjs';
 import { extractExports, loadPackageProgram } from './lib/ts-extract.mjs';
 
@@ -40,6 +44,7 @@ const SITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const OUT_DIR = path.join(SITE_ROOT, 'src', 'pages', 'components');
 const UI_README = 'packages/ui/README.md';
+const USAGE_DIR = path.join(SITE_ROOT, 'usage');
 
 function fail(message) {
   console.error(`FAIL gen:components: ${message}`);
@@ -229,6 +234,57 @@ function renderExport(id, specifier, name) {
   return out;
 }
 
+/** The typed factory of section `id`, when one of its modules exports it. */
+function factoryOf(id, exportsBySpecifier) {
+  // `toast()` raises a notice; it renders no element.
+  if (id === 'toast') return;
+  // `switch` is a reserved word.
+  const name = id === 'switch' ? 'switchControl' : id.replace(/-(\w)/g, (_, letter) => letter.toUpperCase());
+  for (const specifier of Object.keys(exportsBySpecifier)) {
+    const entry = exportsOf(specifier).find((candidate) => candidate.name === name && candidate.kind !== 'class');
+    if (entry !== undefined) return entry;
+  }
+}
+
+function renderUsage(id, exportsBySpecifier) {
+  const file = path.join(USAGE_DIR, `${id}.md`);
+  const factory = factoryOf(id, exportsBySpecifier);
+  if (!existsSync(file)) {
+    if (factory !== undefined) fail(`"${id}" has the factory ${factory.name} and no site/usage/${id}.md.`);
+    return [];
+  }
+  const [markup, framework, ...rest] = readFileSync(file, 'utf8').split(/^## Framework$/m);
+  // Compound parts have their markup only.
+  if (factory === undefined && framework === undefined) return ['## Use', '', markup.trim(), ''];
+  if (factory === undefined || framework === undefined || rest.length > 0) {
+    fail(`site/usage/${id}.md: a section with a typed factory, and no other, has one "## Framework" line.`);
+  }
+  const example = codeBlocks(factory.docComment ?? '').find((block) => block.lang === 'ts');
+  if (example === undefined) fail(`site/usage/${id}.md: the factory of "${id}" has no \`\`\`ts example in its doc comment.`);
+  return [
+    '## Use',
+    '',
+    '### In HTML',
+    '',
+    markup.trim(),
+    '',
+    '### In a lit template',
+    '',
+    `\`${factory.name}()\` is the typed form.`,
+    '',
+    '```ts',
+    example.code.trimEnd(),
+    '```',
+    '',
+    '### In a framework',
+    '',
+    framework.trim(),
+    '',
+    'Your framework page under "Coming from" in the sidebar says how it binds values and events, and what a server-rendered page needs.',
+    '',
+  ];
+}
+
 function renderPage(section) {
   const entry = COMPONENT_MAP[section.id];
   const id = section.id;
@@ -257,6 +313,7 @@ function renderPage(section) {
   ];
 
   const exportsBySpecifier = entry.exports ?? {};
+  out.push(...renderUsage(id, exportsBySpecifier));
   if (Object.keys(exportsBySpecifier).length > 0) {
     out.push('## Import', '', '```ts', ...importLines(id, exportsBySpecifier), '```', '');
   }
@@ -289,6 +346,9 @@ function renderPage(section) {
 
 // src/pages/components/ is this script's output alone: clear it so a page for a section that was
 // renamed or removed never ships from an earlier run.
+const stray = readdirSync(USAGE_DIR).filter((name) => !sections.some((section) => `${section.id}.md` === name));
+if (stray.length > 0) fail(`site/usage has files for no gallery section: ${stray.join(', ')}.`);
+
 rmSync(OUT_DIR, { force: true, recursive: true });
 mkdirSync(OUT_DIR, { recursive: true });
 
