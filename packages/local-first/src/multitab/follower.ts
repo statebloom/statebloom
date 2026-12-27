@@ -7,7 +7,7 @@
 //   - `subscribe`, its latest `setWindow` and `subscribeSyncState` are shadowed while active and
 //     sent to each new leader, which answers them from its own store core.
 //   - `emit`, a `'revoked'` `evict`, `evict-project`, `flush`, `resolveConflict`,
-//     `acknowledgeReject`, `retryUnanswered`, `discardUnanswered` and `inspect` are held until a
+//     `acknowledgeReject`, `retryUnanswered`, `discardUnanswered`, `confirmAccess` and `inspect` are held until a
 //     leader's core has handled them, and sent to each new leader until then, in the order the tab
 //     made them. Handling one twice has the effect of handling it once. An unanswered write is known
 //     to the old leader's memory only, so a `retryUnanswered` or `discardUnanswered` that arrives
@@ -41,6 +41,7 @@
 // The one exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
+import { STORE_LOCKED_FAILURE } from '../store-locked.js';
 import {
   OWNER_ERROR_EVENT,
   STORE_OWNER_FAILURE,
@@ -107,6 +108,7 @@ function isHeld(req: StoreRequest): boolean {
   if (isRevocation(req)) return true;
   switch (req.kind) {
     case 'acknowledgeReject':
+    case 'confirmAccess':
     case 'discardUnanswered':
     case 'emit':
     case 'flush':
@@ -340,7 +342,12 @@ export function createFollower(deps: FollowerDeps): Follower {
       } else if (msg.type === 'event' && msg.clientId === ownId) {
         const { event } = msg;
         if (event.kind === 'synced') inFlightSyncs.delete(event.requestId);
-        if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
+        const failure = event.kind === 'error' ? event.context?.['failure'] : undefined;
+        if (
+          event.kind === 'error' &&
+          event.context !== undefined &&
+          (failure === REQUEST_FAILURE || failure === STORE_LOCKED_FAILURE)
+        ) {
           const { requestId } = event;
           const { intentId, request } = event.context;
           if (request === 'emit' && typeof intentId === 'string') held.delete(emitKey(intentId));
@@ -363,9 +370,7 @@ export function createFollower(deps: FollowerDeps): Follower {
         // `wiped` says how a wipe went and closes this tab; `closed` alone would confirm it first.
         if (event.kind === 'closed' && wipe !== undefined) return;
         emitToTab(event);
-        if (event.kind === 'error' && event.context?.['failure'] === STORE_OWNER_FAILURE) {
-          deps.onEnd?.();
-        }
+        if (failure === STORE_OWNER_FAILURE) deps.onEnd?.();
       }
     },
     failInFlightSyncs,

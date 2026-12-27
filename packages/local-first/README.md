@@ -399,6 +399,7 @@ reads a rename from the next painted frame, in Chromium, Firefox and WebKit.
 - `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
 - `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
   your own beside the core.
+- `offlineLimitMs` locks a store that was offline too long (see "Refuse a store that was offline too long").
 - `onBootReport`, `onSubmitError`, `retryAttemptCap` and `scheduleRetry` are passed to
   `bootCoordinator`.
 
@@ -511,6 +512,56 @@ A page made with `createOptimisticStore` goes on applying a write until a `delta
 one to each open subscription whose query reads the write, after the query has run, and without a `delta`
 field when the window is the same. `expectStoreCore` checks that the write it makes is named.
 
+A core without an offline limit answers `confirmAccess` with `answered` and does nothing else. For one with a
+limit, `createOfflineLimit` keeps the times (see "Refuse a store that was offline too long"):
+
+```ts
+// limited-store.ts
+import { bootCoordinator, createOfflineLimit, StoreLockedError } from '@statebloom/local-first';
+import type { IntentSubmitPort } from '@statebloom/local-first';
+import type { PgliteEngine, StoreEvent, StoreRequest } from '@statebloom/local-first/internal';
+import { schema } from './schema.js';
+
+const limitMs = 14 * 24 * 60 * 60_000;
+
+export async function openLimited(
+  engine: PgliteEngine,
+  { userId, workspaceId }: Extract<StoreRequest, { kind: 'boot' }>,
+  submit: IntentSubmitPort<{ title: string }>,
+  emit: (event: StoreEvent) => void,
+  endSubscriptions: () => void // yours: forget them all, since the pages ask again
+) {
+  const limit = createOfflineLimit({
+    limitMs,
+    onChange({ locked, until }) {
+      if (locked) endSubscriptions();
+      emit({ kind: 'access', locked, until });
+    },
+  });
+  const coordinator = await bootCoordinator({
+    engine,
+    offlineLimit: limit,
+    schema,
+    submit,
+    userId,
+    workspaceId,
+  });
+  /** Call it first in `handle`: what it throws is the rejection of a refused request. */
+  async function admit(req: StoreRequest): Promise<void> {
+    limit.admit(req);
+    if (req.kind !== 'confirmAccess') return;
+    await limit.confirm(req.at);
+    if (limit.isLocked()) throw new StoreLockedError(); // the confirmation was too old
+    void coordinator.flush(); // the writes that waited
+  }
+  return { admit, coordinator, limit };
+}
+```
+
+Ask `limit.isLocked()` before each `delta`, `syncState` and `inspection` you send, since a query can end after
+the limit, and call `limit.close()` before you close the engine or wipe the store. Give `expectStoreCore` the
+sample `passOfflineLimit`, a function that moves the clock past the limit, to have this checked.
+
 ### The messages
 
 A request of the page carries a `requestId`, and the event that answers it carries the same one. The
@@ -528,6 +579,9 @@ other events, such as the `delta` a sync causes, have none.
 | `dispose`, `wipe`          | `closed`, which ends every other request too and may name none   |
 | the others                 | `answered`                                                       |
 | any that the core rejected | `error`                                                          |
+
+A store with an offline limit also sends `access`, which answers no request: before `ready`, when the store
+locks and after each `confirmAccess`. The leader passes it to every tab.
 
 A `setWindow` that a later one replaced before it ran gets no answer, and neither does a `subscribe`
 that its `unsubscribe` overtook. A `boot` is always first. A
@@ -854,7 +908,7 @@ one data directory"):
   leader takes none (`multitab/runtime.leader-change.test.ts`). What happens to a request no leader had handled
   depends on its kind:
   - `emit`, `flush`, `evict` with `'revoked'`, `evictProject`, `resolveConflict`,
-    `acknowledgeReject`, `retryUnanswered`, `discardUnanswered` and `inspect` are held and sent to
+    `acknowledgeReject`, `retryUnanswered`, `discardUnanswered`, `confirmAccess` and `inspect` are held and sent to
     the next leader, as long as the tab that made them stays open. So is a `wipe`.
   - A revocation (`evict` with `'revoked'`, or `evictProject`) that a leader could not do is held for
     the next leader too, although its promise has rejected. Asking again replaces it
@@ -908,6 +962,87 @@ one data directory"):
   without it, so it cannot delete the store of a user who took over after it.
 
 `createLocalStore` keeps its log in memory only, so it has no owner and takes no `userId`.
+
+### Refuse a store that was offline too long
+
+A revocation reaches a device when it connects. Someone who lost access and stays offline keeps the data
+until then. An application can limit that time. Give the store core a limit, and tell the store each time
+your server has confirmed the user's access:
+
+```ts
+// store.worker.ts
+const createCore = createStoreCore({
+  offlineLimitMs: 14 * 24 * 60 * 60_000, // two weeks
+  projections,
+  schema,
+  submit,
+  tables,
+});
+```
+
+```ts
+// page.ts
+const response = await fetch('/session');
+if (response.ok) await store.confirmAccess();
+
+store.onLock((isLocked) => {
+  document.querySelector<HTMLElement>('#connect-to-continue')!.hidden = !isLocked;
+});
+```
+
+**It is a barrier in the application.** A locked store does not hand out its data. It does not delete or
+encrypt it. A person with the browser profile can still read the files, and script on the origin can too.
+It stops an ordinary user of your application. It does not stop someone who goes around the application.
+See "What stays on disk".
+
+- **What counts as contact** is yours to say, and only `confirmAccess()` counts. The package sees no
+  connection, and a feed that is open and silent for a week may be contact or not. Call it as often as you
+  like, in any tab. An application that sets the option and never calls it is locked once the limit has passed,
+  online or not. The first boot with the option starts the count.
+- **Past the limit the store is locked, in every tab.** `emit`, `query`, `applyChanges`, `syncState` and
+  `inspect` reject with `StoreLockedError`. Every subscription gets an empty result, the rows of
+  `createOptimisticStore` included. A `subscribeSyncState` listener gets its last `pending` with empty
+  lists, and nothing if it subscribed while the store was locked. `resolveConflict` and the other answers to a reject are
+  refused through `onWorkerError`, with `context.failure` `'store-locked'`. No write is sent, by the boot or by a
+  retry either. `createStore` resolves as usual, so that you have a handle to unlock.
+- **`confirmAccess()` unlocks it.** The subscriptions get their rows again, with the window last asked for,
+  and the unsent writes are sent, which needs the `setAuth` of this session first. It rejects when the
+  confirmation could not be stored. The store is then still locked, so call it again.
+- **What works while it is locked:** `confirmAccess`, `setAuth`, `evict`, `evictProject`, `wipe` and
+  `destroy`.
+- **A sync that arrives while it is locked is refused.** `applyChanges` rejects and stores nothing. Await
+  `confirmAccess()` before you start the feed, and deliver a refused batch again. A batch that was already
+  being stored when the limit passed is stored to its end.
+- **Other tabs.** One tab's `confirmAccess()` unlocks all. A new leader reads the stored times and is locked
+  or not by them. A confirmation made while no tab leads is held for the next leader and counts from when it
+  was made.
+
+**When it is noticed.** The store core looks at the clock on every request, before a row leaves it, before
+each write is sent, and once a minute. A device that sleeps runs none of these, and none of them lets
+anything out after it wakes without looking first. A page has rows on the screen already, so it knows the
+time at which the store locks and goes by its own clock. It looks when it becomes visible, is shown again or
+gets the focus, before each frame of rows, on each call of the store, and every 5 s with the liveness
+ping (`watchdog.intervalMs`). The first three run before the browser paints the page again, and the empty result is
+delivered inside them. This does not wait for the worker or for a leader that still sleeps. A screen that
+stays on through a sleep of the device, without any of those events, can show the old rows until the next
+ping.
+
+**What the clock can and cannot show.** The store keeps two times in `statebloom_meta`: the last contact and
+the latest time its clock has shown. Each is written at most once a minute while the store is used, and by the call
+that unlocks it, so after a boot the
+limit can come up to a minute early.
+
+- A clock that is more than five minutes behind the latest time locks the store, as the limit does. Setting
+  it right again does not unlock an open store. A smaller step back is taken for a correction.
+- A clock that was set back before the store was last used is not detected. The store has never seen the
+  later time, so it cannot tell. A clock that is held near one time by steps of less than five minutes is
+  not detected either.
+- A clock set forward past the limit locks the store early. `confirmAccess()` unlocks it, before or after
+  the clock is right again.
+
+Without the option nothing is stored and nothing changes: `confirmAccess()` resolves and does nothing.
+`offline-limit.test.ts` plays all of this with two and three tabs, and `offline-limit.browser.test.ts` wakes a
+page whose worker does not answer, in Chromium, Firefox and WebKit.
 
 ### What stays on disk
 

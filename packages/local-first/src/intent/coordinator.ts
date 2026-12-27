@@ -274,6 +274,12 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
   /** Rehydrated log (e.g. from loadIntents) or empty. */
   initial?: IntentLog<V>;
   /**
+   * Asked before each write is sent. While it answers true, `flush` sends nothing more and leaves the
+   * writes queued; the caller flushes again once it does not. For a store past its offline limit
+   * (`OfflineLimit.isLocked`).
+   */
+  isLocked?: () => boolean;
+  /**
    * Told when a flush nobody awaits rejects: the coordinator's own delayed flush after a `retry`
    * verdict, and `bootCoordinator`'s flush at boot. Such a flush rejects when the store could not
    * write an intent's status (a full or failing store), and the writes stay queued for the next
@@ -434,7 +440,13 @@ const internals = new WeakMap<object, CoordinatorInternals<never>>();
 export function createWritePathCoordinator<V extends object, Table extends string = never>(
   options: CoordinatorOptions<V, Table>
 ): WritePathCoordinator<V, Table> {
-  const { entities, persistence, submit: submitPort, workspaceId } = options;
+  const {
+    entities,
+    isLocked = () => false,
+    persistence,
+    submit: submitPort,
+    workspaceId,
+  } = options;
   const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
@@ -1030,6 +1042,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       // is not claimed is still flushed by whichever call reaches it first.
       const it = log.intents.find((next) => next.id === stale.id);
       if (it === undefined || it.status !== 'queued' || claimed.has(it.id)) continue;
+      if (isLocked()) break;
       // Its emit is still persisting it: an emit that started after the wait above. It stays
       // queued for the next flush, so a failed insert never leaves a sent write behind.
       if (unpersisted.has(it.id)) continue;
@@ -1076,6 +1089,13 @@ export function createWritePathCoordinator<V extends object, Table extends strin
       );
       if (evictionGeneration !== generation) return;
       if (evictedWhilePending(it.id)) continue;
+      if (isLocked()) {
+        // Its row says it was sent, so it goes back to the queue as after a lost response.
+        log = requeue(log, it.id);
+        requeued(it.id);
+        transitioned();
+        break;
+      }
       let result;
       try {
         result = await inSpan('submit', 'sync', intentTraces.get(it.id), () =>

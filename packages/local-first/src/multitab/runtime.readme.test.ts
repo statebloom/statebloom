@@ -72,10 +72,10 @@ function typeCheck(examples: Record<string, string>): string[] {
 }
 
 describe('the README worker wiring', () => {
-  it('type-checks for a complete worker, a page with optimistic rows and the test of a core', () => {
+  it('type-checks for a complete worker, a page with optimistic rows and a core with its test', () => {
     const examples = examplesOf(CORE);
-    expect(examples).toHaveLength(5);
-    const [schema = '', worker = '', rows = '', page = '', test = ''] = examples;
+    expect(examples).toHaveLength(6);
+    const [schema = '', worker = '', rows = '', page = '', test = '', limited = ''] = examples;
     expect(worker).toContain('createStoreCore({');
     expect(
       typeCheck({
@@ -84,6 +84,7 @@ describe('the README worker wiring', () => {
         'note-rows.ts': rows,
         'page.ts': page,
         'core.test.ts': test,
+        'limited-store.ts': limited,
       })
     ).toEqual([]);
   });

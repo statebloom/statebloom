@@ -13,6 +13,9 @@
 //     the subscriptions of its tabs again and does not name a write that the old one had stored.
 // An `emitted` alone ends nothing: it arrives before the query that reads the write.
 //
+// A locked store (`StoreAdmin.onLock`) keeps no rows here: `createStore` then posts an `unsubscribe` for each
+// subscription, and the `subscribe` again once the store is unlocked.
+//
 // A subscription opened while a write is unanswered applies it too: a follower tab sends its subscriptions
 // to a new leader ahead of the writes it holds, so the first window can be without it.
 import type { RowPatch } from '@statebloom/boundaries';

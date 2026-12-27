@@ -130,9 +130,9 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
       ...answering(req),
     };
   }
-  if (!('subscriptionId' in req)) return requestFailedEvent(req);
+  if (!('subscriptionId' in req)) return requestFailedEvent(req, thrown);
   const subscriptionId = splitSub(req.subscriptionId)?.localId ?? req.subscriptionId;
-  return requestFailedEvent({ ...req, subscriptionId });
+  return requestFailedEvent({ ...req, subscriptionId }, thrown);
 }
 const SYNC_REJECTED = 'the store core failed to apply this batch';
 const NOT_OPENED =
@@ -145,6 +145,7 @@ const NOT_UNREGISTERED =
 
 type BootRequest = Extract<StoreRequest, { kind: 'boot' }>;
 type StoreError = Extract<StoreEvent, { kind: 'error' }>;
+type AccessEvent = Extract<StoreEvent, { kind: 'access' }>;
 
 /** A follower whose boot waits for the leader's own, with what it sent since. */
 interface WaitingTab {
@@ -228,6 +229,7 @@ export function createLeader(deps: LeaderDeps): Leader {
   let wipeFailure: string | undefined;
   // This tab asked for a wipe while another tab's was running, whose outcome answers it.
   let ownWipeWaiting = false;
+  let access: AccessEvent | undefined; // the last one, for a tab that is accepted later
 
   let activeClientId = ownId; // whose request the core was given last
   const sendToClient = (target: string, event: StoreEvent): void => {
@@ -255,6 +257,12 @@ export function createLeader(deps: LeaderDeps): Leader {
   };
 
   const deliver = (event: StoreEvent, asker = activeClientId): void => {
+    if (event.kind === 'access') {
+      // It answers nobody: the store is locked, or not, for every tab.
+      access = event;
+      for (const id of clients) if (id === ownId || accepted.has(id)) sendToClient(id, event);
+      return;
+    }
     if (event.kind === 'ready' && ownBoot === 'pending' && store && !isRegistered) {
       // No tab uses the store before the registry says whose it is.
       registering = store.registry.write(store.entry).then(
@@ -449,6 +457,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     const { boot, gone, kept } = tab;
     if (boot.userId === ownUser) {
       accepted.add(from);
+      if (access !== undefined) sendToClient(from, access);
       const answer = bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true };
       sendToClient(from, { ...answer, ...answering(boot) });
       for (const { req, reqId } of kept) {

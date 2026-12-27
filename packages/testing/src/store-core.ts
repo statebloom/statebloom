@@ -37,6 +37,12 @@ export interface StoreCoreSamples {
     readonly id: string;
     readonly ts: number;
   };
+  /**
+   * For a core with an offline limit: moves the clock it reads past the limit, for example with
+   * `vi.useFakeTimers({ now: Date.now() + limit + 1, toFake: ['Date'] })`. The check then asks a locked
+   * store, and one unlocked again. Leave the clock there; put it back after the check.
+   */
+  readonly passOfflineLimit?: () => void;
   readonly projection: { readonly name: string; readonly params?: unknown };
   /**
    * A batch, as `applyChanges` takes it, that adds rows of the workspace in `boot` to the window of
@@ -161,6 +167,47 @@ const namesWrite =
     );
   };
 
+/** The rules of a core that is past its offline limit. */
+async function checkLock(
+  { ask, events, expectAnswer, subscribe }: ReturnType<typeof drive>,
+  { emit, passOfflineLimit, projection, sync }: StoreCoreSamples,
+  broken: string[]
+): Promise<void> {
+  const before = await subscribe('before');
+  const since = events.length;
+  const tells = (locked: boolean): boolean =>
+    events.slice(since).some((it) => it.kind === 'access' && fieldsOf(it)['locked'] === locked);
+  passOfflineLimit?.();
+
+  const intentId = '00000000-0000-4000-8000-0000000000ff';
+  const { name, params = {} } = projection;
+  for (const req of [
+    { kind: 'subscribe', params, projection: name, subscriptionId: 'locked' },
+    { kind: 'subscribeSyncState', subscriptionId: 'locked' },
+    { kind: 'inspect' },
+    { kind: 'emit', spec: { ...emit, id: intentId } },
+    { ...sync, kind: 'sync' },
+    ...['resolveConflict', 'acknowledgeReject', 'retryUnanswered', 'discardUnanswered'].map(
+      (kind) => ({ intentId, kind })
+    ),
+  ]) {
+    const { answers, rejected } = await ask(req);
+    if (!rejected || answers.length > 0) {
+      broken.push(`past the offline limit \`${req.kind}\` rejects and gets no answer`);
+    }
+  }
+  if (!tells(true)) broken.push('an `access` event tells that the store is locked');
+  if (events.slice(since).some((it) => ['delta', 'inspection', 'syncState'].includes(it.kind))) {
+    broken.push('a locked store sends no `delta`, `syncState` or `inspection`');
+  }
+
+  await expectAnswer({ at: Date.now(), kind: 'confirmAccess' }, 'answered');
+  if (!tells(false)) broken.push('an `access` event tells that `confirmAccess` unlocked the store');
+  if ((await subscribe('unlocked')) !== before) {
+    broken.push('a store that is unlocked has the rows and the writes it had');
+  }
+}
+
 /**
  * Runs the store core `createCore` returns through the requests of a page and throws an error that
  * lists every rule of `StoreCore.handle` it breaks. Run it in a test of the application, in an
@@ -269,6 +316,9 @@ export async function expectStoreCore(
       broken.push('a request the core cannot handle rejects and gets no answer');
     }
     await expectAnswer({ kind: 'inspect' }, 'inspection'); // and the next one is served
+
+    await expectAnswer({ at: Date.now(), kind: 'confirmAccess' }, 'answered');
+    if (samples.passOfflineLimit !== undefined) await checkLock(first, samples, broken);
 
     await expectAnswer({ kind: 'evict', reason: 'revoked', scope: { workspaceId } }, 'answered');
     if ((await subscribe('revoked')) !== before) {

@@ -12,7 +12,9 @@
 //
 // What changes whose data the store holds, or who may send it (`evict`, `evict-project`, `setAuth`,
 // `boot`, `dispose` and `wipe`), runs alone: after every request before it and before every one after it,
-// of both lanes.
+// of both lanes. `confirmAccess` can unlock the store and is in the user's lane all the same: an
+// application may confirm at every answer of its server, and a click must not wait for a whole batch each
+// time. A `sync` posted behind it can overtake it only after USER_REQUESTS_PER_CHUNK others.
 import type { StoreRequest } from '../protocol.js';
 
 /**
@@ -39,6 +41,7 @@ export function laneOf(kind: StoreRequest['kind']): Lane {
     case 'sync':
       return 'sync';
     case 'acknowledgeReject':
+    case 'confirmAccess':
     case 'discardUnanswered':
     case 'emit':
     case 'inspect':

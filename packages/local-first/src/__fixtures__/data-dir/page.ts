@@ -24,6 +24,8 @@ export interface OpenOptions {
   bootTimeoutMs?: number;
   /** Absent: the library names the directory. */
   dataDir?: string;
+  /** The store has an offline limit of an hour. */
+  limited?: true;
   /** The server answers each write, and {@link harness.sent} records it. */
   online?: true;
   /** Drive the store core directly, without `createMultiTabRuntime`. */
@@ -45,6 +47,7 @@ new BroadcastChannel('sent').onmessage = (e: MessageEvent<string>) => sent.push(
 let heldDatabase: IDBDatabase | undefined;
 let heldFile: FileSystemWritableFileStream | undefined;
 const failures: unknown[] = [];
+let titles: string[] = [];
 
 function opened(): StoreHandle<'notes'> {
   if (store === undefined) throw new Error('the page has no open store');
@@ -122,7 +125,7 @@ const harness = {
   /** The `context.failure` of every `onWorkerError` this page's store reported. */
   failures: () => failures,
   async open(options: OpenOptions): Promise<void> {
-    const name = `${options.single ? 'single ' : ''}${options.online ? 'online' : ''}`;
+    const name = (['single', 'online', 'limited'] as const).filter((it) => options[it]).join(' ');
     const worker = new Worker('/worker.js', { name, type: 'module' });
     storeWorker = worker;
     store = await createStore<'notes'>({
@@ -135,6 +138,16 @@ const harness = {
     });
     store.onWorkerError((_, context) => failures.push(context?.['failure']));
   },
+  confirmAccess: () => opened().confirmAccess(),
+  /** Follows the titles of the notes, which `titles` gives. */
+  watch(): void {
+    opened()
+      .source<object, { title: string }>('notes')
+      .subscribe({}, (delta) => {
+        if (delta.type === 'reset') titles = delta.result.rows.map((row) => row.title);
+      });
+  },
+  titles: () => titles,
   /** Stores the marker twice: in a synced row and in an unsent write. */
   async write(): Promise<void> {
     const id = '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c';

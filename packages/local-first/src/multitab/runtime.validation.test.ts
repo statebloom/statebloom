@@ -160,6 +160,7 @@ const REQUESTS = {
   dispose: { kind: 'dispose' },
   wipe: { kind: 'wipe' },
   ping: { kind: 'ping' },
+  confirmAccess: { at: 1_700_000_000_000, kind: 'confirmAccess', requestId: 'confirm-1' },
 } satisfies { [K in StoreRequest['kind']]: Extract<StoreRequest, { kind: K }> };
 
 const EVENTS = {
@@ -205,6 +206,7 @@ const EVENTS = {
   answered: { kind: 'answered', requestId: 'evict-1' },
   emitted: { intentId: 'i-1', kind: 'emitted' },
   role: { isLeader: true, kind: 'role' },
+  access: { kind: 'access', locked: true, until: 1_700_000_000_000 },
   pong: { kind: 'pong' },
   synced: { error: 'gone', kind: 'synced', requestId: 'sync-1', trace: 'tr/span' },
 } satisfies { [K in StoreEvent['kind']]: Extract<StoreEvent, { kind: K }> };

@@ -16,6 +16,11 @@
 // Two requests can be handled at once, one of each lane (`multitab/lanes.ts`). What a request changed
 // is therefore known by the kind of step that was stored, not by which request came last.
 //
+// Past the offline limit (`offline-limit.ts`) the store ends every subscription and refuses reads and
+// writes. A query or a sync-state change that is ready by then is not sent. A `sync` that arrives while the
+// store is locked is refused as a write is: nothing is stored for a user whose access is in doubt, and the
+// feed, told so, delivers the batch again after `confirmAccess`. One already being stored goes on to its end.
+//
 // `writes` of a `delta`: the ids of the writes stored before its query ran. A write is noted on each
 // subscription that reads its table in the step that stores it, and named by the next event.
 import { asEntityId, asIntentId, type WorkspaceId } from '@statebloom/core';
@@ -53,10 +58,12 @@ import {
   type RegisteredProjection,
 } from './projection/registry.js';
 import { laneOf, type Lane } from './multitab/lanes.js';
+import { createOfflineLimit, type OfflineLimit } from './offline-limit.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { PROJECTION_FAILURE } from './request-failure.js';
 import { evictProject, revokeWorkspace } from './revoke.js';
 import type { ClientSchema } from './schema-loader.js';
+import { StoreLockedError } from './store-locked.js';
 import { OWNER_ERROR_EVENT, StoreOwnerError } from './store-owner.js';
 import { createBaseTableSink } from './sync/base-table-sink.js';
 import type { ChunkedSyncSink } from './sync/sync-source.js';
@@ -84,6 +91,15 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
   BootBaseOptions<V>,
   'onBootReport' | 'onSubmitError' | 'retryAttemptCap' | 'scheduleRetry'
 > {
+  /**
+   * How long the store may be used without a call of `StoreHandle.confirmAccess`, in ms. Past it the store
+   * is locked, in every tab: reads and writes fail with `StoreLockedError`, open subscriptions end with an
+   * empty result and nothing is sent, until `confirmAccess` is called. Nothing is deleted. The first boot
+   * with the option starts the count. An application that sets it has to call `confirmAccess` whenever its
+   * server has confirmed the user's access, or the store locks although the user is online. It is kept to
+   * the minute. It is a barrier in the application: the files stay readable. Absent: no limit, and nothing is stored.
+   */
+  offlineLimitMs?: number;
   /**
    * Opens the engine of a boot. Default: the package's `openEngine`. Give one to open a dump, to keep
    * the engine for a query of the application's own, or to share one between boots in a test.
@@ -203,6 +219,17 @@ function buildCore<V extends object, Table extends string>(
   const subscriptions = new Map<string, Subscription>();
   const due = new Set<Subscription>();
   let isReading = false;
+  const limit: OfflineLimit | undefined =
+    options.offlineLimitMs === undefined
+      ? undefined
+      : createOfflineLimit({
+          limitMs: options.offlineLimitMs,
+          onChange({ locked, until }) {
+            if (locked) endSubscriptions(opened);
+            emit({ kind: 'access', locked, until });
+          },
+        });
+  const isLocked = (): boolean => limit?.isLocked() === true;
   // The writes `onCommit` has told of whose `emit` request is not answered yet.
   const storedNow = new Set<string>();
 
@@ -230,7 +257,7 @@ function buildCore<V extends object, Table extends string>(
         it.writes.unshift(...writes);
         throw error;
       }
-      if (!isOpen(it)) return false;
+      if (isLocked() || !isOpen(it)) return false;
       const delta = diffWindows(it.last, next, (a, b) => projection.rowEq(a, b));
       it.last = next;
       if (delta === null && writes.length === 0) return false;
@@ -309,6 +336,7 @@ function buildCore<V extends object, Table extends string>(
         userId,
         workspaceId,
         onFlushError: flushFailed,
+        ...(limit && { offlineLimit: limit }),
         ...(options.onBootReport && { onBootReport: options.onBootReport }),
         ...(options.onSubmitError && { onSubmitError: options.onSubmitError }),
         ...(options.retryAttemptCap !== undefined && { retryAttemptCap: options.retryAttemptCap }),
@@ -320,7 +348,9 @@ function buildCore<V extends object, Table extends string>(
       const store: Opened<V, Table> = {
         coordinator,
         engine,
-        feed: createSyncStateFeed(coordinator, emit),
+        feed: createSyncStateFeed(coordinator, (event) => {
+          if (!isLocked()) emit(event);
+        }),
         registry,
         sink: createSyncBackSinks(
           createBaseTableSink(engine, tables.sink),
@@ -354,6 +384,7 @@ function buildCore<V extends object, Table extends string>(
       }
       opened = store;
     } catch (error) {
+      limit?.close();
       await engine.close(); // the next tab to lead opens the directory
       throw error;
     }
@@ -372,11 +403,26 @@ function buildCore<V extends object, Table extends string>(
     return opened;
   }
 
-  /** Stop every subscription: nothing is told of the store any more. */
-  function silence(store: Opened<V, Table> | undefined): void {
+  function endSubscriptions(store: Opened<V, Table> | undefined): void {
     subscriptions.clear();
     due.clear();
     store?.feed.close();
+  }
+
+  /** Nothing is told of the store any more. */
+  function silence(store: Opened<V, Table> | undefined): void {
+    limit?.close();
+    endSubscriptions(store);
+  }
+
+  /** Refuses what a locked store does not do. */
+  function admit(req: StoreRequest): void {
+    if (limit === undefined || opened === undefined || !limit.isLocked()) return;
+    // A write a follower sends again to a new leader may be stored already, and its tab is told so.
+    const isStored =
+      req.kind === 'emit' &&
+      opened.coordinator.snapshot().intents.some((it) => it.id === req.spec.id);
+    if (!isStored) limit.admit(req);
   }
 
   async function close(): Promise<void> {
@@ -390,6 +436,7 @@ function buildCore<V extends object, Table extends string>(
     req: StoreRequest,
     betweenChunks: (() => Promise<void>) | undefined
   ): Promise<void> {
+    admit(req);
     switch (req.kind) {
       case 'boot':
         await boot(req);
@@ -430,7 +477,7 @@ function buildCore<V extends object, Table extends string>(
         };
         subscriptions.set(req.subscriptionId, it);
         // Left open when it fails, as the page's handle leaves it: the next change reads it again.
-        await read(store, it, req);
+        if (!(await read(store, it, req)) && isLocked()) throw new StoreLockedError();
         return;
       }
       case 'setWindow': {
@@ -529,6 +576,16 @@ function buildCore<V extends object, Table extends string>(
           return;
         }
         auth = { apiBaseUrl, token, userId, workspaceId };
+        break;
+      }
+      case 'confirmAccess': {
+        const store = openStore();
+        if (limit === undefined) break;
+        const wasLocked = limit.isLocked();
+        await limit.confirm(req.at);
+        if (limit.isLocked()) throw new StoreLockedError();
+        // The boot's own flush, and those asked for meanwhile, sent nothing.
+        if (wasLocked) void store.coordinator.flush().catch(flushFailed);
         break;
       }
       case 'resolveConflict':

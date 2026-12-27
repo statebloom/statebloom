@@ -23,8 +23,8 @@
 // A tab ends when its user is refused (as a follower, or as a leader whose own boot the core
 // refused) or when the store is wiped: it gives up the election lock, so it never leads this
 // dataDir again, closes its channel, and from then on answers only what a handle waits on: `ping`
-// with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict` and
-// `evict-project` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
+// with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict`,
+// `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
 // `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
 // there.
 import { isBrowserStorage, removeDataDir } from '../data-dir.js';
@@ -324,7 +324,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       req.kind === 'subscribeSyncState' ||
       req.kind === 'emit' ||
       req.kind === 'evict' ||
-      req.kind === 'evict-project'
+      req.kind === 'evict-project' ||
+      req.kind === 'confirmAccess'
     ) {
       emitToTab({ kind: 'closed' });
     } else if (req.kind === 'sync' && req.requestId !== undefined) {

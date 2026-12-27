@@ -64,6 +64,13 @@ export type { EvictReason, WireNewIntent } from './protocol.js';
 // `context.failure` values an `error` event carries for it, for a wipe made in another tab, and
 // for a request the store core rejected.
 export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './store-owner.js';
+// A store used for longer than its `offlineLimitMs` without `confirmAccess()` refuses reads and writes.
+export { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
+export {
+  createOfflineLimit,
+  type OfflineLimit,
+  type OfflineLimitOptions,
+} from './offline-limit.js';
 // Removes a data directory from browser storage: part of `StoreHandle.wipe`, and for a host that
 // calls `wipeStore` on an engine of its own.
 export { removeDataDir } from './data-dir.js';

@@ -1,7 +1,7 @@
 // The store worker of `data-dir.browser.test.ts` and `csp.browser.test.ts`, wired as an
 // application's: the default store core, which knows nothing of removing its data directory, shared between tabs by `createMultiTabRuntime`, or driven directly when the worker's name has
 // `single`. With `online` in it the server answers each write, and its id is posted on the `sent`
-// channel. With `commit` it serves `commits.ts` instead of a store. A `block` message stops the whole
+// channel. With `limited` the store has an offline limit of an hour. With `commit` it serves `commits.ts` instead of a store. A `block` message stops the whole
 // worker for that many milliseconds, without using the processor. The options are in the name
 // because PGlite's OPFS chunks import this module by its plain URL: with a query on the worker's,
 // that import would run it a second time and replace `onmessage` with an unbooted core's.
@@ -33,7 +33,18 @@ const options = self.name.split(' ');
 const sent = options.includes('online') ? new BroadcastChannel('sent') : undefined;
 
 const createCore = createStoreCore<{ title: string }, 'notes'>({
-  projections: [],
+  projections: [
+    {
+      name: 'notes',
+      async query(engine) {
+        const { rows } = await engine.query<{ title: string }>('SELECT title FROM notes');
+        return { count: rows.length, rows, start: 0 };
+      },
+      rowEq: (a: { title: string }, b: { title: string }) => a.title === b.title,
+      tables: ['notes'],
+    },
+  ],
+  ...(options.includes('limited') && { offlineLimitMs: 3_600_000 }),
   schema: SCHEMA,
   submit: () => ({
     submit(intent) {

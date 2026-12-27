@@ -298,6 +298,51 @@ describe('createStoreCore', () => {
     ).rejects.toThrow(/handle:\n- a `delta` names in `writes` the write its window contains[^-]*$/);
   });
 
+  it('keeps the rules of a locked store, and one that breaks them is found', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { spec } = write('00000000-0000-4000-8000-000000000001', '1', 'written', 0) as Extract<
+      StoreRequest,
+      { kind: 'emit' }
+    >;
+    const offlineLimitMs = 3_600_000;
+    const checked = async (limited: { offlineLimitMs?: number }) => {
+      try {
+        await expectStoreCore(
+          (emit) => {
+            const core = createStoreCore<Note, 'notes'>({
+              projections: projectionsCounting({}),
+              schema: SCHEMA,
+              submit: () => ({ submit: () => new Promise(() => {}) }),
+              tables: TABLES,
+              ...limited,
+            })(emit);
+            return { handle: (req) => core.handle(storeRequestSchema.parse(req)) };
+          },
+          {
+            boot: { userId: 'user-a', workspaceId: WS },
+            emit: spec,
+            passOfflineLimit: () => {
+              vi.useFakeTimers({ now: Date.now() + offlineLimitMs + 1, toFake: ['Date'] });
+            },
+            projection: { name: 'notes' },
+            sync: { changes: [row(2, 'synced')], table: 'notes' },
+          }
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    };
+    await checked({ offlineLimitMs: 1000 * offlineLimitMs }).then(
+      () => expect.unreachable('the limit had not passed'),
+      (error: Error) =>
+        expect(error.message).toContain('past the offline limit `subscribe` rejects')
+    );
+    await expect(checked({})).rejects.toThrow(
+      /- past the offline limit `emit` rejects[^]*- an `access` event tells that the store is locked\n- a locked store sends no `delta`/
+    );
+    await checked({ offlineLimitMs });
+  });
+
   it('is held to the rule that two requests at once each get their own answer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const { spec } = write('00000000-0000-4000-8000-000000000001', '1', 'written', 0) as Extract<
@@ -347,6 +392,7 @@ describe('createStoreCore', () => {
       >;
     } = {
       acknowledgeReject: { intentId: id },
+      confirmAccess: { at: 1 },
       discardUnanswered: { intentId: id },
       emit: { spec: (write(id, '1', 'mine', 0) as Extract<StoreRequest, { kind: 'emit' }>).spec },
       evict: { scope: { workspaceId: WS } },

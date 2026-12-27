@@ -59,6 +59,7 @@ import {
   type FinishedRevocation,
   type FinishedRevocations,
 } from '../revocation.js';
+import type { OfflineLimit } from '../offline-limit.js';
 import type { TraceSettings } from '../trace.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
 import { ensureIntentsTable } from './table.js';
@@ -715,6 +716,11 @@ export interface BootBaseOptions<V extends object> {
   base?: SeedRows<V>;
   engine: PgliteEngine;
   /**
+   * The store's offline limit. The boot opens it before it sends a write, and the coordinator sends none
+   * while the store is locked. Absent: no limit, and nothing about it is stored.
+   */
+  offlineLimit?: OfflineLimit;
+  /**
    * Told once what the boot did to the stored intent log, after the rehydrate and before the
    * coordinator is built or anything is flushed. A throw fails the boot, which leaves the store as
    * the rehydrate left it. Absent: the outcome is not reported; the quarantine can still be read.
@@ -789,6 +795,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     engine,
     submit,
     base,
+    offlineLimit,
     onBootReport,
     onFlushError,
     onSubmitError,
@@ -815,6 +822,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
       return found;
     });
   }
+  await offlineLimit?.open(engine);
   const {
     intents: persisted,
     conflicts,
@@ -848,6 +856,7 @@ export async function bootCoordinator<V extends object, Table extends string = n
     submit,
     initial: log,
     workspaceId,
+    ...(offlineLimit ? { isLocked: offlineLimit.isLocked } : {}),
     ...(onFlushError ? { onFlushError } : {}),
     ...(onSubmitError ? { onSubmitError } : {}),
     ...(retryAttemptCap === undefined ? {} : { retryAttemptCap }),

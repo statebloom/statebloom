@@ -86,6 +86,26 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <li><code>evictProject</code> does not reach a table that an earlier schema version defined and the current one does not. An application that retires a project-scoped table drops it in the same version.</li>
     <li>Signing out (<code>wipe()</code>) deletes the store's tables and intents, including unsent writes, the intent quarantine and its owner, and removes the data directory, so the next user starts empty (<code>schema-loader.test.ts</code>, suite "wipeStore"; <code>data-dir.browser.test.ts</code>). Evictions without <code>erase</code> delete logically: the bytes of deleted rows stay in the data directory. The package README has the details, in "What stays on disk".</li>
   </ul>
+  <h2 id="offline-limit">Refuse a store that was offline too long</h2>
+  <p>
+    A revocation reaches a device when it connects. Someone who lost access and stays offline keeps the data
+    until then. Give <code>createStoreCore</code> an <code>offlineLimitMs</code>, and call
+    <code>store.confirmAccess()</code> each time your server has confirmed the user's access. Once the limit
+    has passed without a call, the store is locked in every tab until the next one. The package README has the
+    code, in "Refuse a store that was offline too long".
+  </p>
+  <p>
+    <strong>It is a barrier in the application.</strong> A locked store does not hand out its data. It does
+    not delete or encrypt it. A person with the browser profile can still read the files.
+  </p>
+  <ul>
+    <li>While the store is locked, reads and writes reject with <code>StoreLockedError</code>, every subscription shows an empty result and nothing is sent. Unsent writes stay on disk. <code>confirmAccess()</code> gives the subscriptions their rows again and sends the writes. <code>evict</code>, <code>evictProject</code>, <code>wipe</code> and <code>destroy</code> work all the time (<code>offline-limit.test.ts</code>).</li>
+    <li><code>store.onLock(listener)</code> tells the page whether the store is locked. Use it to ask the user to connect, since an empty list says nothing.</li>
+    <li>Only <code>confirmAccess()</code> counts as contact. An application that sets the limit and never calls it is locked once the limit has passed, online or not.</li>
+    <li>A sync that arrives while the store is locked is refused. Await <code>confirmAccess()</code> before you start the feed, and deliver a refused batch again.</li>
+    <li>A page that slept past the limit clears its rows when it becomes visible, is shown again or gets the focus, by its own clock and without waiting for the worker (<code>offline-limit.browser.test.ts</code>). A screen that stays on through a sleep of the device, without any of those events, can show the old rows for 5 s more.</li>
+    <li>A clock more than five minutes behind the latest time the store has seen locks it too. A clock that was set back before the store was last used is not detected. A clock set forward past the limit locks the store early.</li>
+  </ul>
   <h2 id="store-worker">The store worker</h2>
   <p>
     A store that survives a reload runs in a worker. <code>createStoreCore</code> from

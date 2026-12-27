@@ -191,6 +191,10 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // subscriptions to each new leader, which answers them from its own coordinator.
   message({ kind: z.literal('subscribeSyncState'), subscriptionId: z.string() }),
   message({ kind: z.literal('unsubscribeSyncState'), subscriptionId: z.string() }),
+  // The application's server confirmed the user's access at the time `at`, on this device's clock. The
+  // time is the page's, because a follower may hold the request until there is a leader. It unlocks a
+  // store that is past its offline limit (`offline-limit.ts`); a store without a limit only answers it.
+  message({ at: z.number(), kind: z.literal('confirmAccess') }),
   // Dev inspection: pull a redacted snapshot.
   message({ kind: z.literal('inspect') }),
   // Graceful teardown: close the PGlite engine and ack `closed` so the main thread can
@@ -266,7 +270,9 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // of stores could not be read or written (`store-registry-error.ts`), and `'request'` when the
   // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`). It is
   // `'projection'` when an open subscription could not be read again after a change: `context.projection`
-  // names the projection, `requestId` the `subscribe`, and the page keeps the window it has.
+  // names the projection, `requestId` the `subscribe`, and the page keeps the window it has. It is
+  // `'store-locked'` for a request refused because the store is past its offline limit
+  // (`store-locked.ts`), with the fields of a `'request'` one.
   message({
     context: z.exactOptional(record<Record<string, unknown>>()),
     kind: z.literal('error'),
@@ -285,6 +291,11 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // the multi-tab runtime for a request it does not pass on, such as a `teardown` it skips. A request
   // the core rejected is answered with the `'request'` `error` instead.
   message({ kind: z.literal('answered'), requestId: z.string() }),
+  // Sent by a store with an offline limit only: before its `ready`, when it locks and after each
+  // `confirmAccess`. The multi-tab leader sends it to every tab it serves. The store has ended every
+  // subscription when `locked`; a page asks for its own again once it is not. `until` is when the store
+  // locks: a page goes by it too, because the leader may be asleep when this page wakes.
+  message({ kind: z.literal('access'), locked: z.boolean(), until: z.number() }),
   // Leadership signal for the multi-tab runtime: the main thread gates sync ingress
   // and write-path auth on it (only the leader tab pulls sync / submits).
   message({ isLeader: z.boolean(), kind: z.literal('role') }),
@@ -358,6 +369,15 @@ export interface StoreCore {
    * - any other: `answered`. For an `evict` or an `evict-project`, once `revokeWorkspace`,
    *   `evictProject` or the coordinator's `evictWorkspace` resolved. For a `flush` the call may resolve
    *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
+   *   A core without an offline limit does nothing else for a `confirmAccess`.
+   *
+   * A core with an offline limit (`createOfflineLimit`) sends an `access` event before `ready`, when the
+   * store locks and after each `confirmAccess`. While it is locked it sends no `delta`, `syncState` or
+   * `inspection`, submits no write, and rejects these requests with a `StoreLockedError`: `subscribe`,
+   * `subscribeSyncState`, `inspect`, `emit`, `sync`, `resolveConflict`, `acknowledgeReject`,
+   * `retryUnanswered` and `discardUnanswered`. The leader reports that with `context.failure`
+   * `'store-locked'` in place of `'request'`. It answers the others as always, and a `flush` without
+   * sending anything. Every subscription ends when the store locks, and the pages ask again after it.
    *
    * After an `emit`, each open subscription whose query reads the write gets a `delta` that names it in
    * `writes`, once the query has run, without rows when the window is the same. A page made with
