@@ -324,6 +324,7 @@ and resolve. This package ships a **runnable starting-point theme**, `@statebloo
 
 ```css
 @import 'tailwindcss';
+@import '@statebloom/ui/variants.css'; /* :state() variants */
 @import '@statebloom/ui/tokens.css'; /* or provide equivalent @theme tokens of your own */
 @source '../node_modules/@statebloom/ui/dist';
 @source '../node_modules/@statebloom/view/dist';
