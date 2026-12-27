@@ -125,6 +125,28 @@ import {
     (<a href="/diagnostics/#unregistered-custom-element">SB101</a>).
   </p>
 
+  <h2 id="ready-made">A ready-made component</h2>
+
+  <p>
+    <code>@statebloom/ui</code> has styled elements. Write the native control yourself, and the element
+    gives it its look. It works before the script loads:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-button tone="info"><button type="submit">Save</button></sb-button>`} />
+
+  <CodeBlock lang="ts" code={`import { defineButton } from '@statebloom/ui/button';
+
+defineButton(); // registers <sb-button>`} />
+
+  <p>
+    A <code>lit-html</code> template has a typed function in place of the tag:
+    <code>button({'{'} tone: 'info', onClick: save {'}'}, 'Save')</code>. The
+    <a href="/components/">component pages</a> show each element in HTML, in a template and in a
+    framework. The package needs a Tailwind entry or its built stylesheet; the
+    <a href={publicSourceUrl('packages/ui/README.md', { suffix: '#quick-start' })}><code>@statebloom/ui</code>
+    README</a> has both.
+  </p>
+
   <h2>Where to next</h2>
 
   <ul>

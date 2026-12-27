@@ -31,6 +31,39 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
     what is left to the library is the markup around a control and taking part in a form.
   </p>
 
+  <h2 id="components">The form controls of <code>@statebloom/ui</code></h2>
+
+  <p>
+    A ready-made field starts with your own control. The element styles it and adds the hint and the
+    error. The control keeps its value, events, validation and place in the form, and it works before
+    scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<form method="post" action="/subscribe">
+  <sb-input hint="We never share it">
+    <label>Email <input name="email" type="email" required /></label>
+  </sb-input>
+  <sb-button tone="info"><button type="submit">Subscribe</button></sb-button>
+</form>`} />
+
+  <p>
+    With attributes alone, the element renders the control. It submits, resets and validates with its
+    form too, and shows nothing before scripts load:
+  </p>
+
+  <CodeBlock lang="html" code={`<sb-input label="Email" name="email" type="email" required></sb-input>`} />
+
+  <p>In a <code>lit-html</code> template, the typed factory takes the same options and a callback for each event:</p>
+
+  <CodeBlock lang="ts" code={`input({ label: 'Email', name: 'email', defaultValue: user.email, onChange: (email) => save(email) });`} />
+
+  <p>
+    <code>defaultValue</code> (the <code>value</code> attribute) is the starting value, and what a form
+    reset returns to. <code>value</code> is the current value, and a write replaces what is shown,
+    typing included. The <a href="/components/">component pages</a> show each control, and your
+    framework's page under "Coming from" shows how it binds one.
+  </p>
+
   <h2 id="field">A labelled field with <code>field()</code></h2>
 
   <p>
