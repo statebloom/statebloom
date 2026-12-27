@@ -26,7 +26,8 @@
 //
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
 // in one queue, and a rejection never stops it: the tab that sent the request gets an `error` of
-// fixed text naming the request's kind (`rejectionEvent`), a sync with a `syncId` gets a failed
+// fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
+// package's own boot errors, that error's `failure`; a sync with a `syncId` gets a failed
 // ack, a follower's emit is not acknowledged as `emitted`, and the next request runs. `dispose` and
 // `wipe` always reach the core; a rejected `wipe` is followed by a `dispose`, so the engine is
 // closed either way.
@@ -55,14 +56,16 @@ import { removeDataDir } from '../data-dir.js';
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import type { StoreCore } from '../protocol.js';
-import { SCHEMA_DOWNGRADE_FAILURE } from '../schema-downgrade.js';
+import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
 import {
   OWNER_ERROR_EVENT,
   STORE_OWNER_FAILURE,
+  StoreOwnerError,
   WIPE_FAILURE,
   WIPED_ERROR_EVENT,
   wipeFailedEvent,
 } from '../store-owner.js';
+import { WasmBlockedError } from '../wasm-blocked.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { clientLockName, prefixSub, splitSub } from './protocol.js';
 
@@ -79,11 +82,24 @@ const BOOT_THREW_EVENT: StoreEvent = {
   message: '[store] the store core failed to boot',
 };
 
-// The `error` the tab that sent `req` receives when the core rejects it. The text is fixed: the
-// thrown error's message may quote user data, so it never leaves this worker. A subscription is
-// named by the tab's own id, not the one the leader prefixed, so the tab can settle its `query()`.
-function rejectionEvent(req: StoreRequest): StoreEvent {
-  if (req.kind === 'boot') return BOOT_THREW_EVENT;
+// What a rejected boot is reported as: one of this package's own boot errors by its `failure`. Each is
+// recognised by class, not by a `failure` property an application's error could carry too, and the
+// event is built from a new instance, so nothing of `thrown` is sent.
+function bootRejectionEvent(thrown: unknown): StoreEvent {
+  let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError;
+  if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
+  else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
+  else if (thrown instanceof WasmBlockedError) own = new WasmBlockedError();
+  else return BOOT_THREW_EVENT;
+  return { kind: 'error', message: own.message, context: { failure: own.failure } };
+}
+
+// The `error` the tab that sent `req` receives when the core rejects it with `thrown`. The text is
+// fixed: the thrown error's message may quote user data, so it never leaves this worker. A
+// subscription is named by the tab's own id, not the one the leader prefixed, so the tab can settle
+// its `query()`.
+function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
+  if (req.kind === 'boot') return bootRejectionEvent(thrown);
   if (req.kind === 'wipe') {
     return wipeFailedEvent('[store] the store core failed to wipe the store');
   }
@@ -200,7 +216,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     } catch (error) {
       // The thrown error stays in this worker's console; the tab gets fixed text.
       console.error(`[multitab] the store core rejected a ${req.kind} request:`, error);
-      deliver(rejectionEvent(req));
+      deliver(rejectionEvent(req, error));
       if (req.kind === 'sync' && req.syncId !== undefined) {
         deliver({ kind: 'synced', syncId: req.syncId, error: SYNC_REJECTED });
       }

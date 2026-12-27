@@ -7,7 +7,7 @@
 // message it receives with `channelMessageSchema` and drops one that does not match, so a malformed
 // message never reaches the leader or a follower. That protects against malformed input, not
 // against a hostile script on the same origin, which can post well-formed messages.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { canonicalDataDir } from '../data-dir.js';
 import { storeEventSchema, storeRequestSchema, type MessageHandler } from '../protocol.js';
 
@@ -33,8 +33,8 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
   z.object({
     clientId: z.string(),
     req: storeRequestSchema,
-    reqId: z.string().exactOptional(),
-    to: z.number().exactOptional(),
+    reqId: z.exactOptional(z.string()),
+    to: z.exactOptional(z.number()),
     type: z.literal('req'),
   }),
   // leader to tab
@@ -44,7 +44,7 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
   // a tab joined; `livenessLock` is the lock it holds while alive, absent from builds without one
   z.object({
     clientId: z.string(),
-    livenessLock: z.string().exactOptional(),
+    livenessLock: z.exactOptional(z.string()),
     type: z.literal('hello'),
   }),
   // a tab left
@@ -60,10 +60,10 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
   // replay. `failure` is why the wipe failed, if it did, for another tab that asked for one too.
   z.object({
     clientId: z.string(),
-    failure: z.string().exactOptional(),
+    failure: z.exactOptional(z.string()),
     // Set by a leader that removes the data directory on a wipe; a leader on an older bundle does
     // not, and its follower must not report the directory gone.
-    removesDataDir: z.literal(true).exactOptional(),
+    removesDataDir: z.exactOptional(z.literal(true)),
     type: z.literal('wiped'),
   }),
 ]);

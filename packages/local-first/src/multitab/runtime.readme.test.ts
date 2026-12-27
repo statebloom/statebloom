@@ -13,7 +13,14 @@ import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 
 const SRC = decodeURIComponent(new URL('..', import.meta.url).pathname);
-const HEADING = '## Several tabs on one data directory\n';
+const TABS = '## Several tabs on one data directory\n';
+const CSP = '## Content-Security-Policy\n';
+
+/** The TypeScript examples of the README section under `heading`. */
+function examplesOf(heading: string): string[] {
+  const section = readme.slice(readme.indexOf(heading) + heading.length).split('\n## ')[0] ?? '';
+  return [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? '');
+}
 
 // What the examples leave to the application.
 const APPLICATION = {
@@ -62,16 +69,20 @@ function typeCheck(examples: Record<string, string>): string[] {
 }
 
 describe('the README worker wiring', () => {
-  const section = readme.slice(readme.indexOf(HEADING) + HEADING.length).split('\n## ')[0] ?? '';
-  const examples = [...section.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map(
-    (match) => match[1] ?? ''
-  );
-
   it('type-checks against the package entries', () => {
+    const examples = examplesOf(TABS);
     expect(examples).toHaveLength(2);
     const [worker = '', page = ''] = examples;
     expect(worker).toContain('createMultiTabRuntime(');
     expect(typeCheck({ 'store.worker.ts': worker, 'page.ts': page })).toEqual([]);
+  });
+
+  it('type-checks for a worker that drives the core itself', () => {
+    const examples = examplesOf(CSP);
+    expect(examples).toHaveLength(1);
+    const [worker = ''] = examples;
+    expect(worker).toContain('WasmBlockedError');
+    expect(typeCheck({ 'store.worker.ts': worker })).toEqual([]);
   });
 
   it('would report an example that does not compile', () => {

@@ -22,7 +22,7 @@ function validRow(over: Record<string, unknown> = {}): Record<string, unknown> {
     server_revision: null,
     // Every real SELECT against `intents` names this column explicitly, so a real row always
     // carries the key even when unconflicted; only its value is absent (null). Zod requires a
-    // required `z.unknown().nullable()` key to be present, so the fixture carries it too.
+    // required `z.nullable(z.unknown())` key to be present, so the fixture carries it too.
     conflict_snapshot: null,
     ts: 1700,
     ...over,
@@ -39,7 +39,7 @@ function isZodLikeError(err: unknown): err is {
     typeof err === 'object' &&
     err !== null &&
     'name' in err &&
-    (err as { name: unknown }).name === 'ZodError' &&
+    (err as { name: unknown }).name === '$ZodError' && // the name `zod/mini` gives it
     'issues' in err &&
     Array.isArray((err as { issues: unknown }).issues)
   );
@@ -109,7 +109,7 @@ describe('conflictFromRow', () => {
     });
   });
 
-  // conflict_snapshot is `z.unknown().nullable()` in `IntentRowSchema`: its inner `{ revision, value }`
+  // conflict_snapshot is `z.nullable(z.unknown())` in `IntentRowSchema`: its inner `{ revision, value }`
   // shape is not Zod-validated, only cast opaquely (`as ConflictServerRow`) in conflictFromRow. A
   // malformed snapshot does not throw; it produces undefined fields where the shape does not match.
   it('does not validate the conflict_snapshot inner shape — a malformed snapshot silently yields undefined fields (pins existing opaque-cast behavior)', () => {

@@ -43,6 +43,7 @@ import type { BootTiming } from './boot.js';
 import { removeDataDir } from './data-dir.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
 import { STORE_OWNER_FAILURE, StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
+import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
@@ -775,6 +776,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         let error: Error;
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
         else if (failure === SCHEMA_DOWNGRADE_FAILURE) error = new SchemaDowngradeError();
+        else if (failure === WASM_BLOCKED_FAILURE) error = new WasmBlockedError();
         else error = new Error(event.message);
         booted?.reject(error);
         reject(error);

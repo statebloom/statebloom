@@ -1,16 +1,19 @@
-// The store worker of `data-dir.browser.test.ts`, wired as an application's: a store core over a
-// real engine that knows nothing of removing its data directory, shared between tabs by
-// `createMultiTabRuntime`, or driven directly when the worker's name has `single`. With `online` in
-// it the server answers each write, and its id is posted on the `sent` channel. The options are in
-// the name because PGlite's OPFS chunks import this module by its plain URL: with a query on the
-// worker's, that import would run it a second time and replace `onmessage` with an unbooted core's.
+// The store worker of `data-dir.browser.test.ts` and `csp.browser.test.ts`, wired as an
+// application's: a store core over a real engine that knows nothing of removing its data directory,
+// shared between tabs by `createMultiTabRuntime`, or driven directly when the worker's name has
+// `single`. With `online` in it the server answers each write, and its id is posted on the `sent`
+// channel. The options are in the name because PGlite's OPFS chunks import this module by its plain
+// URL: with a query on the worker's, that import would run it a second time and replace `onmessage`
+// with an unbooted core's.
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   bootCoordinator,
   createBaseTableSink,
   createMultiTabRuntime,
   openEngine,
+  SchemaDowngradeError,
   StoreOwnerError,
+  WasmBlockedError,
   wipeStore,
   type PgliteEngine,
   type StoreCore,
@@ -55,30 +58,24 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
   const boot = async (req: Extract<StoreRequest, { kind: 'boot' }>): Promise<void> => {
     workspaceId = req.workspaceId;
     engine = await openEngine({ dataDir: req.dataDir });
-    try {
-      coordinator = await bootCoordinator<{ title: string }>({
-        engine,
-        schema: SCHEMA,
-        submit: {
-          submit: (intent) => {
-            if (sent === undefined) return new Promise(() => {}); // offline: stays unsent
-            sent.postMessage(intent.id);
-            return Promise.resolve({
-              type: 'ack',
-              serverRevision: intent.expectedRevision + 1,
-              rebaseSiblings: true,
-            });
-          },
+    coordinator = await bootCoordinator<{ title: string }>({
+      engine,
+      schema: SCHEMA,
+      submit: {
+        submit: (intent) => {
+          if (sent === undefined) return new Promise(() => {}); // offline: stays unsent
+          sent.postMessage(intent.id);
+          return Promise.resolve({
+            type: 'ack',
+            serverRevision: intent.expectedRevision + 1,
+            rebaseSiblings: true,
+          });
         },
-        userId: req.userId,
-        workspaceId,
-        ...(req.takeOver === undefined ? {} : { takeOver: req.takeOver }),
-      });
-    } catch (error) {
-      if (!(error instanceof StoreOwnerError)) throw error;
-      emit({ kind: 'error', message: error.message, context: { failure: error.failure } });
-      return;
-    }
+      },
+      userId: req.userId,
+      workspaceId,
+      ...(req.takeOver === undefined ? {} : { takeOver: req.takeOver }),
+    });
     sink = createBaseTableSink(engine, [{ table: 'notes', columns: ['title'] }]);
     emit({ kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false });
   };
@@ -112,10 +109,27 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
 const emitToTab = (event: StoreEvent): void => self.postMessage(event);
 
 if (options.includes('single')) {
+  // As the README's "Content-Security-Policy" shows it.
   const core = createStoreCore(emitToTab);
+  const reportBootFailure = (error: unknown): void => {
+    const known =
+      error instanceof WasmBlockedError ||
+      error instanceof StoreOwnerError ||
+      error instanceof SchemaDowngradeError;
+    emitToTab(
+      known
+        ? { kind: 'error', message: error.message, context: { failure: error.failure } }
+        : { kind: 'error', message: 'the store failed to boot' }
+    );
+  };
   let queue = Promise.resolve();
-  self.onmessage = (e: MessageEvent<StoreRequest>) => {
-    queue = queue.then(() => core.handle(e.data));
+  self.onmessage = ({ data: req }: MessageEvent<StoreRequest>) => {
+    queue = queue
+      .then(() => core.handle(req))
+      .catch((error: unknown) => {
+        console.error(`the store core rejected a ${req.kind} request:`, error);
+        if (req.kind === 'boot') reportBootFailure(error);
+      });
   };
 } else {
   const runtime = createMultiTabRuntime({

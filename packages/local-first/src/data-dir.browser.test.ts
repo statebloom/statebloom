@@ -4,113 +4,18 @@
 // survives the death of its worker, and after `wipe()` nothing the store wrote may be left for
 // script on the origin to read. The storage scan does not know PGlite's names, so these tests
 // also fail when a PGlite release stores a data directory elsewhere than `removeDataDir` expects.
-import { createServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { fileURLToPath } from 'node:url';
-import {
-  chromium,
-  firefox,
-  webkit,
-  type Browser,
-  type BrowserContext,
-  type BrowserType,
-  type Page,
-} from '@playwright/test';
-import { build } from 'vite';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { chromium, firefox, webkit, type Page } from '@playwright/test';
+import { describe, expect, it } from 'vitest';
 
 import type { Harness, Stored } from './__fixtures__/data-dir/page.js';
+import { browserSuite, serveStorePage } from './test/store-browser.js';
 import { scaledTimeout as scaled } from './test/timeout-scale.js';
 
 declare const harness: Harness; // in the page: the functions given to `evaluate` run there
 
-const fixture = (name: string): string =>
-  fileURLToPath(new URL(`./__fixtures__/data-dir/${name}`, import.meta.url));
-
-const CONTENT_TYPES: Record<string, string> = {
-  html: 'text/html',
-  js: 'text/javascript',
-  wasm: 'application/wasm',
-};
-
 const EMPTY: Stored = { databases: [], directories: [], hasMarker: false };
 
-let server: Server;
-let origin: string;
-
-beforeAll(async () => {
-  const result = await build({
-    configFile: false,
-    envFile: false,
-    logLevel: 'silent',
-    root: fixture('.'),
-    build: {
-      write: false,
-      target: 'esnext',
-      minify: false,
-      rollupOptions: {
-        input: { page: fixture('page.ts'), worker: fixture('store.worker.ts') },
-        output: { entryFileNames: '[name].js' },
-      },
-    },
-  });
-  const files = new Map<string, string | Uint8Array>([
-    ['/', '<!doctype html><title>data-dir</title><script type="module" src="/page.js"></script>'],
-  ]);
-  for (const { output } of [result].flat() as { output: BuiltFile[] }[]) {
-    for (const file of output) files.set(`/${file.fileName}`, file.code ?? file.source ?? '');
-  }
-  server = createServer((req, res) => {
-    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-    const body = files.get(path);
-    const extension = path === '/' ? 'html' : (path.split('.').at(-1) ?? '');
-    res.statusCode = body === undefined ? 404 : 200;
-    res.setHeader('content-type', CONTENT_TYPES[extension] ?? 'application/octet-stream');
-    res.end(body);
-  });
-  const { promise, resolve } = Promise.withResolvers<void>();
-  server.listen(0, '127.0.0.1', resolve);
-  await promise;
-  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-}, scaled(60_000));
-
-afterAll(() => {
-  server?.close();
-});
-
-interface BuiltFile {
-  code?: string;
-  fileName: string;
-  source?: string | Uint8Array;
-}
-
-/** Launches `type` for the suite, and gives each test a context, so storage, of its own. */
-function browserSuite(type: BrowserType) {
-  let browser: Browser | undefined;
-  let context: BrowserContext | undefined;
-  beforeAll(async () => {
-    browser = await type.launch({ timeout: scaled(30_000) });
-  }, scaled(60_000));
-  beforeEach(async () => {
-    context = await browser?.newContext();
-  });
-  afterEach(async () => {
-    await context?.close().catch(() => undefined);
-    context = undefined;
-  }, scaled(30_000));
-  afterAll(async () => {
-    await browser?.close().catch(() => undefined);
-  }, scaled(30_000));
-  return {
-    async tab(): Promise<Page> {
-      if (context === undefined) throw new Error(`${type.name()} did not launch`);
-      const page = await context.newPage();
-      await page.goto(origin, { timeout: scaled(30_000) });
-      await page.waitForFunction(() => 'harness' in globalThis);
-      return page;
-    },
-  };
-}
+const origin = serveStorePage();
 
 const PG = '/pglite/notes/user-a';
 const CASES = [
@@ -148,7 +53,7 @@ const BOOT_LIMIT = scaled(60_000);
 describe.concurrent.each(CASES)(
   'wipe() of $dataDir',
   ({ type, dataDir, databases, directories }) => {
-    const suite = browserSuite(type);
+    const suite = browserSuite(type, origin);
 
     it(
       `leaves nothing of the store in ${type.name()}, and the next user boots an empty one`,
@@ -185,7 +90,7 @@ describe.concurrent.each(CASES)(
 );
 
 describe('a store worker killed mid-write', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, origin);
 
   it(
     'keeps and sends every write of idb:// whose emit resolved',
@@ -211,7 +116,7 @@ describe('a store worker killed mid-write', () => {
 });
 
 describe('wipe() and what has the data directory open', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, origin);
 
   it('removes it for a worker that does not use createMultiTabRuntime', async () => {
     const page = await suite.tab();
@@ -322,7 +227,7 @@ describe('wipe() and what has the data directory open', () => {
 });
 
 describe('removeDataDir', () => {
-  const suite = browserSuite(chromium);
+  const suite = browserSuite(chromium, origin);
 
   it('waits for an OPFS file that is still open, and rejects when it stays open', async () => {
     const page = await suite.tab();

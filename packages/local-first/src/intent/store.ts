@@ -4,7 +4,7 @@
 // via the kernel-owned `IntentRowSchema` Zod contract below, then become typed, branded Intent
 // values the rest of the store trusts.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@statebloom/core';
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
@@ -21,23 +21,24 @@ import {
  * row contract lives here rather than being imported from the app schema package; the kernel's
  * write-path parse step does not depend on an application's generated client contract. An
  * application contract for this table should use the same required fields, `status` enum and
- * nullability, so both validate a row the same way, including the ZodError thrown for a malformed
- * row. `change`/`conflict_snapshot` are `unknown`: their inner shape is our own opaque jsonb overlay
+ * nullability, so both validate a row the same way.
+ * `change`/`conflict_snapshot` are `unknown`: their inner shape is our own opaque jsonb overlay
  * and is not re-validated here.
  */
 // Ids are opaque non-empty strings. The adopter's column type already enforces their id scheme
 // (ULID-as-uuid, nanoid, ...), and the kernel never relies on UUID-ness.
+const idSchema = z.string().check(z.minLength(1));
 const IntentRowSchema = z.object({
-  id: z.string().min(1),
-  entity_id: z.string().min(1),
-  workspace_id: z.string().min(1),
+  id: idSchema,
+  entity_id: idSchema,
+  workspace_id: idSchema,
   change: z.unknown(),
-  expected_revision: z.number().int(),
+  expected_revision: z.int(),
   audit_label: z.string(),
   status: z.enum(['queued', 'pending', 'confirmed', 'rejected', 'superseded', 'abandoned']),
-  server_revision: z.number().int().nullable(),
-  conflict_snapshot: z.unknown().nullable(),
-  ts: z.number().int(),
+  server_revision: z.nullable(z.int()),
+  conflict_snapshot: z.nullable(z.unknown()),
+  ts: z.int(),
 });
 
 /**

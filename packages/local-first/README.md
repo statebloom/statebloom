@@ -37,7 +37,8 @@ The kernel's external runtime dependencies match `package.json`:
 - **Zod** (`zod`) — parses stored intents (`intent/store.ts`) and the messages between tabs
   (`channelMessageSchema` in `multitab/protocol.ts`, built on the schemas in `protocol.ts`). A
   malformed message from another tab is dropped. Messages between a page and its own worker are not
-  parsed. A page that uses `createStore` or `createLocalStore` bundles no Zod.
+  parsed. A page that uses `createStore` or `createLocalStore` bundles no Zod. The schemas are built
+  with `zod/mini`, which never tests for `eval` (see "Content-Security-Policy").
 
 Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@statebloom/boundaries`) supply common types, observability hooks, and boundary contracts.
 
@@ -205,6 +206,72 @@ messages. It does not protect against a hostile script on the same origin, which
 well-formed ones. Treat
 every script the origin serves as able to read and change the local store.
 
+## Content-Security-Policy
+
+PGlite is WebAssembly, so the store worker's policy must allow the browser to compile it:
+
+```
+Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval'
+```
+
+The store does not need `'unsafe-eval'` (`csp.browser.test.ts`, which boots `memory://` and `idb://`
+stores under this policy in Chromium, Firefox and WebKit).
+
+**A worker does not inherit the page's policy.** A worker started from a URL runs under the
+`Content-Security-Policy` header on the response of its own script, so send the header with
+`store.worker.js` too. A policy on the page alone does not restrict the worker, and the page's own
+policy needs no `'wasm-unsafe-eval'` for the store. A worker started from a `blob:` or `data:` URL
+is the exception: it takes the policy of the page that made it.
+
+Where the policy blocks WebAssembly, `openEngine` rejects with `WasmBlockedError`, whose `failure`
+is `'wasm-blocked'`, before it opens anything. Its message is fixed and names the missing keyword.
+With `createMultiTabRuntime`, let the boot throw it: the leader reports it to its own tab and to the
+waiting followers, and each `createStore` rejects with `WasmBlockedError`. A worker that drives its
+core itself reports a rejected boot to its tab. An error that is not one of this package's gets a
+fixed text, because its message may quote user data:
+
+```ts
+// store.worker.ts, for a store that only one tab opens
+import {
+  SchemaDowngradeError,
+  StoreOwnerError,
+  WasmBlockedError,
+  type StoreEvent,
+  type StoreRequest,
+} from '@statebloom/local-first/internal';
+import { createStoreCore } from './store-core.js'; // yours: (emit) => StoreCore
+
+const emit = (event: StoreEvent) => self.postMessage(event);
+const core = createStoreCore(emit);
+
+function reportBootFailure(error: unknown) {
+  const known =
+    error instanceof WasmBlockedError ||
+    error instanceof StoreOwnerError ||
+    error instanceof SchemaDowngradeError;
+  emit(
+    known
+      ? { kind: 'error', message: error.message, context: { failure: error.failure } }
+      : { kind: 'error', message: 'the store failed to boot' }
+  );
+}
+
+let queue = Promise.resolve();
+self.onmessage = ({ data: req }: MessageEvent<StoreRequest>) => {
+  queue = queue
+    .then(() => core.handle(req))
+    .catch((error: unknown) => {
+      console.error(`the store core rejected a ${req.kind} request:`, error);
+      if (req.kind === 'boot') reportBootFailure(error);
+      // Report the other kinds as the documentation of `StoreCore.handle` says.
+    });
+};
+```
+
+An application's own `zod` schemas in the worker are not covered. Building an object schema with
+`zod` tests once whether `eval` is allowed. Under this policy the browser reports a violation, and
+Zod goes on without `eval`. `zod/mini` does not make that test.
+
 ## Users and sign-out
 
 A store belongs to one user. `createStore` and `bootCoordinator` take a required `userId`, and the
@@ -303,12 +370,16 @@ one data directory"):
   of A leads when A closes").
 - When the leader's own boot fails for another reason, every follower waiting for an answer, and
   every later one, receives the same `error` and its `createStore` rejects; the leader stays
-  ("gives the waiting and the later followers the same error, and stays the leader"). A core that
-  throws on boot instead of reporting an `error` gets `'[store] the store core failed to boot'`
-  sent to its own tab and the waiting followers ("answers its own tab and the waiting followers
-  when the core throws on boot"). A leader that never answers is bounded by `createStore`'s
-  `bootTimeoutMs` (default 60 s), after which the boot rejects (`client.owner.test.ts`, "rejects
-  when no ready arrives in time, as for a follower whose leader never answers").
+  ("gives the waiting and the later followers the same error, and stays the leader"). When a core
+  throws on boot instead of reporting an `error`, the leader sends the `error` to its own tab and
+  the waiting followers: a `WasmBlockedError` by its `failure`, and an error that is not this
+  package's as `'[store] the store core failed to boot'` ("answers its own tab and the waiting
+  followers when the core throws on boot", "names a blocked WebAssembly to its own tab and the
+  waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated as
+  one that reports it: the leader steps down, as below. A leader that never answers is bounded by
+  `createStore`'s `bootTimeoutMs` (default 60 s), after which the boot rejects
+  (`client.owner.test.ts`, "rejects when no ready arrives in time, as for a follower whose leader
+  never answers").
 - The store core's `handle` may reject, for example when an `emit` cannot be persisted. The leader
   goes on with the next request from every tab, and the tab that sent the rejected one receives an
   `error` (seen through `onWorkerError`) with fixed text, `context.failure` `'request'`,

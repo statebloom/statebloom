@@ -1,6 +1,7 @@
 // The only module that imports PGlite. Everything else depends on this narrow interface, so the
 // engine stays swappable and no SQL-engine types leak upward.
 import { PGlite } from '@electric-sql/pglite';
+import { WasmBlockedError } from './wasm-blocked.js';
 
 export interface QueryResult<Row> {
   rows: Row[];
@@ -44,7 +45,25 @@ export interface OpenEngineOptions {
   loadDataDir?: Blob;
 }
 
+// The smallest valid module, the magic number and version alone: compiling it fails only where the
+// Content-Security-Policy blocks WebAssembly.
+const EMPTY_MODULE = Uint8Array.of(0, 0x61, 0x73, 0x6d, 1, 0, 0, 0);
+
+function assertWasmAllowed(): void {
+  try {
+    new WebAssembly.Module(EMPTY_MODULE);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'CompileError') throw new WasmBlockedError();
+    throw error;
+  }
+}
+
+/**
+ * Opens a PGlite engine on `dataDir`. Rejects with {@link WasmBlockedError} where the
+ * Content-Security-Policy blocks WebAssembly, before anything is opened.
+ */
 export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngine> {
+  assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
   const db = options.loadDataDir
     ? await PGlite.create({ dataDir: options.dataDir, loadDataDir: options.loadDataDir })
     : await PGlite.create(options.dataDir);

@@ -13,6 +13,7 @@ import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { readSchemaVersion } from '../schema-loader.js';
 import { StoreOwnerError } from '../store-owner.js';
+import { WasmBlockedError } from '../wasm-blocked.js';
 import { createFollower } from './follower.js';
 import { createLeader } from './leader.js';
 import type { ChannelLike, ChannelMessage } from './protocol.js';
@@ -177,6 +178,55 @@ describe('createLeader when its own boot fails for another reason', () => {
     expect(eventsFor('tab-b')).toEqual([failure]);
     expect(handled).toEqual(['boot', 'dispose']);
     expect(onEnd).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it('names a blocked WebAssembly to its own tab and the waiting followers', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { eventsFor, lead, onEnd, ownTab } = failingLeader(async (req) => {
+      if (req.kind === 'boot') throw new WasmBlockedError();
+    });
+    lead.onChannelMessage({ clientId: 'tab-b', req: bootAs('user-a'), type: 'req' });
+    lead.handleTabRequest(bootAs('user-a'));
+    await lead.dispose();
+
+    const { failure, message } = new WasmBlockedError();
+    const blocked = { kind: 'error', message, context: { failure } };
+    expect(ownTab).toEqual([blocked]);
+    expect(eventsFor('tab-b')).toEqual([blocked]);
+    expect(onEnd).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+
+  it.each([StoreOwnerError, SchemaDowngradeError])(
+    'steps down when the core throws %o on boot, as when it reports it',
+    async (Refusal) => {
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { eventsFor, lead, onEnd, ownTab } = failingLeader(async (req) => {
+        if (req.kind === 'boot') throw new Refusal();
+      });
+      lead.onChannelMessage({ clientId: 'tab-b', req: bootAs('user-a'), type: 'req' });
+      lead.handleTabRequest(bootAs('user-a'));
+      await lead.dispose();
+
+      const { failure, message } = new Refusal();
+      expect(ownTab).toEqual([{ kind: 'error', message, context: { failure } }]);
+      expect(eventsFor('tab-b')).toEqual([]); // the next leader answers it
+      expect(onEnd).toHaveBeenCalledOnce();
+      errors.mockRestore();
+    }
+  );
+
+  it('sends nothing of a thrown error that only looks like one of its own', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { lead, ownTab } = failingLeader(async (req) => {
+      if (req.kind === 'boot') {
+        throw Object.assign(new Error('row of Jane Doe'), { failure: 'wasm-blocked' });
+      }
+    });
+    lead.handleTabRequest(bootAs('user-a'));
+    await lead.dispose();
+    expect(ownTab).toEqual([{ kind: 'error', message: '[store] the store core failed to boot' }]);
     errors.mockRestore();
   });
 });

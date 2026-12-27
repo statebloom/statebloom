@@ -8,6 +8,7 @@ import { createStore, type WorkerLike } from './client.js';
 import type { StoreEvent, StoreRequest } from './protocol.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
+import { WasmBlockedError } from './wasm-blocked.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
@@ -69,6 +70,17 @@ describe('createStore and the user a store belongs to', () => {
       },
     ]);
     await expect(boot(refused.worker)).rejects.toBeInstanceOf(SchemaDowngradeError);
+  });
+
+  it('rejects a boot whose worker may not run WebAssembly with WasmBlockedError', async () => {
+    const blocked = makeWorker(() => [
+      {
+        kind: 'error',
+        message: new WasmBlockedError().message,
+        context: { failure: 'wasm-blocked' },
+      },
+    ]);
+    await expect(boot(blocked.worker)).rejects.toBeInstanceOf(WasmBlockedError);
   });
 });
 

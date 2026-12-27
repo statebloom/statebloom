@@ -9,7 +9,10 @@
 // intent's change overlay, a boot timing, an inspection snapshot, a sync state's lists): those are
 // checked to be an object or an array and passed on as they are, so a parse neither walks nor
 // copies a large batch row by row.
-import { z } from 'zod';
+//
+// The package's schemas use `zod/mini` because `zod` tests whether it may use `eval` when an object
+// schema is built, which a strict Content-Security-Policy reports as a violation.
+import * as z from 'zod/mini';
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import type { BootTiming } from './boot.js';
@@ -68,7 +71,7 @@ const evictReasonSchema = z.enum(['teardown', 'revoked']);
  */
 export type EvictReason = z.infer<typeof evictReasonSchema>;
 
-const traceCarrierSchema = z.object({ trace: z.string().exactOptional() });
+const traceCarrierSchema = z.object({ trace: z.exactOptional(z.string()) });
 
 /**
  * Optional trace context a request or event carries across the worker boundary: the output of
@@ -81,7 +84,11 @@ const traceCarrierSchema = z.object({ trace: z.string().exactOptional() });
 export type TraceCarrier = z.infer<typeof traceCarrierSchema>;
 
 /** One message kind: its own fields plus the optional `trace` every request and event may carry. */
-const traced = <Shape extends z.ZodRawShape>(shape: Shape) => traceCarrierSchema.extend(shape);
+const traced = <Shape extends z.core.$ZodLooseShape>(shape: Shape) =>
+  z.extend(traceCarrierSchema, shape);
+
+const workspaceIdSchema = z.pipe(z.string(), z.transform(asWorkspaceId));
+const projectIdSchema = z.pipe(z.string(), z.transform(asProjectId));
 
 /** Parses a request the main thread posts to the worker, or a follower tab forwards to the leader. */
 export const storeRequestSchema = z.discriminatedUnion('kind', [
@@ -98,9 +105,9 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   traced({
     dataDir: z.string(),
     kind: z.literal('boot'),
-    takeOver: z.literal(true).exactOptional(),
+    takeOver: z.exactOptional(z.literal(true)),
     userId: z.string(),
-    workspaceId: z.string().transform(asWorkspaceId),
+    workspaceId: workspaceIdSchema,
   }),
   traced({
     kind: z.literal('subscribe'),
@@ -121,13 +128,13 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   traced({
     changes: z.custom<ReadonlyArray<RowChange>>(Array.isArray),
     kind: z.literal('sync'),
-    syncId: z.string().exactOptional(),
+    syncId: z.exactOptional(z.string()),
     table: z.string(),
   }),
   traced({
     kind: z.literal('evict'),
-    reason: evictReasonSchema.exactOptional(),
-    scope: z.object({ workspaceId: z.string().transform(asWorkspaceId) }),
+    reason: z.exactOptional(evictReasonSchema),
+    scope: z.object({ workspaceId: workspaceIdSchema }),
   }),
   // Project-granular eviction: unlike `evict`, there is no `teardown` variant and no multi-tab
   // skip. A project revocation must clear every tab's copy of that one project's rows regardless of
@@ -138,7 +145,7 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // entities it returns to the coordinator's `evictEntities`.
   traced({
     kind: z.literal('evict-project'),
-    scope: z.object({ projectId: z.string().transform(asProjectId) }),
+    scope: z.object({ projectId: projectIdSchema }),
   }),
   // Write path: credentials for the worker-hosted coordinator's submit port (and the user its
   // writes are made for), then the command-to-intent emit and the flush of queued intents to the
@@ -146,7 +153,7 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   traced({
     apiBaseUrl: z.string(),
     kind: z.literal('setAuth'),
-    token: z.string().nullable(),
+    token: z.nullable(z.string()),
     userId: z.string(), // postMessage wire boundary
     workspaceId: z.string(), // postMessage wire boundary
   }),
@@ -218,10 +225,12 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // boot or `setAuth` refused because the store belongs to another user (a core reports a
   // `StoreOwnerError` that way), `'store-wiped'` when another tab wiped the store and `'wipe'` for a
   // failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer schema
-  // version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`), and `'request'` when
-  // the store core rejected a request, whose kind is `context.request` (`StoreCore.handle`).
+  // version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`), `'wasm-blocked'` for a
+  // boot whose engine the worker's Content-Security-Policy blocks (a `WasmBlockedError`,
+  // `wasm-blocked.ts`), and `'request'` when the store core rejected a request, whose kind is
+  // `context.request` (`StoreCore.handle`).
   traced({
-    context: record<Record<string, unknown>>().exactOptional(),
+    context: z.exactOptional(record<Record<string, unknown>>()),
     kind: z.literal('error'),
     message: z.string(),
   }),
@@ -245,7 +254,7 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // too). The multi-tab leader namespaces `syncId` per tab like `subscriptionId` and strips it on
   // the way back; a follower relay acks its in-flight syncs with an `error` when the leader they
   // were forwarded to is replaced, since that leader's ack can no longer arrive.
-  traced({ error: z.string().exactOptional(), kind: z.literal('synced'), syncId: z.string() }),
+  traced({ error: z.exactOptional(z.string()), kind: z.literal('synced'), syncId: z.string() }),
 ]);
 
 /**
@@ -286,8 +295,11 @@ export interface StoreCore {
    * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the tab's `emit()`,
    * `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands requests to a
    * core without the multi-tab runtime reports a rejection to its tab the same way.
-   * A rejected `boot` is answered with `'[store] the store core failed to boot'` instead, which
-   * also answers the tabs waiting on that boot, and a rejected `wipe` with an `error` whose
+   * A `boot` rejected with a `StoreOwnerError`, `SchemaDowngradeError` or `WasmBlockedError` is
+   * answered with that error's message and `failure`, and any other rejected `boot` with
+   * `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting on that
+   * boot, except that a leader refused for its user or its schema version steps down and the next
+   * leader answers them. A rejected `wipe` is answered with an `error` whose
    * `context.failure` is `'wipe'`, followed by a `dispose`. A `sync` with a `syncId` gets a `synced`
    * ack with `error` set, and a follower tab's `emit` is not acknowledged as handled, so that tab
    * does not replay it to a later leader.

@@ -7,7 +7,7 @@
 // `teardown` eviction keep it; `wipeSchema` and a takeover drop it, revoking the workspace empties
 // it, and revoking a project deletes the rows not known to be another project's
 // (`evict-quarantine.ts`).
-import type { z } from 'zod';
+import type * as z from 'zod/mini';
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { storedSchemaVersion, tableExists } from '../store-meta.js';
 
@@ -51,7 +51,7 @@ export interface QuarantineEntry<K> {
 }
 
 /** The fixed-terms reason for a failed row parse: which columns failed and how, never their values. */
-export function describeRowFailure(error: z.ZodError): string {
+export function describeRowFailure(error: z.core.$ZodError): string {
   const fields = error.issues.map((issue) => `${issue.path.map(String).join('.')} (${issue.code})`);
   return [...new Set(fields)].join(', ');
 }

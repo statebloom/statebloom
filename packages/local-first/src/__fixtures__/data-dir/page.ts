@@ -1,5 +1,5 @@
-// The page of `data-dir.browser.test.ts`: one tab's store handle, and a scan of what the browser
-// stores for the origin.
+// The page of `data-dir.browser.test.ts` and `csp.browser.test.ts`: one tab's store handle, and a
+// scan of what the browser stores for the origin.
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, removeDataDir, type StoreHandle } from '../../index.js';
 
