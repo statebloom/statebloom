@@ -1767,7 +1767,7 @@
             },
             {
               "name": "readonly",
-              "description": "Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits.",
+              "description": "The fields take no edits, and their values are still submitted. The element is `:state(readonly)` meanwhile.",
               "default": "false",
               "value": {
                 "kind": "no-value",
@@ -1832,7 +1832,7 @@
               },
               {
                 "name": "readOnly",
-                "description": "Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits.",
+                "description": "The fields take no edits, and their values are still submitted. The element is `:state(readonly)` meanwhile.",
                 "type": "boolean"
               },
               {

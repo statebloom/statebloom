@@ -185,7 +185,8 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
     /** The name the form around the element submits the values under, as JSON. */
     name: { default: '', reflect: true },
     disabled: { default: false, reflect: true },
-    /** Marks the form as read-only for styles, as `:state(readonly)`. The fields still take edits. */
+    /** The fields take no edits, and their values are still submitted. The element is
+     * `:state(readonly)` meanwhile. */
     readOnly: { default: false, attribute: 'readonly' },
   },
   properties: {
@@ -518,8 +519,12 @@ export class DeclarativeFormElement
 
   /** Fields that validate live (blur-then-live). Email inputs opt in automatically (it is the field
    * where "did I mistype my address?" feedback before submit matters most), and any `input` field
-   * can opt in/out explicitly via `liveValidate`. Other kinds stay submit-only. */
+   * can opt in/out explicitly via `liveValidate`. Other kinds stay submit-only, and so does every
+   * field of a read-only form, which the user cannot correct. */
   protected override liveValidatedFields(): readonly string[] {
+    if (this.readOnly) {
+      return [];
+    }
     return this.currentConfiguration.fields
       .filter((field) => field.kind === 'input' && (field.liveValidate ?? field.type === 'email'))
       .map((field) => field.name);
@@ -527,9 +532,13 @@ export class DeclarativeFormElement
 
   /** The `parse` of the draft as the controls show it ({@link #shownDraft}), plus an
    * issue for each number field holding text that is not a number (`parse` sees `''` there, and could
-   * accept it as an empty optional field) and for each required select showing no choice. */
+   * accept it as an empty optional field) and for each required select showing no choice. A read-only
+   * form leaves out these two checks of its own controls, as HTML does for a read-only control. */
   protected parseDraft(draft: DeclarativeDraft): FormSchemaResult<unknown> {
     const parsed = this.currentConfiguration.parse(this.#shownDraft(draft));
+    if (this.readOnly) {
+      return parsed;
+    }
     const issues = this.#partialNumbers().map(({ name }) => ({
       message: this.text.enterNumber,
       path: [name],
@@ -635,17 +644,24 @@ export class DeclarativeFormElement
     if (!this.#writing) this.emit('draft-change', draft);
   }
 
-  /** Whether the nested native controls currently carry the in-flight marks (see
-   * {@link #syncNestedBusy}). */
-  #nestedBusy = false;
+  /** Whether the nested native controls currently carry the lock marks (see {@link #syncNestedLock}). */
+  #nestedLocked = false;
+
+  /** Whether the fields take no input: the form is `readonly`, or a submit is in flight. */
+  get #locked(): boolean {
+    return this.submitting || this.readOnly;
+  }
 
   /**
-   * While a submit is in flight the form takes no input, but its controls are not natively disabled:
-   * disabling the focused control would drop focus to `<body>`, so a keyboard user who pressed Enter
+   * A `readonly` form, and one with a submit in flight, takes no input. Its controls are not natively
+   * disabled, which would leave their values out of the submission, and
+   * disabling the focused control would also drop focus to `<body>`, so a keyboard user who pressed Enter
    * in a field or on Submit would be sent back to the top of the page, and still be there when a
-   * failed save asks them to fix something. Like `button({ loading })`, each control instead gets
-   * `aria-disabled="true"` and is guarded: a text control is `readonly`, a checkbox click and a
-   * select change are undone, Cancel does nothing, and a second submit is refused by `handleSubmit`.
+   * failed save asks them to fix something. Each control is instead guarded: a text or number control
+   * is `readonly`, and a checkbox click and a select change are undone. A checkbox and a select have no
+   * `readonly` in HTML, so they say it with `aria-readonly`. While in flight each control also gets
+   * `aria-disabled="true"`, like `button({ loading })`, Cancel does nothing, and a second submit is
+   * refused by `handleSubmit`.
    * `disabled` (the element's own, or a disabled ancestor `<fieldset>`) still disables natively.
    *
    * The nested `input`/`textarea` primitives have no option for this, so their native control is marked
@@ -654,8 +670,14 @@ export class DeclarativeFormElement
    */
   protected override requestRender(): void {
     super.requestRender();
+    // Reflected, as HTML reflects it: the browser leaves a form element with the attribute out of
+    // constraint validation. Not before the first configuration, when an upgrade may not have read the
+    // attribute yet.
+    if (this.configurationOrNull !== null && this.hasAttribute('readonly') !== this.readOnly) {
+      this.toggleAttribute('readonly', this.readOnly);
+    }
     this.#syncSelects();
-    this.#syncNestedBusy();
+    this.#syncNestedLock();
     this.#syncHints();
   }
 
@@ -739,19 +761,19 @@ export class DeclarativeFormElement
     }
   }
 
-  #syncNestedBusy(): void {
-    const busy = this.submitting;
-    if (!busy && !this.#nestedBusy) {
+  #syncNestedLock(): void {
+    const locked = this.#locked;
+    if (!locked && !this.#nestedLocked) {
       return;
     }
-    this.#nestedBusy = busy;
+    this.#nestedLocked = locked;
     for (const control of this.querySelectorAll('form [name]')) {
       const native = control.querySelector('input, textarea');
       if (native === null) {
         continue; // a native control itself
       }
-      native.toggleAttribute('readonly', busy);
-      if (busy) {
+      native.toggleAttribute('readonly', locked);
+      if (this.submitting) {
         native.setAttribute('aria-disabled', 'true');
       } else {
         native.removeAttribute('aria-disabled');
@@ -759,9 +781,9 @@ export class DeclarativeFormElement
     }
   }
 
-  /** Undo a checkbox toggle while a submit is in flight (see {@link requestRender}). */
-  readonly #guardBusyClick = (event: Event): void => {
-    if (this.submitting) {
+  /** Undo a checkbox toggle while the form is locked (see {@link requestRender}). */
+  readonly #guardLockedClick = (event: Event): void => {
+    if (this.#locked) {
       event.preventDefault();
     }
   };
@@ -926,8 +948,9 @@ export class DeclarativeFormElement
   // while `aria-invalid` says otherwise. `aria-required` is not allowed on a `group`, and on each
   // checkbox it would claim that every option is required, so a `checkboxes` group says it in its name.
   private fieldTemplate(field: DeclarativeField, disabled: boolean) {
-    // In flight: marked and guarded, never natively disabled (see `requestRender`).
+    // Locked: marked and guarded, never natively disabled (see `requestRender`).
     const busy = this.submitting ? 'true' : undefined;
+    const readOnly = this.readOnly ? 'true' : undefined;
     const invalid = this.isFieldInvalid(field.name);
     const value = this.draft[field.name];
     const required = field.required === true ? 'true' : undefined;
@@ -936,13 +959,14 @@ export class DeclarativeFormElement
         <label class="flex items-center gap-2 ${formClasses.label}">
           <input
             aria-disabled=${ifDefined(busy)}
+            aria-readonly=${ifDefined(readOnly)}
             aria-required=${ifDefined(required)}
             .checked=${value === true}
             data-testid=${field.testId ?? nothing}
             ?disabled=${disabled}
             name=${field.name}
             type="checkbox"
-            @click=${this.#guardBusyClick}
+            @click=${this.#guardLockedClick}
             @change=${(event: Event) =>
               this.updateDraft({
                 [field.name]: (event.currentTarget as HTMLInputElement).checked,
@@ -974,12 +998,13 @@ export class DeclarativeFormElement
                 <label class="flex items-center gap-2 text-sm font-mono">
                   <input
                     aria-disabled=${ifDefined(busy)}
+                    aria-readonly=${ifDefined(readOnly)}
                     .checked=${selected.includes(option.value)}
                     data-testid=${field.testId ?? nothing}
                     name=${field.name}
                     type="checkbox"
                     value=${option.value}
-                    @click=${this.#guardBusyClick}
+                    @click=${this.#guardLockedClick}
                     @change=${() =>
                       this.updateDraft({
                         [field.name]: selected.includes(option.value)
@@ -1039,6 +1064,7 @@ export class DeclarativeFormElement
           <select
             aria-disabled=${ifDefined(busy)}
             aria-invalid=${invalid ? 'true' : 'false'}
+            aria-readonly=${ifDefined(readOnly)}
             aria-required=${ifDefined(required)}
             autocomplete=${ifDefined(field.autocomplete)}
             class=${`${formClasses.select} ${formClasses.userInvalid}`}
@@ -1049,8 +1075,8 @@ export class DeclarativeFormElement
             .value=${typeof value === 'string' ? value : ''}
             @change=${(event: Event) => {
               const select = event.currentTarget as HTMLSelectElement;
-              if (this.submitting) {
-                // A select has no `readonly`: put back the value the in-flight submit is saving.
+              if (this.#locked) {
+                // A select has no `readonly`: put back the value the form holds.
                 select.value = typeof value === 'string' ? value : '';
                 return;
               }
@@ -1092,7 +1118,7 @@ export class DeclarativeFormElement
           min=${ifDefined(field.min)}
           name=${field.name}
           placeholder=${field.placeholder ?? ''}
-          ?readonly=${this.submitting}
+          ?readonly=${this.#locked}
           step=${ifDefined(field.step)}
           type="number"
           .value=${live(typeof value === 'string' ? value : '')}

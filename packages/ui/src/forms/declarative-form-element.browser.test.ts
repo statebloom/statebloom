@@ -89,6 +89,36 @@ window.mountChoice = (options) => {
   document.body.append(choice);
   window.pushOptions(options);
 };
+// A read-only form with every kind of field, named, inside a form of the page's.
+window.mountLocked = () => {
+  const outer = document.createElement('form');
+  outer.id = 'outer';
+  const locked = document.createElement('sb-declarative-form');
+  locked.id = 'locked';
+  locked.name = 'locked';
+  locked.readOnly = true;
+  const options = [{ label: 'Alpha', value: 'a' }, { label: 'Bravo', value: 'b' }];
+  Object.assign(locked, {
+    fields: [
+      { kind: 'checkbox', label: 'Agree', name: 'agree' },
+      { kind: 'checkboxes', label: 'Days', name: 'days', options },
+      { kind: 'input', label: 'Title', name: 'title' },
+      { kind: 'input', label: 'Mail', name: 'mail', type: 'email' },
+      { kind: 'number', label: 'Count', name: 'count' },
+      { kind: 'select', label: 'Size', name: 'size', options },
+      { kind: 'textarea', label: 'Notes', name: 'notes' },
+      { kind: 'select', label: 'Missing', name: 'missing', options, required: true },
+    ],
+    initialValues: { agree: true, days: ['b'], title: 'Ada', mail: 'none', count: '3', size: 'a',
+      notes: 'Hi', missing: 'z' },
+    commit: (value) => { window.committed = value; },
+    parse: (draft) => ({ data: { ...draft }, success: true }),
+    submitLabel: 'Keep',
+    testIds: { submit: 'keep' },
+  });
+  outer.append(locked);
+  document.body.append(outer);
+};
 window.ready = true;
 `;
 
@@ -342,5 +372,132 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
 
     await configure('pushOptions', [a, b]);
     expect(await state()).toEqual({ committed: { size: 'b' }, entry: 'b', index: 1, value: 'b' });
+  });
+
+  /** What the controls of the read-only form show, and what the page's form would submit. */
+  const lockedState = () =>
+    page.evaluate(() => {
+      const outer = document.getElementById('outer') as HTMLFormElement;
+      const inner = document.querySelector('#locked form') as HTMLFormElement;
+      return {
+        controls: [...new FormData(inner)],
+        submitted: JSON.parse(new FormData(outer).get('locked') as string) as unknown,
+      };
+    });
+
+  const HELD = {
+    agree: true,
+    count: '3',
+    days: ['b'],
+    mail: 'none',
+    // A select without a choice submits `''`, as its control does.
+    missing: '',
+    notes: 'Hi',
+    size: 'a',
+    title: 'Ada',
+  };
+
+  /** Try to change every field, by `press` for the controls a press changes. */
+  async function tryToEdit(press: (selector: string) => Promise<void>): Promise<void> {
+    await press('#locked input[name="agree"]');
+    await press('#locked label:has(input[name="agree"]) span');
+    await press('#locked input[name="days"][value="a"]');
+    await press('#locked input[name="days"][value="b"]');
+    for (const selector of [
+      '[name="title"] input',
+      '[name="mail"] input',
+      'input[name="count"]',
+      '[name="notes"] textarea',
+    ]) {
+      await press(`#locked ${selector}`);
+      await page.keyboard.type('9');
+      // No Backspace: Playwright's WebKit goes back a page for it in any read-only field.
+      await page.keyboard.press('Delete');
+      await page.keyboard.press('ArrowUp');
+      await page.keyboard.press('ArrowDown');
+    }
+    for (const name of ['size', 'missing']) {
+      await page.selectOption(`#locked select[name="${name}"]`, 'b');
+    }
+  }
+
+  const mountLocked = async (): Promise<void> => {
+    await page.evaluate(() => (globalThis as unknown as { mountLocked: () => void }).mountLocked());
+    await page.waitForSelector('#locked [name="notes"] textarea');
+  };
+
+  it('readonly: the keyboard and the pointer change no field, and the values are submitted', async () => {
+    await mountLocked();
+    const before = await lockedState();
+    expect(before.submitted).toEqual(HELD);
+
+    await tryToEdit((selector) => page.click(selector));
+    for (const selector of ['input[name="agree"]', 'input[name="days"][value="a"]']) {
+      await page.focus(`#locked ${selector}`);
+      await page.keyboard.press('Space');
+    }
+    for (const name of ['size', 'missing']) {
+      await page.focus(`#locked select[name="${name}"]`);
+      await page.keyboard.press('b');
+      await page.keyboard.press('Tab');
+    }
+
+    expect(await lockedState()).toEqual(before);
+
+    await page.click('[data-testid="keep"]');
+    const committed = await page.evaluate(
+      () => (globalThis as unknown as { committed: unknown }).committed
+    );
+    expect(committed).toEqual(HELD);
+    expect(await lockedState()).toEqual(before);
+    expect(await page.locator('#locked [aria-invalid="true"]').count()).toBe(0);
+    expect(
+      await page.evaluate(() =>
+        (document.getElementById('outer') as HTMLFormElement).checkValidity()
+      )
+    ).toBe(true);
+  });
+
+  it('readonly: touch changes no field', async () => {
+    await page.close();
+    const context = await browser!.newContext({ hasTouch: true });
+    page = await context.newPage();
+    try {
+      await page.goto(server.url);
+      await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+      await mountLocked();
+      const before = await lockedState();
+
+      await tryToEdit((selector) => page.tap(selector));
+
+      expect(await lockedState()).toEqual(before);
+    } finally {
+      await context.close();
+    }
+  });
+
+  it('a form that is no longer readonly takes edits again', async () => {
+    await mountLocked();
+    await page.click('#locked input[name="agree"]');
+    expect((await lockedState()).submitted).toEqual(HELD);
+    await page.$eval('#locked', (node) => {
+      (node as HTMLElement & { readOnly: boolean }).readOnly = false;
+    });
+
+    await page.click('#locked input[name="agree"]');
+    await page.fill('#locked [name="title"] input', 'Bo');
+    await page.fill('#locked [name="notes"] textarea', 'Yo');
+    await page.fill('#locked input[name="count"]', '4');
+    await page.selectOption('#locked select[name="size"]', 'b');
+
+    expect((await lockedState()).submitted).toEqual({
+      ...HELD,
+      agree: false,
+      count: '4',
+      notes: 'Yo',
+      size: 'b',
+      title: 'Bo',
+    });
+    expect(await page.locator('#locked [readonly], #locked [aria-readonly]').count()).toBe(0);
   });
 });

@@ -1731,3 +1731,34 @@ describe('DeclarativeFormElement — a select follows the draft when its options
     expect(shown(element)).toEqual({ entry: '', text: 'None', value: '' });
   });
 });
+
+describe('DeclarativeFormElement — a readonly form and validation', () => {
+  it('validates on submit only, and does not block the form around it', async () => {
+    const element = mountForm({
+      fields: [{ kind: 'input', label: 'Email', name: 'email', type: 'email' }],
+      initialValues: { email: 'none' },
+      parse: () => ({
+        error: { issues: [{ message: 'Not an address.', path: ['email'] }] },
+        success: false,
+      }),
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer);
+    outer.append(element);
+    element.readOnly = true;
+    const email = element.querySelector<HTMLInputElement>('[name="email"] input')!;
+
+    email.focus();
+    email.blur();
+    await flush();
+    expect(email.getAttribute('aria-invalid')).not.toBe('true');
+
+    submit(element.querySelector('form')!);
+    await flush();
+    expect(email.getAttribute('aria-invalid')).toBe('true');
+    expect(outer.checkValidity()).toBe(true);
+
+    element.readOnly = false;
+    expect(outer.checkValidity()).toBe(false);
+  });
+});

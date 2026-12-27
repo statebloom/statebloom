@@ -1461,7 +1461,13 @@ html`${declarativeForm({
   pressed.
 - **`initialValues`** can be written again. Equal ones change nothing. Different ones are a new record: a
   reset returns to them, and the fields the user has not edited take them.
-- **`readonly`** sets `:state(readonly)` for your styles. The fields still take edits.
+- **`readonly`** locks the fields: no keyboard, pointer or touch input changes one, and their values are
+  still submitted. Text and number fields are natively `readonly`. A checkbox and a select have no
+  `readonly` in HTML, so they carry `aria-readonly="true"`, and a click or a choice is undone. The fields
+  stay focusable. Code still writes them, and what you put in `body` is yours to lock. Submit and Cancel
+  work as before, and `parse` still decides what is valid. As HTML does for a read-only control, a field
+  is not validated on blur, the form's own checks of a required `select` and of a half-typed number are
+  left out, and a surrounding `<form>` does not validate the element. The element is `:state(readonly)`.
 
 ## `DeclarativeFormElement`: field names and ids
 
