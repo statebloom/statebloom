@@ -95,11 +95,6 @@
     "reason": "Says what an option writes to the live region."
   },
   {
-    "file": "packages/ui/src/pagination.ts",
-    "text": "When passed, it is also the button's visible text unless is given, so the accessible name always contains the visible text (WCAG 2.5.3) and a localised label localises the button.",
-    "reason": "Cites the criterion an option keeps; \"passed\" is the option."
-  },
-  {
     "file": "packages/ui/src/skeleton.ts",
     "text": "Always : it is a decorative stand-in, never the accessible loading announcement (pair it with a or a live region when one is needed):",
     "reason": "Says what a skeleton is not for."
@@ -131,7 +126,7 @@
   },
   {
     "file": "packages/view/src/forms/field-array.ts",
-    "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with a localized label.",
+    "text": "It must contain the button's visible text (WCAG 2.5.3), so pass with it.",
     "reason": "Tells the caller what the label must contain; \"pass\" is the option."
   },
   {
