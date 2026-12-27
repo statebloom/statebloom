@@ -150,7 +150,8 @@ import {
   and returns `{ text(), diff({ context? }) }`; `diff()` returns `''` when nothing changed since the
   last capture and advances the baseline, so `expect(view.diff()).toBe('')` proves "nothing else
   changed". Normalisations: attributes sorted by name; `class` tokens sorted; `style` excluded;
-  whitespace collapsed; comment nodes dropped; shadow roots not traversed; generated ids (and IDREF
+  whitespace collapsed; comment nodes dropped; an open shadow root shown in place of its host's
+  children, as the user sees it; generated ids (and IDREF
   attributes) rewritten to stable `«idN»` tokens (`stableIds: false` keeps literals); live form state
   (`checked`, `selected`, `open`, `value`) is read from the property and shown as a pseudo-attribute.
 - **`tabWalk(page, options?)`, `expectTabWalk(page, options?)`, `expectFocusContained(page,

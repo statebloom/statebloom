@@ -195,11 +195,22 @@ function inspectFocus(options: InspectOptions): Inspection {
     }
     return parts.join(' > ');
   };
+  // The text that shows, which `textContent` is not once there is a shadow root: an open one takes
+  // the place of its host's children, and a slot in it shows what is assigned to it.
+  const shownText = (node: Node): string => {
+    if (node.nodeType === 3) return (node as Text).data;
+    if (node.nodeType !== 1) return '';
+    const el = node as Element;
+    if (el.localName === 'style' || el.localName === 'script') return '';
+    if (el.localName === 'slot') {
+      const assigned = (el as HTMLSlotElement).assignedNodes();
+      if (assigned.length > 0) return assigned.map(shownText).join('');
+    }
+    return Array.from((el.shadowRoot ?? el).childNodes, shownText).join('');
+  };
   const label = (el: Element): string => {
     const role = el.getAttribute('role');
-    const name = (el.getAttribute('aria-label') ?? el.textContent ?? '')
-      .trim()
-      .replaceAll(/\s+/g, ' ');
+    const name = (el.getAttribute('aria-label') ?? shownText(el)).trim().replaceAll(/\s+/g, ' ');
     return `${el.localName}${el.id ? `#${el.id}` : ''}${role ? `[role=${role}]` : ''} "${name.slice(0, 40)}"`;
   };
 

@@ -230,6 +230,24 @@ describe('expectFocusContained', () => {
 });
 
 describe('focusedStop', () => {
+  // The shape of `<sb-select-trigger>` with an option chosen: the author's placeholder is in no slot
+  // and the chosen label is a text node of the shadow root.
+  it('names an element by the text that shows, also from shadow roots inside it', async () => {
+    await page.setContent(`<div id="trigger" tabindex="0" role="combobox"><b>Size: </b>Choose…</div>
+      <button id="buy">Buy <x-name>unused</x-name></button><script>
+      const trigger = document.getElementById('trigger');
+      const root = trigger.attachShadow({ mode: 'open', slotAssignment: 'manual' });
+      const before = document.createElement('slot');
+      root.append(before, 'Large');
+      before.assign(trigger.firstElementChild);
+      document.querySelector('x-name').attachShadow({ mode: 'open' }).innerHTML =
+        '<style>b { color: red }</style><b><slot name="none">now</slot></b>';
+    </script>`);
+    await page.keyboard.press('Tab');
+    expect((await focusedStop(page))?.label).toBe('div#trigger[role=combobox] "Size: Large"');
+    await page.keyboard.press('Tab');
+    expect((await focusedStop(page))?.label).toBe('button#buy "Buy now"');
+  });
   it('describes the focused element through a shadow root, and null on <body>', async () => {
     await page.setContent(`<div id="host"></div><script>
       const root = document.getElementById('host').attachShadow({ mode: 'open' });

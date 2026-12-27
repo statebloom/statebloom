@@ -28,8 +28,11 @@ Serializing them puts a per-render hash into every snapshot of a `defineView` su
 noise that cannot be told apart from a real change. This was checked against a real lit-rendered
 subtree in `render-snapshot-lit.test.ts` in `packages/view`.
 
-Shadow roots mark the helper's intended boundary. StateBloom is light-DOM and owned-elements throughout
-(ADR-0006), so a subtree that attaches a shadow root is where the helper stops. Custom states are
+An open shadow root is serialized in place of its host's children, with each slot replaced by what it
+shows, and the keyboard helpers name an element by that same text. StateBloom is light-DOM
+(ADR-0006) except for the trigger of a select, whose `textContent` is its placeholder whatever is
+chosen, and a host application may use shadow roots anywhere. A snapshot that read the light DOM
+there would report text nobody sees and miss the change the user made. Custom states are
 out of reach: the `ElementInternals` custom state set is not readable from outside the element that
 owns it, and jsdom's `matches(':state(...)')` returns `false` regardless of the actual state, so
 there is no portable way to observe it. A test about a custom state uses `hasCustomState()` (see
