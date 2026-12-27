@@ -7,21 +7,27 @@
 # one at a time (`concurrency` below); when several wait, GitHub keeps the newest, so the site
 # ends at the latest `main`.
 #
-# It deploys `main` only. A dispatch from another branch fails at its first step, before anything
-# is built, because the upload below always targets the project's production branch.
+# It deploys `main` only. A dispatch from another branch fails at the first step of the `build`
+# job, before anything is checked out, and the `deploy` job's condition skips it, because the
+# upload below always targets the project's production branch.
 #
-# The build is the CI `docs-site` job's: `pnpm run build:site`, then
-# `pnpm run check:docs-site-build-output`, so a site missing its agent-readiness files is not
-# deployed.
+# Two jobs, so that the job holding the Cloudflare token runs nothing this site's build installed
+# or produced as code:
+#   - `build` has no secret. It runs the CI `docs-site` job's steps, `pnpm run build:site` then
+#     `pnpm run check:docs-site-build-output`, so a site missing its agent-readiness files is not
+#     deployed, and uploads `site/dist` as the `docs-site` artifact.
+#   - `deploy` builds nothing. It checks out the root manifests and `docs-deploy/` only, installs
+#     that one package's dependencies from the lockfile with lifecycle scripts off, downloads the
+#     artifact and uploads it with that Wrangler. The token reaches the upload step alone.
 #
 # Set up first (CONTRIBUTING.md "Deploying the docs"): the repository secrets
 # `CLOUDFLARE_API_TOKEN` (a token with the Cloudflare Pages Edit permission on the account) and
 # `CLOUDFLARE_ACCOUNT_ID`. Without them the deploy step fails with wrangler's authentication error
 # and nothing is uploaded.
 #
-# wrangler is pinned to an exact version and run with `pnpm dlx`, which applies the workspace's
-# release-age cooldown (pnpm-workspace.yaml) to it and to what it depends on. Dependabot does not
-# see this pin; raise it by hand.
+# Wrangler is an exact version in `docs-deploy/package.json`. It and everything it depends on are
+# in `pnpm-lock.yaml`, under the workspace's `overrides` and release-age cooldown
+# (pnpm-workspace.yaml), and Dependabot sees them there.
 name: Deploy docs
 
 on:
@@ -37,8 +43,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    name: Deploy the docs site to Cloudflare Pages
+  build:
+    name: Build the docs site
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -57,12 +63,44 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build:site
       - run: pnpm run check:docs-site-build-output
-      - name: Deploy site/dist to Cloudflare Pages
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-site
+          path: site/dist/
+          # The whole built site, dot files and `.well-known` included.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy:
+    name: Deploy the docs site to Cloudflare Pages
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Cone mode: the files at the root (the manifests and the lockfile) and this directory.
+          sparse-checkout: docs-deploy
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.node-version'
+      # `--prod` leaves out the workspace root's devDependencies, which the filter alone installs.
+      - run: pnpm install --frozen-lockfile --ignore-scripts --prod --filter statebloom-docs-deploy
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-site
+          path: docs-site
+      - name: Deploy the built site to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        # The binary itself, not `pnpm exec`, which may install first.
         run: >-
-          pnpm dlx wrangler@4.171.1 pages deploy site/dist
+          docs-deploy/node_modules/.bin/wrangler pages deploy docs-site
           --project-name statebloom-docs
           --branch main
           --commit-hash "$GITHUB_SHA"

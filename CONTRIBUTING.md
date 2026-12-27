@@ -497,9 +497,17 @@ The docs site (`site/`) is served by the Cloudflare Pages project `statebloom-do
 few minutes later. It can also be dispatched by hand from the Actions tab of
 `statebloom/statebloom` on `main`; a dispatch from another branch fails before it builds.
 
-The workflow runs `pnpm run build:site` and `pnpm run check:docs-site-build-output`, the CI
-`docs-site` job's two steps, then uploads `site/dist` as a production deployment with a pinned
-`wrangler`. Raise that pin by hand; Dependabot does not see it.
+The workflow has two jobs. The `build` job holds no secret: it runs `pnpm run build:site` and
+`pnpm run check:docs-site-build-output`, the CI `docs-site` job's two steps, and uploads `site/dist`
+as an artifact. The `deploy` job holds the Cloudflare token and builds nothing: it checks out the
+root manifests and `docs-deploy/`, installs that package's dependencies from the lockfile with
+lifecycle scripts off, downloads the artifact and uploads it as a production deployment.
+
+`docs-deploy/` is a private workspace package whose one dependency is `wrangler`, at an exact
+version. It is not published and no build or test uses it. A plain `pnpm install` installs it, as it
+does every workspace package. To raise Wrangler, change the version in `docs-deploy/package.json`,
+run `pnpm install`, check `pnpm --filter statebloom-docs-deploy exec wrangler pages deploy --help`
+and commit the manifest with the lockfile.
 
 Before the first deploy, a repository admin adds two Actions secrets (repository Settings, Secrets
 and variables, Actions):
@@ -508,5 +516,6 @@ and variables, Actions):
   account that owns the project;
 - `CLOUDFLARE_ACCOUNT_ID`: that account's id.
 
-To deploy from a maintainer's machine instead, log in with `npx wrangler login`, run
-`pnpm run build:site`, then `npx wrangler pages deploy site/dist --project-name statebloom-docs --branch main`.
+To deploy from a maintainer's machine instead, run `pnpm install` and `pnpm run build:site`, log in
+with `docs-deploy/node_modules/.bin/wrangler login`, then run
+`docs-deploy/node_modules/.bin/wrangler pages deploy site/dist --project-name statebloom-docs --branch main`.
