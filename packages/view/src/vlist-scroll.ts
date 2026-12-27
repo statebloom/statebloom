@@ -14,6 +14,11 @@
 //     before the rows do. It is corrected once the scroll has been quiet for a moment, with `shift`, so no
 //     row moves. Never during a scroll: a write would end the momentum of a finger.
 //
+// Rows that grow (growing-rows.ts) are measured while they scroll, so what is in view turns out to lie at
+// another offset than it was taken to. Such a list keeps its own position at any height (`track`), and
+// `resize` takes the new offset together with the new height: `shift` takes up the difference, no row in
+// view moves, and `scrollTop` follows once the scroll is quiet.
+//
 // Nothing here knows the height of a row, and every other module asks here for the position.
 import { clamp } from './vlist-layout.js';
 
@@ -52,14 +57,20 @@ export interface ScrollPosition {
   now(): number;
   /** The position last seen, without a look at the container. */
   readonly offset: number;
-  /** All rows are `extent` pixels high now. The position stays, as far as there are rows. */
-  resize(extent: number): void;
+  /**
+   * All rows are `extent` pixels high now. The position stays, as far as there are rows. With `moved`, what
+   * is in view lies at that offset now: the position follows it, and `scrollTop` is not written.
+   */
+  resize(extent: number, moved?: number): void;
   /** Put `scrollTop` back, which the browser drops when it moves the container in the document. */
   restore(): void;
   /** What the drawn place of a row leaves out of its offset. 0 up to the limit. */
   readonly shift: number;
   /** Scroll to `offset`. */
   to(offset: number): void;
+  /** Whether to keep a position apart from `scrollTop` up to the limit too, for rows that are measured
+   * while they scroll. */
+  track(measured: boolean): void;
 }
 
 const positions = new WeakMap<HTMLElement, ScrollPosition>();
@@ -81,6 +92,10 @@ export function createScrollPosition(
   let extent = 0;
   /** How much higher the rows are than the spacer. While it is 0, `scrollTop` is the position. */
   let excess = 0;
+  /** Whether rows are measured while they scroll, see `track`. */
+  let measured = false;
+  /** How high the spacer is. */
+  let spaced = 0;
   let offset = 0;
   let shift = 0;
   let top = 0;
@@ -91,9 +106,18 @@ export function createScrollPosition(
   let watching = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  /** Whether the position is kept apart from `scrollTop`. */
+  const isOwn = (): boolean => excess > 0 || measured;
+  const setSpacer = (height: number): void => {
+    spaced = height;
+    spacer.style.height = `${height}px`;
+  };
+  /** How much higher the spacer is than it has to be. */
+  const slack = (): number => spaced - Math.min(extent, SPACER_LIMIT);
+
   /** The `scrollTop` that `position` maps to. */
   const topAt = (position: number): number => {
-    if (position <= EXACT_ENDS) return position;
+    if (excess === 0 || position <= EXACT_ENDS) return position;
     if (position >= extent - EXACT_ENDS) return position - excess;
     const share = (position - EXACT_ENDS) / (extent - 2 * EXACT_ENDS);
     return EXACT_ENDS + share * (SPACER_LIMIT - 2 * EXACT_ENDS);
@@ -105,6 +129,9 @@ export function createScrollPosition(
         (SPACER_LIMIT - 2 * EXACT_ENDS)
     );
   const lastOffset = (): number => Math.max(0, extent + headerHeight() - container.clientHeight);
+  /** Whether the browser can scroll no further one way. */
+  const atEnd = (): boolean =>
+    top <= 0 || top >= container.scrollHeight - container.clientHeight - 1;
 
   const setShift = (next: number): void => {
     if (next === shift) return;
@@ -135,8 +162,10 @@ export function createScrollPosition(
     if (touched.size > 0) return; // a finger that rests may go on
     gesture = false;
     // An event is still to come for a scroll that is not followed yet, and starts the timer again.
-    if (excess === 0 || container.scrollTop !== top) return;
-    if (Math.abs(topAt(offset) - top) >= 1) align();
+    if (!isOwn() || container.scrollTop !== top) return;
+    const loose = slack() > 0;
+    if (loose) setSpacer(Math.min(extent, SPACER_LIMIT));
+    if (loose || Math.abs(topAt(offset) - top) >= 1) align();
   };
   const waitForQuiet = (): void => {
     clearTimeout(timer);
@@ -145,7 +174,9 @@ export function createScrollPosition(
 
   const onWheel = (): void => {
     gesture = true;
-    waitForQuiet();
+    // Measured rows can leave more to scroll than `scrollTop` has. Nothing moves then, and the correction
+    // must not wait until the user gives up.
+    if (timer === undefined || !measured || container.scrollTop !== top || !atEnd()) waitForQuiet();
   };
   const onTouchStart = ({ target }: TouchEvent): void => {
     gesture = true;
@@ -161,7 +192,7 @@ export function createScrollPosition(
     touched.delete(currentTarget!);
     waitForQuiet();
   };
-  /** Only a list that has passed the limit listens. */
+  /** Only a list with a position of its own listens. */
   const watch = (): void => {
     if (watching) return;
     watching = true;
@@ -173,19 +204,17 @@ export function createScrollPosition(
 
   const now = (): number => {
     const scrollTop = container.scrollTop;
-    if (excess === 0) return (offset = top = scrollTop);
+    if (!isOwn()) return (offset = top = scrollTop);
     const distance = scrollTop - top;
     if (distance !== 0 || timer === undefined) waitForQuiet();
     if (distance === 0) return offset;
     top = scrollTop;
-    if (Math.abs(distance) > stepLimit()) {
-      setShift(shiftAt(top));
-      offset = top + shift;
-    } else {
-      // Past an end only by as much as the browser itself lets the content be pulled.
-      offset = clamp(top + shift, Math.min(0, top), Math.max(lastOffset(), top + excess));
-      if (offset !== top + shift) setShift(offset - top);
-    }
+    // The scrollbar or a script that reaches an end means the first or the last row.
+    const jumps = Math.abs(distance) > stepLimit() || (measured && !gesture && atEnd());
+    if (jumps) setShift(shiftAt(top));
+    // Past an end only by as much as the browser itself lets the content be pulled.
+    offset = clamp(top + shift, Math.min(0, top), Math.max(lastOffset(), top + excess - slack()));
+    if (offset !== top + shift) setShift(offset - top);
     return offset;
   };
 
@@ -201,30 +230,34 @@ export function createScrollPosition(
       container.scrollTo({ behavior: 'instant', top });
     },
     to(next) {
-      if (excess === 0) {
+      if (!isOwn()) {
         container.scrollTop = next;
         return;
       }
       offset = clamp(Math.round(next), 0, lastOffset());
       align();
     },
-    resize(next) {
+    resize(next, moved) {
       const nextExcess = Math.max(0, next - SPACER_LIMIT);
-      const own = excess > 0 || nextExcess > 0;
+      const own = isOwn() || nextExcess > 0;
       if (own) {
-        if (next === extent) return;
+        if (next === extent && moved === undefined) return;
         now(); // what the browser has scrolled so far, in the old measure
       }
       extent = next;
       excess = nextExcess;
-      spacer.style.height = `${Math.min(next, SPACER_LIMIT)}px`;
+      const height = Math.min(next, SPACER_LIMIT);
+      // A spacer that shrinks under a scroll could end it. It is fitted when the scroll is quiet.
+      setSpacer(measured && timer !== undefined ? Math.max(spaced, height) : height);
       if (!own) return;
-      if (offset > lastOffset()) {
+      if (moved !== undefined) {
+        offset = clamp(moved, Math.min(0, container.scrollTop), lastOffset());
+      } else if (offset > lastOffset()) {
         offset = lastOffset();
         // Other rows are in view, and the browser reports no scroll when `scrollTop` stays the same.
         queueMicrotask(() => container.dispatchEvent(new Event('scroll')));
       }
-      if (excess === 0) {
+      if (!isOwn()) {
         container.scrollTo({ behavior: 'instant', top: offset });
         offset = top = container.scrollTop;
         setShift(0);
@@ -236,9 +269,16 @@ export function createScrollPosition(
       setShift(offset - top);
       if (timer === undefined) waitForQuiet();
     },
+    track(next) {
+      now();
+      measured = next;
+      if (isOwn()) watch();
+      else setShift(0);
+    },
     destroy() {
       clearTimeout(timer);
       excess = 0;
+      measured = false;
       positions.delete(container);
       container.removeEventListener('wheel', onWheel);
       container.removeEventListener('touchstart', onTouchStart);

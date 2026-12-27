@@ -15,7 +15,7 @@ import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
 import { cancelEdit, commitEdit, endEdit } from './vlist-editing.js';
 import { isSelectionEmpty, selectionHas } from './vlist-identity.js';
-import { carryOffset, computeRenderRange, type VisibleRange } from './vlist-layout.js';
+import { computeRenderRange, offsetAt, type RowModel, type VisibleRange } from './vlist-layout.js';
 import { styleProperties } from './style-properties.js';
 import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
 import {
@@ -167,9 +167,11 @@ function markActiveCell<Row>(
   }
 }
 
-/** Give `host` the height of row `rank`. Outside the row effect: rows of one height need it once. */
+/** Give `host` the height of row `rank`, or let it have that of its content. Outside the row effect: a host
+ * needs either once. */
 function sizeHost<Row>(s: VListState<Row>, host: HTMLElement, rank: number): void {
-  host.style.height = `${s.layout.heightOf(rank)}px`;
+  if (s.growth) s.growth.addHost(host);
+  else host.style.height = `${s.layout.heightOf(rank)}px`;
 }
 
 /** The transform that puts a host at the place of row `rank`. */
@@ -180,7 +182,7 @@ const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
 export function placeHosts<Row>(s: VListState<Row>): void {
   for (const { host, pos } of s.pool) {
     const rank = pos.peek();
-    sizeHost(s, host, Math.max(0, rank));
+    if (!s.growth) sizeHost(s, host, Math.max(0, rank));
     if (rank >= 0) host.style.transform = placeOf(s, rank);
   }
 }
@@ -318,10 +320,10 @@ export function syncCount<Row>(s: VListState<Row>): void {
 /** Re-render the window after a delta: the row count, then the rows (see {@link renderRows}). */
 export function renderWindow<Row>(s: VListState<Row>): void {
   syncCount(s);
-  const from = s.restoresScroll;
-  if (from !== null && s.count > 0) {
+  const place = s.restoresScroll;
+  if (place !== null && s.count > 0) {
     s.restoresScroll = null;
-    s.scroll.to(carryOffset(from.layout, s.layout, from.offset));
+    s.scroll.to(offsetAt(s.layout, place));
   }
   renderRows(s);
 }
@@ -432,7 +434,7 @@ function growPool<Row>(s: VListState<Row>, size: number, { start, end }: Visible
  * does not run. A range never holds more contiguous ranks than the pool has hosts, so no two of
  * them share one.
  */
-function renderRows<Row>(s: VListState<Row>): void {
+export function renderRows<Row>(s: VListState<Row>): void {
   let range = renderRange(s);
   if (enteredRowLeaves(s, range)) {
     // Before any host changes, so the control's own blur and change handlers still see its row. They
@@ -493,6 +495,7 @@ function renderRows<Row>(s: VListState<Row>): void {
   const edit = s.editing.peek();
   if (edit !== null && !isRendered(s, edit.rank)) endEdit(s);
   syncCursorReference(s);
+  s.growth?.rendered();
 }
 
 /**
@@ -508,7 +511,8 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
 /**
  * After `renderWindow` committed a re-rank, slide each moved row's host from the slot its row held in
  * `prevRows` to the slot it holds now: a FLIP on the live hosts with the Web Animations API.
- * A patch never moves the window, so `prevRows[i]` held rank `windowStart + i`.
+ * A patch never moves the window, so `prevRows[i]` held rank `windowStart + i`. `prevLayout` and
+ * `prevShift` say where that rank was drawn.
  *
  * Not `document.startViewTransition`: while a view transition runs, its `::view-transition`
  * overlay takes every click on the page, and named rows are not hit-testable while they take part
@@ -519,6 +523,8 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
 export function slideReorderedRows<Row>(
   s: VListState<Row>,
   prevRows: ReadonlyArray<Row | null>,
+  prevLayout: RowModel,
+  prevShift: number,
   rowId: (row: Row) => string
 ): void {
   if (typeof s.layer.animate !== 'function') return;
@@ -533,7 +539,13 @@ export function slideReorderedRows<Row>(
     const from = row ? prevRank.get(rowId(row)) : undefined;
     if (!host || from === undefined || from === to) return;
     s.reorderAnimations.push(
-      host.animate([{ transform: placeOf(s, from) }, { transform: placeOf(s, to) }], SLIDE_TIMING)
+      host.animate(
+        [
+          { transform: `translateY(${prevLayout.offsetOf(from) - prevShift}px)` },
+          { transform: placeOf(s, to) },
+        ],
+        SLIDE_TIMING
+      )
     );
   });
 }

@@ -42,6 +42,7 @@ import * as controllers from '@statebloom/view/controllers';
 import * as dev from '@statebloom/view/dev';
 import * as element from '@statebloom/view/element';
 import * as forms from '@statebloom/view/forms';
+import * as growingRows from '@statebloom/view/growing-rows';
 import * as latencyBudget from '@statebloom/view/latency-budget';
 import * as messages from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
@@ -62,6 +63,7 @@ export const entries = [
   dev,
   element,
   forms,
+  growingRows,
   latencyBudget,
   messages,
   overlays,

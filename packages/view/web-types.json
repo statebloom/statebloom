@@ -1253,7 +1253,7 @@
             },
             {
               "name": "row-height",
-              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
               "value": {
                 "kind": "plain",
                 "type": "number | string"
@@ -1345,7 +1345,7 @@
               },
               {
                 "name": "rowHeight",
-                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
                 "type": "number | string | undefined"
               },
               {
@@ -1646,7 +1646,7 @@
             },
             {
               "name": "row-height",
-              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+              "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
               "value": {
                 "kind": "plain",
                 "type": "number | string"
@@ -1729,7 +1729,7 @@
               },
               {
                 "name": "rowHeight",
-                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font.",
+                "description": "The height of every row and of the header: a number of CSS pixels, or a CSS length such as `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`.",
                 "type": "number | string | undefined"
               },
               {

@@ -38,6 +38,7 @@ exception. `npx --no statebloom-help <export>` prints the entry of a name, and t
 | `@statebloom/view/forms`                   | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                         |
 | `@statebloom/view/virtual-list`            | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `@statebloom/view/table`                   | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@statebloom/view/growing-rows`            | `enableGrowingRows`, for lists and tables whose rows are as high as their text; see [Rows that grow with their text](#rows-that-grow-with-their-text).                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `@statebloom/view/async`                   | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent` and `createDebouncedCallback`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `@statebloom/view/context`                 | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `@statebloom/view/shadow`                  | `shadowRoot`, for the `shadow` option of `defineView`: a component with a shadow root, live slots and styles of its own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -1048,7 +1049,7 @@ after them. `selectIndex()` and the other methods show them first.
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `rows`                            | The rows in order. `null` holds the place of a row that is not loaded. The same array again is taken as unchanged.          |
 | `start`, `count`                  | For a window of a larger result: the rank of the first row, and the length of the result. Answer `window-change` with them. |
-| `rowHeight`                       | A number of pixels, or a CSS length that follows the font; see [below](#row-height).                                        |
+| `rowHeight`                       | A number of pixels, a CSS length that follows the font, or `auto` for rows that grow; see [below](#row-height).             |
 | `rowId`                           | The cursor, selection, open editor and focus follow the id through edits, sorts and filters.                                |
 | `multiselectable`                 | Lets the user select several rows. Without it only the cursor row is marked.                                                |
 | `selectionColumn`, `rowLabel`     | A first column of checkboxes, and the name of each row's box; see [below](#checkboxes-for-selecting-rows).                  |
@@ -1483,13 +1484,64 @@ call `setRowHeight()` on the handle of `createVirtualList` or on the `list` of `
 get lower at the end of the list, the last row stays at the bottom edge instead. A grid that is hidden
 gets its height when it is shown.
 
-A percentage, a keyword such as `auto` and a misspelled unit have no height to measure. The rows are then
+A percentage, a keyword other than `auto` and a misspelled unit have no height to measure. The rows are then
 `calc(1lh + 0.75rem)` high, and development builds say so once
 ([SB410](https://docs.statebloom.dev/diagnostics/#row-height-length)).
 
 Size the grid in the same units, so that it shows as many rows with larger text:
 `height: calc(11 * (1lh + 0.75rem))` is the header and ten rows. `viewportHeight` is a number of pixels
 for an environment without layout; leave it out in a page.
+
+## Rows that grow with their text
+
+With the heights above, text that does not fit its column ends in an ellipsis, and a user cannot see the
+rest in the grid. With `rowHeight: 'auto'` the text of cells and headers wraps, and each row is as high as its
+content:
+
+```html
+<sb-table caption="Notes" row-height="auto"></sb-table>
+```
+
+```js
+import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { defineTable } from '@statebloom/view/table';
+
+enableGrowingRows(); // before the first such grid is created
+defineTable();
+```
+
+`createVirtualList` and `createTable` take `rowHeight: 'auto'` too, with a `rowId`.
+
+**Choose it where the full text matters**: notes, messages, addresses, titles that differ only at the end.
+It shows all text at 200% text size and with a reader's own text spacing. Keep one height where rows are
+scanned or compared, or where the ellipsis hides nothing the user needs.
+
+What it costs:
+
+- A layout each time new rows come into view, since each row is measured when it is rendered.
+- 8 bytes of memory per row of the result, and a map entry for each row that has been shown.
+- About 2 kB of code (gzip), which a page loads only when it imports `/growing-rows`.
+- The scrollbar is an estimate. A row that has not been shown counts with the average height of those that
+  have, so the thumb can move a little when a scroll has stopped.
+
+What it does:
+
+- Rows in view stay where they are while others are measured. That is also so when rows come or go above
+  them, unless the grid is at its first row. After a sort the grid stays at the same rank.
+- The heights belong to the rows by `rowId`. When the width of a column or the font changes, they are
+  dropped and the rows in view are measured again.
+- Content that arrives late or changes, and an open editor, change the height of their row.
+- Page Down and Page Up move by the rows that fit, and at least by one.
+
+A row is at least one line and 24 px high. Give the cells vertical padding in your own styles. The header
+wraps as well and stays in view, so keep its labels short: a header as high as the grid leaves no room for
+rows. A row higher than the grid is shown from its start, and the arrow keys go to the next row and not
+through it, so make the grid higher than its longest text.
+
+The rows need a `rowId`, and there can be at most 1,000,000. Without one of these, or without
+`enableGrowingRows()`, the rows are `calc(1lh + 0.75rem)` high, and development builds say so once
+([SB411](https://docs.statebloom.dev/diagnostics/#row-growth-setup)). Once a grid had too many rows it keeps
+that height until its `rowHeight` changes.
 
 ## Grids of any length
 
@@ -1530,10 +1582,11 @@ the keys bring the active cell or header into view. Name one width for each colu
 depends on content, such as `auto` or `max-content`: each row is its own CSS grid, so such columns do
 not line up.
 
-Every header and body cell is one line: text that does not fit its column ends in an ellipsis. What
-the ellipsis hides stays in the cell for a screen reader but cannot be seen, so give the full value
-somewhere else, such as the detail `onActivate` opens or the keymap's row preview. A row does not get
-higher for longer text, whatever `rowHeight` says. An element you render inside a cell that lays out its own text
+In rows of one height every header and body cell is one line: text that does not fit its column ends in an ellipsis. What
+the ellipsis hides stays in the cell for a screen reader but cannot be seen. To let users read it in the
+grid, set `rowHeight: 'auto'`: the text then wraps and [the rows grow](#rows-that-grow-with-their-text). With
+one height for all rows, give the full value somewhere else, such as the detail `onActivate` opens or the
+keymap's row preview. An element you render inside a cell that lays out its own text
 (a block with several lines, say) gets no ellipsis and is clipped.
 
 Give the grid a height. Without one every row renders. Every column renders too, also one scrolled

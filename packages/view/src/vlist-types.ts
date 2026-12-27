@@ -3,7 +3,7 @@
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import type { GridMessages } from './messages.js';
 import type { SelectionModel } from './vlist-identity.js';
-import type { RowModel } from './vlist-layout.js';
+import type { RowPlace } from './vlist-layout.js';
 
 /**
  * Inline editor for an enumerated cell (e.g. status/commitment). When a column carries one,
@@ -103,9 +103,8 @@ export interface VirtualListSnapshot {
   readonly anchor: number;
   readonly cursor: number;
   readonly cursorSelects: boolean;
-  readonly layout: RowModel;
   readonly namesCursor: boolean;
-  readonly offset: number;
+  readonly place: RowPlace;
   readonly selection: SelectionModel;
 }
 
@@ -222,6 +221,11 @@ export interface VirtualListOptions<Row> {
    * whatever the reader's text size and spacing. The list measures it on the header row, rounds it up to
    * a whole pixel, and lays its rows out again in place when it changes. Choose a number when the content
    * has a size in pixels of its own. A percentage or a keyword is no length (SB410).
+   *
+   * `'auto'` lets the text of the cells and headers wrap, and each row be as high as its content, for a
+   * grid where the full text matters. It needs `enableGrowingRows()` from `@statebloom/view/growing-rows`,
+   * a {@link VirtualListOptions.rowId}, and at most 1,000,000 rows. Without one of these the rows are
+   * `calc(1lh + 0.75rem)` high, and a development build says so (SB411).
    */
   rowHeight: number | string;
   /**

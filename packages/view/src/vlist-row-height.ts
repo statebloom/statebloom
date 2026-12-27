@@ -8,12 +8,44 @@
 //
 // A change of height keeps the rows, their cells and what has focus in them. The row at the top stays
 // there, scrolled by the same share of its height, unless the end of the list no longer reaches that far.
-import { ROW_HEIGHT_LENGTH } from './diagnostic-registry.js';
+//
+// With `'auto'` each row has a height of its own. Few pages use that, so its code is in growing-rows.ts,
+// which this module does not import: an application that wants it hands it over (`provideRowGrowth`).
+import { ROW_GROWTH_SETUP, ROW_HEIGHT_LENGTH } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
 import { carryOffset, constantRows } from './vlist-layout.js';
 import { finishReorderAnimations, followViewport, placeHosts, syncCount } from './vlist-rows.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { gridTag, type VListState } from './vlist-state.js';
+import { gridTag, type PoolEntry, type VListState } from './vlist-state.js';
+
+/** What a list calls on the code that measures its rows, `mountRowGrowth` in growing-rows.ts. */
+export interface RowGrowth<Row> {
+  /** A host has been made for rows: let it have the height of its content. */
+  addHost(host: HTMLElement): void;
+  /** Keep the row at `rank` in view while rows are measured, until the list scrolls. */
+  aim(rank: number): void;
+  /** Let go of the list, whose rows get one height or go away. */
+  destroy(): void;
+  /** The rows or their count changed and are still to be rendered. `prevRows` lay from `prevStart` on. */
+  follow(prevRows: ReadonlyArray<Row | null>, prevStart: number): void;
+  /** How many rows a page is from the cursor on, down or up: at least 1. */
+  page(down: boolean): number;
+  /** Rows were assigned to hosts, which may render them only at the end of a batch. */
+  rendered(): void;
+  /** Render the rows in view in the next frame: a `ResizeObserver` must not change sizes it observes. */
+  renderLater(): void;
+}
+type MountRowGrowth = <Row>(s: VListState<Row>, rowId: (row: Row) => string) => RowGrowth<Row>;
+
+/** The most rows that can grow. */
+export const MAX_GROWING_ROWS = 1_000_000;
+
+let mountGrowth: MountRowGrowth | undefined;
+
+/** Let the lists created from now on have rows that grow. */
+export function provideRowGrowth(mount: MountRowGrowth): void {
+  mountGrowth = mount;
+}
 
 /** The height rows have until the header row has a box to measure: in a hidden grid, or without layout. */
 export const UNMEASURED_ROW_HEIGHT = 36;
@@ -39,16 +71,50 @@ function reportLength(container: HTMLElement, length: string): void {
   });
 }
 
+// not-ui-text: a diagnostic
+const GROWTH_PROBLEMS = {
+  count: [
+    'has more than 1,000,000 rows, too many to measure',
+    'give it fewer rows, or set another rowHeight',
+  ],
+  module: [
+    'needs code that the page has not loaded',
+    "call enableGrowingRows() from '@statebloom/view/growing-rows' before the grid is created",
+  ],
+  rowId: ['has no rowId to keep the height of each row by', 'pass rowId: (row) => row.id'],
+} as const;
+const reportedGrowth = new WeakSet<HTMLElement>();
+
+function reportGrowth(container: HTMLElement, problem: keyof typeof GROWTH_PROBLEMS): void {
+  if (reportedGrowth.has(container)) return;
+  reportedGrowth.add(container);
+  const tag = gridTag(container);
+  const [cause, fix] = GROWTH_PROBLEMS[problem];
+  emitDiagnostic({
+    code: ROW_GROWTH_SETUP.code,
+    message:
+      `<${tag}> has the row height 'auto' but ${cause}, so its rows are ${FALLBACK_LENGTH} high and ` +
+      `cut long text. Fix: ${fix}. See: ${ROW_GROWTH_SETUP.url}.`,
+    nodeName: tag,
+    severity: 'warn',
+  });
+}
+
 // As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
 let lengthReport: typeof reportLength | undefined;
+let growthReport: typeof reportGrowth | undefined;
 try {
-  if (process.env.NODE_ENV !== 'production') lengthReport = reportLength;
+  if (process.env.NODE_ENV !== 'production') {
+    lengthReport = reportLength;
+    growthReport = reportGrowth;
+  }
 } catch (error) {
   if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
     throw error;
   }
   lengthReport = reportLength;
+  growthReport = reportGrowth;
 }
 
 /** The height of the header row, rounded up to a whole pixel, or null while it has no box. */
@@ -63,9 +129,25 @@ function measureHeader<Row>({ container, header }: VListState<Row>): number | nu
   return height() || null;
 }
 
-/** Write `rowHeight` on the header row. Returns the height of the rows, or null while it is unknown. */
-function sizeHeader<Row>(s: VListState<Row>, rowHeight: number | string): number | null {
+/** Let the rows grow when `rowHeight` says so and the list can. Returns whether they do. */
+function growRows<Row>(s: VListState<Row>, rowHeight: number | string): boolean {
+  if (rowHeight !== 'auto') return false;
+  const { rowId } = s.options;
+  if (mountGrowth === undefined) growthReport?.(s.container, 'module');
+  else if (rowId === undefined) growthReport?.(s.container, 'rowId');
+  else if (s.count > MAX_GROWING_ROWS) growthReport?.(s.container, 'count');
+  else {
+    s.rowsMeasured = false;
+    s.growth = mountGrowth(s, rowId);
+  }
+  return s.growth !== null;
+}
+
+/** Write `length` on the header row. Returns the height of the rows, or null while it is unknown. */
+function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | null {
   const { container, header } = s;
+  // Rows that cannot grow; `growRows` has said why.
+  const rowHeight = length === 'auto' ? FALLBACK_LENGTH : length;
   s.rowsMeasured = typeof rowHeight === 'string';
   if (typeof rowHeight === 'number') {
     header.style.height = `${rowHeight}px`;
@@ -91,7 +173,8 @@ function applyHeight<Row>(s: VListState<Row>, height: number): void {
 
 /** Give a list that has no rows yet its row height. */
 export function mountRowHeight<Row>(s: VListState<Row>): void {
-  applyHeight(s, sizeHeader(s, s.options.rowHeight) ?? UNMEASURED_ROW_HEIGHT);
+  const { rowHeight } = s.options;
+  if (!growRows(s, rowHeight)) applyHeight(s, sizeHeader(s, rowHeight) ?? UNMEASURED_ROW_HEIGHT);
 }
 
 /**
@@ -106,13 +189,21 @@ function positionBefore<Row>(s: VListState<Row>): number {
   return s.rowsMeasured && scrollTop + clientHeight >= scrollHeight - 1 ? Math.max(now, seen) : now;
 }
 
+/** Go on rendering as many rows as now while a cell has focus or an open editor: see
+ * {@link VListState.keptRows}. */
+export function keepRows<Row>(s: VListState<Row>): void {
+  const isShown = ({ pos }: PoolEntry<Row>): boolean => pos.peek() >= 0;
+  s.keptRows =
+    s.entered === null && s.editing.peek() === null
+      ? -Infinity
+      : s.pool.filter(isShown).length - 1 - 2 * s.overscan;
+}
+
 /** Lay the rendered rows out again in place, with `height` for every row. */
 function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): void {
   const before = s.layout;
   finishReorderAnimations(s); // a slide moves between offsets of the old height
-  const rendered = s.pool.filter(({ pos }) => pos.peek() >= 0).length;
-  s.keptRows =
-    s.entered === null && s.editing.peek() === null ? -Infinity : rendered - 1 - 2 * s.overscan;
+  keepRows(s);
   applyHeight(s, height);
   placeHosts(s);
   syncCount(s);
@@ -122,10 +213,32 @@ function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): v
 
 /** Change the row height of a list that shows rows. */
 export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string): void {
+  const { growth } = s;
+  if (growth && rowHeight === 'auto' && s.count <= MAX_GROWING_ROWS) return;
   const offset = positionBefore(s);
+  growth?.destroy();
+  s.growth = null;
   s.header.style.minHeight = '';
-  const height = sizeHeader(s, rowHeight);
-  if (height !== null && height !== s.headerHeight) layoutAgain(s, height, offset);
+  if (growRows(s, rowHeight)) {
+    finishReorderAnimations(s);
+    keepRows(s);
+    placeHosts(s);
+    followViewport(s);
+    return;
+  }
+  const height = sizeHeader(s, rowHeight) ?? (growth && UNMEASURED_ROW_HEIGHT);
+  if (height !== null && (growth || height !== s.headerHeight)) layoutAgain(s, height, offset);
+}
+
+/** Tell the code that measures rows of other rows or another count, or go on without it when they are too
+ * many. */
+export function followGrowth<Row>(
+  s: VListState<Row>,
+  prevRows: ReadonlyArray<Row | null>,
+  prevStart: number
+): void {
+  if (s.count > MAX_GROWING_ROWS) setRowHeight(s, 'auto');
+  else s.growth?.follow(prevRows, prevStart);
 }
 
 /**

@@ -299,8 +299,11 @@ html[data-view='section']
 
 .gallery-vlist [role='gridcell'] {
   padding-inline: 0.75rem;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+}
+
+/* Rows that are as high as their text have only the room the page gives them. */
+.gallery-vlist-growing :is([role='columnheader'], [role='gridcell']) {
+  padding-block: 0.375rem;
 }
 
 .gallery-vlist [data-selected] {

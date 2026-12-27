@@ -137,6 +137,7 @@ const MIRROR_SLUGS = [
   'api/view/dev',
   'api/view/element',
   'api/view/forms',
+  'api/view/growing-rows',
   'api/view/latency-budget',
   'api/view/messages',
   'api/view/overlays',

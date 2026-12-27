@@ -1149,7 +1149,8 @@ column alignment requires both, each row is its own grid, so only a content-inde
 columns across rows, and only `overflow: hidden` keeps a row inside the `rowHeight` box the
 `translateY` positioning assumes. Under the 1.4.12 overrides that clips **horizontally** (wider glyph
 advance than the track). It also clips **vertically** when `rowHeight` is a number of pixels, because
-`line-height: 1.5` outgrows the row; `rowHeight: 'calc(1lh + 0.75rem)'` follows the line and does not. The
+`line-height: 1.5` outgrows the row; `rowHeight: 'calc(1lh + 0.75rem)'` follows the line and does not. With
+`rowHeight: 'auto'` text wraps, the rows grow, and neither half applies. The
 alternatives listed below for the horizontal half break column alignment or cost too much. Two
 consequences for authors:
 

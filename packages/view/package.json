@@ -92,6 +92,10 @@
       "types": "./dist/table-entry.d.ts",
       "default": "./dist/table-entry.js"
     },
+    "./growing-rows": {
+      "types": "./dist/growing-rows.d.ts",
+      "default": "./dist/growing-rows.js"
+    },
     "./shadow": {
       "types": "./dist/shadow.d.ts",
       "default": "./dist/shadow.js"

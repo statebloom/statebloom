@@ -5,6 +5,7 @@ import {
   type SortDirection,
   type TableColumn,
 } from '@statebloom/view/table';
+import { enableGrowingRows } from '@statebloom/view/growing-rows';
 import { html, signal } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
@@ -52,6 +53,36 @@ function elementDemo(): HTMLElement {
   element.addEventListener('sort-change', () => {
     const query = { columnFilters: {}, globalFilter: '', sort: element.sort ?? null };
     element.rows = applyTableQuery(tasks, query, ELEMENT_COLUMNS);
+  });
+  return element;
+}
+
+const NOTES = [
+  'Waiting for the figures of the last quarter.',
+  'Send it to the whole team once the two open questions about the date and the place are settled.',
+  'Done.',
+  'The first version was too long. Keep the summary, the table and the three points for the next meeting, and move the rest to an appendix.',
+];
+
+/** `<sb-table>` whose text wraps, in rows that are as high as it. */
+function growingDemo(): HTMLElement {
+  const element = document.createElement('sb-table');
+  element.className = 'gallery-vlist gallery-vlist-growing';
+  Object.assign(element, {
+    caption: 'Notes',
+    columns: [
+      { key: 'title', header: 'Task', cell: (row: Task) => row.title },
+      {
+        key: 'note',
+        header: 'Note',
+        cell: (row: Task) => NOTES[Number(row.id.slice('task-'.length)) % NOTES.length],
+      },
+    ],
+    gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 2fr)',
+    overscan: 0,
+    rowHeight: 'auto',
+    rowId: (row: Task) => row.id,
+    rows: makeTasks(200),
   });
   return element;
 }
@@ -111,6 +142,7 @@ export const section: GallerySection = {
     { keys: 'Enter (on a row or cell)', action: 'Open the row.' },
   ],
   render: () => {
+    enableGrowingRows(); // for the grid with `rowHeight: 'auto'`
     defineTable(); // registers <sb-table>
     const original = makeTasks(500);
     const opened = signal('none');
@@ -153,6 +185,8 @@ export const section: GallerySection = {
       </div>
       <h3 class="sb-heading text-sm text-text-muted">As an element</h3>
       ${elementDemo()}
+      <h3 class="gallery-label">Rows as high as their text</h3>
+      ${growingDemo()}
     </div>`;
   },
 };

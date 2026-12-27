@@ -380,7 +380,9 @@ except as the default.
 | `sb-virtual-list` | `label` and the grid attributes of `sb-table`                                                                                            | the grid properties of `sb-table`                                                                                                                        | the six it declares today       | `virtualList()`                        |
 
 `row-height` is a number of pixels or a CSS length, such as `calc(1lh + 0.75rem)`. The property holds a
-number for plain digits and the text otherwise. `viewport-height` stays a number of pixels.
+number for plain digits and the text otherwise. `auto` makes each row as high as its text, once the page has
+called `enableGrowingRows()` from `@statebloom/view/growing-rows`; without that, and with more than 1,000,000
+rows, the rows have the height of `calc(1lh + 0.75rem)`. `viewport-height` stays a number of pixels.
 
 `multiselectable` is false unless it is set, in every case. Today a grid without a `keymap` always
 allows several rows, and one with a `keymap` follows `onSelectionChange`. `selection-column` puts a

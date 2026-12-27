@@ -544,6 +544,18 @@ export const ROW_HEIGHT_LENGTH = {
   url: 'https://docs.statebloom.dev/diagnostics/#row-height-length',
 } as const satisfies DiagnosticEntry;
 
+/** SB411: `rowHeight: 'auto'` in a grid whose rows cannot grow. */
+export const ROW_GROWTH_SETUP = {
+  anchor: 'row-growth-setup',
+  code: 'SB411',
+  name: 'ROW_GROWTH_SETUP',
+  rewrite:
+    "For rowHeight 'auto', call enableGrowingRows() from '@statebloom/view/growing-rows' before the grid is created, pass rowId, and keep to 1,000,000 rows.",
+  sources: ['packages/view/src/vlist-row-height.ts'],
+  title: 'Rows that cannot grow',
+  url: 'https://docs.statebloom.dev/diagnostics/#row-growth-setup',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -615,6 +627,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   TOO_MANY_CELLS,
   SELECTION_COLUMN_SETUP,
   ROW_HEIGHT_LENGTH,
+  ROW_GROWTH_SETUP,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

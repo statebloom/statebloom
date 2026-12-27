@@ -1061,9 +1061,9 @@ gives do not change when it switches the column on.
 
 Every reader of a height asks one `RowModel`: the visible and the rendered range, the scroll that brings a
 row into view, a row's transform and height, the spacer, the slide of a re-rank, Page Down, and the
-position `GridView` carries to a new list. The one model today gives all rows the same height, by
-multiplying. A model is never changed; another height is another model, and `carryOffset()` takes a
-scroll position from one to the other as a row and a share of it.
+position `GridView` carries to a new list. `constantRows()` gives all rows the same height, by
+multiplying. `growingRows()` has a height for each measured row. `carryOffset()` takes a scroll position from
+one model to another as a row and a share of it.
 
 A `rowHeight` in CSS units is written on the header row, which has the height of a row already and sits in
 the list's `ResizeObserver` with its cells. No element for measuring is added. The height is rounded up
@@ -1100,6 +1100,38 @@ does not cancel a tap.
 
 Up to the limit `scrollTop` is the position, `shift` is 0, and there is no timer and no listener more.
 Nothing in `ScrollPosition` assumes rows of one height: it gets the height of all rows as a number.
+
+## growing-rows.ts, vlist-growing-model.ts
+
+`rowHeight: 'auto'` is in an entry of its own, which the application imports and switches on with
+`enableGrowingRows()`. Few grids use it, and a no-build page fetches every module of the entry it imports, so
+code in the list would cost all others about 2.2 kB (gzip). Loading it with `import()` when a grid asks for it
+was the other way, and was dropped: the first rows would be drawn with one height and jump. The attribute
+works in plain HTML either way, and a page that forgot the call gets rows of one height and a report.
+
+A row is measured each time it comes into a host, also when its height is known. So a kept height only says
+where rows out of view lie, and one that is out of date corrects itself. The rows are measured in an effect
+that runs after those that render them, because rows assigned in a `batch()` render when it ends.
+
+The model is a binary indexed tree with one number per row. Each entry holds how many of its rows are
+measured and the sum of their heights, so a new average for the others changes no entry. Both sums fit the
+53 bits of a number up to 1,000,000 rows, which is why there is a limit.
+
+A correction must not move what the user looks at, and must not write `scrollTop`, which would end the
+momentum of a finger. So the list keeps a position of its own, as a very long one does: a row in view that
+was there before keeps its place, and `shift` takes up the difference. `scrollTop` and the height of the
+spacer are brought in line when the scroll has been quiet. A wheel that turns at an end of the range scrolls
+nothing, so it does not put this off.
+
+All other rows count with the average, rounded to a whole pixel to keep the rows sharp. Rows that come or go
+above the view are told from a new order by two rows in view: when both moved by the same number of ranks, the
+list follows them.
+
+The observer callback only corrects places. Rendering other rows there would change sizes it observes, which
+browsers report as an error on the page, so that waits for the next frame.
+
+The columns are all rendered. If only those in view were, the height of a row would change while the user
+scrolls sideways.
 
 ## grid-view.ts
 

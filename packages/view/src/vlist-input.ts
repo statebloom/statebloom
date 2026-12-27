@@ -299,7 +299,12 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
       return;
     }
   }
-  const page = Math.max(1, s.layout.rowsIn(viewportHeight(s), s.selected.peek()));
+  let page = 0;
+  if (e.key === 'PageDown' || e.key === 'PageUp') {
+    page =
+      s.growth?.page(e.key === 'PageDown') ??
+      Math.max(1, s.layout.rowsIn(viewportHeight(s), s.selected.peek()));
+  }
   const moves: Record<string, number> = {
     ArrowDown: 1,
     ArrowUp: -1,

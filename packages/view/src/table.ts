@@ -164,7 +164,8 @@ export interface TableOptions<Row> {
   /** See `VirtualListOptions.restore`; the snapshot comes from `TableHandle.list`. */
   restore?: VirtualListOptions<Row>['restore'];
   rowAttrs?: VirtualListOptions<Row>['rowAttrs'];
-  /** See `VirtualListOptions.rowHeight`: a number of pixels, or a CSS length that follows the font. */
+  /** See `VirtualListOptions.rowHeight`: a number of pixels, a CSS length that follows the font, or
+   * `'auto'` for rows as high as their text. */
   rowHeight: number | string;
   rowId?: (row: Row) => string;
   /** See `VirtualListOptions.rowLabel`. */

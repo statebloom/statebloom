@@ -81,6 +81,7 @@ const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonl
   ['./forms', []],
   ['./virtual-list', []],
   ['./table', []],
+  ['./growing-rows', []],
   ['./shadow', []],
   ['./context', []],
   ['./announcer', []],
@@ -139,6 +140,22 @@ describe('the graph of the root entry', () => {
     expect(
       modules.filter((module) => advanced.has(module) || /^src\/(forms|overlays)\//.test(module))
     ).toEqual([]);
+  });
+});
+
+// Few grids have rows that grow, so a page loads the code that measures them only when it asks for it.
+describe('the code of rows that grow', () => {
+  const GROWTH_MODULES = ['src/growing-rows.ts', 'src/vlist-growing-model.ts'];
+
+  it.each(['./virtual-list', './table'])('is not in the graph of %s', async (subpath) => {
+    const { modules } = await graphOf(sourceOf(subpath));
+    expect(modules).toContain('src/vlist-row-height.ts');
+    expect(modules.filter((module) => GROWTH_MODULES.includes(module))).toEqual([]);
+  });
+
+  it('is in the graph of ./growing-rows', async () => {
+    const { modules } = await graphOf(sourceOf('./growing-rows'));
+    expect(modules).toEqual(expect.arrayContaining(GROWTH_MODULES));
   });
 });
 

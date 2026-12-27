@@ -1,8 +1,8 @@
 // @vitest-environment node
 // Node only: builds a production bundle and reads it.
 //
-// The reports of too many rendered cells (SB408), of an incomplete selection column (SB409) and of a
-// row height that is no length (SB410) are absent from a production bundle of the list, shown
+// The reports of too many rendered cells (SB408), of an incomplete selection column (SB409), of a
+// row height that is no length (SB410) and of rows that cannot grow (SB411) are absent from a production bundle of the list, shown
 // with esbuild (same method as `duplicate-runtime-check.prod-bundle.node.test.ts`).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -84,6 +84,9 @@ const TOKENS = [
   'reportLength',
   'has the row height',
   'SB410',
+  'reportGrowth',
+  'call enableGrowingRows()',
+  'SB411',
 ];
 
 describe('production bundle drops the development reports of the list', () => {

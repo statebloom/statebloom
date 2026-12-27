@@ -300,21 +300,41 @@ describe.each(['sb-table', 'sb-virtual-list'] as const)('a relative row height o
     }
   });
 
-  it.each([['2.25rm'], ['50%'], ['calc(10% + 1rem)'], ['auto'], ['0px'], ['calc(1px - 1rem)']])(
-    'reports the height %s once and shows rows that cut nothing',
-    async (rowHeight) => {
-      const element = await mount(tag, { rowHeight });
-      await frames();
-      root.style.fontSize = '125%';
-      await frames();
-      expect(reports()).toEqual([expect.stringContaining(JSON.stringify(rowHeight))]);
-      expect(headerOf(element).offsetHeight).toBe(45);
-      expect(rowOf(element, 1).offsetHeight).toBe(45);
-      element.rowHeight = '30%';
-      await element.updateComplete;
-      expect(reports()).toHaveLength(1);
-    }
-  );
+  it.each([
+    ['2.25rm'],
+    ['50%'],
+    ['calc(10% + 1rem)'],
+    ['min-content'],
+    ['0px'],
+    ['calc(1px - 1rem)'],
+  ])('reports the height %s once and shows rows that cut nothing', async (rowHeight) => {
+    const element = await mount(tag, { rowHeight });
+    await frames();
+    root.style.fontSize = '125%';
+    await frames();
+    expect(reports()).toEqual([expect.stringContaining(JSON.stringify(rowHeight))]);
+    expect(headerOf(element).offsetHeight).toBe(45);
+    expect(rowOf(element, 1).offsetHeight).toBe(45);
+    element.rowHeight = '30%';
+    await element.updateComplete;
+    expect(reports()).toHaveLength(1);
+  });
+
+  it('reports auto once when the page has not enabled rows that grow', async () => {
+    const element = await mount(tag, { rowHeight: 'auto' });
+    await frames();
+    expect(rowOf(element, 1).offsetHeight).toBe(36);
+    element.rowHeight = 20;
+    await element.updateComplete;
+    element.rowHeight = 'auto';
+    await element.updateComplete;
+    expect(rowOf(element, 1).offsetHeight).toBe(36);
+    const setup = events.events.filter(({ code }) => code === 'SB411');
+    expect(setup.map(({ message }) => message)).toEqual([
+      expect.stringContaining('call enableGrowingRows()'),
+    ]);
+    expect(reports()).toEqual([]);
+  });
 
   it('takes pixels and a length from the attribute', async () => {
     const element = await mount(tag);

@@ -99,7 +99,8 @@ function parseLength(raw: string): number | string {
 /** The options with an attribute that both grid elements have. */
 export const gridProps = {
   /** The height of every row and of the header: a number of CSS pixels, or a CSS length such as
-   * `calc(1lh + 0.75rem)`, which follows the font. */
+   * `calc(1lh + 0.75rem)`, which follows the font. With `auto` the text wraps and each row is as high as
+   * its content, after `enableGrowingRows()` from `@statebloom/view/growing-rows`. */
   rowHeight: { type: 'length', parse: parseLength },
   /** The height of the scrolling part in CSS pixels, for an environment without layout. Without it the
    * element measures itself. */

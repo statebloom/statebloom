@@ -10,9 +10,9 @@
 export const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 
 /**
- * Where the rows are, in pixels from the top of the first one. The heights are fixed for the life of a
- * model; other heights are another model. Reading one is a multiplication or a division, so the list
- * keeps no height or offset of its own.
+ * Where the rows are, in pixels from the top of the first one. There are two: {@link constantRows}, where
+ * reading is a multiplication or a division, and `growingRows` (vlist-growing-model.ts), which learns the
+ * heights as rows are measured. So the list keeps no height or offset of its own.
  */
 export interface RowModel {
   heightOf(rank: number): number;
@@ -20,8 +20,17 @@ export interface RowModel {
   offsetOf(rank: number): number;
   /** The row that `offset` falls in. */
   rankAt(offset: number): number;
-  /** How many rows, from the top of row `from` on, it takes to fill `height`. */
+  /** How many rows after row `from` it takes to fill `height`, however much of `from` is scrolled away. */
   rowsIn(height: number, from: number): number;
+}
+
+/** A scroll position that outlives the row model it was read in: a row, and how far into it. */
+export interface RowPlace {
+  /** The height the row had. */
+  readonly height: number;
+  /** The pixels of that height that are scrolled away. */
+  readonly into: number;
+  readonly rank: number;
 }
 
 /** The model of rows that all have one height. */
@@ -32,17 +41,26 @@ export const constantRows = (rowHeight: number): RowModel => ({
   rowsIn: (height) => Math.ceil(height / rowHeight),
 });
 
-/**
- * The offset in `after` that shows what `offset` shows in `before`: the same row first, scrolled by the
- * same share of its height.
- */
+/** What `offset` shows first. */
+export function placeAt(rows: RowModel, offset: number): RowPlace {
+  const rank = rows.rankAt(offset);
+  return { height: rows.heightOf(rank), into: offset - rows.offsetOf(rank), rank };
+}
+
+/** The offset that shows `place`: its row first, scrolled by the same share of its height. */
+export function offsetAt(rows: RowModel, { height, into, rank }: RowPlace): number {
+  const now = rows.heightOf(rank);
+  return rows.offsetOf(rank) + (now === height ? into : (into / height) * now);
+}
+
+/** The offset in `after` that shows what `offset` shows in `before`. */
 export function carryOffset(before: RowModel, after: RowModel, offset: number): number {
-  const rank = before.rankAt(offset);
-  const top = before.offsetOf(rank);
-  const height = before.heightOf(rank);
-  // Also keeps a position that needs no change free of rounding.
-  if (after.offsetOf(rank) === top && after.heightOf(rank) === height) return offset;
-  return after.offsetOf(rank) + ((offset - top) / height) * after.heightOf(rank);
+  const place = placeAt(before, offset);
+  const { height, rank } = place;
+  // Keeps a position that needs no change free of rounding.
+  return after.offsetOf(rank) === before.offsetOf(rank) && after.heightOf(rank) === height
+    ? offset
+    : offsetAt(after, place);
 }
 
 /** The `[start, end)` row-index range the current scroll position shows, overscan included, which
@@ -134,6 +152,10 @@ export function computeScrollAdjustment(
   // header's-worth further down than `top + height` alone (layer is offset by headerHeight).
   const bottom = top + rows.heightOf(rank) + headerHeight;
   if (top < offset) return top;
+  // A row higher than the viewport shows its start.
+  if (viewportHeight > headerHeight && bottom - top > viewportHeight) {
+    return top === offset ? null : top;
+  }
   if (bottom > offset + viewportHeight) return bottom - viewportHeight;
   return null; // already visible, no scroll needed
 }

@@ -888,7 +888,7 @@ table.rowLabel = (task) => task.title;`}</code></pre>
 
   <p>
     The <code>rowHeight</code> of a list or table is text and no CSS length above zero: the unit is
-    misspelled (<code>2.25rm</code>), or it is a percentage, a keyword such as <code>auto</code>, or a
+    misspelled (<code>2.25rm</code>), or it is a percentage, a keyword such as <code>min-content</code>, or a
     length that comes to nothing. The rows are then <code>calc(1lh + 0.75rem)</code> high. Development
     builds warn once per grid.
   </p>
@@ -897,6 +897,25 @@ table.rowLabel = (task) => task.title;`}</code></pre>
     the grid's text and some room follows the reader's font size and spacing:
   </p>
   <pre><code>{`<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>`}</code></pre>
+
+  <h3 id="row-growth-setup"><span id="SB411"></span>Rows that cannot grow <code class="diag-code">{codeOf('row-growth-setup')}</code></h3>
+
+  <p>
+    A list or table has <code>rowHeight: 'auto'</code>, which makes each row as high as its text, and one
+    of three things is in the way: the page has not called <code>enableGrowingRows()</code>, there is no
+    <code>rowId</code>, or the result has more than 1,000,000 rows. The rows are then
+    <code>calc(1lh + 0.75rem)</code> high, and long text ends in an ellipsis. Development builds warn once
+    per grid.
+  </p>
+  <p>
+    <strong>Fix:</strong> call the function before the first such grid is created, and give the grid a
+    <code>rowId</code>. For a longer result set another row height, or let the user filter it first.
+  </p>
+  <pre><code>{`import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { defineTable } from '@statebloom/view/table';
+
+enableGrowingRows();
+defineTable();`}</code></pre>
 
   <h2 id="store-data">Store data</h2>
 

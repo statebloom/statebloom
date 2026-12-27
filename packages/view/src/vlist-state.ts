@@ -9,6 +9,7 @@ import {
   type VisibleRange,
 } from './vlist-layout.js';
 import type { HeaderRow } from './vlist-header.js';
+import type { RowGrowth } from './vlist-row-height.js';
 import type { ScrollPosition } from './vlist-scroll.js';
 import type { SelectionModel } from './vlist-identity.js';
 import type { SelectionColumn } from './vlist-selection-column.js';
@@ -74,6 +75,8 @@ export interface VListState<Row> {
   readonly editing: Signal<EditingCell | null>;
   /** The cell whose own control has focus, or null (vlist-cells.ts). Not the open editor's cell. */
   entered: HTMLElement | null;
+  /** What measures the rows, or null while they have one height (growing-rows.ts). */
+  growth: RowGrowth<Row> | null;
   /** The header row. */
   readonly header: HTMLElement;
   /** The vertical space reserved for the sticky header. */
@@ -118,7 +121,7 @@ export interface VListState<Row> {
    */
   reorderAnimations: Animation[];
   /** The scroll position of the list this one replaces, until there are rows to scroll. */
-  restoresScroll: Pick<VirtualListSnapshot, 'layout' | 'offset'> | null;
+  restoresScroll: VirtualListSnapshot['place'] | null;
   /** The per-instance row DOM id, also what `aria-activedescendant` names. */
   readonly rowDomId: (pos: number) => string;
   /** What every row and cell id of this list starts with. */
@@ -280,4 +283,5 @@ export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {
     s.layout
   );
   if (adjustment !== null) s.scroll.to(adjustment);
+  s.growth?.aim(rank);
 }

@@ -10,7 +10,7 @@
 // renderer lives in the `vlist-*` modules, each taking the per-instance `VListState` (vlist-state.ts):
 // the DOM scaffold (vlist-scaffold.ts), the row pool (vlist-rows.ts), the cursor and selection
 // (vlist-selection.ts), inline editing (vlist-editing.ts), controls inside cells (vlist-cells.ts),
-// the row height (vlist-row-height.ts), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
+// the row height (vlist-row-height.ts, and growing-rows.ts for rows that grow), the scroll position (vlist-scroll.ts), keyboard/pointer input (vlist-input.ts), the header row's keys (vlist-header.ts), the opt-in checkbox
 // column (vlist-selection-column.ts), the opt-in keymap and row preview (vlist-keymap.ts), plus
 // the pure layout (vlist-layout.ts) and identity-remap (vlist-identity.ts) cores.
 
@@ -39,7 +39,7 @@ import {
   handleKeydown,
 } from './vlist-input.js';
 import { EMPTY_SELECTION } from './vlist-identity.js';
-import { constantRows } from './vlist-layout.js';
+import { constantRows, placeAt } from './vlist-layout.js';
 import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js';
 import {
   finishReorderAnimations,
@@ -49,6 +49,7 @@ import {
   slideReorderedRows,
 } from './vlist-rows.js';
 import {
+  followGrowth,
   followRowHeight,
   mountRowHeight,
   remeasureRowHeight,
@@ -218,7 +219,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
         placeHosts(s);
       }
     ),
-    restoresScroll: restore ?? null,
+    restoresScroll: restore?.place ?? null,
     overscan: options.overscan ?? 8,
     layer: scaffold.layer,
     live: scaffold.live,
@@ -235,6 +236,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     selection: signal(restore?.selection ?? EMPTY_SELECTION),
     anchor: restore?.anchor ?? 0,
     editing: signal<EditingCell | null>(null),
+    growth: null,
     editDraft: null,
     entered: null,
     cellObserver: new MutationObserver((records) => handleCellMutations(s, records)),
@@ -293,7 +295,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
           const height = container.clientHeight;
           if (height === observedHeight) return;
           observedHeight = height;
-          if (!followed) followViewport(s);
+          if (s.growth) s.growth.renderLater();
+          else if (!followed) followViewport(s);
         })
       : null;
   if (options.viewportHeight === undefined) resizeObserver?.observe(container);
@@ -314,7 +317,9 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
 
   const list: VirtualList<Row> = {
     apply(delta) {
+      const { growth } = s;
       applyDelta(s, delta);
+      if (growth !== s.growth) watchRowHeight();
     },
     moveSelection(delta) {
       selectIndex(s, s.selected.peek() + delta);
@@ -337,10 +342,9 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       anchor: s.anchor,
       cursor: s.selected.peek(),
       cursorSelects: s.cursorSelects.peek(),
-      layout: s.layout,
       namesCursor: s.namesCursor,
       // A container that left the document has dropped its own.
-      offset: container.isConnected ? s.scroll.now() : s.scroll.offset,
+      place: placeAt(s.layout, container.isConnected ? s.scroll.now() : s.scroll.offset),
       selection: s.selection.peek(),
     }),
     toggleSelection: (rank) => toggleSelection(s, rank),
@@ -355,6 +359,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     },
     destroy() {
       finishReorderAnimations(s);
+      s.growth?.destroy();
       s.scroll.destroy();
       for (const dispose of s.disposers) dispose();
       container.removeEventListener('scroll', onScroll);
@@ -384,6 +389,8 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   const prevRows = s.options.rowId ? s.rows : null;
   const prevStart = s.windowStart;
   const prevCount = s.count;
+  const prevLayout = s.layout;
+  const prevShift = s.scroll.shift;
   // Shared window arithmetic: the same reducer `coalesce.ts` uses to fold a burst of deltas after a
   // reset, so the two cannot drift apart. Do not inline a second copy of this logic here.
   const next = applyDeltaToWindow({ count: s.count, rows: s.rows, start: s.windowStart }, delta);
@@ -419,10 +426,13 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
   ) {
     emitSelection(s);
   }
+  if (s.growth && (movesRows || s.count !== prevCount)) followGrowth(s, prevRows ?? [], prevStart);
   // Also closes the editor if its row is no longer rendered (see vlist-rows.ts `renderRows`).
   renderWindow(s);
   // The re-rank is already committed; the slide only animates it, so input is never held back.
-  if (reranked && !prefersReducedMotion()) slideReorderedRows(s, prevRows, rowId);
+  if (reranked && !prefersReducedMotion()) {
+    slideReorderedRows(s, prevRows, prevLayout, prevShift, rowId);
+  }
   followPreview(s);
   s.selectionColumn?.sync();
   s.headerRow?.refresh();

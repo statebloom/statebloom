@@ -38,18 +38,21 @@ export function layoutGridRow(
   row.style.overflow = 'clip';
 }
 
+/** Set to `normal` on the container of a list whose rows grow (growing-rows.ts), so that text wraps. */
+export const WHITE_SPACE = '--vlist-white-space';
+
 /**
  * Inline style of every header and body cell, applied with `styleProperties`: a track may shrink
- * below its content, and a cell never grows past its row. Text stays on one line and ends in an
- * ellipsis where it does not fit: rows have a fixed height, so wrapped text (with WCAG 1.4.12 text
- * spacing, say) would be cut off with no sign of it.
+ * below its content, and a cell never grows past its row. In rows of a fixed height text stays on one line
+ * and ends in an ellipsis where it does not fit: wrapped text (with WCAG 1.4.12 text spacing, say) would
+ * be cut off with no sign of it.
  */
 export const CELL_STYLE: StyleProperties = {
   'max-height': '100%',
   'min-width': '0',
   overflow: 'hidden',
   'text-overflow': 'ellipsis',
-  'white-space': 'nowrap',
+  'white-space': `var(${WHITE_SPACE}, nowrap)`,
 };
 
 /** What `mountVirtualListScaffold` returns: the nodes it added to the container (header row, row
