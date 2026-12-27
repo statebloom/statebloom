@@ -1563,6 +1563,12 @@ describe('size-budget', async () => {
       }),
       'packages/ui/dist/input.js': 'export const input = 1;\n',
       'packages/ui/size-budget.json': uiBudget,
+      'packages/router/package.json': JSON.stringify({
+        name: '@statebloom/router',
+        exports: { '.': { default: './dist/index.js' } },
+      }),
+      'packages/router/dist/index.js': 'export const router = 1;\n',
+      'packages/router/size-budget.json': '{"entries": {".": 1000000}}',
     });
 
   it('measures every budgeted entry, and fails naming the one over its budget', () => {

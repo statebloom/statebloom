@@ -1,0 +1,9 @@
+{
+  "baseline": "counts",
+  "sequence": 4,
+  "previous": "b75f67bc378f02754704ddab671546ac8c44d65bc99ec338ec6c087f89ae1624",
+  "sha256": "9e178c01fdd94197d1728c09b864715a0be297450bc4c08ff9b69a7b246b6130",
+  "date": "2026-12-27",
+  "version": "0.1.0",
+  "reason": "add the counts of a second page with real components: a table of 20 columns and 100,000 rows scrolled by a row and by a page and its cursor moved, one character typed in a validated form field, a dialog opened and closed"
+}

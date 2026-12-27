@@ -9,6 +9,7 @@
     "build": "tsc --noEmit"
   },
   "dependencies": {
+    "@statebloom/ui": "workspace:*",
     "@statebloom/view": "workspace:*"
   },
   "devDependencies": {

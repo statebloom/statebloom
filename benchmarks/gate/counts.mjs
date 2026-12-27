@@ -1,9 +1,12 @@
 #!/usr/bin/env node
-// benchmarks/gate/counts.mjs — hold the benchmark implementation's work to a committed baseline:
-// for each js-framework-benchmark operation, the DOM calls and document changes it makes and the
-// signal recomputations, effect runs, flushes and template evaluations it causes, and the size of
-// its bundle. None of them depends on how fast or busy the machine is, so this runs on every pull
-// request, in Playwright's Chromium (pinned by the lockfile).
+// benchmarks/gate/counts.mjs — hold the work of two pages to a committed baseline. For each
+// operation: the DOM calls and document changes it makes and the signal recomputations, effect runs,
+// flushes and template evaluations it causes. The first page is the benchmark implementation with the
+// nine js-framework-benchmark operations, and its bundle size is held too. The second
+// (components-page.ts) uses published components: a table of 100,000 rows and 20 columns, a
+// validated form and a dialog; for it the calls of cell functions and the renders of each component
+// are counted as well. None of these depends on how fast or busy the machine is, so this runs on
+// every pull request, in Playwright's Chromium (pinned by the lockfile).
 //
 // Usage: node benchmarks/gate/counts.mjs   (pnpm run check:benchmark-counts)
 // Exit: 0 the counts equal benchmarks/baselines/counts.json and the size is within its tolerance;
@@ -12,16 +15,18 @@
 // Remedy: undo the extra work. When the change is intended (or removed work), record it with
 // `pnpm bench:baseline counts --reason "<why>"` and commit both files it writes.
 //
-// The DOM is counted in the production bundle (gate/page-probe.js), the size is that bundle's, and
-// the signal counts come from the runtime's own meters (`getPropagationStats` and the render
-// profiler), which only a development build has. Every run repeats the measurement and requires
-// identical counts, then measures the same implementation with `keyedRepeat` replaced by a list
-// matched by position and requires the comparison to reject it.
+// The DOM, the cell functions and the renders are counted in the production bundle
+// (gate/page-probe.js, components-page.ts), the size is that bundle's, and the signal counts come
+// from the runtime's own meters (`getPropagationStats` and the render profiler), which only a
+// development build has. Every run repeats the measurement and requires identical counts, then
+// measures the benchmark implementation with `keyedRepeat` replaced by a list matched by position
+// and requires the comparison to reject it.
 
 import { chromium } from '@playwright/test';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { isEntryPoint } from '../../scripts/lib/entry-point.mjs';
 import { runGuard, UsageError } from '../../scripts/statebloom-guards/lib.mjs';
 import { bundleEntry, gzipSize } from '../../scripts/statebloom-guards/size-budget.mjs';
@@ -35,6 +40,8 @@ const ORIGIN = 'http://benchmark.test';
 
 const ENTRY = join(BENCHMARKS_DIR, 'statebloom/src/main.ts');
 const INSTRUMENTED = join(BENCHMARKS_DIR, 'gate/instrumented.ts');
+const COMPONENTS = join(BENCHMARKS_DIR, 'gate/components-page.ts');
+const COMPONENTS_INSTRUMENTED = join(BENCHMARKS_DIR, 'gate/components-instrumented.ts');
 const DEVELOPMENT = {
   minify: false,
   define: {
@@ -44,26 +51,160 @@ const DEVELOPMENT = {
   },
 };
 
-/**
- * Each operation: the clicks that set it up, the click that is counted, and the rows it leaves. The
- * nine operations are upstream's, without its warm-up rounds, which only matter to a timing.
- */
-const row = (n, target) => `tbody > tr:nth-of-type(${n}) ${target}`;
-const OPERATIONS = {
-  create: { setup: [], click: '#run', rows: 1000 },
-  replace: { setup: ['#run'], click: '#run', rows: 1000 },
-  update: { setup: ['#run'], click: '#update', rows: 1000 },
-  select: {
-    setup: ['#run', row(5, 'td:nth-of-type(2) > a')],
-    click: row(2, 'td:nth-of-type(2) > a'),
-    rows: 1000,
-  },
-  swap: { setup: ['#run'], click: '#swaprows', rows: 1000 },
-  remove: { setup: ['#run'], click: row(4, 'td:nth-of-type(3) > a > span'), rows: 999 },
-  createMany: { setup: [], click: '#runlots', rows: 10_000 },
-  append: { setup: ['#run'], click: '#add', rows: 2000 },
-  clear: { setup: ['#run'], click: '#clear', rows: 0 },
+/** Two frames: whatever the last action scheduled has rendered by then. */
+const settle = (page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  );
+
+/** A click from the page's own script, so that no pointer moves over the rows. */
+const press = async (page, selector) => {
+  await page.evaluate((target) => document.querySelector(target).click(), selector);
+  await settle(page);
 };
+
+/**
+ * One operation of the benchmark implementation: the clicks that set it up, the click that is
+ * counted, and the rows it leaves.
+ */
+const benchmarkOperation = (setup, click, rows) => ({
+  setup: async (page) => {
+    for (const selector of setup) await press(page, selector);
+  },
+  act: (page) => page.evaluate((target) => document.querySelector(target).click(), click),
+  state: (page) => page.evaluate(() => document.querySelectorAll('tbody > tr').length),
+  expected: rows,
+});
+
+/** The nine operations of upstream, without its warm-up rounds, which only matter to a timing. */
+const row = (n, target) => `tbody > tr:nth-of-type(${n}) ${target}`;
+const BENCHMARK_OPERATIONS = {
+  create: benchmarkOperation([], '#run', 1000),
+  replace: benchmarkOperation(['#run'], '#run', 1000),
+  update: benchmarkOperation(['#run'], '#update', 1000),
+  select: benchmarkOperation(
+    ['#run', row(5, 'td:nth-of-type(2) > a')],
+    row(2, 'td:nth-of-type(2) > a'),
+    1000
+  ),
+  swap: benchmarkOperation(['#run'], '#swaprows', 1000),
+  remove: benchmarkOperation(['#run'], row(4, 'td:nth-of-type(3) > a > span'), 999),
+  createMany: benchmarkOperation([], '#runlots', 10_000),
+  append: benchmarkOperation(['#run'], '#add', 2000),
+  clear: benchmarkOperation(['#run'], '#clear', 0),
+};
+
+const GRID = 'sb-table [role="grid"]';
+const scrollBy = async (page, pixels) => {
+  await page.evaluate(
+    ([grid, by]) => (document.querySelector(grid).scrollTop += by),
+    [GRID, pixels]
+  );
+};
+/** Starts far from the top, where rows are kept above and below the view. */
+const scrollToMiddle = async (page) => {
+  await scrollBy(page, 1000 * 32);
+  await settle(page);
+};
+/** The first row that is in view, by its cell's text. */
+const firstRowInView = (page) =>
+  page.evaluate((grid) => {
+    const container = document.querySelector(grid);
+    const top = container.querySelector('[role="row"]').getBoundingClientRect().bottom;
+    const cells = container.querySelectorAll('[role="row"] > [role="gridcell"]:first-child');
+    const inView = [...cells]
+      .map((cell) => ({ text: cell.textContent.trim(), y: cell.getBoundingClientRect().top }))
+      .filter(({ y }) => y >= top - 1)
+      .toSorted((a, b) => a.y - b.y);
+    return inView[0]?.text;
+  }, GRID);
+const activeRow = (page) =>
+  page.evaluate(() => {
+    const id = document.activeElement?.getAttribute('aria-activedescendant');
+    const active = id ? document.getElementById(id) : document.activeElement;
+    return active?.closest('[role="row"]')?.getAttribute('aria-rowindex') ?? null;
+  });
+const fieldState = (page) =>
+  page.evaluate(() => {
+    const input = document.querySelector('sb-declarative-form input');
+    return `${input.value} ${input.getAttribute('aria-invalid')}`;
+  });
+/** Types two characters, leaves the field so that it validates while typing, and comes back. */
+const touchField = async (page) => {
+  const input = page.locator('sb-declarative-form input');
+  await input.pressSequentially('ab');
+  await input.blur();
+  await settle(page);
+  await input.focus();
+};
+const dialogOpen = (page) => page.evaluate(() => document.querySelector('sb-overlay dialog').open);
+
+const COMPONENT_OPERATIONS = {
+  tableScrollByRow: {
+    setup: scrollToMiddle,
+    act: (page) => scrollBy(page, 32),
+    state: firstRowInView,
+    expected: '1001:0',
+  },
+  tableScrollByPage: {
+    setup: scrollToMiddle,
+    act: (page) => scrollBy(page, 20 * 32),
+    state: firstRowInView,
+    expected: '1020:0',
+  },
+  tableMoveCursorDown: {
+    setup: async (page) => {
+      await page.locator(GRID).focus();
+      await page.keyboard.press('ArrowDown');
+    },
+    act: (page) => page.keyboard.press('ArrowDown'),
+    state: activeRow,
+    // The header is row 1.
+    expected: '4',
+  },
+  formTypeCharacter: {
+    setup: touchField,
+    act: (page) => page.keyboard.type('c'),
+    state: fieldState,
+    expected: 'abc false',
+  },
+  dialogOpen: {
+    setup: async () => {},
+    act: (page) => press(page, '#open'),
+    state: dialogOpen,
+    expected: true,
+  },
+  dialogClose: {
+    setup: (page) => press(page, '#open'),
+    act: (page) => press(page, '[data-overlay-close]'),
+    state: dialogOpen,
+    expected: false,
+  },
+};
+
+/**
+ * The two pages. `meters` are the page globals counted in the production build, under the key each
+ * one's counts take (`null`: its counts are spread into the operation's).
+ */
+const PAGES = [
+  {
+    html: () => readFileSync(join(BENCHMARKS_DIR, 'statebloom/index.html'), 'utf8'),
+    ready: '#run',
+    entry: ENTRY,
+    instrumented: INSTRUMENTED,
+    meters: { dom: 'domCounts' },
+    operations: BENCHMARK_OPERATIONS,
+  },
+  {
+    html: () =>
+      '<!doctype html><meta charset="utf-8"><main></main><script type="module" src="/src/main.ts"></script>',
+    ready: GRID,
+    entry: COMPONENTS,
+    instrumented: COMPONENTS_INSTRUMENTED,
+    meters: { dom: 'domCounts', work: 'workCounts' },
+    operations: COMPONENT_OPERATIONS,
+  },
+];
 
 /** Replaces `keyedRepeat` by a list matched by position: the regression the gate must notice. */
 const unkeyed = {
@@ -82,14 +223,14 @@ const unkeyed = {
   },
 };
 
-/** Runs every operation in a fresh page and returns what `counter`, a page global, counted. */
-async function countOperations(browser, script, counter) {
+/** Runs every operation of `target` in a fresh page and returns what the `meters` counted. */
+async function countOperations(browser, target, script, meters) {
   const page = await browser.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   try {
     await page.addInitScript({ path: join(BENCHMARKS_DIR, 'gate/page-probe.js') });
-    const html = readFileSync(join(BENCHMARKS_DIR, 'statebloom/index.html'), 'utf8');
+    const html = target.html();
     await page.route('**/*', (route) => {
       const { pathname } = new URL(route.request().url());
       if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: html });
@@ -99,30 +240,31 @@ async function countOperations(browser, script, counter) {
       return route.fulfill({ contentType: 'text/css', body: '' });
     });
     const counts = {};
-    for (const [name, { setup, click, rows }] of Object.entries(OPERATIONS)) {
+    for (const [name, { setup, act, state, expected }] of Object.entries(target.operations)) {
       await page.goto(`${ORIGIN}/`);
-      await page.locator('#run').waitFor();
-      const outcome = await page.evaluate(
-        async ([setupClicks, countedClick, counterName]) => {
-          const press = async (selector) => {
-            document.querySelector(selector).click();
-            // Two frames: whatever the click scheduled has rendered by then.
-            await new Promise((resolve) =>
-              requestAnimationFrame(() => requestAnimationFrame(resolve))
-            );
-          };
-          for (const selector of setupClicks) await press(selector);
-          window[counterName].reset();
-          await press(countedClick);
-          const measured = window[counterName].read();
-          return { measured, rows: document.querySelectorAll('tbody > tr').length };
-        },
-        [setup, click, counter]
+      await page.locator(target.ready).waitFor();
+      await settle(page);
+      await setup(page);
+      await settle(page);
+      await page.evaluate((globals) => {
+        for (const global of globals) window[global].reset();
+      }, Object.values(meters));
+      await act(page);
+      await settle(page);
+      const measured = await page.evaluate(
+        (entries) => entries.map(([key, global]) => [key, window[global].read()]),
+        Object.entries(meters)
       );
-      if (outcome.rows !== rows) {
-        throw new Error(`${name} left ${outcome.rows} rows instead of ${rows}`);
+      const left = await state(page);
+      if (left !== expected) {
+        throw new Error(
+          `${name} left ${JSON.stringify(left)} instead of ${JSON.stringify(expected)}`
+        );
       }
-      counts[name] = outcome.measured;
+      counts[name] = Object.assign(
+        {},
+        ...measured.map(([key, value]) => (key === 'work' ? value : { [key]: value }))
+      );
     }
     if (errors.length > 0) throw new Error(`the page threw: ${errors.join('; ')}`);
     return counts;
@@ -131,39 +273,54 @@ async function countOperations(browser, script, counter) {
   }
 }
 
+/** The counts of both pages; `production` and `development` hold one bundle for each page. */
+async function countPages(browser, production, development) {
+  const operations = {};
+  for (const [index, target] of PAGES.entries()) {
+    const counted = await countOperations(browser, target, production[index], target.meters);
+    const signals = await countOperations(browser, target, development[index], {
+      signals: 'signalCounts',
+    });
+    for (const name of Object.keys(target.operations)) {
+      operations[name] = { ...counted[name], ...signals[name] };
+    }
+  }
+  return operations;
+}
+
 /**
- * Builds the runtime, counts, and checks that the counts repeat. `blind` is true when the planted
+ * Builds the packages, counts, and checks that the counts repeat. `blind` is true when the planted
  * regression has the same counts, which means the implementation is itself unkeyed or the counters
  * miss the difference.
  */
 export async function measureCounts() {
-  const built = spawnSync('pnpm', ['--filter', '@statebloom/view...', 'run', 'build'], {
+  const built = spawnSync('pnpm', ['--filter', '@statebloom/ui...', 'run', 'build'], {
     cwd: REPO_ROOT,
     stdio: 'inherit',
   });
-  if (built.status !== 0) throw new Error('building @statebloom/view failed');
-  const production = await bundleEntry(ENTRY);
-  const development = await bundleEntry(INSTRUMENTED, DEVELOPMENT);
+  if (built.status !== 0) throw new Error('building @statebloom/ui failed');
+  const production = await Promise.all(PAGES.map(({ entry }) => bundleEntry(entry)));
+  const development = await Promise.all(
+    PAGES.map(({ instrumented }) => bundleEntry(instrumented, DEVELOPMENT))
+  );
   const planted = await bundleEntry(ENTRY, { plugins: [unkeyed] });
 
   const browser = await chromium.launch();
   try {
-    const once = async (script = production) => {
-      const dom = await countOperations(browser, script, 'domCounts');
-      const signals = await countOperations(browser, development, 'signalCounts');
-      const operations = Object.fromEntries(
-        Object.keys(OPERATIONS).map((name) => [name, { dom: dom[name], signals: signals[name] }])
-      );
-      return { bytes: gzipSize(production), operations };
-    };
-    const counts = await once();
+    const bytes = gzipSize(production[0]);
+    const counts = { bytes, operations: await countPages(browser, production, development) };
     for (let repeat = 2; repeat <= REPEATS; repeat += 1) {
-      const differences = compareCounts(counts, await once());
+      const operations = await countPages(browser, production, development);
+      const differences = compareCounts(counts, { bytes, operations });
       if (differences.length > 0) {
         throw new Error(`run ${repeat} differs from run 1:\n  ${differences.join('\n  ')}`);
       }
     }
-    const blind = compareCounts(counts, await once(planted)).length === 0;
+    // Only the first page is replaced, so only its operations are counted again.
+    const unkeyedCounts = await countOperations(browser, PAGES[0], planted, PAGES[0].meters);
+    const blind = Object.entries(unkeyedCounts).every(([name, { dom }]) =>
+      isDeepStrictEqual(dom, counts.operations[name].dom)
+    );
     return { counts, blind };
   } finally {
     await browser.close();

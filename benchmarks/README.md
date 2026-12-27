@@ -83,6 +83,12 @@ Node versions bundle different zlib builds and every byte of a runtime change wo
 new baseline. Each run repeats the counts three times and proves that it can fail, by measuring a list
 that is matched by position in place of `keyedRepeat`.
 
+The same command counts a second page (`gate/components-page.ts`) with published components: a table
+of 100,000 rows and 20 columns is scrolled by one row and by one page and its cursor moved, one
+character is typed in a validated form field, and a dialog is opened and closed. For these it also
+counts the calls of cell functions and how often the page and each component rendered. Its bundle
+size is not held.
+
 **Timing, before a release.** `pnpm bench:gate <results file>` compares a measured run with the
 timing baseline. It runs only on the machine the baseline came from and refuses in CI, where
 the machine is different and shared. Each benchmark's tolerance is three times the deviation between
