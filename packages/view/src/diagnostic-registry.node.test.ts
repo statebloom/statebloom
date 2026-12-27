@@ -41,6 +41,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB206: { anchor: 'cleanup-outside-scope', name: 'CLEANUP_OUTSIDE_SCOPE' },
   SB207: { anchor: 'style-properties-position', name: 'STYLE_PROPERTIES_POSITION' },
   SB208: { anchor: 'script-url-refused', name: 'SCRIPT_URL_REFUSED' },
+  SB209: { anchor: 'script-binding-refused', name: 'SCRIPT_BINDING_REFUSED' },
   SB301: { anchor: 'callback-prop-intercepted', name: 'CALLBACK_PROP_INTERCEPTED' },
   SB302: { anchor: 'invalid-attribute-value', name: 'INVALID_ATTRIBUTE_FALLBACK' },
   SB303: { anchor: 'undeclared-event', name: 'UNDECLARED_EVENT' },

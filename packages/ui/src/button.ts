@@ -27,6 +27,7 @@ import {
   declareElement,
   type ElementOptions,
   type FactoryOptions,
+  setCheckedAttribute,
 } from '@statebloom/view/element';
 import {
   defineElement,
@@ -345,7 +346,7 @@ function attributesRef(attrs: ButtonAttributes | undefined): (element?: Element)
     const next = new Set<string>();
     for (const [name, value] of Object.entries(attrs)) {
       if (value === undefined || OWNED_ATTRIBUTES.has(name)) continue;
-      element.setAttribute(name, String(value));
+      setCheckedAttribute(element, name, String(value));
       next.add(name);
     }
     for (const name of appliedAttributes.get(element) ?? []) {

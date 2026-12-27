@@ -201,7 +201,8 @@ export interface VirtualListOptions<Row> {
    * Test seam: derive arbitrary attributes (e.g. `data-task-id` / `data-task-title`) from a row.
    * Each returned entry with a defined value is set on the row host element; entries whose value
    * is undefined (and any key no longer returned when a pooled host is reused for another row)
-   * are removed so attributes never leak across rows. Generic across tasks.
+   * are removed so attributes never leak across rows. Generic across tasks. An `on*` attribute is
+   * refused as `render()` refuses one (SB209).
    */
   rowAttrs?: (row: Row) => Record<string, string | undefined>;
   rowHeight: number;

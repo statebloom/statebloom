@@ -8,6 +8,7 @@ import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 // The package's own batching `render()` wrapper, not lit-html's raw export, so each row's per-row
 // render effect gets the same auto-batched `@event=` handlers every consumer does.
 import { render } from './render.js';
+import { setCheckedAttribute } from './script-sinks.js';
 import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
 import { cancelEdit, commitEdit, endEdit } from './vlist-editing.js';
@@ -257,7 +258,7 @@ function makeEntry<Row>(s: VListState<Row>): PoolEntry<Row> {
         const nextKeys: string[] = [];
         for (const [key, value] of Object.entries(attrs)) {
           if (value === undefined) continue;
-          host.setAttribute(key, value);
+          setCheckedAttribute(host, key, value);
           nextKeys.push(key);
         }
         appliedRowAttrKeys = nextKeys;

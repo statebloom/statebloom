@@ -1,6 +1,7 @@
 // The check that keeps a link from running script. A `javascript:` or `vbscript:` link runs its body
 // in the page, and a `data:` link opens a document its author wrote. Every other scheme passes, and
-// so does every relative URL.
+// so does every relative URL. The guard of `render()` (`script-sinks.ts`) reads the scheme here too,
+// and refuses the first two only.
 //
 // The scheme is read as the URL parser reads it (https://url.spec.whatwg.org/#concept-basic-url-parser):
 //   - Leading U+0000 to U+0020 is skipped. Nothing else is: a leading no-break space or byte order
@@ -17,11 +18,31 @@ import { emitDiagnostic } from './diagnostics.js';
 
 // oxlint-disable-next-line no-control-regex -- the URL parser skips exactly these
 const SKIPPED_BY_URL_PARSER = /^[\0- ]+|[\t\n\r]/g;
-const SCRIPT_SCHEME = /^(?:javascript|vbscript|data):/i;
+const SCRIPT_SCHEME = /^(?:javascript|vbscript):/i;
+// Settles most URLs without a copy.
+// oxlint-disable-next-line no-control-regex -- as above
+const MAY_RUN_SCRIPT = /^[\0- ]*[jv]/i;
+const DATA_SCHEME = /^data:/i;
+
+/** `url` without the characters the URL parser skips, so its scheme is what it starts with. */
+export function urlStart(url: string): string {
+  return url.replaceAll(SKIPPED_BY_URL_PARSER, '');
+}
+
+/** Whether the URL parser would read `url` as `javascript:` or `vbscript:`, which `render()` refuses. */
+export function runsScript(url: string): boolean {
+  return MAY_RUN_SCRIPT.test(url) && SCRIPT_SCHEME.test(urlStart(url));
+}
+
+/** Whether `prefix` is a script URL, or text added to its end could make it one. */
+export function couldBecomeScriptUrl(prefix: string): boolean {
+  const start = urlStart(prefix).toLowerCase();
+  return runsScript(start) || 'javascript:'.startsWith(start) || 'vbscript:'.startsWith(start);
+}
 
 /** Whether the URL parser would read `url` as `javascript:`, `vbscript:` or `data:`. */
 export function isScriptUrl(url: string): boolean {
-  return SCRIPT_SCHEME.test(url.replaceAll(SKIPPED_BY_URL_PARSER, ''));
+  return runsScript(url) || DATA_SCHEME.test(urlStart(url));
 }
 
 // A template that renders again passes the same URL again: still one mistake.

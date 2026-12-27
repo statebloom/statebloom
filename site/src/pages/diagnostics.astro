@@ -493,7 +493,26 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <p>
     <strong>Fix:</strong> find where the URL comes from, and link to one with another scheme. For an
     action, such as <code>javascript:void(0)</code> with a click handler, use a
-    <code>&lt;button&gt;</code>. See <a href="/security/#not-escaped">the security model</a>.
+    <code>&lt;button&gt;</code>. See <a href="/security/#data-urls">the security model</a>.
+  </p>
+
+  <h3 id="script-binding-refused"><span id="SB209"></span>Script binding refused <code class="diag-code">{codeOf('script-binding-refused')}</code></h3>
+
+  <p>
+    <code>render()</code> got a value that would run as script: a <code>javascript:</code> or
+    <code>vbscript:</code> URL in a link, form target or frame, any value of an <code>on*</code>
+    attribute, any value of <code>srcdoc</code>, <code>.innerHTML</code>, <code>.outerHTML</code>
+    or the text of a <code>&lt;script&gt;</code>, or any value in the address of a
+    <code>&lt;script&gt;</code>. The message names the element and the attribute. It
+    does not print the value, which can hold private data. Development builds throw before the value is
+    written. Production builds write something that does nothing instead.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind an event with <code>@click={'${handler}'}</code>, not
+    <code>onclick</code>. Check a link from data with <code>safeUrl()</code>. Render markup as an
+    <code>html</code> template. If your application wrote or sanitized the value, wrap it in
+    <code>trustedHtml()</code> or <code>trustedUrl()</code>. See
+    <a href="/security/#refused">the security model</a>.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>

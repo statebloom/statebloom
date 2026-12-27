@@ -59,7 +59,7 @@
 // {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
 // caller-invoked {@link defineToaster} helper, not a module-load side-effect.
 import { html, nothing } from 'lit-html';
-import { render } from '../render.js';
+import { processValue, render } from '../render.js';
 import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
@@ -751,7 +751,7 @@ export class ToasterElement extends HTMLElementBase {
         ${repeat(
           this.visibleToasts(),
           (toast) => toast.id,
-          (toast) => this.toastTemplate(toast)
+          (toast) => processValue(this.toastTemplate(toast), undefined)
         )}
       </div>
     `;

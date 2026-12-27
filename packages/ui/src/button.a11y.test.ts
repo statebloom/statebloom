@@ -362,4 +362,13 @@ describe('button — name/value/form/id/attrs passthrough', () => {
     draw({});
     expect(btn.hasAttribute('aria-expanded')).toBe(false);
   });
+
+  it('refuses an attrs name that would run as script, which untyped code can pass', () => {
+    const attrs = { onclick: 'x' } as unknown as NonNullable<
+      NonNullable<Parameters<typeof button>[0]>['attrs']
+    >;
+    const root = document.createElement('div');
+    expect(() => render(button({ attrs }, 'Menu'), root)).toThrow('[SB209]');
+    expect(root.querySelector('[onclick]')).toBeNull();
+  });
 });

@@ -775,16 +775,15 @@ value is unchanged.
 `map` and `join` need no wrapper. Their generators run the item callback while lit-html commits, after
 the walk of the outer template, but `render()` wraps a one-shot iterator so each template it yields is
 walked as the commit pulls it, and the handlers in it run in `batch()` like the ones `items.map`
-produces. Only an iterator is wrapped, never a re-iterable collection such as a `Set`: lit-html would
-iterate a wrapper the same way, but a new wrapper on every render would change the identity a `guard`
-dependency compares. A `Set` of templates is therefore not walked; spread it into an array first.
-`guard`'s callback and `repeat`'s item callback are not iterators and stay out of reach, which is why
+produces. A re-iterable collection such as a `Set` is wrapped the same way between tags. Among the
+arguments of a directive it is left alone, because a new wrapper on every render would change the
+identity a `guard` dependency compares. What `guard`, `until` and the like return is walked when they
+return it (see `script-sinks.ts`). lit-html's own `repeat` commits its rows itself, which is why
 `keyedRepeat` exists.
 
 `cache`, `until`, `guard`, `when`, `choose`, `join`, `async-append` and `async-replace` are not
-curated: none has shown a gap the way keyed lists and refs did. `until`, `async-append` and
-`async-replace` resolve or stream values asynchronously, a different hazard from `repeat`'s lazy
-callback, so each would need its own auto-batching review.
+curated: none has shown a gap the way keyed lists and refs did. `async-append` also commits its items
+itself, so `render()` neither batches nor checks what is in them.
 
 `styleProperties` is in its own module, `style-properties.ts`: a bundler keeps lit-html's `repeat` and
 `ref` modules once anything imports them, and the virtual list needs neither. It is owned rather than
@@ -855,6 +854,54 @@ It does not check where a link leads, so a link to another site passes.
 `data:` is refused for links only. An SVG or bitmap `data:` URL in an `<img>` runs no script, so
 `<sb-avatar>` in `@statebloom/ui` writes its `src` without the check.
 
+The guard of `render()` uses the same reading of the scheme and refuses `javascript:` and
+`vbscript:` only. A `data:` document gets an origin of its own, so in a link, a frame or a form it
+does not run in the page, and `<a download href="data:text/csv,…">` is a working feature. The two
+differ because `safeUrl` is asked about a link from data, where a `data:` document is never wanted,
+while the guard sees every binding of an application and must not break one that works.
+
+The address of a `<script>` is the exception. There a `data:` URL is code in the page's own origin, and
+so is what any other address loads. WebKit runs an SVG `<script href>` that lit-html cloned from a
+template; the other engines run none. The guard therefore refuses every value that is part of such an
+address, a relative one included, without `trustedUrl`. A check of the scheme would say nothing about
+the code.
+
+## script-sinks.ts
+
+`render()` refuses a bound value that would run as script. The guard sits in the walk that batches
+handlers, because that walk already visits every template before lit-html writes anything, so a
+refusal in development leaves the DOM as it was.
+
+lit-html has a hook for this, `setSanitizer`, but only in its development build. A check of the text
+before each value cannot work either: in `href="${a}${b}"` the text before `b` names no attribute, and
+a directive (`href=${live(url)}`) gives its value only during the commit. So each template is read once
+by a scanner that follows lit-html's own, and a directive at a checked position is replaced by a
+subclass that passes its results through the check. Class-based directives are lit-html's public API,
+and `repeat.ts` derives a class in the same way.
+
+What a refused value becomes in production depends on the position:
+
+- A link, frame, handler or script address attribute is removed.
+- A form target becomes `javascript:void 0//`. Without an `action`, a form submits to the page's own
+  address, and with `GET` its fields go into the URL. The other values of the attribute are left out,
+  because a `%0A` in one would end the comment and run what follows it.
+- A URL property gets the same address, since an empty `href` is a link to the page.
+- A property that takes markup or the address of a script becomes empty.
+
+`trustedHtml` and `trustedUrl` return a directive. It writes the plain value, so lit-html still skips
+an unchanged one, and data cannot forge it: JSON holds no class. Neither creates a Trusted Types
+policy. An application that enforces them has a policy already, and a second one that accepts any
+string would defeat it.
+
+Out of reach, and listed on the Security page: an element directive such as `ref`, `unsafeHTML`,
+`unsafeStatic`, a directive that commits templates itself (`asyncAppend`, and the updates of lit-html's
+`repeat`), and a template compiled ahead of time, which has no `strings`. A template that lit-html
+itself misreads, such as one that binds the same attribute twice, can shift its values to other
+positions. lit-html's development build throws for that one.
+
+The cost of a render is one `WeakMap` lookup per template that has values, and one check per bound URL.
+A template is read again only when its `strings` are new.
+
 ## view.ts
 
 ES module `export … from` evaluates every source module the moment anything is imported from the
@@ -889,7 +936,8 @@ The included names and their reasons:
 - `keyedRepeat`, `createRef` and `ref` are the owned template directives.
 - `fromObject` and `cx` are the small, dependency-free helpers the basic tutorial uses.
 - `safeUrl` is what a template needs to bind a link from data, and `@statebloom/ui`'s breadcrumb
-  imports it from here.
+  imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
+  this entry exports.
 - Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
   exported at root-barrel parity rather than at the minimum their callers import.
 - The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, which

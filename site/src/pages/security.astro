@@ -2,30 +2,41 @@
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 import { PUBLIC_REPO } from '../../scripts/lib/public-repo.mjs';
-// Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts.
+// Each statement about escaping on this page is pinned by packages/view/src/render.security.test.ts,
+// and each refused binding by script-sinks.test.ts and script-sinks.browser.test.ts beside it.
 
 const textAndAttr = `const name = signal('<img src=x onerror=alert(1)>');
 
 html\`<p title=\${name()}>\${name()}</p>\`;
 // The text node and the title attribute both hold the string literally.`;
 
-const urlAttr = `// Wrong: the value is written verbatim, so this link runs script when clicked.
-html\`<a href=\${userUrl}>profile</a>\`;
-
-// Right: safeUrl() returns undefined for such a URL, and ifDefined() then writes no href.
+const urlAttr = `// safeUrl() returns undefined for a URL that can run script, and ifDefined() then writes no href.
 html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
+
+const refused = `// Throws SB209 in development. In production the link has no href.
+html\`<a href=\${'javascript:alert(1)'}>profile</a>\`;
+
+// An event handler is a function, bound with @.
+html\`<button @click=\${save}>Save</button>\`;
+
+// Markup your application sanitized.
+html\`<div .innerHTML=\${trustedHtml(sanitize(article.body))}></div>\`;`;
+
+const trustedTypes = `const policy = trustedTypes.createPolicy('app', { createHTML: sanitize });
+
+html\`<div .innerHTML=\${trustedHtml(policy.createHTML(article.body))}></div>\`;`;
 ---
 <DocsLayout
   title="Security model"
-  description="What html and render escape and what they leave to you, projected content, the escape hatches, untrusted route params and how to report a vulnerability."
+  description="What html and render escape, what they refuse and what they leave to you, projected content, the escape hatches, untrusted route params and how to report a vulnerability."
 >
   <h1>Security model of <code>html</code> and <code>render</code></h1>
 
   <p>
     <code>html</code>, <code>svg</code> and <code>render</code> from <code>@statebloom/view</code>
-    are built on lit-html. <code>render</code> wraps lit-html's renderer to batch event handlers and
-    changes nothing about how values reach the DOM. StateBloom adds no sanitizer: the protection
-    comes from how lit-html separates the template from the values bound into it.
+    are built on lit-html, which keeps the template apart from the values bound into it.
+    <code>render</code> wraps lit-html's renderer to batch event handlers and to refuse a value that
+    would run as script. It is not a sanitizer: it does not clean markup.
   </p>
 
   <h2 id="escaped">What is escaped</h2>
@@ -50,38 +61,107 @@ html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
   </ul>
   <CodeBlock lang="ts" code={textAndAttr} />
 
-  <h2 id="not-escaped">What is not escaped</h2>
+  <h2 id="refused">What is refused</h2>
+  <p>
+    Escaping keeps a value inside its attribute or property, but some of those run what they hold.
+    <code>render</code> refuses these values:
+  </p>
   <ul>
     <li>
-      <strong>URL attributes.</strong> Escaping keeps a value inside its attribute, but
-      <code>href</code> is still a URL. A
-      <code>javascript:</code> value is written verbatim. Pass the URL of any link that comes from a
-      user through <code>safeUrl()</code>.
+      <strong>A script URL</strong>, <code>javascript:</code> or <code>vbscript:</code>, in
+      <code>href</code>, <code>action</code> or <code>formaction</code>, in the <code>src</code> of a
+      frame or <code>&lt;embed&gt;</code>, in the <code>data</code> of an
+      <code>&lt;object&gt;</code>, and in an SVG animation that can set a link. SVG and MathML links
+      count too. The attribute is read as a whole, so a URL split over several values is found.
     </li>
     <li>
-      <strong>Property bindings.</strong> <code>.prop={'${value}'}</code> assigns the value to the
-      DOM property unchanged. What the property does with it, for example parsing it as markup, is
-      up to the property.
+      <strong>Every value of an <code>on*</code> attribute</strong> (<code>onclick</code>, not
+      <code>@click</code>), a function included. The browser runs the attribute's text as code.
+    </li>
+    <li>
+      <strong>Every value that is parsed as markup or code</strong>: <code>srcdoc</code>,
+      <code>.innerHTML</code>, <code>.outerHTML</code> and the text of a <code>&lt;script&gt;</code>.
+    </li>
+    <li>
+      <strong>Every value in the address of a <code>&lt;script&gt;</code></strong>: its
+      <code>src</code>, or its <code>href</code> in SVG. The address decides which code runs, so the
+      scheme does not matter: a relative URL and a <code>data:</code> URL are refused too.
+    </li>
+  </ul>
+  <CodeBlock lang="ts" code={refused} />
+  <p>
+    Development builds throw <a href="/diagnostics/#script-binding-refused">SB209</a> and the value is
+    not written. Production builds do not throw. They write something that does nothing: a link or a
+    frame gets no URL, markup becomes empty, and a form gets an <code>action</code> that submits
+    nothing, so its fields do not end up in the page's own address. A page with no build step, where
+    <code>process.env.NODE_ENV</code> does not exist, behaves like a production build.
+  </p>
+  <p>
+    The same check covers a value from a directive such as <code>live</code>, the templates in
+    <code>keyedRepeat</code> and other collections, the grid's <code>rowAttrs</code> and the
+    <code>attrs</code> of <code>button()</code>. The properties and URL attributes of a custom element
+    are its own, so they are not checked.
+  </p>
+
+  <h3 id="trusted">Allowing a value</h3>
+  <p>
+    <code>trustedHtml(value)</code> allows markup and <code>trustedUrl(value)</code> allows a script
+    URL or the address of a <code>&lt;script&gt;</code>. Neither checks anything, so use them only for what your application wrote or sanitized.
+    Nothing allows an <code>on*</code> attribute: bind the function with <code>@</code>.
+  </p>
+  <p>
+    On a page that enforces Trusted Types, the browser accepts only a <code>TrustedHTML</code>, or a
+    <code>TrustedScriptURL</code> for the address of a script, from one of your policies.
+    <code>render</code> takes one as it is, or in <code>trustedHtml</code> or <code>trustedUrl</code>.
+    StateBloom creates no policy of its own; lit-html creates one named <code>lit-html</code> for its
+    templates.
+  </p>
+  <CodeBlock lang="ts" code={trustedTypes} />
+
+  <h3 id="data-urls"><code>data:</code> URLs and <code>safeUrl()</code></h3>
+  <p>
+    <code>render</code> writes a <code>data:</code> URL everywhere but in the address of a
+    <code>&lt;script&gt;</code>, where it would be code in your page. Browsers do not follow a link to
+    one, and a frame that shows one has an origin of its own, so its script cannot reach the page.
+    Images and downloads use <code>data:</code> URLs for good reasons.
+  </p>
+  <p>
+    <code>safeUrl(url)</code> is stricter, because it is for a link that comes from a user. It returns
+    the URL unchanged, or <code>undefined</code> when its scheme is <code>javascript:</code>,
+    <code>vbscript:</code> or <code>data:</code>. The link then has no destination, and nothing
+    throws. Both read the scheme as the browser does, so leading spaces, embedded line breaks and mixed
+    case do not hide it. Relative URLs and every other scheme pass. Neither checks where a link leads:
+    if a link must stay on your site or use <code>https:</code>, check that too.
+  </p>
+  <CodeBlock lang="ts" code={urlAttr} />
+  <p>
+    <code>breadcrumb()</code> and <code>skipLink()</code> already check their <code>href</code> with
+    <code>safeUrl()</code>.
+  </p>
+
+  <h2 id="not-escaped">What is not checked</h2>
+  <ul>
+    <li>
+      <strong>Other property bindings.</strong> <code>.prop={'${value}'}</code> assigns the value to
+      the DOM property unchanged.
+    </li>
+    <li>
+      <strong>Styles.</strong> A <code>style</code> binding, and the values of
+      <code>styleProperties</code>, can carry <code>url()</code>, which the browser fetches.
     </li>
     <li>
       <strong>The template literal itself.</strong> Building the template text from user input, so
       that it is not bound as a value, makes that input trusted markup. Pass user input only
       through <code>{'${}'}</code> bindings.
     </li>
+    <li>
+      <strong>What <code>render</code> does not see.</strong> An element directive writes by itself:
+      a <code>ref</code> callback, or a spread directive from another library. So do lit-html's own
+      <code>repeat</code> (use <code>keyedRepeat</code>) and <code>asyncAppend</code>. lit-html's
+      <code>unsafeHTML</code> and <code>unsafeStatic</code> are marks of trust. A template compiled
+      ahead of time is not read, and neither are DOM calls your application makes.
+    </li>
   </ul>
-  <CodeBlock lang="ts" code={urlAttr} />
-  <p>
-    <code>safeUrl(url)</code> from <code>@statebloom/view</code> returns the URL unchanged, or
-    <code>undefined</code> when its scheme is <code>javascript:</code>, <code>vbscript:</code> or
-    <code>data:</code>. It reads the scheme as the browser does, so leading spaces, embedded line
-    breaks and mixed case do not hide it. Relative URLs and every other scheme pass. It does not check
-    where a link leads: if a link must stay on your site or use <code>https:</code>, check that too.
-  </p>
-  <p>
-    <code>breadcrumb()</code> and <code>skipLink()</code> already check their <code>href</code>.
-    <code>&lt;sb-avatar&gt;</code> writes its image <code>src</code> as given: an image runs no
-    script, and <code>data:</code> images are supported.
-  </p>
 
   <h2 id="content">Projected content</h2>
   <p>
@@ -94,28 +174,18 @@ html\`<a href=\${ifDefined(safeUrl(userUrl))}>profile</a>\`;`;
 
   <h2 id="escape-hatches">Escape hatches</h2>
   <p>
-    StateBloom's own APIs never turn a string into markup. Doing so takes a deliberate call in your
-    own code. <code>@statebloom/view</code> does not re-export lit-html's <code>unsafeHTML</code> or
-    <code>unsafeSVG</code>, so import them from lit-html directly. Or assign the string to one of
-    the platform's HTML sinks: <code>innerHTML</code>, <code>outerHTML</code>,
+    StateBloom's own APIs never turn a string into markup unless you mark it with
+    <code>trustedHtml()</code>. <code>@statebloom/view</code> does not re-export lit-html's
+    <code>unsafeHTML</code> or <code>unsafeSVG</code>, so using them takes an import from lit-html. The
+    platform's own HTML sinks stay open to your code: <code>innerHTML</code>, <code>outerHTML</code>,
     <code>insertAdjacentHTML</code>, <code>setHTMLUnsafe</code>, <code>iframe.srcdoc</code>,
-    <code>Range.createContextualFragment</code>, <code>DOMParser.parseFromString</code> or
+    <code>Range.createContextualFragment</code>, <code>DOMParser.parseFromString</code> and
     <code>document.write</code>.
   </p>
   <p>
-    An audit searches for each of these names. The platform defines the list, which grows as it adds
-    sinks independently of StateBloom.
-  </p>
-  <p>
-    Bindings that carry a URL or code rather than markup are not checked either. A template binding
-    to <code>href</code>, <code>src</code>, <code>action</code>, <code>formaction</code> or
-    <code>srcdoc</code> takes the string as given, so a <code>javascript:</code> URL in
-    <code>href</code> runs script. A <code>style</code> binding, and the values of
-    <code>styleProperties</code>, can carry <code>url()</code>, which the browser fetches. An
-    attribute named <code>on*</code> (<code>onclick</code>, not <code>@click</code>) bound to a
-    string creates an event-handler attribute, which runs that string as script.
-    <code>render</code> has no diagnostic or guard for any of these. Validate such values in your
-    application before you bind them, a link's URL with <code>safeUrl()</code>.
+    An audit searches for each of these names, and for <code>trustedHtml</code> and
+    <code>trustedUrl</code>. The platform defines its list, which grows as it adds sinks independently
+    of StateBloom.
   </p>
 
   <h2 id="route-params">Route params</h2>

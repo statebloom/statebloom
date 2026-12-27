@@ -15,22 +15,39 @@
 //     (`EventPart.handleEvent`, ~L1358-1364: calls `committedValue.call(host ?? element, event)` for
 //     a function, `committedValue.handleEvent(event)` otherwise). This is lit-html's own public
 //     extensibility seam, not a private reach-in.
-//   - So: walk the `TemplateResult` tree (recursing into nested `TemplateResult`s and arrays of them,
-//     the `items.map(item => html\`...\`)` shape), find values sitting at an `@event=`-preceded
-//     `strings[i]` boundary that are still plain functions, and replace them with a `{ handleEvent }`
-//     object that invokes the original function inside `batch()`, before handing the result to
-//     lit-html's real `render()` for the actual DOM work.
+//   - So: walk the `TemplateResult` tree (recursing into nested `TemplateResult`s and collections of
+//     them, the `items.map(item => html\`...\`)` shape), find the plain functions bound to an
+//     `@event`, and replace them with a `{ handleEvent }` object that invokes the original function
+//     inside `batch()`, before handing the result to lit-html's real `render()` for the DOM work.
 //
-// The `strings[i]` tail shape below matches lit-html's parser output: `html\`<button
-// @click=${fn}>\`.strings` yields `["<button @click=", ">Click</button>"]` (unquoted form); the
-// quoted form (`@click="${fn}"`) yields a tail of `"<button @click=\""`. Both end in `@<name>=`
-// optionally followed by the opening quote character; see EVENT_BINDING_TAIL.
+// The same walk refuses a value that would run as script. `script-sinks.ts` reads each template once
+// and gives the position of every value (between tags, an `@event`, or a place that can run script),
+// so one lookup per template serves both jobs.
+//
+// A directive decides its value during the commit, after the walk. At those positions its class is
+// replaced by a derived one that passes what it returns, and what it sets later, through the same
+// steps (`followerOf`).
 import {
   render as litRender,
   type RenderOptions,
   type RenderRootNode,
   type RootPart,
+  noChange,
+  nothing,
 } from 'lit-html';
+import type { AsyncDirective } from 'lit-html/async-directive.js';
+import { Directive, directive, type Part } from 'lit-html/directive.js';
+import { getCommittedValue } from 'lit-html/directive-helpers.js';
+import {
+  admit,
+  type BoundSink,
+  CHILD,
+  EVENT,
+  isTrusted,
+  type Slot,
+  templateSlots,
+  textOf,
+} from './script-sinks.js';
 import { batch } from './signals.js';
 
 /**
@@ -45,8 +62,13 @@ interface TemplateResultLike {
   readonly values: readonly unknown[];
 }
 
+type DirectiveClass = typeof AsyncDirective & {
+  /** Set by `repeat.ts`: the directive's rows went through `processValue` already. */
+  readonly rowsWalked?: boolean;
+};
+
 interface DirectiveResultLike {
-  readonly ['_$litDirective$']: unknown;
+  readonly ['_$litDirective$']: DirectiveClass;
   readonly values: readonly unknown[];
 }
 
@@ -68,14 +90,6 @@ function isTemplateResultLike(value: unknown): value is TemplateResultLike {
     'values' in value
   );
 }
-
-/**
- * Matches the tail of a `strings[i]` segment that precedes an event-binding value: `@click=` (bare
- * form) or `@click="`/`@click='` (lit-html's quoted-attribute form; the closing quote lands in the
- * next strings segment, after the value). Matches the lit-html parser output shown in the module
- * comment above.
- */
-const EVENT_BINDING_TAIL = /@[A-Za-z_$][\w$-]*=["']?$/;
 
 type EventHandlerFn = (this: unknown, event: Event) => unknown;
 
@@ -154,120 +168,237 @@ function getBatchedHandler(fn: EventHandlerFn, host: unknown): EventListenerObje
 }
 
 /**
- * Recurse into one template value: wrap it if it's itself a nested `TemplateResult`, recurse through
- * arrays (the `` items.map(item => html`...`) `` shape), or return it unchanged otherwise. Returns the
- * same reference when nothing needed wrapping, so a subtree with no event bindings allocates
- * nothing new, and it never mutates its input (lit-html's own diffing, or any other code holding a
+ * Walk one value bound between tags: wrap the handlers and check the bindings of the templates in it.
+ * Returns the same reference when nothing changed, so a subtree with nothing to wrap allocates
+ * nothing new, and never mutates its input (lit-html's own diffing, or any other code holding a
  * reference to the original value, must keep seeing the untouched original).
  *
- * Exported for `keyedRepeat` (`template-directives.ts`) to reuse: lit-html's `repeat()` directive
- * invokes its per-item template callback lazily, inside its own `RepeatDirective.render()`/
- * `update()`, which runs during lit-html's commit, strictly after `render()` below has returned
- * from this walk. A raw re-export of `repeat` would therefore run every `@event=` handler inside a
- * repeated item's template outside `batch()`, defeating the batching guarantee for exactly the items
- * most likely to have many handlers (list rows). `keyedRepeat` runs this function over each item's
- * freshly-built `TemplateResult` before handing it to lit-html's `repeat()`; see that module's header
- * for the mechanism.
+ * Exported for the callers of `repeat` (`repeat.ts`): lit-html's `repeat()` directive commits its rows
+ * itself, strictly after `render()` below has returned from this walk, so a row handed over as it is
+ * would keep raw handlers and unchecked bindings. `keyedRepeat` and the toast stack pass each row's
+ * template through this function first.
  */
 export function processValue(value: unknown, host: unknown): unknown {
-  if (Array.isArray(value)) {
-    return mapLazily(value, host);
-  }
-  if (isTemplateResultLike(value)) {
-    return wrapTemplateResult(value, host);
-  }
+  return walk(value, host, true);
+}
+
+/**
+ * `child` is true for what lit-html renders between tags, and false for a value it only passes on: a
+ * property, or an argument of a directive. There a directive has its own meaning, and a `Set` can be
+ * a `guard` dependency, whose identity must not change.
+ */
+function walk(value: unknown, host: unknown, child: boolean): unknown {
+  if (typeof value !== 'object' || value === null) return value;
+  if (Array.isArray(value)) return mapLazily(value, host, child);
+  if (isTemplateResultLike(value)) return walkTemplate(value, host);
   if (isDirectiveResultLike(value)) {
-    // A directive result (`cache(html...)`, `guard`, `until`, ...) holds its arguments in `values`,
-    // and lit-html resolves it only during the real commit, after this walk. Walk the arguments so a
-    // nested template's `@event=` handlers are wrapped like any other. Only eager template arguments
-    // are reachable: a template a directive builds lazily, during the commit, from a callback
-    // argument (`guard`'s callback, `repeat`'s item callback) is not seen here; use `keyedRepeat`
-    // for repeats. `when` and `choose` are not directives: they call their callback while the
-    // template is built and return its result, which reaches this walk as a plain `TemplateResult`.
-    const values = mapLazily(value.values, host);
-    if (values === value.values) return value;
-    return { ...value, values };
+    // The templates among the arguments (`cache(html\`...\`)`) are walked now, so a refused binding in
+    // one throws before the commit starts. What the directive returns is walked when it does.
+    const values = mapLazily(value.values, host, false);
+    const walked = values === value.values ? value : { ...value, values };
+    return child ? follow(walked, CHILD, 0) : walked;
   }
-  if (isIteratorLike(value)) {
-    return walkIterator(value, host);
+  // A form and a select element are iterable, and lit-html inserts them as nodes.
+  if (isIterable(value) && ('next' in value || (child && !('nodeType' in value)))) {
+    return walkIterable(value, host, child);
   }
   return value;
 }
 
-/** An iterator that is its own iterable: the generator lit-html's `map` and `join` return. Other
- * iterables (a `Set`, a custom collection) are not matched: they can be iterated again, so a caller may
- * rely on their identity (a `guard` dependency), which a wrapper would change on every render. */
-function isIteratorLike(value: unknown): value is Iterator<unknown> & Iterable<unknown> {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    typeof (value as Partial<Iterator<unknown>>).next === 'function' &&
-    typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] === 'function'
-  );
+function isIterable(value: object): value is Iterable<unknown> {
+  return typeof (value as Partial<Iterable<unknown>>)[Symbol.iterator] === 'function';
 }
 
 /**
- * Wrap a one-shot iterator so each item it yields is walked as it is pulled. lit-html's `map` and `join`
- * generators run their callback during the commit, after the walk of the outer template has
- * returned, and lit-html consumes the generator once. Walking at the pull covers the templates the
- * callback builds there; nothing is pulled before the commit does.
+ * Walk each item of a collection as it is pulled. The generators of lit-html's `map` and `join` run
+ * their callback during the commit, after the walk of the outer template has returned, and lit-html
+ * consumes them once. Walking at the pull covers the templates the callback builds there; nothing is
+ * pulled before the commit does.
  */
-function walkIterator(items: Iterable<unknown>, host: unknown): Iterable<unknown> {
+function walkIterable(items: Iterable<unknown>, host: unknown, child: boolean): Iterable<unknown> {
   return {
     *[Symbol.iterator]() {
-      for (const item of items) yield processValue(item, host);
+      for (const item of items) yield walk(item, host, child);
     },
   };
 }
 
 /** `Array.map` that allocates only from the first element that changes; otherwise returns `items`. */
-function mapLazily(items: readonly unknown[], host: unknown): readonly unknown[] {
+function mapLazily(items: readonly unknown[], host: unknown, child: boolean): readonly unknown[] {
   let mapped: unknown[] | undefined;
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
-    const next = processValue(item, host);
-    if (mapped === undefined) {
-      if (next === item) continue;
-      mapped = items.slice(0, i);
+    const next = walk(item, host, child);
+    if (next !== item) {
+      mapped ??= items.slice();
+      mapped[i] = next;
     }
-    mapped.push(next);
   }
   return mapped ?? items;
 }
 
 /**
- * Build a new `TemplateResult`-shaped object with any plain-function `@event=` value replaced by its
- * batched wrapper, without mutating `result`. Values already at an `@event=` position that are not
- * plain functions (`nothing`, an existing `{ handleEvent }` object, a directive result) pass through
- * unwrapped; only `typeof value === 'function'` is ever replaced. Returns `result` itself, unchanged,
- * when no value in it needed wrapping; the mapped values array is allocated lazily, at the first
- * changed value.
+ * `result` with its handlers wrapped, its bindings checked and its nested templates walked; `result`
+ * itself when nothing changed. The new values array is allocated at the first changed value.
  */
-function wrapTemplateResult(result: TemplateResultLike, host: unknown): TemplateResultLike {
+function walkTemplate(result: TemplateResultLike, host: unknown): TemplateResultLike {
   const { strings, values } = result;
+  if (values.length === 0) return result;
+  const slots = templateSlots(strings, result['_$litType$']);
   let nextValues: unknown[] | undefined;
+  // The attribute being read, when several values make it up: its text so far, and whether a value of
+  // it is known only during the commit.
+  let before = '';
+  let deferred = false;
   for (let i = 0; i < values.length; i++) {
     const value = values[i];
-    const tail = strings[i];
+    const slot = slots[i];
     let next: unknown;
-    if (tail !== undefined && typeof value === 'function' && EVENT_BINDING_TAIL.test(tail)) {
-      next = getBatchedHandler(value as EventHandlerFn, host);
+    if (slot === undefined || slot === CHILD) {
+      next = walk(value, host, slot === CHILD);
+    } else if (slot === EVENT) {
+      next = settleHandler(value, host);
     } else {
-      next = processValue(value, host);
+      const index = i - slot.first;
+      if (index === 0) {
+        before = slot.texts[0]!;
+        deferred = slot.last > slot.first && isDeferred(slot, values);
+      }
+      if (deferred || isUnsettled(slot, value)) {
+        next = followToSink(value, slot, index);
+      } else {
+        const after = slot.texts[index + 1]!;
+        next = admit(slot, value, before, after);
+        if (i < slot.last) before += textOf(next) + after;
+      }
     }
-    if (nextValues === undefined) {
-      if (next === value) continue;
-      nextValues = values.slice(0, i);
+    if (next !== value) {
+      nextValues ??= values.slice();
+      nextValues[i] = next;
     }
-    nextValues.push(next);
   }
   if (nextValues === undefined) return result;
   return { ['_$litType$']: result['_$litType$'], strings, values: nextValues };
 }
 
+/** Whether the text of an attribute with several values is complete only during the commit. */
+function isDeferred(slot: BoundSink, values: readonly unknown[]): boolean {
+  for (let i = slot.first; i <= slot.last; i++) {
+    if (values[i] === noChange || isUnsettled(slot, values[i])) return true;
+  }
+  return false;
+}
+
+/** Whether a directive decides `value`. One that `trustedHtml` or `trustedUrl` made is known now. */
+function isUnsettled(slot: BoundSink, value: unknown): boolean {
+  return isDirectiveResultLike(value) && !isTrusted(slot, value);
+}
+
+function settleHandler(value: unknown, host: unknown): unknown {
+  if (typeof value === 'function') return getBatchedHandler(value as EventHandlerFn, host);
+  return isDirectiveResultLike(value) ? follow(value, EVENT, 0) : value;
+}
+
+/** A directive that only returns its argument, so that a plain value too is checked in the commit. */
+const plain = /* @__PURE__ */ directive(
+  class extends Directive {
+    override render(value: unknown): unknown {
+      return value;
+    }
+  }
+);
+
+function followToSink(value: unknown, slot: BoundSink, index: number): unknown {
+  if (isTrusted(slot, value)) return value;
+  return follow(isDirectiveResultLike(value) ? value : (plain(value) as never), slot, index);
+}
+
 /**
- * Drop-in replacement for lit-html's `render()`: same call signature, same DOM output for every
- * binding that isn't an `@event=` position. For an `@event=` position bound to a plain function, the
+ * `result` with its directive's class replaced by the derived one that reports to `slot`. `index` is
+ * the value's place among those of its attribute.
+ */
+function follow(result: DirectiveResultLike, slot: Slot, index: number): DirectiveResultLike {
+  const base = result['_$litDirective$'];
+  if (slot === CHILD && base.rowsWalked === true) return result;
+  const follower = followerOf(base);
+  // Walked before: an outer template can hold a template that was rendered by itself already.
+  if (follower === base) return result;
+  return { ['_$litDirective$']: follower, values: [slot, index, ...result.values] };
+}
+
+/**
+ * One derived class per directive class, since lit-html keeps a directive's state for as long as the
+ * class at a position stays the same. A derived class is its own follower.
+ */
+const followers = new WeakMap<DirectiveClass, DirectiveClass>();
+
+function followerOf(base: DirectiveClass): DirectiveClass {
+  let follower = followers.get(base);
+  if (follower === undefined) {
+    follower = class extends (base as unknown as FollowableClass) {
+      #index = 0;
+      #part!: Part;
+      #slot: Slot;
+
+      override update(part: Part, [slot, index, ...values]: [Slot, number, ...unknown[]]): unknown {
+        this.#index = index;
+        this.#part = part;
+        this.#slot = slot;
+        return settle(part, slot, index, super.update(part, values));
+      }
+
+      override setValue(value: unknown): void {
+        super.setValue(settle(this.#part, this.#slot, this.#index, value));
+      }
+    } as unknown as DirectiveClass;
+    followers.set(base, follower);
+    followers.set(follower, follower);
+  }
+  return follower;
+}
+
+/** What a follower uses of its base. Only an async directive has a `setValue`, and only it calls it. */
+type FollowableClass = new (...args: unknown[]) => {
+  setValue(value: unknown): void;
+  update(part: Part, values: unknown[]): unknown;
+};
+
+/** The steps of the walk for a value a directive gave during or after the commit. */
+function settle(part: Part, slot: Slot, index: number, value: unknown): unknown {
+  if (slot === undefined || slot === CHILD) return walk(value, part.options?.host, true);
+  if (slot === EVENT) return settleHandler(value, part.options?.host);
+  if (isDirectiveResultLike(value)) return followToSink(value, slot, index);
+  if (slot.first === slot.last || slot.kind !== 'url') {
+    return admit(slot, value, slot.texts[0], slot.texts[index + 1]);
+  }
+  if (value === nothing) return value;
+  // The other values of the attribute, as lit-html holds them. Those after this one can be from the
+  // last render; each is checked again when its turn comes.
+  const committed = getCommittedValue(part as never) as unknown[];
+  let before = slot.texts[0]!;
+  for (let i = 0; i < index; i++) before += textOf(committed[i]) + slot.texts[i + 1]!;
+  let after = slot.texts[index + 1]!;
+  for (let i = index + 1; i < committed.length; i++) {
+    after += textOf(committed[i]) + slot.texts[i + 1]!;
+  }
+  const text = textOf(value === noChange ? committed[index] : value);
+  const admitted = admit(slot, text, before, after);
+  if (admitted === text) return value === noChange ? value : text;
+  // Refused. Text from a value must not follow an inert address: a line break in it would end the
+  // comment there. The next render brings the later values back.
+  if (admitted !== nothing) committed.fill('', index + 1);
+  return admitted;
+}
+
+/**
+ * Drop-in replacement for lit-html's `render()`: same call signature, and the same DOM output except
+ * that a value that would run as script is refused. That is a `javascript:` or `vbscript:` URL in a
+ * link, form target or frame, any value of an `on*` attribute, and a value the browser parses as
+ * markup (`srcdoc`, `.innerHTML`) without `trustedHtml()`, and the address of a `<script>` without
+ * `trustedUrl()`. Development throws SB209; production writes
+ * nothing that runs.
+ *
+ * For an `@event=` position bound to a plain function, the
  * handler is invoked as written, wrapped in `batch()`, so two `signal.set()` calls inside one
  * `@click` handler flush their dependent effects once instead of twice.
  *

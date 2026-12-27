@@ -537,12 +537,12 @@ describe('render() batches handlers a lit-html generator yields during the commi
     expect([...(walked as Iterable<string>)]).toEqual(['a', 'b']);
   });
 
-  it('leaves a re-iterable collection as it is, so its identity stays stable for guard', () => {
+  it('renders a re-iterable collection like any other, again and again', () => {
     const collection = new Set(['a', 'b']);
-    expect(processValue(collection, undefined)).toBe(collection);
-
     const c = document.createElement('div');
-    render(html`<p>${collection}|${'str'}</p>`, c);
-    expect(c.textContent).toBe('ab|str');
+    for (let i = 0; i < 2; i++) {
+      render(html`<p>${collection}|${'str'}</p>`, c);
+      expect(c.textContent).toBe('ab|str');
+    }
   });
 });

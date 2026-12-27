@@ -24,12 +24,11 @@
 //   - `styleProperties` is this package's own element-position directive. lit-html's `styleMap`
 //     writes its first render with `setAttribute('style', …)`, which `style-src 'self'` blocks; see
 //     its definition in `style-properties.ts`.
-//   - `until`/`async-append`/`async-replace` need their own auto-batching review before curation.
 //
 // Design decisions and rejected alternatives for each directive: packages/view/DESIGN.md,
 // `template-directives.ts`, and the README's "Curated template directives".
 import type { TemplateResult } from 'lit-html';
-// The package's own event-handler auto-batching walk, exported from `render.ts` for this reuse;
+// The package's own walk (handler batching and the script guard), exported from `render.ts` for this;
 // see that export's doc comment for the mechanism.
 import { processValue } from './render.js';
 import { repeat } from './repeat.js';
@@ -67,6 +66,7 @@ export type KeyedRepeatItemTemplate<T> = (item: T, index: number) => TemplateRes
  * So this function does not hand the author's `itemTemplate` to lit-html's `repeat()` directly. It
  * wraps it in a thin closure that calls `itemTemplate(item, index)` and then runs the same
  * `processValue` walk `render()` uses over the result, before returning it to lit-html's `repeat()`.
+ * The same walk refuses a value that would run as script, so a row is guarded like any template.
  * Every `@event=` position inside the item's template (including a further-nested `` html`...` ``
  * inside it) is wrapped in a batched `{ handleEvent }` object exactly as it would be at the top
  * level, so a `@click` handler on a `keyedRepeat`-rendered row runs inside `batch()` like every

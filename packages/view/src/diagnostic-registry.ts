@@ -215,6 +215,18 @@ export const SCRIPT_URL_REFUSED = {
   url: 'https://docs.statebloom.dev/diagnostics/#script-url-refused',
 } as const satisfies DiagnosticEntry;
 
+/** SB209: `render()` refused a bound value that would run as script. */
+export const SCRIPT_BINDING_REFUSED = {
+  anchor: 'script-binding-refused',
+  code: 'SB209',
+  name: 'SCRIPT_BINDING_REFUSED',
+  rewrite:
+    'Bind an event with @event=${handler}, a link with safeUrl(), and markup as a template; wrap markup your application wrote in trustedHtml(), and a script URL or the address of a <script> in trustedUrl().',
+  sources: ['packages/view/src/script-sinks.ts'],
+  title: 'Script binding refused',
+  url: 'https://docs.statebloom.dev/diagnostics/#script-binding-refused',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -457,6 +469,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   CLEANUP_OUTSIDE_SCOPE,
   STYLE_PROPERTIES_POSITION,
   SCRIPT_URL_REFUSED,
+  SCRIPT_BINDING_REFUSED,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,

@@ -27,3 +27,5 @@ export {
   type MessageSource,
 } from './element-declaration.js';
 export { elementFactory } from './element-factory.js';
+// For an option that takes attribute names from the caller, which no template binding sees.
+export { setCheckedAttribute } from './script-sinks.js';
