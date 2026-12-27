@@ -34,9 +34,13 @@ const USER = 'user-a';
 let origin = '';
 let http: Server | undefined;
 let bookmarks: FakeBookmarkServer;
-/** The credentials of each write the server received. */
+/** The credentials of each write the server received, in order. */
 const tokens: unknown[] = [];
-let isServerDown = false;
+/**
+ * Credentials the server answers with 401, which leaves the write queued. An answer, because a browser
+ * sends a request again by itself when its connection drops.
+ */
+let expired: string | undefined;
 /** Gets the request a worker waits for: ending it lets the worker go on. */
 let workerBlocked = Promise.withResolvers<ServerResponse>();
 
@@ -97,12 +101,12 @@ beforeAll(async () => {
         res.end(JSON.stringify(bookmarks.rows()));
       } else {
         tokens.push(req.headers.authorization);
-        if (isServerDown) {
-          req.destroy();
-          return;
-        }
+        const body = await bodyOf(req);
         const method = req.method === 'PATCH' ? 'PATCH' : 'POST';
-        const answer = await bookmarks.send({ body: await bodyOf(req), method, path });
+        const answer =
+          req.headers.authorization === expired
+            ? { body: {}, status: 401 }
+            : await bookmarks.send({ body, method, path });
         res.statusCode = answer.status;
         res.end(JSON.stringify(answer.body));
       }
@@ -128,7 +132,7 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
   beforeEach(async () => {
     bookmarks = createFakeBookmarkServer();
     tokens.length = 0;
-    isServerDown = false;
+    expired = undefined;
     workerBlocked = Promise.withResolvers();
     context = await browser?.newContext();
   });
@@ -173,22 +177,22 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
       await poll(b, conflicts).toEqual(['Kernel guide']);
       await poll(b, titles).toEqual(['Kernel docs']);
 
-      // The tab that led closes with a write the server never got. The other one leads, and sends it
+      // The tab that led closes with a write the server never took. The other one leads, and sends it
       // with the credentials its own page gave at the start. The page does nothing for it.
       await a.evaluate(() => app.sync());
       await poll(b, titles).toEqual(['Kernel guide']);
-      isServerDown = true;
+      expired = 'Bearer token of a';
       tokens.length = 0;
       await b.evaluate((id) => app.rename(id, 'My guide', 2), B1);
       await poll(b, titles).toEqual(['My guide*']);
       await expect.poll(() => tokens.length, { timeout: scaled(15_000) }).toBeGreaterThan(0);
       expect(new Set(tokens)).toEqual(new Set(['Bearer token of a']));
-      isServerDown = false;
-      tokens.length = 0;
+      expect(bookmarks.head(B1)?.rev).toBe(2);
       await a.evaluate(() => app.close());
       await poll(b, () => app.isLeader()).toBe(true);
       await expect.poll(() => bookmarks.head(B1)?.rev, { timeout: scaled(15_000) }).toBe(3);
-      expect(tokens).toEqual(['Bearer token of b']);
+      // Sent once by the tab that leads now, and not again by the one that closed.
+      expect(tokens.indexOf('Bearer token of b')).toBe(tokens.length - 1);
       await b.evaluate(() => app.sync());
       await poll(b, titles).toEqual(['My guide']);
       expect(await b.evaluate(() => app.errors())).toEqual([]);
