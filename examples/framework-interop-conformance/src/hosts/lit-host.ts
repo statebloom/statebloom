@@ -13,6 +13,8 @@
 import { LitElement, nothing, render } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 import { ref } from 'lit/directives/ref.js';
+// Only tag and binding names this suite declares itself are made static; no value from a page or a user.
+// ast-grep-ignore: unsafe-directive-import
 import { html, unsafeStatic } from 'lit/static-html.js';
 import { mountLitComponent } from '../components/hosts/lit.js';
 import { createProbeRecord, listenerFor, readerFor } from './event-probe.js';

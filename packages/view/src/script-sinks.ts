@@ -53,11 +53,14 @@ const URL_ATTRIBUTE =
   /^(?:\S+ (?:xlink:)?href|(?:iframe|frame|embed) src|object data|form action|(?:button|input) formaction|(?:set|animate\w*) (?:to|from|by|values))$/;
 const URL_PROPERTY =
   /^(?:(?:a|area|base|link) href|(?:a|area) protocol|(?:iframe|frame|embed) src|object data|form action|(?:button|input) formAction)$/;
+// The positions where every value is refused. `script-sinks.lint.node.test.ts` reads these patterns,
+// and requires a lint rule fixture for each alternative.
 // The address of a script decides which code runs, whatever its scheme. WebKit runs an SVG script that
 // lit-html cloned, from a `data:` address too.
-const SCRIPT_ADDRESS = /^script (?:src|(?:xlink:)?href)$/;
-const HTML_PROPERTY =
+export const SCRIPT_ADDRESS = /^script (?:src|(?:xlink:)?href)$/;
+export const HTML_PROPERTY =
   /^(?:\S+ (?:inner|outer)HTML|iframe srcdoc|script (?:text|textContent|innerText))$/;
+export const HTML_ATTRIBUTE = /^iframe srcdoc$/;
 
 /** The sink that `name` is on a `tag` element, if it is one. `name` has lit-html's `.` for a property. */
 function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined {
@@ -76,7 +79,7 @@ function sinkOf(tag: string, name: string, inMathML: boolean): Sink | undefined 
     return { kind: 'handler', name, neutral: nothing, tag };
   }
   const key = `${tag} ${attribute}`;
-  if (key === 'iframe srcdoc') return { kind: 'html', name, neutral: nothing, tag };
+  if (HTML_ATTRIBUTE.test(key)) return { kind: 'html', name, neutral: nothing, tag };
   if (SCRIPT_ADDRESS.test(key)) return { kind: 'address', name, neutral: nothing, tag };
   if (custom || !URL_ATTRIBUTE.test(key)) return undefined;
   return { kind: 'url', name, neutral: key.endsWith('action') ? INERT_URL : nothing, tag };

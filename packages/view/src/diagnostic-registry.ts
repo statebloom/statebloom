@@ -227,6 +227,52 @@ export const SCRIPT_BINDING_REFUSED = {
   url: 'https://docs.statebloom.dev/diagnostics/#script-binding-refused',
 } as const satisfies DiagnosticEntry;
 
+/** SB210: a value bound in an `on*` attribute, which `render()` refuses (SB209). Lint only. */
+export const EVENT_HANDLER_ATTRIBUTE = {
+  anchor: 'event-handler-attribute',
+  code: 'SB210',
+  name: 'EVENT_HANDLER_ATTRIBUTE',
+  rewrite: 'Replace onclick=${handler} with @click=${handler}: bind the function to the event.',
+  sources: ['packages/statebloom-lint-preset/rules/event-handler-attribute.yml'],
+  title: 'Value in an on* attribute',
+  url: 'https://docs.statebloom.dev/diagnostics/#event-handler-attribute',
+} as const satisfies DiagnosticEntry;
+
+/** SB211: markup or code bound without `trustedHtml()`. Lint only. */
+export const UNMARKED_MARKUP_BINDING = {
+  anchor: 'unmarked-markup-binding',
+  code: 'SB211',
+  name: 'UNMARKED_MARKUP_BINDING',
+  rewrite:
+    'Bind text between tags, or wrap markup your application wrote or sanitized in trustedHtml().',
+  sources: ['packages/statebloom-lint-preset/rules/unmarked-markup-binding.yml'],
+  title: 'Markup bound without trustedHtml()',
+  url: 'https://docs.statebloom.dev/diagnostics/#unmarked-markup-binding',
+} as const satisfies DiagnosticEntry;
+
+/** SB212: the address of a `<script>` bound without `trustedUrl()`. Lint only. */
+export const UNMARKED_SCRIPT_ADDRESS = {
+  anchor: 'unmarked-script-address',
+  code: 'SB212',
+  name: 'UNMARKED_SCRIPT_ADDRESS',
+  rewrite: 'Wrap an address your application wrote in trustedUrl(): src=${trustedUrl(url)}.',
+  sources: ['packages/statebloom-lint-preset/rules/unmarked-script-address.yml'],
+  title: 'Script address bound without trustedUrl()',
+  url: 'https://docs.statebloom.dev/diagnostics/#unmarked-script-address',
+} as const satisfies DiagnosticEntry;
+
+/** SB213: an import of a lit-html directive that turns a string into markup. Lint only. */
+export const UNSAFE_DIRECTIVE_IMPORT = {
+  anchor: 'unsafe-directive-import',
+  code: 'SB213',
+  name: 'UNSAFE_DIRECTIVE_IMPORT',
+  rewrite:
+    'Remove the import: write the markup as an html or svg template, or bind markup your application wrote or sanitized with .innerHTML=${trustedHtml(value)}.',
+  sources: ['packages/statebloom-lint-preset/rules/unsafe-directive-import.yml'],
+  title: 'Import of an unsafe lit-html directive',
+  url: 'https://docs.statebloom.dev/diagnostics/#unsafe-directive-import',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -470,6 +516,10 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   STYLE_PROPERTIES_POSITION,
   SCRIPT_URL_REFUSED,
   SCRIPT_BINDING_REFUSED,
+  EVENT_HANDLER_ATTRIBUTE,
+  UNMARKED_MARKUP_BINDING,
+  UNMARKED_SCRIPT_ADDRESS,
+  UNSAFE_DIRECTIVE_IMPORT,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,

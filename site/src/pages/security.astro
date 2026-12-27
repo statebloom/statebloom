@@ -162,6 +162,15 @@ html\`<div .innerHTML=\${trustedHtml(policy.createHTML(article.body))}></div>\`;
       ahead of time is not read, and neither are DOM calls your application makes.
     </li>
   </ul>
+  <p>
+    The lint rules of <code>statebloom-lint-preset</code> report the same mistakes before the code
+    runs, and the import of <code>unsafeHTML</code>, <code>unsafeSVG</code>,
+    <code>unsafeMathML</code> and <code>unsafeStatic</code>:
+    <a href="/diagnostics/#event-handler-attribute">SB210</a> to
+    <a href="/diagnostics/#unsafe-directive-import">SB213</a>. They do not check URL attributes such as
+    <code>href</code>. Whether a URL is safe depends on its value, so <code>render()</code> checks it
+    at run time.
+  </p>
 
   <h2 id="content">Projected content</h2>
   <p>

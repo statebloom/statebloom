@@ -1,0 +1,72 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# SB210: a value bound in an `on*` attribute. The browser runs the attribute's text as code, so
+# `render()` refuses every value there, a function included (SB209). Nothing marks a value as allowed.
+# `@click=${handler}` binds the function itself.
+#
+# ast-grep does not parse the markup or know the element, so the rule matches the template text before a
+# value: `on` and the name of an event, inside an attribute. The names are those the elements of
+# Chromium, Firefox and WebKit have handlers for. A custom element's own `online` or `one` attribute is
+# therefore not reported, and neither is a made-up name on a native element, which runs nothing. `.on…`
+# properties and `@event` bindings are not attributes.
+id: event-handler-attribute
+language: TypeScript
+severity: error
+message: >-
+  [SB210] A value in an on* attribute runs as code, and render() refuses it. Bind the function
+  with @event instead: @click=${handler}. See:
+  https://docs.statebloom.dev/diagnostics/#event-handler-attribute
+utils:
+  # Every kind of expression: ast-grep needs the kinds a rule can match.
+  expression:
+    any:
+      - kind: 'array'
+      - kind: 'arrow_function'
+      - kind: 'as_expression'
+      - kind: 'assignment_expression'
+      - kind: 'augmented_assignment_expression'
+      - kind: 'await_expression'
+      - kind: 'binary_expression'
+      - kind: 'call_expression'
+      - kind: 'class'
+      - kind: 'false'
+      - kind: 'function_expression'
+      - kind: 'identifier'
+      - kind: 'instantiation_expression'
+      - kind: 'member_expression'
+      - kind: 'new_expression'
+      - kind: 'non_null_expression'
+      - kind: 'null'
+      - kind: 'number'
+      - kind: 'object'
+      - kind: 'parenthesized_expression'
+      - kind: 'regex'
+      - kind: 'satisfies_expression'
+      - kind: 'sequence_expression'
+      - kind: 'string'
+      - kind: 'subscript_expression'
+      - kind: 'template_string'
+      - kind: 'ternary_expression'
+      - kind: 'this'
+      - kind: 'true'
+      - kind: 'type_assertion'
+      - kind: 'unary_expression'
+      - kind: 'undefined'
+      - kind: 'update_expression'
+      - kind: 'yield_expression'
+rule:
+  all:
+    # The expression of a ${...}, so that the finding is on the value's own line.
+    - matches: expression
+    - nthChild: { position: 1, ofRule: { not: { kind: comment } } }
+    - inside:
+        kind: template_substitution
+        follows:
+          all:
+            - kind: string_fragment
+            - regex: '(?:<[A-Za-z](?:[^<>"'']|"[^"]*"|''[^'']*'')*|^(?:[^<>"'']*["''])?(?:[^<>"'']|"[^"]*"|''[^'']*'')*)\s(?i:on(?:abort|afterprint|animationcancel|animationend|animationiteration|animationstart|auxclick|beforecopy|beforecut|beforeinput|beforematch|beforepaste|beforeprint|beforetoggle|beforeunload|beforexrselect|begin|blur|cancel|canplay|canplaythrough|change|click|close|command|contentvisibilityautostatechange|contextlost|contextmenu|contextrestored|copy|cuechange|cut|dblclick|drag|dragend|dragenter|dragexit|dragleave|dragover|dragstart|drop|durationchange|emptied|encrypted|end|ended|enterpictureinpicture|error|focus|focusin|focusout|formdata|fullscreenchange|fullscreenerror|gamepadconnected|gamepaddisconnected|gotpointercapture|hashchange|input|installresult|invalid|keydown|keypress|keyup|languagechange|leavepictureinpicture|load|loadeddata|loadedmetadata|loadstart|lostpointercapture|message|messageerror|mousedown|mouseenter|mouseleave|mousemove|mouseout|mouseover|mouseup|mousewheel|mozfullscreenchange|mozfullscreenerror|offline|online|orientationchange|pagehide|pagereveal|pageshow|pageswap|paste|pause|play|playing|pointercancel|pointerdown|pointerenter|pointerleave|pointermove|pointerout|pointerover|pointerup|popstate|progress|ratechange|rejectionhandled|repeat|reset|resize|scroll|scrollend|scrollsnapchange|scrollsnapchanging|search|securitypolicyviolation|seeked|seeking|select|selectionchange|selectstart|slotchange|stalled|storage|submit|suspend|timeupdate|toggle|transitioncancel|transitionend|transitionrun|transitionstart|unhandledrejection|unload|volumechange|waiting|waitingforkey|webkitanimationend|webkitanimationiteration|webkitanimationstart|webkitfullscreenchange|webkitfullscreenerror|webkittransitionend|wheel))\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+            - inside:
+                kind: template_string
+                inside:
+                  kind: call_expression
+                  has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }

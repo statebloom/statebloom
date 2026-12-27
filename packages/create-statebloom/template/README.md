@@ -271,7 +271,11 @@ provides the binary). They catch mistakes that otherwise show only in the browse
   `ReactiveController` from `@statebloom/view` (SB106, error); other files are not checked,
 - a bare `customElements.define('x-tag', …)` instead of `defineElement` (error),
 - a `@click` on an element a keyboard cannot reach: not a `<button>`, `<a href>` or other native control,
-  and with no `role`, `tabindex` or key handler in the tag (warning).
+  and with no `role`, `tabindex` or key handler in the tag (warning),
+- a value in an `on*` attribute such as `onclick=${save}`, where `@click` was meant (SB210, error),
+- markup bound to `.innerHTML`, `srcdoc` or the like without `trustedHtml()` (SB211, error),
+- a bound `<script>` address without `trustedUrl()` (SB212, error),
+- an import of lit-html's `unsafeHTML`, `unsafeSVG`, `unsafeMathML` or `unsafeStatic` (SB213, error).
 
 Each message names the fix and links the StateBloom docs page that explains it. An error fails
 the scan; a warning is advice. To keep a line a rule flags on purpose, put
@@ -298,7 +302,7 @@ when it starts, and `ts-lit-plugin` runs inside the TypeScript server. Move to 7
 | TypeScript (`npm run typecheck`)                         | Your `.ts` code, including `defineView`'s `props`, `properties`, `events` and `state()` types, and `host.emit()` details checked against the declared event                                                                                  | Anything inside an `` html`...` `` template                                                          |
 | Template diagnostics (`npm run lint`, the editor plugin) | Inside templates: unknown tags (a typo, or an element nothing declares), a tag whose declaring module the template's file does not import, unknown attributes, properties and events, and values bound to a property of an incompatible type | Values that only exist at runtime; the `detail` type of a custom event (only its name is checked)    |
 | Runtime checks (in the browser)                          | `defineView` definition errors (two inputs sharing a name or attribute), attribute values that cannot be parsed, `host.emit()` of an undeclared event, and — dev only — a `<sb-…>` element in the page that nothing registered               | Mistakes on code paths that never run                                                                |
-| StateBloom lint rules (`npm run lint`, ast-grep)         | The SB-coded mistakes listed above, before the code runs                                                                                                                                                                                     | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types |
+| StateBloom lint rules (`npm run lint`, ast-grep)         | The mistakes listed above, before the code runs                                                                                                                                                                                              | A signal the rule cannot trace to its `signal()`/`computed()` declaration; anything that needs types |
 
 The runtime checks throw during development; in a production build the attribute and `emit` checks
 log a warning instead and keep the page running.

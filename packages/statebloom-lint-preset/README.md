@@ -203,6 +203,41 @@ not read `.tsx`, and a StateBloom template lives in `.ts`.
 test file holds `valid` cases that must not fire (the correct form, and the near-misses each rule
 is built to skip) and `invalid` cases that must.
 
+### Security rules (ast-grep, `rules/<rule>.yml`)
+
+**Pattern doc:** the [security model](https://docs.statebloom.dev/security/). `render()` refuses a
+bound value that would run as script (SB209). These rules report the same mistake before the code
+runs, and the import of the lit-html directives that `render()` does not check.
+
+| Rule                      | Code  | Severity | Reports                                                                                                  | Fix                                 |
+| ------------------------- | ----- | -------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `event-handler-attribute` | SB210 | error    | a value in an `on*` attribute, such as `onclick=${save}`                                                 | `@click=${save}`                    |
+| `unmarked-markup-binding` | SB211 | error    | a value in `srcdoc`, `.srcdoc`, `.innerHTML`, `.outerHTML` or a script's text, without `trustedHtml()`   | a template, or `trustedHtml(value)` |
+| `unmarked-script-address` | SB212 | error    | a value in `src`, `href` or `xlink:href` of a `<script>`, without `trustedUrl()`                         | a static address, or `trustedUrl()` |
+| `unsafe-directive-import` | SB213 | error    | an import of `unsafeHTML`, `unsafeSVG`, `unsafeMathML` or `unsafeStatic`, from `lit-html` or `lit` paths | a template, or `trustedHtml(value)` |
+
+**URL attributes are left to the runtime.** No rule reports `href=${url}`, `action=${url}`, a frame's
+`src` or another URL attribute. Whether a URL is safe depends on its value, which ast-grep cannot
+read, and a rule on every `href` would only be noise. `render()` checks the value, and `safeUrl()`
+checks a link that comes from data.
+
+What these rules cannot see, beyond the limits above:
+
+- A value passes when it is a call of the wrapper, `nothing`, `noChange`, `undefined`, `null`, `''`,
+  or a ternary of those. A marked value kept in a variable, or a `TrustedHTML` or `TrustedScriptURL`
+  from your own policy, is reported: call `trustedHtml()` or `trustedUrl()` in the binding, which
+  takes the policy value too.
+- Only the first value of an attribute or of a script's text is checked.
+- A finding is on the bound value. To keep one, put `// ast-grep-ignore: <rule-id>` inside the `${}`,
+  on the line above the value.
+- `event-handler-attribute` matches the names of events that Chromium, Firefox and WebKit have
+  handlers for, so `online` and `one` on a custom element pass.
+- A tag whose name is itself bound is not read.
+
+**Tested via `ast-grep test`** (`rule-tests/<rule>-test.yml` + `rule-tests/__snapshots__/`).
+`packages/view/src/script-sinks.lint.node.test.ts` also checks that every position the runtime guard
+always refuses has a failing fixture.
+
 ### `typescript/no-explicit-any` (oxlint config entry, `oxlint/preset.ts`)
 
 **Pattern doc:** "parse, don't validate" — `as any` (and bare `any`)

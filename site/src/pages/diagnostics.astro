@@ -515,6 +515,69 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <a href="/security/#refused">the security model</a>.
   </p>
 
+  <h3 id="event-handler-attribute"><span id="SB210"></span>Value in an <code>on*</code> attribute <code class="diag-code">{codeOf('event-handler-attribute')}</code></h3>
+
+  <p>
+    The browser runs the text of an <code>onclick</code> or another <code>on*</code> attribute as code,
+    so <code>render()</code> refuses every value there (SB209), a function included. The lint rule
+    <code>event-handler-attribute</code> (error) reports one before the code runs. It reads the
+    template text, and matches the names of events that browsers have handlers for. A custom
+    element's own <code>online</code> or <code>one</code> attribute is not reported.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind the function to the event, <code>@click={'${handler}'}</code>. Nothing
+    allows a value in an <code>on*</code> attribute.
+  </p>
+
+  <h3 id="unmarked-markup-binding"><span id="SB211"></span>Markup bound without <code>trustedHtml()</code> <code class="diag-code">{codeOf('unmarked-markup-binding')}</code></h3>
+
+  <p>
+    A value in <code>srcdoc</code>, <code>.innerHTML</code>, <code>.outerHTML</code> or the text of a
+    <code>&lt;script&gt;</code> is read as markup or code, and <code>render()</code> refuses it
+    (SB209). The lint rule <code>unmarked-markup-binding</code> (error) reports a binding whose value
+    is not a call of <code>trustedHtml()</code>. <code>nothing</code> and <code>''</code> pass. The
+    rule has no types, so it also reports a <code>TrustedHTML</code> from your own policy, or a marked
+    value kept in a variable.
+  </p>
+  <p>
+    <strong>Fix:</strong> bind text between tags, or render markup as an <code>html</code> template.
+    For markup your application wrote or sanitized, call <code>trustedHtml()</code> in the binding.
+    It takes a <code>TrustedHTML</code> too. To keep a line this rule or the next flags, put
+    <code>// ast-grep-ignore</code> inside the <code>{'${}'}</code>, on the line above the value.
+  </p>
+
+  <h3 id="unmarked-script-address"><span id="SB212"></span>Script address bound without <code>trustedUrl()</code> <code class="diag-code">{codeOf('unmarked-script-address')}</code></h3>
+
+  <p>
+    The address of a <code>&lt;script&gt;</code> decides which code runs, so <code>render()</code>
+    refuses any bound one (SB209), relative addresses included. The lint rule
+    <code>unmarked-script-address</code> (error) reports a value in <code>src</code>,
+    <code>href</code> or <code>xlink:href</code> of a <code>&lt;script&gt;</code> that is not a call of
+    <code>trustedUrl()</code>. It does not see a tag whose name is bound, or a script made with
+    <code>document.createElement</code>.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the address in the template, or wrap one your application wrote in
+    <code>trustedUrl()</code>.
+  </p>
+
+  <h3 id="unsafe-directive-import"><span id="SB213"></span>Import of an unsafe lit-html directive <code class="diag-code">{codeOf('unsafe-directive-import')}</code></h3>
+
+  <p>
+    lit-html's <code>unsafeHTML</code>, <code>unsafeSVG</code>, <code>unsafeMathML</code> and
+    <code>unsafeStatic</code> turn a string into markup, and <code>render()</code> does not check it.
+    The lint rule <code>unsafe-directive-import</code> (error) reports their import, from
+    <code>lit-html</code> or <code>lit</code>. <code>html</code> and <code>literal</code> from the
+    static module pass.
+  </p>
+  <p>
+    <strong>Fix:</strong> write the markup as an <code>html</code> or <code>svg</code> template. For
+    markup your application wrote or sanitized, bind it with
+    <code>.innerHTML={'${trustedHtml(value)}'}</code>. If you keep the directive, put
+    <code>// ast-grep-ignore: unsafe-directive-import</code> above the import and say what makes the
+    string safe.
+  </p>
+
   <h2 id="inputs-and-events">Component inputs and events</h2>
 
   <h3 id="callback-prop-intercepted"><span id="SB301"></span>Callback prop taken for an event listener <code class="diag-code">{codeOf('callback-prop-intercepted')}</code></h3>

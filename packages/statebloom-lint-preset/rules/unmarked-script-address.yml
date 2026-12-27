@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ast-grep/ast-grep/main/schemas/rule.json
+#
+# SB212: a value in the address of a `<script>` (`src`, `href`, `xlink:href`, as attribute or property)
+# without `trustedUrl()`. The address decides which code runs, so `render()` refuses a relative or
+# `data:` URL too (SB209).
+#
+# A value passes when it is a call of `trustedUrl()`, `nothing`, `noChange`, `undefined`, `null`, `''`, or
+# a ternary of those. ast-grep has no types, so a `TrustedScriptURL` from your own policy is reported:
+# call `trustedUrl()` in the binding, which takes one too.
+#
+# ast-grep does not parse the markup: the rule reads the tag name from the template text, so a tag whose
+# name is itself a value is not seen, and neither is a `<script>` made with `document.createElement`.
+id: unmarked-script-address
+language: TypeScript
+severity: error
+message: >-
+  [SB212] The address of a <script> decides which code runs, and render() refuses a bound one.
+  Wrap an address your application wrote: src=${trustedUrl(url)}. See:
+  https://docs.statebloom.dev/diagnostics/#unmarked-script-address
+utils:
+  # Every kind of expression: ast-grep needs the kinds a rule can match.
+  expression:
+    any:
+      - kind: 'array'
+      - kind: 'arrow_function'
+      - kind: 'as_expression'
+      - kind: 'assignment_expression'
+      - kind: 'augmented_assignment_expression'
+      - kind: 'await_expression'
+      - kind: 'binary_expression'
+      - kind: 'call_expression'
+      - kind: 'class'
+      - kind: 'false'
+      - kind: 'function_expression'
+      - kind: 'identifier'
+      - kind: 'instantiation_expression'
+      - kind: 'member_expression'
+      - kind: 'new_expression'
+      - kind: 'non_null_expression'
+      - kind: 'null'
+      - kind: 'number'
+      - kind: 'object'
+      - kind: 'parenthesized_expression'
+      - kind: 'regex'
+      - kind: 'satisfies_expression'
+      - kind: 'sequence_expression'
+      - kind: 'string'
+      - kind: 'subscript_expression'
+      - kind: 'template_string'
+      - kind: 'ternary_expression'
+      - kind: 'this'
+      - kind: 'true'
+      - kind: 'type_assertion'
+      - kind: 'unary_expression'
+      - kind: 'undefined'
+      - kind: 'update_expression'
+      - kind: 'yield_expression'
+  # What the runtime writes without the check: a marked value, no value, or a choice of those.
+  allowed:
+    any:
+      - kind: call_expression
+        has: { field: function, regex: '(?:^|\.)trustedUrl$' }
+      - kind: identifier
+        regex: ^(?:nothing|noChange)$
+      - kind: undefined
+      - kind: 'null'
+      - kind: string
+        regex: '^(?:''''|"")$'
+      - kind: parenthesized_expression
+        has: { matches: allowed }
+      - kind: ternary_expression
+        all:
+          - has: { field: consequence, matches: allowed }
+          - has: { field: alternative, matches: allowed }
+rule:
+  all:
+    # The expression of a ${...}, so that the finding is on the value's own line.
+    - matches: expression
+    - nthChild: { position: 1, ofRule: { not: { kind: comment } } }
+    - inside:
+        kind: template_substitution
+        follows:
+          all:
+            - kind: string_fragment
+            - any:
+                - regex: '(?i:<script)(?:\s(?:[^<>"'']|"[^"]*"|''[^'']*'')*)?\s\.?(?i:src|(?:xlink:)?href)\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+                # The tag opened before an earlier value.
+                - all:
+                    - regex: '^(?:[^<>"'']*["''])?(?:[^<>"'']|"[^"]*"|''[^'']*'')*\s\.?(?i:src|(?:xlink:)?href)\s*=\s*(?:"[^"]*|''[^'']*|[^\s"''<>]*)$'
+                    - follows:
+                        kind: string_fragment
+                        regex: '(?i:<script)(?:\s[^<>]*)?$'
+                        stopBy: { kind: string_fragment, regex: '[<>]' }
+            - inside:
+                kind: template_string
+                inside:
+                  kind: call_expression
+                  has: { field: function, regex: ^(?:html|svg|mathml|raw)$ }
+    - not: { matches: allowed }

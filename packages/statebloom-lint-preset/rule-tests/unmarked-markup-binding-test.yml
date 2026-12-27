@@ -1,0 +1,52 @@
+# positive (invalid) and negative (valid) cases for rules/unmarked-markup-binding.yml. Keep one bound
+# value per failing case: packages/view/src/script-sinks.lint.node.test.ts reads them to check that
+# every position the runtime guard always refuses has one.
+id: unmarked-markup-binding
+valid:
+  - |
+    html`<div .innerHTML=${trustedHtml(body)}></div>`;
+  - |
+    html`<iframe srcdoc=${view.trustedHtml(page)} .srcdoc=${open ? trustedHtml(page) : nothing}></iframe>`;
+  # No value: the runtime writes these as they are.
+  - |
+    html`<p .innerHTML=${nothing} .outerHTML=${''} srcdoc=${undefined}></p>`;
+  # Text between tags, other properties, a custom element's properties.
+  - |
+    html`<p .textContent=${text} data-srcdoc=${id}>${text}</p>`;
+    html`<sb-empty-state .action=${template}></sb-empty-state><sb-sparkline .data=${points}></sb-sparkline>`;
+  - |
+    html`<div .innerHTMLSource=${text} aria-label="innerHTML">${text}</div>`;
+  # After a closed script.
+  - |
+    html`<script src="/a.js"></script><p>${text}</p>`;
+  - |
+    html`<script>${trustedHtml(code)}</script>`;
+invalid:
+  - |
+    html`<iframe srcdoc=${page}></iframe>`;
+  - |
+    html`<iframe .srcdoc=${page}></iframe>`;
+  - |
+    html`<div .innerHTML=${body}></div>`;
+  - |
+    html`<p><b .outerHTML=${body}></b></p>`;
+  # Another value first, a quoted value, and a choice with one unmarked side.
+  - |
+    html`<div class=${cls} .innerHTML="${body}"></div>`;
+  - |
+    html`<div .innerHTML=${ready ? body : nothing}></div>`;
+  # Another wrapper.
+  - |
+    html`<div .innerHTML=${trustedUrl(body)}></div>`;
+  - |
+    html`<iframe srcdoc="<p>${body}</p>"></iframe>`;
+  - |
+    html`<script>${code}</script>`;
+  - |
+    html`<script type="application/json">{"a": ${json}}</script>`;
+  - |
+    html`<script .text=${code}></script>`;
+  - |
+    html`<script .textContent=${code}></script>`;
+  - |
+    html`<script type=${type} .innerText=${code}></script>`;
