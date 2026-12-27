@@ -9,6 +9,7 @@ import {
   type RangeSliderConfiguration,
   type SingleSliderConfiguration,
 } from './slider.js';
+import { ownState } from './form.test.support.js';
 
 interface RecordedInternals {
   state?: File | FormData | string | null | undefined;
@@ -36,7 +37,7 @@ beforeEach(() => {
         restorable?: File | FormData | string | null
       ): void => {
         state.value = value;
-        state.state = restorable;
+        state.state = ownState(restorable);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -80,6 +81,17 @@ function thumb(el: SliderElement, index = 0): HTMLElement {
 
 function key(target: HTMLElement, k: string): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k }));
+}
+
+/** Enable or disable the `<fieldset>` around `el`, and put it into one first if it is in none. */
+function setFieldsetDisabled(el: HTMLElement, disabled: boolean): void {
+  let fieldset = el.closest('fieldset');
+  if (fieldset === null) {
+    fieldset = document.createElement('fieldset');
+    el.replaceWith(fieldset);
+    fieldset.append(el);
+  }
+  fieldset.disabled = disabled;
 }
 
 describe('Slider form association', () => {
@@ -142,11 +154,11 @@ describe('Slider form association', () => {
   it('formDisabledCallback makes the thumb inert', () => {
     const onChange = vi.fn();
     const el = mountSlider({ label: 'Progress', name: 'progress', onChange, step: 5, value: 20 });
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
     expect(thumb(el).getAttribute('aria-disabled')).toBe('true');
     key(thumb(el), 'ArrowRight');
     expect(onChange).not.toHaveBeenCalled();
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, false);
     key(thumb(el), 'ArrowRight');
     expect(onChange).toHaveBeenCalledWith(25);
   });

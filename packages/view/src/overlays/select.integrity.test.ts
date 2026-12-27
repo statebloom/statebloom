@@ -184,7 +184,10 @@ describe.each(activations)('Select form value inside change (%s)', (_name, activ
     const stored = vi.spyOn(ElementInternals.prototype, 'setFormValue');
     const { changed, submitted, form } = inForm(el);
     const restorable: unknown[] = [];
-    form.addEventListener('change', () => restorable.push(stored.mock.lastCall?.[1]));
+    form.addEventListener('change', () =>
+      // Without the mark that says whose state it is.
+      restorable.push(String(stored.mock.lastCall?.[1]).split('\u001f').at(-1))
+    );
     await activate(trigger, content, 'b');
     await activate(trigger, content, 'a');
     await activate(trigger, content, 'b');

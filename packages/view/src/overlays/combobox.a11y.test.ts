@@ -495,7 +495,7 @@ describe('ComboboxElement a11y', () => {
       else key(input, 'Enter');
       expect(listbox(el)).not.toBeNull();
       expect(input.value).toBe('');
-      expect(el.querySelector<HTMLInputElement>('input[type="hidden"]')!.value).toBe('');
+      expect(el.value).toBe('');
       expect(onChange).not.toHaveBeenCalled();
     });
 
@@ -543,7 +543,7 @@ describe('ComboboxElement a11y', () => {
     it('still displays and submits a controlled value that names a disabled option', () => {
       const { el, input } = mount({ name: 'who', options: DISABLED, value: 'ada' });
       expect(input.value).toBe('Ada Lovelace');
-      expect(el.querySelector<HTMLInputElement>('input[type="hidden"]')!.value).toBe('ada');
+      expect(el.value).toBe('ada');
     });
   });
 

@@ -1,7 +1,8 @@
 // The `@statebloom/view/forms` subpath barrel: form primitives. It holds the stateless
 // `field()`/`fieldA11y()` label↔control primitive, `fieldArray()`, `formErrorSummary()`, and the
 // `FormAssociatedElement` `attachInternals()` base with draft→commit semantics and per-field
-// Zod-issue surfacing. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms`
+// Zod-issue surfacing, and `formControl()`, which gives any element the members of a native form
+// control. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms`
 // because it composes `@statebloom/ui` primitives, and the package graph runs `@statebloom/ui` ->
 // `@statebloom/view`, never the reverse (design_system_authoring.md §5k Rule 1).
 // No i18n or application coupling: the host
@@ -18,12 +19,22 @@ export {
 } from './form-error-summary.js';
 export {
   FormAssociatedElement,
-  configureDefaultFormMessages,
   formClasses,
-  formMessageSource,
-  refreshMountedForms,
-  type ConstraintViolation,
-  type FormMessages,
-  type FormSchemaIssue,
   type FormSchemaResult,
 } from './form-associated-element.js';
+export {
+  formControl,
+  type ConfiguredControl,
+  type ConstraintViolation,
+  type FormControlClass,
+  type FormControlElement,
+  type FormSubmission,
+  type NativeFormControl,
+} from './form-control.js';
+export {
+  configureDefaultFormMessages,
+  formMessageSource,
+  refreshMountedForms,
+  type FormMessages,
+  type FormSchemaIssue,
+} from './form-messages.js';

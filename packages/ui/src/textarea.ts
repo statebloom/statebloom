@@ -32,7 +32,12 @@ import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { defineElement } from '@statebloom/view/view';
-import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
+import {
+  type ConfiguredControl,
+  FormAssociatedElement,
+  type FormSchemaResult,
+  type NativeFormControl,
+} from '@statebloom/view/forms';
 
 /** Configuration for `<sb-textarea>`. */
 export interface TextareaConfiguration {
@@ -175,14 +180,6 @@ export class TextareaElement extends FormAssociatedElement<
    */
   readonly #textareaId = `sb-textarea-${(textareaSeq += 1)}`;
 
-  /** Observed so a host `name` added or removed after the first render re-renders the inner
-   * control: it carries `configuration.name` only while the host has no `name`. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
-
-  public attributeChangedCallback(): void {
-    this.requestRender();
-  }
-
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size to
     // its container, as in `input.ts`.
@@ -221,6 +218,28 @@ export class TextareaElement extends FormAssociatedElement<
     if (textarea !== null && textarea.value !== this.draft.value) {
       textarea.value = this.draft.value;
     }
+  }
+
+  /** `'textarea'`, as on the native control. */
+  public get type(): 'textarea' {
+    return 'textarea';
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.configurationOrNull ?? {};
+  }
+
+  /** The native control inside has the constraints, so the browser validates it. */
+  protected override get validatedControl(): NativeFormControl | null {
+    return this.querySelector('textarea');
+  }
+
+  protected override draftValueOf(draft: TextareaDraft): string {
+    return draft.value;
+  }
+
+  protected override draftWithValue(_draft: TextareaDraft, value: unknown): TextareaDraft {
+    return { value: value as string };
   }
 
   protected createDraft(configuration: TextareaConfiguration): TextareaDraft {
@@ -298,7 +317,7 @@ export class TextareaElement extends FormAssociatedElement<
 
   protected commitValue(): void {
     // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`). Nothing to do here.
+    // (the base class does it). Nothing to do here.
   }
 
   /** The `name` for the inner native control. A host with a non-empty `name` is the only
@@ -337,7 +356,7 @@ export class TextareaElement extends FormAssociatedElement<
         class: labelClass,
         for: this.#textareaId,
         label: config.label,
-        required: config.required,
+        required: this.required,
       })}
       <textarea
         aria-describedby=${describedBy ?? nothing}
@@ -358,7 +377,7 @@ export class TextareaElement extends FormAssociatedElement<
         id=${this.#textareaId}
         name=${ifDefined(this.#controlName(config))}
         placeholder=${ifDefined(config.placeholder)}
-        ?required=${config.required === true}
+        ?required=${this.required}
         maxlength=${ifDefined(config.maxLength)}
         rows=${ifDefined(config.rows)}
         .value=${this.draft.value}

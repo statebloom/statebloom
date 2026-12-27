@@ -39,7 +39,12 @@ import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
-import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
+import {
+  type ConfiguredControl,
+  FormAssociatedElement,
+  type FormSchemaResult,
+  type NativeFormControl,
+} from '@statebloom/view/forms';
 
 /** Configuration for `<sb-input-otp>`. */
 export interface InputOtpConfiguration {
@@ -205,14 +210,6 @@ export class InputOtpElement extends FormAssociatedElement<
   /** Ends the `selectionchange` listener when the element disconnects. */
   #listening: AbortController | undefined;
 
-  /** Observed so a host `name` added or removed after the first render re-renders the inner
-   * control: it carries `configuration.name` only while the host has no `name`. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
-
-  public attributeChangedCallback(): void {
-    this.requestRender();
-  }
-
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size
     // to its container, as in `input.ts`/`textarea.ts`.
@@ -273,6 +270,28 @@ export class InputOtpElement extends FormAssociatedElement<
     }
   }
 
+  /** `'text'`: the type of the native control inside. */
+  public get type(): 'text' {
+    return 'text';
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.configurationOrNull ?? {};
+  }
+
+  /** The native control inside has the constraints, so the browser validates it. */
+  protected override get validatedControl(): NativeFormControl | null {
+    return this.#input.value ?? null;
+  }
+
+  protected override draftValueOf(draft: InputOtpDraft): string {
+    return draft.value;
+  }
+
+  protected override draftWithValue(_draft: InputOtpDraft, value: unknown): InputOtpDraft {
+    return { value: this.#sanitize(value as string) };
+  }
+
   protected createDraft(configuration: InputOtpConfiguration): InputOtpDraft {
     const length = configuration.length ?? DEFAULT_INPUT_OTP_LENGTH;
     return { value: sanitizeCode(configuration.value ?? '', length) };
@@ -325,7 +344,7 @@ export class InputOtpElement extends FormAssociatedElement<
 
   protected commitValue(): void {
     // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`). Nothing to do here.
+    // (the base class does it). Nothing to do here.
   }
 
   /** The `name` for the inner native control. A host with a non-empty `name` is the only
@@ -362,7 +381,7 @@ export class InputOtpElement extends FormAssociatedElement<
         class: 'text-sm font-semibold text-app-fg',
         for: this.#otpId,
         label: config.label,
-        required: config.required,
+        required: this.required,
       })}
       <div class="group relative inline-flex">
         <input
@@ -376,7 +395,7 @@ export class InputOtpElement extends FormAssociatedElement<
           inputmode="numeric"
           name=${ifDefined(this.#controlName(config))}
           pattern="[0-9]*"
-          ?required=${config.required === true}
+          ?required=${this.required}
           type="text"
           .value=${value}
           @compositionend=${this.#handleCompositionEnd}

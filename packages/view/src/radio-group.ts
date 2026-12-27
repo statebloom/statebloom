@@ -36,7 +36,8 @@
 //
 // The Root is form-associated: the selected value is submitted under its `name` through
 // `ElementInternals.setFormValue`, as native radios do only while a registered, enabled radio carries
-// it; `value` stays as written, and so does the state the platform restores. It emits a `change` `CustomEvent` on every selection commit.
+// it; `value` stays as written, and so does the state the platform restores. The members of a native
+// control (`form`, `validity`, `required`, …) come from `forms/form-control.ts`. It emits a `change` `CustomEvent` on every selection commit.
 //
 // Imports only sibling `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
@@ -54,6 +55,11 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
+import {
+  type ConstraintViolation,
+  formControl,
+  type FormSubmission,
+} from './forms/form-control.js';
 import { resolveTextDirection } from './text-direction.js';
 
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
@@ -109,24 +115,19 @@ export interface RadioGroupChangeDetail {
  * tabindex; APG radiogroup arrow/Space model), and is form-associated. Renders nothing itself; its
  * light-DOM children (the `radio` parts) are the view.
  */
-export class RadioGroupElement extends CompoundHostElement {
-  public static readonly formAssociated = true;
-
+export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostElement) {
   // Reactive state (all mutations happen from user events or item registration, never from inside
   // an effect, so no `ReactiveCycleError` is possible).
   readonly #selectedSig: Signal<string | null> = signal<string | null>(null);
   readonly #tabStopSig: Signal<string | null> = signal<string | null>(null);
   readonly #disabledSig: Signal<boolean> = signal(false);
-  // Disabled state inherited from an ancestor `<fieldset disabled>` / disabled form, as reported by the
-  // browser's `formDisabledCallback`. Combined with the root's own `disabled` attribute in
-  // `#syncDisabled`, never derived from either alone, so enabling the fieldset cannot override an
-  // explicit root `disabled`.
-  #formDisabled = false;
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers a programmatic `.value` set before connection) and refreshed whenever the
   // attribute changes. Later programmatic `.value` writes do not redefine it (native `defaultValue`).
   // `undefined`: not captured yet. `null`: captured, nothing selected.
   #defaultValue: string | null | undefined = undefined;
+  /** Whether the selection was written, picked or restored since it last showed the default. */
+  #changed = false;
   /** The authored `value` attribute has been consumed (first connect). */
   #initialised = false;
 
@@ -138,7 +139,7 @@ export class RadioGroupElement extends CompoundHostElement {
     isSelected: (value) => this.#selectedSig.peek() === value,
     itemDisabledChanged: () => {
       this.#recomputeTabStop();
-      this.#syncFormValue();
+      this.syncForm();
     },
     registerItem: (handle) => this.#registerItem(handle),
     select: (value) => this.#select(value),
@@ -147,18 +148,36 @@ export class RadioGroupElement extends CompoundHostElement {
   };
 
   public static get observedAttributes(): readonly string[] {
-    return ['value', 'disabled'];
+    return ['value', 'disabled', 'name', 'required'];
   }
 
-  /** Controlled selected value (empty string ⇒ nothing selected). */
+  /** The selected value (empty string ⇒ nothing selected). Writing it leaves {@link defaultValue}
+   * alone. */
   public get value(): string {
     return this.#selectedSig.peek() ?? '';
   }
 
   public set value(next: string) {
-    this.#selectedSig.set(next === '' ? null : next);
+    this.#changed = true;
+    this.#show(next === '' ? null : next);
+  }
+
+  /** What a form reset restores, and what shows until something changes the selection. The `value`
+   * attribute sets it too. */
+  public get defaultValue(): string {
+    return this.#defaultValue ?? '';
+  }
+
+  public set defaultValue(next: string) {
+    this.#defaultValue = next === '' ? null : next;
+    if (!this.#changed) this.#show(this.#defaultValue);
+  }
+
+  /** Select `value` without a `change` event. */
+  #show(value: string | null): void {
+    this.#selectedSig.set(value);
     this.#recomputeTabStop();
-    this.#syncFormValue();
+    this.syncForm();
   }
 
   /** The value the element contributes to a form under its `name` attribute: the selected value, or
@@ -178,7 +197,7 @@ export class RadioGroupElement extends CompoundHostElement {
     // selection the user (or `value = ''`) cleared rather than resurrect the attribute.
     if (!this.#initialised) {
       this.#initialised = true;
-      this.upgradeProperties('value');
+      this.upgradeFormProperties();
       const attrValue = this.getAttribute('value');
       if (attrValue !== null && attrValue !== '' && this.#selectedSig.peek() === null) {
         this.#selectedSig.set(attrValue);
@@ -200,7 +219,7 @@ export class RadioGroupElement extends CompoundHostElement {
     this.addEventListener('keydown', this.#onKeydown);
     this.connectHost();
     this.#recomputeTabStop();
-    this.#syncFormValue();
+    this.syncForm();
   }
 
   public disconnectedCallback(): void {
@@ -210,48 +229,56 @@ export class RadioGroupElement extends CompoundHostElement {
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (name === 'value') {
-      this.#selectedSig.set(value === null || value === '' ? null : value);
-      this.#defaultValue = this.#selectedSig.peek();
-      this.#recomputeTabStop();
-      this.#syncFormValue();
+      this.#defaultValue = value === null || value === '' ? null : value;
+      this.#show(this.#defaultValue);
     } else if (name === 'disabled') {
       this.#syncDisabled();
+    } else {
+      if (name === 'required') {
+        if (value === null) this.removeAttribute('aria-required');
+        else this.setAttribute('aria-required', 'true');
+      }
+      this.syncForm();
     }
   }
 
-  /** Native form lifecycle: the browser calls this when an ancestor `<fieldset disabled>` (or the
-   * form) toggles this control's inherited disabled state. */
-  public formDisabledCallback(disabled: boolean): void {
-    this.#formDisabled = disabled;
+  protected override formDisabledChanged(): void {
     this.#syncDisabled();
   }
 
-  /** Native form lifecycle: the browser calls this on `form.reset()`. Restores the authored
-   * default through the same selected/tab-stop/form-value paths a selection uses, without emitting a
-   * user `change` event. */
-  public formResetCallback(): void {
-    this.#selectedSig.set(this.#defaultValue ?? null);
-    this.#recomputeTabStop();
-    this.#syncFormValue();
+  /** Restores the authored default, without a user `change` event. */
+  protected override resetFormValue(): void {
+    this.#changed = false;
+    this.#show(this.#defaultValue ?? null);
   }
 
-  /** Native form lifecycle: the browser calls this on history/session restore and autofill with
-   * the state `setFormValue` last stored (the selected value, even while unsubmittable, or `null`). Applied
-   * through the same selected/tab-stop/form-value paths as a reset, without a user `change` event. */
-  public formStateRestoreCallback(
-    state: File | FormData | string | null,
-    _mode: 'autocomplete' | 'restore'
-  ): void {
-    if (state !== null && typeof state !== 'string') {
-      return;
-    }
-    this.#selectedSig.set(state === null || state === '' ? null : state);
-    this.#recomputeTabStop();
-    this.#syncFormValue();
+  /** The state is the selected value, even while it is not submitted, or `''`. */
+  protected override restoreFormState(state: string | null): void {
+    this.value = state ?? '';
+  }
+
+  // One handle: `attachInternals()` may be called at most once per element, and the writer of the ARIA
+  // defaults has it.
+  protected override get internals(): ElementInternals | null {
+    return this.ariaDefaults.internals;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    const stop = this.#tabStopSig.peek();
+    return this.#enabledItems().find((item) => item.value() === stop)?.element ?? null;
+  }
+
+  protected override formSubmission(): FormSubmission {
+    return { state: this.value, value: this.formValue };
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    return this.formValue === null ? this.missingValue() : null;
   }
 
   #syncDisabled(): void {
-    this.#disabledSig.set(this.hasAttribute('disabled') || this.#formDisabled);
+    this.#disabledSig.set(this.isDisabled());
+    this.syncForm();
   }
 
   /** Registered radios in DOM order (robust to registration order via `compareDocumentPosition`). */
@@ -299,18 +326,17 @@ export class RadioGroupElement extends CompoundHostElement {
   #registerItem(handle: RadioItemHandle): () => void {
     this.#items.add(handle);
     this.#recomputeTabStop();
-    this.#syncFormValue();
+    this.syncForm();
     return () => {
       this.#items.delete(handle);
       this.#recomputeTabStop();
-      this.#syncFormValue();
+      this.syncForm();
     };
   }
 
   #select(value: string): void {
-    this.#selectedSig.set(value);
-    this.#recomputeTabStop();
-    this.#syncFormValue();
+    this.#changed = true;
+    this.#show(value);
     this.#emitChange(value);
   }
 
@@ -383,18 +409,6 @@ export class RadioGroupElement extends CompoundHostElement {
         break;
     }
   };
-
-  #syncFormValue(): void {
-    // The element's single `ElementInternals` handle lives on `ariaDefaults`: `attachInternals()`
-    // may be called at most once per element, so form participation and the ARIA-default writer share
-    // it. It is `null` where the environment implements no `attachInternals()` at all (happy-dom), and
-    // jsdom exposes the handle but not always `setFormValue`; guard both so unit tests do not throw.
-    const internals = this.ariaDefaults.internals;
-    if (internals !== null && typeof internals.setFormValue === 'function') {
-      // The second argument is the restorable state: the raw selection, submittable or not.
-      internals.setFormValue(this.formValue, this.#selectedSig.peek());
-    }
-  }
 }
 
 /**

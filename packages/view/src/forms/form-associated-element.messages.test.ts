@@ -5,13 +5,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
+import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
 import {
   configureDefaultFormMessages,
-  FormAssociatedElement,
   refreshMountedForms,
   type FormSchemaIssue,
-  type FormSchemaResult,
-} from './form-associated-element.js';
+} from './form-messages.js';
 
 // A probe that fails every parse with its configured issues (by default, one field without text), so a submit drives `messages().invalid(...)` into the alert,
 // and a template that reads a module-level label so `refreshMountedForms()` has an observable effect.

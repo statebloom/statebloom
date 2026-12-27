@@ -209,7 +209,7 @@ describe('FormAssociatedElement — isDirty for structured-clone drafts', () => 
       element = renderValueProbe({ quota: 5n });
     }).not.toThrow();
     expect(element!.isDirty).toBe(false);
-    expect(element!.serializedFormValue).toBe('{"quota":"5"}');
+    expect(element!.value).toBe('{"quota":"5"}');
 
     element!.testUpdateDraft({ quota: 6n });
 

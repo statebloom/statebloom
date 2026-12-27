@@ -6,11 +6,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
-import {
-  FormAssociatedElement,
-  type FormSchemaIssue,
-  type FormSchemaResult,
-} from './form-associated-element.js';
+import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
+import { type FormSchemaIssue } from './form-messages.js';
 import { formErrorSummary } from './form-error-summary.js';
 
 /** Let queued microtasks (the async `handleSubmit`) and the render settle. */

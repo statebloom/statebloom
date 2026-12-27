@@ -220,7 +220,7 @@ describe('TextareaElement — `controlled` makes configuration.value authoritati
     el.configuration = { label: 'Description', value: 'server value' };
 
     expect(textareaOf(el).value).toBe('first draft, extended');
-    expect(el.serializedFormValue).toBe('first draft, extended');
+    expect(el.value).toBe('first draft, extended');
   });
 
   it('CONTROLLED: an external write replaces the displayed value AFTER the user has typed', () => {
@@ -234,7 +234,7 @@ describe('TextareaElement — `controlled` makes configuration.value authoritati
     el.configuration = { controlled: true, label: 'Description', value: '' };
 
     expect(textareaOf(el).value).toBe('');
-    expect(el.serializedFormValue).toBe('');
+    expect(el.value).toBe('');
 
     // And a subsequent external write to a non-empty value lands too.
     el.configuration = { controlled: true, label: 'Description', value: 'a later server value' };
@@ -352,7 +352,7 @@ describe('native form reset', () => {
 
     expect(textarea.value).toBe('seed');
     expect(new FormData(form).get('notes')).toBe('seed');
-    expect(el.serializedFormValue).toBe('seed');
+    expect(el.value).toBe('seed');
   });
 
   it('restores the seed after typing a different value and back to the seed ', () => {

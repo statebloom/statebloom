@@ -1,13 +1,13 @@
 {
   "entries": {
-    ".": 78300,
+    ".": 80100,
     "./view": 16050,
-    "./overlays": 39300,
+    "./overlays": 41400,
     "./virtual-list": 20200,
     "./table": 22150,
     "./context": 3000,
     "./announcer": 1400,
     "./anchor": 7700,
-    "./element": 10850
+    "./element": 10950
   }
 }

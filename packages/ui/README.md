@@ -1037,6 +1037,41 @@ the shared announcer, because the dialog's own live region leaves the page when 
 Pass `rangeSelectedMessage: (start, end) => string` for another language or wording; it receives the
 endpoints already formatted for `locale`.
 
+## The members every form control has
+
+`sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-input-otp`,
+`sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
+`sb-radio-group` of `@statebloom/view`, have the members of a native form control:
+
+| Member                                                                                                               | Meaning                                                                            |
+| -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `value` and `defaultValue`                                                                                           | the current value, and what `form.reset()` restores                                |
+| `checked` and `defaultChecked`                                                                                       | the same for `sb-checkbox` and `sb-switch`, where `value` is what the form submits |
+| `name`, `required`, `disabled`                                                                                       | reflect the attributes                                                             |
+| `form`, `labels`, `type`                                                                                             | read only; `type` only where a native control has one                              |
+| `validity`, `validationMessage`, `willValidate`, `checkValidity()`, `reportValidity()`, `setCustomValidity(message)` | constraint validation                                                              |
+
+- **A write takes effect in the same call.** After `slider.value = 40`, `new FormData(form)` and
+  `form.checkValidity()` are right on the next line. It fires no event, calls no callback, and
+  leaves the default alone.
+- **The default shows until something changes the value.** Set `defaultValue` or `defaultChecked` for
+  a starting value that a reset returns to.
+- **`value` has the control's own type.** It is a number for `sb-slider`, or `[lower, upper]` for a
+  range; `YYYY-MM-DD` for `sb-date-picker`, or `{ start, end }` or `null` for a range; the array of the
+  checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
+- **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
+  has one. In a `sb-declarative-form`, `parse` decides.
+- **A slider moves a value into `min` and `max`**, and a date picker keeps a date outside them and
+  reports `rangeUnderflow` or `rangeOverflow`, as the native controls do.
+- **With a native control you wrote inside the tag**, such as an `<input type="checkbox">` in
+  `<sb-switch>`, these members read and write that control. It submits and validates itself, and the
+  element submits nothing.
+- **Back and a restored session.** The element takes back the value it held. Firefox can give an element
+  the state of another one on a page that renders its controls with a script. The element ignores such
+  a state and shows its default.
+
+`formControl()` from `@statebloom/view/forms` gives your own element the same members.
+
 ## `date-picker` and `slider`: native form participation
 
 Both elements are form-associated (`static formAssociated = true`): the host element submits the
@@ -1056,9 +1091,8 @@ the native counterpart submits (`<input type="date">`, `<input type="range">`), 
 What each control submits. For `date-picker` and `slider`, `name` is resolved as above; `select` and
 `radio-group` have no configuration object, so it is the host's `name`; the text controls follow the
 same host-first rule (see below). A control disabled through `configuration.disabled`, its
-`disabled` attribute or a `<fieldset disabled>` submits nothing. On `checkbox`, `switch`, `input`,
-`textarea`, `input-otp` and `declarative-form`, the `disabled` property reads and writes that
-attribute. `select` and `radio-group` also
+`disabled` attribute or a `<fieldset disabled>` submits nothing. The `disabled` property reads and
+writes that attribute, and leaves `configuration.disabled` out. `select` and `radio-group` also
 submit a value only while an enabled item carries it, as native options and radios do; `value` and
 `values` keep what was written.
 
@@ -1084,8 +1118,8 @@ submit a value only while an enabled item carries it, as native options and radi
 - **Current inside `onChange`.** When `date-picker` calls `onChange`, the form already holds the
   reported value, restore state and validity, so saving or submitting the form from the callback
   sends what it reports. A `configuration` set from the callback wins over the edit that raised it.
-- **Reset.** `form.reset()` restores the value the control was **first configured with**: the
-  committed value, any typed draft and its error, a pending range anchor and an open calendar. When
+- **Reset.** `form.reset()` restores `defaultValue`, which is the value the control was **first
+  configured with** unless you set it: the committed value, any typed draft and its error, a pending range anchor and an open calendar. When
   that differs from the current value `onChange` is called with the restored value, so a controlled
   host stays in step.
 - **Restore.** When the browser restores a page's form state (Back/Forward, session restore),
@@ -1223,8 +1257,7 @@ nothing.
 
 - **A `name` attribute on the host element** (`<sb-input name="email">`) makes the host the only
   submitter: it submits the raw string under that name, through `ElementInternals`, and the inner
-  native control is rendered without a `name`. `serializedFormValue` holds that string too; it does
-  not hold the JSON of the draft. Adding or removing the attribute later updates the inner control at once.
+  native control is rendered without a `name`. `value` holds that string too. Adding or removing the attribute later updates the inner control at once.
   An empty `name=""` counts as no host name: the platform submits nothing for a form-associated
   custom element with an empty name, so the inner control keeps `configuration.name`.
 - **`configuration.name`** is set on the inner native `<input>` (`<textarea>` for `textarea`) when
@@ -1288,6 +1321,11 @@ never submits. Without `name` the group contributes nothing to a form.
 with a native reset, neither `onChange` nor `items-change` runs: a host that keeps its own copy of
 the items listens for the form's `reset` event. Items you pass back, through `update()` or a new
 `configuration`, with the choices the user made become what the next reset restores.
+
+`<sb-checkbox-group>` is one form control: the element submits an entry for each checked, enabled item
+under its own `name` (the attribute, else `configuration.name`), and its checkboxes have no name.
+`value` holds every checked value, also of a disabled item, which is not submitted. With the
+`checkboxGroup()` handle, each checkbox submits itself.
 
 When the browser restores the form (Back, a reopened tab), the group takes the restored choices too:
 the summary shows them and the next `onChange` reports them. The restore itself calls neither

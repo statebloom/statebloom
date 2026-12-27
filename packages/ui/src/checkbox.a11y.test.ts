@@ -1,6 +1,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CheckboxElement, type CheckboxConfiguration } from './checkbox.js';
+import { submittedBy } from './form.test.support.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-checkbox')) {
@@ -246,7 +247,7 @@ describe('CheckboxElement a11y', () => {
     expect(onChange).toHaveBeenLastCalledWith(true);
     expect(control).toHaveAttribute('aria-checked', 'true');
     expect(control).toHaveAttribute('data-state', 'checked');
-    expect(el.serializedFormValue).toBe('on');
+    expect(submittedBy(el)).toBe('on');
 
     // A second activation behaves as a normal checked->unchecked flip (indeterminate is gone).
     key(control, ' ');
@@ -303,40 +304,37 @@ describe('CheckboxElement a11y', () => {
       const form = document.createElement('form');
       document.body.append(form);
       const { el } = mount({ checked: false, name: 'subscribe' }, form);
-      // jsdom's `attachInternals()` does not implement `setFormValue`/`setValidity`/`reportValidity`
-      // (see form-associated-element.ts's `FallbackFormInternalsPort`), so assert on the base-exposed
-      // `serializedFormValue` rather than a real `FormData` (switch.a11y.test.ts has the same note).
-      expect(el.serializedFormValue).toBeNull();
+      expect(submittedBy(el)).toBeNull();
       expect(new FormData(form).get('subscribe')).toBeNull();
 
       const control = el.querySelector<HTMLElement>('[role="checkbox"]');
       if (!control) throw new Error('checkbox control not rendered');
       control.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      expect(el.serializedFormValue).toBe('on');
+      expect(submittedBy(el)).toBe('on');
     });
 
     it('contributes a caller-supplied value instead of the "on" default', () => {
       const { el } = mount({ checked: true, name: 'subscribe', value: 'yes' });
-      expect(el.serializedFormValue).toBe('yes');
+      expect(submittedBy(el)).toBe('yes');
     });
 
     it('starting indeterminate+unchecked contributes null until activated, then "on"', () => {
       const { control, el } = mount({ checked: false, indeterminate: true, name: 'subscribe' });
-      expect(el.serializedFormValue).toBeNull();
+      expect(submittedBy(el)).toBeNull();
       key(control, ' ');
-      expect(el.serializedFormValue).toBe('on');
+      expect(submittedBy(el)).toBe('on');
     });
 
     it('honors formResetCallback (base-provided): resets the draft back to the initial checked+indeterminate state', () => {
       const { control, el } = mount({ checked: false, indeterminate: true });
       key(control, ' ');
       expect(control).toHaveAttribute('data-state', 'checked');
-      expect(el.serializedFormValue).toBe('on');
+      expect(submittedBy(el)).toBe('on');
 
       el.formResetCallback();
       expect(control).toHaveAttribute('data-state', 'indeterminate');
       expect(control).toHaveAttribute('aria-checked', 'mixed');
-      expect(el.serializedFormValue).toBeNull();
+      expect(submittedBy(el)).toBeNull();
     });
 
     it('blocks toggling in a disabled fieldset', () => {
@@ -511,11 +509,11 @@ describe('CheckboxElement — caller-pushed state', () => {
 
   it('re-setting .configuration with a different `value` refreshes the submitted form value', () => {
     const { el } = mount({ checked: true, label: 'Subscribe', value: 'free' });
-    expect(el.serializedFormValue).toBe('free');
+    expect(submittedBy(el)).toBe('free');
 
     el.configuration = { checked: true, label: 'Subscribe', value: 'pro' };
 
-    expect(el.serializedFormValue).toBe('pro');
+    expect(submittedBy(el)).toBe('pro');
   });
 
   it('a cosmetic-only change (label) updates in place', () => {

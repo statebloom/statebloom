@@ -3,6 +3,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { CheckboxElement } from './checkbox.js';
+import { submittedBy } from './form.test.support.js';
 
 beforeAll(() => {
   if (!customElements.get('sb-checkbox')) customElements.define('sb-checkbox', CheckboxElement);
@@ -23,7 +24,7 @@ describe('CheckboxElement formStateRestoreCallback', () => {
     const el = mount(false);
     el.formStateRestoreCallback('on', 'restore');
     expect(control(el).getAttribute('aria-checked')).toBe('true');
-    expect(el.serializedFormValue).toBe('on');
+    expect(submittedBy(el)).toBe('on');
     expect(el.isDirty).toBe(true);
   });
 
@@ -31,7 +32,7 @@ describe('CheckboxElement formStateRestoreCallback', () => {
     const el = mount(true);
     el.formStateRestoreCallback(null, 'restore');
     expect(control(el).getAttribute('aria-checked')).toBe('false');
-    expect(el.serializedFormValue).toBeNull();
+    expect(submittedBy(el)).toBeNull();
     expect(el.isDirty).toBe(true);
   });
 

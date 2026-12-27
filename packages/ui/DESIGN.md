@@ -195,6 +195,10 @@ native elements, are template functions. `<sb-checkbox-group>` drives the same g
 `configure()`, which also changes the options and the set of items; the handle keeps its narrower
 `update()`.
 
+`<sb-checkbox-group>` submits, resets and restores its items itself, and its boxes have no name. With the
+boxes as submitters the element would be a second control under the same name in `form.elements`, with no
+value of its own. The handle has no element to do it, so there each box still submits.
+
 Form participation is described in the README's
 [`checkboxGroup`: form participation](./README.md#checkboxgroup-form-participation) section.
 

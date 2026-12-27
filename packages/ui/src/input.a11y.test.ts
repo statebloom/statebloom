@@ -394,7 +394,7 @@ describe('InputElement — caller-pushed config preserves the typed draft', () =
     // The user types.
     input.value = 'hunter2';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(el.serializedFormValue).toBe('hunter2');
+    expect(el.value).toBe('hunter2');
 
     // The visibility toggle re-renders the same element with a different `type` (and, as in the
     // gallery, a re-labelled action addon); the typed draft must survive.
@@ -407,7 +407,7 @@ describe('InputElement — caller-pushed config preserves the typed draft', () =
 
     expect(inputOf(el).getAttribute('type')).toBe('text');
     expect(inputOf(el).value).toBe('hunter2');
-    expect(el.serializedFormValue).toBe('hunter2');
+    expect(el.value).toBe('hunter2');
   });
 
   it('the typed draft survives repeated reassignment (toggle on, then back off)', () => {
@@ -443,7 +443,7 @@ describe('InputElement — `controlled` makes configuration.value authoritative'
     el.configuration = { label: 'Full name', value: 'grace' };
 
     expect(inputOf(el).value).toBe('ada lovelace');
-    expect(el.serializedFormValue).toBe('ada lovelace');
+    expect(el.value).toBe('ada lovelace');
   });
 
   it('CONTROLLED: an external write replaces the displayed value AFTER the user has typed', () => {
@@ -457,7 +457,7 @@ describe('InputElement — `controlled` makes configuration.value authoritative'
     el.configuration = { controlled: true, label: 'Full name', value: '' };
 
     expect(inputOf(el).value).toBe('');
-    expect(el.serializedFormValue).toBe('');
+    expect(el.value).toBe('');
 
     // And a subsequent external write to a non-empty value lands too.
     el.configuration = { controlled: true, label: 'Full name', value: 'grace' };
@@ -582,7 +582,7 @@ describe('native form reset', () => {
 
       expect(input.value).toBe('seed');
       expect(new FormData(form).get('name')).toBe('seed');
-      expect(el.serializedFormValue).toBe('seed');
+      expect(el.value).toBe('seed');
     }
   );
 
@@ -612,7 +612,7 @@ describe('native form reset', () => {
 
       expect(input.value).toBe('seed');
       expect(new FormData(form).get('name')).toBe('seed');
-      expect(el.serializedFormValue).toBe('seed');
+      expect(el.value).toBe('seed');
     }
   );
 

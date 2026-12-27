@@ -14,10 +14,11 @@ describe('SwitchElement formStateRestoreCallback', () => {
   it.each([
     [false, 'on', true],
     [true, 'off', false],
-  ])('from default %s takes the state "%s"', async (initial, state, expected) => {
+    [true, null, false],
+  ])('from default %s takes the state %j', async (initial, state, expected) => {
     const el = create(initial);
     document.body.append(el);
-    el.formStateRestoreCallback(state);
+    el.formStateRestoreCallback(state, 'restore');
     expect(el.checked).toBe(expected);
     await el.updateComplete;
     expect(el.querySelector('button')!.getAttribute('aria-checked')).toBe(String(expected));
@@ -27,7 +28,7 @@ describe('SwitchElement formStateRestoreCallback', () => {
 
   it('keeps a state restored before the element is in the document', () => {
     const el = create(false);
-    el.formStateRestoreCallback('on');
+    el.formStateRestoreCallback('on', 'restore');
     document.body.append(el);
     expect(el.querySelector('button')!.getAttribute('aria-checked')).toBe('true');
   });

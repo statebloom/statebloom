@@ -254,8 +254,118 @@
           "superclass": {
             "name": "HTMLElementBase"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            }
+          ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value of the selected option, or `''` for none. Writing it selects that option, drops text the user was typing and leaves `defaultValue` alone."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -585,24 +695,122 @@
             {
               "name": "disabled",
               "type": {
-                "text": "string"
-              }
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
             },
             {
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'select-multiple' | 'select-one'"
+              },
+              "description": "The kind of native `<select>` this is.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
               },
-              "description": "Controlled single value (empty string ⇒ nothing selected). In multiple mode use `values`."
+              "description": "The selected value (empty string ⇒ nothing selected). In multiple mode use `values`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too."
             },
             {
               "kind": "field",
@@ -610,7 +818,7 @@
               "type": {
                 "text": "readonly string[]"
               },
-              "description": "Controlled selection set: the multiple-mode analog of `value`."
+              "description": "The selection set: the multiple-mode analog of `value`."
             },
             {
               "kind": "field",
@@ -871,18 +1079,113 @@
             {
               "name": "disabled",
               "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "name",
+              "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
               },
-              "description": "Controlled selected value (empty string ⇒ nothing selected)."
+              "description": "The selected value (empty string ⇒ nothing selected). Writing it leaves `defaultValue` alone."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too."
             },
             {
               "kind": "field",

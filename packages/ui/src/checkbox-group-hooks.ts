@@ -8,12 +8,15 @@
 
 /** What a group runs for one of its boxes. */
 export interface CheckboxGroupHooks {
-  /** After a form reset. Set on the "select all" box only, which stands for the whole group. That box
-   * shows what the items are, so it stores no form state and ignores one it is given. */
+  /** After a form reset. Set on the "select all" box only, which stands for the whole group. */
   readonly reset?: () => void;
-  /** After the browser restored an item's box to `checked`. */
+  /** After the browser restored an item's box to `checked`. A box in a group without this hook stores
+   * no form state either. */
   readonly restored?: (checked: boolean) => void;
 }
+
+/** Hooks of a box in `<sb-checkbox-group>`, which submits, resets and restores all its items itself. */
+export const NO_HOOKS: CheckboxGroupHooks = {};
 
 /** The hooks by box. Set by the group that owns the box, before the box is configured. */
 export const checkboxGroupHooks = new WeakMap<HTMLElement, CheckboxGroupHooks>();

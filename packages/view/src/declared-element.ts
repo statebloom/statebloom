@@ -13,8 +13,8 @@
 // Two forms (ADR-0041 §4):
 //   - An authored control (`declaration.control.authored` matches a child): `decorate()` says what to
 //     add to it. One `MutationObserver` puts the additions back when the host rewrites an attribute,
-//     adds children or replaces the control. The control owns its value, so a stateful option reads
-//     and writes it.
+//     adds children or replaces the control. The options in `control.native` are the control's own:
+//     their properties read and write it.
 //   - Otherwise `template()` renders the element from its options. The same observer notices a control
 //     that arrives later: Angular connects an element before it creates its children.
 //
@@ -89,6 +89,8 @@ export abstract class DeclaredElement<
   readonly #definition: ResolvedDeclaration;
   /** What was set, by option name. A missing entry shows the option's default. */
   readonly #values = new Map<string, unknown>();
+  /** The options whose attribute this element wrote, for a property, and no host since. */
+  readonly #reflected = new Set<string>();
   #active = false;
   #checking = false;
   #pending = false;
@@ -312,6 +314,7 @@ export abstract class DeclaredElement<
       this.#changed(name);
       return;
     }
+    this.#reflected.delete(option.name);
     let next = this.#parse(option, name, value);
     if (option.pair?.includes(name) === true) {
       // Kept under the attribute's name, which no option can have: it has a dash.
@@ -390,8 +393,9 @@ export abstract class DeclaredElement<
 
   #read(option: ResolvedOption): unknown {
     let value: unknown;
-    if (option.stateful && this.#control !== null) {
-      value = this.#accept(option, Reflect.get(this.#control, option.name));
+    const owner = this.#ownerOf(option);
+    if (owner !== null) {
+      value = this.#accept(option, Reflect.get(owner, option.name));
     } else {
       value = this.#values.get(option.name);
       if (value === undefined && option.fallback !== undefined) {
@@ -402,9 +406,16 @@ export abstract class DeclaredElement<
     return value === undefined ? option.default : value;
   }
 
+  /** The authored control, when `option` is one of its own members. An `<a>` has no `disabled`. */
+  #ownerOf(option: ResolvedOption): HTMLElement | null {
+    const control = this.#control;
+    return option.native && control !== null && option.name in control ? control : null;
+  }
+
   #write(option: ResolvedOption, value: unknown): void {
-    if (option.stateful && this.#control !== null) {
-      this.#writeControl(this.#control, option, value);
+    const owner = this.#ownerOf(option);
+    if (owner !== null) {
+      this.#writeControl(owner, option, value);
       this.#changed(option.name);
     } else if (option.reflect) {
       // The attribute's callback stores the value.
@@ -421,7 +432,10 @@ export abstract class DeclaredElement<
 
   #reflect({ attribute, name }: ResolvedOption, value: unknown): void {
     if (value !== undefined && value !== false) {
-      this.setAttribute(attribute!, value === true ? '' : String(value));
+      const text = value === true ? '' : String(value);
+      if (this.getAttribute(attribute!) === text) return;
+      this.setAttribute(attribute!, text);
+      this.#reflected.add(name);
       return;
     }
     this.removeAttribute(attribute!);
@@ -525,10 +539,12 @@ export abstract class DeclaredElement<
     for (const option of this.#definition.byName.values()) {
       // A value the host wrote on the tag before the control was there. One from an attribute of the
       // tag is not the control's; development reports it.
-      if (!option.stateful || !this.#values.has(option.name)) continue;
-      if (option.attribute !== undefined && this.hasAttribute(option.attribute)) continue;
+      if (this.#ownerOf(option) === null || !this.#values.has(option.name)) continue;
+      const ours = this.#reflected.has(option.name);
+      if (option.attribute !== undefined && this.hasAttribute(option.attribute) && !ours) continue;
       this.#writeControl(control, option, this.#values.get(option.name));
       this.#values.delete(option.name);
+      if (ours) this.removeAttribute(option.attribute!);
     }
   }
 

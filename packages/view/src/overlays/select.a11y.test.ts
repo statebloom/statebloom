@@ -74,6 +74,17 @@ function mount(options: MountOptions = {}): Mounted {
 const key = (target: HTMLElement, k: string): void =>
   void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k }));
 
+/** Enable or disable the `<fieldset>` around `el`, and put it into one first if it is in none. */
+function setFieldsetDisabled(el: HTMLElement, disabled: boolean): void {
+  let fieldset = el.closest('fieldset');
+  if (fieldset === null) {
+    fieldset = document.createElement('fieldset');
+    el.replaceWith(fieldset);
+    fieldset.append(el);
+  }
+  fieldset.disabled = disabled;
+}
+
 describe('Select — parts + context wiring', () => {
   it('the Root provides context so parts pick up their roles and ids', () => {
     const { trigger, content, items } = mount();
@@ -834,7 +845,7 @@ describe('Select — native form lifecycle', () => {
 
   it('a form-disabled select (ancestor fieldset) refuses keyboard and pointer changes and is exposed as disabled', () => {
     const { changes, content, el, items, trigger } = mountRecorded({ attrValue: 'a' });
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
 
     key(trigger, 'b');
     key(trigger, 'ArrowDown');
@@ -851,10 +862,11 @@ describe('Select — native form lifecycle', () => {
 
   it('a select opened when its fieldset becomes disabled closes and goes inert', () => {
     const { changes, content, el, items, trigger } = mountRecorded({ attrValue: 'a' });
+    setFieldsetDisabled(el, false);
     trigger.click();
     expect(content.hidden).toBe(false);
 
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
 
     expect(content.hidden).toBe(true);
     items[1]!.click();
@@ -864,8 +876,8 @@ describe('Select — native form lifecycle', () => {
 
   it('enabling the fieldset restores operation; it never overrides an explicit root `disabled`', () => {
     const { changes, el, trigger } = mountRecorded({ attrValue: 'a' });
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
     expect(trigger.getAttribute('aria-disabled')).toBe('false');
     expect(trigger.getAttribute('tabindex')).toBe('0');
     key(trigger, 'b');
@@ -873,8 +885,8 @@ describe('Select — native form lifecycle', () => {
     expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
 
     el.setAttribute('disabled', '');
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
     expect(trigger.getAttribute('aria-disabled')).toBe('true');
     key(trigger, 'a');
     expect(el.value).toBe('b');
@@ -1139,7 +1151,8 @@ describe('Select — form state restore', () => {
       el as unknown as {
         ariaDefaults: { internals: { setFormValue: (value: unknown, state: unknown) => void } };
       }
-    ).ariaDefaults.internals.setFormValue = (_value, state) => void states.push(state);
+    ).ariaDefaults.internals.setFormValue = (_value, state) =>
+      void states.push(String(state).split('\u001f').at(-1));
     items[0]!.setAttribute('disabled', '');
     el.value = 'a';
     expect(states.at(-1)).toBe('a');

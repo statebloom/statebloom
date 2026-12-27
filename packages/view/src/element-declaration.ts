@@ -80,7 +80,8 @@ export interface ElementControl {
   /** What an author writes inside the tag, for the message about children that cannot be used. `…`
    * stands for the text that was found there. */
   readonly markup?: string;
-  /** Options that belong to an authored control and are not read from the tag then. */
+  /** Options that belong to an authored control. Their properties read and write it, and their
+   * attributes on the tag have no effect then. */
   readonly native?: readonly string[];
   /** Selector of the control the element renders itself. */
   readonly rendered: string;
@@ -254,10 +255,12 @@ export interface ResolvedOption {
   readonly fallback: string | undefined;
   readonly kind: 'boolean' | 'number' | 'property' | 'string';
   readonly name: string;
+  /** Belongs to an authored control: read from and written to it when it has a member of this name. */
+  readonly native: boolean;
   readonly pair: readonly [string, string] | undefined;
   readonly reflect: boolean;
   readonly rich: boolean;
-  /** Part of a control's value: read from and written to an authored control. */
+  /** Part of a control's value: the default and the current one. */
   readonly stateful: boolean;
 }
 
@@ -279,6 +282,7 @@ const property = (name: string, initial: unknown): ResolvedOption => ({
   fallback: undefined,
   kind: 'property',
   name,
+  native: false,
   pair: undefined,
   reflect: false,
   rich: false,
@@ -288,7 +292,8 @@ const property = (name: string, initial: unknown): ResolvedOption => ({
 /** The options one `props` entry stands for: itself, and the default it names if it is a value. */
 function resolveProp(
   name: string,
-  entry: ElementPropDeclaration | ViewPropValue
+  entry: ElementPropDeclaration | ViewPropValue,
+  native = false
 ): readonly ResolvedOption[] {
   const prop: ElementPropDeclaration = typeof entry === 'object' ? entry : { default: entry };
   const { defaultProperty, type } = prop;
@@ -316,6 +321,7 @@ function resolveProp(
     fallback: undefined,
     kind,
     name,
+    native: native || defaultProperty !== undefined,
     pair: prop.pairAttributes,
     reflect: prop.reflect === true,
     rich: prop.rich === true,
@@ -346,7 +352,10 @@ export function resolveDeclaration(declaration: AnyElementDeclaration): Resolved
       byAttribute.set(attribute, option);
     }
   };
-  for (const [name, entry] of Object.entries(props)) resolveProp(name, entry).forEach(add);
+  const native = declaration.control?.native ?? [];
+  for (const [name, entry] of Object.entries(props)) {
+    resolveProp(name, entry, native.includes(name)).forEach(add);
+  }
   for (const [name, initial] of Object.entries(properties)) add(property(name, initial));
   if (declaration.messages !== undefined) add(property('messages', undefined));
   if (declaration.rootClass === true) resolveProp('rootClass', { type: 'string' }).forEach(add);

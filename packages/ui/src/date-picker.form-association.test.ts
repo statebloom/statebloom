@@ -13,6 +13,7 @@ import {
   type RangeDatePickerConfiguration,
   type SingleDatePickerConfiguration,
 } from './date-picker.js';
+import { ownState } from './form.test.support.js';
 
 interface RecordedInternals {
   message: string;
@@ -42,7 +43,7 @@ beforeEach(() => {
         restorable?: File | FormData | string | null
       ): void => {
         state.value = value;
-        state.state = restorable;
+        state.state = ownState(restorable);
       },
       setValidity: (flags?: ValidityStateFlags, message?: string): void => {
         state.valid = !Object.values(flags ?? {}).some(Boolean);
@@ -92,6 +93,17 @@ function typeInto(input: HTMLInputElement, value: string): void {
 
 function keydown(target: Element, key: string): void {
   target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key }));
+}
+
+/** Enable or disable the `<fieldset>` around `el`, and put it into one first if it is in none. */
+function setFieldsetDisabled(el: HTMLElement, disabled: boolean): void {
+  let fieldset = el.closest('fieldset');
+  if (fieldset === null) {
+    fieldset = document.createElement('fieldset');
+    el.replaceWith(fieldset);
+    fieldset.append(el);
+  }
+  fieldset.disabled = disabled;
 }
 
 describe('DatePicker form association', () => {
@@ -282,10 +294,10 @@ describe('DatePicker form association', () => {
     const el = mountDate({ label: 'Due', locale: 'en-US', name: 'due', value: '2026-06-10' });
     el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.click();
     expect(el.querySelector('[data-dp-dialog]')).not.toBeNull();
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
     expect(el.querySelector('[data-dp-dialog]')).toBeNull();
     expect(el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.disabled).toBe(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, false);
     expect(el.querySelector<HTMLButtonElement>('[data-dp-trigger]')?.disabled).toBe(false);
   });
 });
@@ -593,9 +605,9 @@ describe('DatePicker form state inside onChange', () => {
     ]);
     press(el, '[data-dp-trigger]');
     const preset = el.querySelector<HTMLElement>('[data-dp-preset]');
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
     preset?.click();
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, false);
     expect(entries(el)).toEqual([
       ['window-start', '2026-06-10'],
       ['window-end', '2026-06-20'],

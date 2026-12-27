@@ -285,12 +285,12 @@ describe('InputOtpElement a11y', () => {
 
   // Form participation through FormAssociatedElement, mirroring checkbox/switch's own assertion
   // pattern (jsdom's attachInternals() fallback does not implement setFormValue for real FormData
-  // construction, so `serializedFormValue` is the base-exposed assertion point).
-  it('participates in form submission via FormAssociatedElement (serializedFormValue)', () => {
+  // construction, so `value` is the base-exposed assertion point).
+  it('participates in form submission via FormAssociatedElement (value)', () => {
     const el = mount({ name: 'code' });
     const input = otpInputOf(el);
     typeValue(input, '123456');
-    expect(el.serializedFormValue).toBe('123456');
+    expect(el.value).toBe('123456');
   });
 });
 

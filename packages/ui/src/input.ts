@@ -32,7 +32,12 @@ import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
-import { FormAssociatedElement, type FormSchemaResult } from '@statebloom/view/forms';
+import {
+  type ConfiguredControl,
+  FormAssociatedElement,
+  type FormSchemaResult,
+  type NativeFormControl,
+} from '@statebloom/view/forms';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 
 /** The `type` values `<sb-input>` accepts. */
@@ -420,14 +425,6 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
    */
   readonly #inputId = `sb-input-${(inputSeq += 1)}`;
 
-  /** Observed so a host `name` added or removed after the first render re-renders the inner
-   * control: it carries `configuration.name` only while the host has no `name`. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
-
-  public attributeChangedCallback(): void {
-    this.requestRender();
-  }
-
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; a block host makes the `w-full` control size to
     // its container. Set imperatively (no shared stylesheet edit) so the primitive stays self-contained.
@@ -502,6 +499,28 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     }
   }
 
+  /** The kind of text the field takes. */
+  public get type(): InputType {
+    return this.configurationOrNull?.type ?? 'text';
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.configurationOrNull ?? {};
+  }
+
+  /** The native control inside has the constraints, so the browser validates it. */
+  protected override get validatedControl(): NativeFormControl | null {
+    return this.querySelector('input');
+  }
+
+  protected override draftValueOf(draft: InputDraft): string {
+    return draft.value;
+  }
+
+  protected override draftWithValue(_draft: InputDraft, value: unknown): InputDraft {
+    return { value: value as string };
+  }
+
   protected createDraft(configuration: InputConfiguration): InputDraft {
     return { value: configuration.value ?? '' };
   }
@@ -546,7 +565,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
    * `isSecretAutocomplete` accepts). Latched: once any configuration has made the field a
    * secret it stays one for the element's lifetime, so a show/hide toggle that switches a password
    * field to `type: 'text'` does not make the typed password restorable. Every configuration
-   * assignment reads this (through `syncFormValue` and `restoreDraft`), so each one is seen. */
+   * assignment reads this (through `refreshFormValue` and `restoreDraft`), so each one is seen. */
   #holdsSecret(): boolean {
     const config = this.currentConfiguration;
     if (config.type === 'password' || isSecretAutocomplete(config.autocomplete)) {
@@ -587,7 +606,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
 
   protected commitValue(): void {
     // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`). Nothing to do here.
+    // (the base class does it). Nothing to do here.
   }
 
   /** The `name` for the inner native control. A host with a non-empty `name` is the only
@@ -651,7 +670,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
         class: labelClass,
         for: this.#inputId,
         label: config.label,
-        required: config.required,
+        required: this.required,
       })}
       <div
         class=${ifDefined(
@@ -690,7 +709,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
           maxlength=${ifDefined(config.maxLength)}
           name=${ifDefined(this.#controlName(config))}
           placeholder=${ifDefined(config.placeholder)}
-          ?required=${config.required === true}
+          ?required=${this.required}
           type=${config.type ?? 'text'}
           .value=${this.draft.value}
           @input=${this.#handleInput}

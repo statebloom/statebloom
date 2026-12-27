@@ -66,6 +66,17 @@ function mount(options: MountOptions = {}): Mounted {
 const key = (target: HTMLElement, k: string): void =>
   void target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: k }));
 
+/** Enable or disable the `<fieldset>` around `el`, and put it into one first if it is in none. */
+function setFieldsetDisabled(el: HTMLElement, disabled: boolean): void {
+  let fieldset = el.closest('fieldset');
+  if (fieldset === null) {
+    fieldset = document.createElement('fieldset');
+    el.replaceWith(fieldset);
+    fieldset.append(el);
+  }
+  fieldset.disabled = disabled;
+}
+
 describe('RadioGroup — parts + context wiring', () => {
   it('the Root provides context so radios pick up role + aria-checked', () => {
     const { el, radios } = mount();
@@ -618,7 +629,7 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('a form-disabled group (ancestor fieldset) refuses pointer, Space and arrow changes and is exposed as disabled', () => {
     const { changes, el, radios } = mountRecorded({ name: 'choice', value: 'a' });
-    el.formDisabledCallback(true);
+    setFieldsetDisabled(el, true);
 
     radios[1]!.click();
     key(radios[0]!, ' ');
@@ -638,8 +649,8 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('enabling the fieldset restores pointer and keyboard operation with one tab stop', () => {
     const { changes, el, radios } = mountRecorded({ name: 'choice', value: 'a' });
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
 
     expect(radios.map((radio) => radio.getAttribute('aria-disabled'))).toEqual([
       'false',
@@ -655,8 +666,8 @@ describe('RadioGroup — native form lifecycle', () => {
 
   it('enabling the fieldset never overrides an explicit root `disabled` attribute', () => {
     const { changes, el, radios } = mountRecorded({ disabled: true, value: 'a' });
-    el.formDisabledCallback(true);
-    el.formDisabledCallback(false);
+    setFieldsetDisabled(el, true);
+    setFieldsetDisabled(el, false);
 
     radios[1]!.click();
     key(radios[0]!, 'ArrowDown');
@@ -708,7 +719,7 @@ describe('RadioGroup — only an enabled radio’s value is submitted', () => {
 
     el.value = 'later';
 
-    expect(calls.at(-1)).toEqual([null, 'later']);
+    expect(calls.at(-1)).toEqual([null, 'sb-radio-group \u001flater']);
   });
 });
 

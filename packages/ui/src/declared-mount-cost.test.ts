@@ -58,7 +58,7 @@ it.each([
   [
     'a rendered switch',
     '<sb-switch name="a" label="Alerts"></sb-switch>',
-    { attributeWrites: 11, elements: 4, internals: 1, listeners: 3, observers: 1 },
+    { attributeWrites: 10, elements: 4, internals: 1, listeners: 3, observers: 1 },
   ],
 ])('mounts %s', async (_name, markup, expected) => {
   expect(await costOf(markup)).toEqual(expected);

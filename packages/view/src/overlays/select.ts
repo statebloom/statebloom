@@ -47,6 +47,11 @@ import { reflectAttribute } from '../reflect-attribute.js';
 import { CompoundHostElement } from '../compound-host-element.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from '../context.js';
 import { defineElement, getTagPrefix } from '../define-element.js';
+import {
+  type ConstraintViolation,
+  formControl,
+  type FormSubmission,
+} from '../forms/form-control.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
 import {
   batch,
@@ -116,6 +121,8 @@ export interface SelectContext {
   registerItem(handle: SelectItemHandle): () => void;
   /** Register the trigger element (for anchoring + focus); returns an unregister. */
   registerTrigger(element: HTMLElement): () => void;
+  /** Whether the form needs a choice, for `aria-required` on the trigger. */
+  readonly required: ReadonlySignal<boolean>;
   /** Commit a selection (single: replace + close; multiple: toggle + stay open). Emits `change`. */
   select(value: string): void;
   /** The selected values as a set, for a part that tests membership in an effect. */
@@ -163,9 +170,7 @@ function claimId(part: HTMLElement, generated: string): void {
  * {@link AnchorController}, and is form-associated. Renders nothing itself: its light-DOM children
  * (the parts) are the view.
  */
-export class SelectElement extends CompoundHostElement {
-  public static readonly formAssociated = true;
-
+export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostElement) {
   readonly #baseId = `sb-select-${(selectSeq += 1)}`;
 
   // Reactive state (all mutations happen from user events or item registration, never from inside an
@@ -181,15 +186,13 @@ export class SelectElement extends CompoundHostElement {
   readonly #disabledSig: Signal<boolean> = signal(false);
   readonly #triggerIdSig: Signal<string> = signal(`${this.#baseId}-trigger`);
   readonly #contentIdSig: Signal<string> = signal(`${this.#baseId}-content`);
-  // Disabled state inherited from an ancestor `<fieldset disabled>` / disabled form, as reported by the
-  // browser's `formDisabledCallback`. Combined with the root's own `disabled` attribute in
-  // `#syncDisabled`, never derived from either alone, so enabling the fieldset cannot override an
-  // explicit root `disabled`.
-  #formDisabled = false;
+  readonly #requiredSig: Signal<boolean> = signal(false);
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers `.value`/`.values` set before connection) and refreshed whenever the attribute
   // changes. Later programmatic writes do not redefine it (native `defaultValue` semantics).
   #defaultValues: readonly string[] | undefined = undefined;
+  /** Whether the selection was written, picked or restored since it last showed the default. */
+  #changed = false;
 
   readonly #multipleSig: Signal<boolean> = signal(false);
   readonly #items = new Set<SelectItemHandle>();
@@ -234,9 +237,10 @@ export class SelectElement extends CompoundHostElement {
         return contentId();
       },
       disabled: readonly(this.#disabledSig),
+      required: readonly(this.#requiredSig),
       optionId: (value) => this.#optionId(value),
       isSelected: (value) => this.#selectedSet.peek().has(value),
-      itemDisabledChanged: () => this.#syncFormValue(),
+      itemDisabledChanged: () => this.syncForm(),
       labelOf: (value) => this.#itemOf(value)?.label(),
       registerItem: (handle) => this.#registerItem(handle),
       registerTrigger: (element) => this.#registerTrigger(element),
@@ -250,27 +254,48 @@ export class SelectElement extends CompoundHostElement {
   }
 
   public static get observedAttributes(): readonly string[] {
-    return ['value', 'multiple', 'disabled', 'name'];
+    return ['value', 'multiple', 'disabled', 'name', 'required'];
   }
 
-  /** Controlled single value (empty string ⇒ nothing selected). In multiple mode use {@link values}. */
+  /** The kind of native `<select>` this is. */
+  public get type(): 'select-multiple' | 'select-one' {
+    return this.#multipleSig.peek() ? 'select-multiple' : 'select-one';
+  }
+
+  /** The selected value (empty string ⇒ nothing selected). In multiple mode use {@link values}. */
   public get value(): string {
     return this.#selectedSig.peek()[0] ?? '';
   }
 
   public set value(next: string) {
-    this.#selectedSig.set(next === '' ? [] : [next]);
-    this.#syncFormValue();
+    this.values = next === '' ? [] : [next];
   }
 
-  /** Controlled selection set: the multiple-mode analog of {@link value}. */
+  /** What a form reset restores, and what shows until something changes the selection. The `value`
+   * attribute sets it too. */
+  public get defaultValue(): string {
+    return this.#defaultValues?.[0] ?? '';
+  }
+
+  public set defaultValue(next: string) {
+    this.#defaultValues = next === '' ? [] : [next];
+    if (!this.#changed) this.#show(this.#defaultValues);
+  }
+
+  /** The selection set: the multiple-mode analog of {@link value}. */
   public get values(): readonly string[] {
     return this.#selectedSig.peek();
   }
 
   public set values(next: readonly string[]) {
-    this.#selectedSig.set([...next]);
-    this.#syncFormValue();
+    this.#changed = true;
+    this.#show([...next]);
+  }
+
+  /** Select `values` without a `change` event. */
+  #show(values: readonly string[]): void {
+    this.#selectedSig.set(values);
+    this.syncForm();
   }
 
   public get multiple(): boolean {
@@ -292,7 +317,9 @@ export class SelectElement extends CompoundHostElement {
   public connectedCallback(): void {
     // A property written before the element was defined wins over the attribute the upgrade has
     // already applied.
-    this.upgradeProperties('multiple', 'value', 'values');
+    this.upgradeProperties('multiple');
+    this.upgradeFormProperties();
+    this.upgradeProperties('values');
     this.#syncDisabled();
     // Without a `value` attribute, the selection held at first connect is the reset default.
     this.#defaultValues ??= [...this.#selectedSig.peek()];
@@ -309,7 +336,7 @@ export class SelectElement extends CompoundHostElement {
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('focusout', this.#onFocusout);
     this.connectHost();
-    this.#syncFormValue();
+    this.syncForm();
   }
 
   public disconnectedCallback(): void {
@@ -328,9 +355,8 @@ export class SelectElement extends CompoundHostElement {
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
     if (name === 'value') {
-      this.#selectedSig.set(value === null || value === '' ? [] : [value]);
-      this.#defaultValues = [...this.#selectedSig.peek()];
-      this.#syncFormValue();
+      this.#defaultValues = value === null || value === '' ? [] : [value];
+      this.#show(this.#defaultValues);
     } else if (name === 'multiple') {
       // Not the accessor: during an upgrade an own `multiple` property still shadows it.
       this.#setMultiple(value !== null);
@@ -338,33 +364,27 @@ export class SelectElement extends CompoundHostElement {
       this.#syncDisabled();
     } else if (name === 'name') {
       // A multiple select names its own entries, so they are rebuilt under the new name.
-      this.#syncFormValue();
+      this.syncForm();
+    } else {
+      this.#requiredSig.set(value !== null);
+      this.syncForm();
     }
   }
 
-  /** Native form lifecycle: the browser calls this when an ancestor `<fieldset disabled>` (or the
-   * form) toggles this control's inherited disabled state. */
-  public formDisabledCallback(disabled: boolean): void {
-    this.#formDisabled = disabled;
+  protected override formDisabledChanged(): void {
     this.#syncDisabled();
   }
 
-  /** Native form lifecycle: the browser calls this on `form.reset()`. Restores the authored default
-   * selection through the same selected/form-value paths a selection uses, without emitting a user
-   * `change` event. */
-  public formResetCallback(): void {
-    this.#selectedSig.set([...(this.#defaultValues ?? [])]);
-    this.#syncFormValue();
+  /** Restores the authored default selection, without a user `change` event. */
+  protected override resetFormValue(): void {
+    this.#changed = false;
+    this.#show([...(this.#defaultValues ?? [])]);
   }
 
-  /** Native form lifecycle: history/session restore and autofill hand back the state
-   * `setFormValue` last stored: the selected value (`''` for none), or in multiple mode the selection
-   * as a JSON array. Values no enabled item carries are kept but not submitted. No `change` event. */
-  public formStateRestoreCallback(
-    state: File | FormData | string | null,
-    _mode: 'autocomplete' | 'restore'
-  ): void {
-    if (typeof state !== 'string') return;
+  /** The state is the selected value (`''` for none), or in multiple mode the selection as a JSON
+   * array. Values no enabled item carries are kept but not submitted. No `change` event. */
+  protected override restoreFormState(state: string | null): void {
+    if (state === null) return;
     let next: unknown = state === '' ? [] : [state];
     if (this.#multipleSig.peek()) {
       try {
@@ -374,14 +394,38 @@ export class SelectElement extends CompoundHostElement {
       }
     }
     if (!Array.isArray(next) || !next.every((value) => typeof value === 'string')) return;
-    this.#selectedSig.set(next);
-    this.#syncFormValue();
+    this.values = next;
+  }
+
+  // One handle: `attachInternals()` may be called at most once per element, and the writer of the ARIA
+  // defaults has it.
+  protected override get internals(): ElementInternals | null {
+    return this.ariaDefaults.internals;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.#trigger;
+  }
+
+  protected override formSubmission(): FormSubmission {
+    // The restorable state is the raw selection, kept while it is not submitted.
+    const selected = this.#selectedSig.peek();
+    return {
+      state: this.#multipleSig.peek() ? JSON.stringify(selected) : (selected[0] ?? ''),
+      value: this.#computeFormValue(),
+    };
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    return this.#selectedSig.peek().some((value) => this.#isSubmittable(value))
+      ? null
+      : this.missingValue();
   }
 
   #setMultiple(next: boolean): void {
     this.#multipleSig.set(next);
     // The mode decides the submitted shape (one value, or one entry per value).
-    this.#syncFormValue();
+    this.syncForm();
   }
 
   /** Recompute the effective disabled state (own attribute or inherited form-disabled). Becoming
@@ -389,8 +433,9 @@ export class SelectElement extends CompoundHostElement {
    * (outside listener, anchor, highlight, typeahead buffer) are released without moving focus; the
    * user did not ask to leave the trigger. */
   #syncDisabled(): void {
-    const disabled = this.hasAttribute('disabled') || this.#formDisabled;
+    const disabled = this.isDisabled();
     this.#disabledSig.set(disabled);
+    this.syncForm();
     if (!disabled) return;
     this.#openSig.set(false);
     this.#highlightedSig.set(null);
@@ -439,14 +484,14 @@ export class SelectElement extends CompoundHostElement {
     // runs in the item's `connectedCallback` (its one-shot context callback), never inside an effect.
     this.#itemsVersionSig.set(this.#itemsVersionSig.peek() + 1);
     // Only an item carrying a selected value can change what is submitted.
-    if (this.#selectedSet.peek().has(value)) this.#syncFormValue();
+    if (this.#selectedSet.peek().has(value)) this.syncForm();
     return () => {
       this.#items.delete(handle);
       const remaining = this.#itemsByValue.get(value)?.filter((item) => item !== handle) ?? [];
       if (remaining.length > 0) this.#itemsByValue.set(value, remaining);
       else this.#itemsByValue.delete(value);
       this.#itemsVersionSig.set(this.#itemsVersionSig.peek() + 1);
-      if (this.#selectedSet.peek().has(value)) this.#syncFormValue();
+      if (this.#selectedSet.peek().has(value)) this.syncForm();
       this.#scheduleReconcile();
     };
   }
@@ -467,8 +512,7 @@ export class SelectElement extends CompoundHostElement {
       for (const item of this.#items) present.add(item.value());
       const kept = selected.filter((value) => present.has(value));
       if (kept.length === selected.length) return;
-      this.#selectedSig.set(kept);
-      this.#syncFormValue();
+      this.#show(kept);
     });
   }
 
@@ -525,6 +569,7 @@ export class SelectElement extends CompoundHostElement {
     const item = this.#itemOf(value);
     if (item === undefined || item.disabled()) return;
     const current = this.#selectedSig.peek();
+    this.#changed = true;
     // The form value is synchronized before `change`, so a handler reads and submits the new choice.
     if (this.#multipleSig.peek()) {
       const nextValues = current.includes(value)
@@ -534,7 +579,7 @@ export class SelectElement extends CompoundHostElement {
         this.#selectedSig.set(nextValues);
         this.#highlightedSig.set(value);
       });
-      this.#syncFormValue();
+      this.syncForm();
       this.#emitChange(value);
       // Multiple keeps the listbox open (APG multi-select); anchor stays live.
     } else {
@@ -542,8 +587,7 @@ export class SelectElement extends CompoundHostElement {
       // `change` for it.
       const unchanged = current.length === 1 && current[0] === value;
       if (!unchanged) {
-        this.#selectedSig.set([value]);
-        this.#syncFormValue();
+        this.#show([value]);
         this.#emitChange(value);
       }
       this.#setOpen(false);
@@ -727,22 +771,6 @@ export class SelectElement extends CompoundHostElement {
     const value = selected[0];
     return value !== undefined && this.#isSubmittable(value) ? value : null;
   }
-
-  #syncFormValue(): void {
-    // The element's single `ElementInternals` handle lives on `ariaDefaults`: `attachInternals()` may
-    // be called at most once per element, so form participation and the ARIA-default writer share it.
-    // It is `null` where the environment implements no `attachInternals()` at all (happy-dom), and
-    // jsdom exposes the handle but not always `setFormValue`; guard both so unit tests don't throw.
-    const internals = this.ariaDefaults.internals;
-    if (internals !== null && typeof internals.setFormValue === 'function') {
-      // The restorable state is the raw selection, kept while it is not submitted.
-      const selected = this.#selectedSig.peek();
-      internals.setFormValue(
-        this.#computeFormValue(),
-        this.#multipleSig.peek() ? JSON.stringify(selected) : (selected[0] ?? '')
-      );
-    }
-  }
 }
 
 /**
@@ -880,6 +908,8 @@ export class SelectTriggerElement extends SelectPartElement {
     // native `<select disabled>`'s policy); re-enabling restores the authored tabindex (or `0`).
     const disabled = context.disabled();
     this.ariaDefaults.set('aria-disabled', disabled ? 'true' : 'false');
+    if (context.required()) this.setAttribute('aria-required', 'true');
+    else this.removeAttribute('aria-required');
     this.setAttribute('tabindex', disabled ? '-1' : (this.#authoredTabindex ?? '0'));
     // `:state(open)` instead of a `data-state` attribute; presence-only, so `closed` is the absence of
     // `open` and is styled by the base rule.

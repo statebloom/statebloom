@@ -568,8 +568,7 @@ selection of its own: its arrows clamp at the ends and mark the focused item, an
 an unchecked group, a disabled radio or a `change` event. `MenuElement` hand-rolls its own model
 inline for similar reasons, and this module does the same.
 
-The Root is form-associated in the same way as Select (`static formAssociated = true` plus
-`attachInternals()`). Both filter only the submission, to values a registered, enabled item carries:
+The Root is form-associated in the same way as Select, through `formControl()`. Both filter only the submission, to values a registered, enabled item carries:
 clearing `value` instead would lose a value written before its items register, or one whose item is
 disabled for a while.
 
@@ -984,6 +983,37 @@ field as an attribute, so `align` on `sb-popover` and `placement` on `sb-tooltip
 
 Angular and the HTML parser insert an element before its children. An element that needs a trigger and a
 popup and finds neither waits for the next change to its children, once, and looks again.
+
+## forms/form-control.ts
+
+`formControl(Base)` copies its members from one class onto a class between `Base` and the element. Three
+other shapes were considered:
+
+- A base class. The controls already have four different ones (`DeclaredElement`, `CompoundHostElement`,
+  `ConfigurationElement`, `FormAssociatedElement`), and `defineView` makes a fifth.
+- A class expression inside the function. TypeScript cannot emit its protected members (TS4094), so every
+  signature would be written twice, once as a type.
+- A helper object the element holds. Each element would still have to write twelve accessors that pass on
+  to it.
+
+Copying leaves out a member that `Base` has. A declared element keeps its own `name` and `disabled`
+options, with their attributes and their render, and the mixin does not have to know about declarations.
+
+The mixin holds no value. A slider's value is a number or a pair, a date picker's a string or a range,
+and each constrains it in its own way, so the element has the accessors and says what it submits. The
+element calls `syncForm()` where its value changes. A `formdata` listener would have to follow the
+element from form to form, and would leave out the validity and the stored state.
+
+There are two hooks for a native control inside. `authoredControl` owns everything, also the submission.
+`validatedControl` is one the element rendered, such as the `<input required>` of `sb-input`. The browser
+validates that input as a member of the form in any case. If the element reported the same failure as
+well, a form would list it twice and point at the element first, which has no focus of its own.
+
+A stored state carries the tag and the name of its element. In Firefox a page with three switches and
+some inputs that a script rendered gave one switch the state of an input after Back, and the
+state of another switch would have been taken for its own. A state with another owner is
+ignored, so the element shows its default. An empty choice is stored as text and never as `null`,
+because Chromium does not run the restore callback for `null` (#631).
 
 ## forms/field-array.ts
 

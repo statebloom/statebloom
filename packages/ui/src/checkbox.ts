@@ -46,6 +46,7 @@ import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel, requiredMarker } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
 import {
+  type ConfiguredControl,
   type ConstraintViolation,
   FormAssociatedElement,
   type FormSchemaResult,
@@ -156,6 +157,79 @@ export class CheckboxElement extends FormAssociatedElement<
   boolean
 > {
   readonly #checkboxId = `sb-checkbox-${(checkboxSeq += 1)}`;
+  /** A `value` the host wrote, over the configured one. */
+  #value: string | undefined;
+
+  /** Whether the box is checked. Writing it leaves {@link defaultChecked} alone. */
+  public get checked(): boolean {
+    return this.readControl('current', false);
+  }
+
+  public set checked(checked: boolean) {
+    this.writeControl('current', Boolean(checked));
+  }
+
+  /** What a form reset restores, and what shows until something changes `checked`. */
+  public get defaultChecked(): boolean {
+    return this.readControl('default', false);
+  }
+
+  public set defaultChecked(checked: boolean) {
+    this.writeControl('default', Boolean(checked));
+  }
+
+  /** What the form submits while the box is checked. */
+  public override get value(): string {
+    return this.#value ?? this.configurationOrNull?.value ?? 'on';
+  }
+
+  public override set value(value: string) {
+    this.#value = String(value ?? '');
+    this.refreshFormValue();
+  }
+
+  /** The same as {@link value}, as on a native checkbox: the state has {@link defaultChecked}. */
+  public override get defaultValue(): string {
+    return this.value;
+  }
+
+  public override set defaultValue(value: string) {
+    this.value = value;
+  }
+
+  /** `'checkbox'`, as on the native control. */
+  public get type(): 'checkbox' {
+    return 'checkbox';
+  }
+
+  public override attributeChangedCallback(
+    name: string,
+    previous: string | null,
+    value: string | null
+  ): void {
+    if (name === 'name' && !this.hostWroteName()) this.syncSubmission();
+    else super.attributeChangedCallback(name, previous, value);
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.configurationOrNull ?? {};
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[role="checkbox"]');
+  }
+
+  protected override draftValueOf(draft: CheckboxDraft): boolean {
+    return draft.checked;
+  }
+
+  protected override draftWithValue(draft: CheckboxDraft, value: unknown): CheckboxDraft {
+    return { ...draft, checked: value as boolean };
+  }
+
+  protected override autofillFormValue(text: string): void {
+    this.restoreFormState(text);
+  }
 
   public override connectedCallback(): void {
     // Light-DOM custom elements are inline by default; an inline-flex host keeps the control and its
@@ -180,21 +254,18 @@ export class CheckboxElement extends FormAssociatedElement<
     checkboxGroupHooks.get(this)?.restored?.(this.draft.checked);
   }
 
-  // A group's "select all" box only shows what its items are.
+  // A group's "select all" box only shows what its items are, and `<sb-checkbox-group>` restores its
+  // items itself.
   protected override restoresFormState(): boolean {
-    return checkboxGroupHooks.get(this)?.reset === undefined;
+    const hooks = checkboxGroupHooks.get(this);
+    return hooks === undefined || hooks.restored !== undefined;
   }
 
   // `required` is not a native attribute on the `<button role="checkbox">`, so the host reports a
   // missing value through `ElementInternals` (the base re-reads this after every render).
   protected override constraintViolation(draft: CheckboxDraft): ConstraintViolation | null {
-    const config = this.currentConfiguration;
-    if (config.required !== true || config.disabled === true || draft.checked) return null;
-    return {
-      anchor: this.querySelector<HTMLElement>('[role="checkbox"]') ?? undefined,
-      flags: { valueMissing: true },
-      message: this.messages().invalid(config.label, { message: '', path: ['checked'] }),
-    };
+    const { label } = this.currentConfiguration;
+    return draft.checked ? null : this.missingValue(label, this.messages(), 'checked');
   }
 
   protected createDraft(configuration: CheckboxConfiguration): CheckboxDraft {
@@ -231,7 +302,7 @@ export class CheckboxElement extends FormAssociatedElement<
 
   protected commitValue(): void {
     // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`, driven by `serializeFormValue` below). Nothing to do here, the
+    // (the base class does it, with `serializeFormValue` below). Nothing to do here, the
     // same no-op as `input.ts`/`switch.ts`.
   }
 
@@ -241,7 +312,7 @@ export class CheckboxElement extends FormAssociatedElement<
   protected override serializeFormValue(draft: CheckboxDraft): string | null {
     // A configuration-disabled control contributes nothing, like a native disabled control.
     if (this.currentConfiguration.disabled === true || !draft.checked) return null;
-    return this.currentConfiguration.value ?? 'on';
+    return this.value;
   }
 
   // Not the form value: a disabled box submits nothing but has a choice, and Chromium does not run the
@@ -269,13 +340,10 @@ export class CheckboxElement extends FormAssociatedElement<
       ? fieldErrorMessage(errorId, config.errorMessage!, 'basis-full')
       : nothing;
 
+    const { required } = this;
     // Form participation flows through this host element's own `name` content attribute (see
     // `switch.ts`'s header); the inner `<button>` stays nameless/valueless (`type="button"`).
-    if (config.name) {
-      this.setAttribute('name', config.name);
-    } else {
-      this.removeAttribute('name');
-    }
+    this.submitName();
 
     // The card layout is a separate branch (never a shared abstraction with the inline markup
     // below), so the inline markup cannot drift; see checkbox.a11y.test.ts's regression suite.
@@ -291,7 +359,7 @@ export class CheckboxElement extends FormAssociatedElement<
             aria-describedby=${showError ? errorId : nothing}
             aria-invalid=${ifDefined(invalid ? 'true' : undefined)}
             aria-labelledby=${labelId}
-            aria-required=${ifDefined(config.required === true ? 'true' : undefined)}
+            aria-required=${ifDefined(required ? 'true' : undefined)}
             class=${boxBase}
             data-state=${state}
             data-testid=${config.testId ?? nothing}
@@ -313,7 +381,7 @@ export class CheckboxElement extends FormAssociatedElement<
             }
           </button>
           <span class=${cardLabelTextClass} ?data-disabled=${disabled} id=${labelId}>
-            ${config.label}${requiredMarker(config.required)}
+            ${config.label}${requiredMarker(required)}
           </span>
         </label>
         ${error}
@@ -330,14 +398,14 @@ export class CheckboxElement extends FormAssociatedElement<
         for: this.#checkboxId,
         id: labelId,
         label: config.label,
-        required: config.required,
+        required,
       })}
       <button
         aria-checked=${ariaCheckedOf(state)}
         aria-describedby=${showError ? errorId : nothing}
         aria-invalid=${ifDefined(invalid ? 'true' : undefined)}
         aria-labelledby=${labelId}
-        aria-required=${ifDefined(config.required === true ? 'true' : undefined)}
+        aria-required=${ifDefined(required ? 'true' : undefined)}
         class=${cn(boxBase, config.class)}
         data-state=${state}
         data-testid=${config.testId ?? nothing}
@@ -384,7 +452,7 @@ export class CheckboxElement extends FormAssociatedElement<
       // Cancels the native button activation click, which would otherwise reach `#toggle`.
       event.preventDefault();
       if (!event.isComposing && !this.isDisabled() && !this.currentConfiguration.disabled) {
-        this.associatedForm?.requestSubmit();
+        this.form?.requestSubmit();
       }
       return;
     }

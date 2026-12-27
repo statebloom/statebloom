@@ -14,7 +14,8 @@
 // handled: in a text field they move the caret, and the list is open whenever the user is typing
 // (APG "Editable Combobox With List Autocomplete"). A disabled option can be highlighted and is never
 // selected: Enter and a click leave the list open, Tab and Alt+ArrowUp close it. Positioning is delegated to the owned
-// AnchorController (D6, flip/shift/scroll-reposition); state is exposed via the ADR-0008 seams
+// AnchorController (D6, flip/shift/scroll-reposition); the form value goes through `ElementInternals`
+// with the members of a native control (`forms/form-control.ts`), and the text field has no name; state is exposed via the ADR-0008 seams
 // (`data-state` on the listbox, `data-highlighted` / `data-selected` / `data-disabled` on options) so
 // the appearance is entirely the consumer's.
 import { html, nothing, type TemplateResult } from 'lit-html';
@@ -32,6 +33,12 @@ import {
   RESULTS_ANNOUNCE_DELAY_MS,
   scrollActiveIntoView,
 } from './list-active-index.js';
+import {
+  type ConfiguredControl,
+  type ConstraintViolation,
+  formControl,
+  type FormSubmission,
+} from '../forms/form-control.js';
 import type { Dispose } from '../signals.js';
 import { listenOutsidePointer } from './popover-visibility.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
@@ -59,7 +66,8 @@ export interface ComboboxConfiguration {
    * an option. Default: `` `${count} more` ``. */
   readonly moreLabel?: (count: number) => string;
   /** Form field name. The committed option `value` (never the visible label or an in-progress query)
-   * is submitted under this name via a hidden input; nothing is submitted for the text input. */
+   * is submitted under it. A non-empty `name` attribute on the tag takes precedence; without one this
+   * name is copied there. */
   readonly name?: string;
   /** Text shown when nothing matches the query. Default `'No matches'`. */
   readonly noMatchLabel?: string;
@@ -129,7 +137,10 @@ let comboboxSeq = 0;
 
 /** The combobox element: a text input filtering a listbox of `ComboboxConfiguration.options`, which
  * commits the chosen option's `value`. Register it with {@link defineCombobox}. */
-export class ComboboxElement extends HTMLElementBase {
+export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
+  /** Observed so that a host's `name` or `required` written later takes effect at once. */
+  public static readonly observedAttributes: readonly string[] = ['name', 'required'];
+
   readonly #baseId = `sb-combobox-${(comboboxSeq += 1)}`;
   #config: ComboboxConfiguration | null = null;
   #query = '';
@@ -140,6 +151,10 @@ export class ComboboxElement extends HTMLElementBase {
   /** Index into the *filtered* option list; -1 when nothing is active. */
   #activeIndex = -1;
   #value = '';
+  /** What a form reset restores: the first configured value until a host writes a default. */
+  #default: string | undefined;
+  /** Whether the value was written, chosen or restored since it last showed the default. */
+  #changed = false;
   /** The text of the live region: empty until the debounce settles, and again once the list closes. */
   #status = '';
   #statusTimer: ReturnType<typeof setTimeout> | null = null;
@@ -159,15 +174,58 @@ export class ComboboxElement extends HTMLElementBase {
     reference: () => this.querySelector<HTMLElement>('[data-combobox-input]'),
   });
 
+  /** The value of the selected option, or `''` for none. Writing it selects that option, drops text
+   * the user was typing and leaves {@link defaultValue} alone. */
+  public get value(): string {
+    return this.#value;
+  }
+
+  public set value(value: string) {
+    this.#changed = true;
+    this.#show(String(value ?? ''));
+  }
+
+  /** What a form reset restores, and what shows until something changes the value. */
+  public get defaultValue(): string {
+    return this.#default ?? '';
+  }
+
+  public set defaultValue(value: string) {
+    this.#default = String(value ?? '');
+    if (!this.#changed) this.#show(this.#default);
+  }
+
+  /** Select `value` outside a user gesture. The text field is written directly as well: a form reset
+   * has already blanked it, and lit skips a field whose bound value did not change. */
+  #show(value: string): void {
+    this.#value = value;
+    if (this.#config === null) return;
+    this.#closeList();
+    this.#query = this.#selectedLabel();
+    this.#edited = false;
+    this.#renderView();
+    const input = this.querySelector<HTMLInputElement>('[data-combobox-input]');
+    if (input !== null && input.value !== this.#query) input.value = this.#query;
+  }
+
+  /** The label of the selected option, or `''`. */
+  #selectedLabel(): string {
+    return this.#config?.options.find((option) => option.value === this.#value)?.label ?? '';
+  }
+
   public set configuration(config: ComboboxConfiguration) {
     const previous = this.#config;
     const previousLabel = previous?.options.find((o) => o.value === this.#value)?.label ?? null;
     const previousValue = this.#value;
     const highlighted = this.#filtered()[this.#activeIndex]?.value;
     this.#config = config;
-    this.#value = config.value ?? this.#value;
+    if (config.value !== undefined) {
+      if (previous !== null && config.value !== this.#value) this.#changed = true;
+      this.#value = config.value;
+    }
+    if (previous === null) this.#default ??= config.value ?? '';
     // A control disabled while its list is open must not keep an interactive list.
-    if (config.disabled === true) this.#closeList();
+    if (this.#isInert()) this.#closeList();
     // Reflect the controlled selection into the query when it changes externally (including to
     // empty/unmatched, or when the selected option disappears), but leave an in-progress search query
     // alone on unrelated configuration updates.
@@ -186,15 +244,74 @@ export class ComboboxElement extends HTMLElementBase {
       this.#activeIndex = this.#indexOf(this.#value === previousValue ? highlighted : this.#value);
     }
     this.#renderView();
+    const pending = this.takePendingState();
+    if (pending !== null) this.restoreFormState(pending.state);
   }
 
   public get configuration(): ComboboxConfiguration | null {
     return this.#config;
   }
 
+  public attributeChangedCallback(name: string): void {
+    if ((name !== 'name' || this.hostWroteName()) && this.#config) this.#renderView();
+  }
+
+  /** Whether the user can do nothing here. */
+  #isInert(): boolean {
+    return this.#config?.disabled === true || this.isDisabled();
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.#config ?? {};
+  }
+
+  protected override get formReady(): boolean {
+    return this.#config !== null;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[data-combobox-input]');
+  }
+
+  protected override formSubmission(): FormSubmission {
+    if (this.#config === null) return { state: null, value: null };
+    this.submitName();
+    return { state: this.#value, value: this.#isInert() ? null : this.#value };
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    return this.#config === null || this.#value !== ''
+      ? null
+      : this.missingValue(this.#config.label);
+  }
+
+  protected override formDisabledChanged(): void {
+    if (this.#config === null) return;
+    if (this.#isInert()) this.#closeList();
+    this.#renderView();
+  }
+
+  /** Shows the default. As with every value the browser changes, `onChange` is told, so a host that
+   * keeps the value in its configuration does not write the old one back. */
+  protected override resetFormValue(): void {
+    this.#replace(this.defaultValue);
+    this.#changed = false;
+  }
+
+  protected override restoreFormState(state: string | null): void {
+    if (state !== null) this.#replace(state);
+  }
+
+  #replace(value: string): void {
+    const previous = this.#value;
+    this.value = value;
+    if (value !== previous) this.#config?.onChange?.(value);
+  }
+
   public connectedCallback(): void {
     setDefaultDisplay(this, 'block');
     upgradeProperties(this, ['configuration']);
+    this.upgradeFormProperties();
     if (this.#config) this.#renderView();
   }
 
@@ -204,6 +321,9 @@ export class ComboboxElement extends HTMLElementBase {
     // could no longer be dismissed by an outside press. `connectedCallback` re-renders closed.
     this.#open = false;
     this.#activeIndex = -1;
+    // WebKit sends no `blur` when a focused field is removed, so text being edited is settled here.
+    this.#edited = false;
+    this.#query = this.#selectedLabel();
     this.#cancelStatus();
     this.#disposeOutside?.();
     this.#disposeOutside = null;
@@ -278,7 +398,7 @@ export class ComboboxElement extends HTMLElementBase {
   }
 
   #openList(activeIndex: number): void {
-    if (this.#config?.disabled === true) return;
+    if (this.#isInert()) return;
     if (!this.#open) {
       this.#open = true;
       this.#disposeOutside ??= listenOutsidePointer(
@@ -327,9 +447,9 @@ export class ComboboxElement extends HTMLElementBase {
   }
 
   #selectOption(option: ComboboxOption): void {
-    if (this.#config?.disabled === true) return;
-    if (option.disabled === true) return;
+    if (this.#isInert() || option.disabled === true) return;
     this.#value = option.value;
+    this.#changed = true;
     this.#query = option.label;
     this.#edited = false;
     this.#closeList();
@@ -341,10 +461,8 @@ export class ComboboxElement extends HTMLElementBase {
   /** Restore the input text to a valid state: the selected option's label, or empty when nothing is
    * selected (item [2] above). Called on focus-out so a dangling unmatched query never lingers. */
   #reconcileQuery(): void {
-    const config = this.#config;
-    if (!config) return;
-    const selected = config.options.find((option) => option.value === this.#value);
-    const resolved = selected ? selected.label : '';
+    if (!this.#config) return;
+    const resolved = this.#selectedLabel();
     this.#edited = false;
     if (this.#query === resolved) return;
     this.#query = resolved;
@@ -499,14 +617,15 @@ export class ComboboxElement extends HTMLElementBase {
       this.#open && this.#activeIndex >= 0 && this.#activeIndex < visible.length
         ? `${this.#baseId}-opt-${this.#activeIndex}`
         : nothing;
-    const disabled = config.disabled === true;
+    const disabled = this.#isInert();
+    const required = this.required;
 
     return html`
       <label
         class=${cx(config.hideLabel ? visuallyHiddenClass() : 'text-sm font-semibold text-app-fg')}
         for=${this.#baseId}
       >
-        ${config.label}
+        ${config.label}${required ? html`<span aria-hidden="true"> *</span>` : nothing}
       </label>
       <div class="flex">
         <input
@@ -515,6 +634,7 @@ export class ComboboxElement extends HTMLElementBase {
           aria-controls=${listboxId}
           aria-expanded=${this.#open ? 'true' : 'false'}
           aria-haspopup="listbox"
+          aria-required=${ifDefined(required ? 'true' : undefined)}
           autocomplete="off"
           class=${cx(inputBase, 'min-w-0 pe-10', config.class)}
           data-combobox-input
@@ -549,16 +669,6 @@ export class ComboboxElement extends HTMLElementBase {
       <div aria-live="polite" class=${visuallyHiddenClass()} data-combobox-status role="status">
         ${this.#status}
       </div>
-      ${
-        config.name === undefined
-          ? nothing
-          : html`<input
-              type="hidden"
-              name=${config.name}
-              ?disabled=${disabled}
-              .value=${this.#value}
-            />`
-      }
       ${
         this.#open
           ? html`<ul
@@ -619,6 +729,7 @@ export class ComboboxElement extends HTMLElementBase {
 
   #renderView(): void {
     render(this.#template(), this);
+    this.syncForm();
     if (!this.#wrapperBuilt) this.#buildWrapper();
   }
 

@@ -24,7 +24,8 @@
 //     `ElementInternals` while off; `invalid`/`errorMessage` are consumer-owned, as on `input.ts`.
 //   - Name: `label` wired through `aria-labelledby` (a `<label for>` does not name a `<button>`),
 //     else `labelledby`, else a `<label>` outside. The thumb is `aria-hidden`.
-//   - The other standard form members (`form`, `validity`, …) come with the mixin of #560.
+//   - The other form members (`form`, `validity`, `labels`, …) come from `formControl()`. With an
+//     authored checkbox they read and write it, and the element submits nothing.
 import {
   type ControlAdditions,
   declaredElement,
@@ -32,7 +33,13 @@ import {
   elementFactory,
   type MessageSource,
 } from '@statebloom/view/element';
-import { type FormMessages, formMessageSource } from '@statebloom/view/forms';
+import {
+  type ConstraintViolation,
+  formControl,
+  type FormMessages,
+  formMessageSource,
+  type FormSubmission,
+} from '@statebloom/view/forms';
 import {
   defineElement,
   html,
@@ -68,7 +75,8 @@ export const switchDeclaration = /* @__PURE__ */ declareElement({
     errorMessage: { type: 'string' },
     /** Marks the control as invalid. The page decides when. */
     invalid: false,
-    name: { type: 'string', reflect: true },
+    /** The name the form submits `value` under. */
+    name: { default: '', reflect: true },
     /** What the form submits while the switch is on. */
     value: 'on',
     /** The switch has to be on for its form to be valid. */
@@ -210,29 +218,56 @@ let switchSeq = 0;
  * control, submits `value` under `name` while it is on, and fires `input` and `change` from the tag
  * after the user toggled it. `checked` reads and writes the state in both.
  */
-export class SwitchElement extends /* @__PURE__ */ declaredElement(switchDeclaration) {
-  public static readonly formAssociated = true;
+export class SwitchElement
+  extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(switchDeclaration))
+{
   readonly #switchId = `sb-switch-${(switchSeq += 1)}`;
   /** The control's name, for the validity message. */
   #name = '';
 
-  // The browser calls this when the `disabled` attribute or an ancestor `<fieldset>` changes whether
-  // the element is disabled. The argument is not used: when the attribute is removed while the
-  // element upgrades, WebKit reports `false` and then a stale `true`.
-  public formDisabledCallback(_disabled: boolean): void {
+  /** `'checkbox'`, as on the native control. */
+  public get type(): 'checkbox' {
+    return 'checkbox';
+  }
+
+  /** The checkbox an author wrote owns its state, validity and submission. */
+  protected override get authoredControl(): HTMLInputElement | null {
+    return this.control as HTMLInputElement | null;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.focusTarget;
+  }
+
+  protected override formDisabledChanged(): void {
+    if (this.isActive) this.syncForm();
     this.requestUpdate();
   }
 
-  public formResetCallback(): void {
+  protected override resetFormValue(): void {
     this.resetValues();
   }
 
-  public formStateRestoreCallback(state: File | FormData | string | null): void {
-    if (typeof state === 'string') this.checked = state === 'on';
+  // Off has a state of its own: Chromium does not run the restore callback for `null`, which would
+  // bring a switch that starts on back on (#631). A `null` that arrives anyway means off, except
+  // before the element knows whether its author wrote the control.
+  protected override restoreFormState(state: string | null): void {
+    if (state !== null || this.isActive) this.checked = state === 'on';
+  }
+
+  protected override formSubmission(): FormSubmission {
+    const { checked } = this;
+    return this.control === null
+      ? { state: checked ? 'on' : 'off', value: checked ? this.value : null }
+      : { state: null, value: null };
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    return this.checked ? null : this.missingValue(this.#name, this.text, 'checked');
   }
 
   protected override optionChanged(): void {
-    if (this.isActive) this.#syncForm();
+    if (this.isActive) this.syncForm();
   }
 
   protected override updated(): void {
@@ -240,28 +275,7 @@ export class SwitchElement extends /* @__PURE__ */ declaredElement(switchDeclara
       'data-invalid',
       this.control === null ? this.invalid : this.control.hasAttribute('data-invalid')
     );
-    this.#syncForm();
-  }
-
-  /** An authored checkbox submits and validates itself. */
-  #syncForm(): void {
-    const { checked, control, internals } = this;
-    if (control !== null) {
-      internals.setFormValue(null);
-      internals.setValidity({});
-      return;
-    }
-    internals.setFormValue(checked ? this.value : null, checked ? 'on' : 'off');
-    if (!this.required || checked) {
-      internals.setValidity({});
-      return;
-    }
-    const { invalid, validationSummary } = this.text;
-    internals.setValidity(
-      { valueMissing: true },
-      invalid(this.#name, { message: '', path: ['checked'] }) || validationSummary,
-      this.focusTarget ?? undefined
-    );
+    this.syncForm();
   }
 
   protected override decorateTag(): { readonly class: string } {
@@ -282,8 +296,7 @@ export class SwitchElement extends /* @__PURE__ */ declaredElement(switchDeclara
 
   protected override template(): TemplateResult {
     const { checked, label, labelledby } = this;
-    // The attribute too: a disabled `<fieldset>` does not set it.
-    const disabled = this.disabled || this.matches(':disabled');
+    const disabled = this.isDisabled();
     const labelId = `${this.#switchId}-label`;
     const errorId = this.#errorId;
     const outside =
@@ -337,7 +350,7 @@ export class SwitchElement extends /* @__PURE__ */ declaredElement(switchDeclara
   }
 
   readonly #toggle = (): void => {
-    if (this.disabled || this.matches(':disabled')) return;
+    if (this.isDisabled()) return;
     this.checked = !this.checked;
     this.emit('input');
     this.emit('change');

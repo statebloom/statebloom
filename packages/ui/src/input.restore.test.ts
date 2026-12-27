@@ -5,6 +5,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputElement, type InputConfiguration } from './input.js';
+import { ownState } from './form.test.support.js';
 
 type FormValue = File | FormData | string | null;
 
@@ -25,7 +26,7 @@ beforeEach(() => {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        calls.push([value, ownState(state)]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -172,7 +173,7 @@ describe('InputElement restorable state', () => {
     const el = mount();
     el.formStateRestoreCallback('{"value":"kept"}', 'restore');
     expect(el.querySelector('input')!.value).toBe('kept');
-    expect(el.serializedFormValue).toBe('kept');
+    expect(el.value).toBe('kept');
   });
 
   it('an empty text input submits an empty string, like a native text control', () => {

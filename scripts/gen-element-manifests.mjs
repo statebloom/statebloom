@@ -37,10 +37,13 @@
 //     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
 //     its own `configuration` gets one typed `Config`. A base class in another file is followed when
 //     that file registers an element too (`GridElement`, which `sb-table` shares).
+//   - a class that extends `formControl(Base)` is read as one that extends `Base`. Such a class, and one
+//     that extends `FormAssociatedElement`, also gets the public members of `FormControlElement` (and
+//     of that base) and the form attributes, unless its declaration lists them.
 //   - `new CustomEvent('name', { bubbles, cancelable, composed })` in the class: the events.
 //   - `customStates.set('name', …)` or `states.add('name')` in the class: `cssStates`. For a class
 //     that extends a base in another package (`ui` extending `view`'s `FormAssociatedElement`), the
-//     base's states are read from that package's sources.
+//     base's states and members are read from that package's sources.
 //   - `var(--name)` in any string or template literal of the module: `cssProperties`. This is
 //     module-wide, because a module's styles are shared by its classes; a property read only inside
 //     a utility class name (`bg-accent`) is not seen.
@@ -97,6 +100,13 @@ const CONFIGURATION_BASES = new Map([
   ['GridElement', 2],
   ['TemplateElement', 0],
 ]);
+
+/** The mixin that adds the form members, the class that has them, and the base class made with it. */
+const FORM_MIXIN = 'formControl';
+const FORM_MEMBERS = 'FormControlElement';
+const FORM_BASE = 'FormAssociatedElement';
+/** The attributes every form control takes. */
+const FORM_ATTRIBUTES = { disabled: 'boolean', name: 'string', required: 'boolean' };
 
 // ── Source reading ───────────────────────────────────────────────────────────
 
@@ -258,22 +268,42 @@ function findRegistrations(sf) {
   return found;
 }
 
+/** What a class extends, as `{ expression, typeArguments }`, without the `formControl()` around it. */
+function extendsOf(cls) {
+  const type = cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+  const call = type?.expression;
+  if (
+    call === undefined ||
+    !ts.isCallExpression(call) ||
+    call.expression.getText() !== FORM_MIXIN
+  ) {
+    return type;
+  }
+  const base = call.arguments[0];
+  return ts.isExpressionWithTypeArguments(base) ? base : { expression: base };
+}
+
+const isFormControl = (cls) =>
+  cls.heritageClauses?.some(
+    ({ types }) =>
+      types[0]?.expression.getText().startsWith(`${FORM_MIXIN}(`) ||
+      types[0]?.expression.getText() === FORM_BASE
+  ) === true;
+
 /** `[derived, …bases]` of a class through the `extends` clauses that name one of `classes`. */
 function classChain(classes, cls) {
   const chain = [];
   let current = cls;
   while (current !== undefined && !chain.includes(current)) {
     chain.push(current);
-    const base = current.heritageClauses?.find(
-      (clause) => clause.token === ts.SyntaxKind.ExtendsKeyword
-    )?.types[0]?.expression;
+    const base = extendsOf(current)?.expression;
     current = base !== undefined && ts.isIdentifier(base) ? classes.get(base.text) : undefined;
   }
   return chain;
 }
 
 function superclassOf(cls) {
-  const type = cls.heritageClauses?.find((c) => c.token === ts.SyntaxKind.ExtendsKeyword)?.types[0];
+  const type = extendsOf(cls);
   return type === undefined ? undefined : { name: type.expression.getText(), type };
 }
 
@@ -595,7 +625,8 @@ function membersOf(chain) {
         const initial = stringLiteralValue(member.initializer);
         if (initial !== undefined) entry.default = initial;
       }
-      if (doc.summary !== '' && entry.description === undefined) entry.description = doc.summary;
+      // The accessor pair of a derived class describes the member better than its base's.
+      if (doc.summary !== '') entry.description = doc.summary;
       byName.set(name, entry);
     }
   }
@@ -780,8 +811,11 @@ function scanParsed(parsed, parsedBases) {
     .map(({ path, sf }) => ({ path, sf, registrations: findRegistrations(sf) }))
     .filter(({ registrations }) => registrations.length > 0);
   const shared = registering.flatMap(({ sf }) => classesOf(sf));
-  // Classes of another package, by name: only their custom states are read.
+  // Classes of another package, by name: their custom states and members are read.
   const external = new Map(parsedBases.flatMap(({ sf }) => classesOf(sf)));
+  const formMembers = new Map([...external, ...parsed.flatMap(({ sf }) => classesOf(sf))]).get(
+    FORM_MEMBERS
+  );
 
   const modules = [];
   const seenTags = new Map();
@@ -799,10 +833,24 @@ function scanParsed(parsed, parsedBases) {
       seenTags.set(tag, path);
       const cls = classes.get(className);
       const chain = classChain(classes, cls);
-      const members = membersOf(chain);
       const object = declarationOf(chain, local, path);
       const declared = object && readDeclaration(object, local, path);
       const outer = external.get(superclassOf(chain.at(-1))?.name);
+      const outerLinks = outer === undefined ? [] : [outer];
+      const isForm = formMembers !== undefined && [...chain, ...outerLinks].some(isFormControl);
+      const members = membersOf([...chain, ...outerLinks, ...(isForm ? [formMembers] : [])]).filter(
+        ({ name }) => declared?.members.every((member) => member.name !== name) ?? true
+      );
+      const attributes =
+        declared?.attributes ??
+        observedAttributesOf(sf, chain).map((name) => ({ name, type: { text: 'string' } }));
+      for (const [name, type] of isForm ? Object.entries(FORM_ATTRIBUTES) : []) {
+        const index = attributes.findIndex((attribute) => attribute.name === name);
+        if (index !== -1 && declared !== undefined) continue;
+        const { description } = members.find((member) => member.name === name);
+        const attribute = { name, type: { text: type }, description, fieldName: name };
+        attributes.splice(index === -1 ? attributes.length : index, 1, attribute);
+      }
       const base = chain
         .map((link) => superclassOf(link))
         .find((type) => type !== undefined && CONFIGURATION_BASES.has(type.name));
@@ -832,9 +880,7 @@ function scanParsed(parsed, parsedBases) {
           object === undefined
             ? (superclassOf(cls)?.name.replace(/<[\s\S]*$/, '') ?? 'HTMLElement')
             : 'DeclaredElement',
-        attributes:
-          declared?.attributes ??
-          observedAttributesOf(sf, chain).map((name) => ({ name, type: { text: 'string' } })),
+        attributes,
         members: declared === undefined ? members : [...declared.members, ...members],
         events: declared?.events ?? eventsOf(chain),
         cssStates: statesOf(outer === undefined ? chain : [...chain, outer]),

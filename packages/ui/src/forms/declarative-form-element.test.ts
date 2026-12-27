@@ -11,6 +11,7 @@ import {
 } from './declarative-form-element.js';
 import type { FormSchemaResult } from '@statebloom/view/forms';
 import { InputElement } from '../input.js';
+import { ownState } from '../form.test.support.js';
 
 /** The declarative form's draft shape, as much of it as these tests need. */
 type DeclarativeDraftLike = Record<string, boolean | string | string[]>;
@@ -989,7 +990,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
         form: this.closest('form'),
         reportValidity: (): boolean => true,
         setFormValue: (value: FormValue, state?: FormValue): void => {
-          calls.push([value, state]);
+          calls.push([value, ownState(state)]);
         },
         setValidity: (): void => {},
       } as unknown as ElementInternals;
@@ -1044,7 +1045,7 @@ describe('DeclarativeFormElement — secret fields stay out of the restorable st
 
     const calls = recorded.get(element)!;
     const [value, state] = calls.at(-1)!;
-    expect(JSON.parse(state as string)).toEqual({ note: 'hello', user: 'ada' });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ note: 'hello', user: 'ada' });
     // The submission value keeps every field.
     expect(JSON.parse(value as string)).toEqual({
       code: '123456',
@@ -1569,7 +1570,7 @@ describe('DeclarativeFormElement — a select follows the draft when its options
 
     const [value, state] = setFormValue.mock.lastCall!;
     expect(JSON.parse(value as string)).toEqual({ size: '' });
-    expect(JSON.parse(state as string)).toEqual({ size: 'b' });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ size: 'b' });
     setFormValue.mockRestore();
   });
 

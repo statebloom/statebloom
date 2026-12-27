@@ -144,7 +144,8 @@ function recordFormValues(): (readonly [FormValue, FormValue | undefined])[] {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        // Without the mark that says whose state it is.
+        calls.push([value, typeof state === 'string' ? state.split('\u001f').at(-1) : state]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -390,6 +391,11 @@ describe('setFormValue restorable state', () => {
 
     el.formStateRestoreCallback(JSON.stringify({ note: 'restored' }), 'restore');
     expect(el.draftNote).toBe('typed');
+
+    const early = document.createElement('zz-restore-unrestored-note-form') as UnrestoredNoteForm;
+    early.formStateRestoreCallback(JSON.stringify({ note: 'restored' }), 'restore');
+    early.configuration = { id: '1' };
+    expect(early.draftNote).toBe('');
   });
 
   it('FormAssociatedElement passes restorableState as state while the submission value is kept', async () => {
@@ -419,7 +425,7 @@ describe('handleSubmit with a primitive commit value', () => {
 
     submitOwnForm(el);
 
-    expect(el.serializedFormValue).toBe('say "hi"');
+    expect(el.value).toBe('say "hi"');
     expect(calls.at(-1)?.[0]).toBe('say "hi"');
   });
 

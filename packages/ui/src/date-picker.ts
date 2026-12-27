@@ -54,6 +54,12 @@
 import { AnchorController } from '@statebloom/view/anchor';
 import { announce } from '@statebloom/view/announcer';
 import {
+  type ConfiguredControl,
+  type ConstraintViolation,
+  formControl,
+  type FormSubmission,
+} from '@statebloom/view/forms';
+import {
   cx,
   defineElement,
   html,
@@ -72,8 +78,7 @@ import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { normalizeDigits } from './digits.js';
-import { errorDescription } from './field-label.js';
-import { HostFormName } from './host-form-name.js';
+import { errorDescription, requiredMarker } from './field-label.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -306,6 +311,9 @@ export interface RangeDatePickerConfiguration extends DatePickerSharedConfigurat
   readonly value?: DateRange | null;
 }
 
+/** What a date picker holds: a `YYYY-MM-DD` string or `''`, and in range mode a range or `null`. */
+export type DatePickerValue = DateRange | string | null;
+
 /** Configuration for `<sb-date-picker>`, single or range mode. */
 export type DatePickerConfiguration = SingleDatePickerConfiguration | RangeDatePickerConfiguration;
 
@@ -426,6 +434,9 @@ function todayCivil(): CalendarDate {
 function compareDate(a: CalendarDate, b: CalendarDate): number {
   return utcInstant(a).getTime() - utcInstant(b).getTime();
 }
+
+const toRange = (range: CivilRange | null): DateRange | null =>
+  range && { end: toISO(range.end), start: toISO(range.start) };
 
 /** Parses a public `DateRange` into a `CivilRange`, defensively re-sorting to `start <= end` even if a
  * caller-supplied `value` arrived reversed. `null` for an absent/unparseable range. */
@@ -890,10 +901,7 @@ let datePickerSeq = 0;
  * consumer may register it under any tag with {@link defineDatePicker}.
  * @customElement sb-date-picker
  */
-export class DatePickerElement extends HTMLElementBase {
-  /** Participates in native forms; see {@link DatePickerElement.formResetCallback}. */
-  public static readonly formAssociated = true;
-
+export class DatePickerElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
   readonly #baseId = `sb-date-picker-${(datePickerSeq += 1)}`;
   #config: DatePickerConfiguration | null = null;
   #open = false;
@@ -920,15 +928,13 @@ export class DatePickerElement extends HTMLElementBase {
   #rangeEndDraft: string | null = null;
   /** The refusal state of the last typed-range commit attempt, or `null` when there is none. */
   #rangeEntryError: RangeEntryError | null = null;
-  /** Lazily attached form internals, the form-level disabled flag, the name the host submits under,
-   * and the value reset restores (first configuration, per mode). */
-  #internals: ElementInternals | null = null;
-  #formDisabled = false;
-  readonly #hostName = new HostFormName(this);
-  #initialValue: CalendarDate | null = null;
-  #initialRange: CivilRange | null = null;
-  /** State the browser restored before the first `configuration`; applied once that is set. */
-  #pendingRestoredState: string | null = null;
+  /** What a form reset restores: the first configured value of the mode, until a host writes a
+   * default. */
+  #default: DatePickerValue | undefined;
+  /** A value written before the first `configuration`, which says the mode. */
+  #early: DatePickerValue | undefined;
+  /** Whether the value was written, picked or restored since it last showed the default. */
+  #changed = false;
   /** The range announcement that waits for focus to be back on the trigger. */
   #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
@@ -938,6 +944,80 @@ export class DatePickerElement extends HTMLElementBase {
     placement: 'bottom-start',
     reference: () => this.querySelector<HTMLElement>('[data-dp-trigger]'),
   });
+
+  /** `'date'`, as on the native control. */
+  public get type(): 'date' {
+    return 'date';
+  }
+
+  /** The committed value: `YYYY-MM-DD` or `''`, and for a range `{ start, end }` or `null`. Writing it
+   * replaces text the user was typing and leaves {@link defaultValue} alone. A date outside `min` and
+   * `max` is kept and reported through `validity`. */
+  public get value(): DatePickerValue {
+    const config = this.#config;
+    if (config === null) return this.#early ?? this.#default ?? '';
+    return isRangeConfig(config)
+      ? toRange(this.#rangeValue)
+      : this.#value
+        ? toISO(this.#value)
+        : '';
+  }
+
+  public set value(value: DatePickerValue) {
+    this.#changed = true;
+    if (this.#config === null) this.#early = value;
+    else this.#show(value);
+  }
+
+  /** What a form reset restores, and what shows until something changes the value. */
+  public get defaultValue(): DatePickerValue {
+    const config = this.#config;
+    if (config === null) return this.#default ?? '';
+    if (isRangeConfig(config)) return toRange(this.#read(this.#default).range);
+    const { date } = this.#read(this.#default);
+    return date ? toISO(date) : '';
+  }
+
+  public set defaultValue(value: DatePickerValue) {
+    this.#default = value;
+    if (this.#config !== null && !this.#changed) this.#show(value);
+  }
+
+  /** `value` as the mode reads it. One of the other mode, or no date, is no selection. */
+  #read(value: DatePickerValue | undefined): {
+    date: CalendarDate | null;
+    range: CivilRange | null;
+  } {
+    const range = this.#config !== null && isRangeConfig(this.#config);
+    return {
+      date: !range && typeof value === 'string' ? parseISO(value) : null,
+      range: range && typeof value === 'object' ? parseRange(value) : null,
+    };
+  }
+
+  /** Commit `value` outside a user gesture: typed drafts and their errors, a pending range anchor and
+   * an open calendar are all dropped. A native `form.reset()` has already blanked the light-DOM text
+   * fields by now, and lit would skip rewriting a field whose bound value did not change, so the text
+   * is written back explicitly. */
+  #show(value: DatePickerValue | undefined): void {
+    let next = this.#read(value);
+    const range = this.#config !== null && isRangeConfig(this.#config);
+    // A value that does not fit the mode gives the default.
+    if (typeof value === 'string' ? range && value !== '' : !range && value) {
+      next = this.#read(this.#default);
+    }
+    this.#value = next.date;
+    this.#rangeValue = next.range;
+    this.#rangeAnchor = null;
+    this.#entryDraft = null;
+    this.#entryError = null;
+    this.#rangeStartDraft = null;
+    this.#rangeEndDraft = null;
+    this.#rangeEntryError = null;
+    this.#closeDialog(false);
+    this.#renderView();
+    this.#restoreEntryText();
+  }
 
   public set configuration(config: DatePickerConfiguration) {
     const previous = this.#config;
@@ -963,8 +1043,16 @@ export class DatePickerElement extends HTMLElementBase {
       this.#rangeValue = null;
     }
     if (firstOfMode) {
-      this.#initialValue = this.#value;
-      this.#initialRange = this.#rangeValue;
+      this.#changed = false;
+      // A default of the other mode does not count.
+      if (
+        this.#default === undefined ||
+        (typeof this.#default === 'object') !== isRangeConfig(config)
+      ) {
+        this.#default = config.value ?? (isRangeConfig(config) ? null : '');
+      }
+    } else {
+      this.#changed ||= valueChanged;
     }
     if (valueChanged) {
       this.#rangeAnchor = null;
@@ -978,11 +1066,8 @@ export class DatePickerElement extends HTMLElementBase {
     // live behind a frozen field.
     if (this.#open && this.#isDisabled()) this.#closeDialog(false);
     else this.#renderView();
-    const pending = this.#pendingRestoredState;
-    if (pending !== null) {
-      this.#pendingRestoredState = null;
-      this.#restore(pending);
-    }
+    const pending = this.takePendingState();
+    if (pending !== null) this.restoreFormState(pending.state);
   }
 
   public get configuration(): DatePickerConfiguration | null {
@@ -990,15 +1075,16 @@ export class DatePickerElement extends HTMLElementBase {
   }
 
   /** Observed so a host `name` added, changed or removed later renames the submitted entries. */
-  public static readonly observedAttributes: readonly string[] = ['name'];
+  public static readonly observedAttributes: readonly string[] = ['name', 'required'];
 
-  public attributeChangedCallback(): void {
-    if (this.#hostName.attributeChanged() && this.#config) this.#syncFormState();
+  public attributeChangedCallback(name: string): void {
+    if ((name !== 'name' || this.hostWroteName()) && this.#config) this.#renderView();
   }
 
   public connectedCallback(): void {
     setDefaultDisplay(this, 'block');
     upgradeProperties(this, ['configuration']);
+    this.upgradeFormProperties();
     this.addEventListener('focusout', this.#onFocusout);
     if (this.#config) this.#renderView();
   }
@@ -1026,7 +1112,7 @@ export class DatePickerElement extends HTMLElementBase {
    * shows its inline error.
    */
   #submitAfterCommit(accepted: boolean): void {
-    if (accepted) this.#formInternals().form?.requestSubmit();
+    if (accepted) this.form?.requestSubmit();
   }
 
   public disconnectedCallback(): void {
@@ -1055,7 +1141,7 @@ export class DatePickerElement extends HTMLElementBase {
   }
 
   #isDisabled(): boolean {
-    return this.#config?.disabled === true || this.#formDisabled;
+    return this.#config?.disabled === true || this.isDisabled();
   }
 
   #openDialog(): void {
@@ -1118,7 +1204,8 @@ export class DatePickerElement extends HTMLElementBase {
     this.#value = date;
     this.#entryDraft = null;
     this.#entryError = null;
-    this.#syncFormState();
+    this.#changed = true;
+    this.syncForm();
     config.onChange?.(toISO(date));
   }
 
@@ -1192,7 +1279,8 @@ export class DatePickerElement extends HTMLElementBase {
       this.#entryError = null;
       const hadValue = this.#value !== null;
       this.#value = null;
-      this.#syncFormState();
+      this.#changed = true;
+      this.syncForm();
       if (hadValue) config.onChange?.('');
       this.#renderAfterEntry(config);
       return true;
@@ -1322,7 +1410,8 @@ export class DatePickerElement extends HTMLElementBase {
     this.#rangeStartDraft = null;
     this.#rangeEndDraft = null;
     this.#rangeEntryError = null;
-    this.#syncFormState();
+    this.#changed = true;
+    this.syncForm();
     config.onChange?.({ end: toISO(end), start: toISO(start) });
     // The dialog closes on every route but typed entry, and its own live region leaves with it, so
     // the commit is spoken here (#49). When it closes, focus goes back to the trigger, and what a
@@ -1460,7 +1549,8 @@ export class DatePickerElement extends HTMLElementBase {
       this.#rangeEntryError = null;
       this.#rangeValue = null;
       this.#rangeAnchor = null;
-      this.#syncFormState();
+      this.#changed = true;
+      this.syncForm();
       if (hadValue) config.onChange?.(null);
       this.#renderAfterEntry(config);
       return true;
@@ -1525,6 +1615,7 @@ export class DatePickerElement extends HTMLElementBase {
   #clear(): void {
     const config = this.#config;
     if (!config || this.#isDisabled()) return;
+    this.#changed = true;
     if (isRangeConfig(config)) {
       this.#rangeValue = null;
       this.#rangeAnchor = null;
@@ -1533,7 +1624,7 @@ export class DatePickerElement extends HTMLElementBase {
       this.#rangeStartDraft = null;
       this.#rangeEndDraft = null;
       this.#rangeEntryError = null;
-      this.#syncFormState();
+      this.syncForm();
       config.onChange?.(null);
     } else {
       this.#value = null;
@@ -1541,7 +1632,7 @@ export class DatePickerElement extends HTMLElementBase {
       // rather than stale text the user never committed.
       this.#entryDraft = null;
       this.#entryError = null;
-      this.#syncFormState();
+      this.syncForm();
       config.onChange?.('');
     }
     this.#closeDialog(true);
@@ -1726,111 +1817,101 @@ export class DatePickerElement extends HTMLElementBase {
 
   #renderView(): void {
     render(this.#template(), this);
-    this.#syncFormState();
+    this.syncForm();
     if (this.#focusGridPending) {
       this.#focusGridPending = false;
       this.querySelector<HTMLElement>('[data-dp-day][tabindex="0"]')?.focus();
     }
   }
 
-  /** Lazily attached: `attachInternals()` may be called only once per element. */
-  #formInternals(): ElementInternals {
-    this.#internals ??= this.attachInternals();
-    return this.#internals;
+  protected override configuredControl(): ConfiguredControl {
+    return this.#config ?? {};
+  }
+
+  protected override get formReady(): boolean {
+    return this.#config !== null;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[data-dp-input], [data-dp-trigger]');
   }
 
   /**
-   * Hand the form this picker's committed value, never the text a field is showing. A single
-   * date is the `name` entry (`''` while empty); a range is the two entries `{name}-start` /
-   * `{name}-end` (each `''` while unset). The name is the host's own non-empty `name`, else
-   * `configuration.name`, reflected onto the host (see `host-form-name.ts`); with neither, nothing is
-   * contributed. A rejected typed entry also flags the field invalid, so a form cannot be submitted
-   * silently while the field visibly disagrees with the value it would post.
-   *
-   * jsdom implements `attachInternals()` without `setFormValue`/`setValidity`, hence the feature
-   * detection (the same guard `FormAssociatedElement` uses).
+   * This picker's committed value, never the text a field is showing. A single date is the `name`
+   * entry (`''` while empty); a range is the two entries `{name}-start` / `{name}-end` (each `''`
+   * while unset). An unnamed picker contributes nothing. The restorable state is kept even while
+   * nothing is submitted (disabled or unnamed), except for a secret.
    */
-  #syncFormState(): void {
+  protected override formSubmission(): FormSubmission {
     const config = this.#config;
-    const name = this.#hostName.resolve(config?.name);
-    const internals = this.#formInternals();
-    if (typeof internals.setFormValue === 'function') {
-      let value: FormData | string | null = null;
-      // The restorable state is stored even while nothing is submitted (disabled or unnamed).
-      let state: string | null = null;
-      if (config) {
-        const submits = name !== '' && !this.#isDisabled();
-        if (isRangeConfig(config)) {
-          const start = this.#rangeValue ? toISO(this.#rangeValue.start) : '';
-          const end = this.#rangeValue ? toISO(this.#rangeValue.end) : '';
-          state = JSON.stringify(this.#rangeValue ? [start, end] : []);
-          if (submits) {
-            value = new FormData();
-            value.set(`${name}-start`, start);
-            value.set(`${name}-end`, end);
-          }
-        } else {
-          state = this.#value ? toISO(this.#value) : '';
-          if (submits) value = state;
-        }
+    if (config === null) return { state: null, value: null };
+    const name = this.submitName();
+    const submits = name !== '' && !this.#isDisabled();
+    let state: string;
+    let value: FormData | string | null = null;
+    if (isRangeConfig(config)) {
+      const { end, start } = toRange(this.#rangeValue) ?? { end: '', start: '' };
+      state = JSON.stringify(this.#rangeValue ? [start, end] : []);
+      if (submits) {
+        value = new FormData();
+        value.set(`${name}-start`, start);
+        value.set(`${name}-end`, end);
       }
-      internals.setFormValue(value, isSecretAutocomplete(config?.autocomplete) ? null : state);
+    } else {
+      state = this.#value ? toISO(this.#value) : '';
+      if (submits) value = state;
     }
-    if (typeof internals.setValidity === 'function') {
-      const message = this.#rejectionMessage();
-      if (message === null) internals.setValidity({});
-      else {
-        internals.setValidity(
-          { customError: true },
-          message,
-          this.querySelector<HTMLElement>('[data-dp-input]') ?? undefined
-        );
-      }
-    }
+    return { state: isSecretAutocomplete(config.autocomplete) ? null : state, value };
   }
 
-  /**
-   * Replace the committed value outside a user gesture (reset, restore): typed drafts and their
-   * errors, a pending range anchor and an open calendar are all dropped. A native `form.reset()` has
-   * already blanked the light-DOM text fields by now, and lit would skip rewriting a field whose
-   * bound value did not change — so the text is written back explicitly. `onChange` is told when the
-   * value differs, so a controlled consumer stays in step.
-   */
-  #replaceValue(value: CalendarDate | null, range: CivilRange | null): void {
+  /** A rejected typed entry makes the field invalid, so a form cannot be submitted silently while the
+   * field visibly disagrees with the value it would post. A committed date outside `min` and `max` is
+   * reported as a native date field does. */
+  protected override formViolation(): ConstraintViolation | null {
+    const config = this.#config;
+    if (config === null) return null;
+    const message = this.#rejectionMessage();
+    if (message !== null) return { flags: { customError: true }, message };
+    const dates = this.#rangeValue
+      ? [this.#rangeValue.start, this.#rangeValue.end]
+      : this.#value
+        ? [this.#value]
+        : [];
+    if (dates.length === 0) return this.missingValue(config.label);
+    const { max, min } = resolveBounds(config);
+    const rangeUnderflow = min !== null && dates.some((date) => compareDate(date, min) < 0);
+    const rangeOverflow = max !== null && dates.some((date) => compareDate(date, max) > 0);
+    return rangeUnderflow || rangeOverflow
+      ? { flags: { rangeOverflow, rangeUnderflow }, message: this.#outOfRangeMessage(config) }
+      : null;
+  }
+
+  /** Replace the committed value for the browser (reset, restore), and tell `onChange` when that
+   * differs, so a controlled consumer stays in step. */
+  #replaceValue(value: DatePickerValue): void {
     const config = this.#config;
     if (!config) return;
-    const changed = isRangeConfig(config)
-      ? !sameRange(this.#rangeValue, range)
-      : !sameOptionalDate(this.#value, value);
-    this.#value = value;
-    this.#rangeValue = range;
-    this.#rangeAnchor = null;
-    this.#entryDraft = null;
-    this.#entryError = null;
-    this.#rangeStartDraft = null;
-    this.#rangeEndDraft = null;
-    this.#rangeEntryError = null;
-    this.#closeDialog(false);
-    this.#renderView();
-    this.#restoreEntryText();
-    if (!changed) return;
+    const date = this.#value;
+    const range = this.#rangeValue;
+    this.#show(value);
     if (isRangeConfig(config)) {
-      config.onChange?.(range ? { end: toISO(range.end), start: toISO(range.start) } : null);
-    } else {
-      config.onChange?.(value ? toISO(value) : '');
+      if (!sameRange(range, this.#rangeValue)) config.onChange?.(toRange(this.#rangeValue));
+    } else if (!sameOptionalDate(date, this.#value)) {
+      config.onChange?.(this.#value ? toISO(this.#value) : '');
     }
   }
 
-  /** Apply a restored state: single mode takes a `YYYY-MM-DD` or `''`, range mode a JSON
-   * `[start, end]` or `[]`. Malformed, out-of-bounds or other-mode state is ignored. */
-  #restore(state: string): void {
+  /** A state is a `YYYY-MM-DD` or `''` in single mode and a JSON `[start, end]` or `[]` in range mode.
+   * Malformed, out-of-bounds or other-mode state is ignored. */
+  protected override restoreFormState(state: string | null): void {
     const config = this.#config;
-    if (!config || isSecretAutocomplete(config.autocomplete)) return;
+    if (!config || state === null || isSecretAutocomplete(config.autocomplete)) return;
     const bounds = resolveBounds(config);
     if (!isRangeConfig(config)) {
       const date = parseISO(state);
       if (state !== '' && (!date || outOfBounds(date, bounds))) return;
-      this.#replaceValue(date, null);
+      this.#changed = true;
+      this.#replaceValue(state);
       return;
     }
     let pair: unknown;
@@ -1840,37 +1921,32 @@ export class DatePickerElement extends HTMLElementBase {
       return;
     }
     if (!Array.isArray(pair)) return;
-    let range: CivilRange | null = null;
+    let range: DateRange | null = null;
     if (pair.length !== 0) {
       const [start, end] = pair as unknown[];
       if (pair.length !== 2 || typeof start !== 'string' || typeof end !== 'string') return;
-      range = parseRange({ end, start });
-      if (!range || rangeOutOfBounds(range, bounds)) return;
+      range = { end, start };
+      const civil = parseRange(range);
+      if (!civil || rangeOutOfBounds(civil, bounds)) return;
     }
-    this.#replaceValue(null, range);
+    this.#changed = true;
+    this.#replaceValue(range);
   }
 
-  /** Form reset restores the value the picker was first configured with (see `#replaceValue`). */
-  public formResetCallback(): void {
-    this.#replaceValue(this.#initialValue, this.#initialRange);
+  /** Text the browser fills in counts as typed, also in a field whose value is never restored. */
+  protected override autofillFormValue(text: string): void {
+    const date = this.#parseEntry(text);
+    if (this.#singleConfig() && date) this.value = toISO(date);
   }
 
-  /** History/session restore and autofill hand back the value `setFormValue` stored as state. It is
-   * applied like a reset, with `onChange` told; before the first `configuration` it is held until
-   * that is set. */
-  public formStateRestoreCallback(
-    state: File | FormData | string | null,
-    _mode: 'autocomplete' | 'restore'
-  ): void {
-    if (typeof state !== 'string') return;
-    if (this.#config) this.#restore(state);
-    else this.#pendingRestoredState = state;
+  protected override resetFormValue(): void {
+    this.#changed = false;
+    this.#replaceValue(this.defaultValue);
   }
 
   /** Form-level disabling (`<fieldset disabled>`): the same effect as `configuration.disabled`. */
-  public formDisabledCallback(disabled: boolean): void {
-    this.#formDisabled = disabled;
-    if (disabled) this.#closeDialog(false);
+  protected override formDisabledChanged(): void {
+    if (this.#isDisabled()) this.#closeDialog(false);
     this.#renderView();
   }
 
@@ -1921,12 +1997,13 @@ export class DatePickerElement extends HTMLElementBase {
         for=${inputId}
         id=${labelId}
       >
-        ${config.label}
+        ${config.label}${requiredMarker(this.required)}
       </label>
       <div class="flex items-center gap-2">
         <input
           aria-describedby=${describedBy ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-required=${ifDefined(this.required ? 'true' : undefined)}
           autocomplete=${config.autocomplete ?? 'off'}
           class=${cn(entryInputBase, entryInputSizes[config.size ?? 'md'])}
           data-dp-input
@@ -2024,6 +2101,7 @@ export class DatePickerElement extends HTMLElementBase {
         <input
           aria-describedby=${describedBy(own) ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-required=${ifDefined(this.required ? 'true' : undefined)}
           autocomplete=${config.autocomplete ?? 'off'}
           class=${cn(rangeEntryInputBase, entryInputSizes[config.size ?? 'md'])}
           data-dp-input
@@ -2062,7 +2140,7 @@ export class DatePickerElement extends HTMLElementBase {
               : 'mb-2 block text-sm font-semibold text-app-fg'
           )}
           id=${labelId}
-          >${config.label}</span
+          >${config.label}${requiredMarker(this.required)}</span
         >
         <div class="flex flex-wrap items-end gap-2">
           ${field(
@@ -2147,7 +2225,7 @@ export class DatePickerElement extends HTMLElementBase {
         id=${labelId}
         @click=${this.#onLabelClick}
       >
-        ${config.label}
+        ${config.label}${requiredMarker(this.required)}
       </label>
       <button
         aria-controls=${this.#open ? dialogId : nothing}

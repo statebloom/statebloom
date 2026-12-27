@@ -409,6 +409,22 @@ describe('an authored control', () => {
     expect(input(element).value).toBe('start');
   });
 
+  it('reads and writes the other options of the control on it too', async () => {
+    const element = document.createElement('zz-field') as FieldElement;
+    element.name = 'early';
+    document.body.append(element);
+    element.disabled = true;
+    const control = document.createElement('input');
+    element.append(control);
+    await task();
+    expect([control.name, control.disabled]).toEqual(['early', true]);
+    expect(element.hasAttribute('disabled')).toBe(false);
+    element.disabled = false;
+    control.name = 'late';
+    expect([element.name, element.disabled, control.disabled]).toEqual(['late', false, false]);
+    expect(codes()).toEqual([]);
+  });
+
   it('reports options that belong to the control, and a role it cannot work with', async () => {
     mount('<zz-field name="n" value="v"><input role="textbox"></zz-field>');
     await task();

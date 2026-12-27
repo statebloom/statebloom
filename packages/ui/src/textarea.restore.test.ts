@@ -4,6 +4,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TextareaElement, type TextareaConfiguration } from './textarea.js';
+import { ownState } from './form.test.support.js';
 
 type FormValue = File | FormData | string | null;
 
@@ -24,7 +25,7 @@ beforeEach(() => {
       form: this.closest('form'),
       reportValidity: (): boolean => true,
       setFormValue: (value: FormValue, state?: FormValue): void => {
-        calls.push([value, state]);
+        calls.push([value, ownState(state)]);
       },
       setValidity: (): void => {},
     } as unknown as ElementInternals;
@@ -75,14 +76,14 @@ describe('TextareaElement form value and restorable state', () => {
     restored.formStateRestoreCallback(stored, 'restore');
     expect(restored.querySelector('textarea')!.value).toBe('typed notes');
     expect(restored.isDirty).toBe(true);
-    expect(restored.serializedFormValue).toBe('typed notes');
+    expect(restored.value).toBe('typed notes');
   });
 
   it('restores a state stored by a version that submitted the JSON draft', () => {
     const el = mount();
     el.formStateRestoreCallback('{"value":"kept"}', 'restore');
     expect(el.querySelector('textarea')!.value).toBe('kept');
-    expect(el.serializedFormValue).toBe('kept');
+    expect(el.value).toBe('kept');
   });
 
   it('an empty textarea submits an empty string, like a native textarea', () => {
@@ -124,7 +125,7 @@ describe('TextareaElement form value and restorable state', () => {
   it('form reset returns the seed as the submitted value', () => {
     const el = mount({ value: 'seed' });
     typeValue(el, 'edited');
-    expect(el.serializedFormValue).toBe('edited');
+    expect(el.value).toBe('edited');
     el.formResetCallback();
     expect(lastCall(el)).toEqual(['seed', JSON.stringify({ value: 'seed' })]);
     expect(el.querySelector('textarea')!.value).toBe('seed');

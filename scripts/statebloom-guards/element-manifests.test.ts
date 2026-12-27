@@ -132,6 +132,59 @@ describe('scanElements', () => {
     expect(byTag['sb-crate'].sizes).toEqual(['sm', 'lg']);
   });
 
+  it('gives a form control the form members and attributes, from the mixin and its base', () => {
+    const members = `
+      export abstract class FormControlElement extends HTMLElementBase {
+        /** The name. */
+        public get name(): string { return ''; }
+        public set name(value: string) {}
+        public get disabled(): boolean { return false; }
+        public set disabled(value: boolean) {}
+        public get required(): boolean { return false; }
+        public set required(value: boolean) {}
+        public get validity(): ValidityState { return null!; }
+        protected get internals(): ElementInternals | null { return null; }
+      }
+      export abstract class FormAssociatedElement<C, D, V> extends formControl(HTMLElementBase) {
+        /** The draft as text. */
+        public get value(): string { return ''; }
+        public set value(value: string) {}
+      }
+    `;
+    const controls = `
+      class DialElement extends formControl(ConfigurationElement<DialConfiguration>) {
+        static readonly observedAttributes = ['name'];
+        public get value(): number { return 0; }
+      }
+      class NoteElement extends FormAssociatedElement<NoteConfiguration, NoteDraft, string> {
+        /** The text. */
+        public override get value(): string { return ''; }
+      }
+      export function defineDial(tag = resolveTag('dial')): void { defineElement(tag, DialElement); }
+      export function defineNote(tag = resolveTag('note')): void { defineElement(tag, NoteElement); }
+    `;
+    const [{ elements }] = scanElements(
+      [{ path: 'src/controls.ts', text: controls }],
+      [{ path: 'src/forms.ts', text: members }]
+    );
+    const [dial, note] = elements;
+    const names = (list: { name: string }[]) => list.map(({ name }) => name).sort();
+    const form = ['configuration', 'disabled', 'name', 'required', 'validity', 'value'];
+    expect(names(dial.members)).toEqual(form);
+    expect(names(note.members)).toEqual(form);
+    expect(names(dial.attributes)).toEqual(['disabled', 'name', 'required']);
+    expect(names(note.attributes)).toEqual(['disabled', 'name', 'required']);
+    expect(dial.attributes[0]).toEqual({
+      name: 'name',
+      type: { text: 'string' },
+      description: 'The name.',
+      fieldName: 'name',
+    });
+    expect(note.members.find(({ name }: { name: string }) => name === 'value')).toMatchObject({
+      description: 'The text.',
+    });
+  });
+
   it('follows a base class into another file that registers an element', () => {
     const grid = `
       export abstract class GridElement<Row, C, Configuration> extends HTMLElementBase {
@@ -364,13 +417,17 @@ describe('the committed manifests', () => {
     expect(drift).toEqual([]);
   });
 
-  it('give every ui element that observes `name` that attribute', () => {
+  it('give a form control its attributes', () => {
     const ui = JSON.parse(readFileSync(resolve(ROOT, 'packages/ui/custom-elements.json'), 'utf8'));
     const input = ui.modules
       .flatMap(
         (m: { declarations: Array<{ attributes: unknown[]; tagName: string }> }) => m.declarations
       )
       .find((d: { tagName: string }) => d.tagName === 'sb-input');
-    expect(input.attributes).toEqual([{ name: 'name', type: { text: 'string' } }]);
+    expect(input.attributes).toMatchObject([
+      { name: 'disabled', type: { text: 'boolean' } },
+      { name: 'name', type: { text: 'string' } },
+      { name: 'required', type: { text: 'boolean' } },
+    ]);
   });
 });

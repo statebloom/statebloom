@@ -1,0 +1,580 @@
+// What every form-associated tag of both packages has in common with a native form control (ADR-0041 §3,
+// §4), in each engine: the standard members, a value that reads as it is submitted, a form that is right in
+// the same call as a write, reset, restore, disabling and validation.
+//
+// To add a tag, add one row to `rows`. The last test fails for a registered form-associated tag without one.
+import './test-setup.js';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import * as view from '@statebloom/view';
+import * as overlays from '@statebloom/view/overlays';
+import * as forms from './forms/index.js';
+import * as ui from './index.js';
+
+/** The members of a native control. */
+interface FormControl extends HTMLElement {
+  checkValidity(): boolean;
+  configuration?: object;
+  disabled: boolean;
+  readonly form: HTMLFormElement | null;
+  formStateRestoreCallback(state: string | null, mode: 'autocomplete' | 'restore'): void;
+  readonly labels: NodeList;
+  name: string;
+  reportValidity(): boolean;
+  required: boolean;
+  setCustomValidity(message: string): void;
+  readonly type?: string;
+  readonly updateComplete?: Promise<unknown>;
+  readonly validationMessage: string;
+  readonly validity: ValidityState;
+  readonly willValidate: boolean;
+}
+
+type Entries = ReadonlyArray<readonly [name: string, value: string]>;
+
+interface Row {
+  /** Change the default value to {@link next} as a user does. */
+  readonly act: (el: FormControl) => Promise<void>;
+  /** Give a new element everything but its value, name and constraints. */
+  readonly configure?: (el: FormControl) => void;
+  /** Two values, neither of them empty: the default of the form, and another one. */
+  readonly default: unknown;
+  /** The value that a `required` control does not accept; left out where there is always a value. */
+  readonly empty?: unknown;
+  /** What the form gets for a value, under the name `field`. */
+  readonly entries: (value: never) => Entries;
+  /** What is inside the tag. */
+  readonly html?: string;
+  readonly name: string;
+  readonly next: unknown;
+  /** `checked` for a checkbox or a switch. */
+  readonly property?: 'checked';
+  /** `false` when nothing is handed to the browser: a one-time code, a control the author wrote. */
+  readonly restores?: false;
+  readonly tag: string;
+  /** `type`, where a native control has one. */
+  readonly type?: string;
+}
+
+const LABEL = 'Field';
+const NOTHING = (): void => {};
+const single = (value: string): Entries => [['field', value]];
+const token = (checked: boolean): Entries => (checked ? [['field', 'on']] : []);
+const inside = (el: HTMLElement, selector: string): HTMLElement => {
+  const found = el.querySelector<HTMLElement>(selector);
+  if (found === null) throw new Error(`<${el.localName}> has no ${selector}`);
+  return found;
+};
+const click = (selector: string) => (el: FormControl) => userEvent.click(inside(el, selector));
+const fill = (selector: string, text: string) => (el: FormControl) =>
+  userEvent.fill(inside(el, selector), text);
+const press = (selector: string, keys: string) => async (el: FormControl) => {
+  inside(el, selector).focus();
+  await userEvent.keyboard(keys);
+};
+const configured = (options: object) => (el: FormControl) => {
+  el.configuration = { label: LABEL, ...options };
+};
+const choices = [
+  { label: 'A', value: 'a' },
+  { label: 'B', value: 'b' },
+];
+
+const rows: readonly Row[] = [
+  {
+    act: click('[role="switch"]'),
+    configure: (el) => el.setAttribute('label', LABEL),
+    default: false,
+    empty: false,
+    entries: token,
+    name: 'sb-switch',
+    next: true,
+    property: 'checked',
+    tag: 'sb-switch',
+    type: 'checkbox',
+  },
+  {
+    act: click('input'),
+    default: false,
+    empty: false,
+    entries: token,
+    html: `<label>${LABEL} <input type="checkbox"></label>`,
+    name: 'sb-switch around a checkbox',
+    next: true,
+    property: 'checked',
+    restores: false,
+    tag: 'sb-switch',
+    type: 'checkbox',
+  },
+  {
+    act: click('[role="checkbox"]'),
+    configure: configured({ checked: false }),
+    default: false,
+    empty: false,
+    entries: token,
+    name: 'sb-checkbox',
+    next: true,
+    property: 'checked',
+    tag: 'sb-checkbox',
+    type: 'checkbox',
+  },
+  {
+    act: click('sb-checkbox:nth-of-type(3) [role="checkbox"]'),
+    configure: configured({
+      items: choices.map((choice) => ({ ...choice, checked: false })),
+    }),
+    default: ['a'],
+    empty: [],
+    entries: (values: readonly string[]) => values.map((value) => ['field', value]),
+    name: 'sb-checkbox-group',
+    next: ['a', 'b'],
+    tag: 'sb-checkbox-group',
+  },
+  {
+    act: fill('input', 'two'),
+    configure: configured({}),
+    default: 'one',
+    empty: '',
+    entries: single,
+    name: 'sb-input',
+    next: 'two',
+    tag: 'sb-input',
+    type: 'text',
+  },
+  {
+    act: fill('textarea', 'two'),
+    configure: configured({}),
+    default: 'one',
+    empty: '',
+    entries: single,
+    name: 'sb-textarea',
+    next: 'two',
+    tag: 'sb-textarea',
+    type: 'textarea',
+  },
+  {
+    act: fill('input', '654321'),
+    configure: configured({}),
+    default: '123456',
+    empty: '',
+    entries: single,
+    name: 'sb-input-otp',
+    next: '654321',
+    restores: false,
+    tag: 'sb-input-otp',
+    type: 'text',
+  },
+  {
+    act: press('[role="slider"]', '{ArrowUp}'),
+    configure: configured({ value: 0 }),
+    default: 20,
+    entries: (value: number) => [['field', String(value)]],
+    name: 'sb-slider',
+    next: 21,
+    tag: 'sb-slider',
+    type: 'range',
+  },
+  {
+    act: press('[data-thumb-index="1"]', '{ArrowUp}'),
+    configure: configured({ value: [0, 100] }),
+    default: [20, 60],
+    entries: ([lower, upper]: readonly [number, number]) => [
+      ['field-lower', String(lower)],
+      ['field-upper', String(upper)],
+    ],
+    name: 'sb-slider with a range',
+    next: [20, 61],
+    tag: 'sb-slider',
+    type: 'range',
+  },
+  {
+    act: async (el) => {
+      await userEvent.click(inside(el, '[data-dp-trigger]'));
+      await userEvent.click(inside(el, '[data-date="2026-06-20"]'));
+    },
+    configure: configured({ locale: 'en-US' }),
+    default: '2026-06-10',
+    empty: '',
+    entries: single,
+    name: 'sb-date-picker',
+    next: '2026-06-20',
+    tag: 'sb-date-picker',
+    type: 'date',
+  },
+  {
+    act: async (el) => {
+      await userEvent.click(inside(el, '[data-dp-trigger]'));
+      await userEvent.click(inside(el, '[data-date="2026-06-15"]'));
+      await userEvent.click(inside(el, '[data-date="2026-06-20"]'));
+    },
+    configure: configured({ locale: 'en-US', mode: 'range' }),
+    default: { end: '2026-06-12', start: '2026-06-10' },
+    empty: null,
+    entries: (value: { end: string; start: string } | null) => [
+      ['field-start', value?.start ?? ''],
+      ['field-end', value?.end ?? ''],
+    ],
+    name: 'sb-date-picker with a range',
+    next: { end: '2026-06-20', start: '2026-06-15' },
+    tag: 'sb-date-picker',
+    type: 'date',
+  },
+  {
+    act: async (el) => {
+      await userEvent.click(inside(el, '[data-combobox-input]'));
+      await userEvent.click(inside(el, '[role="option"]:nth-child(2)'));
+    },
+    configure: configured({ options: choices }),
+    default: 'a',
+    empty: '',
+    entries: single,
+    name: 'sb-combobox',
+    next: 'b',
+    tag: 'sb-combobox',
+  },
+  ...['', ' multiple'].map((multiple): Row => ({
+    act: async (el) => {
+      await userEvent.click(inside(el, 'sb-select-trigger'));
+      if (multiple !== '') await userEvent.click(inside(el, 'sb-select-item[value="a"]'));
+      await userEvent.click(inside(el, 'sb-select-item[value="b"]'));
+    },
+    configure: (el) => {
+      if (multiple !== '') el.setAttribute('multiple', '');
+      el.setAttribute('aria-label', LABEL);
+    },
+    default: 'a',
+    empty: '',
+    entries: (value: string) => (value === '' ? [] : single(value)),
+    html: `<sb-select-trigger>Choose</sb-select-trigger><sb-select-content>
+      <sb-select-item value="a">A</sb-select-item><sb-select-item value="b">B</sb-select-item>
+    </sb-select-content>`,
+    name: `sb-select${multiple}`,
+    next: 'b',
+    tag: 'sb-select',
+    type: multiple === '' ? 'select-one' : 'select-multiple',
+  })),
+  {
+    act: click('sb-radio[value="b"]'),
+    configure: (el) => el.setAttribute('aria-label', LABEL),
+    default: 'a',
+    empty: '',
+    entries: (value: string) => (value === '' ? [] : single(value)),
+    html: '<sb-radio value="a">A</sb-radio><sb-radio value="b">B</sb-radio>',
+    name: 'sb-radio-group',
+    next: 'b',
+    tag: 'sb-radio-group',
+  },
+  {
+    act: fill('input', 'Grace'),
+    configure: (el) => {
+      el.configuration = {
+        cancelLabel: 'Cancel',
+        fields: [{ kind: 'input', label: 'Name', name: 'name' }],
+        initialValues: { name: '' },
+        onCancel: NOTHING,
+        onCommit: NOTHING,
+        parse: (data: unknown) => ({ data, success: true }),
+        submitLabel: 'Save',
+      };
+    },
+    default: '{"name":"Ada"}',
+    entries: single,
+    name: 'sb-declarative-form',
+    next: '{"name":"Grace"}',
+    tag: 'sb-declarative-form',
+  },
+];
+
+const registered: Array<[tag: string, type: CustomElementConstructor]> = [];
+beforeAll(() => {
+  const define = vi.spyOn(customElements, 'define');
+  for (const [name, register] of [view, overlays, ui, forms].flatMap((entry) =>
+    Object.entries(entry as Record<string, unknown>)
+  )) {
+    // A function that registers an element has a default for every argument; `defineView` has none.
+    if (/^define[A-Z]/.test(name) && typeof register === 'function' && register.length === 0) {
+      (register as () => void)();
+    }
+  }
+  registered.push(...define.mock.calls.map(([tag, type]) => [tag, type] as (typeof registered)[0]));
+  define.mockRestore();
+});
+
+/** The `ElementInternals` of each element, and the state it last handed to the browser. */
+const internals = new WeakMap<HTMLElement, ElementInternals>();
+const states = new WeakMap<ElementInternals, unknown>();
+beforeEach(() => {
+  const { attachInternals } = HTMLElement.prototype;
+  vi.spyOn(HTMLElement.prototype, 'attachInternals').mockImplementation(function (
+    this: HTMLElement
+  ) {
+    const own = attachInternals.call(this);
+    internals.set(this, own);
+    return own;
+  });
+  const { setFormValue } = ElementInternals.prototype;
+  vi.spyOn(ElementInternals.prototype, 'setFormValue').mockImplementation(function (
+    this: ElementInternals,
+    ...args
+  ) {
+    states.set(this, args[1]);
+    setFormValue.apply(this, args);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+describe.each(rows)('$name', (row) => {
+  const current = row.property ?? 'value';
+  const initial = row.property === 'checked' ? 'defaultChecked' : 'defaultValue';
+  const read = (el: FormControl, member = current): unknown => Reflect.get(el, member);
+  const write = (el: FormControl, value: unknown, member = current): void =>
+    void Reflect.set(el, member, value);
+  const expected = (value: unknown): Entries => row.entries(value as never);
+  const entries = (form: HTMLFormElement): unknown[] =>
+    [...new FormData(form)].filter(
+      // The raw fields inside a declarative form have names of their own.
+      ([name]) => name.startsWith('field')
+    );
+
+  function create(owner = document): FormControl {
+    const el = owner.createElement(row.tag) as FormControl;
+    el.innerHTML = row.html ?? '';
+    return el;
+  }
+  function mount(prepare: (el: FormControl) => void = NOTHING) {
+    const form = document.createElement('form');
+    form.addEventListener('submit', (event) => event.preventDefault());
+    const fieldset = document.createElement('fieldset');
+    const el = create();
+    fieldset.append(el);
+    form.append(fieldset);
+    document.body.append(form);
+    row.configure?.(el);
+    el.name = 'field';
+    prepare(el);
+    return { el, fieldset, form };
+  }
+  const withDefault = (el: FormControl): void => write(el, row.default, initial);
+
+  it('has the members of a native control', () => {
+    const { el, form } = mount(withDefault);
+    expect(el.form).toBe(form);
+    expect(el.name).toBe('field');
+    expect(el.type).toBe(row.type);
+    expect(el.required).toBe(false);
+    expect(el.disabled).toBe(false);
+    expect(el.willValidate).toBe(true);
+    expect(el.validity.valid).toBe(true);
+    expect(el.validationMessage).toBe('');
+    expect(el.checkValidity()).toBe(true);
+    expect(el.reportValidity()).toBe(true);
+
+    el.name = 'field-two';
+    expect(entries(form)).toEqual(
+      expected(read(el)).map(([name, value]) => [name.replace('field', 'field-two'), value])
+    );
+    form.remove();
+    expect(create().form).toBeNull();
+  });
+
+  it('lists the labels of the element', () => {
+    const { el, form } = mount();
+    if (row.html?.startsWith('<label')) {
+      expect([...el.labels]).toEqual([el.querySelector('label')]);
+      return;
+    }
+    const label = document.createElement('label');
+    label.htmlFor = el.id = 'labelled';
+    form.prepend(label);
+    expect([...el.labels]).toEqual([label]);
+  });
+
+  it('submits the value it reads, in the same call as a write, without an event', () => {
+    const { el, form } = mount(withDefault);
+    const heard = vi.fn();
+    for (const type of ['input', 'change']) form.addEventListener(type, heard);
+    expect(read(el)).toEqual(row.default);
+    expect(entries(form)).toEqual(expected(row.default));
+
+    write(el, row.next);
+    expect(entries(form)).toEqual(expected(row.next));
+    expect(read(el)).toEqual(row.next);
+    expect(read(el, initial)).toEqual(row.default);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('submits the value it reads after the user changed it', async () => {
+    const { el, form } = mount(withDefault);
+    await row.act(el);
+    expect(read(el)).toEqual(row.next);
+    expect(entries(form)).toEqual(expected(row.next));
+    expect(read(el, initial)).toEqual(row.default);
+  });
+
+  it('shows the default until something changes it, and again after a reset', async () => {
+    const { el, form } = mount(withDefault);
+    write(el, row.next, initial);
+    expect(read(el)).toEqual(row.next);
+    withDefault(el);
+    expect(read(el)).toEqual(row.default);
+
+    await row.act(el);
+    form.reset();
+    expect(read(el)).toEqual(row.default);
+    expect(entries(form)).toEqual(expected(row.default));
+    withDefault(el);
+    write(el, row.next, initial);
+    expect(read(el)).toEqual(row.next);
+  });
+
+  it('submits nothing and is not validated while it is disabled', () => {
+    const { el, fieldset, form } = mount((control) => {
+      withDefault(control);
+      control.setCustomValidity('Refused.');
+    });
+    const inForm = (takesPart: boolean): void => {
+      expect(entries(form)).toEqual(takesPart ? expected(row.default) : []);
+      expect(el.willValidate).toBe(takesPart);
+      expect(form.checkValidity()).toBe(!takesPart);
+      expect(read(el)).toEqual(row.default);
+    };
+    inForm(true);
+    el.disabled = true;
+    expect(el.disabled).toBe(true);
+    inForm(false);
+    el.disabled = false;
+    expect(el.disabled).toBe(false);
+    inForm(true);
+    fieldset.disabled = true;
+    expect(el.disabled).toBe(false);
+    inForm(false);
+    fieldset.disabled = false;
+    inForm(true);
+  });
+
+  it('is invalid while a required value is missing', () => {
+    const { el, form } = mount((control) => {
+      if ('empty' in row) write(control, row.empty);
+      else withDefault(control);
+    });
+    expect(form.checkValidity()).toBe(true);
+    el.required = true;
+    expect(el.required).toBe(true);
+    const missing = 'empty' in row;
+    expect(el.validity.valueMissing).toBe(missing);
+    expect(el.validity.valid).toBe(!missing);
+    expect(el.validationMessage === '').toBe(!missing);
+    expect(el.checkValidity()).toBe(!missing);
+    expect(form.checkValidity()).toBe(!missing);
+
+    write(el, row.next);
+    expect(form.checkValidity()).toBe(true);
+    expect(el.validity.valid).toBe(true);
+    if (!missing) return;
+    write(el, row.empty);
+    expect(form.checkValidity()).toBe(false);
+    el.required = false;
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it('focuses the control inside when it reports a missing value', async () => {
+    if (!('empty' in row)) return;
+    const { el, form } = mount((control) => {
+      write(control, row.empty);
+      control.required = true;
+    });
+    await el.updateComplete;
+    expect(form.reportValidity()).toBe(false);
+    await vi.waitFor(() => expect(el.contains(document.activeElement)).toBe(true));
+    // Firefox spends the next click on closing its message.
+    await userEvent.click(document.body);
+  });
+
+  it('takes a custom error until it is lifted', () => {
+    const { el, form } = mount(withDefault);
+    el.setCustomValidity('Taken.');
+    const refused = (): void => {
+      expect(el.validity.customError).toBe(true);
+      expect(el.validationMessage).toBe('Taken.');
+      expect(form.checkValidity()).toBe(false);
+    };
+    refused();
+    write(el, row.next);
+    refused();
+    el.setCustomValidity('');
+    expect(el.validity.valid).toBe(true);
+    expect(form.checkValidity()).toBe(true);
+  });
+
+  it('shows the state it handed to the browser again', () => {
+    const state = (el: FormControl): unknown => states.get(internals.get(el)!);
+    const { el } = mount(withDefault);
+    write(el, row.next);
+    if (row.restores === false) {
+      expect(state(el) ?? null).toBeNull();
+      return;
+    }
+    const saved = [row.default, row.next, ...('empty' in row ? [row.empty] : [])].map((value) => {
+      write(el, value);
+      expect(typeof state(el)).toBe('string');
+      return [value, state(el) as string] as const;
+    });
+    for (const [value, text] of saved) {
+      const again = mount(withDefault);
+      again.el.formStateRestoreCallback(text, 'restore');
+      expect(read(again.el)).toEqual(value);
+      expect(entries(again.form)).toEqual(expected(value));
+      again.form.reset();
+      expect(read(again.el)).toEqual(row.default);
+      if (row.html !== undefined) continue; // its choices are inside the tag from the start
+      // The browser may restore before the page has configured the element.
+      const early = create();
+      early.setAttribute('name', 'field');
+      again.form.replaceChildren(early);
+      early.formStateRestoreCallback(text, 'restore');
+      row.configure?.(early);
+      expect(read(early)).toEqual(value);
+    }
+  });
+
+  it('ignores the state of another element', () => {
+    const { el } = mount((control) => {
+      withDefault(control);
+      write(control, row.next);
+      control.name = 'field-two';
+    });
+    const state = states.get(internals.get(el)!);
+    if (typeof state !== 'string') return;
+    const other = mount(withDefault);
+    other.el.formStateRestoreCallback(state, 'restore');
+    expect(read(other.el)).toEqual(row.default);
+  });
+
+  it('keeps what a host wrote before the tag was defined', () => {
+    // A document without a registry: the element upgrades when it enters this one.
+    const el = create(document.implementation.createHTMLDocument());
+    withDefault(el);
+    Object.assign(el, { name: 'field', required: true });
+    write(el, row.next);
+    row.configure?.(el);
+    const form = document.createElement('form');
+    form.append(el);
+    document.body.append(form);
+    expect(read(el)).toEqual(row.next);
+    expect(read(el, initial)).toEqual(row.default);
+    expect(el.required).toBe(true);
+    expect(entries(form)).toEqual(expected(row.next));
+  });
+});
+
+it('covers every form-associated tag of both packages', () => {
+  const tags = registered
+    .filter(([, type]) => 'formAssociated' in type && type.formAssociated === true)
+    .map(([tag]) => tag);
+  expect(new Set(rows.map(({ tag }) => tag))).toEqual(new Set(tags));
+  expect(tags.length).toBeGreaterThan(0);
+});

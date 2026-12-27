@@ -47,6 +47,24 @@ const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
     of repeated fields. All three come from <code>@statebloom/view/forms</code>.
   </p>
 
+  <h2 id="form-members">The members of a form control</h2>
+
+  <p>
+    The form controls of <code>@statebloom/ui</code>, and <code>sb-combobox</code>,
+    <code>sb-select</code> and <code>sb-radio-group</code>, have the members of a native one:
+    <code>value</code> and <code>defaultValue</code> (<code>checked</code> and
+    <code>defaultChecked</code> on a checkbox or switch), <code>name</code>, <code>form</code>,
+    <code>disabled</code>, <code>required</code>, <code>labels</code>, <code>validity</code> and the
+    validation methods. A form library that reads them from an <code>&lt;input&gt;</code> finds them on
+    the element. After a write, <code>new FormData(form)</code> and <code>form.checkValidity()</code> are
+    right on the next line, and no event fires.
+  </p>
+
+  <p>
+    <code>formControl(Base)</code> from <code>@statebloom/view/forms</code> gives a class of your own the
+    same members. The class says what it submits and calls <code>syncForm()</code> when its value changes.
+  </p>
+
   <h2 id="form-associated">An element that takes part in a form</h2>
 
   <p>

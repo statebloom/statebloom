@@ -379,10 +379,7 @@ describe('checkboxGroup — one click renders O(1) checkboxes', () => {
   });
 });
 
-// A group inside a `<form>` submits like a native set of same-named checkboxes. jsdom's
-// `attachInternals()` has no `setFormValue` (see `checkbox.a11y.test.ts`'s form-association note), so
-// a real `FormData` cannot see a form-associated custom element here; the submission is asserted as
-// each item host's `name` attribute (what the browser keys the entry by) plus its serialized value.
+// A group inside a `<form>` submits like a native set of same-named checkboxes.
 describe('checkboxGroup inside a <form>', () => {
   it('each checked item submits its value under `name`; the summary submits nothing', () => {
     const { element } = checkboxGroup({
@@ -399,10 +396,8 @@ describe('checkboxGroup inside a <form>', () => {
     form.append(element);
     document.body.append(form);
     const [summary, ...items] = element.querySelectorAll<CheckboxElement>(CHECKBOX_DEFAULT_TAG);
-    const submitted = items
-      .filter((item) => item.getAttribute('name') !== null && item.serializedFormValue !== null)
-      .map((item) => [item.getAttribute('name'), item.serializedFormValue]);
-    expect(submitted).toEqual([
+    expect(items).toHaveLength(3);
+    expect([...new FormData(form)]).toEqual([
       ['plans', 'free'],
       ['plans', 'team'],
     ]);
@@ -426,8 +421,9 @@ describe('checkboxGroup disabled items in a <form>', () => {
     document.body.append(form);
     const [, enterprise, team] =
       group.element.querySelectorAll<CheckboxElement>(CHECKBOX_DEFAULT_TAG);
-    expect(enterprise!.serializedFormValue).toBeNull();
-    expect(team!.serializedFormValue).toBe('team'); // enabled controls unchanged
+    const submitted = (): unknown[] => new FormData(form).getAll('plans');
+    expect(team!.value).toBe('team');
+    expect(submitted()).toEqual(['team']); // enabled controls unchanged
 
     // re-assigning disabled: false restores the value without a draft rebuild
     enterprise!.configuration = {
@@ -437,7 +433,7 @@ describe('checkboxGroup disabled items in a <form>', () => {
       name: 'plans',
       value: 'enterprise',
     };
-    expect(enterprise!.serializedFormValue).toBe('enterprise');
+    expect(submitted()).toEqual(['enterprise', 'team']);
     enterprise!.configuration = {
       checked: true,
       disabled: true,
@@ -445,6 +441,6 @@ describe('checkboxGroup disabled items in a <form>', () => {
       name: 'plans',
       value: 'enterprise',
     };
-    expect(enterprise!.serializedFormValue).toBeNull();
+    expect(submitted()).toEqual(['team']);
   });
 });

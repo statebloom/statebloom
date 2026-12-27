@@ -138,8 +138,89 @@
         {
           "name": "sb-combobox",
           "description": "Default tag registered by `defineCombobox()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "name",
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "required",
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
           "js": {
             "properties": [
+              {
+                "name": "name",
+                "description": "The name the value is submitted under. Reflects the `name` attribute.",
+                "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+                "type": "boolean"
+              },
+              {
+                "name": "required",
+                "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+                "type": "boolean"
+              },
+              {
+                "name": "form",
+                "description": "The form the element belongs to, or `null`.",
+                "type": "HTMLFormElement | null",
+                "read-only": true
+              },
+              {
+                "name": "labels",
+                "description": "The `<label>` elements of the element.",
+                "type": "NodeList",
+                "read-only": true
+              },
+              {
+                "name": "validity",
+                "description": "Which constraints the value fails.",
+                "type": "ValidityState",
+                "read-only": true
+              },
+              {
+                "name": "validationMessage",
+                "description": "The text the browser shows for a failed constraint, or `''`.",
+                "type": "string",
+                "read-only": true
+              },
+              {
+                "name": "willValidate",
+                "description": "Whether the element takes part in validation: `false` while it is disabled.",
+                "type": "boolean",
+                "read-only": true
+              },
+              {
+                "name": "value",
+                "description": "The value of the selected option, or `''` for none. Writing it selects that option, drops text the user was typing and leaves `defaultValue` alone.",
+                "type": "string"
+              },
+              {
+                "name": "defaultValue",
+                "description": "What a form reset restores, and what shows until something changes the value.",
+                "type": "string"
+              },
               {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
@@ -226,29 +307,95 @@
             },
             {
               "name": "disabled",
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "name",
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
               "value": {
                 "kind": "plain",
                 "type": "string"
               }
             },
             {
-              "name": "name",
+              "name": "required",
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
               "value": {
-                "kind": "plain",
-                "type": "string"
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
           "js": {
             "properties": [
               {
+                "name": "name",
+                "description": "The name the value is submitted under. Reflects the `name` attribute.",
+                "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+                "type": "boolean"
+              },
+              {
+                "name": "required",
+                "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+                "type": "boolean"
+              },
+              {
+                "name": "form",
+                "description": "The form the element belongs to, or `null`.",
+                "type": "HTMLFormElement | null",
+                "read-only": true
+              },
+              {
+                "name": "labels",
+                "description": "The `<label>` elements of the element.",
+                "type": "NodeList",
+                "read-only": true
+              },
+              {
+                "name": "validity",
+                "description": "Which constraints the value fails.",
+                "type": "ValidityState",
+                "read-only": true
+              },
+              {
+                "name": "validationMessage",
+                "description": "The text the browser shows for a failed constraint, or `''`.",
+                "type": "string",
+                "read-only": true
+              },
+              {
+                "name": "willValidate",
+                "description": "Whether the element takes part in validation: `false` while it is disabled.",
+                "type": "boolean",
+                "read-only": true
+              },
+              {
+                "name": "type",
+                "description": "The kind of native `<select>` this is.",
+                "type": "'select-multiple' | 'select-one'",
+                "read-only": true
+              },
+              {
                 "name": "value",
-                "description": "Controlled single value (empty string ⇒ nothing selected). In multiple mode use `values`.",
+                "description": "The selected value (empty string ⇒ nothing selected). In multiple mode use `values`.",
+                "type": "string"
+              },
+              {
+                "name": "defaultValue",
+                "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too.",
                 "type": "string"
               },
               {
                 "name": "values",
-                "description": "Controlled selection set: the multiple-mode analog of `value`.",
+                "description": "The selection set: the multiple-mode analog of `value`.",
                 "type": "readonly string[]"
               },
               {
@@ -346,17 +493,84 @@
             },
             {
               "name": "disabled",
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "name",
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
               "value": {
                 "kind": "plain",
                 "type": "string"
+              }
+            },
+            {
+              "name": "required",
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
               }
             }
           ],
           "js": {
             "properties": [
               {
+                "name": "name",
+                "description": "The name the value is submitted under. Reflects the `name` attribute.",
+                "type": "string"
+              },
+              {
+                "name": "disabled",
+                "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+                "type": "boolean"
+              },
+              {
+                "name": "required",
+                "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+                "type": "boolean"
+              },
+              {
+                "name": "form",
+                "description": "The form the element belongs to, or `null`.",
+                "type": "HTMLFormElement | null",
+                "read-only": true
+              },
+              {
+                "name": "labels",
+                "description": "The `<label>` elements of the element.",
+                "type": "NodeList",
+                "read-only": true
+              },
+              {
+                "name": "validity",
+                "description": "Which constraints the value fails.",
+                "type": "ValidityState",
+                "read-only": true
+              },
+              {
+                "name": "validationMessage",
+                "description": "The text the browser shows for a failed constraint, or `''`.",
+                "type": "string",
+                "read-only": true
+              },
+              {
+                "name": "willValidate",
+                "description": "Whether the element takes part in validation: `false` while it is disabled.",
+                "type": "boolean",
+                "read-only": true
+              },
+              {
                 "name": "value",
-                "description": "Controlled selected value (empty string ⇒ nothing selected).",
+                "description": "The selected value (empty string ⇒ nothing selected). Writing it leaves `defaultValue` alone.",
+                "type": "string"
+              },
+              {
+                "name": "defaultValue",
+                "description": "What a form reset restores, and what shows until something changes the selection. The `value` attribute sets it too.",
                 "type": "string"
               },
               {

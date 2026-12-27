@@ -1,5 +1,6 @@
 // Form value, disabled and IME-composition behaviour of ComboboxElement.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { ComboboxElement, type ComboboxConfiguration } from './combobox.js';
 
 beforeAll(() => {
@@ -47,6 +48,41 @@ describe('ComboboxElement form value', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     expect(new FormData(form).get('assignee')).toBe('u-2');
     expect([...new FormData(form).getAll('assignee')]).toEqual(['u-2']);
+  });
+});
+
+describe('ComboboxElement after the form changed it', () => {
+  it('shows and submits the default after a reset, whatever was being typed', async () => {
+    const { el, form, input, onChange } = mount({ value: 'u-2' });
+    await userEvent.click(input);
+    await userEvent.click(el.querySelectorAll('[role="option"]')[0]!);
+    expect(new FormData(form).get('assignee')).toBe('u-1');
+    await userEvent.fill(input, 'grac');
+    form.reset();
+    expect(input.value).toBe('Alan Turing');
+    expect(el.value).toBe('u-2');
+    expect(new FormData(form).getAll('assignee')).toEqual(['u-2']);
+    expect(onChange.mock.calls).toEqual([['u-1'], ['u-2']]);
+  });
+
+  it('shows its selected option and every option when it is inserted again while being edited', async () => {
+    const { el, form, input } = mount({ value: 'u-2' });
+    await userEvent.click(input);
+    await userEvent.fill(input, 'grac');
+    expect(el.querySelectorAll('[role="option"]')).toHaveLength(1);
+    el.remove();
+    form.append(el);
+    expect(input.value).toBe('Alan Turing');
+    await userEvent.click(input);
+    expect(el.querySelectorAll('[role="option"]')).toHaveLength(3);
+  });
+
+  it('is described as required to assistive technology and in its label', () => {
+    const { el, form, input } = mount();
+    el.required = true;
+    expect(input.getAttribute('aria-required')).toBe('true');
+    expect(el.querySelector('label')!.textContent?.trim()).toBe('Assignee *');
+    expect(form.checkValidity()).toBe(false);
   });
 });
 

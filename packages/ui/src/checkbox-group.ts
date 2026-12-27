@@ -20,14 +20,28 @@
 //     box cannot do that alone, since the group hands it every choice as a configuration.
 //   - Form restore (Back, session restore): the group takes the choice of every restored item box. It
 //     does not become the default of a reset. Neither calls `onChange`.
+//   - `<sb-checkbox-group>` is one form control: it submits, resets and restores all items itself, and
+//     its boxes have no name and store no state. With `checkboxGroup()` each box does that for itself.
 //   - Tag ownership: `tag` names the tag `CheckboxElement` is registered under. A host that bound it
 //     to its own tag must pass that tag (one constructor, one tag per registry). Registration goes
 //     through the guarded, idempotent `defineElement`.
 //   - It returns an imperative handle, not a template: the item tag is a runtime value, which a
 //     lit-html template cannot render, so items are built with `document.createElement(tag)`.
-import { defineElement, tag as resolveTag } from '@statebloom/view/view';
-import { checkboxGroupHooks, type CheckboxGroupHooks } from './checkbox-group-hooks.js';
+import {
+  defineElement,
+  html,
+  render as renderTemplate,
+  tag as resolveTag,
+} from '@statebloom/view/view';
+import {
+  type ConfiguredControl,
+  type ConstraintViolation,
+  formControl,
+  type FormSubmission,
+} from '@statebloom/view/forms';
+import { checkboxGroupHooks, type CheckboxGroupHooks, NO_HOOKS } from './checkbox-group-hooks.js';
 import { cn } from './cn.js';
+import { requiredMarker } from './field-label.js';
 import {
   defineCheckbox,
   type CheckboxConfiguration,
@@ -142,11 +156,27 @@ const legendClass = 'px-1 text-sm font-semibold text-app-fg';
 
 /** What {@link checkboxGroup} and {@link CheckboxGroupElement} drive the shared group through. */
 interface CheckboxGroupController extends Pick<CheckboxGroupHandle, 'element' | 'update'> {
+  /** The checked values, or the default ones. */
+  checked(which: 'current' | 'default'): string[];
   /** Replace every option except `tag`, including the set of items and their order. */
   configure(next: CheckboxGroupOptions): void;
+  readonly items: readonly CheckboxGroupItem[];
+  reset(): void;
+  /** Check exactly the items with `values`, now or in the default. */
+  setChecked(which: 'current' | 'default', values: readonly string[]): void;
 }
 
-function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupController {
+/** The element around a group, which is the form control in place of the boxes. */
+interface CheckboxGroupHost {
+  /** The items changed, or how they show. */
+  changed(): void;
+  readonly required: boolean;
+}
+
+function createCheckboxGroup(
+  initial: CheckboxGroupOptions,
+  host?: CheckboxGroupHost
+): CheckboxGroupController {
   let options = initial;
   const tag = options.tag ?? resolveTag('checkbox');
   // Caller-invoked, guarded, idempotent; see `defineCheckbox`'s own doc comment and this file's
@@ -154,8 +184,10 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
   defineCheckbox(tag);
 
   let current = options.items;
-  // The `checked` the caller last configured per item, by `value`: what a form reset restores.
-  let defaults = checkedByValue(current);
+  // The `checked` the caller last configured per item, by `value`.
+  let configured = checkedByValue(current);
+  // What a form reset restores: the configured choices, until a host writes a default.
+  let defaults = new Map(configured);
 
   const fieldset = document.createElement('fieldset');
   const legend = document.createElement('legend');
@@ -167,12 +199,12 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     fieldset.disabled = options.disabled === true;
     if (options.testId) fieldset.dataset.testid = options.testId;
     else delete fieldset.dataset.testid;
-    legend.textContent = options.label;
+    renderTemplate(html`${options.label}${requiredMarker(host?.required)}`, legend);
   }
 
   function newCheckbox(hooks: CheckboxGroupHooks): CheckboxElement {
     const el = document.createElement(tag) as CheckboxElement;
-    checkboxGroupHooks.set(el, hooks);
+    checkboxGroupHooks.set(el, host === undefined ? hooks : NO_HOOKS);
     return el;
   }
 
@@ -182,7 +214,12 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
 
   function commit(next: readonly CheckboxGroupItem[]): void {
     current = next;
+    render(); // first, so that `onChange` finds the form's data up to date
     options.onChange(next);
+  }
+
+  function reset(): void {
+    current = current.map((i) => ({ ...i, checked: defaults.get(i.value)! }));
     render();
   }
 
@@ -201,7 +238,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
         commit(current.map((i) => (i.value === item.value ? { ...i, checked: nextChecked } : i)));
       },
       ...(item.testId === undefined ? {} : { testId: item.testId }),
-      ...(options.name === undefined ? {} : { name: options.name }),
+      ...(options.name === undefined || host !== undefined ? {} : { name: options.name }),
       value: item.value,
       ...(options.layout === undefined ? {} : { layout: options.layout }),
     };
@@ -225,12 +262,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     if (summarySlot === null) {
       // The summary is in every group, so its reset stands for the group's. No `onChange`: like a
       // native reset, it is not a user's change.
-      summarySlot = newCheckbox({
-        reset: () => {
-          current = current.map((i) => ({ ...i, checked: defaults.get(i.value)! }));
-          render();
-        },
-      });
+      summarySlot = newCheckbox({ reset });
       added.push(summarySlot);
     }
     summarySlot.configuration = summaryConfig;
@@ -256,6 +288,7 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
     }
     // Last: the browser may restore a box, and so render again, as soon as it is in the document.
     fieldset.append(...added);
+    host?.changed();
   }
 
   /**
@@ -296,18 +329,30 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
   render();
 
   return {
+    checked: (which) =>
+      current
+        .filter((i) => (which === 'current' ? i.checked : defaults.get(i.value)))
+        .map((i) => i.value),
     configure: (next: CheckboxGroupOptions): void => {
-      const configured = defaults;
       const chosen = checkedByValue(current);
       const before = current;
       options = next;
-      defaults = checkedByValue(next.items);
-      // An item whose configured `checked` did not change keeps the user's choice, as `sb-checkbox`
-      // keeps its draft.
+      // An item whose configured `checked` did not change keeps the user's choice and its default, as
+      // `sb-checkbox` keeps its draft.
+      const kept = new Set(
+        next.items
+          .filter(({ checked, value }) => configured.get(value) === checked)
+          .map(({ value }) => value)
+      );
       current = next.items.map((item) =>
-        configured.get(item.value) === item.checked
-          ? { ...item, checked: chosen.get(item.value) ?? item.checked }
-          : item
+        kept.has(item.value) ? { ...item, checked: chosen.get(item.value) ?? item.checked } : item
+      );
+      configured = checkedByValue(next.items);
+      defaults = new Map(
+        next.items.map(({ checked, value }) => [
+          value,
+          (kept.has(value) ? defaults.get(value) : undefined) ?? checked,
+        ])
       );
       // Every item takes the group-wide options again (`disabled`, `name`, `layout`).
       renderedItems.clear();
@@ -320,12 +365,31 @@ function createCheckboxGroup(initial: CheckboxGroupOptions): CheckboxGroupContro
       );
     },
     element: fieldset,
+    get items() {
+      return current;
+    },
+    reset,
+    setChecked: (which, values) => {
+      const wanted = new Set(values);
+      if (which === 'default') {
+        defaults = new Map(current.map((i) => [i.value, wanted.has(i.value)]));
+        return;
+      }
+      current = current.map((i) =>
+        i.checked === wanted.has(i.value) ? i : { ...i, checked: !i.checked }
+      );
+      render();
+    },
     update: (next: readonly CheckboxGroupItem[]): void => {
       // Merge by `value` into the construction-time set: omitted items stay as they were, values
       // unknown at construction are ignored.
       const byValue = new Map(next.map((i) => [i.value, i]));
       current = current.map((i) => byValue.get(i.value) ?? i);
-      for (const { checked, value } of next) if (defaults.has(value)) defaults.set(value, checked);
+      for (const { checked, value } of next) {
+        if (!configured.has(value)) continue;
+        configured.set(value, checked);
+        defaults.set(value, checked);
+      }
       render();
     },
   };
@@ -381,10 +445,62 @@ export interface CheckboxGroupItemsChangeDetail {
  * `configuration.onChange` and dispatches `items-change`. As in `<sb-checkbox>`, a new configuration
  * that repeats the `checked` value the previous one had for an item keeps what the user has chosen
  * since.
+ *
+ * It is one form control: `value` holds the checked values, and the form gets one entry per checked,
+ * enabled item under the element's `name`.
  */
-export class CheckboxGroupElement extends ConfigurationElement<CheckboxGroupConfiguration> {
+export class CheckboxGroupElement
+  extends /* @__PURE__ */ formControl(ConfigurationElement<CheckboxGroupConfiguration>)
+{
+  /** Observed so that a host's `name` or `required` written later takes effect at once. */
+  public static override get observedAttributes(): readonly string[] {
+    return ['class', 'hidden', 'name', 'required'];
+  }
+
   protected readonly displayClass = 'contents';
   #group: CheckboxGroupController | undefined;
+  /** What a host wrote before there were items. */
+  #early: { current?: readonly string[]; default?: readonly string[] } = {};
+  /** Whether the choices were written, made or restored since they last showed the default. */
+  #changed = false;
+
+  /** The values of the checked items, in the order of the items. Writing it checks exactly those and
+   * leaves {@link defaultValue} alone. A disabled item counts here and is not submitted. */
+  public get value(): readonly string[] {
+    return this.#group?.checked('current') ?? this.#early.current ?? this.#early.default ?? [];
+  }
+
+  public set value(values: readonly string[]) {
+    this.#changed = true;
+    if (this.#group === undefined) this.#early.current = [...values];
+    else this.#group.setChecked('current', values);
+  }
+
+  /** What a form reset restores, and what shows until something changes the choices. */
+  public get defaultValue(): readonly string[] {
+    return this.#group?.checked('default') ?? this.#early.default ?? [];
+  }
+
+  public set defaultValue(values: readonly string[]) {
+    if (this.#group === undefined) {
+      this.#early.default = [...values];
+      return;
+    }
+    this.#group.setChecked('default', values);
+    if (!this.#changed) this.#group.reset();
+  }
+
+  public override connectedCallback(): void {
+    super.connectedCallback();
+    this.upgradeFormProperties();
+  }
+
+  public override attributeChangedCallback(name?: string): void {
+    super.attributeChangedCallback();
+    if (name === 'required' || (name === 'name' && this.hostWroteName())) {
+      if (this.#group) this.update();
+    }
+  }
 
   protected update(): void {
     this.writeTagClasses(this.displayClass);
@@ -394,16 +510,92 @@ export class CheckboxGroupElement extends ConfigurationElement<CheckboxGroupConf
       this.#group = undefined;
       return;
     }
-    const options: CheckboxGroupOptions = { ...configuration, onChange: this.#change };
+    const options: CheckboxGroupOptions = {
+      ...configuration,
+      disabled: configuration.disabled === true || this.isDisabled(),
+      onChange: this.#change,
+    };
     if (this.#group) {
       this.#group.configure(options);
-    } else {
-      this.#group = createCheckboxGroup(options);
-      this.append(this.#group.element);
+      return;
+    }
+    const element = this;
+    this.#group = createCheckboxGroup(options, {
+      changed: () => this.syncForm(),
+      get required() {
+        return element.required;
+      },
+    });
+    this.append(this.#group.element);
+    const { current, default: initial } = this.#early;
+    this.#early = {};
+    if (initial !== undefined) {
+      this.#group.setChecked('default', initial);
+      this.#group.reset();
+    }
+    if (current !== undefined) this.#group.setChecked('current', current);
+    const pending = this.takePendingState();
+    if (pending === null) this.syncForm();
+    else this.restoreFormState(pending.state);
+  }
+
+  protected override configuredControl(): ConfiguredControl {
+    return this.configuration ?? {};
+  }
+
+  protected override get formReady(): boolean {
+    return this.#group !== undefined;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.querySelector<HTMLElement>('[role="checkbox"]:not(:disabled)');
+  }
+
+  protected override formSubmission(): FormSubmission {
+    if (this.#group === undefined) return { state: null, value: null };
+    const name = this.submitName();
+    const entries = new FormData();
+    if (name !== '' && this.configuration?.disabled !== true && !this.isDisabled()) {
+      for (const { checked, disabled, value } of this.#group.items) {
+        if (checked && disabled !== true) entries.append(name, value);
+      }
+    }
+    return {
+      state: JSON.stringify(this.value),
+      value: entries.keys().next().done === true ? null : entries,
+    };
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    return this.#group === undefined || this.value.length > 0
+      ? null
+      : this.missingValue(this.configuration?.label);
+  }
+
+  protected override formDisabledChanged(): void {
+    if (this.#group) this.update();
+  }
+
+  /** As with a native reset, neither `onChange` nor `items-change` runs. */
+  protected override resetFormValue(): void {
+    this.#changed = false;
+    this.#group?.reset();
+  }
+
+  protected override restoreFormState(state: string | null): void {
+    let values: unknown;
+    try {
+      values = JSON.parse(state ?? '');
+    } catch {
+      return;
+    }
+    if (Array.isArray(values) && values.every((value) => typeof value === 'string')) {
+      this.value = values;
     }
   }
 
   readonly #change = (items: readonly CheckboxGroupItem[]): void => {
+    this.#changed = true;
     this.configuration?.onChange?.(items);
     this.dispatchEvent(
       new CustomEvent<CheckboxGroupItemsChangeDetail>('items-change', {

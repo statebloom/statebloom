@@ -21,18 +21,11 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 // The package's own batching `render()` wrapper (auto-batched template-bound `@event=` handlers),
 // not lit-html's raw export; the same `render` exported via `@statebloom/view`.
 import { CustomStates } from '../custom-states.js';
-import type { MessageSource } from '../element-declaration.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
-
-/** One validation failure, in the shape `FormAssociatedElement.parseDraft` returns issues in (a Zod
- * issue's `message`/`path` fields — this file depends only on that shape, never on Zod itself).
- * The person filling in the form reads `message` (by default, see {@link FormMessages.invalid}), so
- * write it for them: what is wrong and how to fix it. An empty `message` gets the generic text. */
-export interface FormSchemaIssue {
-  readonly message: string;
-  readonly path: readonly PropertyKey[];
-}
+import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
+import { takeOwnProperty } from '../upgrade-properties.js';
+import { formMessageSource, type FormMessages, type FormSchemaIssue } from './form-messages.js';
 
 /** The discriminated result `parseDraft` must return: either the parsed `Value` on success, or every
  * {@link FormSchemaIssue} on failure — mirroring a Zod `safeParse()` result without importing Zod. */
@@ -43,78 +36,29 @@ export type FormSchemaResult<Value> =
       readonly success: false;
     };
 
-/**
- * The three human-readable strings {@link FormAssociatedElement} needs but must not source from any
- * particular i18n library. `saveFailed`/`validationSummary` are resolved strings; `invalid` is a
- * function of the (already-resolved) field label and the issue, so the interpolation and any
- * translation of the issue stay with the message author. An application's provider (see {@link configureDefaultFormMessages}) is invoked
- * fresh each time `messages()` is read, so it always reflects the current locale.
- */
-export interface FormMessages {
-  /**
-   * The text shown for a `parseDraft` issue, from the field's label (`fieldLabel`) and the issue.
-   * The default returns `issue.message`, or "{field} is not valid." when that is empty; replace it
-   * to translate or reword. For a form-level issue (empty `path`) `field` is `''`, and returning
-   * `''` shows `validationSummary`. A commit-failure issue without a `message`, and the `required`
-   * violation of `sb-checkbox`/`sb-switch`, arrive with an empty `message`.
-   */
-  invalid: (field: string, issue: FormSchemaIssue) => string;
-  /** Shown when a commit throws (the submit-failure catch). */
-  saveFailed: string;
-  /** Generic summary when 2+ fields are invalid, or a form-level issue has no text. */
-  validationSummary: string;
-}
-
-// The zero-config default: plain English, so a consumer that never configures a provider gets
-// working text.
-const ENGLISH_FORM_MESSAGES: FormMessages = {
-  invalid: (field, issue) => issue.message || (field === '' ? '' : `${field} is not valid.`),
-  saveFailed: 'Changes were not saved. Review the form and try again.',
-  validationSummary: 'Review the highlighted fields.',
-};
+/** What a host can write before the tag is defined, in the order it is applied again: the first
+ * render sees `readOnly` and the form members, and a value outranks the configuration it goes with. */
+const UPGRADED_PROPERTIES = [
+  'readOnly',
+  'name',
+  'disabled',
+  'required',
+  'configuration',
+  'defaultValue',
+  'defaultChecked',
+  'value',
+  'checked',
+];
 
 // Per-instance sequence source: every generated id embeds it so two forms on one page never share
 // an id (a duplicate id silently breaks `label[for]` and `aria-describedby`).
 let formInstanceSeq = 0;
-
-// Module-level source of truth for the messages the base default resolves to (mirrors
-// `define-element.ts`'s `currentTagPrefix`). `undefined` ⇒ the built-in English above.
-let defaultFormMessagesProvider: (() => FormMessages) | undefined;
-
-/**
- * Bootstrap-time override of the {@link FormMessages} the base `messages()` default resolves to. The
- * application calls this once, early (routing it through its i18n). Pass `undefined` to clear it (e.g.
- * a test restoring the built-in English default). Process-/module-wide, like `configureTagPrefix`:
- * all forms sharing one loaded copy of this module share one provider, which is what a
- * single-locale-per-page app wants.
- */
-export function configureDefaultFormMessages(provider: (() => FormMessages) | undefined): void {
-  defaultFormMessagesProvider = provider;
-}
-
-/**
- * The form messages as the `messages` of an element declaration: what
- * {@link configureDefaultFormMessages} provides, read again when {@link refreshMountedForms} says so.
- */
-export const formMessageSource: MessageSource<FormMessages> = {
-  read: resolveDefaultFormMessages,
-  subscribe(listener) {
-    // A closure of its own, so that two elements sharing a listener both stay subscribed.
-    const refresh = (): void => listener();
-    mountedFormRenderers.add(refresh);
-    return () => void mountedFormRenderers.delete(refresh);
-  },
-};
 
 /** `aria-describedby` is a space-separated ID reference list, so it must be read and written as a
  * token list rather than a single string; the merge policy on `fieldErrorId` depends on telling this
  * form's own tokens apart from a consumer's. */
 function describedByTokens(element: HTMLElement): readonly string[] {
   return (element.getAttribute('aria-describedby') ?? '').split(/\s+/u).filter(Boolean);
-}
-
-function resolveDefaultFormMessages(): FormMessages {
-  return defaultFormMessagesProvider?.() ?? ENGLISH_FORM_MESSAGES;
 }
 
 /**
@@ -267,125 +211,15 @@ function serializeJson(value: unknown): string {
   });
 }
 
-// Every connected form's re-render callback (added on connect, removed on disconnect). Storing the
-// bound closure, not the instance, keeps `requestRender` out of the public API while letting the
-// module-level `refreshMountedForms` fan a re-render across all live forms.
-const mountedFormRenderers = new Set<() => void>();
-
-/**
- * Re-render every currently-mounted {@link FormAssociatedElement} and every element whose text comes
- * from {@link formMessageSource}. The application wires this to its own
- * locale-change signal (for example `i18n.on('languageChanged', refreshMountedForms)`) so a language
- * switch re-runs each mounted form's template, with no i18n dependency in this package. A form not
- * currently connected is not in the registry and is untouched.
- */
-export function refreshMountedForms(): void {
-  for (const rerender of mountedFormRenderers) {
-    rerender();
-  }
-}
-
-interface FormInternalsPort {
-  ariaInvalid: string | null;
-  readonly form: HTMLFormElement | null;
-  reportValidity(): boolean;
-  setFormValue(value: File | FormData | string | null, state: string | null): void;
-  setValidity(flags?: ValidityStateFlags, message?: string, anchor?: HTMLElement): void;
-}
-
-class NativeFormInternalsPort implements FormInternalsPort {
-  public constructor(private readonly internals: ElementInternals) {}
-
-  public get ariaInvalid(): string | null {
-    return this.internals.ariaInvalid;
-  }
-
-  public set ariaInvalid(value: string | null) {
-    this.internals.ariaInvalid = value;
-  }
-
-  public get form(): HTMLFormElement | null {
-    return this.internals.form;
-  }
-
-  public reportValidity(): boolean {
-    return this.internals.reportValidity();
-  }
-
-  public setFormValue(value: File | FormData | string | null, state: string | null): void {
-    this.internals.setFormValue(value, state);
-  }
-
-  public setValidity(flags: ValidityStateFlags = {}, message = '', anchor?: HTMLElement): void {
-    this.internals.setValidity(flags, message, anchor);
-  }
-}
-
-/**
- * jsdom exposes attachInternals() but not the form-associated methods. This adapter keeps tests
- * deterministic while production browsers use NativeFormInternalsPort.
- */
-class FallbackFormInternalsPort implements FormInternalsPort {
-  public ariaInvalid: string | null = null;
-  private anchor: HTMLElement | null = null;
-  private invalid = false;
-
-  public constructor(private readonly host: HTMLElement) {}
-
-  public get form(): HTMLFormElement | null {
-    return this.host.closest('form');
-  }
-
-  public reportValidity(): boolean {
-    if (this.invalid) {
-      this.anchor?.focus();
-    }
-    return !this.invalid;
-  }
-
-  public setFormValue(_value: File | FormData | string | null, _state: string | null): void {}
-
-  public setValidity(flags: ValidityStateFlags = {}, _message = '', anchor?: HTMLElement): void {
-    this.invalid = Object.values(flags).some(Boolean);
-    this.anchor = anchor ?? null;
-  }
-}
-
-/** A native form control's Constraint Validation API surface (`HTMLInputElement`,
- * `HTMLSelectElement`, `HTMLTextAreaElement`, …). Feature-detected because the same `[name]` query
- * `applyValidityFromIssues`/`clearValidation` run over a rendered form can also match a
- * form-associated custom element (e.g. a `<sb-input name>`): that element's own validity lives
- * behind `ElementInternals`, reached only via `internals.setValidity()` on its own base class
- * instance, never through this method on the outer form's internals. */
+/** A native form control, or an element with the same members (`form-control.ts`). Feature-detected
+ * because the `[name]` query `applyValidityFromIssues`/`clearValidation` run over a rendered form can
+ * match any element. */
 interface NativeValidityTarget {
   setCustomValidity(message: string): void;
 }
 
 function hasNativeValidity(element: HTMLElement): element is HTMLElement & NativeValidityTarget {
   return typeof (element as Partial<NativeValidityTarget>).setCustomValidity === 'function';
-}
-
-function formInternalsPort(host: HTMLElement, internals: ElementInternals): FormInternalsPort {
-  if (
-    typeof internals.setFormValue === 'function' &&
-    typeof internals.setValidity === 'function' &&
-    typeof internals.reportValidity === 'function'
-  ) {
-    return new NativeFormInternalsPort(internals);
-  }
-  return new FallbackFormInternalsPort(host);
-}
-
-/** A constraint-validation failure a control reports through `ElementInternals` when its own
- * rendered markup cannot (a `role="checkbox"` button has no native `required`). See
- * {@link FormAssociatedElement.constraintViolation}. */
-export interface ConstraintViolation {
-  /** The element a browser's validation bubble points at and focuses; the host when omitted. */
-  readonly anchor?: HTMLElement | undefined;
-  /** The `ValidityState` flags that are true, for example `{ valueMissing: true }`. */
-  readonly flags: ValidityStateFlags;
-  /** The message the browser shows for the failure. */
-  readonly message: string;
 }
 
 /** Shared Tailwind class strings for form controls/buttons/errors, reused across every form primitive
@@ -453,31 +287,32 @@ export const formClasses = {
  * `validationSummary()`, and `submitting`/`readOnly`/`isDirty` as the ADR-0008 custom states
  * `:state(loading)`, `:state(readonly)` and `:state(dirty)` rather than hardcoded styling.
  */
-export abstract class FormAssociatedElement<
-  Configuration,
-  Draft extends object,
-  CommitValue,
-> extends HTMLElementBase {
-  public static readonly formAssociated = true;
+export abstract class FormAssociatedElement<Configuration, Draft extends object, CommitValue>
+  extends /* @__PURE__ */ formControl(HTMLElementBase)
+{
+  /** Observed so that a `name` or `required` written later re-renders the control inside. */
+  public static readonly observedAttributes: readonly string[] = ['name', 'required'];
 
   protected submitting = false;
-  // `attachInternals()` may be called once, so the form port and the state writer share the handle.
-  private readonly elementInternals = this.attachInternals();
-  private readonly internals = formInternalsPort(this, this.elementInternals);
-  private readonly customStates = new CustomStates(() => this.elementInternals);
+  private readonly customStates = new CustomStates(() => this.internals);
   private configurationValue: Configuration | null = null;
   private draftValue: Draft | null = null;
   // `isDirty`, computed at its first read after the draft or the baseline was last written.
   private dirtyValue: boolean | undefined;
   private formValue: string | null = null;
   private initialDraftValue: Draft | null = null;
+  // Whether the value was written, typed or restored since the draft was built or reset. Until then a
+  // new default shows, as on a native control.
+  private valueChanged = false;
+  // The value and the default a host wrote before the draft existed.
+  private early: { current?: { readonly value: unknown }; default?: { readonly value: unknown } } =
+    {};
   private readOnlyValue = false;
-  // State the browser restored (history/session restore, autofill) before the draft existed; applied
-  // when `configuration` first builds the draft.
-  private pendingRestoredState: { readonly state: string | null } | null = null;
-  // The restorable state `syncFormValue` last stored, stored again beside the commit value on submit.
+  // The restorable state `refreshFormValue` last stored, stored again beside the commit value on submit.
   private restorableStateValue: string | null = null;
-  private validationMessage = '';
+  private summaryMessage = '';
+  // The first invalid control, where the browser points when the element reports the summary.
+  private summaryAnchor: HTMLElement | undefined;
   private readonly validationIssuesByField = new Map<string, string>();
   // Fields that currently validate live ("reward early, punish late"): a field enters this set the
   // first time it is blurred (or surfaced by a failed submit) and, once in it, re-validates on every
@@ -490,12 +325,10 @@ export abstract class FormAssociatedElement<
   private pressDocument: Document | null = null;
   // A blur of a live-validated field whose validation render is waiting for the press to end.
   private blurRefreshPending = false;
-  // `readOnly`/`disabled`/`configuration` written on the element before its class was registered (a
-  // lazy chunk, a late `defineElement`): captured by the constructor, replayed by
-  // `replayPreUpgradeWrites`.
-  private preUpgradeReadOnly: PreUpgradeWrite | undefined;
-  private preUpgradeDisabled: PreUpgradeWrite | undefined;
-  private preUpgradeConfiguration: PreUpgradeWrite | undefined;
+  // Properties written on the element before its class was registered (a lazy chunk, a late
+  // `defineElement`): captured by the constructor, replayed by `replayPreUpgradeWrites`.
+  private preUpgradeWrites: Map<string, unknown> | undefined;
+  private stopMessages: (() => void) | undefined;
 
   /** A number unique to this instance, allocated once at construction (so it is stable across
    * re-renders). Subclasses embed it in every id they render, as `fieldErrorId` must. */
@@ -516,14 +349,12 @@ export abstract class FormAssociatedElement<
     // of the element (blank form, every later write swallowed). Take it off the instance here; replay
     // it through the setter on first connect (not now, while a subclass's fields are not initialised)
     // or, for an element upgraded while disconnected, at the next microtask.
-    this.preUpgradeReadOnly = takeOwnProperty(this, 'readOnly');
-    this.preUpgradeDisabled = takeOwnProperty(this, 'disabled');
-    this.preUpgradeConfiguration = takeOwnProperty(this, 'configuration');
-    if (
-      this.preUpgradeReadOnly !== undefined ||
-      this.preUpgradeDisabled !== undefined ||
-      this.preUpgradeConfiguration !== undefined
-    ) {
+    for (const name of UPGRADED_PROPERTIES) {
+      if (!Object.hasOwn(this, name)) continue;
+      this.preUpgradeWrites ??= new Map();
+      this.preUpgradeWrites.set(name, takeOwnProperty(this, name));
+    }
+    if (this.preUpgradeWrites !== undefined) {
       queueMicrotask(() => this.replayPreUpgradeWrites());
     }
   }
@@ -548,14 +379,67 @@ export abstract class FormAssociatedElement<
     this.requestRender();
   }
 
-  /** Whether the element has the `disabled` attribute; setting it writes the attribute. It does not
-   * report a disabled ancestor `<fieldset>` or `configuration.disabled`, and neither changes it. */
-  public get disabled(): boolean {
-    return this.hasAttribute('disabled');
+  /**
+   * The value as text: what the form submits under the element's `name`. Writing it replaces the
+   * draft, typing included, and leaves {@link defaultValue} alone. For a draft of several fields it is
+   * the serialised draft; a control with one value overrides {@link draftValueOf} and
+   * {@link draftWithValue}.
+   */
+  public get value(): string {
+    return this.readControl('current', '');
   }
 
-  public set disabled(value: boolean) {
-    this.toggleAttribute('disabled', Boolean(value));
+  public set value(value: string) {
+    this.writeControl('current', String(value ?? ''));
+  }
+
+  /** What a form reset restores, and what shows until something changes the value. */
+  public get defaultValue(): string {
+    return this.readControl('default', '');
+  }
+
+  public set defaultValue(value: string) {
+    this.writeControl('default', String(value ?? ''));
+  }
+
+  /** The current or the default value, or `fallback` while nothing has set one. For the accessors of a
+   * subclass whose value is no text. */
+  protected readControl<T>(which: 'current' | 'default', fallback: T): T {
+    const draft = which === 'current' ? this.draftValue : this.initialDraftValue;
+    if (draft !== null) return this.draftValueOf(draft) as T;
+    const early = (which === 'current' ? this.early.current : undefined) ?? this.early.default;
+    return early === undefined ? fallback : (early.value as T);
+  }
+
+  /** Write the current or the default value; before the first `configuration` it is kept for the draft
+   * that configuration builds. */
+  protected writeControl(which: 'current' | 'default', value: unknown): void {
+    if (this.draftValue === null || this.initialDraftValue === null) {
+      this.early[which] = { value };
+      return;
+    }
+    if (which === 'current') {
+      const next = this.draftWithValue(this.draftValue, value);
+      if (next !== null) this.setDraft(next);
+      return;
+    }
+    const baseline = this.draftWithValue(this.initialDraftValue, value);
+    if (baseline === null) return;
+    const changed = this.valueChanged;
+    this.rebaseDraft(baseline, changed ? this.draftValue : structuredClone(baseline));
+    this.valueChanged = changed;
+  }
+
+  /** The value `draft` holds. The default is its {@link serializeFormValue}. */
+  protected draftValueOf(draft: Draft): unknown {
+    // After a submit the element submits the committed value, not the draft.
+    return (draft === this.draftValue ? this.formValue : this.serializeFormValue(draft)) ?? '';
+  }
+
+  /** `draft` with `value` in place of the one it holds, or `null` to refuse it. The default reads text
+   * as {@link restoreDraft} does. */
+  protected draftWithValue(draft: Draft, value: unknown): Draft | null {
+    return this.restoreDraft(draft, value as string);
   }
 
   /** Form-level unsaved-changes flag: true when the current draft differs from the
@@ -588,19 +472,27 @@ export abstract class FormAssociatedElement<
       this.configurationValue = value;
       // The kept draft's restorable state can depend on the configuration (a control reconfigured
       // as a password must stop offering its value as state), so it is re-derived here too.
-      this.syncFormValue();
+      this.refreshFormValue();
       this.requestRender();
       this.configurationChanged(value);
       return;
     }
     this.configurationValue = value;
-    const initialDraft = this.createDraft(value);
-    this.initialDraftValue = structuredClone(initialDraft);
-    this.draftValue = this.restoredDraftOver(initialDraft);
+    const { current, default: initial } = this.early;
+    this.early = {};
+    let draft = this.createDraft(value);
+    if (initial !== undefined) draft = this.draftWithValue(draft, initial.value) ?? draft;
+    this.initialDraftValue = structuredClone(draft);
+    const pending = this.takePendingState();
+    if (current !== undefined) draft = this.draftWithValue(draft, current.value) ?? draft;
+    const restores = pending !== null && this.restoresFormState();
+    if (restores) draft = this.restoreDraft(draft, pending.state) ?? draft;
+    this.draftValue = draft;
+    this.valueChanged = current !== undefined || restores;
     this.dirtyValue = undefined;
     this.touchedFields.clear();
     this.clearValidation();
-    this.syncFormValue();
+    this.refreshFormValue();
     // Every draft replacement reaches the hook, after the baseline so `isDirty` reads true state. A
     // state restored before this first configuration is part of this draft.
     this.draftChanged(this.draftValue);
@@ -612,7 +504,8 @@ export abstract class FormAssociatedElement<
     this.replayPreUpgradeWrites();
     // Register this instance's re-render so `refreshMountedForms()` (wired by the host to its
     // locale-change signal) can re-run its template.
-    mountedFormRenderers.add(this.rerender);
+    this.stopMessages?.();
+    this.stopMessages = formMessageSource.subscribe(this.rerender);
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
     // via `liveValidatedFields()`). `focusout` bubbles (unlike `blur`), so one host listener covers
     // every control. `pointerdown` and `click` time that blur's render around a mouse press (see
@@ -624,7 +517,8 @@ export abstract class FormAssociatedElement<
   }
 
   public disconnectedCallback(): void {
-    mountedFormRenderers.delete(this.rerender);
+    this.stopMessages?.();
+    this.stopMessages = undefined;
     this.removeEventListener('focusout', this.onFocusOut);
     this.removeEventListener('pointerdown', this.onPointerDown);
     this.removeEventListener('click', this.flushBlurRefresh);
@@ -632,37 +526,42 @@ export abstract class FormAssociatedElement<
     this.flushBlurRefresh();
   }
 
-  // The browser calls this when the `disabled` attribute or an ancestor `<fieldset>` changes whether
-  // the element is disabled. The argument is not kept: when the attribute is removed while the
-  // element upgrades, WebKit reports `false` and then a stale `true`.
-  public formDisabledCallback(_disabled: boolean): void {
+  public attributeChangedCallback(
+    _name: string,
+    _previous: string | null,
+    _value: string | null
+  ): void {
+    // The stored state carries the name.
+    this.syncSubmission();
     this.requestRender();
   }
 
-  public formResetCallback(): void {
+  protected override formDisabledChanged(): void {
+    this.requestRender();
+  }
+
+  protected override resetFormValue(): void {
     this.resetDraft();
   }
 
-  /** Native form lifecycle: the browser hands back the state `setFormValue` last stored (what
-   * {@link restorableState} returned) when it restores session/history state or autofills.
-   * {@link restoreDraft} turns that state into a draft, which replaces the current one (`isDirty`
-   * then compares it with the pristine baseline); before the draft exists the state is kept until
-   * the first `configuration`. A `File`/`FormData` is ignored. */
-  public formStateRestoreCallback(
-    state: File | FormData | string | null,
-    _mode: 'autocomplete' | 'restore'
-  ): void {
-    if ((state !== null && typeof state !== 'string') || !this.restoresFormState()) {
-      return;
-    }
-    if (!this.draftValue) {
-      this.pendingRestoredState = { state };
-      return;
-    }
-    const restored = this.restoreDraft(this.draftValue, state);
-    if (restored !== null) {
-      this.setDraft(restored);
-    }
+  protected override get formReady(): boolean {
+    return this.draftValue !== null;
+  }
+
+  /** {@link restoreDraft} turns the state {@link restorableState} returned into a draft, which replaces
+   * the current one (`isDirty` then compares it with the pristine baseline). */
+  protected override restoreFormState(state: string | null): void {
+    if (!this.restoresFormState()) return;
+    const restored = this.restoreDraft(this.draft, state);
+    if (restored !== null) this.setDraft(restored);
+  }
+
+  protected override autofillFormValue(text: string): void {
+    this.value = text;
+  }
+
+  protected override formSubmission(): FormSubmission {
+    return { state: this.restorableStateValue, value: this.formValue };
   }
 
   /**
@@ -707,33 +606,23 @@ export abstract class FormAssociatedElement<
     return current === null || current === undefined || jsonTypeOf(current) === jsonTypeOf(value);
   }
 
-  public get associatedForm(): HTMLFormElement | null {
-    return this.internals.form;
-  }
-
-  public get serializedFormValue(): string | null {
-    return this.formValue;
-  }
-
   public resetDraft(): void {
     if (!this.initialDraftValue) {
       return;
     }
     this.draftValue = structuredClone(this.initialDraftValue);
+    this.valueChanged = false;
     this.dirtyValue = undefined;
     this.touchedFields.clear();
     this.clearValidation();
-    this.syncFormValue();
+    this.refreshFormValue();
     this.draftChanged(this.draftValue); // a reset is a draft replacement like any other
     this.requestRender();
   }
 
-  /** Whether the element is disabled by its own `disabled` attribute or by an ancestor
-   * `<fieldset disabled>`. A subclass renders and guards its controls by this, since
-   * {@link disabled} leaves the fieldset out. `configuration.disabled` is not included. */
-  protected isDisabled(): boolean {
-    // The attribute too: a simulated DOM may not match `:disabled` on a custom element.
-    return this.disabled || this.matches(':disabled');
+  /** The configuration, or `null` before the first one. */
+  protected get configurationOrNull(): Configuration | null {
+    return this.configurationValue;
   }
 
   protected get currentConfiguration(): Configuration {
@@ -768,7 +657,7 @@ export abstract class FormAssociatedElement<
    * back to built-in English, so no subclass needs to override this to get localized copy. Override
    * only for custom per-form copy. */
   protected messages(): FormMessages {
-    return resolveDefaultFormMessages();
+    return formMessageSource.read();
   }
 
   /** The field names (matching `parseDraft` issue paths and control `name`s) that validate live:
@@ -992,8 +881,9 @@ export abstract class FormAssociatedElement<
    * re-validated, so its error clears as it is fixed or returns while it is still invalid. */
   protected updateDraft(patch: Partial<Draft>): void {
     this.draftValue = { ...this.draft, ...patch };
+    this.valueChanged = true;
     this.dirtyValue = undefined;
-    const showsErrors = this.validationMessage !== '' || this.validationIssuesByField.size > 0;
+    const showsErrors = this.summaryMessage !== '' || this.validationIssuesByField.size > 0;
     if (showsErrors) {
       for (const field of Object.keys(patch)) {
         this.validationIssuesByField.delete(field);
@@ -1007,17 +897,18 @@ export abstract class FormAssociatedElement<
     } else if (showsErrors) {
       this.applyValidityFromIssues();
     }
-    this.syncFormValue();
+    this.refreshFormValue();
     this.draftChanged(this.draftValue);
     this.requestRender();
   }
 
   protected setDraft(value: Draft): void {
     this.draftValue = value;
+    this.valueChanged = true;
     this.dirtyValue = undefined;
     this.clearValidation();
     this.refreshTouchedValidation();
-    this.syncFormValue();
+    this.refreshFormValue();
     this.draftChanged(this.draftValue);
     this.requestRender();
   }
@@ -1036,15 +927,15 @@ export abstract class FormAssociatedElement<
   }
 
   protected validationSummary() {
-    if (!this.validationMessage) {
+    if (!this.summaryMessage) {
       return nothing;
     }
     // What describes the controls is a hidden copy: VoiceOver leaves out a description that is an alert
     // (#454). It comes first, so the summary stays the last child where it was.
     return html`
-      <span hidden id=${this.validationSummaryId}>${this.validationMessage}</span>
+      <span hidden id=${this.validationSummaryId}>${this.summaryMessage}</span>
       <div class=${formClasses.error} data-validation-summary role="alert" tabindex="-1">
-        ${this.validationMessage}
+        ${this.summaryMessage}
       </div>
     `;
   }
@@ -1115,7 +1006,7 @@ export abstract class FormAssociatedElement<
     const parsed = this.parseDraft(this.draft);
     if (!parsed.success) {
       this.applyValidationIssues(parsed.error.issues);
-      this.internals.reportValidity();
+      this.reportValidity();
       this.requestRender();
       this.focusValidationFailure();
       return;
@@ -1123,7 +1014,7 @@ export abstract class FormAssociatedElement<
 
     this.clearValidation();
     this.formValue = this.serializeCommitValue(parsed.data);
-    this.internals.setFormValue(this.formValue, this.restorableStateValue);
+    this.syncSubmission();
     this.submitting = true;
     this.requestRender();
     const configuration = this.currentConfiguration;
@@ -1135,9 +1026,9 @@ export abstract class FormAssociatedElement<
       // The generic message is set first, so it stays the fallback if `commitFailed` returns no
       // issues, or throws, which rejects this handler and leaves that error visible.
       this.formLevelMessage = this.messages().saveFailed;
-      this.validationMessage = this.formLevelMessage;
-      this.internals.ariaInvalid = 'true';
-      this.internals.setValidity({ customError: true }, this.validationMessage);
+      this.summaryMessage = this.formLevelMessage;
+      this.summaryAnchor = undefined;
+      this.reflectSummary();
       const issues = this.commitFailed(error, configuration);
       if (issues && issues.length > 0) {
         this.applyValidationIssues(issues, 'commit');
@@ -1248,7 +1139,7 @@ export abstract class FormAssociatedElement<
     // 2+ fall back to the generic summary: the alert can't read out every field's message at once, but
     // each field's own `field()` error slot still can (`fieldError`).
     const fieldMessages = [...this.validationIssuesByField.values()];
-    this.validationMessage =
+    this.summaryMessage =
       this.formLevelMessage ??
       (fieldMessages.length > 1 ? this.messages().validationSummary : (fieldMessages[0] ?? ''));
 
@@ -1280,15 +1171,23 @@ export abstract class FormAssociatedElement<
       }
     }
 
-    if (this.validationIssuesByField.size === 0 && this.formLevelMessage === undefined) {
-      this.internals.ariaInvalid = null;
-      this.internals.setValidity({});
-      this.constraintReported = false;
-      this.reflectConstraintValidity();
-      return;
+    this.summaryAnchor = anchor;
+    this.reflectSummary();
+  }
+
+  /** Report the summary to the browser and assistive technology, or that there is none. */
+  private reflectSummary(): void {
+    const { internals } = this;
+    if (internals !== null) internals.ariaInvalid = this.summaryMessage === '' ? null : 'true';
+    this.syncValidity();
+  }
+
+  protected override formViolation(): ConstraintViolation | null {
+    if (this.summaryMessage !== '') {
+      const anchor = this.summaryAnchor;
+      return { anchor, flags: { customError: true }, message: this.summaryMessage };
     }
-    this.internals.ariaInvalid = 'true';
-    this.internals.setValidity({ customError: true }, this.validationMessage, anchor);
+    return this.draftValue === null ? null : this.constraintViolation(this.draftValue);
   }
 
   /** The `aria-describedby` tokens this class owns for `field`: the shared summary id, plus the
@@ -1330,11 +1229,9 @@ export abstract class FormAssociatedElement<
   private clearValidation(): void {
     this.validationIssuesByField.clear();
     this.formLevelMessage = undefined;
-    this.validationMessage = '';
-    this.internals.ariaInvalid = null;
-    this.internals.setValidity({});
-    this.constraintReported = false;
-    this.reflectConstraintValidity();
+    this.summaryMessage = '';
+    this.summaryAnchor = undefined;
+    this.reflectSummary();
     for (const element of this.baseInvalidElements) {
       const field = element.getAttribute('name');
       element.removeAttribute('aria-invalid');
@@ -1349,9 +1246,8 @@ export abstract class FormAssociatedElement<
   /** Mirror `message` onto `element`'s native Constraint Validation API, a browser-owned channel
    * distinct from `aria-invalid`/`internals.setValidity()`: a non-empty message makes the element's
    * own `validity.valid` false, which lets `:invalid` and, once the user has interacted with the
-   * control, `:user-invalid` match in CSS. A no-op for an element with no such API (see
-   * {@link hasNativeValidity}'s doc: a form-associated custom element matched by the same `[name]`
-   * selector). Only a reflection: `validationIssuesByField` (populated by
+   * control, `:user-invalid` match in CSS. A no-op for an element with no such API. Only a
+   * reflection: `validationIssuesByField` (populated by
    * `applyValidationIssues`/`refreshTouchedValidation`) remains the one source of validity truth;
    * this method never decides what is invalid, and `''` clears it like the native API's own "no
    * custom error" contract. */
@@ -1361,27 +1257,11 @@ export abstract class FormAssociatedElement<
     }
   }
 
-  /** Apply the captured pre-upgrade writes once (`readOnly` and `disabled` first, so the
-   * configuration's first render already reflects them). Validated-boundary casts: the values were
-   * assigned before any type governed the element; the public contract is what promises they have the
-   * declared types. */
+  /** Apply the captured pre-upgrade writes once, through the accessors. */
   private replayPreUpgradeWrites(): void {
-    const readOnly = this.preUpgradeReadOnly;
-    const disabled = this.preUpgradeDisabled;
-    const configuration = this.preUpgradeConfiguration;
-    this.preUpgradeReadOnly = undefined;
-    this.preUpgradeDisabled = undefined;
-    this.preUpgradeConfiguration = undefined;
-    if (readOnly !== undefined) this.readOnly = readOnly.value as boolean;
-    if (disabled !== undefined) this.disabled = disabled.value as boolean;
-    if (configuration !== undefined) this.configuration = configuration.value as Configuration;
-  }
-
-  /** `draft` with any state restored before the first configuration laid over it. */
-  private restoredDraftOver(draft: Draft): Draft {
-    const pending = this.pendingRestoredState;
-    this.pendingRestoredState = null;
-    return (pending === null ? null : this.restoreDraft(draft, pending.state)) ?? draft;
+    const writes = this.preUpgradeWrites;
+    this.preUpgradeWrites = undefined;
+    for (const [name, value] of writes ?? []) Reflect.set(this, name, value);
   }
 
   /**
@@ -1401,48 +1281,16 @@ export abstract class FormAssociatedElement<
     this.customStates.set('dirty', this.isDirty);
     render(this.template(), this);
     // After the render: a violation's anchor is a rendered element.
-    this.reflectConstraintValidity();
+    this.syncValidity();
   }
 
-  /** Whether the host currently reports a constraint violation, so a recovery clears exactly what
-   * this class set and never a custom error. */
-  private constraintReported = false;
-
-  private reflectConstraintValidity(): void {
-    if (this.validationMessage !== '') {
-      return;
-    }
-    const draft = this.draftValue;
-    const violation = draft === null ? null : this.constraintViolation(draft);
-    if (violation === null) {
-      if (this.constraintReported) {
-        this.internals.setValidity({});
-        this.constraintReported = false;
-      }
-      return;
-    }
-    this.internals.setValidity(violation.flags, violation.message, violation.anchor);
-    this.constraintReported = true;
-  }
-
-  private syncFormValue(): void {
+  /** Serialise the draft again and hand it to the form. The base does it for every change of the
+   * draft and the configuration; a subclass calls it when its serialisation depends on something else. */
+  protected refreshFormValue(): void {
     const draft = this.draftValue;
     this.formValue = draft ? this.serializeFormValue(draft) : null;
     this.restorableStateValue =
       draft && this.restoresFormState() ? this.restorableState(draft, this.formValue) : null;
-    this.internals.setFormValue(this.formValue, this.restorableStateValue);
+    this.syncSubmission();
   }
-}
-
-/** A value assigned on the element before it upgraded, boxed so `undefined` still counts. */
-interface PreUpgradeWrite {
-  readonly value: unknown;
-}
-
-/** Remove `key`'s own data property (a pre-upgrade assignment) from `el`, returning its value. */
-function takeOwnProperty(el: HTMLElement, key: string): PreUpgradeWrite | undefined {
-  if (!Object.prototype.hasOwnProperty.call(el, key)) return undefined;
-  const value: unknown = Reflect.get(el, key);
-  Reflect.deleteProperty(el, key);
-  return { value };
 }

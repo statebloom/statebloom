@@ -1,7 +1,7 @@
 // @vitest-environment node
 //
 // A real Back navigation to a page with an `<sb-checkbox-group>`: the browser loads the page again and
-// restores the form, box by box. What the group shows, submits and reports has to agree afterwards.
+// restores the form. What the group shows, submits and reports has to agree afterwards.
 // The element source is bundled by Vite and served from a loopback origin.
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -132,9 +132,9 @@ describe.each(engines)('Back to a page with an sb-checkbox-group in %s', (name, 
         await tab.goBack();
         await box(5).waitFor();
         const back = await read();
-        // Chromium restores boxes a script made while the page was still loading. Firefox and WebKit
-        // do not, and nor does Chromium after `load`; the group then has its configured choices.
-        const restored = name === 'chromium' && when === '';
+        // Chromium looks for the name a control had, which this group has only once it is configured.
+        // What WebKit does is recorded here, not explained.
+        const restored = name === 'firefox' || (name === 'chromium' && when === '');
         expect(back.states).toEqual(
           restored
             ? ['mixed', 'true', 'false', 'false', 'true', 'false']

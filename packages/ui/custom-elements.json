@@ -435,7 +435,44 @@
           "superclass": {
             "name": "ConfigurationElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "class",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "hidden",
+              "type": {
+                "text": "string"
+              }
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            }
+          ],
           "members": [
             {
               "kind": "field",
@@ -444,6 +481,91 @@
                 "text": "CheckboxGroupConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "readonly string[]"
+              },
+              "description": "The values of the checked items, in the order of the items. Writing it checks exactly those and leaves `defaultValue` alone. A disabled item counts here and is not submitted."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "readonly string[]"
+              },
+              "description": "What a form reset restores, and what shows until something changes the choices."
             }
           ],
           "events": [
@@ -484,8 +606,135 @@
           "superclass": {
             "name": "FormAssociatedElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
+            }
+          ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "What the form submits while the box is checked."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "The same as `value`, as on a native checkbox: the state has `defaultChecked`."
+            },
+            {
+              "kind": "field",
+              "name": "isDirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -493,6 +742,31 @@
                 "text": "CheckboxConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "checked",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the box is checked. Writing it leaves `defaultChecked` alone."
+            },
+            {
+              "kind": "field",
+              "name": "defaultChecked",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "What a form reset restores, and what shows until something changes `checked`."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'checkbox'"
+              },
+              "description": "`'checkbox'`, as on the native control.",
+              "readonly": true
             }
           ],
           "events": [],
@@ -588,10 +862,122 @@
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'date'"
+              },
+              "description": "`'date'`, as on the native control.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "DatePickerValue"
+              },
+              "description": "The committed value: `YYYY-MM-DD` or `''`, and for a range `{ start, end }` or `null`. Writing it replaces text the user was typing and leaves `defaultValue` alone. A date outside `min` and `max` is kept and reported through `validity`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "DatePickerValue"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -728,8 +1114,135 @@
           "superclass": {
             "name": "FormAssociatedElement"
           },
-          "attributes": [],
+          "attributes": [
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
+            }
+          ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
+            {
+              "kind": "field",
+              "name": "isDirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -788,13 +1301,133 @@
           },
           "attributes": [
             {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
+            {
+              "kind": "field",
+              "name": "isDirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -802,6 +1435,15 @@
                 "text": "InputOtpConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'text'"
+              },
+              "description": "`'text'`: the type of the native control inside.",
+              "readonly": true
             }
           ],
           "events": [],
@@ -846,13 +1488,133 @@
           },
           "attributes": [
             {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
+            {
+              "kind": "field",
+              "name": "isDirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -860,6 +1622,15 @@
                 "text": "InputConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "InputType"
+              },
+              "description": "The kind of text the field takes.",
+              "readonly": true
             }
           ],
           "events": [],
@@ -1142,10 +1913,122 @@
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'range'"
+              },
+              "description": "`'range'`, as on the native control.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "SliderValue"
+              },
+              "description": "The value: a number, or `[lower, upper]` for a range. What is read lies within `min` and `max`, and is what the form submits. Writing it leaves `defaultValue` alone."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "SliderValue"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -1334,6 +2217,8 @@
               "type": {
                 "text": "string"
               },
+              "description": "The name the form submits `value` under.",
+              "default": "''",
               "fieldName": "name"
             },
             {
@@ -1450,8 +2335,10 @@
               "kind": "field",
               "name": "name",
               "type": {
-                "text": "string | undefined"
+                "text": "string"
               },
+              "description": "The name the form submits `value` under.",
+              "default": "''",
               "reflects": true
             },
             {
@@ -1531,6 +2418,60 @@
                 "text": "Promise<void>"
               },
               "description": "Resolves after the pending render.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'checkbox'"
+              },
+              "description": "`'checkbox'`, as on the native control.",
               "readonly": true
             }
           ],
@@ -1667,13 +2608,133 @@
           },
           "attributes": [
             {
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here.",
+              "fieldName": "disabled"
+            },
+            {
               "name": "name",
               "type": {
                 "text": "string"
-              }
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute.",
+              "fieldName": "name"
+            },
+            {
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute.",
+              "fieldName": "required"
             }
           ],
           "members": [
+            {
+              "kind": "field",
+              "name": "name",
+              "type": {
+                "text": "string"
+              },
+              "description": "The name the value is submitted under. Reflects the `name` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "disabled",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element has the `disabled` attribute; setting it writes the attribute. As on a native control, a disabled ancestor `<fieldset>` does not show here."
+            },
+            {
+              "kind": "field",
+              "name": "required",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the form needs a value here. Setting it writes the `required` attribute."
+            },
+            {
+              "kind": "field",
+              "name": "form",
+              "type": {
+                "text": "HTMLFormElement | null"
+              },
+              "description": "The form the element belongs to, or `null`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "labels",
+              "type": {
+                "text": "NodeList"
+              },
+              "description": "The `<label>` elements of the element.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validity",
+              "type": {
+                "text": "ValidityState"
+              },
+              "description": "Which constraints the value fails.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "validationMessage",
+              "type": {
+                "text": "string"
+              },
+              "description": "The text the browser shows for a failed constraint, or `''`.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "willValidate",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Whether the element takes part in validation: `false` while it is disabled.",
+              "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "readOnly",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Author-set (not native) read-only state — the form is visible but not editable. Exposed as `:state(readonly)` (ADR-0008 §6): styling lives in the consumer, never here."
+            },
+            {
+              "kind": "field",
+              "name": "value",
+              "type": {
+                "text": "string"
+              },
+              "description": "The value as text: what the form submits under the element's `name`. Writing it replaces the draft, typing included, and leaves `defaultValue` alone. For a draft of several fields it is the serialised draft; a control with one value overrides `draftValueOf` and `draftWithValue`."
+            },
+            {
+              "kind": "field",
+              "name": "defaultValue",
+              "type": {
+                "text": "string"
+              },
+              "description": "What a form reset restores, and what shows until something changes the value."
+            },
+            {
+              "kind": "field",
+              "name": "isDirty",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Form-level unsaved-changes flag: true when the current draft differs from the `initialDraftValue` snapshot taken by the `configuration` setter. Computed at the first read after the draft or that baseline is replaced (`updateDraft`, `setDraft`, `rebaseDraft`, `resetDraft`, a new `configuration`) and cached until the next replacement, so a render that changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is replaced, never mutated in place, so the cache cannot go stale. The comparison is structural over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft` carries no per-field key enumeration (unlike `validationIssuesByField`, which works because Zod's `issue.path` names the failing field), and adding one would thread new generic constraints through every subclass's `Draft` type.",
+              "readonly": true
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -1681,6 +2742,15 @@
                 "text": "TextareaConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "type",
+              "type": {
+                "text": "'textarea'"
+              },
+              "description": "`'textarea'`, as on the native control.",
+              "readonly": true
             }
           ],
           "events": [],

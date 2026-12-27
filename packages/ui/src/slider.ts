@@ -46,8 +46,8 @@ import {
   upgradeProperties,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
+import { type ConfiguredControl, formControl, type FormSubmission } from '@statebloom/view/forms';
 import { cn } from './cn.js';
-import { HostFormName } from './host-form-name.js';
 import { HTMLElementBase } from './html-element-base.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_MIN_CLASS } from './target-size.js';
@@ -138,6 +138,12 @@ export type SliderConfiguration = SingleSliderConfiguration | RangeSliderConfigu
 function isRangeConfig(config: SliderConfiguration): config is RangeSliderConfiguration {
   return Array.isArray(config.value);
 }
+
+/** What a slider holds: a number, or the lower and upper value of a range. */
+export type SliderValue = number | readonly [lower: number, upper: number];
+
+const sameValue = (a: SliderValue, b: SliderValue): boolean =>
+  typeof a === 'number' || typeof b === 'number' ? a === b : a[0] === b[0] && a[1] === b[1];
 
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
@@ -232,55 +238,99 @@ let sliderSeq = 0;
  * `configuration` property, is form-associated, and handles arrow, Page Up/Down, Home and End keys
  * and pointer dragging.
  */
-export class SliderElement extends HTMLElementBase {
-  /** Participates in native forms; see {@link SliderElement.formResetCallback}. */
-  public static readonly formAssociated = true;
-
+export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
   readonly #baseId = `sb-slider-${(sliderSeq += 1)}`;
   #config: SliderConfiguration | null = null;
-  #value = 0;
-  #rangeValue: [number, number] | null = null;
+  /** The value as it was written: {@link value} reads it for the mode and moves it into the range, so
+   * the order in which a host writes the value and its limits does not matter. */
+  #written: SliderValue | undefined;
+  /** What a form reset restores, as written: the first configured value of the mode until a host
+   * writes a default. */
+  #default: SliderValue | undefined;
+  /** Whether the value was written, moved or restored since it last showed the default. */
+  #changed = false;
   #dragging = false;
   #rangeDraggingIndex: 0 | 1 | null = null;
   /** Value of a collapsed pair that a gesture began exactly on; the thumb to drag is chosen by
    * the first movement's value-space direction. `null` when no such gesture is in flight. */
   #rangePendingAt: number | null = null;
-  /** Lazily attached form internals, the form-level disabled flag, the name the host submits under,
-   * and the value reset restores (first configuration, per mode). */
-  #internals: ElementInternals | null = null;
-  #formDisabled = false;
-  readonly #hostName = new HostFormName(this);
   /** The name the host submits under, resolved at the start of each render; also on each thumb. */
   #submitName = '';
-  #initialValue = 0;
-  #initialRange: [number, number] | null = null;
-  /** State the browser restored before the first `configuration`; applied once that is set. */
-  #pendingRestoredState: string | null = null;
+
+  /** `'range'`, as on the native control. */
+  public get type(): 'range' {
+    return 'range';
+  }
+
+  /** The value: a number, or `[lower, upper]` for a range. What is read lies within `min` and `max`,
+   * and is what the form submits. Writing it leaves {@link defaultValue} alone. */
+  public get value(): SliderValue {
+    return this.#read(this.#written);
+  }
+
+  public set value(value: SliderValue) {
+    this.#changed = true;
+    this.#show(value);
+  }
+
+  /** What a form reset restores, and what shows until something changes the value. */
+  public get defaultValue(): SliderValue {
+    return this.#read(this.#default);
+  }
+
+  public set defaultValue(value: SliderValue) {
+    this.#default = value;
+    if (!this.#changed) this.#show(value);
+  }
+
+  /** `written` as the mode and the limits read it. One that does not fit the mode gives the default. */
+  #read(written: SliderValue | undefined): SliderValue {
+    const { max, min } = this.#bounds();
+    const range = this.#config !== null && isRangeConfig(this.#config);
+    for (const candidate of [written, this.#default]) {
+      if (Array.isArray(candidate) !== range || candidate === undefined) continue;
+      const [lower, upper] = (range ? candidate : [candidate, candidate]) as [number, number];
+      if (!Number.isFinite(Number(lower)) || !Number.isFinite(Number(upper))) continue;
+      const low = clamp(Number(lower), min, max);
+      return range ? [low, clamp(Number(upper), low, max)] : low;
+    }
+    return range ? [min, max] : min;
+  }
+
+  /** The value in single mode, and the pair in range mode. */
+  get #single(): number {
+    const { value } = this;
+    return typeof value === 'number' ? value : value[0];
+  }
+
+  get #pair(): readonly [number, number] {
+    const { value } = this;
+    return typeof value === 'number' ? [value, value] : value;
+  }
+
+  #show(value: SliderValue): void {
+    this.#written = value;
+    if (this.#config !== null) this.#renderView();
+  }
 
   public set configuration(config: SliderConfiguration) {
     const previous = this.#config;
+    const newMode = previous === null || isRangeConfig(previous) !== isRangeConfig(config);
     this.#config = config;
-    if (isRangeConfig(config)) {
-      this.#rangeValue = [config.value[0], config.value[1]];
-    } else {
-      this.#value = config.value;
-    }
+    this.#changed = !newMode && (this.#changed || !sameValue(config.value, previous.value));
+    this.#written = config.value;
     // The value reset restores: what the slider was first configured with (per mode).
-    if (previous === null || isRangeConfig(previous) !== isRangeConfig(config)) {
-      this.#initialValue = this.#value;
-      this.#initialRange = this.#rangeValue ? [this.#rangeValue[0], this.#rangeValue[1]] : null;
+    if (this.#default === undefined || Array.isArray(this.#default) !== isRangeConfig(config)) {
+      this.#default = config.value;
     }
     if (this.#isDisabled()) this.#endDrag();
     this.#renderView();
-    const pending = this.#pendingRestoredState;
-    if (pending !== null) {
-      this.#pendingRestoredState = null;
-      this.#restore(pending);
-    }
+    const pending = this.takePendingState();
+    if (pending !== null) this.restoreFormState(pending.state);
   }
 
   #isDisabled(): boolean {
-    return this.#config?.disabled === true || this.#formDisabled;
+    return this.#config?.disabled === true || this.isDisabled();
   }
 
   /** Drop any in-flight gesture. Disabling a slider mid-drag must stop its pointer handlers from
@@ -300,7 +350,7 @@ export class SliderElement extends HTMLElementBase {
   public static readonly observedAttributes: readonly string[] = ['name'];
 
   public attributeChangedCallback(): void {
-    if (this.#hostName.attributeChanged() && this.#config) this.#renderView();
+    if (this.hostWroteName() && this.#config) this.#renderView();
   }
 
   public connectedCallback(): void {
@@ -308,6 +358,7 @@ export class SliderElement extends HTMLElementBase {
     // container (same imperative-style idiom as `combobox`/`input`, no shared stylesheet edit).
     setDefaultDisplay(this, 'block');
     upgradeProperties(this, ['configuration']);
+    this.upgradeFormProperties();
     if (this.#config) this.#renderView();
   }
 
@@ -350,9 +401,11 @@ export class SliderElement extends HTMLElementBase {
     const config = this.#config;
     if (!config || isRangeConfig(config)) return;
     const { largeStep, max, min, step } = this.#bounds();
-    const clamped = clamp(denoise(next, this.#value, step, largeStep, min), min, max);
-    if (clamped === this.#value) return;
-    this.#value = clamped;
+    const value = this.#single;
+    const clamped = clamp(denoise(next, value, step, largeStep, min), min, max);
+    if (clamped === value) return;
+    this.#written = clamped;
+    this.#changed = true;
     this.#renderView();
     config.onChange?.(clamped);
   }
@@ -360,10 +413,8 @@ export class SliderElement extends HTMLElementBase {
   #commitRange(index: 0 | 1, next: number): void {
     const config = this.#config;
     if (!config || !isRangeConfig(config)) return;
-    const current = this.#rangeValue;
-    if (!current) return;
     const { largeStep, max, min, step } = this.#bounds();
-    const [lower, upper] = current;
+    const [lower, upper] = this.#pair;
     const effectiveMin = index === 0 ? min : lower;
     const effectiveMax = index === 0 ? upper : max;
     const clamped = clamp(
@@ -373,9 +424,10 @@ export class SliderElement extends HTMLElementBase {
     );
     const nextPair: [number, number] = index === 0 ? [clamped, upper] : [lower, clamped];
     if (nextPair[0] === lower && nextPair[1] === upper) return;
-    this.#rangeValue = nextPair;
+    this.#written = nextPair;
+    this.#changed = true;
     this.#renderView();
-    config.onChange?.(nextPair);
+    config.onChange?.([...nextPair]);
   }
 
   /** `'rtl'` when this slider is rendered in a right-to-left context. Read per interaction (never
@@ -413,25 +465,26 @@ export class SliderElement extends HTMLElementBase {
     // The horizontal pair follows the visual axis, so it inverts under RTL. `ArrowUp`/
     // `ArrowDown` (block axis) and `Home`/`End` (first/last in reading order) never do.
     const inlineDelta = this.#direction() === 'rtl' ? -delta : delta;
+    const value = this.#single;
     let next: number;
     switch (event.key) {
       case 'ArrowRight':
-        next = this.#value + inlineDelta;
+        next = value + inlineDelta;
         break;
       case 'ArrowLeft':
-        next = this.#value - inlineDelta;
+        next = value - inlineDelta;
         break;
       case 'ArrowUp':
-        next = this.#value + delta;
+        next = value + delta;
         break;
       case 'ArrowDown':
-        next = this.#value - delta;
+        next = value - delta;
         break;
       case 'PageUp':
-        next = this.#value + largeStep;
+        next = value + largeStep;
         break;
       case 'PageDown':
-        next = this.#value - largeStep;
+        next = value - largeStep;
         break;
       case 'Home':
         next = min;
@@ -448,10 +501,8 @@ export class SliderElement extends HTMLElementBase {
 
   #handleRangeKeydown(event: KeyboardEvent, index: 0 | 1): void {
     if (this.#isDisabled() || hasCommandModifier(event)) return;
-    const current = this.#rangeValue;
-    if (!current) return;
     const { largeStep, max, min, step } = this.#bounds();
-    const [lower, upper] = current;
+    const [lower, upper] = this.#pair;
     const value = index === 0 ? lower : upper;
     const effectiveMin = index === 0 ? min : lower;
     const effectiveMax = index === 0 ? upper : max;
@@ -535,12 +586,10 @@ export class SliderElement extends HTMLElementBase {
 
   readonly #onRangePointerDown = (event: PointerEvent): void => {
     if (this.#isDisabled() || event.button !== 0) return;
-    const current = this.#rangeValue;
-    if (!current) return;
     event.preventDefault();
     const track = event.currentTarget as HTMLElement;
     const raw = this.#valueFromClientX(event.clientX);
-    const [lower, upper] = current;
+    const [lower, upper] = this.#pair;
     // Nearest thumb by value-space distance, per the APG multi-thumb example; ties favor the lower
     // thumb (a tie only happens at the pair's midpoint). A coincident pair ties at every position, so
     // there the value-space direction of the pointer from the pair decides (physical left/right
@@ -654,7 +703,7 @@ export class SliderElement extends HTMLElementBase {
   #singleTemplate(config: SingleSliderConfiguration): TemplateResult {
     const { max, min } = this.#bounds();
     const disabled = this.#isDisabled();
-    const value = this.#value;
+    const value = this.#single;
     const percent = percentOf(value, min, max);
     const thumbId = config.id ?? `${this.#baseId}-thumb`;
     // A `<label for>` pointing at a non-native `role="slider"` element does not contribute to
@@ -709,7 +758,7 @@ export class SliderElement extends HTMLElementBase {
   #rangeTemplate(config: RangeSliderConfiguration): TemplateResult {
     const { max, min } = this.#bounds();
     const disabled = this.#isDisabled();
-    const [lower, upper] = this.#rangeValue ?? config.value;
+    const [lower, upper] = this.#pair;
     const thumbId = config.id ?? `${this.#baseId}-thumb`;
     const lowerId = `${thumbId}-lower`;
     const upperId = `${thumbId}-upper`;
@@ -806,124 +855,91 @@ export class SliderElement extends HTMLElementBase {
   }
 
   #renderView(): void {
-    this.#submitName = this.#hostName.resolve(this.#config?.name);
+    this.#submitName = this.submitName();
     render(this.#template(), this);
-    this.#syncFormState();
+    this.syncForm();
   }
 
-  /** Lazily attached: `attachInternals()` may be called only once per element. */
-  #formInternals(): ElementInternals {
-    this.#internals ??= this.attachInternals();
-    return this.#internals;
+  protected override configuredControl(): ConfiguredControl {
+    return this.#config ?? {};
+  }
+
+  protected override get formReady(): boolean {
+    return this.#config !== null;
+  }
+
+  protected override get formAnchor(): HTMLElement | null {
+    return this.#thumb();
   }
 
   /**
-   * Hand the form the slider's current value: a single thumb is the `name` entry (its number
-   * as a string); a range is the two entries `{name}-lower` / `{name}-upper`. The name is the
-   * host's own non-empty `name`, else `configuration.name`, reflected onto the host (see
-   * `host-form-name.ts`); an unnamed slider contributes nothing. jsdom implements
-   * `attachInternals()` without `setFormValue`, hence the feature detection (the same guard
-   * `FormAssociatedElement` uses).
+   * The slider's current value: a single thumb is the `name` entry (its number as a string); a range
+   * is the two entries `{name}-lower` / `{name}-upper`. An unnamed slider contributes nothing. The
+   * restorable state is kept even while nothing is submitted (disabled or unnamed).
    */
-  #syncFormState(): void {
-    const config = this.#config;
+  protected override formSubmission(): FormSubmission {
+    if (this.#config === null) return { state: null, value: null };
+    const { value } = this;
     const name = this.#submitName;
-    const internals = this.#formInternals();
-    if (typeof internals.setFormValue !== 'function') return;
-    let value: FormData | string | null = null;
-    // The restorable state is stored even while nothing is submitted (disabled or unnamed).
-    let state: string | null = null;
-    if (config) {
-      const submits = name !== '' && !this.#isDisabled();
-      if (isRangeConfig(config)) {
-        const [lower, upper] = this.#rangeValue ?? config.value;
-        state = JSON.stringify([lower, upper]);
-        if (submits) {
-          value = new FormData();
-          value.set(`${name}-lower`, String(lower));
-          value.set(`${name}-upper`, String(upper));
-        }
-      } else {
-        state = String(this.#value);
-        if (submits) value = state;
-      }
+    const submits = name !== '' && !this.#isDisabled();
+    if (typeof value === 'number') {
+      const state = String(value);
+      return { state, value: submits ? state : null };
     }
-    internals.setFormValue(value, state);
+    const state = JSON.stringify(value);
+    if (!submits) return { state, value: null };
+    const entries = new FormData();
+    entries.set(`${name}-lower`, String(value[0]));
+    entries.set(`${name}-upper`, String(value[1]));
+    return { state, value: entries };
   }
 
   /** Replace the value outside a user gesture (reset, restore), and tell `onChange` when that
    * differs from the current value so a controlled consumer stays in step. A value of the other mode
    * is ignored. */
-  #replaceValue(next: number | readonly [number, number]): void {
+  #replaceValue(next: SliderValue): void {
     const config = this.#config;
-    if (!config) return;
+    if (!config || Array.isArray(next) !== isRangeConfig(config)) return;
+    const previous = this.value;
     this.#endDrag();
-    if (isRangeConfig(config)) {
-      if (typeof next === 'number') return;
-      const current = this.#rangeValue;
-      this.#rangeValue = [next[0], next[1]];
-      this.#renderView();
-      if (!current || current[0] !== next[0] || current[1] !== next[1]) {
-        config.onChange?.([next[0], next[1]]);
-      }
-      return;
-    }
-    if (typeof next !== 'number') return;
-    const changed = this.#value !== next;
-    this.#value = next;
-    this.#renderView();
-    if (changed) config.onChange?.(next);
+    this.#show(next);
+    const { value } = this;
+    if (sameValue(previous, value)) return;
+    if (isRangeConfig(config)) config.onChange?.([...(value as readonly [number, number])]);
+    else config.onChange?.(value as number);
   }
 
-  /** Apply a restored state: a finite number, or for a range a JSON `[lower, upper]` pair with
-   * `lower <= upper`, clamped to `min`/`max`. Anything else is ignored. */
-  #restore(state: string): void {
+  /** A state is a finite number, or for a range a JSON `[lower, upper]` pair with `lower <= upper`.
+   * Anything else is ignored. */
+  protected override restoreFormState(state: string | null): void {
     const config = this.#config;
-    if (!config) return;
-    const { max, min } = this.#bounds();
-    if (!isRangeConfig(config)) {
-      const value = state.trim() === '' ? Number.NaN : Number(state);
-      if (Number.isFinite(value)) this.#replaceValue(clamp(value, min, max));
-      return;
-    }
-    let pair: unknown;
+    if (!config || state === null || state.trim() === '') return;
+    let next: unknown;
     try {
-      pair = JSON.parse(state);
+      next = isRangeConfig(config) ? JSON.parse(state) : Number(state);
     } catch {
       return;
     }
-    if (!Array.isArray(pair) || pair.length !== 2) return;
-    const [lower, upper] = pair as unknown[];
-    if (!Number.isFinite(lower) || !Number.isFinite(upper)) return;
-    if ((lower as number) > (upper as number)) return;
-    this.#replaceValue([clamp(lower as number, min, max), clamp(upper as number, min, max)]);
+    const pair: unknown[] = isRangeConfig(config)
+      ? Array.isArray(next)
+        ? next
+        : []
+      : [next, next];
+    if (pair.length !== 2 || !pair.every(Number.isFinite)) return;
+    if ((pair[0] as number) > (pair[1] as number)) return;
+    this.#changed = true;
+    this.#replaceValue(next as SliderValue);
   }
 
-  /** Form reset restores the value the slider was first configured with, and tells `onChange` when
-   * that differs from the current value. */
-  public formResetCallback(): void {
-    const config = this.#config;
-    if (!config) return;
-    const initial = isRangeConfig(config) ? this.#initialRange : this.#initialValue;
-    if (initial !== null) this.#replaceValue(initial);
-  }
-
-  /** History/session restore and autofill hand back the value `setFormValue` stored as state. It is
-   * applied like a reset, with `onChange` told; before the first `configuration` it is held until
-   * that is set. */
-  public formStateRestoreCallback(
-    state: File | FormData | string | null,
-    _mode: 'autocomplete' | 'restore'
-  ): void {
-    if (typeof state !== 'string') return;
-    if (this.#config) this.#restore(state);
-    else this.#pendingRestoredState = state;
+  /** Form reset restores the default, and tells `onChange` when that differs from the current value. */
+  protected override resetFormValue(): void {
+    this.#changed = false;
+    this.#replaceValue(this.defaultValue);
   }
 
   /** Form-level disabling (`<fieldset disabled>`): the same effect as `configuration.disabled`. */
-  public formDisabledCallback(disabled: boolean): void {
-    this.#formDisabled = disabled;
-    if (disabled) this.#endDrag();
+  protected override formDisabledChanged(): void {
+    if (this.#isDisabled()) this.#endDrag();
     this.#renderView();
   }
 }
