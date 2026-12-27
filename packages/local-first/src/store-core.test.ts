@@ -288,6 +288,14 @@ describe('createStoreCore', () => {
     ).rejects.toThrow(
       /- an open subscription is told of a write\n- an open subscription is told of a synced batch$/
     );
+    // One that `createOptimisticStore` would wait for without end.
+    await expect(
+      checked((event) => {
+        if (event.kind !== 'delta') return event;
+        const { writes: _unnamed, ...told } = event;
+        return told;
+      })
+    ).rejects.toThrow(/handle:\n- a `delta` names in `writes` the write its window contains[^-]*$/);
   });
 
   it('is held to the rule that two requests at once each get their own answer', async () => {

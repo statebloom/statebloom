@@ -92,20 +92,21 @@ function drive(
     return answer === undefined ? {} : fieldsOf(answer);
   }
 
-  /** Waits for an event the core sends by itself, from the event at `since` on. */
+  /** Waits for an event the core sends by itself, from the event at `since` on; whether it came. */
   async function expectEvent(
     since: number,
     matches: (event: Fields) => boolean,
     rule: string
-  ): Promise<void> {
+  ): Promise<boolean> {
     const deadline = Date.now() + (samples.timeoutMs ?? 5000);
     while (!events.slice(since).some((it) => matches(fieldsOf(it)))) {
       if (Date.now() > deadline) {
         broken.push(rule);
-        return;
+        return false;
       }
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    return true;
   }
 
   /** Opens a subscription and gives its first window as text. */
@@ -144,6 +145,22 @@ const deltaOf =
     event['subscriptionId'] === subscriptionId &&
     event['delta'] !== undefined;
 
+/** Whether an event names the write `id` as one its window contains. */
+const namesWrite =
+  (
+    subscriptionId: string, // parse-once-exempt: postMessage wire boundary
+    id: string
+  ) =>
+  (event: Fields): boolean => {
+    const { kind, writes } = event;
+    return (
+      kind === 'delta' &&
+      event['subscriptionId'] === subscriptionId &&
+      Array.isArray(writes) &&
+      writes.includes(id)
+    );
+  };
+
 /**
  * Runs the store core `createCore` returns through the requests of a page and throws an error that
  * lists every rule of `StoreCore.handle` it breaks. Run it in a test of the application, in an
@@ -179,7 +196,13 @@ export async function expectStoreCore(
     if (emitted['kind'] !== undefined && emitted['intentId'] !== emit.id) {
       broken.push('an `emitted` names the write by its `intentId`');
     }
-    await expectEvent(since, deltaOf('live'), 'an open subscription is told of a write');
+    if (await expectEvent(since, deltaOf('live'), 'an open subscription is told of a write')) {
+      await expectEvent(
+        since,
+        namesWrite('live', emit.id),
+        'a `delta` names in `writes` the write its window contains, which `createOptimisticStore` waits for'
+      );
+    }
     await expectEvent(
       since,
       (it) => it['kind'] === 'syncState' && it['subscriptionId'] === 'state',

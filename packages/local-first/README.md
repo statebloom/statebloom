@@ -509,7 +509,7 @@ A core that cannot do two things at once can queue its requests itself, in the o
 
 A page made with `createOptimisticStore` goes on applying a write until a `delta` names it in `writes`. Send
 one to each open subscription whose query reads the write, after the query has run, and without a `delta`
-field when the window is the same. `expectStoreCore` does not check this.
+field when the window is the same. `expectStoreCore` checks that the write it makes is named.
 
 ### The messages
 
