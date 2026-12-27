@@ -49,7 +49,7 @@ window.openDrawer = (placement, direction) => {
   window.drawerClosed = false;
   window.handle = drawer({
     placement,
-    title: 'Panel',
+    heading: 'Panel',
     body: probe,
     onClose: () => {
       window.drawerClosed = true;

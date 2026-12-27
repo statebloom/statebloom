@@ -1,9 +1,9 @@
 // The "… -> Edit -> form modal" flow. An item's click handler opens a modal; the overlay records
 // `document.activeElement` as its focus-restore target at that moment. That must be the menu trigger,
 // not the roving-focused menu item that is hidden the instant the menu closes (browsers refuse focus
-// on `display:none`, so focus would fall to <body>). jsdom lets a hidden node take focus, so the
-// assertions check the restored element is not inside hidden menu content and is the trigger.
+// on `display:none`, so focus would fall to <body>).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { ContextMenuElement } from './context-menu-element.js';
 import { MenuElement } from './menu-element.js';
 import { MenubarElement } from './menubar-element.js';
@@ -15,13 +15,6 @@ beforeAll(() => {
     customElements.define('sb-context-menu', ContextMenuElement);
   if (!customElements.get('sb-menubar')) customElements.define('sb-menubar', MenubarElement);
   if (!customElements.get('sb-overlay')) customElements.define('sb-overlay', OverlayElement);
-  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
-    this.setAttribute('open', '');
-  };
-  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
-    this.removeAttribute('open');
-    this.dispatchEvent(new Event('close'));
-  };
 });
 
 afterEach(() => {
@@ -30,14 +23,12 @@ afterEach(() => {
 
 /** Wires `#edit` so clicking it opens a modal, then returns the overlay's close button. */
 function wireModal(root: HTMLElement): HTMLElement {
-  const overlay = document.createElement('sb-overlay') as OverlayElement;
+  const overlay = document.createElement('sb-overlay');
   document.body.append(overlay);
   root.querySelector('#edit')!.addEventListener('click', () => {
-    const content = document.createElement('div');
-    content.textContent = 'form';
-    overlay.configuration = { content, onClose: () => {}, title: 'Edit' };
+    Object.assign(overlay, { body: 'form', heading: 'Edit', open: true });
   });
-  return overlay as HTMLElement;
+  return overlay;
 }
 
 function expectFocusOn(trigger: HTMLElement): void {
@@ -47,7 +38,7 @@ function expectFocusOn(trigger: HTMLElement): void {
 }
 
 describe('modal opened from a menu item restores focus to the menu trigger', () => {
-  it('menu: focus returns to the trigger after the modal closes ', () => {
+  it('menu: focus returns to the trigger after the modal closes', async () => {
     const menu = document.createElement('sb-menu');
     menu.innerHTML = `<button data-menu-trigger id="t">Actions</button><div data-menu-content><button data-menu-item id="edit">Edit</button></div>`;
     document.body.append(menu);
@@ -59,13 +50,13 @@ describe('modal opened from a menu item restores focus to the menu trigger', () 
       menuHiddenInHandler = menu.querySelector<HTMLElement>('[data-menu-content]')!.hidden === true;
     });
     trigger.click();
-    menu.querySelector<HTMLElement>('#edit')!.click();
+    await userEvent.click(menu.querySelector('#edit')!);
     expect(menuHiddenInHandler).toBe(false);
-    overlay.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+    await userEvent.click(overlay.querySelector('[data-overlay-close]')!);
     expectFocusOn(trigger);
   });
 
-  it('context-menu: focus returns to the trigger after the modal closes', () => {
+  it('context-menu: focus returns to the trigger after the modal closes', async () => {
     const menu = document.createElement('sb-context-menu');
     menu.innerHTML = `<div data-context-menu-trigger id="t" tabindex="0">Row</div><div data-context-menu-content><button data-context-menu-item id="edit">Edit</button></div>`;
     document.body.append(menu);
@@ -74,20 +65,20 @@ describe('modal opened from a menu item restores focus to the menu trigger', () 
     trigger.dispatchEvent(
       new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 })
     );
-    menu.querySelector<HTMLElement>('#edit')!.click();
-    overlay.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+    await userEvent.click(menu.querySelector('#edit')!);
+    await userEvent.click(overlay.querySelector('[data-overlay-close]')!);
     expectFocusOn(trigger);
   });
 
-  it('menubar: focus returns to the top-level item after the modal closes', () => {
+  it('menubar: focus returns to the top-level item after the modal closes', async () => {
     const bar = document.createElement('sb-menubar');
     bar.innerHTML = `<button data-menubar-item id="t">File</button><div data-menu-content><button data-menu-item id="edit">Edit</button></div>`;
     document.body.append(bar);
     const overlay = wireModal(bar);
     const trigger = bar.querySelector<HTMLElement>('#t')!;
     trigger.click();
-    bar.querySelector<HTMLElement>('#edit')!.click();
-    overlay.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+    await userEvent.click(bar.querySelector('#edit')!);
+    await userEvent.click(overlay.querySelector('[data-overlay-close]')!);
     expectFocusOn(trigger);
   });
 });

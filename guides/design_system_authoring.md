@@ -605,7 +605,7 @@ its `::view-transition` overlay takes every click on the page, and the named ele
 hit-testable, so input during the morph is lost. This is the same reorientation honesty as the
 rest of §9: nothing here is drop-in.
 
-### Animating an overlay's exit: `OverlayConfiguration.beforeClose`
+### Animating an overlay's exit: `beforeClose`
 
 Anything built on `OverlayElement` (which is **every modal in the app**; dialog, alertDialog, drawer,
 command palette, conflict overlay, task detail) needs a dedicated hook for an exit animation, and the reason
@@ -613,12 +613,12 @@ is worth knowing before you reach for `AnimatePresenceController` on a modal. `d
 attribute, and the surface's display utilities are deliberately `[open]`-gated to avoid a specificity fight
 with the UA's `dialog { display: none }` rule, so the instant the dialog closes it is `display: none`. Every
 dismissal path (Escape, backdrop, close button) would run that synchronously, before `overlay-close`
-dispatches and before `onClose()` fires, leaving **no paint window** in which an exit animation could be seen.
+fires, leaving **no paint window** in which an exit animation could be seen.
 
-The seam is **`OverlayConfiguration.beforeClose?: () => Promise<void> | void`**: an optional async hook
-`handleClose()` awaits before closing. Three properties to preserve if you touch it:
+The seam is the property **`beforeClose: () => Promise<void> | void`** of `<sb-overlay>`: an optional async
+hook it awaits before a close by the user. Three properties to preserve if you touch it:
 
-- **Opt-in, and the no-hook path stays fully synchronous.** The branch in `handleClose()` is explicit
+- **Opt-in, and the no-hook path stays fully synchronous.** The branch in `#handleClose()` is explicit
   rather than an unconditional `await`, so an overlay that sets no hook closes on the same tick as the
   dismissal. Making the method unconditionally `async` would inject a microtask between the dismissal and
   `dialog.close()` for every dependent in the app. Both `overlay-element.a11y.test.ts` and

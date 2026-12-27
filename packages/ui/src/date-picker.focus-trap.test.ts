@@ -94,8 +94,8 @@ describe('DatePickerElement focus trap', () => {
     defineOverlay('sb-overlay');
     const content = document.createElement('div');
     const overlay = document.createElement('sb-overlay') as OverlayElement;
+    Object.assign(overlay, { body: content, heading: 'Move task', open: true });
     document.body.append(overlay);
-    overlay.configuration = { content, onClose: () => overlay.remove(), title: 'Move task' };
     const el = picker(content);
     const stops = await open(el);
     stops.at(-1)!.focus();

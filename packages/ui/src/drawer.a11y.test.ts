@@ -7,11 +7,8 @@
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { html } from '@statebloom/view';
-import {
-  defineOverlay,
-  OverlayElement,
-  type OverlayConfiguration,
-} from '@statebloom/view/overlays';
+import { defineOverlay } from '@statebloom/view/overlays';
+import { taskEnd } from './declared.test.support.js';
 import { dialog } from './dialog.js';
 import { drawer, drawerEnterKeyframes, drawerExitKeyframes, type DrawerOptions } from './drawer.js';
 
@@ -44,14 +41,14 @@ function openDrawerShape(overrides: Partial<DrawerOptions> = {}): {
     onClose,
     placement: 'inline-start',
     testId: 'drawer.confirm',
-    title: 'Filter results',
+    heading: 'Filter results',
     ...overrides,
   });
   return { onCancel, onClose, onConfirm };
 }
 
 /**
- * `drawer()` is the one primitive that opts in to `OverlayConfiguration.beforeClose`, so its
+ * `drawer()` is the one primitive that sets the overlay's `beforeClose`, so its
  * close is deferred until the exit animation finishes. Drain the microtasks that start the
  * animation, wait for it, then drain the ones that close the dialog.
  *
@@ -109,13 +106,9 @@ describe('drawer() a11y', () => {
     });
   });
 
-  // `OverlayConfiguration.placement` must default to rendering the exact centered class string and
-  // inline height cap for every `OverlayElement` consumer that does not set it (the same rule as the
-  // `role` field). Two layers: `dialog()` itself (drawer.ts's sibling, which never sets
-  // `placement`), then a combinatorial sweep of `OverlayElement` directly across the rest of the
-  // option space (role × dismissable × size), proving the field's existence on the type does not
-  // perturb rendering for any caller that never mentions it.
-  describe('OverlayConfiguration.placement — callers that never set it', () => {
+  // An overlay without `placement` renders the exact centered class string and inline height cap:
+  // `dialog()` (drawer.ts's sibling), then an `<sb-overlay>` in each size.
+  describe('an overlay without a placement', () => {
     // The cap is the dialog's only inline property: the dynamic viewport height less the safe-area
     // insets, with no size ceiling. Matched by its parts, because jsdom re-serializes a `calc()`
     // set through the CSSOM.
@@ -141,7 +134,7 @@ describe('drawer() a11y', () => {
     };
 
     it('dialog() — the sibling primitive that never sets placement — renders the centered class string and height cap', () => {
-      dialog({ onClose: () => {}, title: 'Untouched' });
+      dialog({ onClose: () => {}, heading: 'Untouched' });
       expect(dialogOf().className).toBe(
         `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS.md} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
       );
@@ -149,34 +142,17 @@ describe('drawer() a11y', () => {
     });
 
     const sizes = ['sm', 'md', 'lg', 'xl'] as const;
-    const roles = [undefined, 'dialog', 'alertdialog'] as const;
-    const dismissables = [undefined, true, false] as const;
-
-    for (const size of sizes) {
-      for (const role of roles) {
-        for (const dismissable of dismissables) {
-          it(`negative control — role=${role ?? 'absent'} dismissable=${dismissable ?? 'absent'} size=${size}: unaffected by placement's mere existence on the type`, () => {
-            defineOverlay('sb-overlay');
-            const element = document.createElement('sb-overlay') as OverlayElement;
-            document.body.append(element);
-            const config: OverlayConfiguration = {
-              content: document.createElement('div'),
-              onClose: () => {},
-              title: 'Parity probe',
-              ...(role === undefined ? {} : { role }),
-              ...(dismissable === undefined ? {} : { dismissable }),
-              size,
-            };
-            element.configuration = config;
-            const rendered = element.querySelector('dialog')!;
-            expect(rendered.className).toBe(
-              `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
-            );
-            expectCenterHeightCap(rendered);
-          });
-        }
-      }
-    }
+    it.each(sizes)('<sb-overlay size="%s"> is centered', (size) => {
+      defineOverlay('sb-overlay');
+      const element = document.createElement('sb-overlay');
+      Object.assign(element, { body: 'Text', heading: 'Parity probe', open: true, size });
+      document.body.append(element);
+      const rendered = element.querySelector('dialog')!;
+      expect(rendered.className).toBe(
+        `m-auto w-[calc(100%-2rem)] ${SIZE_CLASS[size]} overflow-hidden data-[overlay-stacked]:overflow-auto rounded-surface border border-[color:var(--border)] bg-[color:var(--surface)] p-6 backdrop:bg-overlay open:flex open:flex-col print:open:hidden`
+      );
+      expectCenterHeightCap(rendered);
+    });
   });
 
   describe('Escape dismiss', () => {
@@ -187,16 +163,16 @@ describe('drawer() a11y', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('does not close on Escape when dismissable is false', async () => {
-      const { onClose } = openDrawerShape({ dismissable: false });
+    it('does not close on Escape when it is persistent', async () => {
+      const { onClose } = openDrawerShape({ persistent: true });
       // Cancelable, as the browser fires it while the page may still veto Escape.
       dialogOf().dispatchEvent(new Event('cancel', { cancelable: true }));
       await settleExit();
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('still closes via the explicit close control when dismissable is false', async () => {
-      const { onClose } = openDrawerShape({ dismissable: false });
+    it('still closes via the explicit close control when it is persistent', async () => {
+      const { onClose } = openDrawerShape({ persistent: true });
       closeButtonOf().click();
       await settleExit();
       expect(onClose).toHaveBeenCalledTimes(1);
@@ -229,7 +205,7 @@ describe('drawer() a11y', () => {
         fallbackFocus: () => nextRow,
         onClose: () => {},
         placement: 'inline-end',
-        title: 'Row details',
+        heading: 'Row details',
       });
       trigger.remove();
       handle.destroy();
@@ -283,7 +259,7 @@ describe('drawer() a11y', () => {
 
   describe('accessible name and description', () => {
     it('wires the title as aria-labelledby', () => {
-      openDrawerShape({ title: 'Edit filters' });
+      openDrawerShape({ heading: 'Edit filters' });
       const title = overlayOf().querySelector('h2')!;
       expect(dialogOf().getAttribute('aria-labelledby')).toBe(title.id);
       expect(title.textContent).toContain('Edit filters');
@@ -327,14 +303,14 @@ describe('drawer() a11y', () => {
 
     it('still closes and removes the element under prefers-reduced-motion, with no error thrown', () => {
       stubReducedMotion(true);
-      const handle = drawer({ onClose: () => {}, placement: 'block-end', title: 'Bottom sheet' });
+      const handle = drawer({ onClose: () => {}, placement: 'block-end', heading: 'Bottom sheet' });
       expect(() => handle.destroy()).not.toThrow();
       expect(document.body.querySelector('sb-overlay')).toBeNull();
     });
 
     it('opens and destroys the same way with motion allowed — jsdom has no WAAPI, so the real engine already short-circuits regardless', () => {
       stubReducedMotion(false);
-      const handle = drawer({ onClose: () => {}, placement: 'inline-end', title: 'Panel' });
+      const handle = drawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
       expect(dialogOf().hasAttribute('open')).toBe(true);
       handle.destroy();
       expect(document.body.querySelector('sb-overlay')).toBeNull();
@@ -399,7 +375,7 @@ describe('drawer() a11y', () => {
 
   // The exit half. `OverlayElement`'s display utilities are `[open]`-gated, so a synchronous close
   // makes the surface `display: none` before any outside code runs, and no exit could be seen.
-  // `drawer()` supplies an `OverlayConfiguration.beforeClose` hook that plays the mirror-image slide
+  // `drawer()` supplies a `beforeClose` hook that plays the mirror-image slide
   // the same way as the enter. What this suite can prove is the two
   // observable properties: the dialog is held open (i.e. painted) across the hook, and the keyframe
   // decision is the exact reverse of the enter's. The animation itself is unobservable under jsdom
@@ -472,7 +448,7 @@ describe('drawer() a11y', () => {
       const order: string[] = [];
       dialog({
         onClose: () => order.push('onClose'),
-        title: 'Synchronous control',
+        heading: 'Synchronous control',
       });
       void Promise.resolve().then(() => order.push('microtask'));
 
@@ -504,7 +480,7 @@ describe('drawer() a11y', () => {
         const handle = drawer({
           onClose: () => handle.destroy(),
           placement: 'inline-end',
-          title: 'Reduced motion panel',
+          heading: 'Reduced motion panel',
         });
         dialogOf().dispatchEvent(new Event('cancel'));
         await settleExit();
@@ -512,16 +488,18 @@ describe('drawer() a11y', () => {
       });
     });
 
-    it('destroy() after a dismissal is still safe and idempotent', async () => {
+    it('destroy() during the exit is safe, idempotent and silent', async () => {
+      const onClose = vi.fn();
       const handle = drawer({
-        onClose: () => {},
+        onClose,
         placement: 'block-end',
-        title: 'Torn down mid-flight',
+        heading: 'Torn down mid-flight',
       });
       dialogOf().dispatchEvent(new Event('cancel'));
       expect(() => handle.destroy()).not.toThrow();
       await settleExit();
       expect(() => handle.destroy()).not.toThrow();
+      expect(onClose).not.toHaveBeenCalled();
       expect(document.body.querySelector('sb-overlay')).toBeNull();
     });
   });
@@ -578,7 +556,7 @@ describe('drawer() a11y', () => {
 
     it('slides the dialog in once, with the base motion token timing', () => {
       stubMotion(false);
-      drawer({ onClose: () => {}, placement: 'inline-end', title: 'Panel' });
+      drawer({ onClose: () => {}, placement: 'inline-end', heading: 'Panel' });
       expect(slides).toHaveLength(1);
       expect(slides[0]).toMatchObject({
         keyframes: drawerEnterKeyframes('inline-end', 'ltr'),
@@ -628,7 +606,7 @@ describe('drawer() a11y', () => {
 
     it('destroy() cancels the slide in flight', () => {
       stubMotion(false);
-      const handle = drawer({ onClose: () => {}, placement: 'inline-start', title: 'Panel' });
+      const handle = drawer({ onClose: () => {}, placement: 'inline-start', heading: 'Panel' });
       handle.destroy();
       expect(slides[0]?.cancel).toHaveBeenCalledTimes(1);
     });
@@ -637,7 +615,7 @@ describe('drawer() a11y', () => {
   describe('the handle', () => {
     it('destroy() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
-      const handle = drawer({ onClose, placement: 'inline-start', title: 'Disposable' });
+      const handle = drawer({ onClose, placement: 'inline-start', heading: 'Disposable' });
       expect(document.body.querySelector('sb-overlay')).not.toBeNull();
       handle.destroy();
       handle.destroy();
@@ -645,26 +623,28 @@ describe('drawer() a11y', () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('update() re-renders the merged options in place', () => {
+    it('update() shows the merged options at the end of the task', async () => {
       const onClose = vi.fn();
       const handle = drawer({
         message: 'Before.',
         onClose,
         placement: 'inline-start',
-        title: 'Editable',
+        heading: 'Editable',
       });
-      handle.update({ message: 'After.', title: 'Edited' });
+      handle.update({ message: 'After.', heading: 'Edited' });
+      await taskEnd();
       expect(overlayOf().querySelector('h2')!.textContent).toContain('Edited');
       expect(
         document.body.querySelector<HTMLElement>('[data-dialog-message]')!.textContent
       ).toContain('After.');
     });
 
-    it('update() after destroy() is a no-op', () => {
+    it('update() after destroy() is a no-op', async () => {
       const onClose = vi.fn();
-      const handle = drawer({ onClose, placement: 'block-end', title: 'Gone' });
+      const handle = drawer({ onClose, placement: 'block-end', heading: 'Gone' });
       handle.destroy();
-      handle.update({ title: 'Still gone' });
+      handle.update({ heading: 'Still gone' });
+      await taskEnd();
       expect(document.body.querySelector('sb-overlay')).toBeNull();
     });
   });
@@ -678,7 +658,7 @@ describe('drawer() update() preserves in-progress content', () => {
       body: html`<textarea data-draft></textarea>`,
       onClose: () => {},
       placement: 'inline-end',
-      title: 'Rename',
+      heading: 'Rename',
     });
     const ta = document.querySelector<HTMLTextAreaElement>('[data-draft]')!;
     ta.focus();

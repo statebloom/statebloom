@@ -581,15 +581,13 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     states: labelled,
   },
   'sb-overlay': {
-    callback: noop, // counted with the event below: closing calls `onClose` once
     define: () => defineOverlay(),
     focus: '[data-overlay-close]',
     read: text('h2'),
-    states: (report) =>
-      ['Edit city', 'Edit town'].map((title) => ({
-        configuration: { content: document.createElement('p'), onClose: report, title },
-        shows: title,
-      })) as unknown as readonly [ComponentState, ComponentState],
+    states: () => [
+      { properties: { body: 'Text', heading: 'Edit city', open: true }, shows: 'Edit city' },
+      { properties: { body: 'Text', heading: 'Edit town', open: true }, shows: 'Edit town' },
+    ],
     triggers: { 'overlay-close': click('[data-overlay-close]') },
   },
   'sb-pagination': {

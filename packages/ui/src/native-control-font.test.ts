@@ -9,7 +9,7 @@ import { html, render } from '@statebloom/view/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';
-import { setOptions, taskEnd } from './declared.test.support.js';
+import { taskEnd } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
@@ -51,7 +51,7 @@ function mount(content: unknown): HTMLElement {
 
 function configured(host: HTMLElement, tag: string, options: object): HTMLElement {
   const element = document.createElement(tag);
-  setOptions(element, options);
+  Object.assign(element, options);
   host.append(element);
   return element;
 }
@@ -193,7 +193,7 @@ describe('native controls take the parent font', () => {
 
   it('the overlay close button', () => {
     const host = mount(html``);
-    configured(host, 'sb-overlay', { content: html`Body`, onClose: () => {}, title: 'Details' });
+    configured(host, 'sb-overlay', { body: 'Text', heading: 'Details', open: true });
     expectParentFont(host, '[data-overlay-close]');
   });
 });

@@ -323,14 +323,14 @@ built-in "OK" or "Cancel" would be wrong more often than right. An application's
 `i18n.t('common.cancel')` is application policy, which the two-layer split keeps out of the generic
 layer. The application resolves the string and passes it down.
 
-`alertDialog()` does not force `dismissable: false`, unlike shadcn's AlertDialog:
+`alertDialog()` does not force `persistent`, unlike shadcn's AlertDialog:
 
 - The APG Alert and Message Dialogs pattern says when to use the role without requiring Escape
   suppression, and the underlying Dialog (Modal) pattern still lists Escape as closing it.
 - Suppressing Escape is the ingredient of a keyboard trap (WCAG 2.1.2). It is defensible only because
   `OverlayElement` always renders an explicit close control. That makes suppression a legitimate
   option, but unsafe as a default.
-- A destructive confirmation usually should stay dismissable with Escape: Escape means "cancel",
+- A destructive confirmation usually should still close with Escape: Escape means "cancel",
   the safe outcome.
 
 What `alertDialog()` does add is semantic: the explicit role and a required `description`, so the
@@ -403,14 +403,14 @@ fetch the whole `motion` graph for one transform tween as soon as it imported `@
 (`src/module-graph.node.test.ts` holds every ui module off it). `slide()` honours reduced motion the way
 the controller does: under `prefers-reduced-motion: reduce`, or where `Element.animate` is missing
 (jsdom), it runs nothing and returns an already-resolved promise. On enter, `openDrawer()` animates
-the `<dialog>` right after `element.configuration = …` calls `showModal()`; under reduced motion the
+the `<dialog>` right after the element was inserted, which calls `showModal()`; under reduced motion the
 drawer simply appears.
 
-Exit needs a hook before the dialog closes. `OverlayElement.handleClose()` (Escape, backdrop click
+Exit needs a hook before the dialog closes. `OverlayElement` (Escape, backdrop click
 or the close button) closes the native `<dialog>`, and the dialog's `open:flex` display utilities
 are gated on `[open]` (a bare `.flex` would outrank the UA's `dialog { display: none }` and keep a
-closed dialog visible), so once `open` drops nothing is painted. `OverlayConfiguration.beforeClose`
-is an optional async hook `handleClose()` awaits first. `openDrawer()` passes one that plays
+closed dialog visible), so once `open` drops nothing is painted. `beforeClose`
+is an optional async hook it awaits first. `openDrawer()` passes one that plays
 `drawerExitKeyframes()` the same way. As a result:
 
 - The dialog stays open, painted and focus-trapped for the whole animation. The close event,

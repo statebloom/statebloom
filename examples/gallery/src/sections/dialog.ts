@@ -27,7 +27,7 @@ export const section: GallerySection = {
     function openRename(): void {
       let draft = projectName();
       const handle = dialog({
-        title: 'Rename project',
+        heading: 'Rename project',
         description: 'Pick a name your team will recognise.',
         message: 'The new name shows in every list that mentions the project.',
         body: input({
@@ -55,7 +55,7 @@ export const section: GallerySection = {
 
     function openDelete(): void {
       const handle = alertDialog({
-        title: 'Delete project?',
+        heading: 'Delete project?',
         description: 'This removes the project and its 12 tasks. You cannot undo it.',
         actions: [
           { label: 'Keep project', variant: 'outline', onSelect: () => handle.destroy() },

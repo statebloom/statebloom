@@ -16,12 +16,9 @@ import { OverlayElement } from ${overlaySource('overlay-element.ts')};
 customElements.define('sb-overlay', OverlayElement);
 window.openOverlay = () => {
   const element = document.createElement('sb-overlay');
+  Object.assign(element, { body: 'Text', heading: 'Locked', open: true });
+  element.addEventListener('overlay-close', () => element.remove());
   document.body.append(element);
-  element.configuration = {
-    content: document.createElement('div'),
-    title: 'Locked',
-    onClose: () => element.remove(),
-  };
   return element;
 };
 window.closeOverlay = () => {

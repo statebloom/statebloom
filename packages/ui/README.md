@@ -297,8 +297,8 @@ only**; the `@statebloom/view` core takes no `tailwind-merge` dependency (it shi
 
 **Per-component byte budget (gzip, `src/cn.node.test.ts`).** Importing only the template function,
 bundled with vite, minified ESM, browser: `skeleton` 3,746 → ≤ 4,400; `badge` 4,012 → ≤ 4,700; `card`
-3,953 → ≤ 4,700; `button` 5,860 → ≤ 6,600; `dialog` 13,015 → ≤ 13,200; the merge entry alone is 9,904.
-The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module.
+3,953 → ≤ 4,700; `button` 7,768 → ≤ 8,900; `dialog` 26,321 → ≤ 27,500; the merge entry alone is 9,904.
+The test also fails if any of these bundles contains `tailwind-merge` or the element of the same module. `dialog()` creates an `<sb-overlay>`, which is in its number.
 
 `cn` is configured with this package's own `@theme` tokens (the four `shadow-*` and six `z-*` tiers,
 `text-2xs`, `duration-fast`/`-base`/`-slow`, `ease-standard`, `rounded-control`, `rounded-surface`,

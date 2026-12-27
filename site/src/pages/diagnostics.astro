@@ -96,7 +96,7 @@ html\`<div role="dialog" aria-modal="true">…</div>\`;
 
 // Right: the library dialog handles them.
 import { dialog } from '@statebloom/ui';
-const handle = dialog({ title: 'Rename project', body, actions });`;
+const handle = dialog({ heading: 'Rename project', body, actions, onClose });`;
 
 const storeAnyCast = `// Wrong: every field read after this is unchecked.
 const todo = store.project(id) as any;

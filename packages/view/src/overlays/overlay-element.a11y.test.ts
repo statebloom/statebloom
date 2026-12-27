@@ -1,9 +1,9 @@
 // a11y coverage for OverlayElement, with plain DOM + native events (`@testing-library/dom` is not a
 // dependency of this package): labelled modal dialog, focus trap/restore, Escape/backdrop dismissal
-// gated by `dismissable`. The text of the close button is `messages.test.ts`'s.
+// unless `persistent`. The text of the close button is `messages.test.ts`'s.
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { OverlayElement, type OverlayConfiguration } from './overlay-element.js';
+import { OverlayElement } from './overlay-element.js';
 import { nativeClose } from '../native-close.test.support.js';
 
 // Guard registration under the `sb-overlay` tag used throughout these tests.
@@ -17,17 +17,19 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mount(overrides: Partial<OverlayConfiguration> = {}): {
+/** An open overlay. `onClose` hears its `overlay-close`. */
+function mount(overrides: Partial<OverlayElement> = {}): {
   element: OverlayElement;
   onClose: ReturnType<typeof vi.fn>;
 } {
   const onClose = vi.fn();
-  const content = document.createElement('div');
-  content.dataset.testid = 'overlay-content';
-  content.textContent = 'body goes here';
+  const body = document.createElement('div');
+  body.dataset.testid = 'overlay-content';
+  body.textContent = 'body goes here';
   const element = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(element, { body, heading: 'Resolve conflict', open: true, ...overrides });
+  element.addEventListener('overlay-close', () => onClose());
   document.body.append(element);
-  element.configuration = { content, onClose, title: 'Resolve conflict', ...overrides };
   return { element, onClose };
 }
 
@@ -53,7 +55,7 @@ describe('OverlayElement a11y', () => {
     const content = document.createElement('div');
     content.textContent = 'Long';
     content.style.height = '5000px';
-    const { element } = mount({ content });
+    const { element } = mount({ body: content });
     const region = element.querySelector<HTMLElement>('[data-overlay-content]')!;
     expect(page.getByRole('group').query()).toBe(region);
     expect(page.getByRole('group', { name: 'Resolve conflict' }).query()).toBeNull();
@@ -91,13 +93,10 @@ describe('OverlayElement a11y', () => {
     expect(element.querySelector('[data-overlay-description]')).toBeNull();
   });
 
-  it('emits overlay-close and calls onClose when the close button is pressed', () => {
+  it('fires overlay-close when the close button is pressed', () => {
     const { element, onClose } = mount();
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
     closeButtonOf(element).click();
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(closed).toHaveBeenCalledTimes(1);
   });
 
   it('closes on the dialog cancel (Escape) event', () => {
@@ -232,7 +231,7 @@ describe('OverlayElement a11y', () => {
     const input = document.createElement('input');
     input.dataset.testid = 'filter';
     content.append(input);
-    mount({ content });
+    mount({ body: content });
     expect(document.activeElement).toBe(input);
   });
 
@@ -268,7 +267,7 @@ describe('OverlayElement a11y', () => {
       for (const type of ['focus', 'blur']) {
         field.addEventListener(type, () => events.push(type));
       }
-      const { element, onClose } = mount({ content });
+      const { element, onClose } = mount({ body: content });
       const dialog = dialogOf(element);
       expect(dialog.open).toBe(true);
       expect(document.activeElement).toBe(document.body);
@@ -287,7 +286,7 @@ describe('OverlayElement a11y', () => {
       const { content, field } = filledField();
       const { promise: focused, resolve: onFocus } = Promise.withResolvers<Event>();
       field.addEventListener('focus', onFocus, { once: true });
-      const { element, onClose } = mount({ content });
+      const { element, onClose } = mount({ body: content });
       const dialog = dialogOf(element);
       const reported = closeEvents(dialog, 2);
       await focused;
@@ -298,7 +297,7 @@ describe('OverlayElement a11y', () => {
     });
 
     it('does not take the focus from where it went in the meantime', async () => {
-      const { element } = mount({ content: filledField().content });
+      const { element } = mount({ body: filledField().content });
       closeButtonOf(element).focus();
       await frames(4);
       expect(document.activeElement).toBe(closeButtonOf(element));
@@ -308,7 +307,7 @@ describe('OverlayElement a11y', () => {
       const opener = document.createElement('button');
       document.body.append(opener);
       opener.focus();
-      const { element } = mount({ content: filledField().content });
+      const { element } = mount({ body: filledField().content });
       closeButtonOf(element).click();
       await frames(4);
       expect(dialogOf(element).open).toBe(false);
@@ -319,16 +318,16 @@ describe('OverlayElement a11y', () => {
       const { content, field } = filledField();
       document.body.append(content);
       field.select();
-      mount({ content });
+      mount({ body: content });
       expect(document.activeElement).toBe(field);
       await frames(4);
       expect([field.selectionStart, field.selectionEnd]).toEqual([0, field.value.length]);
     });
 
     it('stays under a dialog that opened on top of it', async () => {
-      mount({ content: filledField().content });
+      mount({ body: filledField().content });
       const { content, field } = filledField();
-      const { element: top } = mount({ content });
+      const { element: top } = mount({ body: content });
       await expect.poll(() => document.activeElement).toBe(field);
       await frames(4);
       expect(document.activeElement).toBe(field);
@@ -344,19 +343,19 @@ describe('OverlayElement a11y', () => {
     content.innerHTML = `<input role="combobox" aria-label="Commands" aria-controls="rows" />
       <div role="grid" id="rows"><div role="row"><span role="gridcell" aria-selected="false">New</span></div></div>`;
     const field = content.querySelector('input')!;
-    const { element } = mount({ content });
+    const { element } = mount({ body: content });
     expect(document.activeElement).toBe(field);
-    element.dispose();
+    element.open = false;
 
     const list = content.querySelector<HTMLElement>('[role="grid"]')!;
     list.querySelector('[role="gridcell"]')!.setAttribute('aria-selected', 'true');
     list.hidden = true;
-    const { element: closedList } = mount({ content });
+    const { element: closedList } = mount({ body: content });
     expect(document.activeElement).toBe(field);
-    closedList.dispose();
+    closedList.open = false;
 
     list.hidden = false;
-    mount({ content });
+    mount({ body: content });
     expect(document.activeElement).toBe(document.body);
     await expect.poll(() => document.activeElement).toBe(field);
   });
@@ -374,9 +373,9 @@ describe('OverlayElement a11y', () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  describe('dismissable: false', () => {
+  describe('persistent', () => {
     it('does not close on Escape or backdrop click', () => {
-      const { element, onClose } = mount({ dismissable: false });
+      const { element, onClose } = mount({ persistent: true });
       // A cancelable `cancel` is what the browser fires while the page may still veto Escape.
       const cancel = new Event('cancel', { cancelable: true });
       dialogOf(element).dispatchEvent(cancel);
@@ -387,7 +386,7 @@ describe('OverlayElement a11y', () => {
     });
 
     it('still closes via the explicit close button', () => {
-      const { element, onClose } = mount({ dismissable: false });
+      const { element, onClose } = mount({ persistent: true });
       closeButtonOf(element).click();
       expect(onClose).toHaveBeenCalledTimes(1);
     });
@@ -401,8 +400,8 @@ describe('OverlayElement a11y', () => {
 // Nesting is reachable (an `openConfirmDialog` raised from inside an open form modal).
 describe('OverlayElement — coexisting instances do not collide on ARIA ids', () => {
   it('gives each overlay its own title/description ids', () => {
-    const first = mount({ description: 'First description', title: 'First dialog' });
-    const second = mount({ description: 'Second description', title: 'Second dialog' });
+    const first = mount({ description: 'First description', heading: 'First dialog' });
+    const second = mount({ description: 'Second description', heading: 'Second dialog' });
 
     const firstTitle = first.element.querySelector('h2')!;
     const secondTitle = second.element.querySelector('h2')!;
@@ -419,8 +418,8 @@ describe('OverlayElement — coexisting instances do not collide on ARIA ids', (
   });
 
   it('resolves each overlay title to its own text, not the first one in the document', () => {
-    const first = mount({ title: 'First dialog' });
-    const second = mount({ title: 'Second dialog' });
+    const first = mount({ heading: 'First dialog' });
+    const second = mount({ heading: 'Second dialog' });
 
     // Simulate what an AT does: follow aria-labelledby to the referenced node and read it.
     const labelFor = (element: OverlayElement): string => {
@@ -433,8 +432,8 @@ describe('OverlayElement — coexisting instances do not collide on ARIA ids', (
   });
 
   it('gives each overlay its own description id when descriptions are supplied', () => {
-    const first = mount({ description: 'First description', title: 'First dialog' });
-    const second = mount({ description: 'Second description', title: 'Second dialog' });
+    const first = mount({ description: 'First description', heading: 'First dialog' });
+    const second = mount({ description: 'Second description', heading: 'Second dialog' });
 
     const firstId = dialogOf(first.element).getAttribute('aria-describedby')!;
     const secondId = dialogOf(second.element).getAttribute('aria-describedby')!;
@@ -460,17 +459,19 @@ describe('OverlayElement — the beforeClose seam', () => {
   it('runs the whole no-hook close path on the SAME synchronous tick as the trigger', () => {
     // The reason `handleClose` branches explicitly instead of becoming unconditionally `async`: a
     // microtask queued before the click cannot run until the synchronous block yields, so its
-    // absence from `order` at the assertion proves `dialog.close()` + `overlay-close` + `onClose()` +
-    // focus restore all completed with no await in between.
+    // absence from `order` at the assertion proves `dialog.close()` + `overlay-close` + focus
+    // restore all completed with no await in between.
     const { element, onClose } = mount();
     const order: string[] = [];
-    element.addEventListener('overlay-close', () => order.push('overlay-close'));
+    element.addEventListener('overlay-close', () =>
+      order.push(`overlay-close, open: ${element.open}`)
+    );
     void Promise.resolve().then(() => order.push('microtask'));
 
     closeButtonOf(element).click();
     order.push('after-click');
 
-    expect(order).toEqual(['overlay-close', 'after-click']);
+    expect(order).toEqual(['overlay-close, open: false', 'after-click']);
     expect(dialogOf(element).hasAttribute('open')).toBe(false);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -482,8 +483,6 @@ describe('OverlayElement — the beforeClose seam', () => {
     });
     const beforeClose = vi.fn(() => gate);
     const { element, onClose } = mount({ beforeClose });
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
 
     closeButtonOf(element).click();
 
@@ -491,25 +490,20 @@ describe('OverlayElement — the beforeClose seam', () => {
     // `open:flex` applying, so this is the assertion that an exit animation has a paint window.
     expect(beforeClose).toHaveBeenCalledTimes(1);
     expect(dialogOf(element).hasAttribute('open')).toBe(true);
-    expect(closed).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
 
     release();
     await flushMicrotasks();
 
     expect(dialogOf(element).hasAttribute('open')).toBe(false);
-    expect(closed).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('preserves the close ordering: hook, then close, then overlay-close, then onClose', async () => {
+  it('closes in order: hook, dialog, `open`, then overlay-close', async () => {
     const order: string[] = [];
-    const { element } = mount({
+    const { element }: { element: OverlayElement } = mount({
       beforeClose: () => {
-        order.push('beforeClose');
-      },
-      onClose: () => {
-        order.push('onClose');
+        order.push(`beforeClose, open: ${element.open}`);
       },
     });
     const dialog = dialogOf(element);
@@ -518,12 +512,18 @@ describe('OverlayElement — the beforeClose seam', () => {
       order.push('dialog.close');
       close();
     };
-    element.addEventListener('overlay-close', () => order.push('overlay-close'));
+    element.addEventListener('overlay-close', () =>
+      order.push(`overlay-close, open: ${element.open}`)
+    );
 
     dialog.dispatchEvent(new Event('cancel'));
     await flushMicrotasks();
 
-    expect(order).toEqual(['beforeClose', 'dialog.close', 'overlay-close', 'onClose']);
+    expect(order).toEqual([
+      'beforeClose, open: true',
+      'dialog.close',
+      'overlay-close, open: false',
+    ]);
   });
 
   it('restores focus to the invoker only after the hook resolves', async () => {
@@ -555,8 +555,6 @@ describe('OverlayElement — the beforeClose seam', () => {
     });
     const beforeClose = vi.fn(() => gate);
     const { element, onClose } = mount({ beforeClose });
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
 
     // The dialog stays `[open]` for the hook's duration, so Escape/backdrop/close-button are all
     // still reachable during it, a window the synchronous path does not have.
@@ -569,7 +567,6 @@ describe('OverlayElement — the beforeClose seam', () => {
     release();
     await flushMicrotasks();
 
-    expect(closed).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -583,24 +580,8 @@ describe('OverlayElement — the beforeClose seam', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(dialogOf(element).hasAttribute('open')).toBe(false);
 
-    // Reassigning `configuration` on the same element re-triggers `openDialog()`: `configuration`'s
-    // setter always calls it, and `openDialog()` proceeds because the dialog is no longer `open`. This
-    // is the one path that reuses an instance rather than creating a fresh one per `drawer()`/`dialog()`
-    // call, so it is what would surface a `closing` flag that never reset after the first close.
-    // `mount()`'s own return type declares `onClose: ReturnType<typeof vi.fn>`, a generic mock type
-    // loose enough that TS accepts it through `Partial<OverlayConfiguration>` (every other test in this
-    // file only hands it back to `mount`) but not against `OverlayConfiguration.onClose: () => void`
-    // directly, which this reassignment needs since it reuses the same mock across both closes to
-    // prove the call count. The reused mock's runtime behavior is unaffected; only its declared type
-    // is cast.
-    const content = document.createElement('div');
-    const reopened: OverlayConfiguration = {
-      beforeClose,
-      content,
-      onClose: onClose as () => void,
-      title: 'Resolve conflict',
-    };
-    element.configuration = reopened;
+    element.open = true;
+    await element.updateComplete;
     expect(dialogOf(element).hasAttribute('open')).toBe(true);
 
     closeButtonOf(element).click();
@@ -623,9 +604,9 @@ describe('OverlayElement — the beforeClose seam', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('honors dismissable: false — the hook only runs on the paths that actually close', async () => {
+  it('honors persistent — the hook only runs on the paths that actually close', async () => {
     const beforeClose = vi.fn();
-    const { element, onClose } = mount({ beforeClose, dismissable: false });
+    const { element, onClose } = mount({ beforeClose, persistent: true });
 
     dialogOf(element).dispatchEvent(new Event('cancel', { cancelable: true }));
     await flushMicrotasks();
@@ -667,9 +648,9 @@ describe('OverlayElement — page scroll lock while open', () => {
     expect(document.documentElement.style.overflow).toBe('clip'); // the author's value comes back
   });
 
-  it('releases the lock on dispose and when removed while open', () => {
-    const disposed = mount();
-    disposed.element.dispose();
+  it('releases the lock when `open` is cleared and when removed while open', () => {
+    const cleared = mount();
+    cleared.element.open = false;
     expect(document.documentElement.style.overflow).toBe('');
     const removed = mount();
     removed.element.remove();
@@ -727,20 +708,17 @@ describe('OverlayElement — closes the element did not initiate', () => {
     }
   };
 
-  it('a non-cancelable cancel on a dismissable:false overlay does not leave the page scroll-locked or the host un-notified', () => {
+  it('a non-cancelable cancel on a persistent overlay does not leave the page scroll-locked or the host un-notified', () => {
     const trigger = document.createElement('button');
     document.body.append(trigger);
     trigger.focus();
-    const { element, onClose } = mount({ dismissable: false });
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
+    const { element, onClose } = mount({ persistent: true });
     expect(document.documentElement.style.overflow).toBe('hidden');
 
     browserForcedEscape(dialogOf(element));
 
     expect(dialogOf(element).hasAttribute('open')).toBe(false);
     expect(document.documentElement.style.overflow).toBe('');
-    expect(closed).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(trigger);
   });
@@ -750,8 +728,6 @@ describe('OverlayElement — closes the element did not initiate', () => {
     document.body.append(trigger);
     trigger.focus();
     const { element, onClose } = mount();
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
     const deliverClose = deferCloseEvent(dialogOf(element));
 
     // What a `<form method="dialog">` submission or outside script does.
@@ -759,7 +735,6 @@ describe('OverlayElement — closes the element did not initiate', () => {
     deliverClose();
 
     expect(document.documentElement.style.overflow).toBe('');
-    expect(closed).toHaveBeenCalledTimes(1);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(trigger);
   });
@@ -780,13 +755,13 @@ describe('OverlayElement — closes the element did not initiate', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('drawer: a forced Escape on a dismissable:false drawer runs beforeClose once and onClose once', async () => {
+  it('drawer: a forced Escape on a persistent drawer runs beforeClose once and onClose once', async () => {
     // A non-cancelable `cancel` arrives while the dialog is still open, so it enters the ordinary
     // close path (hook included); the browser's own close that follows must not complete it twice.
     const beforeClose = vi.fn((): Promise<void> => Promise.resolve());
     const { element, onClose } = mount({
       beforeClose,
-      dismissable: false,
+      persistent: true,
       placement: 'inline-end',
     });
     const deliverClose = deferCloseEvent(dialogOf(element));
@@ -804,12 +779,9 @@ describe('OverlayElement — closes the element did not initiate', () => {
 
   it('an element-initiated close calls onClose exactly once', async () => {
     const plain = mount();
-    const plainClosed = vi.fn();
-    plain.element.addEventListener('overlay-close', plainClosed);
     const deliverPlainClose = deferCloseEvent(dialogOf(plain.element));
     closeButtonOf(plain.element).click();
     deliverPlainClose();
-    expect(plainClosed).toHaveBeenCalledTimes(1);
     expect(plain.onClose).toHaveBeenCalledTimes(1);
 
     const hooked = mount({ beforeClose: () => Promise.resolve() });
@@ -820,12 +792,12 @@ describe('OverlayElement — closes the element did not initiate', () => {
     expect(hooked.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps dispose() and removal while open silent: no onClose once the close event arrives', () => {
-    const disposed = mount();
-    const deliverClose = deferCloseEvent(dialogOf(disposed.element));
-    disposed.element.dispose();
+  it('keeps clearing `open` and removal while open silent, once the close event arrives too', () => {
+    const cleared = mount();
+    const deliverClose = deferCloseEvent(dialogOf(cleared.element));
+    cleared.element.open = false;
     deliverClose();
-    expect(disposed.onClose).not.toHaveBeenCalled();
+    expect(cleared.onClose).not.toHaveBeenCalled();
 
     const removed = mount();
     const dialog = dialogOf(removed.element);
@@ -864,7 +836,7 @@ describe('OverlayElement — closes the element did not initiate', () => {
     }
   });
 
-  it('reports two closes for close, re-open, close before either close event fires', () => {
+  it('reports two closes for close, re-open, close before either close event fires', async () => {
     // A browser fires the `close` event in a later task, so both own closes are pending at once.
     const { element, onClose } = mount();
     const dialog = dialogOf(element);
@@ -873,21 +845,164 @@ describe('OverlayElement — closes the element did not initiate', () => {
       this.removeAttribute('open');
       pending.push(new Event('close'));
     };
-    const closed = vi.fn();
-    element.addEventListener('overlay-close', closed);
 
     closeButtonOf(element).click();
-    element.configuration = {
-      content: document.createElement('div'),
-      onClose: onClose as () => void,
-      title: 'Again',
-    };
+    element.open = true;
+    await element.updateComplete;
     expect(dialog.hasAttribute('open')).toBe(true);
     closeButtonOf(element).click();
     expect(pending).toHaveLength(2);
     for (const event of pending) dialog.dispatchEvent(event);
 
-    expect(closed).toHaveBeenCalledTimes(2);
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('OverlayElement: open', () => {
+  const opener = (): HTMLButtonElement => {
+    const button = document.createElement('button');
+    button.textContent = 'Open';
+    document.body.append(button);
+    button.focus();
+    return button;
+  };
+  const closed = (): OverlayElement => mount({ open: false }).element;
+
+  it('works from HTML, with the body set as a property', async () => {
+    document.body.innerHTML = '<sb-overlay heading="Rename" size="lg" open></sb-overlay>';
+    const element = document.querySelector('sb-overlay')!;
+    expect(element.querySelector('dialog')).toBeNull();
+    element.body = 'New name';
+    await element.updateComplete;
+    expect(dialogOf(element).matches(':modal')).toBe(true);
+    expect(element.textContent).toContain('New name');
+  });
+
+  it('opens at the end of the task in which it is written, and shows in the attribute at once', async () => {
+    const button = opener();
+    const element = closed();
+    element.open = true;
+    expect(element.hasAttribute('open')).toBe(true);
+    expect(dialogOf(element).open).toBe(false);
+    await element.updateComplete;
+    expect(dialogOf(element).open).toBe(true);
+    expect(element.contains(document.activeElement)).toBe(true);
+    element.removeAttribute('open');
+    expect(dialogOf(element).open).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('does not open for a write that is taken back in the same task', async () => {
+    const element = closed();
+    const showModal = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
+    element.open = true;
+    element.open = false;
+    await element.updateComplete;
+    expect(showModal).not.toHaveBeenCalled();
+    showModal.mockRestore();
+  });
+
+  it('clearing it closes at once with the focus back, and runs no hook and no event', async () => {
+    const button = opener();
+    const beforeClose = vi.fn();
+    const { element, onClose } = mount({ beforeClose });
+    element.open = false;
+    expect(dialogOf(element).open).toBe(false);
+    expect(document.activeElement).toBe(button);
+    await element.updateComplete;
+    expect(beforeClose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('clearing it during beforeClose ends that close without an event, also after it opened again', async () => {
+    const exits: Array<() => void> = [];
+    const { element, onClose } = mount({
+      beforeClose: () => new Promise((resolve) => exits.push(resolve)),
+    });
+    closeButtonOf(element).click();
+    element.open = false;
+    expect(dialogOf(element).open).toBe(false);
+    element.open = true;
+    await element.updateComplete;
+    exits[0]!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(dialogOf(element).open).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    closeButtonOf(element).click();
+    exits[1]!();
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(element.open).toBe(false);
+  });
+
+  it('is false after a <form method="dialog">, which skips the hook, with the focus back', async () => {
+    const button = opener();
+    const body = document.createElement('form');
+    body.method = 'dialog';
+    body.innerHTML = '<button>Done</button>';
+    const beforeClose = vi.fn();
+    const { element, onClose } = mount({ beforeClose, body });
+    await userEvent.click(body.querySelector('button')!);
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(element.open).toBe(false);
+    expect(beforeClose).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('a listener can open it again', async () => {
+    const button = opener();
+    const { element } = mount();
+    element.addEventListener('overlay-close', () => (element.open = true), { once: true });
+    closeButtonOf(element).click();
+    expect(dialogOf(element).open).toBe(false);
+    await element.updateComplete;
+    expect(dialogOf(element).open).toBe(true);
+    closeButtonOf(element).click();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('gives the focus to what a listener put in the place of the opener', () => {
+    const button = opener();
+    const next = document.createElement('button');
+    const { element } = mount({ fallbackFocus: () => next });
+    element.addEventListener('overlay-close', () => button.replaceWith(next));
+    closeButtonOf(element).click();
+    expect(document.activeElement).toBe(next);
+  });
+
+  it('taken out of the document it gives the focus back, and put back it opens again', async () => {
+    const button = opener();
+    const { element, onClose } = mount();
+    element.remove();
+    expect(document.activeElement).toBe(button);
+    document.body.append(element);
+    expect(dialogOf(element).matches(':modal')).toBe(true);
+    expect(element.contains(document.activeElement)).toBe(true);
+    closeButtonOf(element).click();
+    expect(document.activeElement).toBe(button);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes while a required option is missing, and opens once it is there', async () => {
+    const button = opener();
+    const { element } = mount();
+    element.body = undefined;
+    await element.updateComplete;
+    expect(element.querySelector('dialog')).toBeNull();
+    expect(document.activeElement).toBe(button);
+    expect(document.documentElement.style.overflow).toBe('');
+    element.body = 'Back';
+    await element.updateComplete;
+    expect(dialogOf(element).open).toBe(true);
+  });
+});
+
+describe('OverlayElement: options', () => {
+  it('`alert` is an alertdialog and `root-class` styles the dialog', async () => {
+    const { element } = mount({ alert: true, rootClass: 'wide' });
+    expect(dialogOf(element).getAttribute('role')).toBe('alertdialog');
+    expect(dialogOf(element).classList.contains('wide')).toBe(true);
+    element.alert = false;
+    await element.updateComplete;
+    expect(dialogOf(element).hasAttribute('role')).toBe(false);
   });
 });

@@ -17,8 +17,9 @@ window.openOverlay = (html) => {
   const content = document.createElement('div');
   content.innerHTML = html;
   const element = document.createElement('sb-overlay');
+  Object.assign(element, { body: content, heading: 'Rename project', open: true });
+  element.addEventListener('overlay-close', () => element.remove());
   document.body.append(element);
-  element.configuration = { content, title: 'Rename project', onClose: () => element.remove() };
 };
 window.claimed = [];
 window.addEventListener('keydown', (event) => {

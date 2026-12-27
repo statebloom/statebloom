@@ -22,16 +22,17 @@ window.openOverlay = (html, options = {}) => {
   const content = document.createElement('div');
   content.innerHTML = html;
   const element = document.createElement('sb-overlay');
-  document.body.append(element);
-  element.configuration = {
-    content,
-    title: 'Rename project',
-    onClose: () => element.remove(),
+  Object.assign(element, {
+    body: content,
+    heading: 'Rename project',
+    open: true,
     ...(options.initialFocus ? { initialFocus: content.querySelector('#' + options.initialFocus) } : {}),
     ...(options.fallbackFocus
       ? { fallbackFocus: () => document.getElementById(options.fallbackFocus) }
       : {}),
-  };
+  });
+  element.addEventListener('overlay-close', () => element.remove());
+  document.body.append(element);
 };
 window.ready = true;
 `;

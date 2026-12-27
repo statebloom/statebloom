@@ -28,7 +28,7 @@ import {
   defineEventNameFixture,
   emitterFor,
 } from '../fixture/event-name-fixture.js';
-import { defineOverlay, type OverlayConfiguration } from '@statebloom/view/overlays';
+import { defineOverlay } from '@statebloom/view/overlays';
 import type { EventSubscriptionForm } from './types.js';
 import {
   defineInteropFixture,
@@ -791,9 +791,9 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
     async run(adapter, env) {
       // A top-level `on*` prop never arrives (see `property-channel.ts`), and no element in
       // `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes an `on*`
-      // field at all. An element that takes callbacks takes them nested inside one
-      // `configuration` object (`sb-combobox`'s `configuration.onChange`, and so on). This case
-      // measures whether a function survives that object channel on every host.
+      // field at all. Functions do reach an element inside its options, such as the `cell` of a column
+      // of `sb-table`. This case measures whether a function survives that object channel on every
+      // host.
       //
       // `property-channel.ts` records that the hosts deliver a plain object prop by reference, but
       // that alone does not show a nested function arrives intact. The catalog's whole exposure to
@@ -966,20 +966,14 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
         `${adapter.name} to have rendered <${OVERLAY_CASE_TAG}> for \`${form.authoredAs}\``
       );
 
-      // Drive the real close path directly on the element: the same interaction
-      // `overlay-element.a11y.test.ts` exercises, through a host-mounted instance. No
-      // `handle.interact(...)` wrapper is needed: OverlayElement's close path (no `beforeClose`
-      // hook supplied) runs synchronously end to end (`dialog.close()`, the `overlay-close`
-      // dispatch, `onClose()`), and nothing here re-renders through the host afterward.
-      let onCloseCalled = false;
-      const configuration: OverlayConfiguration = {
-        content: document.createElement('div'),
-        onClose: () => {
-          onCloseCalled = true;
-        },
-        title: 'real-primitive-overlay-close-3650',
-      };
-      (element as unknown as { configuration: OverlayConfiguration }).configuration = configuration;
+      // Drive the real close path directly on the element, through a host-mounted instance. The dialog
+      // opens at the end of the task; the close is synchronous, and nothing here renders through the host.
+      Object.assign(element, {
+        body: 'Text',
+        heading: 'real-primitive-overlay-close-3650',
+        open: true,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       const closeButton = assertNotNull(
         element.querySelector<HTMLButtonElement>('[data-overlay-close]'),
@@ -987,11 +981,6 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
       );
       closeButton.click();
 
-      // The paired channel, both halves, on a real published primitive: the callback-prop
-      // (`onClose`) and the declared event (`overlay-close`), fired from the same call site
-      // (`finishClose`). The callback-prop half is a plain function call, but asserting it here
-      // keeps "paired" a tested claim rather than proving only the event half.
-      assertTrue(onCloseCalled, `${adapter.name}: OverlayConfiguration.onClose fired`);
       assertEqual(
         handle.received().join(','),
         'overlay-close',
@@ -999,18 +988,10 @@ export const CONFORMANCE_CASES: readonly ConformanceCase[] = [
           'shipped `overlay-close` event'
       );
 
-      // The negative control this case is measured against is not re-mounted here: a component
-      // exposing only a callback-prop, with no paired declared event, is exactly
-      // `event-name-shapes-3647`'s unpaired `onCountChange`, and that case proves every host's own
-      // `on*`-derived listener intercepts it and delivers it to nothing. This case is the mirror
-      // image on a real, shipped element, not a restatement of the same fixture.
-
       await handle.unmount();
     },
     scenario: 'callback-props',
-    title:
-      "OverlayElement's real overlay-close event reaches each host's own declarative binding, " +
-      'paired with the onClose callback-prop firing from the same call site',
+    title: "OverlayElement's real overlay-close event reaches each host's own declarative binding",
   },
 
   {

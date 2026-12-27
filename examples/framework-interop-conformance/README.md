@@ -73,8 +73,8 @@ elements of a compound (accordion, radio group, select, toggle group) are one ca
 3. sets a second configuration, and expects it to show with focus where it was;
 4. adds and removes host-owned children, and expects the others to stay the same nodes;
 5. acts as a user behind every event the component declares, and expects the host's own event syntax to
-   hear each exactly once; a component whose callback has no event is checked through the callback in its
-   configuration;
+   hear each exactly once; a function the component takes that has no event is checked through that
+   function;
 6. unmounts, with nothing written to the console at any point.
 
 `component-cases.ts` has one entry per component, `component-spec.ts` runs the steps, and `hosts/` has one
@@ -91,8 +91,8 @@ These cases need a real browser: happy-dom has no popovers or form internals.
   `sb-select` and `sb-toggle-group` is therefore always the host's: keep it in state from `change`, or omit the
   prop to leave the choice to the element. The other hosts write a property only when the host's own
   value changed. The four entries declare this (`overwrites`), and their cases expect it.
-- **`sb-overlay`** opens when it gets a `configuration`. Render it while it should be open, and stop
-  rendering it on `overlay-close`.
+- **`sb-overlay`** clears its own `open` when the user closes it. Clear yours on `overlay-close`: a host
+  that still holds `true` does not write it again, and the dialog stays closed the next time.
 - **Solid** writes any prop on a hyphenated tag as a DOM property. Write an attribute as `attr:name`.
 
 ## Supported input channels, per host
@@ -186,10 +186,9 @@ themselves prove that a function survives the object channel; this case measures
 
 **This decides how much of StateBloom is exposed to the interception.** No element in
 `packages/view/custom-elements.json` or `packages/ui/custom-elements.json` exposes a top-level `on*`
-field. An element that takes callbacks takes them nested inside one `configuration` object
-(`sb-combobox`'s `configuration.onChange`, and so on), which is the shape this case measures as
-safe. The other `on*` names in the packages are factory options and fields inside those
-configuration objects, neither of which a host can intercept.
+field: an element reports with events. Functions reach an element inside its options, such as the
+`cell` of a column of `sb-table`, which is the shape this case measures as safe. The `on*` names in the
+packages are options of functions such as `dialog()`, which no host can intercept.
 
 The case asserts reference identity, not just callability: Svelte's deep `$state` proxies nested
 objects, and a proxy forwards `get`, so "a function is there" and "it is the function the host
@@ -251,25 +250,22 @@ Three findings with consequences beyond the table:
 `src/hosts/property-channel.ts` carries the full reasoning; every cell above is pinned by the
 `event-name-shapes-3647` case, so the table cannot drift from what the suite asserts.
 
-### A real, shipped primitive's paired channel, end to end
+### A real, shipped element's event, end to end
 
 The two sections above measure name shapes against a synthetic fixture. This one measures the
 consequence on a real, published element: `@statebloom/view/overlays`' `OverlayElement`, mounted
-through each host, driven through its real close interaction (`configuration` set, its own rendered
-close button clicked), with no `host.emit` and no synthetic detail echo.
+through each host, driven through its real close interaction (`open` set, its own rendered close
+button clicked), with no `host.emit` and no synthetic detail echo.
 
-| Host      | `onoverlay-close`/`h(): onOverlayClose` receives | `OverlayConfiguration.onClose` fires |
-| --------- | ------------------------------------------------ | ------------------------------------ |
-| plain DOM | `overlay-close`                                  | yes                                  |
-| React     | `overlay-close`                                  | yes                                  |
-| Vue       | `overlay-close`                                  | yes                                  |
-| Svelte    | `overlay-close`                                  | yes                                  |
-| Solid     | `overlay-close` (`on:overlay-close`)             | yes                                  |
-| Angular   | `overlay-close` (`(overlay-close)`)              | yes                                  |
+| Host      | `onoverlay-close`/`h(): onOverlayClose` receives |
+| --------- | ------------------------------------------------ |
+| plain DOM | `overlay-close`                                  |
+| React     | `overlay-close`                                  |
+| Vue       | `overlay-close`                                  |
+| Svelte    | `overlay-close`                                  |
+| Solid     | `overlay-close` (`on:overlay-close`)             |
+| Angular   | `overlay-close` (`(overlay-close)`)              |
 
-Both halves of the dual-channel rule, fired from the same call site (`finishClose`), reach every
-host. The negative control is not re-mounted here: it is `event-name-shapes-3647`'s unpaired
-`onCountChange`, which every host's own `on*`-derived listener intercepts and delivers to nothing.
 `real-primitive-overlay-close-3650` carries this case; `SvelteEventProbe.svelte`'s
 `onoverlay-close` attribute is the one addition it needs beyond what `event-name-shapes-3647`
 wires, since Svelte's declarative event attributes are compiled literals, not a parameterisable

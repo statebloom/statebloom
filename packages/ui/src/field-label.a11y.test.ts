@@ -2,7 +2,6 @@
 // `sb-textarea` and `sb-input-otp`, and the same markup `field()` renders in `@statebloom/view/forms`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { setOptions } from './declared.test.support.js';
 import { defineInput } from './input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineTextarea } from './textarea.js';
@@ -25,7 +24,7 @@ const control = {
 
 function mount(tag: keyof typeof control, required: boolean | undefined): HTMLElement {
   const el = document.createElement(tag);
-  setOptions(el, { label: 'Email', ...(required === undefined ? {} : { required }) });
+  Object.assign(el, { label: 'Email', ...(required === undefined ? {} : { required }) });
   document.body.append(el);
   return el;
 }
@@ -52,9 +51,9 @@ describe.each(Object.keys(control) as Array<keyof typeof control>)('%s required 
   it('adds and removes the marker when required changes', async () => {
     const el = mount(tag, false);
     const marker = () => el.querySelector('[data-required-marker]');
-    setOptions(el, { label: 'Email', required: true });
+    Object.assign(el, { label: 'Email', required: true });
     await expect.poll(marker).not.toBeNull();
-    setOptions(el, { label: 'Email', required: false });
+    Object.assign(el, { label: 'Email', required: false });
     await expect.poll(marker).toBeNull();
   });
 });

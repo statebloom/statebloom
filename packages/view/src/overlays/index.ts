@@ -12,7 +12,7 @@ export {
   OverlayElement,
   OVERLAY_DEFAULT_TAG,
   defineOverlay,
-  type OverlayConfiguration,
+  type OverlayPlacement,
   type OverlaySize,
 } from './overlay-element.js';
 export { PopoverElement, POPOVER_DEFAULT_TAG, definePopover } from './popover-element.js';

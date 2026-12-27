@@ -24,7 +24,7 @@ let handle: DialogHandle | undefined;
 afterEach(() => handle?.destroy());
 
 const closeButton = (): HTMLButtonElement => {
-  handle = dialog({ title: 'Delete project', message: 'This cannot be undone.', onClose() {} });
+  handle = dialog({ heading: 'Delete project', message: 'This cannot be undone.', onClose() {} });
   return document.querySelector<HTMLButtonElement>('[data-overlay-close]')!;
 };
 

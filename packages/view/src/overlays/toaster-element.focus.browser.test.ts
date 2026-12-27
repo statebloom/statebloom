@@ -44,10 +44,11 @@ window.raise = {
 };
 window.openModal = () => {
   const overlay = document.createElement('sb-overlay');
-  document.body.append(overlay);
   const field = document.createElement('input');
   field.id = 'field';
-  overlay.configuration = { content: field, onClose: () => overlay.remove(), title: 'Rename' };
+  Object.assign(overlay, { body: field, heading: 'Rename', open: true });
+  overlay.addEventListener('overlay-close', () => overlay.remove());
+  document.body.append(overlay);
 };
 window.ready = true;
 `;

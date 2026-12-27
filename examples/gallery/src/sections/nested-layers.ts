@@ -48,7 +48,7 @@ export const section: GallerySection = {
 
     function openMove(): void {
       const handle = dialog({
-        title: 'Move task',
+        heading: 'Move task',
         description: 'Pick a folder, or use the menu for more actions.',
         body: html`<div class="gallery-stack">
           <span id="nested-folder-label">Folder</span>
@@ -109,7 +109,7 @@ export const section: GallerySection = {
 
     function openRename(): void {
       const handle = dialog({
-        title: 'Rename document',
+        heading: 'Rename document',
         description: 'Opened from a menu item.',
         message: 'Choose Done to keep the name.',
         actions: [

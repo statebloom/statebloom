@@ -3,9 +3,8 @@
 import './test-setup.js';
 import { defineAccordion, defineRadioGroup, defineResizable } from '@statebloom/view';
 import { defineCombobox, defineCommand } from '@statebloom/view/overlays';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { setOptions } from './declared.test.support.js';
 import * as ui from './index.js';
 
 beforeAll(() => {
@@ -48,7 +47,7 @@ function mount<T extends HTMLElement = Configured>(
 }
 
 const configured = (options: object) => (el: Configured) => {
-  setOptions(el, options);
+  Object.assign(el, options);
 };
 const inside = <T extends HTMLElement = HTMLElement>(el: Element, selector: string): T => {
   const found = el.querySelector<T>(selector);
@@ -156,7 +155,7 @@ describe('<sb-slider>', () => {
     'with %s, reports input while it is dragged and one change on release',
     async (_name, mode) => {
       const { el, heard } = mount('sb-slider', (slider: Configured) => {
-        setOptions(slider, { label: 'Level', mode });
+        Object.assign(slider, { label: 'Level', mode });
       });
       const track = inside(el, '[data-slider-track]');
       // No stylesheet in a test: the track has no box of its own.
@@ -254,7 +253,7 @@ describe('text that only filters', () => {
   it('reports nothing from <sb-command>', async () => {
     const { el, heard } = mount(
       'sb-command',
-      configured({ items: [{ id: 'a', label: 'Ada', run: vi.fn() }], label: 'Run' })
+      configured({ items: [{ id: 'a', label: 'Ada' }], label: 'Run' })
     );
     await userEvent.click(inside(el, 'input'));
     await userEvent.keyboard('ad');

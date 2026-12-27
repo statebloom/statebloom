@@ -1,6 +1,6 @@
 ---
 '@statebloom/view': minor
-'@statebloom/ui': patch
+'@statebloom/ui': minor
 ---
 
 `<sb-combobox>` and `<sb-command>` work from HTML, as the elements of `@statebloom/ui` do (#629). Each option is
@@ -32,3 +32,17 @@ change the text and the icon in the trigger at any time.
 **Breaking:** `reportInput()`, `reportChange()` and `reportChoice()` take no callback, and an element made with
 `formControl()` has no `configuredControl()`, `submitName()` and `hostWroteName()`. Migration: call your
 callback after the function, and declare `name`, `required` and `disabled` as options.
+
+`<sb-overlay>` is opened with its `open` attribute or property and takes `heading`, `description`, `placement`,
+`size`, `alert` and `persistent` as attributes, and `body`, `initialFocus`, `fallbackFocus` and `beforeClose` as
+properties. When the user closes it, `open` is false and `overlay-close` fires. Clearing `open` from code
+closes it at once, returns focus and fires nothing.
+
+**Breaking:** `<sb-overlay>` has no `configuration` property and no `dispose()`, and `OverlayConfiguration` is
+gone. Migration: set the options as properties and `open = true`; close it with `open = false`. `title` is
+`heading`, `content` is `body`, `dismissable: false` is `persistent`, `role: 'alertdialog'` is `alert`, and
+`onClose` is the event `overlay-close`.
+
+**Breaking:** `dialog()`, `alertDialog()` and `drawer()` take `heading` in place of `title`, and `persistent: true`
+in place of `dismissable: false`. `update()` shows the new options at the end of the current task, and
+`destroy()` during the exit animation of a drawer no longer calls `onClose`.

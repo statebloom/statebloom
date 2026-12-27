@@ -8,14 +8,15 @@
 //   • What `dialog()` itself adds (the `role="dialog"` vs `role="alertdialog"` distinction, the
 //     message/body/actions body shape, and the handle) is asserted only here.
 //
-// The `dialog()` role assertion is also a guard: `OverlayElement`'s `role` field must default to
-// rendering no attribute at all (a native `<dialog>` opened with `showModal()` already exposes the
+// The `dialog()` role assertion is also a guard: an `OverlayElement` without `alert` must render no
+// `role` at all (a native `<dialog>` opened with `showModal()` already exposes the
 // implicit `dialog` role), so the element's other consumers render no explicit role.
 import './test-setup.js';
-import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html } from '@statebloom/view';
-import type { OverlayConfiguration } from '@statebloom/view/overlays';
-import { alertDialog, dialog, type DialogHandle, type DialogOptions } from './dialog.js';
+import type { OverlayElement } from '@statebloom/view/overlays';
+import { taskEnd } from './declared.test.support.js';
+import { alertDialog, dialog, type DialogOptions } from './dialog.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -51,7 +52,7 @@ function openConfirmShape(overrides: Partial<DialogOptions> = {}): {
     message: 'This cannot be undone.',
     onClose,
     testId: 'modal.confirm',
-    title: 'Remove Member',
+    heading: 'Remove Member',
     ...overrides,
   });
   return { onCancel, onClose, onConfirm };
@@ -84,8 +85,7 @@ describe('dialog() a11y', () => {
     expect(element.getAttribute('data-testid')).toBe('modal.confirm');
   });
 
-  // The `role` field on OverlayConfiguration must default to rendering nothing, so consumers that do
-  // not set it render no role attribute. `<dialog>` + `showModal()` already maps to the implicit
+  // `<dialog>` + `showModal()` already maps to the implicit
   // `dialog` role, so an explicit attribute would be redundant.
   it('renders NO explicit role attribute — the native <dialog> implicit role stands', () => {
     openConfirmShape();
@@ -132,7 +132,7 @@ describe('dialog() a11y', () => {
 
   it('omits the actions row entirely when no actions are supplied', () => {
     const onClose = vi.fn();
-    dialog({ message: 'Nothing to decide.', onClose, title: 'Notice' });
+    dialog({ message: 'Nothing to decide.', onClose, heading: 'Notice' });
     expect(document.body.querySelector('[data-dialog-actions]')).toBeNull();
   });
 
@@ -143,15 +143,15 @@ describe('dialog() a11y', () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    it('does not close on Escape when dismissable is false', () => {
-      const { onClose } = openConfirmShape({ dismissable: false });
+    it('does not close on Escape when it is persistent', () => {
+      const { onClose } = openConfirmShape({ persistent: true });
       // Cancelable, as the browser fires it while the page may still veto Escape.
       dialogOf().dispatchEvent(new Event('cancel', { cancelable: true }));
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('still closes via the explicit close control when dismissable is false', () => {
-      const { onClose } = openConfirmShape({ dismissable: false });
+    it('still closes via the explicit close control when it is persistent', () => {
+      const { onClose } = openConfirmShape({ persistent: true });
       closeButtonOf().click();
       expect(onClose).toHaveBeenCalledTimes(1);
     });
@@ -178,8 +178,8 @@ describe('dialog() a11y', () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('does not close on a genuine backdrop click when dismissable is false', () => {
-      const { onClose } = openConfirmShape({ dismissable: false });
+    it('does not close on a genuine backdrop click when it is persistent', () => {
+      const { onClose } = openConfirmShape({ persistent: true });
       const element = dialogOf();
       stubDialogRect(element);
       element.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 10, clientY: 10 }));
@@ -248,7 +248,7 @@ describe('dialog() a11y', () => {
   describe('the handle', () => {
     it('destroy() removes the element without firing onClose, and is idempotent', () => {
       const onClose = vi.fn();
-      const handle = dialog({ onClose, title: 'Disposable' });
+      const handle = dialog({ onClose, heading: 'Disposable' });
       expect(document.body.querySelector('sb-overlay')).not.toBeNull();
       handle.destroy();
       handle.destroy();
@@ -256,21 +256,42 @@ describe('dialog() a11y', () => {
       expect(onClose).not.toHaveBeenCalled();
     });
 
-    it('update() re-renders the merged options in place', () => {
+    it('update() shows the merged options at the end of the task', async () => {
       const onClose = vi.fn();
-      const handle = dialog({ message: 'Before.', onClose, title: 'Editable' });
-      handle.update({ message: 'After.', title: 'Edited' });
+      const handle = dialog({ message: 'Before.', onClose, heading: 'Editable' });
+      handle.update({ message: 'After.', heading: 'Edited' });
+      await taskEnd();
       expect(overlayOf().querySelector('h2')!.textContent).toContain('Edited');
       expect(
         document.body.querySelector<HTMLElement>('[data-dialog-message]')!.textContent
       ).toContain('After.');
     });
 
-    it('update() after destroy() is a no-op', () => {
+    it('update() without an option puts its default back', async () => {
+      const handle = dialog({ description: 'Why', onClose: () => {}, heading: 'Move', size: 'xl' });
+      handle.update({ description: undefined, size: undefined } as object);
+      await taskEnd();
+      expect(document.querySelector('[data-overlay-description]')).toBeNull();
+      expect(dialogOf().className).toContain('max-w-md');
+    });
+
+    it('does not hear the close of an overlay in its body', async () => {
       const onClose = vi.fn();
-      const handle = dialog({ onClose, title: 'Gone' });
+      const inner = document.createElement('sb-overlay') as OverlayElement;
+      dialog({ body: inner, onClose, heading: 'Outer' });
+      Object.assign(inner, { body: 'Inner', heading: 'Inner', open: true });
+      await inner.updateComplete;
+      inner.querySelector<HTMLElement>('[data-overlay-close]')!.click();
+      expect(inner.open).toBe(false);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it('update() after destroy() is a no-op', async () => {
+      const onClose = vi.fn();
+      const handle = dialog({ onClose, heading: 'Gone' });
       handle.destroy();
-      handle.update({ title: 'Still gone' });
+      handle.update({ heading: 'Still gone' });
+      await taskEnd();
       expect(document.body.querySelector('sb-overlay')).toBeNull();
     });
   });
@@ -285,7 +306,7 @@ describe('dialog() action onSelect rejection', () => {
     dialog({
       actions: [{ label: 'Save', onSelect: () => Promise.reject(failure), variant: 'primary' }],
       onClose: vi.fn(),
-      title: 'Rejects',
+      heading: 'Rejects',
     });
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     // If this promise were unhandled, vitest would fail this test (or the whole file) on the Node
@@ -310,7 +331,7 @@ describe('dialog() action onSelect rejection', () => {
         },
       ],
       onClose: vi.fn(),
-      title: 'Throws',
+      heading: 'Throws',
     });
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     await Promise.resolve();
@@ -326,7 +347,7 @@ describe('dialog() action onSelect rejection', () => {
         { label: 'Save', onSelect: () => Promise.reject(new Error('boom')), variant: 'primary' },
       ],
       onClose: vi.fn(),
-      title: 'Rejects',
+      heading: 'Rejects',
     });
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     await Promise.resolve();
@@ -352,7 +373,7 @@ describe('dialog() action onSelect rejection', () => {
     handle = dialog({
       actions: [{ label: 'Confirm', onSelect, variant: 'primary' }],
       onClose: vi.fn(),
-      title: 'Sync order',
+      heading: 'Sync order',
     });
     document.body.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!.click();
     expect(onSelect).toHaveBeenCalledTimes(1);
@@ -372,7 +393,7 @@ describe('alertDialog() a11y', () => {
       description: 'Your unsaved edits will be discarded.',
       onClose,
       testId: 'modal.alert',
-      title: 'Discard changes?',
+      heading: 'Discard changes?',
       ...overrides,
     });
     return { onClose };
@@ -408,14 +429,6 @@ describe('alertDialog() a11y', () => {
     expect(document.activeElement).toBe(field);
   });
 
-  // Type-level: `tsc` checks this. Property syntax, because a method signature would be compared
-  // bivariantly and hide a narrower option type.
-  it('returns a handle assignable to a host handle over OverlayConfiguration', () => {
-    expectTypeOf<DialogHandle>().toExtend<{
-      update: (partial: Partial<OverlayConfiguration>) => void;
-    }>();
-  });
-
   // WAI-ARIA APG: `alertdialog` is for a message that interrupts the user's workflow and requires a
   // response. Unlike `dialog()`, the role is explicit: no native element maps to it.
   it('renders role="alertdialog" on the native <dialog>', () => {
@@ -434,7 +447,7 @@ describe('alertDialog() a11y', () => {
     expect(element.getAttribute('aria-describedby')).toBe(description.id);
   });
 
-  it('stays labelled, focus-trapped and Escape-dismissable like any other dialog', () => {
+  it('stays labelled, focus-trapped and closable with Escape like any other dialog', () => {
     const { onClose } = openAlert();
     const element = dialogOf();
     expect(element.getAttribute('aria-labelledby')).toBe(overlayOf().querySelector('h2')!.id);
@@ -443,9 +456,9 @@ describe('alertDialog() a11y', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // Deliberately not forced to `dismissable: false`; see packages/ui/DESIGN.md, "dialog.ts", for the argument.
-  it('honours an explicit dismissable: false without making it the default', () => {
-    const { onClose } = openAlert({ dismissable: false });
+  // Deliberately not forced to be `persistent`; see packages/ui/DESIGN.md, "dialog.ts", for the argument.
+  it('honours an explicit `persistent` without making it the default', () => {
+    const { onClose } = openAlert({ persistent: true });
     dialogOf().dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -459,7 +472,7 @@ describe('dialog() update() preserves in-progress content', () => {
       actions: actions(false),
       body: html`<textarea data-draft></textarea>`,
       onClose: () => {},
-      title: 'Rename',
+      heading: 'Rename',
     });
     const ta = document.querySelector<HTMLTextAreaElement>('[data-draft]')!;
     ta.focus();
@@ -482,7 +495,7 @@ describe('dialog() update() preserves in-progress content', () => {
       body: html`<textarea data-draft></textarea>`,
       message: 'one',
       onClose: () => {},
-      title: 'Rename',
+      heading: 'Rename',
     });
     const ta = document.querySelector('[data-draft]')!;
     const messageNode = document.querySelector('[data-dialog-message]')!;
@@ -502,7 +515,7 @@ describe('dialog() actions can submit a form', () => {
         <input name="t" />
       </form>`,
       onClose: () => {},
-      title: 'Edit',
+      heading: 'Edit',
     });
     const save = document.querySelector<HTMLButtonElement>('[data-dialog-actions] button')!;
     expect(save.getAttribute('form')).toBe('edit-form');
@@ -515,7 +528,7 @@ describe('dialog() actions can submit a form', () => {
     dialog({
       actions: [{ label: 'Cancel', onSelect: () => {} }],
       onClose: () => {},
-      title: 'x',
+      heading: 'x',
     });
     expect(document.querySelector('[data-dialog-actions] button')!.getAttribute('type')).toBe(
       'button'

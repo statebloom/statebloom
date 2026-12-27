@@ -13,7 +13,6 @@ import viewManifest from '../../view/custom-elements.json' with { type: 'json' }
 import uiManifest from '../custom-elements.json' with { type: 'json' };
 import * as view from '@statebloom/view';
 import * as overlays from '@statebloom/view/overlays';
-import { setOptions } from './declared.test.support.js';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
 
@@ -86,7 +85,7 @@ const press = (selector: string, keys: string) => async (el: FormControl) => {
 const configured =
   (options: object = {}) =>
   (el: FormControl) =>
-    setOptions(el, { label: LABEL, ...options });
+    Object.assign(el, { label: LABEL, ...options });
 const choices = [
   { label: 'A', value: 'a' },
   { label: 'B', value: 'b' },
@@ -698,7 +697,7 @@ const others: readonly Other[] = [
   {
     act: click('[data-tab-value="b"]'),
     configure: (el) => {
-      setOptions(el, {
+      Object.assign(el, {
         label: LABEL,
         value: 'a',
         tabs: [

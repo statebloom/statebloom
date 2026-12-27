@@ -33,7 +33,7 @@ export const section: GallerySection = {
       let draft = '';
       const handle = drawer({
         placement,
-        title: 'Filter tasks',
+        heading: 'Filter tasks',
         description: 'Show only tasks whose title contains the text.',
         body: input({
           autocomplete: 'off',

@@ -35,7 +35,7 @@ window.openDrawer = (placement, direction) => {
   document.documentElement.dir = direction;
   const body = document.createElement('p');
   body.textContent = 'Filters';
-  window.handle = drawer({ placement, title: 'Panel', body, onClose: () => window.handle.destroy() });
+  window.handle = drawer({ placement, heading: 'Panel', body, onClose: () => window.handle.destroy() });
   const box = document.querySelector('dialog').getBoundingClientRect();
   return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
 };

@@ -36,8 +36,9 @@ function mount(markup: string): OverlayElement {
   const content = document.createElement('div');
   content.innerHTML = markup;
   const element = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(element, { body: content, heading: 'Rename project', open: true });
+  element.addEventListener('overlay-close', () => element.remove());
   document.body.append(element);
-  element.configuration = { content, onClose: () => element.remove(), title: 'Rename project' };
   return element;
 }
 

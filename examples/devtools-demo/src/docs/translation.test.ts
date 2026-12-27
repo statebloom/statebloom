@@ -20,33 +20,32 @@ afterEach(() => {
 
 function mountOverlay(): { closeLabel: () => string | null; overlay: OverlayElement } {
   const overlay = document.createElement('sb-overlay') as OverlayElement;
+  Object.assign(overlay, { body: 'Text', heading: 'Settings', open: true });
   document.body.append(overlay);
-  overlay.configuration = {
-    content: document.createElement('p'),
-    onClose: () => {},
-    title: 'Settings',
-  };
   return {
     closeLabel: () => overlay.querySelector('[data-overlay-close]')!.getAttribute('aria-label'),
     overlay,
   };
 }
 
-it('changes the text of a mounted element with the language, and of one element alone', () => {
+it('changes the text of a mounted element with the language, and of one element alone', async () => {
   const { closeLabel, overlay } = mountOverlay();
   expect(closeLabel()).toBe('Close dialog');
   changeLanguage('de-AT');
+  await overlay.updateComplete;
   expect(closeLabel()).toBe('Dialog schließen');
   nameCloseButton(overlay);
+  await overlay.updateComplete;
   expect(closeLabel()).toBe('Leave the settings');
 });
 
-it('shows a translation that loads later', () => {
+it('shows a translation that loads later', async () => {
   provideLoadedMessages();
   changeLanguage('fr');
-  const { closeLabel } = mountOverlay();
+  const { closeLabel, overlay } = mountOverlay();
   expect(closeLabel()).toBe('Close dialog');
   addTranslation('fr', { overlay: { close: 'Fermer la fenêtre' } });
+  await overlay.updateComplete;
   expect(closeLabel()).toBe('Fermer la fenêtre');
   provideMessages(undefined);
 });

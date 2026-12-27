@@ -4,7 +4,6 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineDatePicker } from './date-picker.js';
-import { setOptions } from './declared.test.support.js';
 import { defineInput } from './input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineTextarea } from './textarea.js';
@@ -22,7 +21,7 @@ afterEach(() => {
 
 function mount(tag: string, options: object): HTMLElement {
   const el = document.createElement(tag);
-  setOptions(el, options);
+  Object.assign(el, options);
   document.body.append(el);
   return el;
 }

@@ -40,7 +40,7 @@ export const section: GallerySection = {
 
     function openPalette(): void {
       const handle = dialog({
-        title: 'Command palette',
+        heading: 'Command palette',
         body: command({
           items: COMMANDS,
           label: 'Commands',

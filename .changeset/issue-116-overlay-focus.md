@@ -7,9 +7,9 @@
 elements are Tab stops, not with a CSS selector, so Tab no longer leaves a dialog for `<body>` when
 it ends in an `<input type="hidden">`, a `tabindex="-1"` control, or a hidden, inert or disabled one;
 `summary` and `contenteditable` elements count as Tab stops. An `autofocus` element in the content
-keeps focus on open instead of being overridden, and the new `OverlayConfiguration.initialFocus`
+keeps focus on open instead of being overridden, and the new `initialFocus`
 names the element to focus. When the element focused before the dialog opened has left the document,
-focus goes to the new `OverlayConfiguration.fallbackFocus()` or, without it, to the page's `<main>`
+focus goes to the new `fallbackFocus()` or, without it, to the page's `<main>`
 landmark. Removing an open overlay now restores focus too. `PopoverElement` uses the same Tab-stop
 test for its initial focus (#116).
 

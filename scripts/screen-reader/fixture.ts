@@ -70,7 +70,7 @@ const CASES: Record<string, () => TemplateResult> = {
     defineToaster();
     const open = (): void => {
       const handle = dialog({
-        title: 'Edit member',
+        heading: 'Edit member',
         actions: [
           {
             label: 'Apply',

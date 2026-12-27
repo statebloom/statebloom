@@ -94,8 +94,8 @@ describe('configureTagPrefix() before defineX()', () => {
 
   it('dialog(), drawer() and an element factory use prefixed elements', () => {
     configureTagPrefix('acme');
-    const d = dialog({ title: 'T', onClose: () => {} });
-    const w = drawer({ placement: 'inline-end', title: 'T', onClose: () => {} });
+    const d = dialog({ heading: 'T', onClose: () => {} });
+    const w = drawer({ placement: 'inline-end', heading: 'T', onClose: () => {} });
     render(checkbox({ label: 'L' }), document.body);
     expect(customElements.get('acme-overlay')).toBeDefined();
     expect(customElements.get('sb-overlay')).toBeUndefined();

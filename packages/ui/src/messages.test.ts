@@ -13,7 +13,6 @@ import { messageLocale, provideMessages } from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
 import { taskEnd } from './declared.test.support.js';
 import * as forms from './forms/index.js';
-import { setOptions } from './declared.test.support.js';
 import * as ui from './index.js';
 import { de } from './messages.de.test.support.js';
 import type { MessageCatalog } from './messages.js';
@@ -140,9 +139,9 @@ const rows: readonly Row[] = [
   },
   {
     options: {
-      content: document.createElement('p'),
-      onClose: () => {},
-      title: 'Settings',
+      body: 'Text',
+      heading: 'Settings',
+      open: true,
     },
     english: 'Close dialog',
     german: 'Dialog schließen',
@@ -212,7 +211,7 @@ const rows: readonly Row[] = [
     tag: 'sb-sync-status',
   },
   {
-    options: { ...grid, caption: 'People' },
+    options: { configuration: { ...grid, caption: 'People' } },
     english: 'Activate to sort',
     german: 'Zum Sortieren aktivieren',
     own: { sort: 'Press to sort' },
@@ -232,7 +231,7 @@ const rows: readonly Row[] = [
     tag: 'sb-toaster',
   },
   {
-    options: { ...grid, label: 'People' },
+    options: { configuration: { ...grid, label: 'People' } },
     english: 'Row 2 of 2',
     german: 'Zeile 2 von 2',
     own: { row: (position: number) => `Person ${position}` },
@@ -253,7 +252,7 @@ function mount({ html = '', open, options, tag }: Row): TextElement {
   document.body.append(form);
   const el = document.createElement(tag) as TextElement;
   el.innerHTML = html;
-  if (options !== undefined) setOptions(el, options);
+  if (options !== undefined) Object.assign(el, options);
   form.append(el);
   open?.(el);
   return el;
@@ -371,22 +370,24 @@ describe('the functions that render or open something', () => {
     stop();
   });
 
-  it('dialog() and drawer() take messages, also in an update', () => {
+  it('dialog() and drawer() take messages, also in an update', async () => {
     provideMessages((locale) => (locale === 'de' ? de : undefined));
     for (const handle of [
-      ui.dialog({ messages: { close: 'Leave' }, onClose: () => {}, title: 'A' }),
+      ui.dialog({ messages: { close: 'Leave' }, onClose: () => {}, heading: 'A' }),
       ui.drawer({
         messages: { close: 'Leave' },
         onClose: () => {},
         placement: 'inline-end',
-        title: 'A',
+        heading: 'A',
       }),
     ]) {
       const close = (): string | null | undefined => label('[data-overlay-close]')(document.body);
       expect(close()).toBe('Leave');
       handle.update({ messages: {} });
+      await taskEnd();
       expect(close()).toBe('Close dialog');
       messageLocale.set('de');
+      await taskEnd();
       expect(close()).toBe('Dialog schließen');
       messageLocale.set(undefined);
       handle.destroy();

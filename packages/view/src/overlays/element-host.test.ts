@@ -14,7 +14,7 @@ const early = new Map<string, HTMLElement>();
 const EARLY: ReadonlyArray<readonly [tag: string, properties: object]> = [
   ['sb-combobox', { label: 'City', options: [] }],
   ['sb-command', { items: [], label: 'Actions' }],
-  ['sb-overlay', { configuration: { content: html`Body`, onClose: noop, title: 'Rename' } }],
+  ['sb-overlay', { body: html`Body`, heading: 'Rename', open: true }],
   ['sb-popover', { align: 'end' }],
   ['sb-tooltip', { placement: 'bottom' }],
 ];
@@ -52,6 +52,7 @@ describe('properties assigned before the tag is defined', () => {
 
   it('open an overlay', () => {
     expect(early.get('sb-overlay')!.innerHTML).toContain('Rename');
+    expect(early.get('sb-overlay')).toMatchObject({ open: true });
   });
 
   it('keep a popover alignment and a tooltip placement', () => {
@@ -62,14 +63,10 @@ describe('properties assigned before the tag is defined', () => {
   });
 });
 
-describe('an overlay configured before it is in the document', () => {
+describe('an overlay set up before it is in the document', () => {
   it('opens when it is inserted, and stays closed when only moved after a close', () => {
     const overlay = document.createElement('sb-overlay');
-    overlay.configuration = {
-      content: document.createElement('p'),
-      onClose: noop,
-      title: 'Rename',
-    };
+    Object.assign(overlay, { body: document.createElement('p'), heading: 'Rename', open: true });
     document.body.append(overlay);
     const dialog = overlay.querySelector('dialog')!;
     expect(dialog.open).toBe(true);

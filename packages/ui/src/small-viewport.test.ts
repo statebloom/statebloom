@@ -274,7 +274,7 @@ describe('a dialog header longer than the screen', () => {
   const message = 'Members lose access at once. '.repeat(20).trim();
 
   const open = (placement: DrawerPlacement | 'center'): HTMLDialogElement => {
-    const options = { description, message, onClose() {}, title };
+    const options = { description, message, onClose() {}, heading: title };
     handle = placement === 'center' ? dialog(options) : drawer({ ...options, placement });
     return document.querySelector('dialog')!;
   };
@@ -324,7 +324,7 @@ describe('a dialog header longer than the screen', () => {
   });
 
   it('wraps a title of one unbroken word', () => {
-    handle = dialog({ message: 'Body', onClose() {}, title: 'reconciliation_'.repeat(6) });
+    handle = dialog({ message: 'Body', onClose() {}, heading: 'reconciliation_'.repeat(6) });
     const surface = document.querySelector('dialog')!;
     expect(insideViewport(surface.querySelector('[data-overlay-close]')!)).toBe(true);
     const heading = surface.querySelector('h2')!.getBoundingClientRect();
