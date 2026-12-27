@@ -16,6 +16,8 @@ export interface Stored {
 }
 
 export interface OpenOptions {
+  /** `createStore`'s limit for this boot; its default when absent. */
+  bootTimeoutMs?: number;
   dataDir: string;
   /** With {@link single}: the server answers each write, and {@link harness.sent} records it. */
   online?: true;
@@ -95,6 +97,7 @@ const harness = {
       userId: options.userId ?? 'user-a',
       worker,
       workspaceId: WS,
+      ...(options.bootTimeoutMs === undefined ? {} : { bootTimeoutMs: options.bootTimeoutMs }),
       ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
     });
     store.onWorkerError((_, context) => failures.push(context?.['failure']));
