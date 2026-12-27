@@ -153,6 +153,12 @@ const TESTING_README = publicSourceUrl('packages/testing/README.md');
   </p>
 
   <p>
+    An application that writes a store core of its own for <code>@statebloom/local-first</code> checks
+    it with <code>expectStoreCore(createCore, samples)</code>, which lists the rules it breaks. See
+    <a href="/local-first-sync/#store-worker">The store worker</a>.
+  </p>
+
+  <p>
     The <a href={TESTING_README}>package README</a> has the full list, the DOM shims in
     <code>@statebloom/testing/setup</code>, and <code>renderSnapshot</code> for checking that nothing
     else in a subtree changed. The <a href="/api/testing/"><code>@statebloom/testing</code> API

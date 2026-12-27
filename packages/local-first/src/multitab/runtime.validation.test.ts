@@ -79,19 +79,19 @@ describe('createMultiTabRuntime channel validation', () => {
       42,
       null,
       { clientId: 'tab-b', type: 'promote' },
-      { event: { kind: 'synced', syncId: 'sync-1' }, type: 'event' },
+      { event: { kind: 'synced', requestId: 'sync-1' }, type: 'event' },
       { clientId: 'tab-b', event: { kind: 'synced' }, type: 'event' },
       { clientId: 'tab-b', event: 'ready', type: 'event' },
       { epoch: '2', type: 'leader-announce' },
     ];
     for (const data of malformed) channel.onmessage?.({ data });
     channel.onmessage?.({
-      data: { clientId: 'tab-b', event: { kind: 'synced', syncId: 'sync-1' }, type: 'event' },
+      data: { clientId: 'tab-b', event: { kind: 'synced', requestId: 'sync-1' }, type: 'event' },
     });
 
     expect(events).toEqual([
       { isLeader: false, kind: 'role' },
-      { kind: 'synced', syncId: 'sync-1' },
+      { kind: 'synced', requestId: 'sync-1' },
     ]);
     expect(warn).toHaveBeenCalledTimes(malformed.length);
   });
@@ -115,7 +115,7 @@ const REQUESTS = {
       { key: { id: 'n-2' }, op: 'delete' },
     ],
     kind: 'sync',
-    syncId: 'sync-1',
+    requestId: 'sync-1',
     table: 'notes',
     trace: 'tr/span',
   },
@@ -206,7 +206,7 @@ const EVENTS = {
   emitted: { intentId: 'i-1', kind: 'emitted' },
   role: { isLeader: true, kind: 'role' },
   pong: { kind: 'pong' },
-  synced: { error: 'gone', kind: 'synced', syncId: 'sync-1', trace: 'tr/span' },
+  synced: { error: 'gone', kind: 'synced', requestId: 'sync-1', trace: 'tr/span' },
 } satisfies { [K in StoreEvent['kind']]: Extract<StoreEvent, { kind: K }> };
 
 describe('channelMessageSchema', () => {

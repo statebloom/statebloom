@@ -395,6 +395,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.3
         version: 0.6.3
+      '@statebloom/testing':
+        specifier: workspace:*
+        version: link:../testing
       '@statebloom/view':
         specifier: workspace:*
         version: link:../view

@@ -11,6 +11,12 @@
 import type { ProjectionResult } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
 
+/** The rows a subscription asked for with `setWindow`: `start` is the first, `end` the one after the last. */
+export interface ProjectionWindow {
+  readonly end: number;
+  readonly start: number;
+}
+
 export interface ProjectionDefinition<Params, Row> {
   /**
    * Backing-kind discriminant for `RegisteredProjection`. Absent (or `'engine'`) means
@@ -19,14 +25,23 @@ export interface ProjectionDefinition<Params, Row> {
   readonly kind?: 'engine';
   /** Stable concept name, e.g. 'blocked', 'my-work'. Unique within a registry. */
   readonly name: string;
-  /** Author once with Kysely, compile, execute over PGlite. */
-  query(engine: PgliteEngine, params: Params): Promise<ProjectionResult<Row>>;
+  /**
+   * Author once with Kysely, compile, execute over PGlite. `window` is what the subscription last asked
+   * for with `setWindow`, and absent until it did and for a one-shot read: the rows are then those the
+   * `params` or the definition choose. A definition that takes no window ignores it.
+   */
+  query(
+    engine: PgliteEngine,
+    params: Params,
+    window?: ProjectionWindow
+  ): Promise<ProjectionResult<Row>>;
   /** Row identity for incremental delta diffing. */
   rowEq(a: Row, b: Row): boolean;
   /**
-   * The store tables `query` reads. A store core may then re-run a subscription after a
-   * sync only when the sync changed one of them. Absent means undeclared: a core
-   * that filters re-runs the subscription after every sync, so it is never left stale.
+   * The store tables `query` reads, the base table of each overlay among them, and `intents` only when
+   * it reads that table itself. A store core then re-runs a subscription only after a change to one of
+   * them. Absent means undeclared: the subscription is re-run after every change, so it is never left
+   * stale.
    */
   readonly tables?: ReadonlyArray<string>;
 }
@@ -49,8 +64,8 @@ export interface CoordinatorProjectionDefinition<State, Row> {
   /** Row identity for incremental delta diffing. */
   rowEq(a: Row, b: Row): boolean;
   /**
-   * The store tables whose sync changes `State`, as on `ProjectionDefinition`. Absent:
-   * every sync re-runs the subscription.
+   * The store tables whose rows or writes change `State`, as on `ProjectionDefinition`. Absent:
+   * every change re-runs the subscription.
    */
   readonly tables?: ReadonlyArray<string>;
 }

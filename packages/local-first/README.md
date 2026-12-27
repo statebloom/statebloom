@@ -10,10 +10,10 @@ bookmark manager), built on this package alone.
 
 ## Two entry points
 
-| Entry point                        | For                                                                                                                                                                                             | Stability                   |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| `@statebloom/local-first`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync. | Stable, curated public API. |
-| `@statebloom/local-first/internal` | A composition root wiring its own store worker: the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction, the multi-tab runtime.                       | Deeper, less-stable seam.   |
+| Entry point                        | For                                                                                                                                                                                               | Stability                   |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| `@statebloom/local-first`          | Ordinary feature/write-path code: projection contracts, the intent machine, the write-path coordinator, `EntityMutationAdapter`, `optimisticEntity`, the schema loader, the store handle, sync.   | Stable, curated public API. |
+| `@statebloom/local-first/internal` | A composition root wiring its own store worker: the default store core, the PGlite engine handle, the Kysely query builder, the windowed-delta differ, workspace eviction, the multi-tab runtime. | Deeper, less-stable seam.   |
 
 `src/index.guard.test.ts` pins what the `@statebloom/local-first` entry exports: it fails when an
 export names an app entity, or when one of the deliberately excluded adapters or sources returns.
@@ -79,7 +79,8 @@ the other requests it posts. Each span's context rides on the request as its opt
 `inspect()` merges them into the snapshot's `traces`. Omit `trace`, or pass `enabled: false`, and each
 call site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
 
-A worker joins the trace by wrapping its store core factory:
+A worker joins the trace with `createStoreCore`'s `trace` option, whose spans the snapshot of
+`inspect()` holds beside the page's. A core of your own is wrapped at its factory:
 `withTracing((emit, begin) => createCore(emit, begin), { sink })` (from
 `@statebloom/local-first/internal`) opens a `worker/<kind>` span for each request as a child of the
 request's `trace`, hands the core that span's context as the request's `trace`, and stamps the
@@ -114,7 +115,7 @@ A store core times its boot with `createBootTimer` (from `@statebloom/local-firs
 marks `engine-ready` when the engine is open, `schema-loaded` when the boot schema is applied and
 `first-query` when the first query has returned, then sends `finish()`'s `BootTiming` (each phase's
 time since the timer started, and `totalMs`) as the `ready` event's `timing`, with `warm` saying
-whether the engine was already open. The package sets no boot budget: your schema, engine and
+whether the engine was already open. `createStoreCore` marks the first two. The package sets no boot budget: your schema, engine and
 the devices you target decide what a boot should cost, so measure them and check the timing in
 your core.
 
@@ -133,6 +134,266 @@ if (timing.totalMs > (warm ? BUDGET_MS.warm : BUDGET_MS.cold)) {
 }
 ```
 
+## A store worker
+
+A store that survives a reload runs in a worker. `createStoreCore`, from
+`@statebloom/local-first/internal`, is everything such a worker needs but the parts that are yours: the
+schema, the tables, the projections and the way a write reaches your server. This is a complete one, for
+an application with notes. Its schema:
+
+```ts
+// schema.ts
+import type { ClientSchema } from '@statebloom/local-first';
+
+export const schema = {
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
+  id uuid PRIMARY KEY,
+  workspace_id uuid NOT NULL,
+  title text NOT NULL,
+  revision integer NOT NULL,
+  deleted_at timestamptz
+);`,
+  version: 1,
+} satisfies ClientSchema;
+```
+
+And its worker:
+
+```ts
+// store.worker.ts
+import {
+  createHttpIntentSubmitPort,
+  optimisticEntity,
+  type EntityMutationAdapter,
+  type EntityOverlayDescriptor,
+  type ProjectionDefinition,
+} from '@statebloom/local-first';
+import {
+  createMultiTabRuntime,
+  createQueryBuilder,
+  createStoreCore,
+  type TabRequest,
+} from '@statebloom/local-first/internal';
+import { schema } from './schema.js';
+
+interface NoteRow {
+  id: string;
+  optimistic: boolean;
+  title: string;
+}
+
+const overlay: EntityOverlayDescriptor<never> = {
+  baseTable: 'notes',
+  passthroughTypes: {},
+  scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
+};
+
+// What the page subscribes to: store.source<{ limit: number }, NoteRow>('notes').
+const notes: ProjectionDefinition<{ limit: number }, NoteRow> = {
+  name: 'notes',
+  tables: ['notes'],
+  async query(engine, { limit }, { start, end } = { start: 0, end: limit }) {
+    const qb = createQueryBuilder<object>();
+    const shown = qb
+      .selectFrom(
+        optimisticEntity(qb, overlay, ['title'])
+          .$castTo<NoteRow & { deleted_at: string | null }>()
+          .as('t')
+      )
+      .where('t.deleted_at', 'is', null);
+    const page = shown
+      .select(['t.id', 't.title', 't.optimistic'])
+      .orderBy('t.title')
+      .orderBy('t.id')
+      .limit(end - start)
+      .offset(start)
+      .compile();
+    const total = shown.select((eb) => eb.fn.countAll<number>().as('n')).compile();
+    const { rows } = await engine.query<NoteRow>(page.sql, page.parameters);
+    const counted = await engine.query<{ n: number }>(total.sql, total.parameters);
+    return { count: Number(counted.rows[0]?.n ?? 0), rows, start };
+  },
+  rowEq: (a, b) => a.id === b.id && a.title === b.title && a.optimistic === b.optimistic,
+};
+
+// How this server takes a write and answers it.
+const mutation: EntityMutationAdapter = {
+  createAuditLabel: 'note.create',
+  createPath: (workspaceId) => `/workspaces/${workspaceId}/notes`,
+  updatePath: (workspaceId, id) => `/workspaces/${workspaceId}/notes/${id}`,
+  readRevision: (body) => (body as { revision?: number }).revision,
+  readConflict(body) {
+    const { current } = body as { current?: { revision: number } };
+    return current && { currentRevision: current.revision, currentValue: current };
+  },
+};
+
+const createCore = createStoreCore({
+  projections: [notes],
+  schema,
+  submit: (session) =>
+    createHttpIntentSubmitPort<{ title: string; workspace_id: string }>({
+      mutation,
+      async send({ body, method, path }) {
+        const auth = session.auth(); // what the page gave to store.setAuth
+        if (auth === undefined) throw new Error('not signed in yet'); // the write stays queued
+        const response = await fetch(`${auth.apiBaseUrl}${path}`, {
+          body: JSON.stringify(body),
+          headers: { authorization: `Bearer ${auth.token}`, 'content-type': 'application/json' },
+          method,
+        });
+        return { body: await response.json(), status: response.status };
+      },
+      workspaceId: session.workspaceId,
+    }),
+  tables: {
+    notes: { columns: ['title'], overlay, project: null, workspace: 'workspace_id' },
+  },
+});
+
+const runtime = createMultiTabRuntime({
+  createCore,
+  emitToTab: (event) => self.postMessage(event),
+  locks: navigator.locks,
+  openChannel: (name) => new BroadcastChannel(name),
+});
+
+self.onmessage = (e: MessageEvent<TabRequest>) => runtime.handleTabRequest(e.data);
+```
+
+`createMultiTabRuntime` lets the tabs of the application share the core, and works with one tab too. The
+page is in "Several tabs on one data directory".
+[`examples/reference-consumer`](../../examples/reference-consumer) is this wiring for another
+application, with a browser test of two tabs.
+
+### The table map
+
+`tables` has an entry for every table of the schema. What the sync feed writes, what the coordinator
+takes over from it and what a revocation deletes are derived from the one entry, so they cannot
+disagree.
+
+| Field            | What it says                                                                                                                                                                                      |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `columns`        | The columns the feed delivers. The id, the revision and every column the other fields name are added.                                                                                             |
+| `workspace`      | The column with the workspace id, or `null` for a table that is not scoped to the workspace.                                                                                                      |
+| `project`        | How a row belongs to a project, or `null`: `'self'` for the table of projects, `{ column }`, `{ column, through }` by way of another table, or `{ columns, through }` for a table of links to it. |
+| `overlay`        | The descriptor the table's projections pass to `optimisticEntity`.                                                                                                                                |
+| `idColumn`       | The key column, where neither the schema's `entities` nor the overlay names it and it is not `id`.                                                                                                |
+| `revisionColumn` | The version column, where the overlay does not name it and it is not `revision`.                                                                                                                  |
+
+A comment that belongs to the project of its task is
+`project: { column: 'task_id', through: 'tasks' }`, where `tasks` has `{ column: 'project_id' }`.
+`workspace` and `project` have no default: a table left out of a revocation would keep rows the user may
+no longer read. A map that leaves out a table, or contradicts the schema or an overlay, fails the boot
+with `ClientSchemaError`.
+
+### When a query runs again
+
+The core runs the query of an open subscription again after a write, an answer of the server, a delayed
+retry, a synced batch or an eviction, whether or not a page asked for it. A projection that lists its
+`tables` is run only when one of them changed. List the base table of each overlay it reads, and `intents`
+only if the query reads that table itself. A projection without `tables` is run after every change. A name the
+schema does not define fails the boot.
+
+The page first gets the whole window, then what changed in it. Changes made while a query runs are
+read by one more run. The queries run apart from the requests, so a write waits for one query at most.
+When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
+`context.failure` `'projection'`, and the next change runs the query again.
+
+`setWindow(start, end)` on a source reaches the projection's `query` as its third argument. A projection of `kind`
+`'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the conflicts, which are in no
+table of yours.
+
+### What else it does
+
+- `flush` does not hold up the requests behind it while the server answers.
+- `evict` with `'teardown'` keeps the synced rows. The next boot of the workspace shows them.
+- `setAuth` for another user than the store's is refused, with or without the multi-tab runtime.
+- `trace: {}` traces the requests and the write path (see "Tracing across the worker boundary").
+- `openEngine` replaces how the engine is opened, for a store that starts from a dump or for a query of
+  your own beside the core.
+- `onBootReport`, `onSubmitError`, `retryAttemptCap` and `scheduleRetry` are passed to
+  `bootCoordinator`.
+
+### Submit ports by table
+
+An application with several APIs gives each table its port with `createDispatchingSubmitPort`:
+`createDispatchingSubmitPort(tasks, { comments })` sends the writes to `comments` through one port and
+all others through the first.
+
+### A core of your own
+
+`StoreCore` is the interface between the runtime and a core. An application the default core does not
+fit writes its own, from the parts this package exports. The documentation of `StoreCore.handle` lists
+the rules it has to keep. `expectStoreCore` of `@statebloom/testing` checks them against a real engine:
+
+```ts
+// store-core.test.ts
+import { expectStoreCore } from '@statebloom/testing';
+import { it } from 'vitest';
+import { createCore } from './store-core.js'; // yours: (emit) => StoreCore
+
+const workspaceId = '7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b';
+
+it('keeps the rules of a store core', () =>
+  expectStoreCore(createCore, {
+    boot: { userId: 'user-1', workspaceId },
+    // A write and a synced batch that each change the projection's window.
+    emit: {
+      auditLabel: 'note.create',
+      change: { title: 'Written here', workspace_id: workspaceId },
+      entityId: '00000000-0000-4000-8000-000000000001',
+      entityTable: 'notes',
+      expectedRevision: 0,
+      id: '00000000-0000-4000-8000-000000000002',
+      ts: 1,
+    },
+    projection: { name: 'notes', params: { limit: 10 } },
+    sync: {
+      changes: [
+        {
+          op: 'upsert',
+          row: {
+            id: '00000000-0000-4000-8000-000000000003',
+            revision: 1,
+            title: 'Synced',
+            workspace_id: workspaceId,
+          },
+        },
+      ],
+      table: 'notes',
+    },
+  }));
+```
+
+It throws an error that lists every rule the core breaks. It does not test `flush`, whose answer waits
+for a server, nor what a revocation or a wipe leaves on disk.
+
+### The messages
+
+A request of the page carries a `requestId`, and the event that answers it carries the same one. The
+other events, such as the `delta` a sync causes, have none.
+
+| Request                    | Answer                                                           |
+| -------------------------- | ---------------------------------------------------------------- |
+| `boot`                     | `ready`                                                          |
+| `subscribe`                | the `delta` with the whole window                                |
+| `setWindow`                | the `delta` it causes, or `answered` when the window is the same |
+| `emit`                     | `emitted`                                                        |
+| `sync`                     | `synced`                                                         |
+| `inspect`                  | `inspection`                                                     |
+| `subscribeSyncState`       | the first `syncState`                                            |
+| `dispose`, `wipe`          | `closed`, which ends every other request too and may name none   |
+| the others                 | `answered`                                                       |
+| any that the core rejected | `error`                                                          |
+
+A `setWindow` that a later one replaced before it ran gets no answer. A `boot` is always first. A
+`wipe` names the user who signs out, and a store of another user is left alone. A `delta` lists in `writes`
+the ids of the writes its window now takes into account, and has no `delta` field when the window stayed
+the same. A tab of another version of the application may leave out the ids and the user. The leader then
+answers the tab whose request the core is on.
+
 ## Several tabs on one data directory
 
 Two tabs must not open one `dataDir` with an engine each. `createMultiTabRuntime`, from
@@ -149,10 +410,10 @@ any other host, such as a development server opened by its LAN address, so creat
 ```ts
 // store.worker.ts
 import { createMultiTabRuntime, type TabRequest } from '@statebloom/local-first/internal';
-import { createStoreCore } from './store-core.js'; // yours: (emit) => StoreCore
+import { createCore } from './store-core.js'; // `createStoreCore({ … })`: see "A store worker"
 
 const runtime = createMultiTabRuntime({
-  createCore: createStoreCore,
+  createCore,
   emitToTab: (event) => self.postMessage(event),
   locks: navigator.locks,
   openChannel: (name) => new BroadcastChannel(name),
@@ -182,10 +443,8 @@ store.onRole((isLeader) => {
 
 The library names the data directory: see "Where a store is kept".
 
-`createStoreCore` is the application's `StoreCore`. The runtime calls it in the tab that leads, and
-gives the core one request at a time through `handle`. The core answers `boot` with `ready` or an
-`error`, `emit` with `emitted`, `dispose` and `wipe` with `closed`, and the other requests as
-`StoreCore` and `StoreRequest` describe. The runtime answers `ping` itself. `onRole` reports `true`
+The runtime calls `createCore` in the tab that leads, and gives the core one request at a time through
+`handle`. The runtime answers `ping` itself. `onRole` reports `true`
 once the tab leads; a tab that leads does so until it closes. Without the runtime no role is
 reported and `onRole` stays at `false`, so do not wait for it there.
 
@@ -284,10 +543,10 @@ import {
   type StoreEvent,
   type StoreRequest,
 } from '@statebloom/local-first/internal';
-import { createStoreCore } from './store-core.js'; // yours: (emit) => StoreCore
+import { createCore } from './store-core.js'; // `createStoreCore({ … })`: see "A store worker"
 
 const emit = (event: StoreEvent) => self.postMessage(event);
-const core = createStoreCore(emit);
+const core = createCore(emit);
 
 function reportBootFailure(error: unknown) {
   const known =
@@ -385,7 +644,7 @@ user never gets it (see "Where a store is kept"). What follows about another use
   leader refuses another user's `setAuth` with an `error` (`context.failure` `'store-owner'`, seen
   through `onWorkerError`) and does not pass it to the core. A worker that hands requests straight
   to its core gets no such check: every `setAuth` reaches the core, whatever its `userId`, and the
-  submit port is not told the user. That core must compare `setAuth`'s `userId` with the one its
+  submit port is not told the user. `createStoreCore` checks it itself. A core of your own must compare `setAuth`'s `userId` with the one its
   `boot` named and, when they differ, keep the credentials it had and report the same error:
 
   ```ts
@@ -592,15 +851,16 @@ kernel is shown end to end, as a worked and executable example, in
 pnpm --filter reference-consumer test
 ```
 
-Copy its boot, `bootBookmarkWritePath` in `bookmark-app.ts`: `bootCoordinator` with the app's
-`schema`, the signed-in `userId` and its submit port. It loads the intent log from the store,
+Its store core, `createBookmarkCore` in `bookmark-store.ts`, is `createStoreCore` with the app's
+schema, table, projections and submit port. The boot is `bootCoordinator`'s, with the signed-in
+`userId`. It loads the intent log from the store,
 queues a write that was in flight when the app stopped again (in memory; its row stays `pending`),
 and starts sending the queued writes, so a write made offline or in flight is sent once after a
 reload ("reference consumer: unsent writes survive a reload"). A coordinator built with
 `createWritePathCoordinator` over an empty log still shows those writes, because the SQL overlay
 reads the `intents` table, but never sends them.
 
-Its `bookmark-host.ts` writes the sync feed into the `bookmarks` table with `createBaseTableSink`
+The core writes the sync feed into the `bookmarks` table with `createBaseTableSink`
 wrapped in `createSyncBackSink`, so a row delivered late does not regress the table and a server
 delete or `reset` removes rows from both the table and the coordinator ("reference consumer: the
 synced table follows the feed").
@@ -803,7 +1063,8 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
 - `createSyncBackSink` and `createSyncBackSinks` read the key and version of each synced row from
   `idColumn` and `revisionColumn` (defaults `'id'` and `'revision'`). Pass the same names as the
   table's `EntityOverlayDescriptor`, one pair per `SyncBackSinkEntry`; an upsert without a string
-  id or numeric revision in those columns is skipped with one `console.warn` per batch.
+  or integer id, or without a numeric revision, in those columns is skipped with one `console.warn` per
+  batch. An integer id is the entity id its text gives: `7` is the row of a write to `'7'`.
 
 There is no CRDT, no operational transform and no automatic field-level merge. Concurrent edits to
 different fields of one row still conflict, because the revision is per row.
@@ -963,7 +1224,8 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   every durable row, unsent writes included"; `examples/reference-consumer`, "a teardown keeps the
   unsent write, and the next boot of the workspace sends it").
 - A confirmed access withdrawal (`reason` `'revoked'`) is `revokeWorkspace`
-  (`@statebloom/local-first/internal`), which a store core calls instead of `evictWorkspace`:
+  (`@statebloom/local-first/internal`), which a store core calls instead of `evictWorkspace`.
+  `createStoreCore` does, with the columns of its table map. A core of your own passes them:
 
   ```ts
   await revokeWorkspace({
@@ -1097,7 +1359,7 @@ so the new leader lists it as a write not confirmed yet, and sends it again. Del
 listener is unsubscribed and when the store closes (`destroy`, `wipe`, another tab's wipe), and a
 waiting `syncState()` then rejects (`client.sync-state.test.ts`).
 
-The store core answers these reads with `createSyncStateFeed` from
+`createStoreCore` answers these reads. A core of your own does it with `createSyncStateFeed` from
 `@statebloom/local-first/internal`:
 
 ```ts

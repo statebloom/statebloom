@@ -13,6 +13,9 @@ import { describe, expect, it } from 'vitest';
 import readme from '../../README.md?raw';
 
 const SRC = decodeURIComponent(new URL('..', import.meta.url).pathname);
+// Where the examples are compiled: apart from the package's own modules, whose names they may have.
+const APP = `${SRC}readme-application/`;
+const CORE = '## A store worker\n';
 const TABS = '## Several tabs on one data directory\n';
 const CSP = '## Content-Security-Policy\n';
 
@@ -25,7 +28,7 @@ function examplesOf(heading: string): string[] {
 // What the examples leave to the application.
 const APPLICATION = {
   'store-core.ts': `import type { StoreCore, StoreEvent } from '@statebloom/local-first/internal';
-export declare function createStoreCore(emit: (event: StoreEvent) => void): StoreCore;`,
+export declare function createCore(emit: (event: StoreEvent) => void): StoreCore;`,
   'app.d.ts': `declare const userId: string;
 declare const workspaceId: import('@statebloom/core').WorkspaceId;
 declare function startSync(store: import('@statebloom/local-first').StoreHandle): void;`,
@@ -33,7 +36,7 @@ declare function startSync(store: import('@statebloom/local-first').StoreHandle)
 
 function typeCheck(examples: Record<string, string>): string[] {
   const files = new Map(
-    Object.entries({ ...APPLICATION, ...examples }).map(([name, text]) => [`${SRC}${name}`, text])
+    Object.entries({ ...APPLICATION, ...examples }).map(([name, text]) => [`${APP}${name}`, text])
   );
   const compilerOptions: RawCompilerOptions = {
     exactOptionalPropertyTypes: true,
@@ -69,6 +72,16 @@ function typeCheck(examples: Record<string, string>): string[] {
 }
 
 describe('the README worker wiring', () => {
+  it('type-checks for a complete worker and for the test of a core', () => {
+    const examples = examplesOf(CORE);
+    expect(examples).toHaveLength(3);
+    const [schema = '', worker = '', test = ''] = examples;
+    expect(worker).toContain('createStoreCore({');
+    expect(
+      typeCheck({ 'schema.ts': schema, 'store.worker.ts': worker, 'core.test.ts': test })
+    ).toEqual([]);
+  });
+
   it('type-checks against the package entries', () => {
     const examples = examplesOf(TABS);
     expect(examples).toHaveLength(2);

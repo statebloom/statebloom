@@ -322,8 +322,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       req.kind === 'evict-project'
     ) {
       emitToTab({ kind: 'closed' });
-    } else if (req.kind === 'sync' && req.syncId !== undefined) {
-      emitToTab({ kind: 'synced', syncId: req.syncId, error: STORE_CLOSED });
+    } else if (req.kind === 'sync' && req.requestId !== undefined) {
+      emitToTab({ kind: 'synced', requestId: req.requestId, error: STORE_CLOSED });
     }
   };
 

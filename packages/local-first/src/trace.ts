@@ -8,6 +8,7 @@
 // production, off in production).
 import { syncError } from '@statebloom/core';
 import {
+  createTraceBuffer,
   decodeTraceContext,
   encodeTraceContext,
   recordGauge,
@@ -15,6 +16,7 @@ import {
   traced,
   type InstrumentOptions,
   type Span,
+  type TraceBuffer,
   type TraceContext,
   type TracedOptions,
   type TraceSink,
@@ -28,6 +30,30 @@ export interface TraceSettings extends Pick<
   'clock' | 'enabled' | 'newId' | 'now'
 > {
   sink: TraceSink;
+}
+
+/**
+ * Tracing of a store, on the page (`createStore`) or in the worker (`createStoreCore`). On the page each
+ * boundary the handle crosses (boot, intent emit, sync send and ack, store query, projection frame, and
+ * the other requests it posts) opens a span through `traced()`, and the span's context rides on the
+ * request as its `trace` field, so the worker's spans for it join the same trace. In the worker each
+ * request, each write stored and each submit is a span. Spans land in `buffer` (a fresh one by default);
+ * a snapshot of `inspect()` holds those of both. With the option absent, or `enabled: false`, nothing is
+ * traced and each call site costs one null check; with `enabled` omitted, the dev/production gate of
+ * `traced()` applies.
+ */
+export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
+  buffer?: TraceBuffer;
+}
+
+// The spans' settings and the buffer they land in, or null when tracing is off (no option, or
+// `enabled: false`).
+export function traceSetup(
+  trace: StoreTraceOptions | undefined
+): { buffer: TraceBuffer; settings: TraceSettings } | null {
+  if (trace === undefined || trace.enabled === false) return null;
+  const { buffer = createTraceBuffer(), ...rest } = trace;
+  return { buffer, settings: { ...rest, sink: buffer.sink } };
 }
 
 // A real context is two short ids; anything longer is not one, and is refused before it is parsed.
@@ -159,7 +185,7 @@ function requestParams(req: StoreRequest): Record<string, number> {
  * Wrap a store core's factory so every request it handles is a span (`worker`/`<kind>`) that is a
  * child of the request's own `trace` context, and so the core sees that span's context as the
  * request's `trace`: spans the core opens for the request join the trace under it. Events the core
- * emits while a request is the oldest one in flight carry its span's context, so the main thread's
+ * emits without a `trace` while a request is the oldest one in flight carry its span's context, so the main thread's
  * handling of a reply (a delta frame, a sync ack) joins the same trace. The core handles requests in
  * arrival order, which makes the oldest unfinished request the one being worked on.
  *
@@ -218,7 +244,9 @@ export function withTracing(createCore: TracedCoreFactory, settings: TraceSettin
     };
     const core = createCore((event) => {
       const ctx = inFlight[0]?.ctx;
-      emit(ctx === undefined || ctx.traceId === '' ? event : { ...event, ...traceField(ctx) });
+      // An event with a context of its own follows an earlier request than the one in flight.
+      const isOwn = event.trace !== undefined || ctx === undefined || ctx.traceId === '';
+      emit(isOwn ? event : { ...event, ...traceField(ctx) });
     }, begin);
     return {
       dispose: () => core.dispose(),

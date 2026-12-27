@@ -271,19 +271,20 @@ export function createHttpIntentSubmitPort<V extends object>(
 }
 
 /**
- * Route each intent to a per-entity submit port by its audit label. A single coordinator
- * owns one intent log for every optimistic entity (task ids and comment ids are disjoint UUIDs), so
- * the only entity-specific seam at submit time is which API the intent speaks to: `byLabel[label]`
- * wins when present, else `fallback` (the task adapter handles every `task.*` label). This keeps the
- * coordinator and its log entity-agnostic while each entity POSTs/PATCHes its own route/envelope.
+ * Route each intent to a submit port by the table it writes to (`entityTable`). A single coordinator
+ * owns one intent log for every optimistic entity, so the only entity-specific seam at submit time is
+ * which API the intent speaks to: `byTable[table]` when present, else `fallback`. A write to a table
+ * that a new schema no longer defines is still sent, so keep that table's port in `byTable`, or a
+ * `fallback` that can take it.
  */
 export function createDispatchingSubmitPort<V extends object>(
   fallback: IntentSubmitPort<V>,
-  byLabel: Readonly<Record<string, IntentSubmitPort<V>>>
+  byTable: Readonly<Record<string, IntentSubmitPort<V>>>
 ): IntentSubmitPort<V> {
   return {
     submit(it: Intent<Partial<V>>): Promise<ServerResult<V>> {
-      return (byLabel[it.auditLabel] ?? fallback).submit(it);
+      const own = Object.hasOwn(byTable, it.entityTable) ? byTable[it.entityTable] : undefined;
+      return (own ?? fallback).submit(it);
     },
   };
 }
@@ -300,19 +301,29 @@ export interface SyncBackSinkOptions {
   revisionColumn?: string;
 }
 
+/**
+ * The entity id of a synced row, as an intent holds it: `intents` keeps ids as text, so the integer a
+ * feed sends for an `integer` or `bigint` column is the text that column prints.
+ */
+function syncedId(row: Record<string, unknown>, idColumn: string): EntityId | undefined {
+  const id = row[idColumn];
+  if (typeof id === 'string') return id as EntityId;
+  return Number.isSafeInteger(id) || typeof id === 'bigint' ? (String(id) as EntityId) : undefined;
+}
+
 function syncableRow(
   change: RowChange,
   idColumn: string,
   revisionColumn: string
-): { revision: number; row: Record<string, unknown> } | undefined {
+): { id: EntityId; revision: number; row: Record<string, unknown> } | undefined {
   if (change.op !== 'upsert') return undefined;
   const revision = change.row[revisionColumn];
-  const id = change.row[idColumn];
-  if (typeof id !== 'string') return undefined;
+  const id = syncedId(change.row, idColumn);
+  if (id === undefined) return undefined;
   // An authoritative row should always carry a numeric revision; without one we cannot decide the
   // handoff from confirm to sync, so skip the applySync call (the base table still reconciles below).
   if (typeof revision !== 'number' || !Number.isFinite(revision)) return undefined;
-  return { revision, row: change.row };
+  return { id, revision, row: change.row };
 }
 
 /** What `TransactionalSyncSink.applyChangesWith` runs beside a batch. */
@@ -413,18 +424,18 @@ export function createSyncBackSink<V extends object>(
           tracking = undefined;
           break;
         case 'upsert': {
-          const id = change.row[idColumn];
-          if (typeof id !== 'string') break;
-          tracking?.delivered.add(id as EntityId);
-          deleted.delete(id as EntityId);
-          omitted.delete(id as EntityId);
+          const id = syncedId(change.row, idColumn);
+          if (id === undefined) break;
+          tracking?.delivered.add(id);
+          deleted.delete(id);
+          omitted.delete(id);
           break;
         }
         case 'delete': {
-          const id = change.key[idColumn];
-          if (typeof id !== 'string') break;
-          tracking?.delivered.delete(id as EntityId);
-          deleted.add(id as EntityId);
+          const id = syncedId(change.key, idColumn);
+          if (id === undefined) break;
+          tracking?.delivered.delete(id);
+          deleted.add(id);
           break;
         }
       }
@@ -436,10 +447,8 @@ export function createSyncBackSink<V extends object>(
     const entries = changes.flatMap((change, index): ReadonlyArray<SyncBaseEntry<V>> => {
       if (index < lastReset || change.op === 'reset' || change.op === 'snapshot-end') return [];
       if (change.op === 'delete') {
-        const id = change.key[idColumn];
-        return typeof id === 'string'
-          ? [{ entityId: id as EntityId, entityTable, deleted: true }]
-          : [];
+        const entityId = syncedId(change.key, idColumn);
+        return entityId === undefined ? [] : [{ entityId, entityTable, deleted: true }];
       }
       const synced = syncableRow(change, idColumn, revisionColumn);
       if (synced === undefined) {
@@ -448,7 +457,7 @@ export function createSyncBackSink<V extends object>(
       }
       return [
         {
-          entityId: synced.row[idColumn] as EntityId,
+          entityId: synced.id,
           entityTable,
           value: synced.row as unknown as V,
           revision: synced.revision,
@@ -459,7 +468,7 @@ export function createSyncBackSink<V extends object>(
     for (const entityId of omitted) entries.push({ entityId, entityTable, deleted: true });
     if (unusable > 0) {
       console.warn(
-        `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string "${idColumn}" or numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
+        `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string or integer "${idColumn}" or a numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
       );
     }
     const batch: SyncedBatch<V> = lastReset >= 0 ? { entries, reset: entityTable } : { entries };

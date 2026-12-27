@@ -187,7 +187,7 @@ describe('the listener of the coordinator', () => {
     const emitted = c.emit(write('i1', 'a'));
     expect(next()).toEqual([]);
     await emitted;
-    expect(next()).toEqual([{ entities: [a], tables: [], transition: 'emit' }]);
+    expect(next()).toEqual([{ entities: [a], tables: [], transition: 'emit', write: 'i1' }]);
     await send();
     expect(next()).toEqual([{ entities: [a], tables: [], transition: 'claim' }]);
     await settle({ type: 'reject' });

@@ -138,7 +138,12 @@ describe('query() while no frame runs', () => {
     ]);
     source.setWindow!(10, 20);
     runFrames();
-    expect(posted.at(-1)).toEqual({ kind: 'setWindow', subscriptionId: live, start: 10, end: 20 });
+    expect(posted.at(-1)).toMatchObject({
+      kind: 'setWindow',
+      subscriptionId: live,
+      start: 10,
+      end: 20,
+    });
     expect(ids('unsubscribe')).toEqual([once]);
   });
 

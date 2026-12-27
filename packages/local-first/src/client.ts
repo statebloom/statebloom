@@ -26,12 +26,7 @@ import type {
   WireNewIntent,
 } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
-import {
-  createTraceBuffer,
-  traced,
-  type TraceBuffer,
-  type TraceContext,
-} from '@statebloom/observe';
+import { traced, type TraceContext } from '@statebloom/observe';
 import {
   recordBootPhases,
   spanClock,
@@ -39,6 +34,8 @@ import {
   spanSync,
   traceField,
   traceParent,
+  traceSetup,
+  type StoreTraceOptions,
   type TraceSettings,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
@@ -145,18 +142,6 @@ export interface WatchdogOptions {
   /** Injectable periodic timer (tests). Invokes `tick` every `intervalMs`; returns a stop fn.
    *  Defaults to a `setInterval`-based (self-unref'd) timer. */
   startTimer?: (tick: () => void, intervalMs: number) => () => void;
-}
-
-/**
- * Main-thread tracing. Each boundary the handle crosses (boot, intent emit, sync send and ack, store
- * query, projection frame, and the other requests it posts) opens a span through `traced()`, and the
- * span's context rides on the request as its `trace` field, so the worker's spans for it join the same
- * trace. Spans land in `buffer` (a fresh one by default), which `inspect()` merges into the
- * snapshot's `traces`. With the option absent, or `enabled: false`, nothing is traced and each call
- * site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
- */
-export interface StoreTraceOptions extends Omit<TraceSettings, 'sink'> {
-  buffer?: TraceBuffer;
 }
 
 export interface StoreOptions {
@@ -462,16 +447,6 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   return () => clearInterval(id);
 }
 
-// The spans' settings and the buffer they land in, or null when tracing is off (no option, or
-// `enabled: false`).
-function traceSetup(
-  trace: StoreTraceOptions | undefined
-): { buffer: TraceBuffer; settings: TraceSettings } | null {
-  if (trace === undefined || trace.enabled === false) return null;
-  const { buffer = createTraceBuffer(), ...rest } = trace;
-  return { buffer, settings: { ...rest, sink: buffer.sink } };
-}
-
 /**
  * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
  * `entities` of the schema the worker boots with, which the page takes as a type only:
@@ -489,12 +464,11 @@ export function createStore<Table extends string = never>(
   const channels = new Map<string, Channel>();
   const setup = traceSetup(options.trace);
   const tracing: TraceSettings | null = setup?.settings ?? null;
-  // FIFO resolver queue for `inspect()`: the worker processes requests in order, so
-  // `inspection` responses arrive in the same order the inspect requests were posted.
-  const inspectResolvers: Array<{
-    reject: (error: Error) => void;
-    resolve: (snapshot: InspectionSnapshot) => void;
-  }> = [];
+  // `inspect()` calls waiting for the core's answer, by request id, oldest first.
+  const pendingInspections = new Map<
+    string,
+    { reject: (error: Error) => void; resolve: (snapshot: InspectionSnapshot) => void }
+  >();
   // One-shot `query()` reads still waiting for their first reset, by subscription id: rejected on
   // teardown, or when the core rejects their subscribe.
   const pendingQueries = new Map<string, (error: Error) => void>();
@@ -522,7 +496,7 @@ export function createStore<Table extends string = never>(
     string,
     { reject: (error: Error) => void; resolve: () => void }
   >();
-  // `applyChanges` waiters by syncId. Each settles on the worker's `synced` ack for its
+  // `applyChanges` waiters by request id. Each settles on the worker's `synced` ack for its
   // batch, so a resolved applyChanges means "applied", which is what readiness built on it claims.
   // Keyed by id, not FIFO: the ack is routed back by id (the multi-tab leader namespaces it). None
   // is left hanging: a failed apply acks with an `error`; a `closed` engine or `destroy()` rejects
@@ -541,6 +515,12 @@ export function createStore<Table extends string = never>(
   // Whether the worker runs `createMultiTabRuntime`: no other worker reports a role.
   let multiTab = false;
   let nextId = 0;
+  const newRequestId = (): string => `req-${nextId++}`;
+
+  /** Post a request with an id, which its answer names. */
+  function post(req: TabRequest): void {
+    worker.postMessage({ requestId: newRequestId(), ...req });
+  }
 
   // Liveness watchdog. Generic app-agnostic seams: `onWatchdogMiss`/`onWorkerError` listeners; the
   // app wires them to its own reaction.
@@ -596,11 +576,8 @@ export function createStore<Table extends string = never>(
 
   /** Post a request, as a span of `boundary` whose context the worker's spans join. */
   function send(boundary: string, req: StoreRequest): void {
-    if (tracing === null) worker.postMessage(req);
-    else
-      spanSync(tracing, boundary, req.kind, {}, (ctx) =>
-        worker.postMessage({ ...req, ...traceField(ctx) })
-      );
+    if (tracing === null) post(req);
+    else spanSync(tracing, boundary, req.kind, {}, (ctx) => post({ ...req, ...traceField(ctx) }));
   }
 
   /** Handle a worker reply, as a span that is a child of the worker span it names (none: untraced). */
@@ -712,7 +689,8 @@ export function createStore<Table extends string = never>(
     const error = new Error(reason);
     for (const rejectQuery of pendingQueries.values()) rejectQuery(error);
     pendingQueries.clear();
-    for (const waiter of inspectResolvers.splice(0)) waiter.reject(error);
+    for (const waiter of pendingInspections.values()) waiter.reject(error);
+    pendingInspections.clear();
     for (const read of pendingSyncStateReads.values()) read.reject(error);
     pendingSyncStateReads.clear();
   }
@@ -726,7 +704,7 @@ export function createStore<Table extends string = never>(
     const read = pendingSyncStateReads.get(subscriptionId);
     if (read !== undefined) {
       pendingSyncStateReads.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId });
+      post({ kind: 'unsubscribeSyncState', subscriptionId });
       read.resolve(state);
     } else if (subscriptionId === syncStateSubId) {
       latestSyncState = state;
@@ -761,7 +739,7 @@ export function createStore<Table extends string = never>(
     req: Extract<StoreRequest, { kind: 'evict' | 'evict-project' }>
   ): Promise<void> {
     if (destroyed) return Promise.reject(new EvictError('closed'));
-    const requestId = `evict-${nextId++}`;
+    const requestId = newRequestId();
     const { promise, reject, resolve } = Promise.withResolvers<void>();
     pendingEvictions.set(requestId, { reject, resolve });
     try {
@@ -788,27 +766,42 @@ export function createStore<Table extends string = never>(
     for (const requestId of pendingEvictions.keys()) settleEviction(requestId, 'closed');
   }
 
+  // The `inspect()` an event answers: the oldest one waiting when it names none, since a worker that
+  // does not name requests answers them in order.
+  function takeInspection(id: string | undefined) {
+    const answered = id ?? pendingInspections.keys().next().value;
+    if (answered === undefined) return undefined;
+    const waiter = pendingInspections.get(answered);
+    pendingInspections.delete(answered);
+    return waiter;
+  }
+
   // A request the store core rejected (`REQUEST_FAILURE`): settle the call that waits on it. An
-  // emit by its intent id, an eviction by its request id, a `query()` by its subscription id, and an
-  // `inspect()` as the oldest one waiting, since the worker answers requests in order.
-  function settleRejectedRequest(context: Record<string, unknown>): void {
-    const { intentId, request, requestId, subscriptionId } = context;
-    if (typeof requestId === 'string') settleEviction(requestId, 'not-deleted');
-    else if (request === 'emit' && typeof intentId === 'string') settleEmit(intentId, 'not-stored');
-    else if (request === 'inspect') {
-      inspectResolvers.shift()?.reject(new Error('[store] the store core failed to inspect'));
+  // eviction and an `inspect()` by the request id, an emit by its intent id and a read by its
+  // subscription id. A sync has its own `synced`.
+  function settleRejectedRequest(
+    requestId: string | undefined, // parse-once-exempt: worker-protocol request id
+    context: Record<string, unknown>
+  ): void {
+    const { intentId, request, subscriptionId } = context;
+    if (request === 'evict' || request === 'evict-project') {
+      if (requestId !== undefined) settleEviction(requestId, 'not-deleted');
+    } else if (request === 'emit' && typeof intentId === 'string') {
+      settleEmit(intentId, 'not-stored');
+    } else if (request === 'inspect') {
+      takeInspection(requestId)?.reject(new Error('[store] the store core failed to inspect'));
     } else if (request === 'subscribe' && typeof subscriptionId === 'string') {
       const rejectQuery = pendingQueries.get(subscriptionId);
       if (rejectQuery === undefined) return;
       pendingQueries.delete(subscriptionId);
       channels.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribe', subscriptionId });
+      post({ kind: 'unsubscribe', subscriptionId });
       rejectQuery(new Error('[store] the store core failed to answer the read'));
     } else if (request === 'subscribeSyncState' && typeof subscriptionId === 'string') {
       const read = pendingSyncStateReads.get(subscriptionId);
       if (read === undefined) return;
       pendingSyncStateReads.delete(subscriptionId);
-      worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId });
+      post({ kind: 'unsubscribeSyncState', subscriptionId });
       read.reject(new Error('[store] the store core failed to answer the read'));
     }
   }
@@ -844,17 +837,18 @@ export function createStore<Table extends string = never>(
         awaitingPong = false;
         consecutiveMisses = 0;
       } else if (event.kind === 'delta') {
+        if (event.delta === undefined) return; // it names writes its window already shows
         enqueue(
           event.subscriptionId,
           event.delta,
           tracing === null ? undefined : traceParent(event)
         );
       } else if (event.kind === 'inspection') {
-        inspectResolvers.shift()?.resolve(event.snapshot);
+        takeInspection(event.requestId)?.resolve(event.snapshot);
       } else if (event.kind === 'syncState') {
         deliverSyncState(event.subscriptionId, event.state);
       } else if (event.kind === 'synced') {
-        reply(event, 'sync', 'ack', () => settleSync(event.syncId, event.error));
+        reply(event, 'sync', 'ack', () => settleSync(event.requestId, event.error));
       } else if (event.kind === 'emitted') {
         settleEmit(event.intentId, undefined);
       } else if (event.kind === 'answered') {
@@ -877,7 +871,9 @@ export function createStore<Table extends string = never>(
         // as a sync-apply failure that leaves the store empty) visible. Subscription-level routing
         // stays out of the read seam.
         console.error('[store] worker error:', event.message);
-        if (event.context?.['failure'] === REQUEST_FAILURE) settleRejectedRequest(event.context);
+        if (event.context?.['failure'] === REQUEST_FAILURE) {
+          settleRejectedRequest(event.requestId, event.context);
+        }
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
         for (const fn of workerErrorListeners) {
@@ -908,7 +904,7 @@ export function createStore<Table extends string = never>(
       ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
     };
     if (tracing === null || booted === null) {
-      worker.postMessage(bootRequest);
+      post(bootRequest);
     } else {
       traced(
         'boot',
@@ -916,7 +912,7 @@ export function createStore<Table extends string = never>(
         {},
         tracing.sink,
         async (ctx) => {
-          worker.postMessage({ ...bootRequest, ...traceField(ctx) });
+          post({ ...bootRequest, ...traceField(ctx) });
           await recordBootPhases(tracing, await booted.promise, ctx);
         },
         spanOptions(tracing)
@@ -937,7 +933,7 @@ export function createStore<Table extends string = never>(
           requestedWindow = null;
           // Dropped when its subscription closed or another live one replaced it meanwhile.
           if (requested === null || destroyed || requested.subscriptionId !== activeSubId) return;
-          worker.postMessage(requested);
+          post(requested);
         };
         // Opens worker subscription `id` without touching `activeSubId`, so a one-shot `query()`
         // never takes the live subscription's `setWindow` slot.
@@ -958,24 +954,18 @@ export function createStore<Table extends string = never>(
             enqueuedAt: undefined,
             parent: undefined,
           });
-          const post = (trace: TraceCarrier): void =>
-            worker.postMessage({
-              kind: 'subscribe',
-              subscriptionId: id,
-              projection: name,
-              params,
-              ...trace,
-            });
+          const subscribe = (trace: TraceCarrier): void =>
+            post({ kind: 'subscribe', subscriptionId: id, projection: name, params, ...trace });
           try {
-            if (carrier !== undefined || tracing === null) post(carrier ?? {});
-            else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => post(traceField(ctx)));
+            if (carrier !== undefined || tracing === null) subscribe(carrier ?? {});
+            else spanSync(tracing, 'store', 'subscribe', {}, (ctx) => subscribe(traceField(ctx)));
           } catch (error) {
             channels.delete(id); // it never reached the worker, so no delta will come
             throw error;
           }
           return () => {
             channels.delete(id);
-            worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
+            post({ kind: 'unsubscribe', subscriptionId: id });
           };
         };
         const live = (
@@ -1010,7 +1000,7 @@ export function createStore<Table extends string = never>(
                       pendingQueries.delete(id);
                       // Closed by id: a worker may answer inside the post, before `open` returns.
                       channels.delete(id);
-                      worker.postMessage({ kind: 'unsubscribe', subscriptionId: id });
+                      post({ kind: 'unsubscribe', subscriptionId: id });
                       res(reset.result);
                     },
                     carrier
@@ -1042,19 +1032,19 @@ export function createStore<Table extends string = never>(
       },
       async applyChanges(table, changes) {
         if (destroyed) throw new Error('[store] applyChanges called after destroy');
-        const syncId = `sync-${nextId++}`;
+        const requestId = newRequestId();
         const { promise, reject, resolve } = Promise.withResolvers<void>();
-        pendingSyncs.set(syncId, { reject, resolve });
-        const post = (carrier: TraceCarrier): void => {
+        pendingSyncs.set(requestId, { reject, resolve });
+        const send = (carrier: TraceCarrier): void => {
           try {
-            worker.postMessage({ kind: 'sync', syncId, table, changes, ...carrier });
+            post({ kind: 'sync', requestId, table, changes, ...carrier });
           } catch (error) {
-            pendingSyncs.delete(syncId); // it never reached the worker, so no ack will come
+            pendingSyncs.delete(requestId); // it never reached the worker, so no ack will come
             throw error;
           }
         };
         if (tracing === null) {
-          post({});
+          send({});
           return promise;
         }
         // The span runs from the post to the ack.
@@ -1064,7 +1054,7 @@ export function createStore<Table extends string = never>(
           { changes: changes.length },
           tracing.sink,
           (ctx) => {
-            post(traceField(ctx));
+            send(traceField(ctx));
             return promise;
           },
           spanOptions(tracing)
@@ -1093,18 +1083,17 @@ export function createStore<Table extends string = never>(
       },
       inspect() {
         if (destroyed) return Promise.reject(new Error('[store] inspect called after destroy'));
+        const requestId = newRequestId();
         return new Promise<InspectionSnapshot>((res, rej) => {
-          const waiter = {
-            resolve: (snapshot: InspectionSnapshot) => res(withClientTraces(snapshot)),
+          pendingInspections.set(requestId, {
+            resolve: (snapshot) => res(withClientTraces(snapshot)),
             reject: rej,
-          };
-          inspectResolvers.push(waiter);
+          });
           try {
-            worker.postMessage({ kind: 'inspect' });
+            post({ kind: 'inspect', requestId });
           } catch (error) {
-            // Left in the queue, it would take the snapshot meant for the next call.
-            const at = inspectResolvers.indexOf(waiter);
-            if (at >= 0) inspectResolvers.splice(at, 1);
+            // Left waiting, it could take a snapshot meant for the next call.
+            pendingInspections.delete(requestId);
             throw error; // rejects this call
           }
         });
@@ -1154,7 +1143,7 @@ export function createStore<Table extends string = never>(
         return () => {
           if (!syncStateListeners.delete(untyped) || syncStateListeners.size > 0) return;
           if (syncStateSubId === null) return;
-          worker.postMessage({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
+          post({ kind: 'unsubscribeSyncState', subscriptionId: syncStateSubId });
           syncStateSubId = null;
           latestSyncState = undefined;
         };
@@ -1198,7 +1187,7 @@ export function createStore<Table extends string = never>(
   }
 
   async function wipe(): Promise<void> {
-    const { closed, failure } = await shutDown({ kind: 'wipe' });
+    const { closed, failure } = await shutDown({ kind: 'wipe', userId: options.userId });
     // The multi-tab leader removed the directory before `closed`, while it held the election
     // lock. Doing it here as well could remove the store a new tab has booted since.
     if (closed && !multiTab && options.dataDir !== undefined) {
@@ -1237,16 +1226,16 @@ export function createStore<Table extends string = never>(
       const event = e.data;
       // A sync, an emit or an eviction queued ahead of the request is still handled, and answered,
       // before `closed`.
-      if (event.kind === 'synced') settleSync(event.syncId, event.error);
+      if (event.kind === 'synced') settleSync(event.requestId, event.error);
       else if (event.kind === 'emitted') settleEmit(event.intentId, undefined);
       else if (event.kind === 'answered') settleEviction(event.requestId, undefined);
       else if (event.kind === 'error' && event.context?.['failure'] === WIPE_FAILURE) {
         failure = event.message;
       } else if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-        settleRejectedRequest(event.context);
+        settleRejectedRequest(event.requestId, event.context);
       } else if (event.kind === 'closed') resolve(true);
     };
-    worker.postMessage(req);
+    post(req);
     const closed = await acked;
     clearTimeout(timer);
     // A batch or a write not answered by now never will be: the worker is terminated next.

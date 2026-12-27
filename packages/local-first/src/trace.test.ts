@@ -57,9 +57,9 @@ function makeCore(
           delta: { type: 'reset', result: { rows: [], start: 0, count: 0 } },
         });
       }
-      if (req.kind === 'sync' && req.syncId !== undefined) {
+      if (req.kind === 'sync' && req.requestId !== undefined) {
         await Promise.resolve();
-        emit({ kind: 'synced', syncId: req.syncId });
+        emit({ kind: 'synced', requestId: req.requestId });
       }
     },
   };
@@ -289,8 +289,8 @@ describe('a message without a usable trace context', () => {
         ...core,
         async handle(req) {
           if (req.kind === 'boot') emit({ kind: 'ready', timing: TIMING, warm: false });
-          if (req.kind === 'sync' && req.syncId !== undefined) {
-            emit({ kind: 'synced', syncId: req.syncId, trace: 'not/a/context' });
+          if (req.kind === 'sync' && req.requestId !== undefined) {
+            emit({ kind: 'synced', requestId: req.requestId, trace: 'not/a/context' });
           }
           if (req.kind === 'subscribe') {
             emit({
@@ -947,8 +947,8 @@ describe('across tabs', () => {
         async dispose() {},
         async handle(req) {
           handled.push(req);
-          if (req.kind === 'sync' && req.syncId !== undefined) {
-            emit({ kind: 'synced', syncId: req.syncId, trace: 'tr/leaderspan' });
+          if (req.kind === 'sync' && req.requestId !== undefined) {
+            emit({ kind: 'synced', requestId: req.requestId, trace: 'tr/leaderspan' });
           }
         },
       })),
@@ -959,11 +959,17 @@ describe('across tabs', () => {
     leader.onChannelMessage({
       type: 'req',
       clientId: 'follower',
-      req: { kind: 'sync', syncId: 'sync-1', table: 'tasks', changes: ROWS, trace: 'tr/pagespan' },
+      req: {
+        kind: 'sync',
+        requestId: 'sync-1',
+        table: 'tasks',
+        changes: ROWS,
+        trace: 'tr/pagespan',
+      },
     });
     await waitFor(() => acks.length > 0);
 
     expect(handled[0]?.trace).toBe('tr/pagespan');
-    expect(acks).toEqual([{ kind: 'synced', syncId: 'sync-1', trace: 'tr/leaderspan' }]);
+    expect(acks).toEqual([{ kind: 'synced', requestId: 'sync-1', trace: 'tr/leaderspan' }]);
   });
 });

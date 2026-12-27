@@ -117,8 +117,8 @@ export function clientLockName(
   return `${lockName(dataDir)}:client:${clientId}`;
 }
 
-// A space separator cannot occur in a uuid clientId or a `sub-N`/`sync-N` local id, so the split is
-// unambiguous. The composite `clientId<SEP>localId` is the only place subscription and sync ids are
+// A space separator cannot occur in a uuid clientId or a `sub-N`/`req-N` local id, so the split is
+// unambiguous. The composite `clientId<SEP>localId` is the only place subscription and request ids are
 // widened.
 const SEP = ' ';
 

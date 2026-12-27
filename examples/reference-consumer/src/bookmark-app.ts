@@ -12,30 +12,27 @@
 //   - EntityMutationAdapter    — teaches the generic submit port this app's routes + response
 // envelope (intentionally not a `{ data: { revision } }` shape, to show the
 //                                envelope readers are injected, not assumed);
-//   - the write-path coordinator + HTTP submit port — the create/edit/conflict machine, booted
-//     for the signed-in user, who owns the local store.
+//   - the HTTP submit port, through which the store core sends the writes.
 //
-// The Kysely overlay query (bookmark-host.ts) uses `@statebloom/local-first/internal` for its query
-// builder, as an application's projection modules would; that is the sanctioned composition seam, not a
-// reach into internals. The overlay logic (`optimisticEntity`) is public.
+// The store core and the Kysely overlay query (bookmark-store.ts) use
+// `@statebloom/local-first/internal`, as an application's store worker and projection modules would;
+// that is the sanctioned composition seam, not a reach into internals. The overlay logic
+// (`optimisticEntity`) is public.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { asWorkspaceId, type EntityId, type IntentId, type WorkspaceId } from '@statebloom/core';
+import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import {
-  bootCoordinator,
   createHttpIntentSubmitPort,
   SchemaDowngradeError,
   StoreOwnerError,
-  type BaseRow,
-  type BootCoordinatorOptions,
   type BootReport,
   type EntityMutationAdapter,
   type EntityOverlayDescriptor,
+  type IntentSubmitPort,
   type MutationSender,
   type NewIntent,
-  type WritePathCoordinator,
 } from '@statebloom/local-first';
-import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
+import type { ReferenceTable } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
 export const BOOKMARK_CREATE_LABEL = 'bookmark.create';
@@ -61,6 +58,14 @@ export interface BookmarkRow {
   sort_order: number;
   title: string;
   url: string;
+}
+
+/** A write that lost against a newer row of the server, for the user to decide on. */
+export interface ConflictRow {
+  bookmarkId: string;
+  intentId: string;
+  serverRevision: number;
+  serverTitle: string;
 }
 
 /**
@@ -209,52 +214,18 @@ export function renameBookmarkIntent(
 
 // ── Write-path assembly (public `@statebloom/local-first` only) ────────────────────────────────
 
-export interface WritePathOptions {
-  /** Seed authoritative base rows the log sits over (keyed by raw bookmark id). */
-  base?: Readonly<Record<string, BaseRow<BookmarkValue>>>;
-  /** The engine the host opened for this store. */
-  engine: BootCoordinatorOptions<BookmarkValue>['engine'];
-  /** Told what the boot discarded and quarantined; see {@link unrestoredNotice}. */
-  onBootReport?: (report: BootReport) => void;
-  /** The HTTP transport to the app's bookmark API. */
-  send: MutationSender;
-  /**
-   * Replace a store of another user: set only once that user chose it after `StoreOwnerError`
-   * (see {@link bootFailureNotice}). That user's data, unsent writes included, is deleted unsent.
-   */
-  takeOver?: true;
-  /** The signed-in user: the store belongs to the first user that boots it. */
-  userId: string;
-  workspaceId: string;
-}
-
 /**
- * Boot the optimistic write path for bookmarks: the app's schema (a stale one is discarded, and the
- * unsent writes stay), the generic HTTP submit port bound to this app's `bookmarkAdapter`, and the
- * generic write-path coordinator over the rehydrated intent log. Every kernel symbol here comes
- * from the public `.` barrel: this is the create/edit/conflict machine a second consumer gets
- * without writing its own. Rejects with `StoreOwnerError` when the store belongs to another user,
- * and with `SchemaDowngradeError` when a newer version of the app wrote it; see {@link
- * bootFailureNotice}.
+ * The port the store core sends each write through: the generic HTTP submit port bound to this app's
+ * `bookmarkAdapter`. `send` is the transport to the app's bookmark API.
  */
-export function bootBookmarkWritePath(
-  options: WritePathOptions
-): Promise<WritePathCoordinator<BookmarkValue, ReferenceTable>> {
-  const workspaceId: WorkspaceId = asWorkspaceId(options.workspaceId);
-  const submit = createHttpIntentSubmitPort<BookmarkValue>({
+export function createBookmarkSubmitPort(
+  send: MutationSender,
+  workspaceId: WorkspaceId
+): IntentSubmitPort<BookmarkValue> {
+  return createHttpIntentSubmitPort<BookmarkValue>({
     mutation: bookmarkAdapter,
-    send: options.send,
+    send,
     workspaceId,
-  });
-  return bootCoordinator({
-    engine: options.engine,
-    schema: REFERENCE_SCHEMA,
-    submit,
-    userId: options.userId,
-    workspaceId,
-    ...(options.base === undefined ? {} : { base: { bookmarks: options.base } }),
-    ...(options.onBootReport === undefined ? {} : { onBootReport: options.onBootReport }),
-    ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
   });
 }
 

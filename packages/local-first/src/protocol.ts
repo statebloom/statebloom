@@ -89,18 +89,23 @@ const traceCarrierSchema = z.object({ trace: z.exactOptional(z.string()) });
  */
 export type TraceCarrier = z.infer<typeof traceCarrierSchema>;
 
-/** One message kind: its own fields plus the optional `trace` every request and event may carry. */
-const traced = <Shape extends z.core.$ZodLooseShape>(shape: Shape) =>
-  z.extend(traceCarrierSchema, shape);
+// `requestId`: the id a tab gives a request, and on an event the request it answers. `createStore` sets
+// it on every request but `ping`. The core copies it to its answer: the kind of its own that a request
+// has (`ready`, the `delta` of a `subscribe` or a `setWindow`, `inspection`, the first `syncState`,
+// `emitted`, `synced`, `closed`), or else `answered`. The `error` for a request the core rejected names
+// it too. An event that answers no request, such as the `delta` a sync causes, has none. The multi-tab
+// leader namespaces it per tab and routes the answer by it. Two answers may lack it: a `closed`, which
+// ends every request of the tab, and that of a core that does not copy it, which the leader hands to
+// the tab whose request is in flight. A `setWindow` that a later one replaced before it started gets no
+// answer. Optional, because a tab or a leader of another version may not send it.
+const messageSchema = z.extend(traceCarrierSchema, { requestId: z.exactOptional(z.string()) });
+
+/** One message kind: its own fields plus the optional ones every request and event may carry. */
+const message = <Shape extends z.core.$ZodLooseShape>(shape: Shape) =>
+  z.extend(messageSchema, shape);
 
 const workspaceIdSchema = z.pipe(z.string(), z.transform(asWorkspaceId));
 const projectIdSchema = z.pipe(z.string(), z.transform(asProjectId));
-
-// The id a tab gives a request it waits for. The core answers a request that has one with an `answered`
-// event of the same id once it has handled it; one the core rejected is answered with the `'request'`
-// `error`, whose `context.requestId` it is. Optional, so a sender that needs no answer omits it. The
-// multi-tab leader namespaces it per tab, as it does a `syncId`.
-const requestIdSchema = z.exactOptional(z.string());
 
 /** Parses a request the main thread posts to the worker, or a follower tab forwards to the leader. */
 export const storeRequestSchema = z.discriminatedUnion('kind', [
@@ -114,39 +119,36 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // `takeOver`: the application chose to replace a store of another user. The core passes it to
   // `bootCoordinator`, which drops that store before adopting it; a multi-tab leader serving that
   // user wipes the store (as for `wipe`) instead of refusing the tab, then hands over the lock.
-  traced({
+  message({
     dataDir: z.string(),
     kind: z.literal('boot'),
     takeOver: z.exactOptional(z.literal(true)),
     userId: z.string(),
     workspaceId: workspaceIdSchema,
   }),
-  traced({
+  message({
     kind: z.literal('subscribe'),
     params: z.unknown(),
     projection: z.string(),
     subscriptionId: z.string(),
   }),
-  traced({
+  message({
     end: z.number(),
     kind: z.literal('setWindow'),
     start: z.number(),
     subscriptionId: z.string(),
   }),
-  traced({ kind: z.literal('unsubscribe'), subscriptionId: z.string() }),
-  // `syncId`: when present, the core acks the request with a `synced` event carrying the
-  // same id once the batch is applied (or failed), so the client's `applyChanges` settles on the
-  // commit, not on the post. Optional so a sender that needs no ack (a test, a harness) omits it.
-  traced({
+  message({ kind: z.literal('unsubscribe'), subscriptionId: z.string() }),
+  // With a `requestId`, the core acks the request with a `synced` event once the batch is applied (or
+  // failed), so the client's `applyChanges` settles on the commit, not on the post.
+  message({
     changes: z.custom<ReadonlyArray<RowChange>>(Array.isArray),
     kind: z.literal('sync'),
-    syncId: z.exactOptional(z.string()),
     table: z.string(),
   }),
-  traced({
+  message({
     kind: z.literal('evict'),
     reason: z.exactOptional(evictReasonSchema),
-    requestId: requestIdSchema,
     scope: z.object({ workspaceId: workspaceIdSchema }),
   }),
   // Project-granular eviction: unlike `evict`, there is no `teardown` variant and no multi-tab
@@ -155,58 +157,59 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // `req.kind === 'evict'`, so this kind is unconditionally forwarded by construction. The store
   // core runs `evictProject`, which deletes the project's rows, the intents for its entities, unsent
   // writes included, and the conflicts and quarantined intents not known to be another project's.
-  traced({
+  message({
     kind: z.literal('evict-project'),
-    requestId: requestIdSchema,
     scope: z.object({ projectId: projectIdSchema }),
   }),
   // Write path: credentials for the worker-hosted coordinator's submit port (and the user its
   // writes are made for), then the command-to-intent emit and the flush of queued intents to the
   // application's server.
-  traced({
+  message({
     apiBaseUrl: z.string(),
     kind: z.literal('setAuth'),
     token: z.nullable(z.string()),
     userId: z.string(), // postMessage wire boundary
     workspaceId: z.string(), // postMessage wire boundary
   }),
-  traced({ kind: z.literal('emit'), spec: wireNewIntentSchema }),
-  traced({ kind: z.literal('flush') }),
+  message({ kind: z.literal('emit'), spec: wireNewIntentSchema }),
+  message({ kind: z.literal('flush') }),
   // Clear a surfaced conflict once the user has decided (overwrite re-emits first, then clears).
   // The intent ids below cross as plain strings and are re-branded via asIntentId.
-  traced({ intentId: z.string(), kind: z.literal('resolveConflict') }),
+  message({ intentId: z.string(), kind: z.literal('resolveConflict') }),
   // Durably acknowledge a surfaced plain reject once the UI has shown its notice.
-  traced({ intentId: z.string(), kind: z.literal('acknowledgeReject') }),
+  message({ intentId: z.string(), kind: z.literal('acknowledgeReject') }),
   // The user's choice for a write surfaced as unanswered (the coordinator's `listRejects`, `reason`
   // `'unanswered'`): send it again, or drop it and revert its overlay. The store core calls the
   // coordinator's `retryUnanswered` or `discardUnanswered`.
-  traced({ intentId: z.string(), kind: z.literal('retryUnanswered') }),
-  traced({ intentId: z.string(), kind: z.literal('discardUnanswered') }),
+  message({ intentId: z.string(), kind: z.literal('retryUnanswered') }),
+  message({ intentId: z.string(), kind: z.literal('discardUnanswered') }),
   // A tab's read of where the writes stand (the coordinator's `syncState`). The core answers with a
   // `syncState` event naming `subscriptionId` at once, then again after each change (the
   // coordinator's `subscribeSyncState`), until `unsubscribeSyncState` names it. The multi-tab
   // leader namespaces `subscriptionId` per tab as for `subscribe`, and a follower sends its
   // subscriptions to each new leader, which answers them from its own coordinator.
-  traced({ kind: z.literal('subscribeSyncState'), subscriptionId: z.string() }),
-  traced({ kind: z.literal('unsubscribeSyncState'), subscriptionId: z.string() }),
+  message({ kind: z.literal('subscribeSyncState'), subscriptionId: z.string() }),
+  message({ kind: z.literal('unsubscribeSyncState'), subscriptionId: z.string() }),
   // Dev inspection: pull a redacted snapshot.
-  traced({ kind: z.literal('inspect') }),
+  message({ kind: z.literal('inspect') }),
   // Graceful teardown: close the PGlite engine and ack `closed` so the main thread can
   // `terminate()` without leaking the handle.
-  traced({ kind: z.literal('dispose') }),
+  message({ kind: z.literal('dispose') }),
   // Sign-out: delete the store's data (`wipeStore`), then close the engine and ack `closed`, as
   // for `dispose`. A deletion that fails is reported as an `error` whose `context.failure` is
   // `'wipe'` before the `closed`. The data directory is removed after the core's `closed`, not by
   // the core: by the multi-tab leader, which passes the `closed` on afterwards, or without the
   // multi-tab runtime by the tab's `StoreHandle.wipe`. The multi-tab leader never skips a wipe, and
-  // every other tab's store closes after it.
-  traced({ kind: z.literal('wipe') }),
+  // every other tab's store closes after it. `userId` is the user who signs out: a leader or a core
+  // that serves another user's store deletes nothing and answers with the owner error. Absent from a
+  // tab of a version without it, whose boot alone says whose store it is.
+  message({ kind: z.literal('wipe'), userId: z.exactOptional(z.string()) }),
   // Liveness probe: the main thread posts `ping` on a fixed cadence and expects a `pong`
   // back. It is answered at the worker's message-loop top (in the multi-tab runtime), not routed
   // through the serialized store-core queue, so a busy-but-alive worker still pongs promptly while
   // a hung or killed worker (blocked event loop) stops ponging and trips the main-thread watchdog.
   // It is a purely local per-tab probe: it never crosses the cross-tab channel.
-  traced({ kind: z.literal('ping') }),
+  message({ kind: z.literal('ping') }),
 ]);
 
 /** A request the main thread posts to the worker; see {@link TraceCarrier} for the optional `trace`. */
@@ -226,15 +229,20 @@ export type TabRequest = Exclude<StoreRequest, { kind: 'boot' }> | TabBootReques
 
 /** Parses an event the worker posts to the main thread, or the leader forwards to a follower tab. */
 export const storeEventSchema = z.discriminatedUnion('kind', [
-  traced({ kind: z.literal('ready'), timing: record<BootTiming>(), warm: z.boolean() }),
-  traced({
-    delta: record<ProjectionDelta<unknown>>(),
+  message({ kind: z.literal('ready'), timing: record<BootTiming>(), warm: z.boolean() }),
+  // `writes` names, by intent id, the writes stored since the subscription's last event that its query
+  // has now read: from here on its window shows what the store makes of them. `delta` is absent when
+  // the window did not change, so that such an event only says so. A core that names no writes sends a
+  // `delta` alone.
+  message({
+    delta: z.exactOptional(record<ProjectionDelta<unknown>>()),
     kind: z.literal('delta'),
     subscriptionId: z.string(),
+    writes: z.exactOptional(z.array(z.string())),
   }),
-  traced({ kind: z.literal('inspection'), snapshot: record<InspectionSnapshot>() }),
+  message({ kind: z.literal('inspection'), snapshot: record<InspectionSnapshot>() }),
   // Answer to a `subscribeSyncState`, at once and after each change: the coordinator's `syncState`.
-  traced({
+  message({
     kind: z.literal('syncState'),
     state: z.object({
       pending: z.number(),
@@ -255,38 +263,40 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // `WasmBlockedError`, `wasm-blocked.ts`), `'client-schema'` for a mistake in the application's
   // schema (a `ClientSchemaError`, `client-schema-error.ts`), `'store-registry'` when the registry
   // of stores could not be read or written (`store-registry-error.ts`), and `'request'` when the
-  // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`).
-  traced({
+  // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`). It is
+  // `'projection'` when an open subscription could not be read again after a change: `context.projection`
+  // names the projection, `requestId` the `subscribe`, and the page keeps the window it has.
+  message({
     context: z.exactOptional(record<Record<string, unknown>>()),
     kind: z.literal('error'),
     message: z.string(),
   }),
   // Ack for a `dispose` request: the engine is closed and resources are released.
-  traced({ kind: z.literal('closed') }),
+  message({ kind: z.literal('closed') }),
   // Ack for an `emit`: the store core stored the write (its coordinator's `emit` resolved), so it
   // survives a reload. Sent by the core before its `handle` of that `emit` resolves; the tab's
   // `emit()` resolves on it. A write the core did not store is answered with the `'request'`
   // `error` naming the intent instead.
-  traced({ intentId: z.string(), kind: z.literal('emitted') }),
-  // The store core handled the request that carried this `requestId`: for an `evict` or an
+  message({ intentId: z.string(), kind: z.literal('emitted') }),
+  // The store core handled a request that has no answer of its own: for an `evict` or an
   // `evict-project`, what it deletes is gone from storage. Sent by the core before its `handle` of that
-  // request resolves, and by the multi-tab runtime for a `teardown` it skips. A request the core
-  // rejected is answered with the `'request'` `error` naming the id instead.
-  traced({ kind: z.literal('answered'), requestId: z.string() }),
+  // request resolves, except for a `flush`, whose answer may come once the server has replied, and by
+  // the multi-tab runtime for a request it does not pass on, such as a `teardown` it skips. A request
+  // the core rejected is answered with the `'request'` `error` instead.
+  message({ kind: z.literal('answered'), requestId: z.string() }),
   // Leadership signal for the multi-tab runtime: the main thread gates sync ingress
   // and write-path auth on it (only the leader tab pulls sync / submits).
-  traced({ isLeader: z.boolean(), kind: z.literal('role') }),
+  message({ isLeader: z.boolean(), kind: z.literal('role') }),
   // Liveness ack for a `ping`: shows the worker's message loop is still turning. Emitted
   // directly by the multi-tab runtime, never by the store core, so it is not delayed by an
   // in-flight (long-but-legitimate) reprojection pass.
-  traced({ kind: z.literal('pong') }),
-  // Ack for a `sync` that carried a `syncId`, emitted once the core has finished handling
+  message({ kind: z.literal('pong') }),
+  // Ack for a `sync` that carried a `requestId`, emitted once the core has finished handling
   // it: the batch is applied to the store, and a query handled after it reads the new rows. `error`
   // is set instead when applying failed (the core still reports the failure as an `error` event
-  // too). The multi-tab leader namespaces `syncId` per tab like `subscriptionId` and strips it on
-  // the way back; a follower relay acks its in-flight syncs with an `error` when the leader they
+  // too). A follower relay acks its in-flight syncs with an `error` when the leader they
   // were forwarded to is replaced, since that leader's ack can no longer arrive.
-  traced({ error: z.exactOptional(z.string()), kind: z.literal('synced'), syncId: z.string() }),
+  message({ error: z.exactOptional(z.string()), kind: z.literal('synced'), requestId: z.string() }),
 ]);
 
 /**
@@ -298,9 +308,10 @@ export type StoreEvent = z.infer<typeof storeEventSchema>;
 
 /**
  * The generic contract of a store core: the message-handling engine a worker (or the multi-tab
- * leader) drives. The consuming app builds one, wiring its concrete projections, adapters, and
- * schema, via its own `createStoreCore`; the kernel's multi-tab runtime multiplexes it across tabs
- * without knowing any of that. Entity-agnostic: it speaks only the wire protocol.
+ * leader) drives. `createStoreCore` (`store-core.ts`) builds one from an application's schema, tables
+ * and projections. An application with other needs writes its own against this contract, and
+ * `expectStoreCore` of `@statebloom/testing` checks it. The multi-tab runtime multiplexes a core
+ * across tabs without knowing any of that: it speaks only the wire protocol.
  */
 export interface StoreCore {
   /**
@@ -311,36 +322,44 @@ export interface StoreCore {
    */
   dispose(): Promise<void>;
   /**
-   * Handle one request. The multi-tab leader calls it for one request at a time, in arrival order.
+   * Handle one request. The multi-tab leader calls it for one request at a time, in arrival order,
+   * a `boot` first.
    *
-   * An `emit` is answered with `{ kind: 'emitted', intentId }` once the coordinator's `emit`
-   * resolved, before this call resolves: the tab's `StoreHandle.emit` waits for it.
+   * Every request with a `requestId` is answered, before this call resolves, with an event that
+   * carries the same `requestId`:
    *
-   * An `evict` or `evict-project` with a `requestId` is answered with `{ kind: 'answered', requestId }`
-   * once `revokeWorkspace`, `evictProject` or the coordinator's `evictWorkspace` resolved, before this
-   * call resolves: the tab's `StoreHandle.evict` or `evictProject` waits for it. Reject when it did, so
-   * that a follower tab asks the next leader again.
-   *
-   * A `subscribeSyncState` is answered with a `syncState` event at once and after each change, until
-   * the `unsubscribeSyncState` of its id: `createSyncStateFeed` (`@statebloom/local-first/internal`)
-   * does both from the core's coordinator.
+   * - `boot`: `ready`.
+   * - `subscribe`: the `delta` that holds the whole window, a `reset`. Later deltas of the
+   *   subscription are relative to the one before, and have no `requestId`.
+   * - `setWindow`: the `delta` it causes, or `answered` when the window did not change.
+   * - `emit`: `{ kind: 'emitted', intentId }`, once the coordinator's `emit` resolved. It is sent for a
+   *   request without a `requestId` too.
+   * - `sync`: `synced`, once a query reads the batch.
+   * - `inspect`: `inspection`.
+   * - `subscribeSyncState`: a `syncState`, then one more after each change until the
+   *   `unsubscribeSyncState` of its id: `createSyncStateFeed` does both from the core's coordinator.
+   * - `dispose` and `wipe`: `closed`, once the engine is closed. Nothing is sent after it.
+   * - any other: `answered`. For an `evict` or an `evict-project`, once `revokeWorkspace`,
+   *   `evictProject` or the coordinator's `evictWorkspace` resolved. For a `flush` the call may resolve
+   *   at once, so that a slow server does not hold up the requests behind it, and the answer follows.
    *
    * It may reject, for example when the coordinator's `emit` rejects because the write could not be
-   * persisted. The leader then goes on with the next request, and tells the tab that sent this one
-   * with an `error` event of fixed text, never the rejection's own message: `context.failure` is
-   * `'request'` and `context.request` the request's kind, with `context.intentId` for an `emit`,
-   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState` and `context.requestId` for a
-   * request that carried one; the tab's `emit()`, `evict()`, `evictProject()`, `query()`, `syncState()`
-   * or `inspect()` waiting on it rejects. A worker that hands requests to a core without the multi-tab
-   * runtime reports a rejection to its tab the same way. A `boot`
-   * rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError` or
+   * persisted, or a revocation failed. It then sends no answer. The leader goes on with the next
+   * request, and tells the tab that sent this one with an `error` event of fixed text, never the
+   * rejection's own message: `requestId` is the request's, `context.failure` is `'request'` and
+   * `context.request` the request's kind, with `context.intentId` for an `emit` and
+   * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the tab's `emit()`, `evict()`,
+   * `evictProject()`, `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands
+   * requests to a core without the multi-tab runtime reports a rejection to its tab the same way. A
+   * `boot` rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError` or
    * `ClientSchemaError` is answered with that error's message and `failure`, and any other rejected
    * `boot` with `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting
    * on that boot, except that a leader refused for its user or its schema version steps down and
    * the next leader answers them. A rejected `wipe` is answered with an `error` whose
-   * `context.failure` is `'wipe'`, followed by a `dispose`. A `sync` with a `syncId` gets a
-   * `synced` ack with `error` set, and a follower tab's `emit` is not acknowledged as handled, so
-   * that tab does not replay it to a later leader.
+   * `context.failure` is `'wipe'`, followed by a `dispose`. A `sync` with a `requestId` gets a
+   * `synced` ack with `error` set, a revocation of a follower tab is sent to the next leader, and a
+   * follower tab's `emit` is not acknowledged as handled, so that tab does not replay it to a later
+   * leader.
    */
   handle(req: StoreRequest): Promise<void>;
 }

@@ -40,6 +40,15 @@ export {
 // Boot timer (the `BootTiming` type is public via ./index).
 export { createBootTimer } from './boot.js';
 
+// The default store core: a worker passes `createStoreCore(options)` to the multi-tab runtime.
+export {
+  createStoreCore,
+  type StoreAuth,
+  type StoreCoreOptions,
+  type StoreSession,
+} from './store-core.js';
+export type { ProjectRule, StoreTable, StoreTables } from './core-tables.js';
+
 // Inspection snapshot builder + subscription info (the snapshot type is public via ./index).
 export { buildInspectionSnapshot, type SubscriptionInfo } from './inspect.js';
 

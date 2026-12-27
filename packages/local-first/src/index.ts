@@ -52,7 +52,6 @@ export {
   type StoreDiagnostics,
   type StoreHandle,
   type StoreOptions,
-  type StoreTraceOptions,
   type WatchdogOptions,
   type WorkerLike,
   type WritePath,
@@ -75,7 +74,7 @@ export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 export { StorageFlushError } from './storage-flush-error.js';
 // The browser refuses the database that lists the origin's stores, so none is opened.
 export { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
-export { REQUEST_FAILURE } from './request-failure.js';
+export { PROJECTION_FAILURE, REQUEST_FAILURE } from './request-failure.js';
 
 // ── Projection registry + source factories ──────────────────────────────────
 export {
@@ -83,6 +82,7 @@ export {
   type CoordinatorProjectionDefinition,
   type ProjectionDefinition,
   type ProjectionRegistry,
+  type ProjectionWindow,
   type RegisteredProjection,
 } from './projection/registry.js';
 export { createEngineSource, type ProjectionQuery } from './projection/source.js';
@@ -226,6 +226,7 @@ export {
   traceNetwork,
   type NetworkRequest,
   type NetworkTrace,
+  type StoreTraceOptions,
   type TraceSettings,
 } from './trace.js';
 

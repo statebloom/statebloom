@@ -152,7 +152,7 @@ export function createFollower(deps: FollowerDeps): Follower {
   let shadow: ReadonlyMap<string, ShadowedSubscription> = new Map(); // localId to subscription
   // The tab's open sync-state subscriptions, by localId: a new leader answers each with its state.
   const syncStateShadow = new Map<string, StoreRequest>();
-  // syncIds forwarded to the current leader and not yet acked. Not replayed on a leader change like
+  // The request ids of the syncs forwarded to the current leader and not yet acked. Not replayed on a leader change like
   // subscriptions: the old leader may have applied the batch before going away, and re-applying it
   // on the new one could overwrite newer rows with it. Failed instead, so the tab's applyChanges
   // rejects and its caller re-reads from its source.
@@ -201,8 +201,8 @@ export function createFollower(deps: FollowerDeps): Follower {
     for (const req of subscriptionRequests()) forward(req);
   };
   const failInFlightSyncs = (): void => {
-    for (const syncId of inFlightSyncs)
-      emitToTab({ kind: 'synced', syncId, error: LEADER_REPLACED });
+    for (const requestId of inFlightSyncs)
+      emitToTab({ kind: 'synced', requestId, error: LEADER_REPLACED });
     inFlightSyncs.clear();
   };
 
@@ -245,8 +245,8 @@ export function createFollower(deps: FollowerDeps): Follower {
         forward(req);
         return;
       }
-      if (req.kind === 'setAuth') return; // the leader uses its own tab's auth
-      if (req.kind === 'evict' && req.reason !== 'revoked') {
+      // The leader uses its own tab's auth, and skips a teardown.
+      if (req.kind === 'setAuth' || (req.kind === 'evict' && req.reason !== 'revoked')) {
         if (req.requestId !== undefined) {
           emitToTab({ kind: 'answered', requestId: req.requestId });
         }
@@ -265,7 +265,7 @@ export function createFollower(deps: FollowerDeps): Follower {
       shadow = reduceShadow(shadow, req);
       if (req.kind === 'subscribeSyncState') syncStateShadow.set(req.subscriptionId, req);
       else if (req.kind === 'unsubscribeSyncState') syncStateShadow.delete(req.subscriptionId);
-      if (req.kind === 'sync' && req.syncId !== undefined) inFlightSyncs.add(req.syncId);
+      if (req.kind === 'sync' && req.requestId !== undefined) inFlightSyncs.add(req.requestId);
       if (isHeld(req)) {
         if (isRevocation(req)) held.delete(failedKey(req));
         const key = req.kind === 'emit' ? emitKey(req.spec.id) : `req-${nextReqId++}`;
@@ -319,9 +319,10 @@ export function createFollower(deps: FollowerDeps): Follower {
         held.delete(msg.reqId);
       } else if (msg.type === 'event' && msg.clientId === ownId) {
         const { event } = msg;
-        if (event.kind === 'synced') inFlightSyncs.delete(event.syncId);
+        if (event.kind === 'synced') inFlightSyncs.delete(event.requestId);
         if (event.kind === 'error' && event.context?.['failure'] === REQUEST_FAILURE) {
-          const { intentId, request, requestId } = event.context;
+          const { requestId } = event;
+          const { intentId, request } = event.context;
           if (request === 'emit' && typeof intentId === 'string') held.delete(emitKey(intentId));
           for (const [key, req] of requestId === undefined ? [] : held) {
             if (!isRevocation(req) || req.requestId !== requestId) continue;

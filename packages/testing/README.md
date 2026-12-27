@@ -118,6 +118,7 @@ import {
   expectTabWalk,
   expectFocusContained,
   focusedStop,
+  expectStoreCore,
 } from '@statebloom/testing';
 ```
 
@@ -157,6 +158,14 @@ import {
 - **`tabWalk(page, options?)`, `expectTabWalk(page, options?)`, `expectFocusContained(page,
   selector, options?)`, `focusedStop(page)`**: keyboard checks for a page in a real browser. See
   "Keyboard checks in a real browser" below.
+- **`expectStoreCore(createCore, samples)`**: for an application that writes its own `StoreCore` for
+  `@statebloom/local-first`. It asks the core what a page asks, one request at a time, and throws an
+  `Error` that lists every rule of `StoreCore.handle` the core breaks: an answer that is missing or does
+  not name its request, an open subscription that is not told of a write or a synced batch, a query that
+  does not see a batch reported as synced, rows left after a revoked workspace. `samples` holds a user, a
+  workspace, a projection, a write and a synced batch of your schema. The README of
+  `@statebloom/local-first` has an example, in "A core of your own". The default core, `createStoreCore`,
+  needs no such test.
 
 ## Keyboard checks in a real browser
 

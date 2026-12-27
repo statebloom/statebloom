@@ -642,10 +642,10 @@ describe('createMultiTabRuntime with tabs of different users', () => {
       expect.objectContaining({ context: { failure: 'store-wiped' } }),
     ]);
     // The wiped tab answers what its application still sends without reaching a core.
-    a.runtime.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-1', table: 'notes' });
+    a.runtime.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-1', table: 'notes' });
     expect(a.events.at(-1)).toMatchObject({
       kind: 'synced',
-      syncId: 'sync-1',
+      requestId: 'sync-1',
       error: expect.any(String),
     });
 

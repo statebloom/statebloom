@@ -22,10 +22,11 @@ const spec = (id: string): WireNewIntent => ({
   ts: 1,
 });
 
-const rejected = (context: Record<string, unknown>): StoreEvent => ({
+const rejected = (context: Record<string, unknown>, requestId?: string): StoreEvent => ({
   kind: 'error',
   message: '[store] the store core failed to handle a request',
   context: { failure: 'request', ...context },
+  ...(requestId === undefined ? {} : { requestId }),
 });
 
 interface FakeWorker {
@@ -194,7 +195,7 @@ describe('StoreHandle.evict and evictProject', () => {
       { kind: 'evict', reason: 'teardown', scope: { workspaceId: WS } },
     ]);
 
-    fake.emit(rejected({ request: 'evict', requestId: first?.requestId }));
+    fake.emit(rejected({ request: 'evict' }, first?.requestId));
     const error = await failing.catch((e: unknown) => e);
     expect(error).toBeInstanceOf(EvictError);
     expect(error).toMatchObject({
@@ -238,7 +239,7 @@ describe('StoreHandle.evict and evictProject', () => {
     const fake = makeWorker();
     const store = await boot(fake);
     const failing = track(store.evict(WS, 'revoked', { erase: true }));
-    fake.emit(rejected({ request: 'evict', requestId: evictions(fake)[0]?.requestId }));
+    fake.emit(rejected({ request: 'evict' }, evictions(fake)[0]?.requestId));
     await flushAsync();
     expect(failing).toMatchObject({ state: 'rejected', error: { failure: 'not-deleted' } });
     expect(fake.requests.some((r) => r.kind === 'wipe')).toBe(false);
@@ -282,7 +283,7 @@ describe('reads whose request the core rejected', () => {
       error: { message: '[store] the store core failed to answer the read' },
     });
     expect(other.state).toBe('pending');
-    expect(fake.requests.at(-1)).toEqual({
+    expect(fake.requests.at(-1)).toMatchObject({
       kind: 'unsubscribe',
       subscriptionId: first?.subscriptionId,
     });
@@ -296,5 +297,31 @@ describe('reads whose request the core rejected', () => {
     fake.emit(rejected({ request: 'inspect' }));
 
     await expect(inspected).rejects.toThrow('[store] the store core failed to inspect');
+  });
+
+  it('an inspect takes the snapshot that names it, and the oldest waiting one takes an unnamed', async () => {
+    const fake = makeWorker();
+    const store = await boot(fake);
+    const snapshot = (id: string) => ({
+      conflicts: [],
+      intents: [
+        { auditLabel: 'a.b', change: null as never, entityId: id, id, status: 'queued', ts: 1 },
+      ],
+      subscriptions: [],
+      traces: [],
+    });
+    const calls = [store.inspect(), store.inspect(), store.inspect()];
+    const [, second] = fake.requests.filter((r) => r.kind === 'inspect');
+
+    fake.emit({
+      kind: 'inspection',
+      requestId: second?.requestId ?? '',
+      snapshot: snapshot('second'),
+    });
+    fake.emit({ kind: 'inspection', snapshot: snapshot('first') });
+    fake.emit({ kind: 'inspection', snapshot: snapshot('third') });
+
+    const inspected = await Promise.all(calls);
+    expect(inspected.map((it) => it.intents[0]?.id)).toEqual(['first', 'second', 'third']);
   });
 });

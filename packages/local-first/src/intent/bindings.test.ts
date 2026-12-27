@@ -2307,7 +2307,7 @@ describe('createSyncBackSink with custom id/revision columns', () => {
     expect(tasks.calls.map((c) => [c.entityId, c.revision])).toEqual([['t1', 4]]);
   });
 
-  it('warns and skips upserts missing the columns or with a non-string id', async () => {
+  it('warns and skips upserts missing the columns, and takes an integer id as text', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const fake = fakeCoordinator();
@@ -2315,9 +2315,10 @@ describe('createSyncBackSink with custom id/revision columns', () => {
       await sink.applyChanges('notes', [
         { op: 'upsert', row: { id: 'n1', revision: 2 } },
         { op: 'upsert', row: { note_id: 7, version: 2 } },
+        { op: 'upsert', row: { note_id: 7.5, version: 2 } },
         { op: 'upsert', row: noteRow('n3', 2) },
       ]);
-      expect(fake.calls.map((c) => c.entityId)).toEqual(['n3']);
+      expect(fake.calls.map((c) => c.entityId)).toEqual(['7', 'n3']);
       expect(warn).toHaveBeenCalledTimes(1);
       expect(String(warn.mock.calls[0]?.[0])).toContain('note_id');
       await sink.applyChanges('notes', [{ op: 'upsert', row: noteRow('n4', 2) }]);

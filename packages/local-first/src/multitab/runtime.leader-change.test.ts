@@ -420,7 +420,7 @@ describe('a revocation a follower tab asks for', () => {
     await Promise.all([leading.evictProject(PROJECT), following.evictProject(PROJECT)]);
     for (const { events } of [a, b]) {
       expect(events.filter((e) => e.kind === 'answered')).toEqual([
-        { kind: 'answered', requestId: 'evict-0' },
+        { kind: 'answered', requestId: 'req-1' },
       ]);
     }
   });

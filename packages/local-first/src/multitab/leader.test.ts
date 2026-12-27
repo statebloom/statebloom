@@ -1,5 +1,5 @@
 // The leader returns a `synced` ack to the tab that sent the sync, under that tab's own id, by the
-// namespaced syncId, not by whichever tab's request happens to be in flight when the core acks. The
+// namespaced requestId, not by whichever tab's request happens to be in flight when the core acks. The
 // StoreCore contract does not promise an ack inside the request's own turn (a core may ack a group
 // of batches once they commit), so in-flight routing would hand a follower's ack to another tab and
 // leave the follower's applyChanges waiting.
@@ -150,7 +150,7 @@ describe('createLeader sync acknowledgement routing', () => {
     ownTab.length = 0;
 
     // Two tabs, the same client-local id: tab B's (a follower) first, then the leader's own.
-    const req: StoreRequest = { changes: [], kind: 'sync', syncId: 'sync-1', table: 'tasks' };
+    const req: StoreRequest = { changes: [], kind: 'sync', requestId: 'sync-1', table: 'tasks' };
     leader.onChannelMessage({ clientId: 'tab-b', req, type: 'req' });
     leader.handleTabRequest(req);
     await waitFor(() => handled.length === 2);
@@ -158,15 +158,15 @@ describe('createLeader sync acknowledgement routing', () => {
 
     // Both acks are emitted only now, while the leader's own request is the last one handled.
     for (const req of handled) {
-      if (req.kind === 'sync' && req.syncId !== undefined) {
-        coreEmit({ kind: 'synced', syncId: req.syncId });
+      if (req.kind === 'sync' && req.requestId !== undefined) {
+        coreEmit({ kind: 'synced', requestId: req.requestId });
       }
     }
 
     expect(posted.filter((m) => m.type === 'event')).toEqual([
-      { clientId: 'tab-b', event: { kind: 'synced', syncId: 'sync-1' }, type: 'event' },
+      { clientId: 'tab-b', event: { kind: 'synced', requestId: 'sync-1' }, type: 'event' },
     ]);
-    expect(ownTab).toEqual([{ kind: 'synced', syncId: 'sync-1' }]);
+    expect(ownTab).toEqual([{ kind: 'synced', requestId: 'sync-1' }]);
   });
 });
 
@@ -328,7 +328,7 @@ describe('createLeader with a core that rejects a request', () => {
   const rejected: [string, StoreRequest][] = [
     ['emit', EMIT],
     ['flush', FLUSH],
-    ['sync', { changes: [], kind: 'sync', syncId: 'sync-1', table: 'notes' }],
+    ['sync', { changes: [], kind: 'sync', requestId: 'sync-1', table: 'notes' }],
     ['subscribe', { kind: 'subscribe', params: {}, projection: 'notes', subscriptionId: 'sub-1' }],
     ['evict', { kind: 'evict', reason: 'revoked', scope: { workspaceId: WS } }],
   ];
@@ -361,10 +361,11 @@ describe('createLeader with a core that rejects a request', () => {
           kind: 'error',
           message: '[store] the store core failed to handle a request',
           context: failure,
+          ...(kind === 'sync' ? { requestId: 'sync-1' } : {}),
         },
       ];
       if (kind === 'sync')
-        told.push({ kind: 'synced', syncId: 'sync-1', error: expect.any(String) });
+        told.push({ kind: 'synced', requestId: 'sync-1', error: expect.any(String) });
       expect(eventsFor(from)).toEqual(from === 'tab-a' ? [...told, { kind: 'closed' }] : told);
       expect(eventsFor(other)).toEqual(other === 'tab-a' ? [{ kind: 'closed' }] : []);
       // The thrown text stays out of every event and message.

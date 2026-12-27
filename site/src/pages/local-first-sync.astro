@@ -86,6 +86,19 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     <li><code>evictProject</code> does not reach a table that an earlier schema version defined and the current one does not. An application that retires a project-scoped table drops it in the same version.</li>
     <li>Signing out (<code>wipe()</code>) deletes the store's tables and intents, including unsent writes, the intent quarantine and its owner, and removes the data directory, so the next user starts empty (<code>schema-loader.test.ts</code>, suite "wipeStore"; <code>data-dir.browser.test.ts</code>). Evictions without <code>erase</code> delete logically: the bytes of deleted rows stay in the data directory. The package README has the details, in "What stays on disk".</li>
   </ul>
+  <h2 id="store-worker">The store worker</h2>
+  <p>
+    A store that survives a reload runs in a worker. <code>createStoreCore</code> from
+    <code>@statebloom/local-first/internal</code> builds the core of that worker from your schema, a map
+    of its tables, your projections and a function that makes the submit port. The package README has a
+    complete worker, in "A store worker".
+  </p>
+  <ul>
+    <li>The map of tables says once per table which columns the feed delivers, which overlay it has, and how a row belongs to a workspace and a project. What a sync writes and what a revocation deletes are derived from it. A map that does not fit the schema fails the boot with <code>ClientSchemaError</code>.</li>
+    <li>The query of an open subscription runs again after a write, an answer of the server, a delayed retry, a sync or an eviction that changed a table the projection lists in <code>tables</code>. A projection without <code>tables</code> runs again after every change.</li>
+    <li>A <code>flush</code> that waits for the server does not hold up the requests behind it.</li>
+    <li>An application with other needs writes its own <code>StoreCore</code> and checks it with <code>expectStoreCore</code> from <code>@statebloom/testing</code>.</li>
+  </ul>
   <h2 id="tabs">Several tabs on one data directory</h2>
   <p>
     Two tabs must not open one <code>dataDir</code> with an engine each. In your store worker, pass

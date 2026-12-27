@@ -52,7 +52,7 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
       kind: 'role',
     });
 
-    b.handleTabRequest({ changes: [], kind: 'sync', syncId: 'sync-1', table: 'tasks' });
+    b.handleTabRequest({ changes: [], kind: 'sync', requestId: 'sync-1', table: 'tasks' });
     await waitFor(() => leaderHandled.some((r) => r.kind === 'sync'));
     expect(leaderHandled.filter((r) => r.kind === 'sync')).toHaveLength(1);
 
@@ -64,7 +64,7 @@ describe('createMultiTabRuntime promotion with a sync in flight', () => {
       kind: 'role',
     });
     expect(bEvents.filter((e) => e.kind === 'synced')).toEqual([
-      { error: expect.stringContaining('leader'), kind: 'synced', syncId: 'sync-1' },
+      { error: expect.stringContaining('leader'), kind: 'synced', requestId: 'sync-1' },
     ]);
     await b.dispose();
   });

@@ -139,7 +139,7 @@ describe.each([
     expect(seen).toEqual([state]);
     expect(lost).toEqual([]);
     stop();
-    expect(t.posted.at(-1)).toEqual({ kind: 'unsubscribeSyncState', subscriptionId });
+    expect(t.posted.at(-1)).toMatchObject({ kind: 'unsubscribeSyncState', subscriptionId });
     await t.store.destroy();
   });
 });

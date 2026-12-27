@@ -1,9 +1,8 @@
 // The leader runtime: owns the single StoreCore and multiplexes it across every tab. Subscriptions
-// (projection and sync-state ones), sync acks and request ids are namespaced by clientId so one core
-// serves all tabs; deltas, `syncState` events, `synced` acks and `answered` events route by that
-// prefix, other events to the client whose request is in flight. The main-thread client and
-// createStoreCore need no multi-tab awareness: subscriptionId, syncId and requestId are opaque strings
-// to them.
+// (projection and sync-state ones) and request ids are namespaced by clientId so one core serves all
+// tabs; an event routes by the subscription it is for, or else by the request it answers, and one that
+// names neither goes to the client whose request is in flight. The main-thread client and the store
+// core need no multi-tab awareness: subscriptionId and requestId are opaque strings to them.
 //
 // Client liveness: a tab that dies never posts `gone`. Every LIVENESS_PROBE_MS (30 s) while any
 // client that advertised a liveness lock in its `hello` is attached, the leader runs `locks.query()`
@@ -31,7 +30,7 @@
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
 // in one queue, and a rejection never stops it: the tab that sent the request gets an `error` of
 // fixed text naming the request's kind (`rejectionEvent`) or, for a boot that failed with one of this
-// package's own boot errors, that error's `failure`; a sync with a `syncId` gets a failed
+// package's own boot errors, that error's `failure`; a sync with a `requestId` gets a failed
 // ack, a follower's emit is not acknowledged as `emitted`, its revocation not as `handled`, so that it
 // asks the next leader again, and the next request runs. A `dispose` always reaches the core, and so
 // does a `wipe` the leader may run (below); a rejected `wipe` is followed by a `dispose`, so the engine
@@ -70,8 +69,8 @@
 // a window never moves across them.
 import type { BootTiming } from '../boot.js';
 import { removeDataDir } from '../data-dir.js';
+import { answering, requestFailedEvent } from '../answer.js';
 import type { StoreEvent, StoreRequest } from '../protocol.js';
-import { REQUEST_FAILURE } from '../request-failure.js';
 import type { StoreCore } from '../protocol.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
@@ -117,24 +116,20 @@ function bootRejectionEvent(thrown: unknown): StoreEvent {
   return { kind: 'error', message: own.message, context: { failure: own.failure } };
 }
 
-// The `error` the tab that sent `req` receives when the core rejects it with `thrown`. The text is
-// fixed: the thrown error's message may quote user data, so it never leaves this worker. A
-// subscription or a request is named by the tab's own id, not the one the leader prefixed, so the tab
-// can settle the call that waits on it.
+// The `error` the tab that sent `req` receives when the core rejects it with `thrown`. A subscription
+// is named by the tab's own id, not the one the leader prefixed, so the tab can settle the call that
+// waits on it.
 function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
-  if (req.kind === 'boot') return bootRejectionEvent(thrown);
+  if (req.kind === 'boot') return { ...bootRejectionEvent(thrown), ...answering(req) };
   if (req.kind === 'wipe') {
-    return wipeFailedEvent('[store] the store core failed to wipe the store');
+    return {
+      ...wipeFailedEvent('[store] the store core failed to wipe the store'),
+      ...answering(req),
+    };
   }
-  const context: Record<string, unknown> = { failure: REQUEST_FAILURE, request: req.kind };
-  if (req.kind === 'emit') context['intentId'] = req.spec.id;
-  if (req.kind === 'subscribe' || req.kind === 'subscribeSyncState') {
-    context['subscriptionId'] = splitSub(req.subscriptionId)?.localId ?? req.subscriptionId;
-  }
-  if ('requestId' in req && req.requestId !== undefined) {
-    context['requestId'] = splitSub(req.requestId)?.localId ?? req.requestId;
-  }
-  return { kind: 'error', message: '[store] the store core failed to handle a request', context };
+  if (!('subscriptionId' in req)) return requestFailedEvent(req);
+  const subscriptionId = splitSub(req.subscriptionId)?.localId ?? req.subscriptionId;
+  return requestFailedEvent({ ...req, subscriptionId });
 }
 const SYNC_REJECTED = 'the store core failed to apply this batch';
 const NOT_OPENED =
@@ -146,6 +141,7 @@ const NOT_UNREGISTERED =
   '[store] the store was removed, but not its entry in the registry of local stores';
 
 type BootRequest = Extract<StoreRequest, { kind: 'boot' }>;
+type StoreError = Extract<StoreEvent, { kind: 'error' }>;
 
 /** A follower whose boot waits for the leader's own, with what it sent since. */
 interface WaitingTab {
@@ -205,7 +201,7 @@ export function createLeader(deps: LeaderDeps): Leader {
   let ownUser: string | undefined; // parse-once-exempt: the application's opaque user id
   let dataDir: string | undefined; // the directory the core opened for that boot
   let ownBoot: 'none' | 'pending' | 'ready' | 'failed' = 'none';
-  let bootFailure: StoreEvent | undefined;
+  let bootFailure: StoreError | undefined;
   // The core opened the store, or refused only its schema version, which it checks after the owner.
   let userIsOwner = false;
   let isRegistered = store?.isOwned ?? false; // the registry names this tab's user as the owner
@@ -236,6 +232,24 @@ export function createLeader(deps: LeaderDeps): Leader {
     else channel?.postMessage({ type: 'event', clientId: target, event });
   };
 
+  // By what the event names, not by the in-flight client: a `syncState` follows a coordinator change,
+  // and a core may answer after a later request has started. An id without a prefix is this tab's own.
+  const route = (event: StoreEvent): void => {
+    let target = event.requestId === undefined ? activeClientId : ownId;
+    let local = event;
+    const asked = event.requestId === undefined ? null : splitSub(event.requestId);
+    if (asked) {
+      target = asked.clientId;
+      local = { ...event, requestId: asked.localId };
+    }
+    if ('subscriptionId' in local) {
+      const subscribed = splitSub(local.subscriptionId);
+      target = subscribed?.clientId ?? ownId;
+      if (subscribed) local = { ...local, subscriptionId: subscribed.localId };
+    }
+    sendToClient(target, local);
+  };
+
   const deliver = (event: StoreEvent): void => {
     if (event.kind === 'ready' && ownBoot === 'pending' && store && !isRegistered) {
       // No tab uses the store before the registry says whose it is.
@@ -257,23 +271,7 @@ export function createLeader(deps: LeaderDeps): Leader {
         wipeFailure = event.message;
       }
     }
-    if (event.kind === 'delta' || event.kind === 'syncState') {
-      // By the id: a `syncState` follows a coordinator change, whichever request is in flight.
-      const split = splitSub(event.subscriptionId);
-      if (split) sendToClient(split.clientId, { ...event, subscriptionId: split.localId });
-      else sendToClient(ownId, event);
-    } else if (event.kind === 'synced') {
-      // By the id, not by the in-flight client: a core may ack after a later request has started.
-      const split = splitSub(event.syncId);
-      if (split) sendToClient(split.clientId, { ...event, syncId: split.localId });
-      else sendToClient(ownId, event);
-    } else if (event.kind === 'answered') {
-      const split = splitSub(event.requestId);
-      if (split) sendToClient(split.clientId, { ...event, requestId: split.localId });
-      else sendToClient(ownId, event);
-    } else {
-      sendToClient(activeClientId, event); // ready / error / inspection / closed / role
-    }
+    route(event);
     if (ownBoot === 'pending' && activeClientId === ownId) {
       if (event.kind === 'ready') settleOwnBoot('ready', undefined);
       else if (event.kind === 'error') settleOwnBoot('failed', event);
@@ -296,8 +294,8 @@ export function createLeader(deps: LeaderDeps): Leader {
       // The thrown error stays in this worker's console; the tab gets fixed text.
       console.error('[multitab] the store core rejected a %s request:', req.kind, error);
       deliver(rejectionEvent(req, error));
-      if (req.kind === 'sync' && req.syncId !== undefined) {
-        deliver({ kind: 'synced', syncId: req.syncId, error: SYNC_REJECTED });
+      if (req.kind === 'sync' && req.requestId !== undefined) {
+        deliver({ kind: 'synced', requestId: req.requestId, error: SYNC_REJECTED });
       }
       return false;
     }
@@ -413,7 +411,8 @@ export function createLeader(deps: LeaderDeps): Leader {
     const { boot, gone, kept } = tab;
     if (boot.userId === ownUser) {
       accepted.add(from);
-      sendToClient(from, bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true });
+      const answer = bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true };
+      sendToClient(from, { ...answer, ...answering(boot) });
       for (const { req, reqId } of kept) {
         if (wipeQueued) return;
         serve(from, req, reqId);
@@ -424,12 +423,12 @@ export function createLeader(deps: LeaderDeps): Leader {
     } else if (boot.takeOver && bootFailure === undefined) {
       if (!closing) wipe(from, { kind: 'wipe' }, true); // else the next leader runs it
     } else {
-      refuse(from, bootFailure ?? OWNER_ERROR_EVENT);
+      refuse(from, { ...(bootFailure ?? OWNER_ERROR_EVENT), ...answering(boot) });
     }
   };
 
-  function settleOwnBoot(outcome: 'ready' | 'failed', failure: StoreEvent | undefined): void {
-    const refusal = failure?.kind === 'error' ? failure.context?.['failure'] : undefined;
+  function settleOwnBoot(outcome: 'ready' | 'failed', failure: StoreError | undefined): void {
+    const refusal = failure?.context?.['failure'];
     if (refusal === STORE_OWNER_FAILURE || refusal === SCHEMA_DOWNGRADE_FAILURE) {
       // The store belongs to another user, or a newer bundle wrote it: stop serving, so a tab of
       // that user, or on that bundle, can lead it. The waiting followers send their boot again to
@@ -443,7 +442,10 @@ export function createLeader(deps: LeaderDeps): Leader {
     }
     ownBoot = outcome;
     userIsOwner = outcome === 'ready';
-    bootFailure = failure;
+    if (failure !== undefined) {
+      const { requestId: _own, ...told } = failure;
+      bootFailure = told;
+    }
     const answered = [...waitingTabs];
     waitingTabs.clear();
     for (const [id, tab] of answered) judge(id, tab);
@@ -513,7 +515,7 @@ export function createLeader(deps: LeaderDeps): Leader {
         }
       }
       wiped = true;
-      if (from !== ownId) sendToClient(from, { kind: 'closed' });
+      if (from !== ownId) sendToClient(from, { kind: 'closed', ...answering(req) });
       channel?.postMessage({
         type: 'wiped',
         clientId: from,
@@ -541,11 +543,18 @@ export function createLeader(deps: LeaderDeps): Leader {
       if (from !== ownId) return; // followers' auth dropped
       // Credentials for another user than the store's never reach the core's submit port.
       if (req.userId !== ownUser) {
-        emitToTab(OWNER_ERROR_EVENT);
+        emitToTab({ ...OWNER_ERROR_EVENT, ...answering(req) });
         return;
       }
     }
     if (req.kind === 'wipe') {
+      if (req.userId !== undefined && req.userId !== ownUser) {
+        // The user who signs out has no store here: another tab has given it to someone else.
+        const answer = { ...OWNER_ERROR_EVENT, ...answering(req) };
+        if (from === ownId) emitToTab(answer);
+        else refuse(from, answer);
+        return;
+      }
       wipe(from, req);
       return;
     }
@@ -571,16 +580,14 @@ export function createLeader(deps: LeaderDeps): Leader {
     } else if (req.kind === 'unsubscribe' || req.kind === 'unsubscribeSyncState') {
       subsByClient.get(from)?.delete(req.subscriptionId);
     }
-    // Namespace the subscription id by client so two tabs' `sub-1`s never collide, and a sync's
-    // `syncId` and a `requestId` the same way so the answer finds its way back. The cast avoids the
-    // excess-property check on the spread (only sub-bearing members reach that branch).
+    // Namespace the subscription id by client so two tabs' `sub-1`s never collide, and the request id
+    // the same way so the answer finds its way back.
     let prefixed: StoreRequest = req;
-    if ('subscriptionId' in req) {
-      prefixed = { ...req, subscriptionId: prefixSub(from, req.subscriptionId) } as StoreRequest;
-    } else if (req.kind === 'sync' && req.syncId !== undefined) {
-      prefixed = { ...req, syncId: prefixSub(from, req.syncId) };
-    } else if ('requestId' in req && req.requestId !== undefined) {
-      prefixed = { ...req, requestId: prefixSub(from, req.requestId) };
+    if ('subscriptionId' in prefixed) {
+      prefixed = { ...prefixed, subscriptionId: prefixSub(from, prefixed.subscriptionId) };
+    }
+    if (prefixed.requestId !== undefined) {
+      prefixed = { ...prefixed, requestId: prefixSub(from, prefixed.requestId) };
     }
     enqueue(from, prefixed, reqId);
   }

@@ -357,6 +357,8 @@ export interface Committed {
   /** The tables any row of which may have changed, besides those of `entities`. */
   readonly tables: ReadonlyArray<string> | 'all';
   readonly transition: Transition;
+  /** The write an `emit` stored. */
+  readonly write?: IntentId;
 }
 
 /** A sync batch of one table, as `createSyncBackSink` read it. */
@@ -1283,7 +1285,7 @@ export function createWritePathCoordinator<V extends object, Table extends strin
             // ahead of it.
             store: () => inSpan('persist', 'intent', queued, () => persistence.write(changes)),
             apply: settled,
-            changed: { entities: [entityOf(created)], tables: [] },
+            changed: { entities: [entityOf(created)], tables: [], write: created.id },
           };
         },
         () => {
