@@ -1,5 +1,11 @@
 {
   "files": {
+    "adrs/0041-component-contract.md": [
+      {
+        "class": "text-entry",
+        "reason": "An attribute of sb-date-picker, which only looks like a text-* utility."
+      }
+    ],
     "guides/design_system_tokens.md": [
       {
         "class": "bg-success",
