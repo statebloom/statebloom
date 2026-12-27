@@ -35,19 +35,25 @@
 // always reaches the core, and so does a `wipe` the leader may run (below); a rejected `wipe` is
 // followed by a `dispose`, so the engine is closed either way.
 //
-// A wipe runs only in a store that is known to be its user's. A follower's waits until the leader has
-// accepted the tab. The leader's own may be queued behind its boot, when a promoted tab held it: if
+// A wipe runs only in a store that is known to be its user's: the core opened it for that user, or the
+// registry names that user as its owner, which it does without the store being opened. A follower's
+// waits until the leader has accepted the tab. The leader's own may be queued behind its boot, when a promoted tab held it: if
 // the store turns out to be another user's, it is not run and the tab's `closed` answers it, since
-// its user's store is gone. If the leader's boot failed without telling whose store it is, no wipe is
-// run and the leader stops serving: its own wipe fails, and a follower holds its for the next leader.
+// its user's store is gone. If the leader's boot failed without telling whose store it is, and the
+// registry does not say either, no wipe is run and the leader stops serving: its own wipe fails, and a
+// follower holds its for the next leader. A store the core could not open is removed with its
+// directory, without asking the core to delete anything first.
 //
 // A wipe also removes the data directory (`removeDataDir`), once the core has closed its engine and
 // while this tab still holds the election lock, so no other tab can have opened the directory
 // again. The core's `closed` is held back until then, and a removal that fails is reported as a
-// failed wipe. The leader then posts `wiped` and gives up the election lock only once every other tab
+// failed wipe. Around both, the store's entry in the registry (`store-registry.ts`) is marked as
+// `wiping` before anything is deleted and removed once nothing is left, so a boot finishes a wipe that
+// was cut short. If the mark cannot be written, nothing is deleted. The leader then posts `wiped` and gives up the election lock only once every other tab
 // has closed, which it sees by the tab's liveness lock coming free. A browser may grant a lock before
-// it delivers a message posted earlier, and a tab that led without having heard of the wipe would
-// open the store again and replay to it. It waits at most TABS_CLOSE_TIMEOUT_MS, for a tab that hangs.
+// it delivers a message posted earlier, so a tab can get the lock without having heard of the wipe: it
+// finds that out from the registry (`runtime.ts`), which a store in memory does not have. It waits at
+// most TABS_CLOSE_TIMEOUT_MS, for a tab that hangs.
 //
 // Which requests it takes: a request names the leader it was sent to, and one sent to an earlier
 // leader is dropped, because its follower sends it again on this leader's announcement. A closing
@@ -66,6 +72,8 @@ import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import type { StoreCore } from '../protocol.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
+import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
+import type { StoreEntry, StoreRegistry } from '../store-registry.js';
 import {
   OWNER_ERROR_EVENT,
   STORE_OWNER_FAILURE,
@@ -123,6 +131,11 @@ const SYNC_REJECTED = 'the store core failed to apply this batch';
 const NOT_OPENED =
   '[store] the store was not wiped: it could not be opened, so it may belong to another user';
 
+const NOT_MARKED =
+  '[store] the store was not wiped: the registry of local stores could not be written';
+const NOT_UNREGISTERED =
+  '[store] the store was removed, but not its entry in the registry of local stores';
+
 type BootRequest = Extract<StoreRequest, { kind: 'boot' }>;
 
 /** A follower whose boot waits for the leader's own, with what it sent since. */
@@ -131,6 +144,15 @@ interface WaitingTab {
   /** It closed while waiting; what it handed over still runs if its user is the store's. */
   gone: boolean;
   readonly kept: Extract<ChannelMessage, { type: 'req' }>[];
+}
+
+/** The registry's side of the store a leader serves. */
+export interface RegisteredStore {
+  /** The entry as it reads once the store belongs to the user of the leader's own tab. */
+  readonly entry: StoreEntry;
+  /** Whether the registry already names that user. */
+  readonly isOwned: boolean;
+  readonly registry: StoreRegistry;
 }
 
 export interface LeaderDeps {
@@ -148,6 +170,8 @@ export interface LeaderDeps {
    * dropped; the runtime gives up the election lock.
    */
   onEnd?: (wipeFailure?: string) => void;
+  /** Absent for a store without an entry in the registry. */
+  store?: RegisteredStore | undefined;
 }
 
 export interface Leader {
@@ -158,7 +182,7 @@ export interface Leader {
 }
 
 export function createLeader(deps: LeaderDeps): Leader {
-  const { clientId: ownId, channel, emitToTab, createCore, locks } = deps;
+  const { clientId: ownId, channel, emitToTab, createCore, locks, store } = deps;
   // Random, because two tabs can lead within one millisecond.
   const epoch = deps.epoch ?? Math.random();
   const clients = new Set<string>([ownId]);
@@ -175,6 +199,8 @@ export function createLeader(deps: LeaderDeps): Leader {
   let bootFailure: StoreEvent | undefined;
   // The core opened the store, or refused only its schema version, which it checks after the owner.
   let userIsOwner = false;
+  let isRegistered = store?.isOwned ?? false; // the registry names this tab's user as the owner
+  let registering: Promise<void> | undefined;
   const waitingTabs = new Map<string, WaitingTab>();
   // Followers whose boot named the store's user: only their requests are served.
   const accepted = new Set<string>();
@@ -202,6 +228,20 @@ export function createLeader(deps: LeaderDeps): Leader {
   };
 
   const deliver = (event: StoreEvent): void => {
+    if (event.kind === 'ready' && ownBoot === 'pending' && store && !isRegistered) {
+      // No tab uses the store before the registry says whose it is.
+      registering = store.registry.write(store.entry).then(
+        () => {
+          isRegistered = true;
+          deliver(event);
+        },
+        (error: unknown) => {
+          console.error('[multitab] the store was not registered:', error);
+          deliver(registryErrorEvent());
+        }
+      );
+      return;
+    }
     if (wiping) {
       if (event.kind === 'closed') return;
       if (event.kind === 'error' && event.context?.['failure'] === WIPE_FAILURE) {
@@ -237,6 +277,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     activeClientId = from;
     try {
       await core.handle(req);
+      if (registering) await registering;
       return true;
     } catch (error) {
       // The thrown error stays in this worker's console; the tab gets fixed text.
@@ -415,8 +456,8 @@ export function createLeader(deps: LeaderDeps): Leader {
   }
 
   // A wipe is never skipped, whoever is attached: it runs after every request queued before it,
-  // then the data directory is removed, every other tab is told the store is gone and the leader
-  // stops serving. A wipe the core rejected may have left the engine open, so the core then disposes
+  // then the data directory and the registry's entry are removed, every other tab is told the store is
+  // gone and the leader stops serving. A wipe the core rejected may have left the engine open, so the core then disposes
   // of it; the directory is removed all the same, since the tab asked for the data to go. A store
   // that may be another user's is closed and left as it is, for the next leader to judge.
   function wipe(from: string, req: StoreRequest, takeover = false): void {
@@ -425,22 +466,37 @@ export function createLeader(deps: LeaderDeps): Leader {
     q = q.then(async () => {
       if (ended) return; // the store is another user's: the core's `closed` answers the tab
       wiping = true;
-      if (!userIsOwner) {
-        wipeFailure = NOT_OPENED;
+      let refusal = userIsOwner || isRegistered ? undefined : NOT_OPENED;
+      if (refusal === undefined && store) {
+        try {
+          await store.registry.write({ ...store.entry, state: 'wiping' });
+        } catch (error) {
+          console.error('[multitab] a wipe was not marked in the registry:', error);
+          refusal = NOT_MARKED;
+        }
+      }
+      if (refusal !== undefined) {
+        wipeFailure = refusal;
         await run(ownId, { kind: 'dispose' });
         wiped = true;
-        if (from === ownId || ownWipeWaiting) emitToTab(wipeFailedEvent(NOT_OPENED));
+        if (from === ownId || ownWipeWaiting) emitToTab(wipeFailedEvent(refusal));
+        else if (refusal === NOT_MARKED) emitToTab(registryErrorEvent());
         emitToTab({ kind: 'closed' });
         end();
         return;
       }
-      if (!(await run(from, req))) await run(from, { kind: 'dispose' });
+      if (!userIsOwner || !(await run(from, req))) await run(from, { kind: 'dispose' });
       if (dataDir !== undefined) {
         try {
           await removeDataDir(dataDir);
+          await store?.registry.remove(dataDir);
         } catch (error) {
-          console.error('[multitab] a wipe did not remove the data directory:', error);
-          deliver(wipeFailedEvent((error as Error).message));
+          console.error('[multitab] a wipe did not remove the whole store:', error);
+          deliver(
+            wipeFailedEvent(
+              error instanceof StoreRegistryError ? NOT_UNREGISTERED : (error as Error).message
+            )
+          );
         }
       }
       wiped = true;
@@ -449,6 +505,7 @@ export function createLeader(deps: LeaderDeps): Leader {
         type: 'wiped',
         clientId: from,
         removesDataDir: true,
+        ...(store === undefined ? {} : { storeId: store.entry.storeId }),
         ...(wipeFailure === undefined ? {} : { failure: wipeFailure }),
       });
       // The tab that took the store over stays open, to boot it next.

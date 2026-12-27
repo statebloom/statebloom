@@ -19,7 +19,7 @@
 const REMOVE_TIMEOUT_MS = 5000;
 const RETRY_MS = 50;
 
-// Fixed texts: a `dataDir` often names a user, so no message quotes it.
+// Fixed texts: a `dataDir` the application named may name a user, so no message quotes it.
 const IN_USE =
   '[store] the data directory was not removed in time: another tab or worker may still have it open';
 const REFUSED = '[store] the browser failed to remove the data directory';
@@ -79,7 +79,8 @@ const POSTGRES_ENTRIES = [
  * engine without `createStore`, or to try again when `wipe()` rejected. Close the engine first, and
  * let no other tab open the directory meanwhile. It waits 5 s for a connection that is still open,
  * then rejects; the browser still deletes an `idb://` directory once its last connection closes, and
- * a boot of that `dataDir` waits until it has. It rejects for a directory outside browser storage
+ * a boot of that `dataDir` waits until it has. A store the library named is removed by a boot of its
+ * user and workspace instead, which finishes a wipe that failed. It rejects for a directory outside browser storage
  * (a file system path), which it cannot remove.
  */
 export async function removeDataDir(dataDir: string): Promise<void> {
@@ -111,6 +112,11 @@ export function canonicalDataDir(dataDir: string): string {
   const [root, ...rest] = mountPoint(segments);
   if (root === 'pglite') return `idb://${rest.join('/') || '.'}`;
   return `idb://${['..', ...(root === undefined ? [] : [root]), ...rest].join('/')}`;
+}
+
+/** Whether PGlite keeps `dataDir` in browser storage, rather than in memory or in a file system. */
+export function isBrowserStorage(dataDir: string): boolean {
+  return Boolean(browserPath(dataDir)?.path);
 }
 
 /** The parts of a `dataDir` in browser storage; `undefined` for any other. */

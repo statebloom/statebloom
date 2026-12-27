@@ -2,25 +2,29 @@
 // scan of what the browser stores for the origin.
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, removeDataDir, type StoreHandle } from '../../index.js';
+import type { StoreEntry } from '../../store-registry.js';
 import type { CommitReply, CommitRequest } from './commits.js';
 
 /** The text the tests write to the store and look for in browser storage. */
 export const MARKER = 'marker-7f3a9c51-private-note';
 
 export interface Stored {
-  /** The names of the origin's IndexedDB databases. */
+  /** The names of the origin's IndexedDB databases, without the registry of stores. */
   databases: string[];
   /** The paths of the directories at the top of the origin's private file system. */
   directories: string[];
   /** Whether any stored value or file contains {@link MARKER}. */
   hasMarker: boolean;
+  /** The data directories the registry of stores lists. */
+  registered: string[];
 }
 
 export interface OpenOptions {
   /** `createStore`'s limit for this boot; its default when absent. */
   bootTimeoutMs?: number;
-  dataDir: string;
-  /** With {@link single}: the server answers each write, and {@link harness.sent} records it. */
+  /** Absent: the library names the directory. */
+  dataDir?: string;
+  /** The server answers each write, and {@link harness.sent} records it. */
   online?: true;
   /** Drive the store core directly, without `createMultiTabRuntime`. */
   single?: true;
@@ -31,6 +35,8 @@ export interface OpenOptions {
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const latin1 = new TextDecoder('latin1');
 const containsMarker = (bytes: BufferSource): boolean => latin1.decode(bytes).includes(MARKER);
+
+const REGISTRY = 'statebloom-registry';
 
 let store: StoreHandle | undefined;
 let storeWorker: Worker | undefined;
@@ -62,6 +68,17 @@ async function databaseHasMarker(name: string): Promise<boolean> {
       }
     }
     return false;
+  } finally {
+    db.close();
+  }
+}
+
+/** The registry's entries; not opened when it does not exist, since that would create it empty. */
+async function registryEntries(): Promise<StoreEntry[]> {
+  if (!(await indexedDB.databases()).some(({ name }) => name === REGISTRY)) return [];
+  const db = await done(indexedDB.open(REGISTRY));
+  try {
+    return (await done(db.transaction('stores').objectStore('stores').getAll())) as StoreEntry[];
   } finally {
     db.close();
   }
@@ -105,11 +122,11 @@ const harness = {
   /** The `context.failure` of every `onWorkerError` this page's store reported. */
   failures: () => failures,
   async open(options: OpenOptions): Promise<void> {
-    const name = options.single ? `single${options.online ? ' online' : ''}` : '';
+    const name = `${options.single ? 'single ' : ''}${options.online ? 'online' : ''}`;
     const worker = new Worker('/worker.js', { name, type: 'module' });
     storeWorker = worker;
     store = await createStore({
-      dataDir: options.dataDir,
+      ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),
       userId: options.userId ?? 'user-a',
       worker,
       workspaceId: WS,
@@ -190,11 +207,35 @@ const harness = {
     heldDatabase?.close();
     await heldFile?.abort();
   },
+  /** Stops the store worker, all of it, for `ms`: it waits for an answer the server delays. */
+  block(ms: number): void {
+    storeWorker?.postMessage({ block: ms });
+  },
+  registryEntries,
+  /** Marks every store of the registry as a wipe does before it deletes anything. */
+  async markWiping(): Promise<void> {
+    const entries = await registryEntries();
+    const db = await done(indexedDB.open(REGISTRY));
+    const stores = db.transaction('stores', 'readwrite').objectStore('stores');
+    for (const entry of entries) await done(stores.put({ ...entry, state: 'wiping' }));
+    db.close();
+  },
+  /** Every name script on the origin can list: databases, private files and held locks. */
+  async names(): Promise<string[]> {
+    const names = (await indexedDB.databases()).flatMap(({ name }) => name ?? []);
+    const { held = [], pending = [] } = await navigator.locks.query();
+    names.push(...[...held, ...pending].flatMap(({ name }) => name ?? []));
+    const root = await navigator.storage.getDirectory().catch(() => undefined);
+    if (root !== undefined) for await (const name of root.keys()) names.push(name);
+    return names;
+  },
   destroy: () => opened().destroy(),
   wipe: () => opened().wipe(),
   /** What the browser stores for the origin. Call it with every store closed. */
   async stored(): Promise<Stored> {
-    const databases = (await indexedDB.databases()).flatMap(({ name }) => name ?? []).sort();
+    const databases = (await indexedDB.databases())
+      .flatMap(({ name }) => (name === undefined || name === REGISTRY ? [] : [name]))
+      .sort();
     let hasMarker = false;
     for (const name of databases) hasMarker ||= await databaseHasMarker(name);
     // Playwright's WebKit fails this call in a context without a profile on disk.
@@ -204,7 +245,8 @@ const harness = {
       for await (const name of root.keys()) directories.push(name);
       hasMarker ||= await directoryHasMarker(root);
     }
-    return { databases, directories: directories.sort(), hasMarker };
+    const registered = (await registryEntries()).map((entry) => entry.dataDir);
+    return { databases, directories: directories.sort(), hasMarker, registered };
   },
 };
 

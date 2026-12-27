@@ -66,6 +66,12 @@ function assertWasmAllowed(): void {
  * Content-Security-Policy blocks WebAssembly, before anything is opened.
  */
 export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngine> {
+  if (options.dataDir === undefined) {
+    // PGlite would open this in memory and lose every write.
+    throw new Error(
+      '[store] the boot request names no dataDir: pass one to createStore, or run the store core in createMultiTabRuntime'
+    );
+  }
   assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
   const db = options.loadDataDir
     ? await PGlite.create({ dataDir: options.dataDir, loadDataDir: options.loadDataDir })

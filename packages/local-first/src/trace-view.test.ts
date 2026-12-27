@@ -7,7 +7,7 @@ import { createTraceBuffer, type TraceBuffer, type TraceEvent } from '@statebloo
 import { MountHost } from '@statebloom/view';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './multitab/testing.js';
-import type { StoreCore, StoreEvent } from './protocol.js';
+import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';
 import { withTracing, type BeginRequest } from './trace.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -55,7 +55,7 @@ async function boot(traceOn: boolean): Promise<{
     set onmessage(fn) {
       onmessage = fn;
     },
-    postMessage(req) {
+    postMessage(req: StoreRequest) {
       void core.handle(structuredClone(req));
     },
     terminate() {},

@@ -111,7 +111,7 @@ async function boot(
     set onmessage(fn) {
       onmessage = fn;
     },
-    postMessage(req) {
+    postMessage(req: StoreRequest) {
       const copy = structuredClone(req);
       received.push(copy);
       void core.handle(copy);

@@ -5,7 +5,13 @@ import { describe, expect, it } from 'vitest';
 import type { StoreRequest } from '../protocol.js';
 import type { ChannelLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
-import { createChannelBus, makeFakeLockManager, readyAtBoot, waitFor } from './testing.js';
+import {
+  createChannelBus,
+  makeFakeLockManager,
+  makeFakeRegistry,
+  readyAtBoot,
+  waitFor,
+} from './testing.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 
@@ -18,6 +24,7 @@ async function bootTabs(dataDirs: readonly string[]) {
     return bus.open();
   };
   const locks = makeFakeLockManager();
+  const registry = makeFakeRegistry();
   const tabs = dataDirs.map((dataDir, i) => {
     const handled: StoreRequest[] = [];
     let isLeader: boolean | undefined;
@@ -34,6 +41,7 @@ async function bootTabs(dataDirs: readonly string[]) {
       },
       locks,
       openChannel,
+      registry,
     });
     runtime.handleTabRequest({ kind: 'boot', dataDir, userId: 'user-a', workspaceId: WS });
     return { handled, isLeader: () => isLeader, runtime };
@@ -86,7 +94,7 @@ describe('createMultiTabRuntime and the spelling of a dataDir', () => {
       './notes',
     ];
     const { channels, leaders, tabs } = await bootTabs(dataDirs);
-    expect(channels).toEqual(dataDirs.map((dataDir) => `statebloom:${dataDir}`));
+    expect(channels.sort()).toEqual(dataDirs.map((dataDir) => `statebloom:${dataDir}`).sort());
     expect(leaders).toBe(dataDirs.length);
     for (const tab of tabs) await tab.runtime.dispose();
   });

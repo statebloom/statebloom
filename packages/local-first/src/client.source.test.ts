@@ -3,11 +3,11 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, StoreRequest } from './protocol.js';
+import type { StoreEvent, TabRequest } from './protocol.js';
 
-function fakeWorker(): WorkerLike & { posted: StoreRequest[] } {
-  const posted: StoreRequest[] = [];
-  const worker: WorkerLike & { posted: StoreRequest[] } = {
+function fakeWorker(): WorkerLike & { posted: TabRequest[] } {
+  const posted: TabRequest[] = [];
+  const worker: WorkerLike & { posted: TabRequest[] } = {
     posted,
     onmessage: null,
     postMessage(message) {
@@ -60,7 +60,7 @@ describe('client source query vs live subscription', () => {
 
 describe('setWindow is posted once per frame', () => {
   const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
-  const windows = (worker: { posted: StoreRequest[] }) =>
+  const windows = (worker: { posted: TabRequest[] }) =>
     worker.posted.filter((m) => m.kind === 'setWindow');
 
   it('a burst within one frame posts one setWindow, with the latest window', async () => {

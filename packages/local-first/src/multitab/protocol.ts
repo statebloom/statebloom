@@ -64,6 +64,9 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
     // Set by a leader that removes the data directory on a wipe; a leader on an older bundle does
     // not, and its follower must not report the directory gone.
     removesDataDir: z.exactOptional(z.literal(true)),
+    // The wiped store's id in the registry (`store-registry.ts`), absent for a store without an
+    // entry: a tab that has booted a later store in the same directory is not closed by it.
+    storeId: z.exactOptional(z.string()),
     type: z.literal('wiped'),
   }),
 ]);

@@ -7,7 +7,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { bindProjection } from '@statebloom/view';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, StoreRequest } from './protocol.js';
+import type { StoreEvent, TabRequest } from './protocol.js';
 
 const WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
 
@@ -16,7 +16,7 @@ interface Row {
 }
 
 async function boundGrid() {
-  const posted: StoreRequest[] = [];
+  const posted: TabRequest[] = [];
   const worker: WorkerLike = {
     onmessage: null,
     postMessage(message) {

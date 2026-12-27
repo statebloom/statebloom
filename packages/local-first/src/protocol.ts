@@ -200,6 +200,18 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
 /** A request the main thread posts to the worker; see {@link TraceCarrier} for the optional `trace`. */
 export type StoreRequest = z.infer<typeof storeRequestSchema>;
 
+type BootRequest = Extract<StoreRequest, { kind: 'boot' }>;
+
+/** A `boot` as the page posts it. Without a `dataDir` the multi-tab runtime names the directory. */
+export type TabBootRequest = Omit<BootRequest, 'dataDir'> & { dataDir?: string };
+
+/**
+ * A message the page posts to its worker. It is a {@link StoreRequest}, except that a `boot` may
+ * leave out the `dataDir`: `createMultiTabRuntime` takes it from the registry of stores before the
+ * request reaches a store core, whose `boot` always has one.
+ */
+export type TabRequest = Exclude<StoreRequest, { kind: 'boot' }> | TabBootRequest;
+
 /** Parses an event the worker posts to the main thread, or the leader forwards to a follower tab. */
 export const storeEventSchema = z.discriminatedUnion('kind', [
   traced({ kind: z.literal('ready'), timing: record<BootTiming>(), warm: z.boolean() }),
@@ -228,7 +240,8 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer schema
   // version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`), `'wasm-blocked'` for a
   // boot whose engine the worker's Content-Security-Policy blocks (a `WasmBlockedError`,
-  // `wasm-blocked.ts`), and `'request'` when the store core rejected a request, whose kind is
+  // `wasm-blocked.ts`), `'store-registry'` when the registry of stores could not be read or written
+  // (`store-registry-error.ts`), and `'request'` when the store core rejected a request, whose kind is
   // `context.request` (`StoreCore.handle`).
   traced({
     context: z.exactOptional(record<Record<string, unknown>>()),

@@ -55,6 +55,8 @@ export interface FollowerDeps {
    * `wipeFailure` when that wipe failed.
    */
   onEnd?: (wipeFailure?: string) => void;
+  /** The id in the registry of the store this tab booted; absent for a store without an entry. */
+  storeId?: string | undefined; // parse-once-exempt: random token compared for equality only
 }
 
 export interface Follower {
@@ -63,7 +65,7 @@ export interface Follower {
   activeSubscriptions(): StoreRequest[];
   /** The boot a new leader judges this tab by, if the tab sent one: a tab that promotes drives it
    *  into its own core. */
-  bootRequest(): StoreRequest | undefined;
+  bootRequest(): Extract<StoreRequest, { kind: 'boot' }> | undefined;
   dispose(): void;
   /**
    * Ack every forwarded sync the leader has not acked yet with an error: the leader they
@@ -274,6 +276,7 @@ export function createFollower(deps: FollowerDeps): Follower {
         replay();
         for (const [key, req] of held) forward(req, key);
       } else if (msg.type === 'wiped') {
+        if (msg.storeId !== undefined && msg.storeId !== deps.storeId) return; // an earlier store
         shadow = new Map();
         syncStateShadow.clear();
         held.clear();

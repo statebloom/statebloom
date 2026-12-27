@@ -7,7 +7,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import { createStore, EmitError, type StoreHandle, type WorkerLike } from './client.js';
 import type { InspectionSnapshot } from './inspect.js';
 import { flushAsync } from './multitab/testing.js';
-import type { StoreEvent, StoreRequest, WireNewIntent } from './protocol.js';
+import type { StoreEvent, TabRequest, WireNewIntent } from './protocol.js';
 
 const spec: WireNewIntent = {
   id: 'i1',
@@ -20,8 +20,8 @@ const spec: WireNewIntent = {
 const cloneError = new Error('DataCloneError');
 
 async function boot(traced: boolean) {
-  const posted: StoreRequest[] = [];
-  const refuse: { next: StoreRequest['kind'] | undefined } = { next: undefined };
+  const posted: TabRequest[] = [];
+  const refuse: { next: TabRequest['kind'] | undefined } = { next: undefined };
   const worker: WorkerLike = {
     onmessage: null,
     postMessage(req) {

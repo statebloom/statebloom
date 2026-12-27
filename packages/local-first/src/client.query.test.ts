@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import type { StoreEvent, StoreRequest } from './protocol.js';
+import type { StoreEvent, TabRequest } from './protocol.js';
 import { REQUEST_FAILURE } from './request-failure.js';
 
 interface Row {
@@ -11,7 +11,7 @@ interface Row {
 }
 
 async function boot(options: { answerInPost?: boolean; traced?: boolean } = {}) {
-  const posted: StoreRequest[] = [];
+  const posted: TabRequest[] = [];
   const frames: Array<() => void> = [];
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
   const reset = (subscriptionId: string, count: number): void =>

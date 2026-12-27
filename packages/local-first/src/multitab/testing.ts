@@ -2,7 +2,9 @@
 // (never the sender, like the real API) and a serializing exclusive LockManager whose `query`
 // reports the locks currently held (the leader's liveness probe reads it).
 import { asWorkspaceId } from '@statebloom/core';
+import { canonicalDataDir } from '../data-dir.js';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
+import { entryFor, type StoreEntry, type StoreRegistry } from '../store-registry.js';
 import type { Leader } from './leader.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 
@@ -69,6 +71,32 @@ export function createChannelBus(): { open(): ChannelLike } {
       };
       peers.add(ch);
       return ch;
+    },
+  };
+}
+
+/** A registry over an array, which a test reads and changes as the origin's database. */
+export function makeFakeRegistry(entries: StoreEntry[] = []): StoreRegistry & {
+  entries: StoreEntry[];
+} {
+  const indexOf = (dataDir: string): number =>
+    entries.findIndex((entry) => entry.dataDir === canonicalDataDir(dataDir));
+  return {
+    entries,
+    async open(boot) {
+      const ownerKey = `key of ${boot.userId}`;
+      const entry = entryFor(entries, boot, ownerKey);
+      if (!entries.includes(entry)) entries.push(entry);
+      return { entry, ownerKey };
+    },
+    read: async (dataDir) => entries[indexOf(dataDir)],
+    async remove(dataDir) {
+      const at = indexOf(dataDir);
+      if (at >= 0) entries.splice(at, 1);
+    },
+    async write(entry) {
+      const at = indexOf(entry.dataDir);
+      entries.splice(at < 0 ? entries.length : at, 1, entry);
     },
   };
 }

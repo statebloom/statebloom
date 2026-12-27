@@ -13,33 +13,33 @@ import { scaledTimeout as scaled } from './test/timeout-scale.js';
 
 declare const harness: Harness; // in the page: the functions given to `evaluate` run there
 
-const EMPTY: Stored = { databases: [], directories: [], hasMarker: false };
+const EMPTY: Stored = { databases: [], directories: [], hasMarker: false, registered: [] };
 
 const origin = serveStorePage();
 
-const PG = '/pglite/notes/user-a';
+const PG = '/pglite/notes/a';
 const CASES = [
-  { type: chromium, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: chromium, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
   {
     type: chromium,
-    dataDir: 'opfs-ahp://notes-user-a',
+    dataDir: 'opfs-ahp://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
   {
     type: chromium,
-    dataDir: 'memfs2opfs://notes-user-a',
+    dataDir: 'memfs2opfs://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
-  { type: firefox, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: firefox, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
   {
     type: firefox,
-    dataDir: 'opfs-ahp://notes-user-a',
+    dataDir: 'opfs-ahp://notes-a',
     databases: [],
-    directories: ['notes-user-a'],
+    directories: ['notes-a'],
   },
-  { type: webkit, dataDir: 'idb://notes/user-a', databases: [PG], directories: [] },
+  { type: webkit, dataDir: 'idb://notes/a', databases: [PG], directories: [] },
 ];
 
 // How long one boot of these cases may take. They start while other packages' suites load the machine.
@@ -70,6 +70,7 @@ describe.concurrent.each(CASES)(
           databases,
           directories,
           hasMarker: true,
+          registered: [dataDir],
         });
 
         await page.evaluate(async (options) => {
@@ -239,6 +240,7 @@ describe('wipe() and what has the data directory open', () => {
       databases: ['/pglite/notes'],
       directories: [],
       hasMarker: false,
+      registered: ['idb://notes'],
     });
   });
 
@@ -264,8 +266,17 @@ describe('wipe() and what has the data directory open', () => {
     ]);
 
     // The browser finishes the deletion when the last connection closes, and a retry then succeeds.
+    // The registry keeps its mark until a boot of the store has made sure.
     await holder.evaluate(() => harness.release());
     await leader.evaluate(() => harness.removeDataDir('idb://notes'));
+    expect(await leader.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['idb://notes'],
+    });
+    await leader.evaluate(async () => {
+      await harness.open({ dataDir: 'idb://notes' });
+      await harness.wipe();
+    });
     expect(await leader.evaluate(() => harness.stored())).toEqual(EMPTY);
   });
 });
@@ -289,7 +300,11 @@ describe('removeDataDir', () => {
       return rejection;
     });
     expect(outcome).toContain('was not removed in time');
-    expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+    // The registry is the runtime's: the next boot makes an empty store under the same entry.
+    expect(await page.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['opfs-ahp://notes'],
+    });
   });
 
   it('keeps an opfs-ahp store nested in the directory it removes', async () => {
@@ -410,16 +425,19 @@ describe('removeDataDir', () => {
   it('finds the database of a path with empty segments, and ignores a directory never created', async () => {
     const page = await suite.tab();
     await page.evaluate(async () => {
-      await harness.open({ dataDir: 'idb://notes//user-a/' });
+      await harness.open({ dataDir: 'idb://notes//a/' });
       await harness.destroy();
     });
     expect((await page.evaluate(() => harness.stored())).databases).toEqual([PG]);
     await page.evaluate(async () => {
-      await harness.removeDataDir('idb://notes//user-a/');
+      await harness.removeDataDir('idb://notes//a/');
       await harness.removeDataDir('idb://never-created');
       await harness.removeDataDir('opfs-ahp://never/created');
       await harness.removeDataDir('memory://');
     });
-    expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+    expect(await page.evaluate(() => harness.stored())).toEqual({
+      ...EMPTY,
+      registered: ['idb://notes/a'],
+    });
   });
 });

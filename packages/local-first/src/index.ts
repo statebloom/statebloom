@@ -66,6 +66,8 @@ export { removeDataDir } from './data-dir.js';
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
 // A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting.
 export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
+// The browser refuses the database that lists the origin's stores, so none is opened.
+export { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 export { REQUEST_FAILURE } from './request-failure.js';
 
 // ── Projection registry + source factories ──────────────────────────────────

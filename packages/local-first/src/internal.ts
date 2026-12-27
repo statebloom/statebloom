@@ -41,7 +41,14 @@ export { createBootTimer } from './boot.js';
 export { buildInspectionSnapshot, type SubscriptionInfo } from './inspect.js';
 
 // Worker wire protocol + store-core contract (WireNewIntent and EvictReason are public via ./index).
-export type { StoreCore, StoreEvent, StoreRequest, TraceCarrier } from './protocol.js';
+export type {
+  StoreCore,
+  StoreEvent,
+  StoreRequest,
+  TabBootRequest,
+  TabRequest,
+  TraceCarrier,
+} from './protocol.js';
 // One store core shared by every tab that opens its `dataDir`: a store worker passes the runtime
 // its requests, and the runtime elects the tab that runs the core. `ChannelLike` and
 // `LockManagerLike` are the parts of `BroadcastChannel` and `navigator.locks` it uses.
@@ -51,6 +58,8 @@ export {
   type MultiTabRuntimeOptions,
 } from './multitab/runtime.js';
 export type { ChannelLike, LockManagerLike } from './multitab/protocol.js';
+// The registry of the origin's stores, for a test of a store worker outside a browser.
+export type { StoreEntry, StoreLookup, StoreRegistry } from './store-registry.js';
 // The `context.failure` a store core reports a failed `wipe` with.
 export { WIPE_FAILURE } from './store-owner.js';
 // The store core's answers to a tab's sync-state read (`StoreHandle.subscribeSyncState`).

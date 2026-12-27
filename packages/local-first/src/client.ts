@@ -20,6 +20,8 @@ import type {
   MessageHandler,
   StoreEvent,
   StoreRequest,
+  TabBootRequest,
+  TabRequest,
   TraceCarrier,
   WireNewIntent,
 } from './protocol.js';
@@ -41,6 +43,7 @@ import {
 } from './trace.js';
 import type { BootTiming } from './boot.js';
 import { removeDataDir } from './data-dir.js';
+import { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
 import { STORE_OWNER_FAILURE, StoreOwnerError, WIPE_FAILURE } from './store-owner.js';
 import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
@@ -48,7 +51,7 @@ import { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 /** The part of a dedicated `Worker` the store handle uses; `new Worker(url)` is one. */
 export interface WorkerLike {
   onmessage: MessageHandler<StoreEvent> | null;
-  postMessage(message: StoreRequest): void;
+  postMessage(message: TabRequest): void;
   terminate(): void;
 }
 
@@ -126,12 +129,20 @@ export interface StoreOptions {
    */
   bootTimeoutMs?: number;
   /**
-   * The data directory the worker's store core opens. Several tabs may open one `dataDir` only when
-   * their workers share one store core through `createMultiTabRuntime`
+   * The data directory the worker's store core opens. Leave it out for a store that survives a
+   * reload: the library then names one, an `idb://` directory with a random name, which the next boot
+   * of the same `userId` and `workspaceId` opens again. That needs a worker that uses
+   * `createMultiTabRuntime`; with any other, `openEngine` rejects a boot without a `dataDir`. Pass
+   * `memory://` for a store that keeps nothing, or a directory of your own for a special case, such
+   * as another backend. Do not put a user id in it: it names a database, a lock and a channel that
+   * all script on the origin can list. The boot rejects with {@link StoreRegistryError} when the
+   * browser refuses the registry that a directory in browser storage is listed in.
+   *
+   * Several tabs may open one `dataDir` only when their workers share one store core through `createMultiTabRuntime`
    * (`@statebloom/local-first/internal`): one tab leads and runs the core, and the others follow it.
    * What this package says of leader, follower and other tabs is about stores wired that way.
    */
-  dataDir: string;
+  dataDir?: string;
   /**
    * Frame scheduler for delivering a subscription's deltas and for posting a source's latest
    * `setWindow`; default `requestAnimationFrame`, or a microtask where it does not exist (a worker,
@@ -164,8 +175,7 @@ export interface StoreOptions {
   worker: WorkerLike;
   /**
    * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
-   * holds one user's copy of one workspace, so name it after both) and tear it down when the
-   * active workspace changes; it identifies the store and cannot filter it. Passed straight to the
+   * holds one user's copy of one workspace) and tear it down when the active workspace changes; it identifies the store and cannot filter it. Passed straight to the
    * worker's `boot`.
    */
   workspaceId: WorkspaceId;
@@ -319,7 +329,8 @@ export interface StoreAdmin {
    * store closes; such a handle should be destroyed. Rejects when the worker reports the deletion
    * failed or does not confirm it in time, and when the `dataDir` could not be removed, for example
    * because something else still has it open; the worker is terminated either way. After a rejection
-   * the data may still be there: call `removeDataDir` to try again.
+   * the data may still be there. The next boot of the store finishes the removal before it opens
+   * anything, and rejects if it cannot; for a `dataDir` you named, `removeDataDir` tries again too.
    */
   wipe(): Promise<void>;
 }
@@ -777,14 +788,15 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
         else if (failure === SCHEMA_DOWNGRADE_FAILURE) error = new SchemaDowngradeError();
         else if (failure === WASM_BLOCKED_FAILURE) error = new WasmBlockedError();
+        else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
         else error = new Error(event.message);
         booted?.reject(error);
         reject(error);
       }
     };
-    const bootRequest: StoreRequest = {
+    const bootRequest: TabBootRequest = {
       kind: 'boot',
-      dataDir: options.dataDir,
+      ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),
       userId: options.userId,
       workspaceId: options.workspaceId,
       ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
@@ -1076,7 +1088,9 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         const { closed, failure } = await shutDown({ kind: 'wipe' });
         // The multi-tab leader removed the directory before `closed`, while it held the election
         // lock. Doing it here as well could remove the store a new tab has booted since.
-        if (closed && !multiTab) await removeDataDir(options.dataDir);
+        if (closed && !multiTab && options.dataDir !== undefined) {
+          await removeDataDir(options.dataDir);
+        }
         if (failure !== undefined) throw new Error(failure);
         if (!closed) throw new Error('[store] the worker did not confirm the wipe');
       },

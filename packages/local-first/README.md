@@ -139,14 +139,14 @@ every request. `createStore` does not start it, so a worker that hands requests 
 store core serves one tab only.
 
 The runtime needs a [secure context](https://developer.mozilla.org/docs/Web/Security/Secure_Contexts):
-HTTPS, or `http://localhost` and `127.0.0.1`. It uses `navigator.locks` and `crypto.randomUUID`,
-which browsers leave out of a plain-HTTP page on any other host, such as a development server
-opened by its LAN address, so creating it there throws. `createLocalStore`'s `update` uses
-`crypto.randomUUID` too, unless the call passes `meta.id`.
+HTTPS, or `http://localhost` and `127.0.0.1`. It uses `navigator.locks`, `crypto.randomUUID`,
+and `crypto.subtle` for a store in browser storage. Browsers leave them out of a plain-HTTP page on
+any other host, such as a development server opened by its LAN address, so creating it there throws.
+`createLocalStore`'s `update` uses `crypto.randomUUID` too, unless the call passes `meta.id`.
 
 ```ts
 // store.worker.ts
-import { createMultiTabRuntime, type StoreRequest } from '@statebloom/local-first/internal';
+import { createMultiTabRuntime, type TabRequest } from '@statebloom/local-first/internal';
 import { createStoreCore } from './store-core.js'; // yours: (emit) => StoreCore
 
 const runtime = createMultiTabRuntime({
@@ -156,7 +156,7 @@ const runtime = createMultiTabRuntime({
   openChannel: (name) => new BroadcastChannel(name),
 });
 
-self.onmessage = (e: MessageEvent<StoreRequest>) => runtime.handleTabRequest(e.data);
+self.onmessage = (e: MessageEvent<TabRequest>) => runtime.handleTabRequest(e.data);
 ```
 
 Every tab starts its own dedicated worker from that file:
@@ -167,7 +167,6 @@ import { createStore } from '@statebloom/local-first';
 
 const worker = new Worker(new URL('./store.worker.ts', import.meta.url), { type: 'module' });
 const store = await createStore({
-  dataDir: `idb://notes-${userId}-${workspaceId}`,
   userId,
   worker,
   workspaceId,
@@ -178,6 +177,8 @@ store.onRole((isLeader) => {
   if (isLeader) startSync(store);
 });
 ```
+
+The library names the data directory: see "Where a store is kept".
 
 `createStoreCore` is the application's `StoreCore`. The runtime calls it in the tab that leads, and
 gives the core one request at a time through `handle`. The core answers `boot` with `ready` or an
@@ -206,6 +207,46 @@ messages. It does not protect against a hostile script on the same origin, which
 well-formed ones. Treat
 every script the origin serves as able to read and change the local store.
 
+### Where a store is kept
+
+`createStore({ userId, worker, workspaceId })` without a `dataDir` opens a store that survives a
+reload. The library gives it an `idb://` directory with a random name, and the next boot of the same
+user and workspace opens it again (`store-registry.browser.test.ts`, in Chromium, Firefox and
+WebKit). `idb://` is the default because it works in all three. This needs a worker that uses
+`createMultiTabRuntime`. In any other worker the `boot` request arrives without a `dataDir`, and
+`openEngine` rejects it.
+
+Pass a `dataDir` for `memory://`, which keeps nothing, or for a special case, such as another
+backend. Do not build it from a user id. It becomes the name of a database or a directory, of a lock
+and of a channel, and every script on the origin can list the first three.
+
+The runtime lists the stores in browser storage in an IndexedDB database of its own,
+`statebloom-registry`. Each entry has the data directory, a random store id, the workspace id, a key
+for the user and whether the store is being wiped. `memory://` stores and file system paths have no
+entry.
+
+- **A known user id can be checked.** The registry holds no user id. The user key is a SHA-256 of the
+  user id and a random salt of the origin. The salt is stored beside it. So whoever can read the
+  browser's storage and already knows a user id can check whether that user has a store here.
+- **A tab that was asleep during a wipe.** A tab reads the store id when it boots, and again when it
+  gets the lead, before it creates a store core. If the id has changed or is gone, the store was wiped
+  meanwhile. The tab then opens nothing, sends nothing it held, and reports `'store-wiped'`
+  (`multitab/runtime.registry.test.ts`). A tab whose `takeOver` boot is not answered yet goes on with
+  a new store. A `memory://` store has no id to compare. A tab that slept through its wipe for more
+  than 5 s can still send the writes it held when it wakes up.
+- **A wipe that was cut short.** A wipe marks the entry before it deletes anything and removes it
+  last. A boot that finds the mark finishes the removal before it opens a store. If the removal fails
+  again, `createStore` rejects.
+- **When the browser refuses the registry.** Where IndexedDB is blocked, or fails, `createStore`
+  rejects with `StoreRegistryError` (`failure` `'store-registry'`) and opens nothing, also for a
+  `dataDir` of your own in browser storage. The library does not go on without the registry, because
+  a signed-out user's store could then be opened again. The application chooses what follows: tell the
+  user, or boot with `memory://`. A wipe whose mark cannot be written deletes nothing, and `wipe()`
+  rejects.
+
+A worker that drives its core without `createMultiTabRuntime` does not use the registry: its stores
+have no entry and none of these checks.
+
 ## Content-Security-Policy
 
 PGlite is WebAssembly, so the store worker's policy must allow the browser to compile it:
@@ -228,7 +269,8 @@ is `'wasm-blocked'`, before it opens anything. Its message is fixed and names th
 With `createMultiTabRuntime`, let the boot throw it: the leader reports it to its own tab and to the
 waiting followers, and each `createStore` rejects with `WasmBlockedError`. A worker that drives its
 core itself reports a rejected boot to its tab. An error that is not one of this package's gets a
-fixed text, because its message may quote user data:
+fixed text, because its message may quote user data. Such a worker needs a `dataDir` in
+`createStore`:
 
 ```ts
 // store.worker.ts, for a store that only one tab opens
@@ -276,7 +318,9 @@ Zod goes on without `eval`. `zod/mini` does not make that test.
 
 A store belongs to one user. `createStore` and `bootCoordinator` take a required `userId`, and the
 first boot of a store writes it to `statebloom_meta` as the store's owner. A `dataDir` therefore
-holds one user's copy of one workspace: name it after both.
+holds one user's copy of one workspace. A directory the library names is found by both, so another
+user never gets it (see "Where a store is kept"). What follows about another user's store is for a
+`dataDir` of your own.
 
 - **Another user.** A boot whose `userId` is not the store's owner fails before any intent is
   loaded or sent, and deletes nothing: `bootCoordinator` throws `StoreOwnerError`, and the worker
@@ -309,7 +353,7 @@ holds one user's copy of one workspace: name it after both.
   record existed, holding a table the current schema does not define, cannot be accounted for: a
   takeover is refused with `StoreOwnerError` and deletes nothing, and `wipeStore` keeps that table
   and the owner stamp, so no other user can boot the store. `StoreHandle.wipe()` removes the data
-  directory, that table with it. To give such a store to another user, open a different `dataDir`,
+  directory, that table with it. To give such a store to another user, open a different one,
   or close every store on it and call `removeDataDir(dataDir)`, which also deletes unsent writes
   (`schema-loader.test.ts`, suite "with tables an earlier schema version defined").
 - **No owner yet.** A store created before the owner stamp existed, or whose schema the caller
@@ -433,7 +477,8 @@ one data directory"):
   `error` with `context.failure` `'store-wiped'` and its store closes, holding nothing to replay to
   a later leader; such a handle should be destroyed ("a wipe from a follower is not skipped, closes
   the other tab and lets the next user in"). The leader waits for those tabs to close before it gives
-  up the lead, at most 5 s ("a tab that hears of a wipe late does not lead the wiped store"), so
+  up the lead, at most 5 s ("a tab that hears of a wipe late does not lead the wiped store"). A tab
+  that sleeps for longer finds out from the registry (see "Where a store is kept"). So
   `wipe()` on the leader tab resolves after they have closed. On a closed handle, `inspect()`,
   `query()` and `applyChanges` reject and `wipe()` resolves ("every promise a handle returns settles
   in a tab whose store another tab wiped"), or rejects when the wipe that closed it failed ("a wipe
@@ -441,7 +486,9 @@ one data directory"):
   goes away before running it is sent to the next leader, or run by the tab itself once it leads ("a
   wipe held by a follower whose leader died is run by that follower once promoted"). Either way the
   tab's boot is judged first, so a sign-out cannot delete a store that another user has taken over
-  meanwhile. When the next leader's own boot fails without telling whose store it is, no wipe runs
+  meanwhile. When the next leader cannot open the store, the registry may still name its owner. If
+  that is the user who signs out, the wipe removes the directory without opening it
+  (`multitab/runtime.registry.test.ts`, suite "the owner the registry names"). If not, no wipe runs
   there: that leader stops, a follower's `wipe()` waits for the next one, and the leader's own
   `wipe()` rejects and leaves the data directory as it is (`multitab/runtime.refused-tab.test.ts`,
   suite "a sign-out held by a tab of user A").
@@ -465,6 +512,8 @@ read them.
 | `wipe()`, or a takeover while tabs of the previous user are attached | Nothing of the previous store: its data directory is removed.                        |
 | `wipe()` that rejected                                               | Possibly the whole data directory.                                                   |
 
+After the last store is wiped, the registry's database stays, with the origin's salt and no entry.
+
 An application that must erase revoked data has to remove the whole directory: call `wipe()`, then
 boot and sync the store again. That also deletes the unsent writes. To erase the previous user's
 bytes when no tab of theirs is attached, close every store on the `dataDir`, call
@@ -472,15 +521,18 @@ bytes when no tab of theirs is attached, close every store on the `dataDir`, cal
 
 `wipe()` needs no code of the application's for this. It covers PGlite's browser backends:
 `idb://` (an IndexedDB database), `opfs-ahp://` and `memfs2opfs://` (a directory in the origin private
-file system). `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
+file system). `memfs2opfs://` exists from PGlite 0.5.13 on, one version above the lowest this package
+accepts. `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
 example, `wipe()` deletes the tables and then rejects, because the application has to remove the
 directory. `data-dir.browser.test.ts` writes a text to the store in Chromium, Firefox and WebKit, and
 checks that no IndexedDB value or private file of the origin holds it after `wipe()`.
 
 - **A failed removal.** `wipe()` waits 5 s for whatever still has the directory open, such as a tab
-  that opened it without `createMultiTabRuntime`, then rejects. Call `removeDataDir(dataDir)` to try
-  again. A browser cannot take back a requested IndexedDB deletion: it finishes it once the last
-  connection closes, and a boot of the same `dataDir` waits for that.
+  that opened it without `createMultiTabRuntime`, then rejects. To try again, boot the store of that
+  user and workspace: the boot finishes the removal first, or rejects. Then call `wipe()` on the empty
+  store. For a `dataDir` of your own, `removeDataDir(dataDir)` tries again too; the registry keeps its
+  mark until the next boot. A browser cannot take back a requested IndexedDB deletion: it finishes it
+  once the last connection closes, and a boot of the same `dataDir` waits for that.
 - **A host without `createStore`.** One that calls `wipeStore` on its own engine closes the engine
   and then calls `removeDataDir(dataDir)`, with no other tab on the directory.
 - **What it does not promise.** The removal takes the files out of reach of script. Whether and when
@@ -492,7 +544,7 @@ checks that no IndexedDB value or private file of the origin holds it after `wip
   a name Postgres or PGlite uses itself (`notes/base`, or `notes/data` for `opfs-ahp://notes`), the
   removal rejects and deletes nothing. It also rejects for a `memfs2opfs://` directory with such
   names but no `PG_VERSION`, which an interrupted first boot can leave. Use sibling paths
-  (`notes-user-a`, `notes-user-b`) to avoid both; an existing nested store needs no move unless its
+  (`notes-a`, `notes-b`) to avoid both; an existing nested store needs no move unless its
   name collides (`data-dir.browser.test.ts`, suite "removeDataDir").
 
 ### Moving a stored database to PGlite 0.6
@@ -502,7 +554,11 @@ differs. `openEngine` rejects ("PGlite failed to initialize properly"), so the s
 The failed open leaves the directory as it was, and PGlite 0.5 still opens it. Nothing here converts
 it. `memory://` stores are not affected.
 
-An application with stores on users' devices ships the upgrade with a new `dataDir`, for example
+A directory the library named keeps its name across the upgrade, so `createStore` would reject at
+every boot. Before the application ships 0.6, let `flush` send the unsent writes and call `wipe()`
+while it still runs 0.5. The store is then made anew and synced from the server.
+
+An application with a `dataDir` of its own ships the upgrade with a new one, for example
 `idb://notes-pg19` instead of `idb://notes`, and syncs the new store from the server. Unsent writes
 stay behind in the old directory, so let `flush` send them while the application still runs 0.5.
 Then call `removeDataDir` with the old `dataDir`: it needs no engine, and it deletes any write still

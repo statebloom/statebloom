@@ -60,7 +60,11 @@ export function serveStorePage(options: ServeOptions = {}): () => string {
     }
     options.edit?.(files);
     server = createServer((req, res) => {
-      const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+      const { pathname: path, searchParams } = new URL(req.url ?? '/', 'http://localhost');
+      if (path === '/block') {
+        setTimeout(() => res.end(), Number(searchParams.get('ms')));
+        return;
+      }
       const body = files.get(path);
       const extension = path === '/' ? 'html' : (path.split('.').at(-1) ?? '');
       const policy = options.policy?.(path);

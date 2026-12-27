@@ -2,7 +2,8 @@
 // application's: a store core over a real engine that knows nothing of removing its data directory,
 // shared between tabs by `createMultiTabRuntime`, or driven directly when the worker's name has
 // `single`. With `online` in it the server answers each write, and its id is posted on the `sent`
-// channel. With `commit` it serves `commits.ts` instead of a store. The options are in the name
+// channel. With `commit` it serves `commits.ts` instead of a store. A `block` message stops the whole
+// worker for that many milliseconds, without using the processor. The options are in the name
 // because PGlite's OPFS chunks import this module by its plain URL: with a query on the worker's,
 // that import would run it a second time and replace `onmessage` with an unbooted core's.
 import { asEntityId, asIntentId } from '@statebloom/core';
@@ -20,6 +21,7 @@ import {
   type StoreEvent,
   type StoreRequest,
   type SyncSink,
+  type TabRequest,
   type WritePathCoordinator,
 } from '../../internal.js';
 import { serveCommit } from './commits.js';
@@ -139,5 +141,11 @@ if (options.includes('commit')) {
     locks: navigator.locks,
     openChannel: (name) => new BroadcastChannel(name),
   });
-  self.onmessage = (e: MessageEvent<StoreRequest>) => runtime.handleTabRequest(e.data);
+  self.onmessage = ({ data }: MessageEvent<TabRequest | { block: number }>) => {
+    if ('block' in data) {
+      const request = new XMLHttpRequest();
+      request.open('GET', `/block?ms=${data.block}`, false);
+      request.send();
+    } else runtime.handleTabRequest(data);
+  };
 }
