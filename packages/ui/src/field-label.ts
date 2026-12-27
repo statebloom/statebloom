@@ -91,7 +91,7 @@ export function errorDescription(id: string, message: string): TemplateResult {
  * control's `aria-describedby` points at. */
 export function fieldErrorMessage(id: string, message: string, extraClass = ''): TemplateResult {
   return html`${errorDescription(id, message)}
-    <p class="mt-1 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
+    <p class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text ${extraClass}" role="alert">
       ${message}
     </p>`;
 }
@@ -119,7 +119,7 @@ export function fieldNotes(
     content: html`${
       hintId === undefined
         ? nothing
-        : html`<p class="mt-1 text-xs text-text-muted" id=${hintId}>${hint}</p>`
+        : html`<p class="mt-1 mb-0 text-xs text-text-muted" id=${hintId}>${hint}</p>`
     }${errorId === undefined ? nothing : fieldErrorMessage(errorId, errorMessage!)}`,
     errorId,
     hintId,

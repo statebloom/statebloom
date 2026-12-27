@@ -772,13 +772,16 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
       >
         <header class="mb-4 flex shrink-0 items-start justify-between gap-4">
           <div class="min-w-0 space-y-1 wrap-anywhere">
-            <h2 class="text-xl font-semibold text-[color:var(--app-fg)]" id=${this.#titleId}>
+            <h2
+              class="text-xl font-semibold text-[color:var(--app-fg)] last:m-0"
+              id=${this.#titleId}
+            >
               ${this.heading}
             </h2>
             ${
               this.description
                 ? html`<p
-                    class="text-sm text-[color:var(--text-muted)]"
+                    class="m-0 text-sm text-[color:var(--text-muted)]"
                     data-overlay-description
                     id=${this.#descriptionId}
                   >

@@ -118,7 +118,7 @@ export const checkboxGroupDeclaration = /* @__PURE__ */ declareElement({
   control: { labelClick: 'focus', rendered: '[role="checkbox"]:not(:disabled)' },
 });
 
-const fieldsetClass = 'flex flex-col gap-2 rounded-control border border-border p-3';
+const fieldsetClass = 'mx-0 flex flex-col gap-2 rounded-control border border-border p-3';
 const legendClass = 'px-1 text-sm font-semibold text-app-fg';
 
 let groupSeq = 0;

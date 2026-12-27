@@ -130,6 +130,11 @@ guardrail.
 The island stylesheet has no reset, so a native control keeps the browser's own font. Every class
 string that styles one with text therefore sets `font-[family-name:inherit]`. A new native control is
 listed in `native-control-font.node.test.ts`, as covered or as an exception with a reason.
+For the same reason every element with a browser margin, padding or border that a component renders
+sets its own (#657), so a page with `styles.css` alone lays out like one with Tailwind's preflight.
+`browser-margins.test.ts` renders each component both ways and compares them. In a `space-y-*`
+container a plain `m-0` beats the spacing, which has no specificity, so an element that may be followed
+by another takes `last:my-0`.
 
 Each handler is `on` plus the DOM event's own name, so there is no guessing (`onDblclick` for
 `dblclick`, never `onDoubleClick`). lit-html event bindings are static (a dynamic `@${name}=` is not

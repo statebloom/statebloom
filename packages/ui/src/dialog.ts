@@ -164,7 +164,8 @@ export interface DialogHandle {
 // change the rendered layout consumers rely on.
 const dialogBodyClass = 'space-y-6';
 const dialogActionsClass = 'flex justify-end gap-3';
-const dialogMessageClass = 'text-sm text-text-muted';
+// `last:`, so that the spacing of the body stack still holds under a message that something follows.
+const dialogMessageClass = 'text-sm text-text-muted last:my-0';
 
 // The `.catch` is a safety net for a caller that does not catch its own `onSelect` rejection: without
 // it a rejecting promise would be an unhandled rejection with no signal anywhere. It only logs via

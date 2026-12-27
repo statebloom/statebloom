@@ -22,8 +22,9 @@
 //   - Disabled tabs carry native `disabled` and stay `tabindex="-1"`.
 //   - Selecting a tab moves DOM focus to it.
 //   - `data-selected` mirrors `aria-selected`; `data-disabled` mirrors disabled (ADR-0008).
-//   - No built-in appearance: `rootClass`, `tabClass` and `TabSpec.class` are the only classes
-//     rendered, and all default to none. Style the active tab with `data-[selected]:…` in `tabClass`.
+//   - No built-in appearance: `rootClass` and `tabClass` default to none, and the tab buttons only
+//     take off what the browser draws on a `<button>`, as a CSS reset does (#657). Style the active
+//     tab with `data-[selected]:…` in `tabClass`.
 import {
   declaredElement,
   declareElement,
@@ -43,6 +44,10 @@ import {
 } from '@statebloom/view';
 import { hasCommandModifier } from './modifier-keys.js';
 import { reportChoice } from '@statebloom/view/forms';
+// What a CSS reset takes off a `<button>`, so the tabs are the same with and without one. `:where()`
+// gives these no specificity: every class of the page wins, in any order.
+const tabReset =
+  '[:where(&)]:m-0 [:where(&)]:border-0 [:where(&)]:bg-transparent [:where(&)]:p-0 [:where(&)]:[font:inherit]';
 
 /** One tab and its panel in `<sb-tabs>`. */
 export interface TabSpec {
@@ -238,7 +243,7 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
             <button
               aria-controls=${tab.ariaControls ?? nothing}
               aria-selected=${isSelected ? 'true' : 'false'}
-              class=${cx(tabClass, tab.class)}
+              class=${cx(tabReset, tabClass, tab.class)}
               data-tab-value=${tab.value}
               data-testid=${tab.testId ?? nothing}
               ?data-disabled=${tab.disabled === true}

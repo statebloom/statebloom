@@ -87,7 +87,7 @@ export function sparkline(options: SparklineOptions): TemplateResult {
       aria-hidden=${ifDefined(label === undefined ? 'true' : undefined)}
       role=${ifDefined(role)}
       aria-label=${ifDefined(label)}
-      class=${cn('w-full h-8', options.class)}
+      class=${cn('block w-full h-8', options.class)}
       data-testid=${testId ?? nothing}
       preserveAspectRatio="none"
       viewBox="0 0 ${WIDTH} ${HEIGHT}"

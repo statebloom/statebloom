@@ -196,8 +196,8 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
   `;
 
   return html`
-    <fieldset class=${cx('space-y-3', extra)}>
-      <legend class=${formClasses.label}>${legend}</legend>
+    <fieldset class=${cx('mx-0 space-y-3 border-0 p-0', extra)}>
+      <legend class=${`${formClasses.label} p-0`}>${legend}</legend>
       ${key === undefined ? items.map(row) : keyedRepeat(items, key, row)}
       <button
         class=${cx(formClasses.button, formClasses.buttonOutline)}

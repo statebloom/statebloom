@@ -106,7 +106,7 @@ export interface BreadcrumbOptions extends Omit<
 }
 
 const navBase = 'w-full';
-const listBase = 'flex flex-wrap items-center gap-x-1 gap-y-1 text-sm';
+const listBase = 'm-0 flex flex-wrap items-center gap-x-1 gap-y-1 p-0 text-sm';
 const crumbItemClass = 'flex items-center gap-1';
 // Rounded so the focus ring below does not render as a square around inline text; matches
 // `button.ts`'s own `focus-visible:ring-*` recipe verbatim so the ring reads identically everywhere

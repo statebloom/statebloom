@@ -263,12 +263,13 @@ function hasNativeValidity(element: HTMLElement): element is HTMLElement & Nativ
 // uses `min-h-10`; that file's comment records the clip a fixed height causes there.
 export const formClasses = {
   button:
-    'inline-flex items-center justify-center rounded-control px-4 py-2 font-[family-name:inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface)] disabled:pointer-events-none disabled:opacity-50',
-  buttonGhost: 'bg-transparent text-[color:var(--app-fg)] hover:bg-[color:var(--surface-muted)]',
+    'inline-flex items-center justify-center rounded-control px-4 py-2 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface)] disabled:pointer-events-none disabled:opacity-50',
+  buttonGhost:
+    'border-0 bg-transparent text-[color:var(--app-fg)] hover:bg-[color:var(--surface-muted)]',
   buttonOutline:
     'border border-[color:var(--border-strong)] bg-transparent text-[color:var(--app-fg)] hover:bg-[color:var(--surface-muted)]',
   buttonPrimary:
-    'bg-[color:var(--accent-strong)] text-[color:var(--accent-contrast)] hover:bg-[color:var(--accent-strong-hover)]',
+    'border-0 bg-[color:var(--accent-strong)] text-[color:var(--accent-contrast)] hover:bg-[color:var(--accent-strong-hover)]',
   // The text color here must be `--danger-soft-text` (ramp step 11), never `--danger-strong`
   // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
   // `--danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--danger-soft`

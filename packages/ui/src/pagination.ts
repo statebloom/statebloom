@@ -227,7 +227,7 @@ export interface PaginationOptions extends Omit<
 // why this is a container query and not a viewport media query.
 const navBase = 'flex w-full @container';
 // `list-none` drops the `<ul>`/`<li>` markers: styles.css ships without a reset, so the browser's list default would show them.
-const listBase = 'flex flex-wrap items-center gap-1 list-none';
+const listBase = 'm-0 flex flex-wrap items-center gap-1 p-0 list-none';
 const ellipsisClass = 'inline-flex min-w-8 items-center justify-center px-1 text-text-muted';
 // Below this container width, every numbered/ellipsis `<li>` (marked `data-pagination-range`) is
 // hidden (AT + visually: `hidden` is `display: none`, restored to the `<li>` default of `list-item`

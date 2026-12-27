@@ -79,8 +79,8 @@ const itemLeadingClass = 'flex items-start gap-4 min-w-0';
 const itemMediaClass = 'p-2 bg-surface-muted rounded-surface shrink-0';
 const itemTextStackClass = 'min-w-0';
 const itemActionsClass = 'flex items-center justify-between @sb-lg:justify-end gap-6 shrink-0';
-const itemTitleClass = 'font-semibold text-app-fg break-words';
-const itemDescriptionClass = 'text-sm text-text-muted';
+const itemTitleClass = 'm-0 font-semibold text-app-fg break-words';
+const itemDescriptionClass = 'm-0 text-sm text-text-muted';
 
 /**
  * Compose the resolved class string for item's own root box (exported for callers and tests). This

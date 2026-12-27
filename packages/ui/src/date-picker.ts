@@ -1617,7 +1617,7 @@ export class DatePickerElement
 
   /** The always-visible format under the text fields. */
   #formatTemplate(id: string): TemplateResult {
-    return html`<p class="mt-1 text-xs text-text-muted" data-dp-hint id=${id}>
+    return html`<p class="mt-1 mb-0 text-xs text-text-muted" data-dp-hint id=${id}>
       ${this.text.formatHint}
     </p>`;
   }
@@ -1668,7 +1668,7 @@ export class DatePickerElement
         message !== null
           ? html`${errorDescription(errorId, message)}
               <p
-                class="mt-1 text-xs font-medium text-destructive-soft-text"
+                class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
                 data-dp-error
                 role="alert"
               >
@@ -1744,7 +1744,7 @@ export class DatePickerElement
     const message = (id: string, field_: string, text: string): TemplateResult =>
       html`${errorDescription(id, text)}
         <p
-          class="mt-1 text-xs font-medium text-destructive-soft-text"
+          class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
           data-dp-error
           data-dp-error-field=${field_}
           role="alert"
@@ -1865,7 +1865,7 @@ export class DatePickerElement
           : this.errorMessage
             ? html`${errorDescription(errorId, this.errorMessage)}
                 <p
-                  class="mt-1 text-xs font-medium text-destructive-soft-text"
+                  class="mt-1 mb-0 text-xs font-medium text-destructive-soft-text"
                   data-dp-error
                   role="alert"
                 >
@@ -1929,7 +1929,7 @@ export class DatePickerElement
           >
             ${icon('ArrowLeft', { size: 'sm' })}
           </button>
-          <h2 aria-live="polite" class="text-sm font-semibold text-app-fg" id=${captionId}>
+          <h2 aria-live="polite" class="m-0 text-sm font-semibold text-app-fg" id=${captionId}>
             ${caption}
           </h2>
           <button
@@ -1953,7 +1953,7 @@ export class DatePickerElement
               ${headers.map(
                 (header) =>
                   html`<th
-                    class="pb-1 text-xs font-normal text-text-muted"
+                    class="px-0 pt-0 pb-1 text-xs font-normal text-text-muted"
                     role="columnheader"
                     scope="col"
                   >
@@ -2022,7 +2022,7 @@ export class DatePickerElement
                floor: the label makes this 41.97px wide even when rescaled, and an explicit
                min-width would displace the flex content floor (see target-size.ts). -->
           <button
-            class="inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center rounded-control bg-transparent px-2 py-1 font-[family-name:inherit] text-xs text-text-muted hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring"
+            class="inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center rounded-control border-0 bg-transparent px-2 py-1 font-[family-name:inherit] text-xs text-text-muted hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring"
             data-dp-clear
             type="button"
             @click=${this.#clear}
@@ -2059,7 +2059,7 @@ export class DatePickerElement
           const isDisabled = rangeOutOfBounds(parseRange(preset.range), bounds);
           return html`<button
             aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
-            class="rounded-control bg-transparent px-2 py-1 text-start font-[family-name:inherit] text-xs text-app-fg hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+            class="rounded-control border-0 bg-transparent px-2 py-1 text-start font-[family-name:inherit] text-xs text-app-fg hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
             data-dp-preset
             ?data-disabled=${isDisabled}
             type="button"

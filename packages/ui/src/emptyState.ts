@@ -91,10 +91,10 @@ const emptyStateSizes: Record<EmptyStateSize, string> = {
 };
 
 const titleClasses: Record<EmptyStateSize, string> = {
-  lg: 'text-lg font-semibold text-app-fg mb-2',
+  lg: 'mt-0 mb-2 text-lg font-semibold text-app-fg',
   // Upright, in the muted (not soft) text tone: easier to scan than italic soft text, and
   // consistent with `lg`'s upright title.
-  sm: 'text-sm text-text-muted',
+  sm: 'm-0 text-sm font-normal text-text-muted',
 };
 
 /** Compose the resolved class string for an empty state (exported for callers and tests). */
@@ -165,7 +165,7 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
       // and `sm` call sites pass descriptions too, so there is no size for which an unbounded
       // center-set description is the desired result.
       description
-        ? html`<p class="text-sm text-text-muted max-w-[60ch] text-start">${description}</p>`
+        ? html`<p class="m-0 text-sm text-text-muted max-w-[60ch] text-start">${description}</p>`
         : nothing
     }
     ${action ? html`<div class="mt-4">${action}</div>` : nothing}

@@ -95,7 +95,7 @@ export function formErrorSummary(
       tabindex="-1"
     >
       <p class="font-medium">${title ?? formErrorSummaryText.read().title}</p>
-      <ul class="list-disc space-y-1 ps-5">
+      <ul class="list-disc space-y-1 ps-5 last:my-0">
         ${errors.map(
           (entry) => html`
             <li>

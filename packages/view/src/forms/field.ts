@@ -93,7 +93,7 @@ export function field(
       ${renderControl(binding)}
       ${
         help
-          ? html`<p class="text-xs text-text-muted" id=${ifDefined(helpId)}>${help}</p>`
+          ? html`<p class="text-xs text-text-muted last:my-0" id=${ifDefined(helpId)}>${help}</p>`
           : nothing
       }
       ${
@@ -101,7 +101,9 @@ export function field(
           ? // The description is a hidden copy: VoiceOver leaves out one that is an alert (#454). It
             // comes first, so the visible message stays the last child.
             html`<span hidden id=${ifDefined(errorId)}>${error}</span>
-              <p class="text-xs font-medium text-destructive-soft-text" role="alert">${error}</p>`
+              <p class="text-xs font-medium text-destructive-soft-text last:my-0" role="alert">
+                ${error}
+              </p>`
           : nothing
       }
     </div>

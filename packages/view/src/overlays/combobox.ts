@@ -71,7 +71,7 @@ const inputBase =
 const toggleBase =
   "-ms-10 flex w-10 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-text-muted before:block before:size-2 before:-translate-y-0.5 before:rotate-45 before:border-r-2 before:border-b-2 before:border-current before:content-[''] disabled:cursor-not-allowed disabled:opacity-50";
 const listboxBase =
-  'z-overlay max-h-60 overflow-auto rounded-control border border-border bg-surface py-1 text-sm shadow-overlay';
+  'z-overlay max-h-60 overflow-auto rounded-control border border-border bg-surface m-0 px-0 py-1 text-sm shadow-overlay';
 // The selected option has a check mark, drawn as in `selectItemClass` (`@statebloom/ui/select`): a
 // medium weight alone looks like the regular one in a font without it, and forced colors leave
 // nothing else. Every row keeps the space, so the labels line up. The highlighted row's tint is close

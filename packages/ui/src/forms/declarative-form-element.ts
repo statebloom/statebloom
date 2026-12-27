@@ -869,7 +869,7 @@ export class DeclarativeFormElement
       return nothing;
     }
     return html`<p
-      class="text-xs text-text-muted"
+      class="text-xs text-text-muted last:my-0"
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.hint`}
       id=${this.#fieldHintId(field.name)}
     >
@@ -906,7 +906,7 @@ export class DeclarativeFormElement
       return nothing;
     }
     return html`<p
-      class=${formClasses.invalidText}
+      class=${`${formClasses.invalidText} last:my-0`}
       data-testid=${field.testId === undefined ? nothing : `${field.testId}.error`}
       id=${this.fieldErrorId(field.name)}
     >
@@ -958,6 +958,7 @@ export class DeclarativeFormElement
       return html`
         <label class="flex items-center gap-2 ${formClasses.label}">
           <input
+            class="m-0"
             aria-disabled=${ifDefined(busy)}
             aria-readonly=${ifDefined(readOnly)}
             aria-required=${ifDefined(required)}
@@ -980,8 +981,8 @@ export class DeclarativeFormElement
     if (field.kind === 'checkboxes') {
       const selected = Array.isArray(value) ? value : [];
       return html`
-        <fieldset class="space-y-2" ?disabled=${disabled}>
-          <legend class=${formClasses.label}>
+        <fieldset class="mx-0 space-y-2 border-0 p-0" ?disabled=${disabled}>
+          <legend class=${`${formClasses.label} p-0`}>
             ${field.label}${requiredMarker(field.required)}${
               field.required === true
                 ? html`<span class=${visuallyHiddenClass()}>
@@ -997,6 +998,7 @@ export class DeclarativeFormElement
               (option) => html`
                 <label class="flex items-center gap-2 text-sm font-mono">
                   <input
+                    class="m-0"
                     aria-disabled=${ifDefined(busy)}
                     aria-readonly=${ifDefined(readOnly)}
                     .checked=${selected.includes(option.value)}
