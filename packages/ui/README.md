@@ -1422,7 +1422,7 @@ secret. Chromium also keeps the text of the `<input>` inside by itself and puts 
 loads. The element then writes its own value over it, so the field shows what the form submits.
 
 The secret is latched: once its options have made an `input` a secret, it stays one for the
-element's lifetime, and so does a `textarea`. A field behind a show/hide-password toggle therefore stays
+element's lifetime, and so do a `textarea` and a `date-picker`. A field behind a show/hide-password toggle therefore stays
 unrestorable while revealed as `type="text"`, with or without a credential `autocomplete`, and a field
 reused as plain text after it was a password never restores.
 

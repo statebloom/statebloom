@@ -368,6 +368,16 @@ describe('DatePicker form state restore', () => {
     expect(state(el).value).toBe('2026-06-10');
   });
 
+  it('stays secret after the page removes the autocomplete token', async () => {
+    const el = mountDate({ ...single, autocomplete: 'one-time-code', textEntry: true });
+    el.autocomplete = undefined;
+    await taskEnd();
+    expect(state(el)).toMatchObject({ state: null, value: '2026-06-10' });
+    el.formStateRestoreCallback('2026-07-01', 'restore');
+    await taskEnd();
+    expect(state(el).value).toBe('2026-06-10');
+  });
+
   it('restores a range into a disabled picker, and a cleared one', async () => {
     const el = mountDate({ ...range, disabled: true });
     el.formStateRestoreCallback('["2026-07-01","2026-07-05"]', 'restore');

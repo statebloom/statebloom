@@ -782,6 +782,8 @@ export class DatePickerElement
   readonly #baseId = `sb-date-picker-${(datePickerSeq += 1)}`;
   /** The picker's name, for the validity message. */
   #name = '';
+  /** Set for good once `autocomplete` named a secret, as in `input.ts`. */
+  #secret = false;
   #open = false;
   /** The value the texts below belong to. Another one, from the host or a reset, replaces them. */
   #held = '';
@@ -1469,7 +1471,12 @@ export class DatePickerElement
       submitted.set(`${name}-start`, value[0]);
       submitted.set(`${name}-end`, value[1]);
     }
-    return { state: isSecretAutocomplete(this.autocomplete) ? null : state, value: submitted };
+    return { state: this.#holdsSecret() ? null : state, value: submitted };
+  }
+
+  #holdsSecret(): boolean {
+    this.#secret ||= isSecretAutocomplete(this.autocomplete);
+    return this.#secret;
   }
 
   /** A rejected typed entry makes the field invalid, so a form cannot be submitted silently while the
@@ -1493,7 +1500,7 @@ export class DatePickerElement
   /** A state is a `YYYY-MM-DD` or `''`, and for a range a JSON `[start, end]`. A malformed or
    * out-of-bounds one is ignored. The mode may come later, from a script, and says then whether it fits. */
   protected override restoreFormState(state: string | null): void {
-    if (state === null || isSecretAutocomplete(this.autocomplete)) return;
+    if (state === null || this.#holdsSecret()) return;
     let next: unknown = state;
     if (state.startsWith('[')) {
       try {
