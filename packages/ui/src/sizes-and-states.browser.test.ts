@@ -19,18 +19,20 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const source = (file: string): string => JSON.stringify(resolve(here, file));
 
-const TONES = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
+const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive'] as const;
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `
 import { html, render } from ${source('../node_modules/@statebloom/view/dist/view.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
+import { defineDeclarativeForm } from ${source('forms/declarative-form-element.ts')};
 import { selectTriggerClass } from ${source('select.ts')};
 import { skeleton } from ${source('skeleton.ts')};
 import { defineTextarea } from ${source('textarea.ts')};
 defineInput();
 defineTextarea();
+defineDeclarativeForm();
 const tones = ${JSON.stringify(TONES)};
 const sizes = ${JSON.stringify(SIZES)};
 render(
@@ -38,6 +40,7 @@ render(
     \${tones.map((tone) => button({ testId: 'subtle-' + tone, tone, variant: 'subtle' }, tone))}
     \${button({ testId: 'primary', variant: 'primary' }, 'Primary')}
     \${skeleton({ testId: 'skeleton' })}
+    <sb-declarative-form .configuration=\${{ cancelLabel: 'Cancel', fields: [], initialValues: {}, onCancel: () => {}, onCommit: () => {}, parse: () => ({ success: true, data: {} }), submitLabel: 'Submit' }}></sb-declarative-form>
     \${sizes.map((size) => html\`<sb-input data-size=\${size} .configuration=\${{ label: 'Name ' + size, size }}></sb-input>\`)}
     \${sizes.map((size) => html\`<sb-textarea data-size=\${size} .configuration=\${{ label: 'Note ' + size, size }}></sb-textarea>\`)}
     \${sizes.map((size) => html\`<div data-select-size=\${size} class=\${selectTriggerClass({ size })}>Choose</div>\`)}
@@ -172,6 +175,23 @@ describe('button hover and pressed looks in Chromium', () => {
       expect(await style(selector, 'background-color')).not.toBe(rest);
     } finally {
       await page.mouse.up();
+    }
+  });
+});
+
+describe('brand accent in Chromium', () => {
+  it('recolours the default primary button and the declarative form submit button alike', async () => {
+    await page.mouse.move(0, 0);
+    const brand = await page.addStyleTag({
+      content: ':root { --accent-strong: rgb(200, 0, 120); }',
+    });
+    try {
+      expect(await style('[data-testid="primary"]', 'background-color')).toBe('rgb(200, 0, 120)');
+      expect(await style('sb-declarative-form button[type="submit"]', 'background-color')).toBe(
+        'rgb(200, 0, 120)'
+      );
+    } finally {
+      await brand.evaluate((node: Element) => node.remove());
     }
   });
 });

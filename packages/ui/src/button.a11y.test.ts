@@ -151,11 +151,15 @@ describe('buttonClass — icon gap convention', () => {
 });
 
 describe('buttonClass — variant/size/tone mapping (bridged @theme utilities only)', () => {
-  it('defaults to primary/md/neutral — a genuine neutral-strong filled button', () => {
+  it('defaults to primary/md/accent, a filled accent button', () => {
     const cls = buttonClass({});
-    expect(cls).toContain('bg-neutral-strong');
-    expect(cls).toContain('text-neutral-contrast');
+    expect(cls).toContain('bg-accent-strong');
+    expect(cls).toContain('text-accent-contrast');
     expect(cls).toContain('px-4 py-2');
+  });
+
+  it.each(['outline', 'ghost', 'subtle'] as const)('defaults %s to the neutral tone', (variant) => {
+    expect(buttonClass({ variant })).toBe(buttonClass({ variant, tone: 'neutral' }));
   });
 
   it('maps each variant to its weight for the neutral tone', () => {
@@ -215,7 +219,14 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
   });
 
   it('gives every variant and tone a hover background that differs from its rest background', () => {
-    for (const tone of ['neutral', 'info', 'success', 'warning', 'destructive'] as const) {
+    for (const tone of [
+      'accent',
+      'neutral',
+      'info',
+      'success',
+      'warning',
+      'destructive',
+    ] as const) {
       for (const variant of ['primary', 'outline', 'ghost', 'subtle'] as const) {
         const tokens = buttonClass({ tone, variant }).split(/\s+/);
         const rest = tokens.find((t) => t.startsWith('bg-'));

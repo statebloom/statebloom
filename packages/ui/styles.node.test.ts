@@ -59,7 +59,7 @@ describe('styles.css (no-build island stylesheet)', () => {
     try {
       writeFileSync(
         join(dir, 'README.md'),
-        'A class named only here: `px-77` and `bg-accent-strong`.\n'
+        'A class named only here: `px-77` and `bg-accent-soft-border`.\n'
       );
       writeFileSync(
         join(dir, 'planted.test.ts'),
@@ -77,7 +77,7 @@ describe('styles.css (no-build island stylesheet)', () => {
       });
       expect(built.status, built.stderr).toBe(0);
       expect(built.stdout).not.toMatch(/\.px-77\b/);
-      expect(built.stdout).not.toMatch(/\.bg-accent-strong\b/);
+      expect(built.stdout).not.toMatch(/\.bg-accent-soft-border\b/);
       expect(built.stdout).not.toMatch(/\.z-dev\b/);
       expect(built.stdout).not.toMatch(/\.duration-slow\b/);
       // Component classes (packages/ui/src and packages/view/src) still reach the output.
@@ -89,10 +89,10 @@ describe('styles.css (no-build island stylesheet)', () => {
   }, 60_000);
 
   it('does not contain classes that only the README and DESIGN.md mention', () => {
-    // `px-10`, `bg-accent-strong`, `duration-slow` and `z-dev` appear in packages/ui prose as
+    // `px-10`, `bg-accent-soft-border`, `duration-slow` and `z-dev` appear in packages/ui prose as
     // examples of classes the closed island stylesheet does not carry.
     const css = readFileSync(stylesPath, 'utf8');
-    for (const name of ['px-10', 'bg-accent-strong', 'duration-slow', 'z-dev']) {
+    for (const name of ['px-10', 'bg-accent-soft-border', 'duration-slow', 'z-dev']) {
       expect(css).not.toMatch(new RegExp(`\\.${name}\\s*\\{`));
     }
   });

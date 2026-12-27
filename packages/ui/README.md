@@ -115,22 +115,26 @@ Each option name means one thing in every primitive (`guides/design_system_autho
 `variant` is visual weight, `size` is the `sm`/`md`/`lg` scale, `tone` is semantic intent. A
 choice of markup arrangement is `layout` and a choice of outline is `shape`. The default is in bold.
 
-| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                     | Other                                  |
-| ----------------------------------------- | ------------------------------------------- | -------------------------- | ---------------------------------------------------------- | -------------------------------------- |
-| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive` |                                        |
-| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive` |                                        |
-| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive` |                                        |
-| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                            |                                        |
-| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                            |                                        |
-| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`     |                                        |
-| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                            |                                        |
-| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                            |                                        |
-| `checkbox`, `checkboxGroup`               |                                             |                            |                                                            | `layout`: **`inline`**, `card`         |
-| `errorState`                              |                                             |                            |                                                            | `layout`: **`page`**, `banner`         |
-| `skeleton`                                |                                             |                            |                                                            | `shape`: **`text`**, `block`, `circle` |
+| Primitive                                 | `variant`                                   | `size`                     | `tone`                                                           | Other                                  |
+| ----------------------------------------- | ------------------------------------------- | -------------------------- | ---------------------------------------------------------------- | -------------------------------------- |
+| `button`, `buttonClass`                   | **`primary`**, `outline`, `ghost`, `subtle` | `sm`, **`md`**, `lg`       | `accent`, `neutral`, `info`, `success`, `warning`, `destructive` |                                        |
+| `badge`, `badgeClass`                     |                                             |                            | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
+| `card`, `cardClass`                       |                                             | `sm`, **`md`**, `lg`       | **`neutral`**, `info`, `success`, `warning`, `destructive`       |                                        |
+| `input`, `textarea`, `selectTriggerClass` |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
+| `avatar`, `spinner`                       |                                             | `sm`, **`md`**, `lg`       |                                                                  |                                        |
+| `progress`                                |                                             | `sm`, **`md`**, `lg`       | `neutral`, `info`, `success`, `warning`, `destructive`           |                                        |
+| `dialog`, `drawer`                        |                                             | `sm`, **`md`**, `lg`, `xl` |                                                                  |                                        |
+| `emptyState`                              |                                             | `sm`, **`lg`**             |                                                                  |                                        |
+| `checkbox`, `checkboxGroup`               |                                             |                            |                                                                  | `layout`: **`inline`**, `card`         |
+| `errorState`                              |                                             |                            |                                                                  | `layout`: **`page`**, `banner`         |
+| `skeleton`                                |                                             |                            |                                                                  | `shape`: **`text`**, `block`, `circle` |
 
 The form controls share their heights: `input` and `selectTriggerClass` are 32px at `sm`, 40px at
 `md` and 48px at `lg`, and `textarea` takes the same padding and type size per step.
+
+The default `tone` of `button` depends on the `variant`: `primary` is `accent`, the theme's brand
+colour, and `outline`, `ghost` and `subtle` are `neutral`. `pagination` marks the current page with a
+`primary` button, so it is `accent` too.
 
 `progress` has no default `tone`: omitted, its fill is the accent colour. Colour is not the only
 signal, so the `label` (or text beside the bar) must say what a toned bar means.
@@ -303,7 +307,7 @@ cascade decides which of their rules apply. Even with the merge entry loaded:
 
 - **The class has to compile.** A Tailwind build that scans your sources generates every class you
   pass. The island stylesheet, `styles.css`, is a closed set: it holds the classes the primitives
-  use and nothing else, so `class: 'px-10'` or `class: 'bg-accent-strong'` adds no rule there. On
+  use and nothing else, so `class: 'px-10'` or `class: 'bg-accent-soft-border'` adds no rule there. On
   the island, override with plain CSS instead ("Overriding the island with plain CSS" below).
 - **A state-keyed default beats a plain class while the state holds.** `tailwind-merge` replaces
   `bg-surface` with your `bg-accent-soft`, but it keeps a default such as
@@ -735,8 +739,8 @@ are the same values in seconds for JavaScript animation; `tokens.node.test.ts` f
 
 **Tokens no component uses.** Kept so each tone family has the same names, or for adopters:
 
-- `--accent-soft-border` and `--neutral-soft-border`: every tone family has a `-soft-border`; the
-  components draw the accent and neutral tints without one (`badge()` explains its neutral border).
+- `--neutral-soft-border`: every tone family has a `-soft-border`; the components draw the neutral
+  tint without it (`badge()` explains its neutral border).
 - `--sb-radius-sm` and `--sb-radius-xl`: radius steps outside `rounded-control` and
   `rounded-surface` (see "Radii").
 - `--text-soft` equals `--text-muted` in the dark and both high-contrast themes; only the light

@@ -20,6 +20,7 @@ const SIZES: ReadonlyArray<[ButtonSize, string]> = [
   ['lg', 'Large'],
 ];
 const TONES: ReadonlyArray<[ButtonTone, string]> = [
+  ['accent', 'Accent'],
   ['neutral', 'Neutral'],
   ['info', 'Info'],
   ['success', 'Success'],
@@ -33,7 +34,7 @@ export const section: GallerySection = {
   group: 'Actions',
   module: '@statebloom/ui/button',
   summary:
-    'A native button in four variants, three sizes and five tones, with disabled and loading states.',
+    'A native button in four variants, three sizes and six tones, with disabled and loading states.',
   keys: [
     { keys: 'Tab / Shift+Tab', action: 'Move to the next or previous button.' },
     { keys: 'Enter or Space', action: 'Activate the focused button.' },

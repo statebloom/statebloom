@@ -101,7 +101,7 @@ of a toned `progress()` bar), in the four themes and in each Catppuccin flavor;
 `tokens.json` (OKLCH to linear sRGB to relative luminance, the model axe-core's `color-contrast`
 uses) and written here by `scripts/gen-ui-tokens.mjs`, so the table changes with the values. Text
 needs 4.5:1. The primary fill against `surface` is the button's own boundary, which needs 3:1
-(SC 1.4.11). `destructive` reads the `danger-*` family. A primary button is `-contrast` text on
+(SC 1.4.11). `accent` is a `button()` tone only. `destructive` reads the `danger-*` family. A primary button is `-contrast` text on
 `-strong`, hovered on `-strong-hover`; a badge and a subtle button are `-soft-text` on `-soft`; an
 outline or ghost button is `-soft-text` on `surface`, except `neutral`, which uses `app-fg`.
 
@@ -109,21 +109,25 @@ outline or ghost button is `-soft-text` on `surface`, except `neutral`, which us
 
 | Theme                | Tone          | Primary button text | Primary button text, hovered | Primary button fill on `surface` | Badge and subtle button text | Outline and ghost button text on `surface` |
 | -------------------- | ------------- | ------------------- | ---------------------------- | -------------------------------- | ---------------------------- | ------------------------------------------ |
+| `light`              | `accent`      | 7.25:1              | 9.18:1                       | 7.55:1                           | 9.27:1                       | 10.91:1                                    |
 | `light`              | `neutral`     | 7.16:1              | 8.86:1                       | 7.48:1                           | 6.53:1                       | 17.78:1                                    |
 | `light`              | `info`        | 5.28:1              | 6.72:1                       | 5.51:1                           | 6.58:1                       | 7.71:1                                     |
 | `light`              | `success`     | 5.03:1              | 5.47:1                       | 5.03:1                           | 6.54:1                       | 7.61:1                                     |
 | `light`              | `warning`     | 5.22:1              | 4.53:1                       | 3.61:1                           | 6.41:1                       | 7.31:1                                     |
 | `light`              | `destructive` | 6.14:1              | 8.33:1                       | 6.58:1                           | 7.21:1                       | 8.28:1                                     |
+| `dark`               | `accent`      | 7.16:1              | 8.55:1                       | 7.70:1                           | 7.78:1                       | 8.86:1                                     |
 | `dark`               | `neutral`     | 9.14:1              | 10.84:1                      | 8.67:1                           | 7.66:1                       | 13.71:1                                    |
 | `dark`               | `info`        | 7.55:1              | 8.99:1                       | 8.12:1                           | 7.71:1                       | 8.74:1                                     |
 | `dark`               | `success`     | 7.96:1              | 9.50:1                       | 7.55:1                           | 7.87:1                       | 8.97:1                                     |
 | `dark`               | `warning`     | 9.37:1              | 11.12:1                      | 8.89:1                           | 7.63:1                       | 8.62:1                                     |
 | `dark`               | `destructive` | 5.47:1              | 6.63:1                       | 5.88:1                           | 7.44:1                       | 8.35:1                                     |
+| `high-contrast`      | `accent`      | 8.66:1              | 11.01:1                      | 8.91:1                           | 13.22:1                      | 14.99:1                                    |
 | `high-contrast`      | `neutral`     | 8.95:1              | 11.43:1                      | 9.21:1                           | 13.63:1                      | 19.12:1                                    |
 | `high-contrast`      | `info`        | 8.89:1              | 11.36:1                      | 9.15:1                           | 13.59:1                      | 15.45:1                                    |
 | `high-contrast`      | `success`     | 8.61:1              | 11.05:1                      | 8.86:1                           | 13.35:1                      | 15.10:1                                    |
 | `high-contrast`      | `warning`     | 9.06:1              | 11.53:1                      | 9.32:1                           | 13.68:1                      | 15.62:1                                    |
 | `high-contrast`      | `destructive` | 9.39:1              | 11.92:1                      | 9.66:1                           | 13.93:1                      | 16.09:1                                    |
+| `dark-high-contrast` | `accent`      | 13.28:1             | 15.53:1                      | 13.10:1                          | 13.03:1                      | 15.80:1                                    |
 | `dark-high-contrast` | `neutral`     | 13.27:1             | 15.53:1                      | 13.10:1                          | 13.02:1                      | 18.32:1                                    |
 | `dark-high-contrast` | `info`        | 13.37:1             | 15.60:1                      | 13.19:1                          | 13.04:1                      | 15.86:1                                    |
 | `dark-high-contrast` | `success`     | 13.72:1             | 15.93:1                      | 13.54:1                          | 13.11:1                      | 16.05:1                                    |

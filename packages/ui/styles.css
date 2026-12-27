@@ -849,6 +849,9 @@
   .border-\[color\:var\(--danger-strong\)\] {
     border-color: var(--danger-strong);
   }
+  .border-accent-soft-border {
+    border-color: var(--accent-soft-border);
+  }
   .border-accent-strong {
     border-color: var(--accent-strong);
   }
@@ -914,6 +917,12 @@
   }
   .bg-\[color\:var\(--warning-strong\)\] {
     background-color: var(--warning-strong);
+  }
+  .bg-accent-soft {
+    background-color: var(--accent-soft);
+  }
+  .bg-accent-strong {
+    background-color: var(--accent-strong);
   }
   .bg-app-fg {
     background-color: var(--app-fg);
@@ -1159,6 +1168,12 @@
   }
   .text-\[color\:var\(--text-soft\)\] {
     color: var(--text-soft);
+  }
+  .text-accent-contrast {
+    color: var(--accent-contrast);
+  }
+  .text-accent-soft-text {
+    color: var(--accent-soft-text);
   }
   .text-app-bg {
     color: var(--app-bg);
@@ -1605,6 +1620,9 @@
     .hover\:bg-accent-soft:hover {
       background-color: var(--accent-soft);
     }
+    .hover\:bg-accent-strong-hover:hover {
+      background-color: var(--accent-strong-hover);
+    }
     .hover\:bg-destructive-hover:hover {
       background-color: var(--danger-strong-hover);
     }
@@ -1766,6 +1784,9 @@
   }
   .active\:bg-accent-soft:active {
     background-color: var(--accent-soft);
+  }
+  .active\:bg-accent-strong-hover:active {
+    background-color: var(--accent-strong-hover);
   }
   .active\:bg-destructive-hover:active {
     background-color: var(--danger-strong-hover);
