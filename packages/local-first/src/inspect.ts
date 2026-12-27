@@ -1,7 +1,10 @@
 // The dev-inspection snapshot: one immutable, redacted value pulled from the worker over the
-// `inspect` protocol channel. Raw intent `change` payloads and projection params are redacted here
-// (PII never crosses); identifiers (entity ids, audit labels, projection names, statuses,
-// revisions, counts, durations) stay readable so the dev inspector is useful. Pure and headless.
+// `inspect` protocol channel. Raw intent `change` payloads and projection params are redacted here:
+// strings, numbers and keys that are not plain identifiers become tags, except the window and count
+// numbers in params (`redact()` in `@statebloom/observe` says which). Booleans in params and keys
+// that are plain identifiers stay, so never key data by a name. Identifiers (entity ids, audit
+// labels, projection names, statuses, revisions, counts, durations) stay readable so the dev
+// inspector is useful: they must not be personal data themselves. Pure and headless.
 import { redact, type Redacted, type TraceEvent } from '@statebloom/observe';
 import type { IntentLog } from './intent/machine.js';
 
@@ -63,7 +66,7 @@ export function buildInspectionSnapshot<V extends object>(
       status: it.status,
       ts: it.ts,
       ...(it.serverRevision === undefined ? {} : { serverRevision: it.serverRevision }),
-      // Field names/structure only: numbers and booleans are user values too. Params keep them.
+      // Field names/structure only: every number and boolean is a user value here.
       change: redact(it.change, { booleans: 'tag', numbers: 'tag' }),
     })),
     conflicts: log.conflicts.map((c) => ({

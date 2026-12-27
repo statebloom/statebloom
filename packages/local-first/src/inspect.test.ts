@@ -109,4 +109,29 @@ describe('buildInspectionSnapshot', () => {
     expect(JSON.stringify(snap.subscriptions[0]?.params)).not.toContain('Ada');
     expect(snap.traces).toHaveLength(1);
   });
+
+  it('keeps a phone number, account number and email out of the snapshot, as values or keys', () => {
+    const personal = {
+      start: 4_155_551_234,
+      account: 12_345_678_901,
+      'bob@example.com': true,
+      nested: { '4155551234': { '12345678901': 'x' }, 'bob@example.com': [4_155_551_234] },
+    };
+    const log = createLog();
+    const snap = buildInspectionSnapshot(
+      { ...log, intents: log.intents.map((it) => ({ ...it, change: personal })) },
+      [
+        {
+          subscriptionId: 's1',
+          projection: 'my-work',
+          params: personal,
+          count: 0,
+          createdAt: 0,
+          lastChangeAt: null,
+        },
+      ],
+      []
+    );
+    expect(JSON.stringify(snap)).not.toMatch(/4155551234|12345678901|bob@example\.com/);
+  });
 });

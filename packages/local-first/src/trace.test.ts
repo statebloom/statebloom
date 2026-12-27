@@ -147,6 +147,7 @@ describe('a trace across the worker boundary', () => {
     expect(events.map(label).sort()).toEqual(['sync/ack', 'sync/send', 'worker/sync']);
     const handled = find(events, 'worker/sync');
     expect(handled.parentId).toBe(send.spanId);
+    expect([send.params, handled.params]).toEqual([{ changes: 1 }, { changes: 1 }]);
     expect(find(events, 'sync/ack').parentId).toBe(handled.spanId);
 
     const path = buffer.criticalPath(send.traceId);
@@ -170,6 +171,7 @@ describe('a trace across the worker boundary', () => {
     const handled = find(events, 'worker/subscribe');
     expect(handled.parentId).toBe(query.spanId);
     expect(find(events, 'projection/frame').parentId).toBe(handled.spanId);
+    expect(find(events, 'projection/frame').params).toEqual({ deltas: 1 });
   });
 
   it('hands the core the worker span as the request context, so its own spans nest under it', async () => {

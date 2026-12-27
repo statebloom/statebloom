@@ -30,17 +30,23 @@ missing map does not change the public API.
 
 ## Public exports, at minimum
 
-- **`redact(value: unknown, options?: RedactOptions): Redacted`** — strips string
+- **`redact(value: unknown, options?: RedactOptions): Redacted`** — strips user
   content from arbitrary params before they can reach a trace event, replacing every string with a
-  `'‹str›'` type tag while preserving numeric/boolean values and object/array _structure_ (up to 50
-  array entries, 4 levels of nesting). Object keys are kept verbatim (that is what lets the
-  inspector render the shape), so never key a params map by user data such as an email or a name.
+  `'‹str›'` tag and every number and bigint with `'‹num›'`, while preserving booleans and
+  object/array _structure_ (up to 50 array entries, 4 levels of nesting; a typed array becomes
+  `'‹bin›'`). A number stays only when it is a direct member of the params, is named `changes`,
+  `count`, `deltas`, `end`, `limit`, `offset` or `start`, and is an integer from 0 to 10,000,000.
+  An object key stays when it is a plain identifier (it starts with a letter, `_` or `$`, holds only
+  letters, digits, `_`, `$` and `-`, and has at most 64 characters). Every other key becomes
+  `'‹key 1›'`, `'‹key 2›'` and so on. A name or token that looks like an identifier is kept, so
+  never key a params map by user data. A short number under one of the seven names is kept too.
   The `Redacted` brand makes this unforgeable: nothing can be placed into a `TraceEventBase.params`
   field without having gone through `redact()` first (`src/redact.ts`). `{ numbers: 'tag' }` also
-  replaces numbers and bigints with `'‹num›'`, and `{ booleans: 'tag' }` replaces booleans with
+  tags the numbers the default keeps, and `{ booleans: 'tag' }` replaces booleans with
   `'‹bool›'`, for user payloads such as an intent `change`; the kernel's inspection snapshot uses
-  both there and keeps numeric and boolean values for projection params. Field names, array lengths,
-  value types and `null` stay visible with every option. A
+  both there. `{ numbers: 'keep' }` keeps every number, only for values that are not user data;
+  `observeMainThread` uses it for the durations the browser measured. Array lengths, value types
+  and `null` stay visible with every option. A
   traced error is summarized without its message text unless it is a domain error: a non-domain
   error becomes its name, plus its string `code` when it has one (`Error (ECONNREFUSED)`), because
   an unquoted value in a message cannot be told apart from its wording. A domain error keeps its
@@ -147,9 +153,9 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
   (e.g. `@statebloom/local-first`'s dev inspector, or `createTraceBuffer`'s in-memory ring buffer),
   and `createTraceAggregator`'s `export` hands batches to a consumer callback — this package never
   logs, persists, or ships an event over the network itself.
-- **No redaction allowlist/denylist by field name.** `redact()` strips every string unconditionally
-  and by default preserves structure and numeric/boolean values; it has no notion of which fields are
-  "safe" to keep verbatim (`src/redact.ts`).
+- **No configurable allowlist or denylist by field name.** `redact()` strips every string
+  unconditionally. The seven number names it keeps are fixed, and no option adds to them
+  (`src/redact.ts`).
 - **No production-default tracing.** `instrument()`/`traced()`/`startSpan()` are dev-gated by
   default (`!isProduction()`, read from the bare `process.env.NODE_ENV` expression that bundlers
   replace at build time, so a production browser/worker bundle with no `process` global is still
