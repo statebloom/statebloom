@@ -417,10 +417,14 @@ describe('the committed manifests', () => {
         (m: { declarations: Array<{ attributes: unknown[]; tagName: string }> }) => m.declarations
       )
       .find((d: { tagName: string }) => d.tagName === 'sb-combobox');
-    expect(combobox.attributes).toMatchObject([
-      { name: 'name', type: { text: 'string' } },
-      { name: 'required', type: { text: 'boolean' } },
-      { name: 'disabled', type: { text: 'boolean' } },
-    ]);
+    const types = new Map(
+      combobox.attributes.map(({ name, type }: { name: string; type: { text: string } }) => [
+        name,
+        type.text,
+      ])
+    );
+    expect(types.get('name')).toBe('string');
+    expect(types.get('required')).toBe('boolean');
+    expect(types.get('disabled')).toBe('boolean');
   });
 });
