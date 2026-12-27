@@ -94,7 +94,7 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
           },
         });
       });
-      // PGlite writes to storage before BEGIN and not after COMMIT (electric-sql/pglite#1065), so
+      // PGlite writes to storage before BEGIN and not after COMMIT (PGlite issue 1065), so
       // a worker stopped now would boot without the commit. `query` and `exec` flush by
       // themselves. Remove once every PGlite version of the peer range flushes after COMMIT.
       await db.syncToFs();
