@@ -74,9 +74,9 @@ const DEFAULT_VALUE = 50;
 const DEFAULT_MIN = 10;
 const DEFAULT_MAX = 90;
 const DEFAULT_STEP = 5;
-/** The ≥24×24 CSS-px pointer-target floor. Applied as a `min-*` so a caller's own styling can only
+/** The pointer-target floor: 24 CSS px, or 44 with a coarse pointer and `tokens.css`. Applied as a `min-*` so a caller's own styling can only
  * ever make it larger. */
-const MIN_TARGET_SIZE = '24px';
+const MIN_TARGET_SIZE = 'var(--sb-target-min, 24px)';
 
 const resizableText: MessageSource<ResizableMessages> = /* @__PURE__ */ messageSource({
   resizable: { decrease: 'Decrease size', increase: 'Increase size' },
@@ -556,7 +556,7 @@ export class ResizableElement extends HTMLElementBase {
     }
   }
 
-  /** The ≥24×24 CSS-px floor, on both axes so it holds whichever way the gutter is laid out. */
+  /** The target floor, on both axes so it holds whichever way the gutter is laid out. */
   #applyTargetFloor(element: HTMLElement): void {
     element.style.setProperty('min-inline-size', MIN_TARGET_SIZE);
     element.style.setProperty('min-block-size', MIN_TARGET_SIZE);

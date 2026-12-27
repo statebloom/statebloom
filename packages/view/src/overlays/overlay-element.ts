@@ -29,8 +29,8 @@
 //     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
 //     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
 //     says that name and leaves out the dialog's role and message (#453).
-//   - The close button keeps a fixed `h-8 w-8` (32×32 px) hit area, above the WCAG 2.2 SC 2.5.8
-//     24×24 minimum. Do not loosen it to `min-h`/`min-w`.
+//   - The close button is `h-8 w-8` (32×32 px), and never under `--sb-target-min` (44px with a coarse
+//     pointer).
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
 //     `dialog { display: none; }` and keeps a closed dialog laid out and hit-testable.
 //
@@ -792,7 +792,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           </div>
           <button
             aria-label=${this.text.close}
-            class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
+            class="flex h-8 min-h-[var(--sb-target-min,24px)] w-8 min-w-[var(--sb-target-min,24px)] shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--sb-text-muted)] hover:bg-[color:var(--sb-surface-muted)] hover:text-[color:var(--sb-app-fg)]"
             data-overlay-close
             type="button"
             @click=${this.#handleClose}

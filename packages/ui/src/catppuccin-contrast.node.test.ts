@@ -61,11 +61,13 @@ const THEMES: ReadonlyArray<{ readonly name: string; readonly tokens: Declaratio
 /** Every custom property a theme block in tokens.css sets to a colour. */
 const COLOUR_TOKENS = [
   ...new Set(
-    [...tokensCss.values()].flatMap((declarations) =>
-      [...declarations]
-        .filter(([name, value]) => name.startsWith('--') && /^(?:oklch|rgb|var)\(/.test(value))
-        .map(([name]) => name)
-    )
+    [...tokensCss]
+      .filter(([selector]) => selector.includes('data-theme'))
+      .flatMap(([, declarations]) =>
+        [...declarations]
+          .filter(([name, value]) => name.startsWith('--') && /^(?:oklch|rgb|var)\(/.test(value))
+          .map(([name]) => name)
+      )
   ),
 ].sort();
 

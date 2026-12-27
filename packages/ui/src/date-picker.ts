@@ -86,6 +86,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
@@ -489,45 +490,37 @@ function monthGrid(year: number, month: number, firstDay: number): CalendarDate[
 // would not match and the forced-colors affordance would be lost with it. Both channels are emitted
 // together from one derivation (see `#triggerTemplate` / `#entryTemplate` / `#rangeEntryTemplate`)
 // so they cannot drift.
-// SC 1.4.12 (Text Spacing, AA): `min-h-10`, not `h-10`. A native `<input>`/`<select>` never wraps
-// its own value and so keeps a fixed `h-10` (see `input.ts`), but this is a `<button>` whose child is
+// SC 1.4.12 (Text Spacing, AA): the trigger's height is a minimum. It is a `<button>` whose child is
 // flowed text: the formatted date, or for the range trigger a longer "Jun 20, 2026 – Jun 26, 2026"
-// string. At 320px with the four text-spacing overrides applied (1.5x line-height, 0.12em
-// letter-spacing, 0.16em word-spacing), the range trigger's text wraps to a second line, which a
-// fixed `h-10` clips (`scrollHeight: 40` vs. `clientHeight: 38`, measured when this was written;
-// no automated check in this repository applies the text-spacing overrides). `min-h-10` keeps the
-// usual single-line 40px height while letting the button grow to fit a wrapped second line.
+// string, which wraps to a second line at 320px with the text-spacing overrides.
 const triggerBase =
   'font-[family-name:inherit] flex w-full items-center justify-between gap-2 rounded-control border border-border-control data-[invalid]:border-destructive forced-colors:data-[invalid]:border-dashed bg-surface text-app-fg focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
-// `size`: the same sm / md / lg steps as `input.ts`'s `inputSizes` (32 / 40 / 48px; 16px type below
-// `md`, `text-sm` from `md` up for `sm` and `md`, `text-base` throughout for `lg`: iOS Safari zooms
-// on a focused field under 16px), so a date picker lines up with the inputs beside it. They are
-// copied rather than imported, since `input.ts` pulls in the form-associated base and the addon
-// markup, which a date picker does not otherwise load. Only the height floor, inline padding and type size
-// vary; the three maps below apply them to the trigger button, the text-entry `<input>` and the
-// icon-only trigger beside it. The trigger and the icon button keep `min-h-*` (see the SC 1.4.12 note
-// above); the native `<input>` keeps a fixed `h-*`, as `input.ts` does.
+// `size`: the height of `control-size.ts`, and `input.ts`'s padding and type size (16px type below `md`,
+// `text-sm` from `md` up for `sm` and `md`, `text-base` throughout for `lg`: iOS Safari zooms on a
+// focused field under 16px), so a date picker lines up with the inputs beside it. They are copied
+// rather than imported, since `input.ts` pulls in the form-associated base and the addon markup, which
+// a date picker does not otherwise load. The three maps apply to the trigger button, whose text can
+// wrap and keeps some block padding, to the text-entry `<input>` and to the icon-only trigger beside it.
 const triggerSizes: Record<DatePickerSize, string> = {
-  sm: 'min-h-8 px-3 py-1 text-base md:text-sm',
-  md: 'min-h-10 px-3 py-2 text-base md:text-sm',
-  lg: 'min-h-12 px-4 py-2.5 text-base',
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-base md:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-1 text-base md:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-1.5 text-base`,
 };
 const entryInputSizes: Record<DatePickerSize, string> = {
-  sm: 'h-8 px-3 py-1 text-base md:text-sm',
-  md: 'h-10 px-3 py-2 text-base md:text-sm',
-  lg: 'h-12 px-4 py-2.5 text-base',
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-base md:text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-0.5 text-base md:text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-0.5 text-base`,
 };
 const entryTriggerSizes: Record<DatePickerSize, string> = {
-  sm: 'min-h-8 min-w-8',
-  md: 'min-h-10 min-w-10',
-  lg: 'min-h-12 min-w-12',
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} min-w-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} min-w-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} min-w-[max(var(--sb-control-lg,3rem),var(--sb-target-min,24px))]`,
 };
 // Text-entry mode uses two strings rather than `triggerBase`, because the two controls have
 // different jobs: the `<input>` carries the value and grows, the trigger is a square icon-only
 // control beside it.
 //
-// `entryInputBase` matches `input.ts`'s shape: a fixed `h-10` is correct for a native `<input>` (it
-// never wraps its own content but scrolls horizontally, so a taller line box has nothing to clip),
+// `entryInputBase` matches `input.ts`'s shape,
 // and the invalid channels are `border-2 border-destructive` + `forced-colors:border-dashed` (a
 // color-only distinction collapses under forced colors, `border-style` does not). It reaches them
 // through the same `data-[invalid]:` attribute variant as `triggerBase`, for the reason documented
@@ -556,10 +549,8 @@ const rangeEntryInputBase = `${entryInputBase} w-full`;
 // `min-w-0` defeats the flex item's `min-width: auto` content floor, which keeps the page from
 // overflowing 320px even before the wrap point.
 const rangeEntryFieldBase = 'min-w-0 grow basis-40';
-// `min-h-10 min-w-10`: the trigger is icon-only, so text spacing has nothing to wrap (as for
-// `navButtonBase` below), but the 24px target-size floor (SC 2.5.8) applies, and a floor rather than
-// a fixed size can only help it. `shrink-0` keeps the trigger's square target when the field beside
-// it is squeezed.
+// The trigger is a square at the height of the field. `shrink-0` keeps it when the field beside it is
+// squeezed.
 const entryTriggerBase =
   'font-[family-name:inherit] inline-flex shrink-0 items-center justify-center rounded-control border border-border-control bg-surface text-app-fg focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 // `fixed m-0` are the position and margin `AnchorController` writes through the CSSOM once it
@@ -573,15 +564,8 @@ const dialogBase =
 //   and no text content, so a text-spacing override has nothing to act on and a fixed `h-7 w-7`
 //   carries no clipping risk.
 //
-//   SC 2.5.8 (Target Size (Minimum), AA): applies. `h-7 w-7` is 28px at the default `--spacing`, but
-//   22.39px if a consumer's stylesheet rescales `--spacing` by 0.8 (this package ships no such
-//   rescale, and no automated check here measures rendered target sizes).
-//
-// So the fixed size stays and a spacing-independent px floor is added underneath it, which leaves
-// the default size at 28px. An `h-8 w-8`/`min-h-8 min-w-8` bump would also survive a rescale, but only
-// by enlarging the default from 28px to 32px, a visible change for every consumer. `dayBase` below
-// and `entryTriggerBase` above use spacing steps because their default sizes
-// (32px, 40px) are large enough to survive a 0.8 rescale on their own; this one is not.
+//   SC 2.5.8 (Target Size (Minimum), AA): applies. `h-7 w-7` is 28px at the default `--spacing` and
+//   22.4px at compact density, so the size stays and `target-size.ts`'s floor goes underneath it.
 // Both axes here: the chevrons are square icon-only shells, so neither dimension has a text label
 // whose content floor an explicit `min-*` could displace (see target-size.ts's header).
 // `bg-transparent` on every popup button below: without a CSS reset (the island stylesheet ships
@@ -625,9 +609,9 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // `data-[in-range]` gets `underline`, a third independent channel, since a run of in-range days
 // between two `Highlight`-outlined endpoints needs its own signal.
 //
-// `h-8 w-8` on a table cell: the cell is the day itself (it takes focus), and CSS table layout
-// treats a cell's `height` and `width` as floors, so the 32px (≥24px, SC 2.5.8) target size holds and
-// the cell still grows when SC 1.4.12 text spacing widens a two-digit number. The grid uses
+// Height and width on a table cell: the cell is the day itself (it takes focus), and CSS table layout
+// treats them as floors, so the cell still grows when SC 1.4.12 text spacing widens a two-digit number.
+// Only the height has the target floor: seven columns of 44px are wider than the popup. The grid uses
 // `border-separate border-spacing-0`, so today's border and the rounded corners stay per cell.
 //
 // `data-[disabled]`: a day outside an optional `min`/`max` window. It renders `text-text-muted` rather
@@ -640,7 +624,7 @@ const navButtonBase = `font-[family-name:inherit] inline-flex h-7 w-7 ${TARGET_S
 // unused by every other day state here (`data-[in-range]`'s `underline` is the only other decoration,
 // and an in-range day is inside the window by definition, so the two never co-occur).
 const dayBase =
-  'h-8 w-8 rounded-control p-0 text-center text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[outside]:text-text-soft data-[today]:font-semibold data-[today]:border data-[today]:border-border-control data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[in-range]:bg-accent-soft data-[in-range]:text-accent-soft-text data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-transparent forced-colors:data-[selected]:outline forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:[outline-color:Highlight] forced-colors:data-[in-range]:underline forced-colors:data-[disabled]:line-through';
+  'h-[max(calc(var(--spacing)*8),var(--sb-target-min,24px))] w-8 rounded-control p-0 text-center text-app-fg transition-colors duration-fast ease-standard hover:bg-accent-soft hover:text-accent-soft-text focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[outside]:text-text-soft data-[today]:font-semibold data-[today]:border data-[today]:border-border-control data-[selected]:bg-[color:var(--sb-accent-strong)] data-[selected]:text-[color:var(--sb-accent-contrast)] data-[in-range]:bg-accent-soft data-[in-range]:text-accent-soft-text data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:hover:bg-transparent forced-colors:data-[selected]:outline forced-colors:data-[selected]:outline-2 forced-colors:data-[selected]:[outline-color:Highlight] forced-colors:data-[in-range]:underline forced-colors:data-[disabled]:line-through';
 
 // The messages about a refused entry are factual and free of "must", deadline or urgency framing.
 const datePickerText: MessageSource<DatePickerMessages & ControlMessages> =
@@ -2018,14 +2002,6 @@ export class DatePickerElement
         ${isRange ? this.#rangeAnnouncementTemplate() : nothing}
         ${isRange ? this.#presetsTemplate() : nothing}
         <div class="mt-2 flex justify-end border-t border-border pt-2">
-          <!-- Clear has no height of its own: py-1 plus text-xs's 16px line box lands it on exactly
-               24px at the default --spacing and 22.38px if a consumer rescales it by 0.8. A px
-               block floor fixes the rescaled case and is inert at the default.
-               The centering utilities come with it because a min-height alone would leave the label
-               top-aligned in the taller box; display is already blockified to flex by the
-               justify-end parent row, so this moves no layout, only where the label sits. No inline
-               floor: the label makes this 41.97px wide even when rescaled, and an explicit
-               min-width would displace the flex content floor (see target-size.ts). -->
           <button
             class="inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center rounded-control border-0 bg-transparent px-2 py-1 font-[family-name:inherit] text-xs text-text-muted hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring"
             data-dp-clear
@@ -2064,7 +2040,7 @@ export class DatePickerElement
           const isDisabled = rangeOutOfBounds(parseRange(preset.range), bounds);
           return html`<button
             aria-disabled=${ifDefined(isDisabled ? 'true' : undefined)}
-            class="rounded-control border-0 bg-transparent px-2 py-1 text-start font-[family-name:inherit] text-xs text-app-fg hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
+            class="${TARGET_SIZE_MIN_BLOCK_CLASS} rounded-control border-0 bg-transparent px-2 py-1 text-start font-[family-name:inherit] text-xs text-app-fg hover:bg-surface-muted focus:outline-hidden focus:ring-focus focus:ring-focus-ring data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50"
             data-dp-preset
             ?data-disabled=${isDisabled}
             type="button"

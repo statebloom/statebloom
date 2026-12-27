@@ -587,7 +587,14 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-control-md"
+            },
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],
@@ -744,6 +751,12 @@
             },
             {
               "name": "--sb-surface-muted"
+            },
+            {
+              "name": "--sb-control-md"
+            },
+            {
+              "name": "--sb-target-min"
             },
             {
               "name": "--sb-border-control"
@@ -1162,6 +1175,9 @@
             },
             {
               "name": "--sb-text-muted"
+            },
+            {
+              "name": "--sb-target-min"
             },
             {
               "name": "--sb-surface-muted"
@@ -1595,7 +1611,11 @@
           "events": [],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],
@@ -2043,7 +2063,11 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": [
             {
               "name": "collapsed"

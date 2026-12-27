@@ -15,8 +15,7 @@
 //   - Separators are `<span aria-hidden="true">` DOM nodes, never CSS `content`. The glyph is `/`,
 //     which needs no RTL mirroring.
 //   - No arrow-key handling: each crumb is its own Tab stop.
-//   - Crumbs are inline text targets (the SC 2.5.8 Inline exception): no `min-h-6`/`min-w-6`
-//     padding, but a real `focus-visible` ring.
+//   - Crumbs are text: 24px high (SC 2.5.8) at every density, and no larger with a coarse pointer.
 //   - Current and non-current crumbs differ by element and weight, never by colour alone. No tone
 //     axis.
 //   - No `h-*` on a text-bearing node (SC 1.4.12). A long trail wraps (`flex-wrap`); crumbs are never
@@ -34,6 +33,7 @@ import {
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
 import type { BreadcrumbMessages } from './messages.js';
+import { TARGET_SIZE_FIXED_BLOCK_CLASS } from './target-size.js';
 
 /** One entry in a breadcrumb trail. */
 export interface BreadcrumbItem {
@@ -111,8 +111,7 @@ const crumbItemClass = 'flex items-center gap-1';
 // Rounded so the focus ring below does not render as a square around inline text; matches
 // `button.ts`'s own `focus-visible:ring-*` recipe verbatim so the ring reads identically everywhere
 // in the system.
-const crumbLinkClass =
-  'rounded-control text-text-muted transition-colors hover:text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
+const crumbLinkClass = `inline-flex ${TARGET_SIZE_FIXED_BLOCK_CLASS} items-center rounded-control text-text-muted transition-colors hover:text-app-fg focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface`;
 const crumbCurrentClass = 'font-medium text-app-fg';
 // The link's resting colour, without its hover and focus styles.
 const crumbRefusedClass = 'text-text-muted';

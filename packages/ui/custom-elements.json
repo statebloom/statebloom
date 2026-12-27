@@ -610,11 +610,7 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [
-            {
-              "name": "--spacing"
-            }
-          ],
+          "cssProperties": [],
           "cssStates": []
         }
       ],
@@ -2031,6 +2027,21 @@
           "cssParts": [],
           "cssProperties": [
             {
+              "name": "--sb-control-sm"
+            },
+            {
+              "name": "--sb-target-min"
+            },
+            {
+              "name": "--sb-control-md"
+            },
+            {
+              "name": "--sb-control-lg"
+            },
+            {
+              "name": "--spacing"
+            },
+            {
               "name": "--sb-accent-strong"
             },
             {
@@ -2771,6 +2782,9 @@
           "cssParts": [],
           "cssProperties": [
             {
+              "name": "--sb-target-min"
+            },
+            {
               "name": "--sb-border"
             },
             {
@@ -3135,7 +3149,14 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--spacing"
+            },
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],
@@ -4808,10 +4829,16 @@
           "cssParts": [],
           "cssProperties": [
             {
+              "name": "--sb-target-min"
+            },
+            {
               "name": "--sb-surface-muted"
             },
             {
               "name": "--sb-accent-strong"
+            },
+            {
+              "name": "--spacing"
             }
           ],
           "cssStates": []
@@ -5423,6 +5450,9 @@
           "cssProperties": [
             {
               "name": "--sb-accent-strong"
+            },
+            {
+              "name": "--sb-target-min"
             }
           ],
           "cssStates": []
@@ -5799,7 +5829,11 @@
           ],
           "slots": [],
           "cssParts": [],
-          "cssProperties": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
           "cssStates": []
         }
       ],

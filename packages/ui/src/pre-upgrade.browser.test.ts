@@ -26,7 +26,10 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const LIMIT = 8;
 
-/** Elements whose size is not known before they are defined; `pre-upgrade.ts` says why for each. */
+/**
+ * Elements whose size is not known before they are defined; `pre-upgrade.ts` says why for each. A
+ * skeleton with a class of the page has the size that class gives it.
+ */
 const UNRESERVED = [
   'sb-accordion',
   'sb-breadcrumb',
@@ -41,6 +44,7 @@ const UNRESERVED = [
   'sb-pagination',
   'sb-reject-notice',
   'sb-resizable',
+  'sb-skeleton[root-class]',
   'sb-sync-status',
   'sb-tabs',
   'sb-textarea[rows]',
@@ -149,12 +153,16 @@ describe.each(engines)('pre-upgrade.css in %s', (_name, type) => {
     await browser.close();
   });
 
-  it(
-    'keeps every section of the gallery in place when the elements are defined late',
-    async () => {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  it.each([
+    ['', false],
+    [', at compact density', false],
+    [', with a coarse pointer', true],
+  ])(
+    'keeps every section of the gallery in place when the elements are defined late%s',
+    async (state, hasTouch) => {
+      const page = await browser.newPage({ hasTouch, viewport: { width: 1280, height: 800 } });
       await page.addInitScript(holdDefinitions);
-      await page.goto(server.url);
+      await page.goto(`${server.url}${state.includes('compact') ? '?density=compact' : ''}`);
       await page.waitForSelector('main section[id="virtual-list"] sb-virtual-list', {
         state: 'attached',
       });

@@ -55,7 +55,7 @@ import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
-import { TARGET_SIZE_MIN_CLASS } from './target-size.js';
+import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
 /** A single tick mark rendered along the track at `value` (as a percentage of `min..max`), with an
  * optional visual `label` beneath it. Purely decorative; see the file header's `marks` note. */
@@ -184,13 +184,14 @@ const rangeThumbName = (
 // `touch-action` the browser claims a drifting touch as a pan and fires `pointercancel`, which ends
 // the drag. `touch-action` is the intersection of an element and its ancestors up to the scroller, so
 // the thumbs, children of the track, are covered by this one declaration.
-// `before:`: a transparent 24px-high band centred on the 8px track (SC 2.5.8), still part of the
-// track for pointer events. `before:-inset-y-2` adds 8px above and below; the label's own `mb-2`
-// keeps the band off the label.
+// `before:`: a transparent band as high as the smallest target (24px, or 44px with a coarse pointer),
+// centred on the track and still part of it for pointer events. The label's margin keeps the
+// band off it. The track's own is for a slider without a label and for what follows: the band may
+// lie 8px over that, as it does at 24px, and no more.
 // Forced colors replace backgrounds, so the track and range take SystemColors as `progress()` does:
 // an outline for the track's extent (a border would eat into the 8px track), `Highlight` for the range.
 const trackBase =
-  "relative flex h-2 w-full cursor-pointer touch-pan-y items-center rounded-full bg-[color:var(--sb-surface-muted)] before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]";
+  "relative my-[calc((var(--sb-target-min,24px)-24px)/2)] flex h-2 w-full cursor-pointer touch-pan-y items-center rounded-full bg-[color:var(--sb-surface-muted)] before:absolute before:inset-x-0 before:inset-y-[calc((100%-var(--sb-target-min,24px))/2)] before:content-[''] data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 forced-colors:bg-[Canvas] forced-colors:outline forced-colors:outline-1 forced-colors:[outline-color:CanvasText]";
 const rangeBase =
   'absolute h-full rounded-full bg-[color:var(--sb-accent-strong)] forced-colors:bg-[Highlight]';
 // `forced-colors:data-[dragging]:…`: `data-dragging`'s other visual signal is `cursor-grabbing`, a
@@ -208,7 +209,7 @@ const rangeBase =
 // instead of relying on stylesheet order. Nothing else sets `translate-x` on these three boxes,
 // unlike `switch.ts`'s thumb, which does not use this idiom because its
 // `group-data-[state=on]:translate-x-*` would be a rival.
-const thumbBase = `absolute h-6 w-6 ${TARGET_SIZE_MIN_CLASS} -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 cursor-grab rounded-full border border-border-control bg-surface shadow focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:cursor-grabbing forced-colors:data-[dragging]:outline forced-colors:data-[dragging]:outline-2 forced-colors:data-[dragging]:[outline-color:Highlight]`;
+const thumbBase = `absolute h-6 min-w-[24px] w-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 cursor-grab rounded-full border border-border-control bg-surface shadow focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring data-[dragging]:cursor-grabbing forced-colors:data-[dragging]:outline forced-colors:data-[dragging]:outline-2 forced-colors:data-[dragging]:[outline-color:Highlight]`;
 // `-translate-y-1/2` stays physical and unpaired: the BLOCK axis is not mirrored by `direction`.
 const markBase =
   'absolute top-1/2 h-1.5 w-1.5 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 -translate-y-1/2 rounded-full border border-border-control bg-surface';
@@ -217,8 +218,7 @@ const markLabelBase =
 
 // A range input the author wrote keeps the browser's own track and thumb, in the accent color: CSS has no
 // selector for the filled part of the track in Chromium and WebKit.
-const authoredSliderClass =
-  'm-0 block h-6 w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+const authoredSliderClass = `m-0 block h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full cursor-pointer rounded-full accent-[var(--sb-accent-strong)] focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50`;
 
 /** One thumb, as the template needs it. */
 interface Thumb {
@@ -638,7 +638,7 @@ export class SliderElement
         labelId === undefined
           ? nothing
           : html`<label
-              class=${hideLabel ? visuallyHiddenClass() : 'mb-2 block text-sm font-semibold text-app-fg'}
+              class=${hideLabel ? visuallyHiddenClass() : 'mb-[calc((var(--sb-target-min,24px)-var(--spacing)*2)/2)] block text-sm font-semibold text-app-fg'}
               id=${labelId}
               @click=${this.#onLabelClick}
               >${label}</label

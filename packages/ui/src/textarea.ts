@@ -88,12 +88,10 @@ export const textareaDeclaration = /* @__PURE__ */ declareElement({
  * 110px floor). */
 export type TextareaSize = ElementOptions<typeof textareaDeclaration>['size'];
 
-// SC 1.4.12 (Text Spacing, AA): `min-h-*`, never a fixed `h-*`. This contrasts with
-// `input.ts`'s `inputBase`, which stays a fixed `h-*` because a native `<input>` never wraps its own
-// content. That reasoning does not transfer here: a `<textarea>` exists to hold multi-line, wrapping
+// SC 1.4.12 (Text Spacing, AA): `min-h-*`, never a fixed `h-*`: a `<textarea>` exists to hold multi-line, wrapping
 // content, so a fixed height is the failure mode SC 1.4.12 cares about (content clipped by a container
 // too short for its own wrapped text). The `min-h` floor matches
-// `packages/view/src/forms/form-associated-element.ts`'s `formClasses.textarea` (`min-h-[110px]`), so
+// `packages/view/src/forms/form-associated-element.ts`'s `formClasses.textarea` (`min-h-27.5`, 110px), so
 // this primitive's default starting height matches the hand-rolled textareas built on `formClasses`,
 // using this file's own bridged-utility naming (`bg-surface`, `text-app-fg`, …) rather than
 // `formClasses`' `[color:var(--…)]` form, as `input.ts` does.
@@ -105,7 +103,7 @@ const textareaBase =
 // computes under 16px. `sm` and `md` step down to `text-sm` from `md` up.
 const textareaSizes: Record<TextareaSize, string> = {
   sm: 'min-h-20 px-3 py-1 text-base md:text-sm',
-  md: 'min-h-[110px] px-3 py-2 text-base md:text-sm',
+  md: 'min-h-27.5 px-3 py-2 text-base md:text-sm',
   lg: 'min-h-36 px-4 py-2.5 text-base',
 };
 

@@ -23,8 +23,8 @@ afterEach(() => document.body.replaceChildren());
 describe('button height', () => {
   it.each<[ButtonSize, number]>([
     ['sm', 32],
-    ['md', 36],
-    ['lg', 44],
+    ['md', 40],
+    ['lg', 48],
   ])('every variant at size %s is %ipx tall', (size, height) => {
     const heights = variants.map((variant) => {
       const host = document.createElement('div');

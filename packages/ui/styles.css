@@ -214,6 +214,9 @@
   .my-1 {
     margin-block: var(--spacing);
   }
+  .my-\[calc\(\(var\(--sb-target-min\,24px\)-24px\)\/2\)\] {
+    margin-block: calc((var(--sb-target-min, 24px) - 24px) / 2);
+  }
   .-ms-10 {
     margin-inline-start: calc(var(--spacing) * -10);
   }
@@ -246,6 +249,9 @@
   }
   .mb-4 {
     margin-bottom: calc(var(--spacing) * 4);
+  }
+  .mb-\[calc\(\(var\(--sb-target-min\,24px\)-var\(--spacing\)\*2\)\/2\)\] {
+    margin-bottom: calc((var(--sb-target-min, 24px) - var(--spacing) * 2) / 2);
   }
   .line-clamp-1 {
     overflow: hidden;
@@ -347,6 +353,12 @@
   .h-64 {
     height: calc(var(--spacing) * 64);
   }
+  .h-\[max\(calc\(var\(--spacing\)\*8\)\,var\(--sb-target-min\,24px\)\)\] {
+    height: max(calc(var(--spacing) * 8), var(--sb-target-min, 24px));
+  }
+  .h-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    height: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+  }
   .h-full {
     height: 100%;
   }
@@ -365,23 +377,14 @@
   .min-h-5 {
     min-height: calc(var(--spacing) * 5);
   }
-  .min-h-6 {
-    min-height: calc(var(--spacing) * 6);
-  }
-  .min-h-8 {
-    min-height: calc(var(--spacing) * 8);
-  }
-  .min-h-10 {
-    min-height: calc(var(--spacing) * 10);
-  }
-  .min-h-12 {
-    min-height: calc(var(--spacing) * 12);
-  }
   .min-h-20 {
     min-height: calc(var(--spacing) * 20);
   }
   .min-h-24 {
     min-height: calc(var(--spacing) * 24);
+  }
+  .min-h-27\.5 {
+    min-height: calc(var(--spacing) * 27.5);
   }
   .min-h-36 {
     min-height: calc(var(--spacing) * 36);
@@ -392,8 +395,20 @@
   .min-h-\[24px\] {
     min-height: 24px;
   }
-  .min-h-\[110px\] {
-    min-height: 110px;
+  .min-h-\[max\(calc\(var\(--spacing\)\*12\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-height: max(calc(var(--spacing) * 12), var(--sb-target-min, 24px));
+  }
+  .min-h-\[max\(var\(--sb-control-lg\,3rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-height: max(var(--sb-control-lg, 3rem), var(--sb-target-min, 24px));
+  }
+  .min-h-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-height: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+  }
+  .min-h-\[max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-height: max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px));
+  }
+  .min-h-\[var\(--sb-target-min\,24px\)\] {
+    min-height: var(--sb-target-min, 24px);
   }
   .w-1\.5 {
     width: calc(var(--spacing) * 1.5);
@@ -473,17 +488,11 @@
   .min-w-0 {
     min-width: 0px;
   }
-  .min-w-6 {
-    min-width: calc(var(--spacing) * 6);
-  }
   .min-w-8 {
     min-width: calc(var(--spacing) * 8);
   }
   .min-w-10 {
     min-width: calc(var(--spacing) * 10);
-  }
-  .min-w-12 {
-    min-width: calc(var(--spacing) * 12);
   }
   .min-w-40 {
     min-width: calc(var(--spacing) * 40);
@@ -496,6 +505,18 @@
   }
   .min-w-\[44px\] {
     min-width: 44px;
+  }
+  .min-w-\[max\(var\(--sb-control-lg\,3rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-width: max(var(--sb-control-lg, 3rem), var(--sb-target-min, 24px));
+  }
+  .min-w-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-width: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+  }
+  .min-w-\[max\(var\(--sb-control-sm\,2rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    min-width: max(var(--sb-control-sm, 2rem), var(--sb-target-min, 24px));
+  }
+  .min-w-\[var\(--sb-target-min\,24px\)\] {
+    min-width: var(--sb-target-min, 24px);
   }
   .flex-1 {
     flex: 1;
@@ -729,6 +750,9 @@
   }
   .self-center {
     align-self: center;
+  }
+  .self-stretch {
+    align-self: stretch;
   }
   .truncate {
     overflow: hidden;
@@ -1058,15 +1082,6 @@
   }
   .py-6 {
     padding-block: calc(var(--spacing) * 6);
-  }
-  .py-\[calc\(var\(--spacing\)\*1\.5-1px\)\] {
-    padding-block: calc(var(--spacing) * 1.5 - 1px);
-  }
-  .py-\[calc\(var\(--spacing\)\*2-1px\)\] {
-    padding-block: calc(var(--spacing) * 2 - 1px);
-  }
-  .py-\[calc\(var\(--spacing\)\*2\.5-1px\)\] {
-    padding-block: calc(var(--spacing) * 2.5 - 1px);
   }
   .ps-5 {
     padding-inline-start: calc(var(--spacing) * 5);
@@ -1493,9 +1508,9 @@
     content: var(--tw-content);
     inset-inline: 0px;
   }
-  .before\:-inset-y-2::before {
+  .before\:inset-y-\[calc\(\(100\%-var\(--sb-target-min\,24px\)\)\/2\)\]::before {
     content: var(--tw-content);
-    inset-block: calc(var(--spacing) * -2);
+    inset-block: calc((100% - var(--sb-target-min, 24px)) / 2);
   }
   .before\:block::before {
     content: var(--tw-content);
@@ -2833,6 +2848,17 @@
       }
     }
   }
+  @media (any-pointer: coarse) {
+    .any-pointer-coarse\:m-\[calc\(\(var\(--sb-target-min\,44px\)-var\(--spacing\)\*5\)\/2\)\] {
+      margin: calc((var(--sb-target-min, 44px) - var(--spacing) * 5) / 2);
+    }
+    .any-pointer-coarse\:my-\[calc\(\(var\(--sb-target-min\,44px\)-24px\)\/2\)\] {
+      margin-block: calc((var(--sb-target-min, 44px) - 24px) / 2);
+    }
+    .any-pointer-coarse\:py-\[calc\(\(var\(--sb-target-min\,44px\)-1lh\)\/2\)\] {
+      padding-block: calc((var(--sb-target-min, 44px) - 1lh) / 2);
+    }
+  }
   .state-open\:ring-focus:state(open) {
     --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
       calc(var(--sb-focus-ring-width) + var(--tw-ring-offset-width))
@@ -3002,6 +3028,9 @@
   :where(.\[\:where\(\&\)\]\:m-0) {
     margin: 0px;
   }
+  :where(.\[\:where\(\&\)\]\:min-h-\[var\(--sb-target-min\,24px\)\]) {
+    min-height: var(--sb-target-min, 24px);
+  }
   :where(.\[\:where\(\&\)\]\:border-0) {
     border-style: var(--tw-border-style);
     border-width: 0px;
@@ -3087,12 +3116,34 @@
     --sb-neutral-strong: oklch(0.4489 0.008 264);
     --sb-neutral-strong-hover: oklch(0.399 0.008 264);
     --sb-neutral-contrast: oklch(0.985 0.002 264);
+  }
+  :where(:root) {
     --sb-focus-ring-width: 2px;
     --sb-icon-stroke: 2;
     --sb-radius-sm: 6px;
     --sb-radius-md: 10px;
     --sb-radius-lg: 16px;
     --sb-radius-xl: 24px;
+    --sb-font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --sb-font-heading: var(--sb-font-body);
+    --sb-target-min: 24px;
+  }
+  @media (any-pointer: coarse) {
+    :where(:root) {
+      --sb-target-min: 44px;
+    }
+  }
+}
+@layer statebloom.base {
+  :where([data-density='compact']) {
+    --spacing: 0.2rem;
+  }
+}
+@layer theme {
+  :where(:root, [data-density]) {
+    --sb-control-sm: calc(var(--spacing, 0.25rem) * 8);
+    --sb-control-md: calc(var(--spacing, 0.25rem) * 10);
+    --sb-control-lg: calc(var(--spacing, 0.25rem) * 12);
   }
   :where([data-theme='dark']) {
     color-scheme: dark;

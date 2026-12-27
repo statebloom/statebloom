@@ -39,7 +39,7 @@ import {
   type TemplateResult,
 } from '@statebloom/view';
 import { cn } from './cn.js';
-import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 
 /** What `<sb-button>` takes: its attributes, its properties and the shared options of `button()`. */
 export const buttonDeclaration = /* @__PURE__ */ declareElement({
@@ -147,12 +147,9 @@ export interface ButtonOptions
   readonly title?: string;
 }
 
-// `min-h-[24px]`: WCAG 2.2 SC 2.5.8's 24px floor, on the base rather than on any one size recipe,
-// because the shortfall is a property of the content, not of the size (see `buttonSizes` below).
-// Block axis only: a button's inline size is `px-*` + its label, which clears 24px in every
-// size recipe, and an explicit `min-width` would replace the flex
-// `min-width: auto` content floor that keeps a squeezed button from cutting into its own label (see
-// target-size.ts's header for that distinction).
+// No `min-width`: a button's inline size is `px-*` + its label, which clears 24px in every size recipe,
+// and an explicit one would replace the flex `min-width: auto` content floor that keeps a squeezed
+// button from cutting into its own label (see target-size.ts's header for that distinction).
 //
 // Pressed state: `active:translate-y-px` moves the whole button down one pixel while it is held,
 // in every variant and tone. A position change is the one pressed signal that survives
@@ -165,7 +162,8 @@ export interface ButtonOptions
 // Toggled on: `aria-pressed="true"` draws a 2px `currentColor` frame 2px inside the button, so a
 // filled button keeps its fill around it. It is a real border on `::after`, so forced-colors mode
 // keeps it, the button does not change size, and the focus ring outside the button is untouched.
-const buttonBase = `relative inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center gap-2 rounded-control font-[family-name:inherit] font-medium transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:active:translate-y-0 aria-pressed:after:pointer-events-none aria-pressed:after:absolute aria-pressed:after:inset-0.5 aria-pressed:after:rounded-[inherit] aria-pressed:after:border-2 aria-pressed:after:border-current focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 disabled:border-transparent`;
+const buttonBase =
+  'relative inline-flex items-center justify-center gap-2 rounded-control font-[family-name:inherit] font-medium transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:active:translate-y-0 aria-pressed:after:pointer-events-none aria-pressed:after:absolute aria-pressed:after:inset-0.5 aria-pressed:after:rounded-[inherit] aria-pressed:after:border-2 aria-pressed:after:border-current focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 disabled:border-transparent';
 
 // The loading-state overlay's spinner: not `./spinner` (its `border-accent-strong` would be invisible
 // on a `primary` button's accent-colored fill) and not a new inline SVG element (banned by the
@@ -182,30 +180,13 @@ const loadingSpinnerClass =
 const authoredLoadingClass =
   '[-webkit-text-fill-color:transparent] [&>*]:opacity-0 after:absolute after:inset-0 after:m-auto after:h-4 after:w-4 after:animate-spin after:rounded-full after:border-2 after:border-current after:border-t-transparent forced-colors:after:border-t-[Canvas]';
 
-// A size recipe here is padding + type scale, never a height, so the rendered height is `py-*` (plus
-// the border, on `outline`/`subtle`) + whatever line box the content establishes:
-//
-//   sm + a text label  →  py-1.5 (2×6px) + `text-sm`'s 20px line box  = 32px
-//   sm + a lone icon   →  py-1.5 (2×6px) + `size-4`'s 16px box        = 28px
-//
-// That is expected, not a defect in `sm`: a flex container with no inline text child establishes no
-// line box, so `text-sm`'s `line-height` has nothing to act on and the icon's own box is the whole
-// content height. "The sm recipe is 32px tall" holds for text only. The floor that makes the
-// icon-only case safe when a consumer rescales `--spacing` lives on `buttonBase` above rather than here: a
-// `min-height` on the recipe would have to be repeated per size and would still miss any future one.
+// A size is `control-size.ts`'s minimum height, padding and type scale. The height is the token
+// `--sb-control-<size>` for a text label, for a lone icon and for every variant, with a border or
+// without, and it is that of a field of the same `size`. The block padding is what a wrapped label keeps.
 const buttonSizes: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2 text-sm',
-  lg: 'px-6 py-2.5 text-base',
-};
-
-// `outline` and `subtle` draw a 1px border, so their block padding gives that pixel back and every
-// variant of one size has one height. A transparent border on `primary`/`ghost` instead would turn
-// visible under forced colors, which `ghost`, text in every mode, must not.
-const borderedButtonSizes: Record<ButtonSize, string> = {
-  sm: 'px-3 py-[calc(var(--spacing)*1.5-1px)] text-sm',
-  md: 'px-4 py-[calc(var(--spacing)*2-1px)] text-sm',
-  lg: 'px-6 py-[calc(var(--spacing)*2.5-1px)] text-base',
+  sm: `${CONTROL_MIN_BLOCK_CLASS.sm} px-3 py-0.5 text-sm`,
+  md: `${CONTROL_MIN_BLOCK_CLASS.md} px-4 py-1.5 text-sm`,
+  lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-6 py-1.5 text-base`,
 };
 
 // `primary` is only its fill, which forced colors replace with the button face colour, so it gets a
@@ -321,7 +302,7 @@ export function buttonClass(options: ButtonOptions = {}): string {
   // `@statebloom/ui/merge` is loaded (the override contract, §2/§9).
   return cn(
     buttonBase,
-    (variant === 'outline' || variant === 'subtle' ? borderedButtonSizes : buttonSizes)[size],
+    buttonSizes[size],
     buttonTones[tone][variant],
     variant === 'primary' && filledForcedColors,
     // Loading blocks interaction without the native `disabled` attribute (see file header), so the

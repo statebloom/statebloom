@@ -106,8 +106,12 @@ const scaffoldTest = `${repo}/packages/create-statebloom/template/src/rename-tit
     </li>
     <li>
       <strong>Target size:</strong> each control on the page and in each overlay, or its label,
-      measures at least 24 by 24 CSS pixels. Checkboxes and breadcrumb links are smaller and pass by
-      WCAG 2.5.8's spacing exception, which the check measures.
+      measures at least 24 by 24 CSS pixels, at the default and at the compact density. Checkboxes are smaller, and the check measures the space around them instead.
+    </li>
+    <li>
+      <strong>Touch target:</strong> with a coarse pointer, each control is 44 CSS pixels high, or its
+      label is, or it has that much room. Grid rows, whose height the application sets, and breadcrumb
+      links are exceptions. This is a rule of the library, with the size in success criterion 2.5.5 (AAA).
     </li>
     <li>
       <strong>Text spacing:</strong> with the WCAG 1.4.12 values applied to the page, no text is cut

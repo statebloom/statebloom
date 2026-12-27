@@ -4,6 +4,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { html } from '@statebloom/view';
 import { defineInput, type InputAddon, type InputElement } from './input.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { descriptionIdOf } from './error-description.test.support.js';
 
 beforeAll(() => defineInput());
@@ -52,14 +53,6 @@ describe('InputElement addons', () => {
   // covers that markup. `template()` renders one template for both shapes, so the wrapper `<div>` is
   // always there, and these are the structural assertions a unit test can make on top of that.
   describe('safety property — no addon configured', () => {
-    it('renders the exact plain-input class string on the <input> — no addon classes', () => {
-      const el = mount();
-      const input = inputOf(el);
-      expect(input.getAttribute('class')).toBe(
-        'font-[family-name:inherit] flex w-full rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50 h-10 px-3 py-2 text-base md:text-sm border-border-control'
-      );
-    });
-
     it('wraps the <input> in a plain, unstyled <div> that carries no segment classes', () => {
       const el = mount();
       const wrapper = inputOf(el).parentElement!;
@@ -258,16 +251,12 @@ describe('InputElement addons', () => {
     });
   });
 
-  // SC 1.4.12: a text addon is a flowed-text container, so, unlike input.ts's own <input> (which
-  // keeps a fixed h-10 because a native input never wraps its own value), it must use a min-h
-  // floor, never a fixed h-*, so wrapped text under the spacing overrides is not clipped.
-  describe('text spacing — no fixed height on a text addon', () => {
-    it('uses a min-h utility (a floor), never a fixed h-* utility, on the text addon segment', () => {
-      const el = mount({ prefixAddon: currencyText });
-      const span = el.querySelector('span:not([aria-hidden], [hidden])')!;
-      const cls = span.getAttribute('class') ?? '';
-      expect(cls).toMatch(/(?:^|\s)min-h-\S+/);
-      expect(cls).not.toMatch(/(?:^|\s)h-\d/);
-    });
+  // SC 1.4.12: a text addon can wrap under the spacing overrides, so nothing around it has a fixed height.
+  it('puts a minimum height on the row, and no fixed one on it or on a text addon', () => {
+    const el = mount({ prefixAddon: currencyText });
+    const span = el.querySelector('span:not([aria-hidden], [hidden])')!;
+    expect(span.parentElement!.classList.contains(CONTROL_MIN_BLOCK_CLASS.md)).toBe(true);
+    for (const node of [span, span.parentElement!])
+      expect(node.className).not.toMatch(/(?:^|\s)h-/);
   });
 });

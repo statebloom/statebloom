@@ -99,7 +99,7 @@ export const FEATURES = [
     by: 'Automated',
     feature: 'Target size',
     gallery: ['target-size'],
-    how: 'Each enabled control or its label measures at least 24 by 24 CSS pixels, or has enough space around it.',
+    how: 'Each enabled control or its label measures at least 24 by 24 CSS pixels, or has enough space around it, at the default and at the compact density.',
   },
   {
     criteria: ['1.4.1'],

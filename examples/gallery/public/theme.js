@@ -8,6 +8,8 @@
 // <body>) read right to left, which is how the mirrored arrow keys are tried. Any other value, or
 // none, leaves the direction alone.
 //
+// `?density=compact` sets `data-density` on <html>, the compact density of tokens.css.
+//
 // `?section=<id>` shows one section's demo without the page chrome (the docs site embeds each
 // component's demo that way): this script sets `data-view="section"` on <html> so the chrome is
 // hidden from the first paint, and src/main.ts removes it again when no section has that id.
@@ -27,5 +29,6 @@
   const requested = params.get('theme');
   document.documentElement.dataset.theme = THEME_IDS.includes(requested) ? requested : 'system';
   if (params.get('dir') === 'rtl') document.documentElement.dir = 'rtl';
+  if (params.get('density') === 'compact') document.documentElement.dataset.density = 'compact';
   if (params.get('section')) document.documentElement.dataset.view = 'section';
 }

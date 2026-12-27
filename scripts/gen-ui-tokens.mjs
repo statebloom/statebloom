@@ -8,10 +8,16 @@
 // committed tokens.css differs, so CI catches a hand edit or a forgotten regeneration.
 //
 // What tokens.css gets, in this order (packages/ui/README.md § Design tokens has the rationale):
-//   - the light block on `:where(:root, [data-theme='light'], [data-theme='system'])`: every token
-//     with `rootVar !== false` and no `theme: true`, aliases resolved to literals, except a token
-//     marked `follow: true`, which is `var(--<target>)` in every block so it moves when the
+//   - the light block on `:where(:root, [data-theme='light'], [data-theme='system'])`: every colour
+//     token with `rootVar !== false` and no `theme: true`, aliases resolved to literals, except a
+//     token marked `follow: true`, which is `var(--<target>)` in every block so it moves when the
 //     target is overridden (`--sb-focus-ring: var(--sb-accent-strong)`);
+//   - the same tokens of every other type on `:where(:root)`: no theme changes them, so a nested
+//     `data-theme` must not set them back over an override. A token with a value per media condition
+//     (`$extensions["app.statebloom.media"]`) comes again in a media block;
+//   - the density blocks. A token of the group with `density: true` is what `--spacing` is under
+//     `data-density="<token>"`. A token with `spacing: <steps>` is that many steps of `--spacing`,
+//     written again on `[data-density]`: a `var()` is resolved where it is declared;
 //   - each other theme (`THEMES` below) twice, pinned by `data-theme` and inside its `prefers-*`
 //     media query for an element with no theme pinned: the colour tokens only, with the value from
 //     the token's `$extensions["app.statebloom.themes"][theme]`;
@@ -33,7 +39,7 @@
 //
 // Dependency-free on purpose: the token format is DTCG 2025.10 and this script reads only the
 // subset tokens.json uses (oklch and srgb colours, dimension, duration, number, cubicBezier,
-// shadow, `{group.token}` aliases). Anything else fails here rather than emitting a wrong value.
+// fontFamily, shadow, `{group.token}` aliases). Anything else fails here rather than emitting a wrong value.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -49,7 +55,11 @@ export const UI_TOKENS_GUIDE = 'guides/design_system_tokens.md';
 export const UI_TOKEN_ARTIFACTS = [UI_TOKENS_CSS, UI_TOKENS_GUIDE];
 
 const THEMES_EXTENSION = 'app.statebloom.themes';
+const MEDIA_EXTENSION = 'app.statebloom.media';
 const TAILWIND_EXTENSION = 'app.statebloom.tailwind';
+
+/** One step of Tailwind's `--spacing` at its default, in rem. */
+const SPACING_STEP = 0.25;
 
 /**
  * The themes besides light. Every literal colour token carries a value for each. The media blocks
@@ -67,6 +77,8 @@ export const THEMES = [
 ];
 
 const LIGHT_SELECTOR = ":where(:root, [data-theme='light'], [data-theme='system'])";
+const STATIC_SELECTOR = ':where(:root)';
+const DENSITY_SELECTOR = ':where(:root, [data-density])';
 const SYSTEM_SELECTOR = ":where(:root:not([data-theme]), [data-theme='system'])";
 const PRINT_SELECTOR = ':where(:root, [data-theme])';
 
@@ -84,17 +96,28 @@ const BANNER = `/*
  * alone dark, else light. Every selector is zero-specificity, so your own :root overrides
  * always win. --sb-focus-ring is var(--sb-accent-strong) in every theme, so it follows an accent
  * override.
+ * Density: set data-density="compact" on <html> or on any element. It sets --spacing there, so
+ * Tailwind utilities of your own inside it tighten too. --spacing is not set anywhere else.
  * Print always uses the light tokens, whatever data-theme or the OS says.
  */
 `;
 
-const FLAG_DEFAULTS = { prefix: true, rootVar: true, bridge: true, theme: false };
+const FLAG_DEFAULTS = {
+  prefix: true,
+  rootVar: true,
+  bridge: true,
+  theme: false,
+  density: false,
+};
 /** The `app.statebloom.tailwind` fields a single token may carry. */
-const TOKEN_FLAGS = new Set(['follow']);
+const TOKEN_FLAGS = new Set(['follow', 'spacing']);
+
+const isSpacingSteps = ({ value, unit } = {}, steps) =>
+  unit === 'rem' && value === steps * SPACING_STEP;
 
 /**
  * Flatten tokens.json into its tokens, in file order:
- * `{ path, name, type, token, flags, follow, groupDescription }`. `name` is the CSS name without `--`:
+ * `{ path, name, key, type, token, flags, follow, spacing, groupDescription }`. `name` is the CSS name without `--`:
  * the group and token keys joined by `-`, with no group segment under `prefix: false` and no token
  * segment for `$root`. `groupDescription` is set on a group's first token only.
  */
@@ -111,6 +134,9 @@ export function flattenTokens(tokens) {
     const flags = { ...FLAG_DEFAULTS, ...extension };
     if (flags.theme && flags.rootVar) {
       throw new Error(`${groupKey}: a theme: true group also needs rootVar: false`);
+    }
+    if (flags.density && (flags.rootVar || flags.bridge)) {
+      throw new Error(`${groupKey}: a density: true group needs rootVar: false and bridge: false`);
     }
     let groupDescription = group.$description;
     for (const [key, token] of Object.entries(group)) {
@@ -134,7 +160,11 @@ export function flattenTokens(tokens) {
       if (flags.rootVar && !flags.theme && !name.startsWith('sb-')) {
         throw new Error(`${path}: --${name} goes on :root, so its name must start with "sb-"`);
       }
-      list.push({ path, name, type, token, flags, follow, groupDescription });
+      const { spacing } = tokenFlags;
+      if (spacing !== undefined && !isSpacingSteps(token.$value, spacing)) {
+        throw new Error(`${path}: spacing: ${spacing} is not its $value, ${spacing} × 0.25rem`);
+      }
+      list.push({ path, name, key, type, token, flags, follow, spacing, groupDescription });
       groupDescription = undefined;
     }
   }
@@ -209,6 +239,13 @@ function cssDimension({ value, unit }, { zeroless = false } = {}) {
   return zeroless && value === 0 ? '0' : `${num(value)}${unit}`;
 }
 
+/** A family that is one word is written as it is: it may be a CSS keyword such as `system-ui`. */
+const cssFontFamily = (value) =>
+  [value]
+    .flat()
+    .map((family) => (/^[\w-]+$/.test(family) ? family : `'${family}'`))
+    .join(', ');
+
 function cssShadowLayer(layer, path) {
   if (layer.inset) throw new Error(`${path}: inset shadows are not supported`);
   const lengths = [layer.offsetX, layer.offsetY, layer.blur, layer.spread];
@@ -225,6 +262,8 @@ function cssValue(type, value, path) {
       return cssDimension(value);
     case 'number':
       return num(value);
+    case 'fontFamily':
+      return cssFontFamily(value);
     case 'cubicBezier':
       return `cubic-bezier(${value.map(num).join(', ')})`;
     case 'shadow':
@@ -259,20 +298,44 @@ function followTarget(entry, byPath) {
 export function renderTokensCss(tokens) {
   const entries = flattenTokens(tokens);
   const byPath = new Map(entries.map((entry) => [entry.path, entry]));
-  const value = (entry, theme) =>
-    entry.follow
-      ? `var(--${followTarget(entry, byPath).name})`
-      : cssValue(entry.type, rawValue(entry, theme, byPath), entry.path);
+  const value = (entry, theme) => {
+    if (entry.follow) return `var(--${followTarget(entry, byPath).name})`;
+    if (entry.spacing !== undefined) {
+      return `calc(var(--spacing, ${SPACING_STEP}rem) * ${num(entry.spacing)})`;
+    }
+    return cssValue(entry.type, rawValue(entry, theme, byPath), entry.path);
+  };
 
   const rootVars = entries.filter(({ flags }) => flags.rootVar && !flags.theme);
   const themed = rootVars.filter(({ type }) => type === 'color');
 
-  const light = ['color-scheme: light;'];
-  for (const entry of rootVars) {
-    if (entry.groupDescription !== undefined) light.push(`/* ${entry.groupDescription} */`);
-    if (entry.token.$description !== undefined) light.push(`/* ${entry.token.$description} */`);
-    light.push(`--${entry.name}: ${value(entry, 'light')};`);
+  const describedLines = (list) =>
+    list.flatMap((entry) => [
+      ...[entry.groupDescription, entry.token.$description]
+        .filter((text) => text !== undefined)
+        .map((text) => `/* ${text} */`),
+      `--${entry.name}: ${value(entry, 'light')};`,
+    ]);
+  const light = ['color-scheme: light;', ...describedLines(themed)];
+  const themeless = rootVars.filter(({ type }) => type !== 'color');
+  const fixed = themeless.filter(({ spacing }) => spacing === undefined);
+  const spaced = themeless.filter(({ spacing }) => spacing !== undefined);
+
+  const conditions = new Map();
+  for (const entry of entries) {
+    const perMedia = Object.entries(entry.token.$extensions?.[MEDIA_EXTENSION] ?? {});
+    if (perMedia.length > 0 && !fixed.includes(entry)) {
+      throw new Error(`${entry.path}: only a :root token that no theme changes varies by media`);
+    }
+    for (const [query, raw] of perMedia) {
+      const lines = conditions.get(query) ?? [];
+      conditions.set(query, [
+        ...lines,
+        `--${entry.name}: ${cssValue(entry.type, raw, entry.path)};`,
+      ]);
+    }
   }
+  const density = entries.filter(({ flags }) => flags.density);
 
   const themeLines = ({ name, colorScheme }) => [
     `color-scheme: ${colorScheme};`,
@@ -300,10 +363,17 @@ export function renderTokensCss(tokens) {
     .filter(({ flags }) => flags.theme)
     .map((entry) => `--${entry.name}: ${value(entry, 'light')};`);
 
-  const media = (query, lines) => `@media ${query} {\n${block(SYSTEM_SELECTOR, lines, 1)}\n}`;
+  const media = (query, lines, selector = SYSTEM_SELECTOR) =>
+    `@media ${query} {\n${block(selector, lines, 1)}\n}`;
   const print = block(PRINT_SELECTOR, themeLines({ name: 'light', colorScheme: 'light' }), 1);
   const blocks = [
     block(LIGHT_SELECTOR, light),
+    ...(fixed.length > 0 ? [block(STATIC_SELECTOR, describedLines(fixed))] : []),
+    ...[...conditions].map(([query, lines]) => media(query, lines, STATIC_SELECTOR)),
+    ...density.map((entry) =>
+      block(`:where([data-density='${entry.key}'])`, [`--spacing: ${value(entry, 'light')};`])
+    ),
+    ...(spaced.length > 0 ? [block(DENSITY_SELECTOR, describedLines(spaced))] : []),
     ...THEMES.map((t) => block(`:where([data-theme='${t.name}'])`, themeLines(t))),
     ...THEMES.map((t) => media(t.media, themeLines(t))),
     block('@theme inline', bridge),

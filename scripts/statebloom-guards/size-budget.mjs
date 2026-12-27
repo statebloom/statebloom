@@ -21,6 +21,7 @@
 // `import.meta.env.DEV` false and `PROD` true as in a production build; the size is that output
 // gzipped at level 9. For a key that names an export, the bundled module is only
 // `export { <name> } from '<that file>'`: what an application that imports just that name ships.
+// A stylesheet (`"./styles.css"`) is minified by esbuild and gzipped the same way.
 //
 // Rules: the size may not exceed the budget (remedy: cut the bytes, or raise the budget in the same
 // change and say why). The budget may not exceed the size by more than 10%, so it keeps constraining

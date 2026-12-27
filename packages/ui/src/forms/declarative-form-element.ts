@@ -973,7 +973,9 @@ export class DeclarativeFormElement
     const required = field.required === true ? 'true' : undefined;
     if (field.kind === 'checkbox') {
       return html`
-        <label class="flex items-center gap-2 ${formClasses.label}">
+        <label
+          class="flex items-center gap-2 any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)] ${formClasses.label}"
+        >
           <input
             class="m-0"
             aria-disabled=${ifDefined(busy)}
@@ -1013,7 +1015,9 @@ export class DeclarativeFormElement
           >
             ${field.options.map(
               (option) => html`
-                <label class="flex items-center gap-2 text-sm font-mono">
+                <label
+                  class="flex items-center gap-2 text-sm font-mono any-pointer-coarse:py-[calc((var(--sb-target-min,44px)-1lh)/2)]"
+                >
                   <input
                     class="m-0"
                     aria-disabled=${ifDefined(busy)}

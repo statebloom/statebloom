@@ -1,9 +1,11 @@
 // The elements of this package in the stylesheet for the time before they are defined (ADR-0017).
 // The sheet covers the elements of `@statebloom/view` too, so an application links one file.
-// Heights are in units of the spacing scale and are what `styles.css` gives each element:
+// Heights are in units of the spacing scale, lines of text and the tokens of `tokens.css`, and are what
+// `styles.css` gives each element:
 // pre-upgrade.browser.test.ts measures them in a browser.
 
 import {
+  controlHeight,
   preUpgradeStylesheet,
   VIEW_PRE_UPGRADE,
   type PreUpgradeElements,
@@ -13,15 +15,12 @@ import {
 const ATTRIBUTE_FORM = ':not(:has(> *))';
 const FIELD_FORM = ':is(:not(:has(> *)), :has(> label))';
 
-const block = (units: number): readonly string[] => [
-  'display: block',
-  `min-height: calc(var(--sb-unit) * ${units})`,
-];
+const block = (height: string): readonly string[] => ['display: block', `min-height: ${height}`];
 
 /** A tag that keeps its place in a line of text or a row of controls. */
-const inline = (units: number): readonly string[] => [
+const inline = (height: string): readonly string[] => [
   'display: inline-block',
-  `min-height: calc(var(--sb-unit) * ${units})`,
+  `min-height: ${height}`,
 ];
 
 const square = (units: number): readonly string[] => [
@@ -34,40 +33,55 @@ const height = (units: number): readonly string[] => [`height: calc(var(--sb-uni
 /** A label in the text of the page: its line height, and never less than the library's own. */
 const row = (units: number) => `max(1lh, calc(var(--sb-unit) * ${units}))`;
 
-/** A label that is a block of its own, so the line height of the page does not reach it. */
+/** With a coarse pointer, the row of a small box and its label. */
+const targetRow = {
+  coarse: true,
+  style: ['min-height: max(1lh, var(--sb-target-min, 44px))'],
+} as const;
+
+const TARGET = 'var(--sb-target-min, 24px)';
+
 const fixed = (units: number) => `calc(var(--sb-unit) * ${units})`;
+
+/** Lines of the library's own text, `rem` high, and `units` of the space around them. */
+const text = (rem: number, units: number) => `calc(${rem}rem + var(--sb-unit) * ${units})`;
 
 /**
  * A form field: a label row, a control and the notes under it, in spacing units. It applies to the
- * attribute form and to a `<label>` the author wrote. A rule per attribute changes its own row.
+ * attribute form and to a `<label>` the author wrote. A rule per attribute changes its own row. The
+ * height is that of the control per `size`.
  */
 function field(
   label: string,
-  sizes: { lg: number; md: number; sm: number },
+  height: (size: 'lg' | 'md' | 'sm') => string,
   unless = ''
 ): PreUpgradeRule[] {
   const at = (attributes: string) => `${unless}${attributes}${FIELD_FORM}`;
-  const units = (name: string, value: number) => `--sb-${name}: calc(var(--sb-unit) * ${value})`;
+  const control = (size: 'lg' | 'md' | 'sm') => `--sb-control: ${height(size)}`;
   return [
     {
       at: at(''),
       style: [
         `--sb-label: ${label}`,
-        units('control', sizes.md),
+        control('md'),
         '--sb-hint: 0px',
         '--sb-error: 0px',
         'display: block',
         'min-height: calc(var(--sb-label) + var(--sb-control) + var(--sb-hint) + var(--sb-error))',
       ],
     },
-    { at: at("[size='sm']"), style: [units('control', sizes.sm)] },
-    { at: at("[size='lg']"), style: [units('control', sizes.lg)] },
+    { at: at("[size='sm']"), style: [control('sm')] },
+    { at: at("[size='lg']"), style: [control('lg')] },
     { at: at('[hide-label]'), style: ['--sb-label: 0px'] },
-    { at: at('[hint]'), style: [units('hint', 5)] },
-    { at: at('[invalid][error-message]'), style: [units('error', 5)] },
-    { at: at('[hint][invalid][error-message]'), style: [units('error', 7)] },
+    { at: at('[hint]'), style: [`--sb-hint: ${text(1, 1)}`] },
+    { at: at('[invalid][error-message]'), style: [`--sb-error: ${text(1, 1)}`] },
+    { at: at('[hint][invalid][error-message]'), style: [`--sb-error: ${text(1, 3)}`] },
   ];
 }
+
+const CONTROL_STEPS = { lg: 12, md: 10, sm: 8 } as const;
+const controlOf = (size: 'lg' | 'md' | 'sm') => controlHeight(size, CONTROL_STEPS[size]);
+const TEXTAREA_STEPS = { lg: 36, md: 27.5, sm: 20 } as const;
 
 /** The elements of `@statebloom/ui`. */
 export const UI_PRE_UPGRADE: PreUpgradeElements = {
@@ -76,13 +90,13 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='sm']", style: square(8) },
     { at: "[size='lg']", style: square(12) },
   ],
-  badge: [{ at: ':not([root-class])', style: inline(5.5) }],
+  badge: [{ at: ':not([root-class])', style: inline(fixed(5.5)) }],
   // Its items are data that a script sets.
   breadcrumb: [],
   button: [
-    { at: ':not([root-class])', style: inline(9) },
-    { at: "[size='sm']:not([root-class])", style: inline(8) },
-    { at: "[size='lg']:not([root-class])", style: inline(11) },
+    { at: ':not([root-class])', style: inline(controlOf('md')) },
+    { at: "[size='sm']:not([root-class])", style: inline(controlOf('sm')) },
+    { at: "[size='lg']:not([root-class])", style: inline(controlOf('lg')) },
   ],
   // The padding and border of the card, around the content the author wrote.
   card: [
@@ -100,16 +114,20 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   'checkbox-group': [],
   checkbox: [
     { style: ['display: block', `min-height: ${row(5)}`] },
-    { at: `[layout='card']${ATTRIBUTE_FORM}`, style: block(11.5) },
+    targetRow,
+    {
+      at: `[layout='card']${ATTRIBUTE_FORM}`,
+      style: block('calc(1.25rem + var(--sb-unit) * 6 + 2px)'),
+    },
   ],
   'data-list': [],
   'date-picker': [
-    ...field(fixed(7), { sm: 8, md: 10, lg: 12 }),
+    ...field(text(1.25, 2), controlOf),
     // The typed field adds its format hint under the control. A typed range has two fields, which
     // wrap with the width of the page.
     {
       at: `[text-entry]:not([mode='range'])${ATTRIBUTE_FORM}`,
-      style: ['--sb-hint: calc(var(--sb-unit) * 5)'],
+      style: [`--sb-hint: ${text(1, 1)}`],
     },
   ],
   // The empty state, error state, item and reject notice hold text that wraps and regions that
@@ -118,10 +136,13 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
   'error-state': [],
   // It renders the fields a script gives it.
   'declarative-form': [],
-  'input-otp': field(fixed(5), { sm: 8.5, md: 8.5, lg: 8.5 }),
+  'input-otp': field('1.25rem', () => 'calc(var(--sb-unit) * 12 + 6px - 1.25rem)'),
   input: [
-    ...field(row(5), { sm: 8, md: 10, lg: 12 }),
-    { at: ':has(> input):not(:has(> label))', style: block(10) },
+    ...field(row(5), controlOf),
+    {
+      at: ':has(> input):not(:has(> label))',
+      style: block(controlOf('md')),
+    },
   ],
   item: [],
   // Its rows wrap with the number of pages and with the width of the page.
@@ -136,10 +157,14 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: ':not([root-class])', style: ['display: block', ...height(4)] },
     { at: "[shape='circle']:not([root-class])", style: square(10) },
   ],
+  // The band around the track that takes a press is as high as the smallest target.
   slider: [
-    { at: ATTRIBUTE_FORM, style: block(9) },
-    { at: `[hide-label]${ATTRIBUTE_FORM}`, style: block(2) },
-    { at: ':has(> label)', style: block(11) },
+    { at: ATTRIBUTE_FORM, style: block(`calc(1.25rem + var(--sb-unit) - 12px + ${TARGET})`) },
+    {
+      at: `[hide-label]${ATTRIBUTE_FORM}`,
+      style: block(`calc(var(--sb-unit) * 2 - 24px + ${TARGET})`),
+    },
+    { at: ':has(> label)', style: block(`calc(1.25rem + max(var(--sb-unit) * 6, ${TARGET}))`) },
   ],
   // It draws nothing until a script gives it points.
   sparkline: [],
@@ -148,13 +173,17 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='sm']", style: square(4) },
     { at: "[size='lg']", style: square(12) },
   ],
-  switch: [{ style: ['display: block', `min-height: ${row(6)}`] }],
+  switch: [{ style: ['display: block', `min-height: ${row(6)}`] }, targetRow],
   // It shows nothing while there is nothing to report.
   'sync-status': [],
   // The tabs and the data list hold data that a script sets.
   tabs: [],
   // `rows` sets the height itself, and CSS cannot compute with it.
-  textarea: field(row(5), { sm: 20, md: 27.5, lg: 36 }, ':not([rows]):not(:has(textarea[rows]))'),
+  textarea: field(
+    row(5),
+    (size) => fixed(TEXTAREA_STEPS[size]),
+    ':not([rows]):not(:has(textarea[rows]))'
+  ),
 };
 
 /**

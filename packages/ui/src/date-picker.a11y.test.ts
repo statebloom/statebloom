@@ -2,6 +2,7 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { taskEnd } from './declared.test.support.js';
 import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
 
@@ -786,12 +787,12 @@ describe('DatePickerElement class override', () => {
   it('a conflicting consumer class replaces the trigger default', () => {
     const { trigger } = mount({ class: 'min-h-12' });
     expect(trigger.classList.contains('min-h-12')).toBe(true);
-    expect(trigger.classList.contains('min-h-10')).toBe(false);
+    expect(trigger.classList.contains(CONTROL_MIN_BLOCK_CLASS.md)).toBe(false);
   });
 
   it('a conflicting consumer class replaces the text-entry trigger default', () => {
     const { trigger } = mount({ class: 'min-h-12', textEntry: true });
     expect(trigger.classList.contains('min-h-12')).toBe(true);
-    expect(trigger.classList.contains('min-h-10')).toBe(false);
+    expect(trigger.classList.contains(CONTROL_MIN_BLOCK_CLASS.md)).toBe(false);
   });
 });

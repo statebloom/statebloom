@@ -44,10 +44,11 @@ import {
 } from '@statebloom/view';
 import { hasCommandModifier } from './modifier-keys.js';
 import { reportChoice } from '@statebloom/view/forms';
-// What a CSS reset takes off a `<button>`, so the tabs are the same with and without one. `:where()`
+// What a CSS reset takes off a `<button>`, so the tabs are the same with and without one, and the
+// smallest target. `:where()`
 // gives these no specificity: every class of the page wins, in any order.
 const tabReset =
-  '[:where(&)]:m-0 [:where(&)]:border-0 [:where(&)]:bg-transparent [:where(&)]:p-0 [:where(&)]:[font:inherit]';
+  '[:where(&)]:m-0 [:where(&)]:border-0 [:where(&)]:bg-transparent [:where(&)]:p-0 [:where(&)]:[font:inherit] [:where(&)]:min-h-[var(--sb-target-min,24px)]';
 
 /** One tab and its panel in `<sb-tabs>`. */
 export interface TabSpec {

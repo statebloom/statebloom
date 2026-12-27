@@ -1045,30 +1045,26 @@ line-height to 1.5×, paragraph spacing to 2×, letter-spacing to 0.12em, and wo
 StateBloom sizes several controls with a Tailwind height utility around `text-sm`/`text-xs` content;
 the policy for which utility to use is:
 
-- **A fixed `h-*` is correct when the sized element cannot wrap.** A native `<input>`/`<select>`
-  never wraps its own value; overflow scrolls horizontally inside the control, the platform's
-  ordinary single-line text-field behavior and no WCAG clipping failure. `form-associated-element.ts`'s
-  `formClasses.input`/`.select`, `input.ts`'s `inputBase`, and `combobox.ts`'s `inputBase` all keep a
-  fixed `h-10` for exactly this reason (see each file's own comment at the class string).
-- **A `min-h-*` floor is correct when the sized element is a real text-flow container that CAN
-  wrap**: a `<button>`, `<span>`, or `<div>` whose child is plain text.
-  `date-picker.ts`'s trigger `triggerBase` is the example: under the four SC 1.4.12 overrides at
-  narrow widths, the range trigger's "Jun 20, 2026 – Jun 26, 2026" label wraps to a second line, and a
-  fixed `h-10` would cut it off (`scrollHeight: 40` vs. `clientHeight: 38` in the conformance suite
-  below). `min-h-10` keeps the same 40px height in the common single-line case while letting the
-  button grow instead of clipping.
-- **A target-size floor and a text-spacing floor are not in tension: convert `h-*` to
-  `min-h-*`/`w-*` to `min-w-*` together.** `min-*` still guarantees the same pixel floor a target-size
-  requirement needs (it never shrinks below it), while additionally allowing growth if wider
-  letter-/word-spacing ever needs more room. `date-picker.ts`'s day-cell `dayBase` (`h-8 w-8` → `min-h-8
-  min-w-8`) is the worked example: the cell IS text-bearing (a day number), so it isn't the
-  decorative/icon-only exemption below, but converting it to a floor costs nothing and forward-guards
-  the 24px target-size floor at the same time.
+- **The height of a control is a minimum.** A button, a field and a select trigger of one `size` have
+  the minimum height `--sb-control-sm`, `-md` or `-lg` (32, 40 and 48px), and never less than
+  `--sb-target-min`. The class is `CONTROL_MIN_BLOCK_CLASS` in `packages/ui/src/control-size.ts`; use it
+  for a new control instead of an `h-*` step. The block padding stays below what the minimum leaves
+  over, so it does not set the height of a single line.
+- **A native `<input>` needs the minimum too.** Its value never wraps, but at compact density a line of
+  16px type is as high as the field, and a fixed height would cut it.
+- **A native `<select>` is the exception and has a fixed `h-*`**: WebKit draws it at its own height
+  whatever the minimum is. Its padding leaves room for the line at both densities.
+- **A text-flow container that can wrap** (a `<button>`, `<span>` or `<div>` with plain text) grows with
+  its text. `date-picker.ts`'s trigger is the example: under the four SC 1.4.12 overrides at narrow
+  widths, the range trigger's "Jun 20, 2026 – Jun 26, 2026" label wraps to a second line.
+- **A target-size floor and a text-spacing floor are not in tension.** `min-*` guarantees the pixels a
+  target-size requirement needs and still allows growth. `date-picker.ts`'s day cell is a table cell,
+  where CSS treats `height` and `width` as minimums already.
 - **Purely decorative or icon-only fixed dimensions are out of scope, and should say so at the call
   site.** A dimension sized around a single icon glyph or a lone non-whitespace character (no run of
   characters that could ever wrap) has nothing for a text-spacing override to act on: `date-picker.ts`'s
   month-nav chevrons (`navButtonBase`, icon-only) and `overlay-element.ts`'s dialog close button
-  (`h-8 w-8`, a bare "✕" glyph, the target-size floor) are both documented this way at their
+  (`h-8 w-8`, a bare "✕" glyph) are both documented this way at their
   definitions rather than converted.
 
 **Browser check**: `pnpm check:gallery`'s text-spacing pass injects the four overrides with
@@ -1076,8 +1072,8 @@ the policy for which utility to use is:
 the same page before the overrides. It fails on text that a `hidden` or `clip` overflow now cuts
 off, or that now overlaps another element's text. A cell of a virtual list or table keeps its
 text on one line and ends it in an ellipsis, so text cut at the end of such a cell is not
-reported; text cut above or below, or by an ellipsis anywhere else, is. It runs at one viewport width, and does not
-re-measure target size under the overrides.
+reported; text cut above or below, or by an ellipsis anywhere else, is. It runs at one viewport width, at the
+default and at compact density, and does not re-measure target size under the overrides.
 
 ### Deliberate truncation: `line-clamp-*` / `truncate`
 
@@ -1520,13 +1516,18 @@ that do not use the textarea primitive follow the same rules when they move onto
 
 ## 5l. Density exemption: when a primitive may sit out the density axis
 
-**Decision: the `switch` is exempt from the density axis. It renders at `comfortable` dimensions under
-`:root[data-density='compact']` too. It is the only exempt primitive, and the criterion below is
-written so that exemption stays rare and checkable.**
+**Decision: density is `--spacing`. `tokens.css` sets it to `0.2rem` where `data-density="compact"` is,
+on `<html>` or on any element. The `switch` is exempt: it has the same size at both densities. It is the
+only exempt primitive, and the criterion below is written so that exemption stays rare and checkable.**
+
+`tokens.css` never sets `--spacing` on `:root`: the file is imported without a layer, so it would replace
+the `@theme` value of an application with Tailwind and resize all of it. The heights of controls
+(`--sb-control-*`) are steps of `--spacing` and are declared again on `[data-density]`, because a `var()`
+in a custom property is resolved where the property is declared.
 
 ### The problem this settles
 
-The density axis re-points one token (`--spacing`: `0.25rem` → `0.2rem`). Tailwind v4 emits every
+Compact density re-points one token (`--spacing`: `0.25rem` → `0.2rem`). Tailwind v4 emits every
 spacing-derived utility as `calc(var(--spacing) * N)`, so the whole UI rescales 0.8× from one
 declaration: that is the axis's entire elegance. Controls sized at or near 24px carry floors so they
 do not fall through WCAG 2.2 SC 2.5.8 at compact.
@@ -1564,13 +1565,15 @@ would admit any control someone thinks looks better big.
 **It is expected to admit very few primitives; the switch is the only one.** The controls that come closest
 and are deliberately _not_ exempt:
 
-- `button` at `md` (`px-4 py-2 text-sm`): measured 36px comfortable, **32.78px** compact. Nowhere
-  near the floor. Fails criterion 1; the block floor it already carries is belt-and-braces.
+- `button` at `md`: 40px at the default, 32px compact. Nowhere near the floor. Fails criterion 1.
 - the `h-7 w-7` icon-only shells: 22.4px at compact, so these genuinely do reach the floor. But a
   square shell stays coherent when both of its axes are floored at the same constant, so it fails
   criterion 2 and `TARGET_SIZE_MIN_CLASS` is a complete answer. This is the discriminator: reaching
   a floor is necessary, needing _every_ dimension floored is what makes it an exemption.
-- `input` (`h-10`, 40px → 32px) and `table` cells: pure padding/height rescale. The axis working.
+- `input` (40px → 32px): the axis working. The rows of a `table` keep the `rowHeight` the application
+  gives them.
+- a breadcrumb link (24px), a slider's thumb and a resizable's strip and step buttons (24px): they sit on
+  the floor and keep their shape there, so they fail criterion 2.
 - `checkbox`'s indicator box (`h-5 w-5`, 20px → 16px); under 24px at _both_ densities, so this is a
   target-size question at either density: the
   registered pointer target is the surrounding `checkbox-card` `<label>`
@@ -1622,18 +1625,30 @@ Two consequences worth stating, because they are choices and not accidents:
 
 ### How it is enforced
 
-"Exempt" has exactly one observable meaning (the control renders identically at both densities), so
-that is what a check has to assert, over the whole rendered geometry rather than a chosen dimension:
+"Exempt" has exactly one observable meaning (the control renders identically at both densities), and
+`packages/ui/src/density.browser.test.ts` measures it in three engines: the switch keeps its height in a
+compact subtree and on a compact page, while every other control there gets smaller, so the test cannot
+pass because the attribute stopped working.
 
-- **Not gated in this repository.** No browser check loads the compact density, so nothing compares
-  the switch across densities, and there is no screenshot baseline for it. A density check would
-  need a positive control (the `<label>` gutter, which must still differ), because every other
-  assertion in it would be an equality across two page loads and would pass vacuously if
-  `?density=compact` silently stopped applying. At the default density, `pnpm check:gallery`'s
-  target-size pass measures the switch track against the 24 CSS px floor.
 - **The floor stays too.** `min-h-[24px]` is inert under the exemption and is deliberately kept:
   the exemption is the _mechanism_, the floor is the _guarantee_, and they fail independently.
   Removing the re-pin as tidy-up must not be able to silently reintroduce a 19.19px pointer target.
+
+### Targets, and a coarse pointer
+
+`--sb-target-min` is the smallest target: 24px, and 44px where any pointer is coarse
+(`any-pointer: coarse`). These are the sizes in success criteria 2.5.8 (AA) and 2.5.5 (AAA). It does not follow the density. A new
+control takes it through `packages/ui/src/target-size.ts`, and the control itself grows. The library's own
+rule for a coarse pointer is a height of 44px, or 44px of room. The exceptions:
+
+- **Grid rows**, with their headers and cells: the application sets `rowHeight`.
+- **Breadcrumb links**: text in a line that wraps, 24px high.
+
+The row of a small box is what grows: a checkbox and a switch keep their size, and their label is 44px
+high (`TARGET_ROW_CLASS`), and a slider keeps its thumb while the band around the track that takes a
+press grows. A day of the date picker grows in height only, because seven columns of 44px do not fit a
+phone. `pnpm check:gallery` measures all of it: `target-size` at both densities, `touch-target` with a
+coarse pointer at 390 and 320px. `scripts/gallery-check-exceptions.json` lists the exceptions.
 
 **Reversing this.** The exemption is one class (`DENSITY_EXEMPT_CLASS`); nothing else in the primitive
 depends on it. If a future density model gives the switch real headroom (a second compact tier that

@@ -59,12 +59,9 @@ export interface ComboboxOption {
   readonly value: string;
 }
 
-// SC 1.4.12 Text Spacing (AA): a fixed `h-10`, for the same reason as
-// `packages/view/src/forms/form-associated-element.ts`'s `formClasses.input` (same shared-class
-// family): this sizes a native `<input role="combobox">`, which never wraps its own value, so a
-// taller SC 1.4.12 line box has nothing to vertically clip.
+// As high as `formClasses.input`: a minimum, so the value is not cut (SC 1.4.12).
 const inputBase =
-  'font-[family-name:inherit] flex h-10 w-full rounded-control border border-border-control bg-surface px-3 py-2 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-border-control bg-surface px-3 py-0.5 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 // The toggle button lies over the end of the input, which keeps that much padding free. It follows the
 // input in the row, so it stays at the input's end when `class` makes the input narrower. The arrow is
 // drawn with borders, like the option's check mark, so forced colors keep it.
@@ -77,7 +74,7 @@ const listboxBase =
 // nothing else. Every row keeps the space, so the labels line up. The highlighted row's tint is close
 // to the list's surface in every theme; the thin outline is what has 3:1 (WCAG 1.4.11).
 const optionBase =
-  "flex cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:data-[highlighted]:bg-surface-muted data-[disabled]:data-[highlighted]:text-text-muted forced-colors:data-[disabled]:text-[GrayText]";
+  "flex min-h-[var(--sb-target-min,24px)] cursor-pointer items-center gap-2 px-3 py-2 text-app-fg transition-colors duration-fast ease-standard before:block before:h-2.5 before:w-1.5 before:shrink-0 before:-translate-y-0.5 before:rotate-45 before:content-[''] data-[highlighted]:bg-accent-soft data-[highlighted]:text-accent-soft-text data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-focus-ring data-[selected]:font-medium data-[selected]:before:border-r-2 data-[selected]:before:border-b-2 data-[selected]:before:border-current forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] data-[disabled]:cursor-not-allowed data-[disabled]:text-text-muted data-[disabled]:data-[highlighted]:bg-surface-muted data-[disabled]:data-[highlighted]:text-text-muted forced-colors:data-[disabled]:text-[GrayText]";
 
 // ── Scope compared with reference implementations ─────────────────────────────────────────────────
 // Compared against Base UI's, Zag.js's, and Ark UI's combobox implementations (all MIT-licensed;

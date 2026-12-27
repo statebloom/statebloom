@@ -104,6 +104,16 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     carries the licence text.
   </p>
 
+  <h2>Density</h2>
+
+  <p>
+    Set <code>data-density="compact"</code> on <code>&lt;html&gt;</code>, or on any element, to make
+    the controls inside it smaller. The attribute sets <code>--spacing</code>, so your own Tailwind
+    spacing utilities inside the element tighten too. On a touch screen controls are 44 CSS pixels
+    high, whatever the density. <a href="/tokens/#spacing-and-density">Spacing and density</a> has
+    the details.
+  </p>
+
   <h2>The full token grammar</h2>
 
   <p>
@@ -111,8 +121,8 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     what <code>@statebloom/ui</code> ships: how a token is named and generated, the token-to-utility
     bridge, the type, layer and elevation scales, the cascade layers of the island stylesheet, the
     forced-colors policy and the WCAG contrast of the pairs the primitives paint. The guide it comes
-    from also describes the application StateBloom was extracted from (named themes, 12-step ramps, a
-    density knob), which the package does not ship, and how this repository checks its own tokens;
+    from also describes the application StateBloom was extracted from (named themes and 12-step
+    ramps), which the package does not ship, and how this repository checks its own tokens;
     those sections are left out of the page. <a href="/token-swatches/">Token swatches</a> shows every
     colour in every theme, built from <code>tokens.json</code>. For what the package ships, read
     "Theming: the token companion" in the <code>@statebloom/ui</code> README. The reference is

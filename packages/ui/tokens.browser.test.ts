@@ -143,6 +143,56 @@ describe('focus-ring width, icon stroke and the modal scrim in Chromium', () => 
   });
 });
 
+describe('density beside the Tailwind theme of a page, in Chromium', () => {
+  /** What Tailwind writes for `@theme { --spacing: 0.3rem; --text-sm: 2rem }` in the page's own CSS. */
+  const own = '@layer theme { :root { --spacing: 0.3rem; --text-sm: 2rem; } }';
+  const read3 = (selector: string) =>
+    Promise.all(['--spacing', '--text-sm', '--sb-control-md'].map((name) => prop(selector, name)));
+
+  async function loadPage(sheets: readonly string[], density = ''): Promise<void> {
+    await page.setContent(
+      `<!doctype html><html ${density}><head>${sheets.map((sheet) => `<style>${sheet}</style>`).join('')}` +
+        '</head><body><div id="part" data-density="compact"></div></body></html>'
+    );
+  }
+
+  const shipped = { 'tokens.css': read('./tokens.css'), 'styles.css': read('./styles.css') };
+  const cases = Object.entries(shipped).flatMap(([name, sheet]) => [
+    [name, 'first', [sheet, own]] as const,
+    [name, 'second', [own, sheet]] as const,
+  ]);
+
+  it.each(cases)(
+    '%s loaded %s leaves --spacing and --text-sm to the page',
+    async (_n, _o, sheets) => {
+      await loadPage(sheets);
+      expect(await read3('html')).toEqual(['0.3rem', '2rem', 'calc(0.3rem * 10)']);
+      expect(await read3('#part')).toEqual(['0.2rem', '2rem', 'calc(0.2rem * 10)']);
+    }
+  );
+
+  it.each(cases)('%s loaded %s makes <html data-density> compact', async (_n, _o, sheets) => {
+    await loadPage(sheets, 'data-density="compact"');
+    expect(await read3('html')).toEqual(['0.2rem', '2rem', 'calc(0.2rem * 10)']);
+    await loadPage(
+      [...sheets, "[data-density='compact'] { --spacing: 0.24rem }"],
+      'data-density="compact"'
+    );
+    expect(await read3('html')).toEqual(['0.24rem', '2rem', 'calc(0.24rem * 10)']);
+  });
+
+  it('would lose the page its --spacing if tokens.css set one on :root', async () => {
+    await loadPage([own, `${shipped['tokens.css']} :where(:root) { --spacing: 0.25rem; }`]);
+    expect((await read3('html'))[0]).toBe('0.25rem');
+  });
+
+  it('an override of a :root size holds inside a nested data-theme', async () => {
+    await loadPage([shipped['tokens.css'], ':root { --sb-target-min: 32px; }']);
+    await page.$eval('#part', (element) => element.setAttribute('data-theme', 'light'));
+    expect(await prop('#part', '--sb-target-min')).toBe('32px');
+  });
+});
+
 describe('the dark: variant in Chromium', () => {
   it.each([
     ['dark', 'light', 'dark'],

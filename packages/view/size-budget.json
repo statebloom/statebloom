@@ -8,7 +8,7 @@
     "./controllers": 3450,
     "./primitives": 14950,
     "./latency-budget": 1600,
-    "./forms": 20800,
+    "./forms": 20900,
     "./overlays": 50800,
     "./virtual-list": 33400,
     "./table": 34000,
@@ -18,7 +18,7 @@
     "./anchor": 7700,
     "./animation": 24450,
     "./dev": 2700,
-    "./pre-upgrade": 1000,
+    "./pre-upgrade": 1200,
     "./content-security-policy": 340
   }
 }

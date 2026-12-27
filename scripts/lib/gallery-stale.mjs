@@ -107,7 +107,12 @@ export function staleFailures(report) {
     for (const entry of report.checkExceptions.filter(
       (candidate) => candidate.matched === 0 && judged(candidate)
     )) {
-      const owner = entry.issue === undefined ? `wcag ${entry.wcag}` : `issue #${entry.issue}`;
+      const owner =
+        entry.issue !== undefined
+          ? `issue #${entry.issue}`
+          : entry.wcag === undefined
+            ? 'own rule'
+            : `wcag ${entry.wcag}`;
       failures.push(
         `FAIL stale exception: ${JSON.stringify({ check: entry.check, section: entry.section, target: entry.target, when: entry.when })} (${owner}) matched nothing; remove it from scripts/gallery-check-exceptions.json`
       );

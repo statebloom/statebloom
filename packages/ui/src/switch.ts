@@ -51,7 +51,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
-import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
+import { TARGET_ROW_CLASS, TARGET_SIZE_FIXED_BLOCK_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 const switchMessages: MessageSource<ControlMessages> = formMessageSource;
@@ -117,7 +117,7 @@ export const switchDeclaration = /* @__PURE__ */ declareElement({
 // Tailwind v4 emits every spacing-derived utility as `calc(var(--spacing) * N)`, and custom
 // properties inherit, so re-pinning `--spacing` on the track restores the entire control's geometry
 // in one declaration: `h-6`, `w-11`, the thumb's `h-5 w-5`, and both `translate-x-*` steps below.
-// If a consumer's stylesheet rescales `--spacing` by 0.8 (`tokens.css` ships no such rescale), the
+// At `data-density="compact"`, which is 0.8 of the default, the
 // control with this class keeps every dimension (44×24 track, 20×20 thumb, 2px vertical gap, 3px end
 // insets), versus 35.19×24 / 16×16 / 4px / uneven insets of about 2.6px and 2.2px without it.
 //
@@ -133,7 +133,7 @@ export const switchDeclaration = /* @__PURE__ */ declareElement({
 // cosmetic the way a missing colour is: an unresolvable `--spacing` makes every
 // `calc(var(--spacing) * N)` in the subtree invalid, so the control loses all of its dimensions.
 // A consumer whose base `--spacing` is not 0.25rem gets this literal's geometry on the switch and
-// its own on the rest; no automated check in this repository compares the two.
+// its own on the rest. `density.browser.test.ts` compares the switch at both densities.
 //
 // Scoped to the track, not the host: the `<label>` is the track's sibling, so its `me-2` gutter
 // follows the consumer's `--spacing`. The pin is about this control's own touch geometry.
@@ -165,7 +165,7 @@ const DENSITY_EXEMPT_CLASS = '[--spacing:0.25rem]';
 // explicit ones (a SystemColor the author names is left alone): ON is `Highlight` with a
 // `HighlightText` thumb, OFF is `Canvas` with a `CanvasText` border and thumb. The thumb position
 // still shows state without colour; the colours make the two states differ in contrast too.
-const trackShape = `relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50`;
+const trackShape = `relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_FIXED_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50`;
 const trackBase = `group ${trackShape} transition-colors duration-fast ease-standard data-[state=off]:border-border-control data-[state=off]:bg-border-control data-[state=on]:border-transparent data-[state=on]:bg-[color:var(--sb-accent-strong)] forced-colors:data-[state=off]:bg-[Canvas] forced-colors:data-[state=off]:[border-color:CanvasText] forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:[border-color:Highlight]`;
 // The same track on a checkbox the author wrote: `:checked` in place of `data-state`, and the thumb is
 // the `::before` box, which every engine draws on a checkbox without its native appearance.
@@ -196,7 +196,9 @@ const thumbBase =
   'pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-surface shadow ring-0 transition-transform duration-fast ease-standard motion-reduce:transition-none group-data-[state=on]:translate-x-5 forced-colors:bg-[CanvasText] forced-colors:group-data-[state=on]:bg-[HighlightText]';
 const authoredThumb =
   'before:pointer-events-none before:inline-block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-surface before:shadow before:transition-transform before:duration-fast before:ease-standard motion-reduce:before:transition-none checked:before:translate-x-5 forced-colors:before:bg-[CanvasText] forced-colors:checked:before:bg-[HighlightText]';
-const labelClass = 'text-sm font-semibold text-app-fg';
+const labelClass = `text-sm font-semibold text-app-fg ${TARGET_ROW_CLASS}`;
+// A switch without a visible label has no row to press, so with a coarse pointer it keeps the room of one.
+const bareTrackClass = 'any-pointer-coarse:my-[calc((var(--sb-target-min,44px)-24px)/2)]';
 
 const isToggleKey = (key: string): boolean => key === ' ' || key === 'Spacebar' || key === 'Enter';
 
@@ -318,7 +320,7 @@ export class SwitchElement
         aria-label=${outside !== undefined && outside.ids === undefined ? outside.text : nothing}
         aria-labelledby=${labelledby ?? (label === undefined ? (outside?.ids ?? nothing) : labelId)}
         aria-required=${ifDefined(this.required ? 'true' : undefined)}
-        class=${cn(trackBase, this.rootClass)}
+        class=${cn(trackBase, 'self-center', (label === undefined || this.hideLabel) && bareTrackClass, this.rootClass)}
         data-state=${checked ? 'on' : 'off'}
         data-testid=${this.testId ?? nothing}
         ?autofocus=${this.autofocus}

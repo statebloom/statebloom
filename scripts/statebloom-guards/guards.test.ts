@@ -1613,8 +1613,9 @@ describe('size-budget', async () => {
       'packages/view/size-budget.json': '{"entries": {"./signals": 1000000}}',
       'packages/ui/package.json': JSON.stringify({
         name: '@statebloom/ui',
-        exports: { './*': { default: './dist/*.js' } },
+        exports: { './*': { default: './dist/*.js' }, './styles.css': './styles.css' },
       }),
+      'packages/ui/styles.css': bulk.map((name) => `.c-${name} { color: red }`).join('\n'),
       'packages/ui/dist/input.js': 'export const input = 1;\n',
       'packages/ui/size-budget.json': uiBudget,
       'packages/router/package.json': JSON.stringify({
@@ -1631,6 +1632,17 @@ describe('size-budget', async () => {
     expect(result.out).toContain('size-budget: @statebloom/view/signals: budget too loose');
     expect(result.out).toContain('size-budget: @statebloom/ui/input: over budget');
     expect(result.out).toContain('"./input" in packages/ui/size-budget.json');
+  });
+
+  it('measures a stylesheet, and fails when it grows past its budget', () => {
+    const over = guard('size-budget', ['--root', budgetTree('{"entries": {"./styles.css": 100}}')]);
+    expect(over.status).toBe(1);
+    expect(over.out).toContain('size-budget: @statebloom/ui/styles.css: over budget');
+    const size = Number(/styles\.css: over budget: ([\d,]+)/.exec(over.out)?.[1]?.replace(',', ''));
+    const within = budgetTree(`{"entries": {"./styles.css": ${size}}}`);
+    expect(guard('size-budget', ['--root', within]).out).toContain(
+      `@statebloom/ui/styles.css: ${size.toLocaleString('en-US')} bytes gzip`
+    );
   });
 
   it('measures one named export apart from the rest of its entry point', () => {

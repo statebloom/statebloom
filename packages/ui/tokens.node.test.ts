@@ -9,6 +9,7 @@ import {
   THEMES,
   themeColours,
 } from '../../scripts/gen-ui-tokens.mjs';
+import { tailwindTheme } from '../../scripts/statebloom-guards/design-tokens.mjs';
 import {
   MOTION_DURATION_BASE,
   MOTION_DURATION_FAST,
@@ -35,6 +36,58 @@ describe('tokens.css generation', () => {
     // A hand edit to tokens.css, or a tokens.json change without regenerating, fails here.
     // Remedy: node scripts/gen-ui-tokens.mjs
     expect(tokensCss).toBe(renderTokensCss(JSON.parse(tokensJson)));
+  });
+
+  it('every token is in the tables of the Tokens page, with its default', () => {
+    // guides/design_system_tokens.md is the source of the page.
+    const guide = readFileSync(
+      new URL('../../guides/design_system_tokens.md', import.meta.url),
+      'utf8'
+    );
+    const section = guide.slice(guide.indexOf('## Every token, by group'));
+    const tables = section.slice(0, section.indexOf('\n## ', 1));
+    const rows = new Map(
+      [...tables.matchAll(/^\| `(--[\w-]+)` +\| `([^`]+)` +\|/gm)].map(([, name, value]) => [
+        name!,
+        value!,
+      ])
+    );
+    const defaults = (css: string) => {
+      const found = new Map<string, string>();
+      for (const [, name, value] of css.matchAll(/^\s*(--[\w-]+):\s*([^;]+);/gm)) {
+        if (!found.has(name!)) found.set(name!, value!.replaceAll(/\s+/g, ' '));
+      }
+      return found;
+    };
+    const own = defaults(tokensCss);
+    const tailwind = defaults(tailwindTheme());
+    for (const [name, value] of own) {
+      if (name === '--spacing' || name.startsWith('--color-')) continue;
+      expect(rows.get(name), name).toBe(value);
+    }
+    for (const [name, value] of rows) {
+      if (!own.has(name) || name === '--spacing') expect(tailwind.get(name), name).toBe(value);
+    }
+  });
+
+  it('writes a font list, a value per media condition and a height in steps of --spacing', () => {
+    const tokens = JSON.parse(tokensJson);
+    tokens['sb-font'].body.$value = ['Source Sans 3', 'sans-serif'];
+    tokens['sb-target'].min.$extensions['app.statebloom.media'] = {
+      '(hover: none)': { value: 30, unit: 'px' },
+    };
+    const css = renderTokensCss(tokens);
+    expect(css).toContain("--sb-font-body: 'Source Sans 3', sans-serif;");
+    expect(css).toMatch(/@media \(hover: none\) \{\s*:where\(:root\) \{\s*--sb-target-min: 30px;/);
+    tokens['sb-control'].md.$value.value = 3;
+    expect(() => renderTokensCss(tokens)).toThrow(/sb-control\.md: spacing: 10 is not its \$value/);
+  });
+
+  it('refuses a colour with a value per media condition: a theme is one already', () => {
+    const tokens = JSON.parse(tokensJson);
+    const colour = tokens.structural['sb-surface'];
+    colour.$extensions['app.statebloom.media'] = { print: colour.$value };
+    expect(() => renderTokensCss(tokens)).toThrow(/structural\.sb-surface: only a :root token/);
   });
 
   it('refuses a :root token without the sb- prefix', () => {

@@ -12,7 +12,8 @@ The page reads `?theme=<id>` and sets `data-theme` on `<html>` before the first 
 `system`, which follows the operating system. `?dir=rtl` sets `dir="rtl"` on `<html>` beside the theme
 (`?theme=dark&dir=rtl`), so the page and the overlays it opens read right to left and the mirrored
 arrow keys can be tried; any other value leaves the page left to right. The docs page has a switch
-for it next to the theme switcher. `?section=<id>` shows one section's demo and nothing else (no
+for it next to the theme switcher. `?density=compact` sets
+`data-density` on `<html>`. `?section=<id>` shows one section's demo and nothing else (no
 header, contents list, heading or keyboard table), which is how the docs site's component pages
 (`/components/<id>/`) embed it; an unknown id shows the whole page.
 

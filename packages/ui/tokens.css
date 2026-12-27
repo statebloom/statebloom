@@ -12,6 +12,8 @@
  * alone dark, else light. Every selector is zero-specificity, so your own :root overrides
  * always win. --sb-focus-ring is var(--sb-accent-strong) in every theme, so it follows an accent
  * override.
+ * Density: set data-density="compact" on <html> or on any element. It sets --spacing there, so
+ * Tailwind utilities of your own inside it tighten too. --spacing is not set anywhere else.
  * Print always uses the light tokens, whatever data-theme or the OS says.
  */
 
@@ -74,6 +76,9 @@
   --sb-neutral-strong: oklch(0.4489 0.008 264);
   --sb-neutral-strong-hover: oklch(0.399 0.008 264);
   --sb-neutral-contrast: oklch(0.985 0.002 264);
+}
+
+:where(:root) {
   /* Focus-indicator width: every focus ring (`ring-focus`) and focus outline (`outline-focus`) the primitives draw. Re-point it on :root to change them all. */
   --sb-focus-ring-width: 2px;
   /* Stroke width of `icon()` glyphs, in viewBox units of the 24×24 icon grid. Re-point it on :root to change every icon. */
@@ -83,6 +88,30 @@
   --sb-radius-md: 10px;
   --sb-radius-lg: 16px;
   --sb-radius-xl: 24px;
+  /* Fonts for the text of your page. The controls take the font of the page around them. */
+  --sb-font-body: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The body font unless you set it. */
+  --sb-font-heading: var(--sb-font-body);
+  /* Smallest size of what a pointer operates. */
+  /* 24px is WCAG 2.2 AA (2.5.8). 44px, where any pointer is a finger, is AAA (2.5.5). */
+  --sb-target-min: 24px;
+}
+
+@media (any-pointer: coarse) {
+  :where(:root) {
+    --sb-target-min: 44px;
+  }
+}
+
+:where([data-density='compact']) {
+  --spacing: 0.2rem;
+}
+
+:where(:root, [data-density]) {
+  /* Minimum height of a button, a field and a select trigger, per size. In steps of --spacing, so it follows the density. */
+  --sb-control-sm: calc(var(--spacing, 0.25rem) * 8);
+  --sb-control-md: calc(var(--spacing, 0.25rem) * 10);
+  --sb-control-lg: calc(var(--spacing, 0.25rem) * 12);
 }
 
 :where([data-theme='dark']) {

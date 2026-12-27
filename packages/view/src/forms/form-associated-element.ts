@@ -253,17 +253,12 @@ function hasNativeValidity(element: HTMLElement): element is HTMLElement & Nativ
  * in this directory (field.ts, field-array.ts, form-error-summary.ts, and this file) so the visual
  * language stays consistent without each one re-inventing its own token strings. */
 // Sizing policy for SC 1.4.12 Text Spacing (AA); the full rule is the "Text-bearing control sizing
-// (SC 1.4.12)" section of `guides/design_system_authoring.md`. `.input`/`.select` below
-// keep a fixed `h-10`, not `min-h-10`: both classes size a native `<input>`/`<select>`, and a native
-// form control never wraps its own value onto a second line (overflow scrolls horizontally inside the
-// control, the platform's normal single-line text-field behavior, not a WCAG clipping failure), so
-// there is no taller-line-box-than-container failure mode a `min-h-*` would guard against.
-// `.textarea` is `min-h-[110px]` because a `<textarea>` holds multi-line content. Contrast
-// `ui/src/date-picker.ts`'s trigger `<button>`, a plain flowed-text container that does wrap and so
-// uses `min-h-10`; that file's comment records the clip a fixed height causes there.
+// (SC 1.4.12)" section of `guides/design_system_authoring.md`: every height but that of `.select` is a minimum. `.button`,
+// `.input` and `.select` are as high as a medium button of `@statebloom/ui`, `--sb-control-md`, and
+// never under `--sb-target-min`.
 export const formClasses = {
   button:
-    'inline-flex items-center justify-center rounded-control px-4 py-2 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--sb-surface)] disabled:pointer-events-none disabled:opacity-50',
+    'inline-flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] items-center justify-center rounded-control px-4 py-1 font-[family-name:inherit] text-[length:inherit] leading-[inherit] font-medium transition-colors focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--sb-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--sb-surface)] disabled:pointer-events-none disabled:opacity-50',
   buttonGhost:
     'border-0 bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
   buttonOutline:
@@ -284,7 +279,7 @@ export const formClasses = {
     'rounded-control border border-[color:var(--sb-danger-strong)] bg-[color:var(--sb-danger-soft)] p-3 text-sm text-[color:var(--sb-danger-soft-text)]',
   help: 'text-xs text-[color:var(--sb-text-muted)]',
   input:
-    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'font-[family-name:inherit] flex min-h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
   invalid: 'border-[color:var(--sb-danger-strong)]',
   // The same visual treatment as `.invalid` above, but selector-gated rather than JS-toggled:
   // static in the class string, painted only while the browser's own `:user-invalid` matches
@@ -302,10 +297,11 @@ export const formClasses = {
   label: 'text-sm font-semibold text-[color:var(--sb-app-fg)]',
   // An outline rather than `.input`'s ring, in the same width and colour: Safari (macOS WebKit) does
   // not paint `box-shadow` on a natively drawn `<select>`, so a ring left it with no focus indicator.
+  // `h-*`, because WebKit gives such a `<select>` its own height whatever the minimum is.
   select:
-    'font-[family-name:inherit] flex h-10 w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] focus:outline-focus focus:outline-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'font-[family-name:inherit] flex h-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))] w-full rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-0.5 text-base md:text-sm text-[color:var(--sb-app-fg)] focus:outline-focus focus:outline-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
   textarea:
-    'font-[family-name:inherit] flex min-h-[110px] w-full resize-y rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+    'font-[family-name:inherit] flex min-h-27.5 w-full resize-y rounded-control border border-[color:var(--sb-border-control)] bg-[color:var(--sb-surface)] px-3 py-2 text-base md:text-sm text-[color:var(--sb-app-fg)] placeholder:text-[color:var(--sb-text-soft)] focus:outline-hidden focus:ring-focus focus:ring-[color:var(--sb-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
 } as const;
 
 /**

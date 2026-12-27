@@ -176,11 +176,6 @@
   },
   {
     "file": "site/src/pages/accessibility-testing.astro",
-    "text": "Checkboxes and breadcrumb links are smaller and pass by WCAG 2.5.8's spacing exception, which the check measures.",
-    "reason": "Says by which exception of one criterion the check passes them."
-  },
-  {
-    "file": "site/src/pages/accessibility-testing.astro",
     "text": "This is no claim of WCAG conformance: axe tests only part of WCAG, and only what the gallery shows is measured.",
     "reason": "Denies the claim."
   },

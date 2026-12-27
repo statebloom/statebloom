@@ -154,7 +154,7 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
     const cls = buttonClass({});
     expect(cls).toContain('bg-accent-strong');
     expect(cls).toContain('text-accent-contrast');
-    expect(cls).toContain('px-4 py-2');
+    expect(cls).toBe(buttonClass({ size: 'md', tone: 'accent', variant: 'primary' }));
   });
 
   it.each(['outline', 'ghost', 'subtle'] as const)('defaults %s to the neutral tone', (variant) => {
@@ -240,11 +240,6 @@ describe('buttonClass — variant/size/tone mapping (bridged @theme utilities on
         expect(tokens, `${tone} ${variant}`).toContain('active:translate-y-px');
       }
     }
-  });
-
-  it('maps size to padding scale', () => {
-    expect(buttonClass({ size: 'sm' })).toContain('px-3 py-1.5');
-    expect(buttonClass({ size: 'lg' })).toContain('px-6 py-2.5');
   });
 
   it('destructive tone uses the destructive token family', () => {

@@ -20,6 +20,7 @@ import {
 } from '@statebloom/view';
 import { cn } from './cn.js';
 import { fieldLabel, requiredMarker } from './field-label.js';
+import { TARGET_ROW_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
 export type CheckboxState = 'checked' | 'indeterminate' | 'unchecked';
@@ -32,6 +33,9 @@ const boxBase = `${boxShape} transition-colors duration-fast ease-standard data-
 // appearance. The mixed state wins over `checked`, as it does in every browser's own checkbox.
 /** Classes for an authored `<input type="checkbox">`. */
 export const authoredBoxClass = `m-0 appearance-none ${boxShape} ${TRANSITION_IN_USE_CLASS} border-border-control bg-surface checked:border-transparent checked:bg-[color:var(--sb-accent-strong)] indeterminate:border-transparent indeterminate:bg-[color:var(--sb-accent-strong)] data-[invalid]:[&:not(:checked,:indeterminate)]:border-2 data-[invalid]:[&:not(:checked,:indeterminate)]:border-destructive forced-colors:data-[invalid]:[&:not(:checked,:indeterminate)]:border-dashed not-indeterminate:checked:before:block not-indeterminate:checked:before:h-2.5 not-indeterminate:checked:before:w-1.5 not-indeterminate:checked:before:-translate-y-0.5 not-indeterminate:checked:before:rotate-45 not-indeterminate:checked:before:border-b-2 not-indeterminate:checked:before:border-r-2 not-indeterminate:checked:before:border-[color:var(--sb-accent-contrast)] indeterminate:before:block indeterminate:before:h-0 indeterminate:before:w-2.5 indeterminate:before:border-t-2 indeterminate:before:border-[color:var(--sb-accent-contrast)]`;
+
+// A box without a visible label has no row to press, so with a coarse pointer it keeps the room of one.
+const bareBoxClass = 'any-pointer-coarse:m-[calc((var(--sb-target-min,44px)-var(--spacing)*5)/2)]';
 
 // Rotated two-border square → checkmark stroke; see the file header on indicator glyphs.
 // RTL posture (design_system_authoring.md §5j): `border-b-2 border-r-2` is a deliberate physical
@@ -50,7 +54,7 @@ const indeterminateMarkClass =
 // The card layout's outer `<label>` classes. Rules: the file header's card layout note;
 // reasoning: packages/ui/DESIGN.md (structure, focus, forced colors, disabled, no fixed height).
 const cardClass =
-  'inline-flex w-full min-w-0 cursor-pointer items-start gap-3 rounded-surface border p-3 text-start transition-colors duration-fast ease-standard has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-focus-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface data-[state=unchecked]:border-border data-[state=unchecked]:bg-surface data-[state=checked]:border-[color:var(--sb-accent-strong)] data-[state=checked]:bg-accent-soft data-[state=indeterminate]:border-[color:var(--sb-accent-strong)] data-[state=indeterminate]:bg-accent-soft data-[disabled]:cursor-not-allowed forced-colors:data-[state=checked]:border-2 forced-colors:data-[state=checked]:[border-color:Highlight] forced-colors:data-[state=indeterminate]:border-2 forced-colors:data-[state=indeterminate]:[border-color:Highlight]';
+  'inline-flex min-h-[var(--sb-target-min,24px)] w-full min-w-0 cursor-pointer items-start gap-3 rounded-surface border p-3 text-start transition-colors duration-fast ease-standard has-[:focus-visible]:ring-focus has-[:focus-visible]:ring-focus-ring has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-surface data-[state=unchecked]:border-border data-[state=unchecked]:bg-surface data-[state=checked]:border-[color:var(--sb-accent-strong)] data-[state=checked]:bg-accent-soft data-[state=indeterminate]:border-[color:var(--sb-accent-strong)] data-[state=indeterminate]:bg-accent-soft data-[disabled]:cursor-not-allowed forced-colors:data-[state=checked]:border-2 forced-colors:data-[state=checked]:[border-color:Highlight] forced-colors:data-[state=indeterminate]:border-2 forced-colors:data-[state=indeterminate]:[border-color:Highlight]';
 // The card's text span: `data-[disabled]:text-text-muted`, never opacity (see the file header).
 const cardLabelTextClass = 'text-sm font-medium text-app-fg data-[disabled]:text-text-muted';
 
@@ -82,6 +86,7 @@ const ARIA_CHECKED = { checked: 'true', indeterminate: 'mixed', unchecked: 'fals
 export function checkboxMarkup(view: CheckboxView): TemplateResult {
   const { disabled, id, invalid = false, label, outside, required = false, state } = view;
   const card = view.layout === 'card';
+  const bare = label === undefined || view.hideLabel === true;
   const labelId = `${id}-label`;
   const box = html`<button
     aria-checked=${ARIA_CHECKED[state]}
@@ -90,7 +95,7 @@ export function checkboxMarkup(view: CheckboxView): TemplateResult {
     aria-label=${outside !== undefined && outside.ids === undefined ? outside.text : nothing}
     aria-labelledby=${view.labelledby ?? (label === undefined ? (outside?.ids ?? nothing) : labelId)}
     aria-required=${ifDefined(required ? 'true' : undefined)}
-    class=${card ? boxBase : cn(boxBase, view.class)}
+    class=${card ? boxBase : cn(boxBase, 'self-center', bare && bareBoxClass, view.class)}
     data-state=${state}
     data-testid=${view.testId ?? nothing}
     ?autofocus=${view.autofocus ?? false}
@@ -130,7 +135,7 @@ export function checkboxMarkup(view: CheckboxView): TemplateResult {
       : fieldLabel({
           class: view.hideLabel
             ? visuallyHiddenClass()
-            : 'me-2 self-center text-sm font-semibold text-app-fg',
+            : `me-2 self-center text-sm font-semibold text-app-fg ${TARGET_ROW_CLASS}`,
           for: id,
           id: labelId,
           label,

@@ -12,11 +12,11 @@
 
     :where(sb-combobox:not(:has(> *)):not(:defined):not([hidden])) {
       display: block;
-      min-height: calc(var(--sb-unit) * 16);
+      min-height: calc(var(--sb-unit) * 6 + max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px)));
     }
 
     :where(sb-combobox[hide-label]:not(:has(> *)):not(:defined):not([hidden])) {
-      min-height: calc(var(--sb-unit) * 10);
+      min-height: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
     }
   }
 

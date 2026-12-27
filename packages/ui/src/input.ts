@@ -43,6 +43,7 @@ import {
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
+import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { fieldNotes, ownFieldLabel } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
@@ -233,32 +234,26 @@ export type InputEnterKeyHint = NonNullable<InputOptions['enterKeyHint']>;
  * up. */
 export type InputSize = InputOptions['size'];
 
-// SC 1.4.12 (Text Spacing, AA): a fixed `h-*` is correct here. The value text this class sizes lives
-// inside a native `<input>`, which never wraps its own content (overflow scrolls horizontally inside
-// the control, the platform's standard single-line text-field behavior, not a WCAG clipping
-// failure), so unlike `date-picker.ts`'s trigger `<button>` (a text flow container that does wrap
-// under the SC 1.4.12 overrides at narrow widths), a taller line box here has nothing that can
-// vertically clip. This was checked by hand under the four SC 1.4.12 overrides at 320/667/1024px;
-// no automated check in this repository applies them.
+// The height is a minimum (`control-size.ts`), so a value is never cut when its line is taller than the
+// room: 16px type at compact density, or the text spacing of SC 1.4.12.
 const inputBase =
   'font-[family-name:inherit] flex w-full rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
-// size → height, inline padding and type size. Shared by the bare `<input>` and the `<input>`
-// inside an addon wrapper, so both paths grow by the same steps. Every size is 16px below `md`
-// (`text-base`): iOS Safari zooms the page when a focused field computes under 16px. `sm` and `md`
-// step down to `text-sm` from `md` up; `lg` stays `text-base`.
+// size → padding and type size. Shared by the bare `<input>` and the `<input>` inside an addon wrapper.
+// Every size is 16px below `md` (`text-base`): iOS Safari zooms the page when a focused field computes
+// under 16px. `sm` and `md` step down to `text-sm` from `md` up; `lg` stays `text-base`. The browser
+// centers the one line of an `<input>`, so the block padding only has to leave it room.
 const inputSizes: Record<InputSize, string> = {
-  sm: 'h-8 px-3 py-1 text-base md:text-sm',
-  md: 'h-10 px-3 py-2 text-base md:text-sm',
-  lg: 'h-12 px-4 py-2.5 text-base',
+  sm: 'px-3 py-0.5 text-base md:text-sm',
+  md: 'px-3 py-0.5 text-base md:text-sm',
+  lg: 'px-4 py-0.5 text-base',
 };
 
-// A `kind: 'text'` addon's floor and type size per control size: a floor, never a fixed height (see
-// `renderInputAddon`), at the height the `<input>` beside it has.
+// A `kind: 'text'` addon's type size per control size.
 const textAddonSizes: Record<InputSize, string> = {
-  sm: 'min-h-8 text-sm',
-  md: 'min-h-10 text-sm',
-  lg: 'min-h-12 text-base',
+  sm: 'text-sm',
+  md: 'text-sm',
+  lg: 'text-base',
 };
 
 // The segmented-wrapper classes, used only on the addon path (see the safety property note above
@@ -266,11 +261,9 @@ const textAddonSizes: Record<InputSize, string> = {
 // that `inputBase` puts directly on the `<input>`, so sharing the constant would risk the two
 // drifting into each other instead of staying two separate, independently audited strings.
 //
-// SC 1.4.12: the wrapper carries no fixed height. `items-center` (not the flex default, `stretch`)
-// sizes the row to its tallest child's own content height, so a `kind: 'text'` addon that wraps
-// under the text-spacing overrides grows the row instead of being clipped by it. The `<input>`
-// itself is still fixed-height (see `inputBase`'s note); it just does not dictate the wrapper's
-// height.
+// The wrapper has the minimum height of the size, border included, so it is as high as a field without
+// an addon, and the `<input>` fills it (`self-stretch`). SC 1.4.12: a `kind: 'text'` addon that wraps
+// under the text-spacing overrides grows the row instead of being clipped by it.
 //
 // No `overflow-hidden`, and no `focus-within:ring`; both fail a rendered focus-indicator check:
 //   - `focus-within:ring-focus` on this wrapper would put the focus indicator on an element that is not
@@ -298,7 +291,7 @@ const inputGroupWrapperBase = 'flex w-full items-center rounded-control border b
 // opacity. The addons render at `text-text-muted`, which clears AA on `bg-surface` on every theme,
 // so they stay legible while the input itself dims.
 const inputGroupControlBase =
-  'font-[family-name:inherit] flex min-w-0 flex-1 border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex min-w-0 flex-1 self-stretch border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 // `forced-colors:border-dashed`: `border-destructive` vs. `border-border-control` is a color-only
 // distinction, and both resolve to the same forced-colors border color once the author's palette is
@@ -336,8 +329,7 @@ function renderInputAddon(
       >`;
     case 'text':
       // Meaningful: not aria-hidden, carries the id template() folds into aria-describedby.
-      // `min-h-*` is a floor, never a fixed `h-*`: a text addon is a flowed-text container and
-      // does not get `inputBase`'s "native input never wraps" exemption (SC 1.4.12).
+      // No height: a text addon can wrap (SC 1.4.12).
       return html`<span
         class=${`flex ${textAddonSizes[size]} items-center px-3 text-text-muted`}
         id=${ifDefined(id)}
@@ -484,6 +476,7 @@ export class InputElement
       class: cn(
         inputBase,
         'font-normal',
+        CONTROL_MIN_BLOCK_CLASS[this.size],
         inputSizes[this.size],
         borderClass(this.invalid),
         this.rootClass
@@ -547,6 +540,7 @@ export class InputElement
           hasAddon
             ? cn(
                 inputGroupWrapperBase,
+                CONTROL_MIN_BLOCK_CLASS[size],
                 borderClass(invalid),
                 // Cursor only, never `opacity-50` here. See `inputGroupControlBase`'s note: a
                 // wrapper-level opacity fades the addon spans (which are not disabled) and fails
@@ -567,7 +561,13 @@ export class InputElement
           class=${
             hasAddon
               ? cn(inputGroupControlBase, inputSizes[size], this.rootClass)
-              : cn(inputBase, inputSizes[size], borderClass(invalid), this.rootClass)
+              : cn(
+                  inputBase,
+                  CONTROL_MIN_BLOCK_CLASS[size],
+                  inputSizes[size],
+                  borderClass(invalid),
+                  this.rootClass
+                )
           }
           data-testid=${this.testId ?? nothing}
           ?autofocus=${this.autofocus}

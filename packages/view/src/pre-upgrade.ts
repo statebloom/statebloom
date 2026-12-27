@@ -4,8 +4,8 @@
 
 /** One rule for an element that is not defined yet. `at` narrows the host, as in `[size='sm']`. */
 export type PreUpgradeRule =
-  /** Declarations on the host: the space the element will take. */
-  | { readonly at?: string; readonly style: readonly string[] }
+  /** Declarations on the host: the space the element will take. `coarse`: only with a coarse pointer. */
+  | { readonly at?: string; readonly coarse?: true; readonly style: readonly string[] }
   /** A popup the author wrote inside the host, or with `''` the host itself, to keep out of sight. */
   | { readonly at?: string; readonly hide: string };
 
@@ -18,6 +18,13 @@ export type PreUpgradeElements = Readonly<Record<string, readonly PreUpgradeRule
 /** How long a popup stays hidden when its element is never defined, such as after a failed load. */
 const REVEAL_AFTER = '10s';
 
+/**
+ * The height of a field or a button, `steps` of the spacing scale at its size. The tokens are those of
+ * `tokens.css`, as in the classes of the controls.
+ */
+export const controlHeight = (size: 'lg' | 'md' | 'sm', steps: number): string =>
+  `max(var(--sb-control-${size}, calc(var(--sb-unit) * ${steps})), var(--sb-target-min, 24px))`;
+
 /** The elements of `@statebloom/view`. */
 export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   // The accordion, select, radio group and toggle parts are tags the author styles; being defined
@@ -28,8 +35,14 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
   // CSS cannot tell which panel is open, and a closed one holds text a person can read.
   'accordion-panel': [],
   combobox: [
-    { at: ':not(:has(> *))', style: ['display: block', 'min-height: calc(var(--sb-unit) * 16)'] },
-    { at: '[hide-label]:not(:has(> *))', style: ['min-height: calc(var(--sb-unit) * 10)'] },
+    {
+      at: ':not(:has(> *))',
+      style: [
+        'display: block',
+        `min-height: calc(var(--sb-unit) * 6 + ${controlHeight('md', 10)})`,
+      ],
+    },
+    { at: '[hide-label]:not(:has(> *))', style: [`min-height: ${controlHeight('md', 10)}`] },
   ],
   // Its rows are data that a script sets.
   command: [],
@@ -66,6 +79,7 @@ export const VIEW_PRE_UPGRADE: PreUpgradeElements = {
  */
 export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: string): string {
   const reserved: string[] = [];
+  const coarse: string[] = [];
   const hidden: string[] = [];
   const hosts: string[] = [];
   for (const [name, rules] of Object.entries(elements)) {
@@ -76,7 +90,7 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
         hidden.push(rule.hide === '' ? host : `${host} ${rule.hide}`);
       } else {
         if (!hosts.includes(tag)) hosts.push(tag);
-        reserved.push(
+        (rule.coarse ? coarse : reserved).push(
           [
             `    :where(${host}:not([hidden])) {`,
             ...rule.style.map((line) => `      ${line};`),
@@ -97,6 +111,17 @@ export function preUpgradeStylesheet(elements: PreUpgradeElements, prefix: strin
       '    }',
     ].join('\n');
     blocks.push(['  @layer statebloom.base {', [unit, ...reserved].join('\n\n'), '  }'].join('\n'));
+  }
+  if (coarse.length > 0) {
+    blocks.push(
+      [
+        '  @layer statebloom.base {',
+        '    @media (any-pointer: coarse) {',
+        coarse.join('\n\n').replaceAll(/^(?=.)/gm, '  '),
+        '    }',
+        '  }',
+      ].join('\n')
+    );
   }
   if (hidden.length > 0) {
     // not-ui-text: CSS

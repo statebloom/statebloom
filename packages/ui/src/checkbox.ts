@@ -43,6 +43,7 @@ import { composeDescribedBy } from './aria.js';
 import { authoredBoxClass, checkboxMarkup, handleCheckboxKey } from './checkbox-markup.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage } from './field-label.js';
+import { TARGET_ROW_CLASS } from './target-size.js';
 
 const checkboxMessages: MessageSource<ControlMessages> = formMessageSource;
 
@@ -186,7 +187,7 @@ export class CheckboxElement
       class: cn(authoredBoxClass, this.rootClass),
       content: this.#error(errorId),
       describedBy: [this.describedby, errorId],
-      labelClass: 'inline-flex items-center gap-2 text-sm font-semibold text-app-fg',
+      labelClass: `inline-flex items-center gap-2 text-sm font-semibold text-app-fg ${TARGET_ROW_CLASS}`,
     };
   }
 

@@ -29,11 +29,11 @@ describe('resizableHandleClass', () => {
     expect(cls).toContain('forced-colors:data-[dragging]:before:[border-color:Highlight]');
   });
 
-  it('carries a focus-visible ring and the 24px floor on both axes', () => {
+  it('carries a focus-visible ring and the target floor on both axes', () => {
     const cls = resizableHandleClass();
     expect(cls).toContain('focus-visible:ring-focus');
-    expect(cls).toContain('min-h-[24px]');
-    expect(cls).toContain('min-w-[24px]');
+    expect(cls).toContain('min-h-[var(--sb-target-min,24px)]');
+    expect(cls).toContain('min-w-[var(--sb-target-min,24px)]');
   });
 
   it('merges a caller class last (override contract)', () => {
@@ -44,11 +44,11 @@ describe('resizableHandleClass', () => {
 });
 
 describe('resizableStepClass', () => {
-  it('is a square button with the 24px floor and a focus-visible ring', () => {
+  it('is a square button with the target floor and a focus-visible ring', () => {
     const cls = resizableStepClass();
     expect(cls).toContain('size-6');
-    expect(cls).toContain('min-h-[24px]');
-    expect(cls).toContain('min-w-[24px]');
+    expect(cls).toContain('min-h-[var(--sb-target-min,24px)]');
+    expect(cls).toContain('min-w-[var(--sb-target-min,24px)]');
     expect(cls).toContain('focus-visible:ring-focus');
   });
 

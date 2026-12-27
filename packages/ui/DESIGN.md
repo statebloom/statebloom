@@ -80,11 +80,9 @@ writing mode, so under `dir="rtl"` the crumbs reverse and read start to end with
 or `rtl:` authoring. Each crumb is its own Tab stop, with no roving tabindex or arrow-key
 navigation, so there is no keyboard inversion either.
 
-Crumb links form inline text in a sequence of short labels, so the
-"Inline" exception of WCAG 2.2 SC 2.5.8 covers them as it covers a link in a paragraph. Padding each
-crumb to `min-h-6 min-w-6` would fight the compact, text-like presentation GOV.UK, MDN and shadcn
-share, for a guarantee the criterion does not ask for here. The focus ring's presence is not
-exempt, only the crumb's dimensions. No automated check in this repository measures either.
+A crumb link is 24px high at every density, so it meets WCAG 2.2 SC 2.5.8 by size and not by the space
+around it, which compact density takes away. With a coarse pointer it stays 24px: it is text in a line
+that wraps, and a 44px line would make a trail of three lines as high as a card.
 
 There is no tone axis, so `TONE_FORCED_COLORS_CLASS` does not apply. The current crumb differs from
 the others by element (`<a>` against plain text) and by weight (`font-medium`), never by colour alone,
@@ -828,9 +826,9 @@ primitive and no change to it. The overlay elements that render their own markup
 `sb-command`) already carry utility classes and get no module here.
 
 The trigger is the field the user reads and tabs to, so it copies `<sb-input>`'s field: the
-`border-control` border, `rounded-control`, the surface, `text-sm` and the `focus-ring` ring. It uses
-`min-h-10` where the input has `h-10`: a multiple select writes every selected label into the
-trigger, and a fixed height would clip a wrapped list. The content is a popup and copies the
+`border-control` border, `rounded-control`, the surface, `text-sm` and the `focus-ring` ring. Its
+height is the minimum of `control-size.ts`, as the input's is: a multiple select writes every selected
+label into the trigger, and a fixed height would clip a wrapped list. The content is a popup and copies the
 package's other popups (`date-picker.ts`'s panel, the combobox listbox): surface, border,
 `rounded-control` and `shadow-overlay`. It has no `display` utility because the Root hides it with the
 `hidden` attribute, which a display utility would override.
@@ -868,7 +866,7 @@ It renders a custom ARIA slider and also styles an `<input type="range">` the au
 one has the range mode, the marks and the ADR-0008 `data-*` seam (such as `data-dragging`) that a
 consumer needs to style thumb and track, none of which a native range input can have. The authored one
 works before scripts load. It keeps the browser's own track and thumb and only takes the accent color,
-the ring and a 24px height: Chromium and WebKit have no selector for the filled part of the track, and a
+the ring and the height of the smallest target: Chromium and WebKit have no selector for the filled part of the track, and a
 drawn track without a fill would say less than the browser's.
 
 Range mode follows the APG multi-thumb reading: each thumb's movement is clamped to the other thumb's
@@ -907,9 +905,10 @@ Touch: `preventDefault()` on `pointerdown` does not stop a browser from claiming
 fires `pointercancel` and ends the drag, so the track sets `touch-action: pan-y`. A drag along the track
 stays the slider's, and a vertical swipe that starts on it still scrolls the page; `touch-none` would
 trap a finger on every slider in a long form. The thumbs are children of the track and share its
-`touch-action`. The pointer target is 24px or more: each thumb is 24px square (`TARGET_SIZE_MIN_CLASS`,
-SC 2.5.8) and the 8px track has a transparent `::before` band that makes it 24px high, so a press just
-above or below the visible bar still counts as a press on the track. The track keeps its own pointer
+`touch-action`. Each thumb is 24px square (SC 2.5.8), also with a
+coarse pointer: a 44px thumb would hide the ends of the track and the other thumb of a range. The 8px
+track has a transparent `::before` band as high as `--sb-target-min`, so a press above or below the
+visible bar still counts as a press on the track. The track keeps its own pointer
 handlers, so the band needs no extra wiring.
 
 `data-dragging` exists because no CSS pseudo-class reports a drag. `data-disabled` mirrors

@@ -101,16 +101,9 @@ function isActiveBox(index: number, { end, start }: OtpSelection, length: number
   return start < end ? index >= start && index < end : index === Math.min(start, length - 1);
 }
 
-// SC 1.4.12 (Text Spacing, AA): `min-h-12 min-w-10`, never a fixed `h-*`/`w-*`. Unlike `input.ts`'s
-// real `<input>` (exempt because a native text field never wraps its own value), each box here is a
-// plain `<span>`, a flowed-text container, holding a single character. That character can never wrap
-// onto a second line, but the SC 1.4.12 line-height override (1.5x) still grows the line box a single
-// line of text occupies, and a fixed height would clip that taller line, the same reason
-// `date-picker.ts`'s trigger `<button>` uses `min-h-10` (see that file's comment). `min-w` is the
-// equivalent floor for the width axis: SC 1.4.12's letter-spacing override (0.12em) adds trailing
-// space after a lone character in most browser implementations, so a fixed width has the same latent
-// clipping risk as a fixed height. `min-h-12 min-w-10` gives an initial size close to `input.ts`'s
-// `h-10` while remaining a floor, never a ceiling, on both axes.
+// Both sizes are minimums. Each box is a `<span>` with one character: the line height of SC 1.4.12 makes
+// its line taller and the letter spacing makes it wider, and a fixed size would cut that off. The one
+// `<input>` lies over all boxes, so it is as high as they are: never under `--sb-target-min`.
 //
 // Forced colors: "filled" is signalled by the character's own presence, not a color-only
 // distinction, so it needs no forced-colors companion channel (unlike `date-picker.ts`'s day-cell
@@ -132,7 +125,7 @@ function otpBoxClass(options: {
 }): string {
   const { active, disabled, filled, invalid } = options;
   return cn(
-    'flex min-h-12 min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
+    'flex min-h-[max(calc(var(--spacing)*12),var(--sb-target-min,24px))] min-w-10 items-center justify-center rounded-control border text-lg font-semibold tabular-nums',
     disabled
       ? 'border-border-control bg-surface text-text-muted forced-colors:[border-color:GrayText] forced-colors:[color:GrayText]'
       : filled
