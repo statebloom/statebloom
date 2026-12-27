@@ -1,9 +1,16 @@
 // `safeUrl` against the engine's own URL parser, in each engine.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { server } from 'vitest/browser';
 import { capture } from './diagnostics.js';
 import { safeUrl } from './index.js';
 import { isScriptUrl } from './safe-url.js';
 import { parsesAsScriptUrl, urlCases } from './safe-url.test.support.js';
+
+const SCRIPT_PROTOCOL = /^(?:javascript|vbscript|data):$/;
+
+// Firefox does not read `data:` with a tab or line break inside the scheme as `data:`, in `new URL()`,
+// in a link or in both. `safeUrl` refuses it there too.
+const BROKEN_DATA_SCHEME = /^[ \t]*(?!data:)d[\t\n\r]*a[\t\n\r]*t[\t\n\r]*a[\t\n\r]*:/i;
 
 let diagnostics: ReturnType<typeof capture>;
 
@@ -63,12 +70,19 @@ describe('safeUrl', () => {
   it('agrees with new URL() and with <a href> for every generated URL', () => {
     const link = document.createElement('a');
     const cases = urlCases();
-    const wrong = cases.filter((url) => {
+    const passedScript: string[] = [];
+    const refusedOther: string[] = [];
+    for (const url of cases) {
       link.setAttribute('href', url);
-      const linkRunsScript = /^(?:javascript|vbscript|data):$/.test(link.protocol);
-      return isScriptUrl(url) !== parsesAsScriptUrl(url) || isScriptUrl(url) !== linkRunsScript;
-    });
-    expect(wrong).toEqual([]);
+      const readings = [parsesAsScriptUrl(url), SCRIPT_PROTOCOL.test(link.protocol)];
+      if (!isScriptUrl(url) && readings.includes(true)) passedScript.push(url);
+      if (isScriptUrl(url) && readings.includes(false)) refusedOther.push(url);
+    }
+    // The security property: it holds in every engine, with no exception.
+    expect(passedScript).toEqual([]);
+    expect(refusedOther).toEqual(
+      server.browser === 'firefox' ? cases.filter((url) => BROKEN_DATA_SCHEME.test(url)) : []
+    );
     // Both answers are well represented.
     const refused = cases.filter(isScriptUrl).length;
     expect(refused).toBeGreaterThan(200);

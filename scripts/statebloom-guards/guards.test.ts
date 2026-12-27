@@ -1476,7 +1476,7 @@ describe('size-budget', async () => {
   const bulk = Array.from({ length: 200 }, (_, i) => ((i + 1) * 2_654_435_761).toString(36));
   const localFirstEntry = [
     'export const small = () => 1;',
-    `export const large = () => ${JSON.stringify(bulk.join(''))};`,
+    `export const large = () => '${bulk.join('')}';`,
   ].join('\n');
   const localFirstBudget = '{"entries": {".#small": 1000000}}';
 

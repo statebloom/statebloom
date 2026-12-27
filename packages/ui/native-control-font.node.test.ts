@@ -45,8 +45,9 @@ const EXCEPTIONS: Readonly<Record<string, { readonly count: number; readonly rea
   'view/vlist-rows.ts select': { count: 1, reason: 'the grid cell editor is unstyled by design' },
 };
 
+// The first alternative takes a whole HTML comment, so a control named in one is not counted.
 const CONTROL =
-  /<(button|input|select|textarea)(?![\w-])|createElement\(\s*['"](button|input|select|textarea)['"]/g;
+  /<!--[\s\S]*?-->|<(button|input|select|textarea)(?![\w-])|createElement\(\s*['"](button|input|select|textarea)['"]/g;
 
 function sources(): Map<string, string> {
   const found = new Map<string, string>();
@@ -64,9 +65,10 @@ function sources(): Map<string, string> {
 function mismatches(files: ReadonlyMap<string, string>): string[] {
   const rendered = new Map<string, number>();
   for (const [file, text] of files) {
-    const code = blankComments(text).replaceAll(/<!--[\s\S]*?-->/g, '');
-    for (const match of code.matchAll(CONTROL)) {
-      const key = `${file} ${match[1] ?? match[2]}`;
+    for (const match of blankComments(text).matchAll(CONTROL)) {
+      const tag = match[1] ?? match[2];
+      if (tag === undefined) continue;
+      const key = `${file} ${tag}`;
       rendered.set(key, (rendered.get(key) ?? 0) + 1);
     }
   }
