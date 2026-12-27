@@ -145,6 +145,7 @@ jobs:
       - run: pnpm run check:doc-examples
       - run: pnpm run check:element-registration
       - run: pnpm run check:component-elements
+      - run: pnpm run check:component-contract
       - run: pnpm run check:layout-animations
       - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
@@ -268,12 +269,15 @@ jobs:
       - run: pnpm run check:audit:site
 
   browser-checks:
-    # Builds the runtime with its workspace dependencies and runs five real-browser checks, one step
+    # Builds the runtime with its workspace dependencies and runs six real-browser checks, one step
     # each, after one install of the Playwright engines:
     #   - check:native-upgrade serves the built files unbundled and loads
     #     scripts/native-upgrade-conformance/fixture.html in Chromium, Firefox and WebKit: an element
     #     gets properties and children before its definition arrives, then the browser's own custom
     #     element upgrade has to keep them (ADR-0017; happy-dom cannot prove it).
+    #   - check:element-conformance loads one plain HTML page that sets up every element of
+    #     @statebloom/view and @statebloom/ui in the three engines, and checks each one's role, name
+    #     and form value and that no development check reports anything.
     #   - check:framework-interop runs the shared interop specification (18 cases on a fixture
     #     element, then one case per shipped component) against eight hosts (plain DOM, React, Vue,
     #     Svelte, Solid, Angular, Lit, Preact) in the same three engines.
@@ -311,6 +315,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm run check:native-upgrade
+      - run: pnpm run check:element-conformance
       - run: pnpm run check:framework-interop
       - run: pnpm run check:island
       - run: pnpm run check:create-statebloom-nobuild

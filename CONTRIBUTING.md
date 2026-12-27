@@ -232,6 +232,30 @@ request's files as data: it never checks out, installs or runs anything from the
 Keep it that way when you change the file. A workflow that needs to build or test pull request
 code runs on `pull_request`.
 
+## Adding an element
+
+An element published by `@statebloom/view` or `@statebloom/ui` follows
+[ADR-0041](adrs/0041-component-contract.md). Two checks hold it there.
+
+`pnpm check:component-contract` reads the generated manifests and needs no browser. A new element:
+
+- has an attribute of its own, so that HTML can set it up;
+- declares every event it fires, and fires every event it declares;
+- has no `on…` property and no name of an `HTMLElement` member with another meaning;
+- has booleans that are false by default, each attribute with its property;
+- for a catalog element, gets a row in the ADR's tables first, then the same row in
+  `scripts/component-contract.json`. The ADR is the source, and the check fails when the two differ.
+  A compound primitive needs no row; it spells its names as the ADR does;
+- has a row in `scripts/element-conformance/rows.mjs` and markup in
+  `scripts/element-conformance/page.html`, in both forms where the ADR gives an authored control.
+  Options that are properties only go in `properties.mjs` beside them.
+
+An exception to a rule is an entry in `component-contract.json` with its reason. The check fails when
+an entry no longer matches anything.
+
+`pnpm check:element-conformance` loads that page in Chromium, Firefox and WebKit and checks each
+element's role, accessible name and form value, and that no development check reports anything.
+
 ## Writing tests
 
 Unit tests are `*.test.ts` files beside the source. Do not change which environment a package's

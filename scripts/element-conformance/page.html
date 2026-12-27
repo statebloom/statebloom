@@ -1,0 +1,315 @@
+<!doctype html>
+<!--
+  Every published element, set up from HTML alone (ADR-0041). `properties.mjs` sets the options the
+  ADR gives no attribute, `rows.mjs` says what each element must then be, and
+  scripts/check-element-conformance.mjs checks that in Chromium, Firefox and WebKit.
+
+  A section is `<tag>:<form>`, with the element in a <form> so that what it submits can be read.
+  `attributes` is the attribute form and `authored` the one with a native control of the author's.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>StateBloom element conformance</title>
+  </head>
+  <body>
+    <main>
+      <section id="sb-accordion:attributes">
+        <form>
+          <sb-accordion value="shipping" collapsible>
+            <sb-accordion-item value="shipping">
+              <sb-accordion-trigger>Shipping</sb-accordion-trigger>
+              <sb-accordion-panel>Ships in two days.</sb-accordion-panel>
+            </sb-accordion-item>
+          </sb-accordion>
+        </form>
+      </section>
+
+      <section id="sb-avatar:attributes">
+        <form><sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar></form>
+      </section>
+
+      <section id="sb-badge:attributes">
+        <form><sb-badge tone="info" label="3 unread"></sb-badge></form>
+      </section>
+
+      <section id="sb-breadcrumb:attributes">
+        <form><sb-breadcrumb label="Path"></sb-breadcrumb></form>
+      </section>
+
+      <section id="sb-button:attributes">
+        <form><sb-button label="Save" name="intent" value="save"></sb-button></form>
+      </section>
+      <section id="sb-button:authored">
+        <form>
+          <sb-button tone="info"><button type="button">Publish</button></sb-button>
+        </form>
+      </section>
+
+      <section id="sb-card:attributes">
+        <form>
+          <sb-card><p>Plan details</p></sb-card>
+        </form>
+      </section>
+
+      <section id="sb-checkbox:attributes">
+        <form><sb-checkbox label="Accept terms" name="terms" checked></sb-checkbox></form>
+      </section>
+      <section id="sb-checkbox:authored">
+        <form>
+          <sb-checkbox>
+            <label><input type="checkbox" name="news" value="weekly" checked /> Newsletter</label>
+          </sb-checkbox>
+        </form>
+      </section>
+
+      <section id="sb-checkbox-group:attributes">
+        <form><sb-checkbox-group label="Toppings" name="topping"></sb-checkbox-group></form>
+      </section>
+
+      <section id="sb-combobox:attributes">
+        <form><sb-combobox label="Country" name="country" value="fr"></sb-combobox></form>
+      </section>
+
+      <section id="sb-command:attributes">
+        <form><sb-command label="Commands"></sb-command></form>
+      </section>
+
+      <section id="sb-context-menu:attributes">
+        <form>
+          <sb-context-menu placement="bottom-start">
+            <button type="button" data-context-menu-trigger>Files</button>
+            <div data-context-menu-content aria-label="File actions">
+              <button type="button" data-context-menu-item>Rename</button>
+            </div>
+          </sb-context-menu>
+        </form>
+      </section>
+
+      <section id="sb-data-list:attributes">
+        <form><sb-data-list></sb-data-list></form>
+      </section>
+
+      <section id="sb-date-picker:attributes">
+        <form>
+          <sb-date-picker label="Due date" name="due" value="2026-03-14"></sb-date-picker>
+        </form>
+      </section>
+
+      <!-- The declarative form renders its own <form>. -->
+      <section id="sb-declarative-form:attributes">
+        <sb-declarative-form submit-label="Save profile"></sb-declarative-form>
+      </section>
+
+      <section id="sb-empty-state:attributes">
+        <form>
+          <sb-empty-state heading="No members" description="Invite someone."></sb-empty-state>
+        </form>
+      </section>
+
+      <section id="sb-error-state:attributes">
+        <form>
+          <sb-error-state message="Could not load." action-label="Retry"></sb-error-state>
+        </form>
+      </section>
+
+      <section id="sb-input:attributes">
+        <form>
+          <sb-input label="Email" name="email" type="email" value="ada@example.com"></sb-input>
+        </form>
+      </section>
+      <section id="sb-input:authored">
+        <form>
+          <sb-input hint="We never share it">
+            <label>Work email <input name="work" type="email" value="ada@example.org" /></label>
+          </sb-input>
+        </form>
+      </section>
+
+      <section id="sb-input-otp:attributes">
+        <form><sb-input-otp label="Code" name="code" value="123456"></sb-input-otp></form>
+      </section>
+
+      <section id="sb-item:attributes">
+        <form><sb-item heading="Quarterly report" description="Draft"></sb-item></form>
+      </section>
+
+      <section id="sb-menu:attributes">
+        <form>
+          <sb-menu placement="bottom-start">
+            <button type="button" data-menu-trigger>Actions</button>
+            <div data-menu-content>
+              <button type="button" data-menu-item>Archive</button>
+            </div>
+          </sb-menu>
+        </form>
+      </section>
+
+      <section id="sb-menubar:attributes">
+        <form>
+          <sb-menubar aria-label="Application">
+            <button type="button" data-menubar-item>Edit</button>
+            <div data-menu-content>
+              <button type="button" data-menu-item>Undo</button>
+            </div>
+          </sb-menubar>
+        </form>
+      </section>
+
+      <section id="sb-pagination:attributes">
+        <form><sb-pagination page="2" page-count="5" label="Results pages"></sb-pagination></form>
+      </section>
+
+      <section id="sb-popover:attributes">
+        <form>
+          <sb-popover align="start">
+            <button type="button" data-popover-trigger>Share</button>
+            <div data-popover-content role="dialog" aria-label="Share options">
+              <button type="button">Copy link</button>
+            </div>
+          </sb-popover>
+        </form>
+      </section>
+
+      <section id="sb-progress:attributes">
+        <form><sb-progress label="Upload" value="40" max="100"></sb-progress></form>
+      </section>
+
+      <section id="sb-radio-group:attributes">
+        <form>
+          <sb-radio-group aria-label="Plan" name="plan" value="pro">
+            <sb-radio value="free">Free</sb-radio>
+            <sb-radio value="pro">Pro</sb-radio>
+          </sb-radio-group>
+        </form>
+      </section>
+
+      <section id="sb-reject-notice:attributes">
+        <form><sb-reject-notice></sb-reject-notice></form>
+      </section>
+
+      <section id="sb-resizable:attributes">
+        <form>
+          <sb-resizable aria-label="Folders width" value="30">
+            <div data-resizable-pane>Folders</div>
+            <div data-resizable-handle></div>
+            <div data-resizable-pane>Message</div>
+          </sb-resizable>
+        </form>
+      </section>
+
+      <section id="sb-select:attributes">
+        <form>
+          <sb-select name="city" value="oslo">
+            <sb-select-trigger aria-label="City">Choose a city</sb-select-trigger>
+            <sb-select-content aria-label="Cities">
+              <sb-select-item value="oslo">Oslo</sb-select-item>
+              <sb-select-item value="bergen">Bergen</sb-select-item>
+            </sb-select-content>
+          </sb-select>
+        </form>
+      </section>
+
+      <section id="sb-skeleton:attributes">
+        <form><sb-skeleton shape="circle"></sb-skeleton></form>
+      </section>
+
+      <section id="sb-slider:attributes">
+        <form><sb-slider label="Volume" name="volume" value="30"></sb-slider></form>
+      </section>
+      <section id="sb-slider:authored">
+        <form>
+          <sb-slider>
+            <label>Brightness <input type="range" name="brightness" value="70" /></label>
+          </sb-slider>
+        </form>
+      </section>
+
+      <section id="sb-sparkline:attributes">
+        <form><sb-sparkline label="Visits" color="currentColor"></sb-sparkline></form>
+      </section>
+
+      <section id="sb-spinner:attributes">
+        <form><sb-spinner label="Loading files"></sb-spinner></form>
+      </section>
+
+      <section id="sb-switch:attributes">
+        <form><sb-switch label="Notifications" name="notify" checked></sb-switch></form>
+      </section>
+      <section id="sb-switch:authored">
+        <form>
+          <sb-switch>
+            <label><input type="checkbox" name="sync" checked /> Sync</label>
+          </sb-switch>
+        </form>
+      </section>
+
+      <section id="sb-sync-status:attributes">
+        <form><sb-sync-status pending="2"></sb-sync-status></form>
+      </section>
+
+      <section id="sb-table:attributes">
+        <form><sb-table caption="Tasks" row-height="20" viewport-height="100"></sb-table></form>
+      </section>
+
+      <section id="sb-tabs:attributes">
+        <form><sb-tabs label="Views" value="files"></sb-tabs></form>
+      </section>
+
+      <section id="sb-textarea:attributes">
+        <form><sb-textarea label="Notes" name="notes" value="First draft"></sb-textarea></form>
+      </section>
+      <section id="sb-textarea:authored">
+        <form>
+          <sb-textarea>
+            <label>Feedback <textarea name="feedback">Good</textarea></label>
+          </sb-textarea>
+        </form>
+      </section>
+
+      <section id="sb-toaster:attributes">
+        <form><sb-toaster duration="5000"></sb-toaster></form>
+      </section>
+
+      <section id="sb-toggle:attributes">
+        <form><sb-toggle pressed>Pin</sb-toggle></form>
+      </section>
+
+      <section id="sb-toggle-group:attributes">
+        <form>
+          <sb-toggle-group aria-label="Text style" value="bold">
+            <sb-toggle value="bold">Bold</sb-toggle>
+            <sb-toggle value="italic">Italic</sb-toggle>
+          </sb-toggle-group>
+        </form>
+      </section>
+
+      <section id="sb-tooltip:attributes">
+        <form>
+          <sb-tooltip placement="top">
+            <button type="button" data-tooltip-trigger>Delete</button>
+            <div data-tooltip-content>Cannot be undone</div>
+          </sb-tooltip>
+        </form>
+      </section>
+
+      <section id="sb-virtual-list:attributes">
+        <form>
+          <sb-virtual-list label="Log" row-height="20" viewport-height="100"></sb-virtual-list>
+        </form>
+      </section>
+
+      <!-- Last: an open modal dialog makes the rest of the page inert. -->
+      <section id="sb-overlay:attributes">
+        <form>
+          <sb-overlay
+            heading="Delete project"
+            description="This cannot be undone."
+            open
+          ></sb-overlay>
+        </form>
+      </section>
+    </main>
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>

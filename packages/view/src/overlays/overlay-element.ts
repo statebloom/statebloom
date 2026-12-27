@@ -180,7 +180,9 @@ function restoresCaret(target: HTMLElement): boolean {
 /** Whether `target` controls a list that shows a selected row, as the field of `sb-command` does and a
  * closed select does not. */
 function controlsSelectedRow(target: HTMLElement): boolean {
-  const list = document.getElementById(target.getAttribute('aria-controls') ?? '');
+  const id = target.getAttribute('aria-controls');
+  // Firefox warns about a lookup of the empty string.
+  const list = id ? document.getElementById(id) : null;
   return list?.querySelector('[aria-selected="true"]')?.checkVisibility() ?? false;
 }
 

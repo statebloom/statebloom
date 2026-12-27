@@ -1,0 +1,458 @@
+{
+  "about": "Names for `pnpm check:component-contract`. `elements` is a copy of the two interface tables of adrs/0041-component-contract.md, with their shorthands written out. The ADR is the source: the check fails when the copy differs from it, so change the ADR first. The other entries say what the tables leave out, each with its reason.",
+  "fieldAttributes": [
+    "label",
+    "hide-label",
+    "hint",
+    "error-message",
+    "invalid",
+    "name",
+    "value",
+    "required",
+    "disabled",
+    "labelledby",
+    "describedby"
+  ],
+  "notGrid": {
+    "reason": "What `sb-virtual-list` does not take from the row of `sb-table`: `label` takes the place of `caption`, and it has no sorting or filtering.",
+    "attributes": ["caption", "global-filter"],
+    "properties": ["sort", "filters"]
+  },
+  "elements": {
+    "sb-avatar": { "attributes": ["alt", "src", "initials", "size"] },
+    "sb-badge": { "attributes": ["tone", "label"] },
+    "sb-breadcrumb": {
+      "attributes": ["label"],
+      "properties": ["items"],
+      "events": ["item-activate"]
+    },
+    "sb-button": {
+      "attributes": [
+        "label",
+        "variant",
+        "tone",
+        "size",
+        "type",
+        "name",
+        "value",
+        "disabled",
+        "loading"
+      ],
+      "events": ["click"],
+      "native": ["click"],
+      "authored": true
+    },
+    "sb-card": { "attributes": ["size", "tone"] },
+    "sb-checkbox": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "checked",
+        "layout"
+      ],
+      "properties": ["indeterminate"],
+      "events": ["input", "change"],
+      "authored": true
+    },
+    "sb-checkbox-group": {
+      "attributes": ["label", "name", "disabled", "required", "layout", "select-all-label"],
+      "properties": ["items", "value"],
+      "events": ["input", "change"]
+    },
+    "sb-data-list": { "properties": ["items"] },
+    "sb-date-picker": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "mode",
+        "value-start",
+        "value-end",
+        "min",
+        "max",
+        "locale",
+        "size",
+        "placeholder",
+        "autocomplete",
+        "text-entry",
+        "start-label",
+        "end-label"
+      ],
+      "properties": ["presets", "parse"],
+      "events": ["input", "change"]
+    },
+    "sb-declarative-form": {
+      "attributes": [
+        "submit-label",
+        "submitting-label",
+        "cancel-label",
+        "hide-cancel",
+        "disabled",
+        "readonly"
+      ],
+      "properties": [
+        "fields",
+        "initialValues",
+        "parse",
+        "commit",
+        "commitError",
+        "body",
+        "testIds"
+      ],
+      "events": ["draft-change", "form-cancel"]
+    },
+    "sb-empty-state": {
+      "attributes": ["heading", "description", "heading-level", "size", "announce"],
+      "properties": ["icon", "action"]
+    },
+    "sb-error-state": {
+      "attributes": [
+        "message",
+        "layout",
+        "action-label",
+        "action-pending",
+        "secondary-action-label",
+        "secondary-action-pending"
+      ],
+      "properties": ["testIds"],
+      "events": ["action-activate"]
+    },
+    "sb-input": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "type",
+        "size",
+        "placeholder",
+        "autocomplete",
+        "inputmode",
+        "enterkeyhint",
+        "maxlength"
+      ],
+      "properties": ["prefixAddon", "suffixAddon"],
+      "events": ["input", "change"],
+      "authored": true
+    },
+    "sb-input-otp": {
+      "attributes": [
+        "label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "length"
+      ],
+      "events": ["input", "change"]
+    },
+    "sb-item": {
+      "attributes": ["heading", "description"],
+      "properties": ["media", "actions"]
+    },
+    "sb-pagination": {
+      "attributes": ["page", "page-count", "sibling-count", "label"],
+      "properties": ["pageLabel", "compactPageLabel"],
+      "events": ["page-change"]
+    },
+    "sb-progress": {
+      "attributes": ["label", "value", "max", "indeterminate", "size", "tone"]
+    },
+    "sb-reject-notice": {
+      "properties": ["rejects", "store", "reapply", "describe", "returnFocus"]
+    },
+    "sb-skeleton": { "attributes": ["shape"] },
+    "sb-slider": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "mode",
+        "value-lower",
+        "value-upper",
+        "min",
+        "max",
+        "step",
+        "large-step",
+        "lower-label",
+        "upper-label"
+      ],
+      "properties": ["marks", "valueText"],
+      "events": ["input", "change"],
+      "authored": true
+    },
+    "sb-sparkline": { "attributes": ["label", "color"], "properties": ["data"] },
+    "sb-spinner": { "attributes": ["label", "size"] },
+    "sb-switch": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "checked"
+      ],
+      "events": ["input", "change"],
+      "authored": true
+    },
+    "sb-sync-status": { "attributes": ["offline", "pending", "retrying", "unanswered"] },
+    "sb-tabs": {
+      "attributes": ["label", "labelledby", "value", "orientation", "tab-class"],
+      "properties": ["tabs"],
+      "events": ["input", "change"]
+    },
+    "sb-textarea": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "rows",
+        "size",
+        "placeholder",
+        "autocomplete",
+        "maxlength"
+      ],
+      "events": ["input", "change"],
+      "authored": true
+    },
+    "sb-combobox": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "placeholder",
+        "empty-label"
+      ],
+      "properties": ["options"],
+      "events": ["input", "change"]
+    },
+    "sb-command": {
+      "attributes": ["label", "placeholder", "empty-label"],
+      "properties": ["items", "filter"],
+      "events": ["query-change", "item-activate"]
+    },
+    "sb-overlay": {
+      "attributes": ["open", "heading", "description", "placement", "size", "alert", "persistent"],
+      "properties": ["body", "initialFocus", "fallbackFocus", "beforeClose"],
+      "events": ["overlay-close"]
+    },
+    "sb-table": {
+      "attributes": [
+        "caption",
+        "row-height",
+        "viewport-height",
+        "overscan",
+        "multiselectable",
+        "global-filter",
+        "count",
+        "start"
+      ],
+      "properties": [
+        "columns",
+        "rows",
+        "rowId",
+        "rowAttrs",
+        "rowTestId",
+        "sort",
+        "filters",
+        "selection",
+        "keymap",
+        "gridTemplateColumns",
+        "announce"
+      ],
+      "events": [
+        "row-activate",
+        "cursor-change",
+        "selection-change",
+        "edit-commit",
+        "window-change",
+        "row-preview",
+        "sort-change"
+      ]
+    },
+    "sb-virtual-list": {
+      "attributes": [
+        "label",
+        "row-height",
+        "viewport-height",
+        "overscan",
+        "multiselectable",
+        "count",
+        "start"
+      ],
+      "properties": [
+        "columns",
+        "rows",
+        "rowId",
+        "rowAttrs",
+        "rowTestId",
+        "selection",
+        "keymap",
+        "gridTemplateColumns",
+        "announce"
+      ],
+      "events": [
+        "row-activate",
+        "cursor-change",
+        "selection-change",
+        "edit-commit",
+        "window-change",
+        "row-preview"
+      ]
+    }
+  },
+  "propertyNames": {
+    "reason": "Attributes whose property is spelled otherwise: HTML's own spellings, and the pair a range control takes as `value` (ADR-0041 §2 and §3).",
+    "names": {
+      "enterkeyhint": "enterKeyHint",
+      "inputmode": "inputMode",
+      "maxlength": "maxLength",
+      "readonly": "readOnly",
+      "value-end": "value",
+      "value-lower": "value",
+      "value-start": "value",
+      "value-upper": "value"
+    }
+  },
+  "additions": [
+    {
+      "reason": "Every declared element has these (ADR-0041, above the tables), and reports its pending render.",
+      "attributes": ["defer-hydration", "test-id", "root-class"],
+      "properties": ["testId", "rootClass", "messages", "updateComplete"]
+    },
+    {
+      "reason": "The members of a native form control, which a form-associated element has from the form mixin.",
+      "when": "formAssociated",
+      "attributes": ["name", "required", "disabled"],
+      "properties": [
+        "name",
+        "required",
+        "disabled",
+        "value",
+        "defaultValue",
+        "form",
+        "labels",
+        "validity",
+        "validationMessage",
+        "willValidate",
+        "type"
+      ]
+    },
+    {
+      "reason": "For the attribute form of `sb-button`, `form` is the tag's own attribute (ADR-0041, above the tables).",
+      "element": "sb-button",
+      "attributes": ["form"]
+    },
+    {
+      "reason": "`FormAssociatedElement`, its public base, says whether the draft was edited (ADR-0041 §6).",
+      "element": "sb-declarative-form",
+      "properties": ["isDirty"]
+    }
+  ],
+  "retiredNames": {
+    "reason": "Names ADR-0041 §2, §3 and §6 took out, which no element brings back.",
+    "names": [
+      "title",
+      "content",
+      "role",
+      "ariaLabel",
+      "ariaLabelledby",
+      "describedBy",
+      "configuration",
+      "controlled",
+      "dismissable",
+      "online",
+      "idPrefix",
+      "id"
+    ]
+  },
+  "htmlMembersWithTheSameMeaning": {
+    "reason": "ADR-0041 §2: names that `HTMLElement` already has, with the same meaning here.",
+    "names": ["inputMode", "enterKeyHint", "inputmode", "enterkeyhint"]
+  },
+  "exceptions": [
+    {
+      "element": "sb-menubar",
+      "rule": "attributes",
+      "reason": "Its triggers, popups and items are the author's buttons, marked with `data-*`; it has nothing of its own to set."
+    },
+    {
+      "element": "sb-accordion-panel",
+      "rule": "attributes",
+      "reason": "A part: its `sb-accordion-item` holds the value and the disabled state it follows."
+    },
+    {
+      "element": "sb-select-trigger",
+      "rule": "attributes",
+      "reason": "A part: everything it shows and allows comes from its `sb-select`."
+    },
+    {
+      "element": "sb-select-content",
+      "rule": "attributes",
+      "reason": "A part: everything it shows and allows comes from its `sb-select`."
+    },
+    {
+      "element": "sb-resizable",
+      "rule": "html-member",
+      "name": "aria-label",
+      "reason": "It means what it means on any element: the name of the control, here the drag handle the element renders."
+    },
+    {
+      "element": "sb-resizable",
+      "rule": "html-member",
+      "name": "aria-labelledby",
+      "reason": "As `aria-label`, naming the drag handle."
+    }
+  ]
+}
