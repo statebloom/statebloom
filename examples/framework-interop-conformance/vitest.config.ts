@@ -1,13 +1,18 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig, mergeConfig } from 'vitest/config';
+import { browserModeConfig } from '../../vitest.browser-mode.ts';
 import rootConfig from '../../vitest.config.ts';
+import { solidSamples, vueSamples } from './sample-compilers.ts';
 
-// Inherits the root config's `src/**/*.{test,spec}` include (resolved relative to this package),
-// same shape as examples/react-kernel-demo. The one addition is the Svelte plugin: React and Vue
-// are both driven here through plain `createElement`/`h` render functions, which esbuild and the
-// bare runtime handle, but a Svelte component has no runtime authoring form and must be compiled,
-// so the plugin is required.
-export default mergeConfig(
+// Two projects. `conformance.test.ts` and `contract.browser.test.ts` run in Node: the root config
+// with the Svelte plugin, since React and Vue are driven there through plain `createElement`/`h`
+// render functions, and a Svelte component has no runtime authoring form. `samples.test.ts`, the
+// framework samples of the docs, runs in Vitest Browser Mode, in each engine of STATEBLOOM_ENGINES:
+// the elements are form controls, which happy-dom cannot host (it has no `attachInternals`).
+const SAMPLES = 'src/samples.test.ts';
+
+const node = mergeConfig(
   rootConfig,
   defineConfig({
     plugins: [svelte()],
@@ -33,3 +38,20 @@ export default mergeConfig(
     },
   })
 );
+
+// The browser project of the shared setup, for the samples alone.
+const browser = browserModeConfig(import.meta.url, playwright()).test!.projects![1] as ReturnType<
+  typeof defineConfig
+>;
+
+export default defineConfig({
+  test: {
+    projects: [
+      { ...node, test: { ...node.test, name: 'node', exclude: [...node.test!.exclude!, SAMPLES] } },
+      mergeConfig(
+        { ...browser, test: { ...browser.test, include: [SAMPLES] } },
+        { plugins: [svelte(), vueSamples(), solidSamples()] }
+      ),
+    ],
+  },
+});

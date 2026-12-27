@@ -38,8 +38,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const START_RE = /^\s*\/\/\s*docgen-example:start\s+(\S+)\s*$/;
-const END_RE = /^\s*\/\/\s*docgen-example:end\s+(\S+)\s*$/;
+// `// docgen-example:start <id>`, or the HTML comment of a `.vue` or `.svelte` file.
+const START_RE = /^\s*(?:\/\/|<!--)\s*docgen-example:start\s+(\S+?)\s*(?:-->)?\s*$/;
+const END_RE = /^\s*(?:\/\/|<!--)\s*docgen-example:end\s+(\S+?)\s*(?:-->)?\s*$/;
 
 /** The example registry: one entry per marked file. `repoRelativePath` is
  * used both to read the file and to build the "sourced from a tested file" link the generated page

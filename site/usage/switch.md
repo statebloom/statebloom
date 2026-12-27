@@ -22,12 +22,3 @@ defineSwitch(); // registers <sb-switch>
 ## Framework
 
 `defaultChecked` is the starting state. `checked` drives the switch.
-
-```tsx
-<sb-switch
-  label="Alerts"
-  name="alerts"
-  defaultChecked={alerts}
-  onchange={(event) => save(event.currentTarget.checked)}
-/>
-```

@@ -18,11 +18,3 @@ defineButton(); // registers <sb-button>
 ```
 
 ## Framework
-
-```tsx
-<sb-button tone="info">
-  <button type="button" onClick={save}>
-    Save
-  </button>
-</sb-button>
-```

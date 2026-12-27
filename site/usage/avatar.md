@@ -9,7 +9,3 @@ defineAvatar(); // registers <sb-avatar>
 ```
 
 ## Framework
-
-```tsx
-<sb-avatar alt={member.name} initials={member.initials} src={member.photo} />
-```

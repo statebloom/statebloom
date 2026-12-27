@@ -19,12 +19,3 @@ defineSlider(); // registers <sb-slider>
 ```
 
 ## Framework
-
-```tsx
-<sb-slider
-  label="Volume"
-  name="volume"
-  defaultValue={volume}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-```

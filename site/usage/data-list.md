@@ -16,7 +16,3 @@ document.querySelector('sb-data-list')!.items = [
 ```
 
 ## Framework
-
-```tsx
-<sb-data-list items={details} />
-```

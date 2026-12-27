@@ -16,12 +16,3 @@ due.addEventListener('change', () => save(due.value));
 ## Framework
 
 The `value` attribute and `defaultValue` set the starting date.
-
-```tsx
-<sb-date-picker
-  label="Due"
-  name="due"
-  defaultValue={task.due}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-```

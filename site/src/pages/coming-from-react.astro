@@ -8,6 +8,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // table rows carry the ids the old sections had (#state, #effects, #inputs, …); the two sections
 // that moved without a row (#rmw, #sync-timing) are kept at the foot by MovedSections
 // (scripts/lib/moved-anchors.mjs). #no-ssr is linked from the glossary ("island") and ADR-0017.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/react.tsx?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/react.tsx', 'hydration');
 ---
 <DocsLayout
   title="Coming from React"
@@ -137,15 +142,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
 
-  <p>In JSX, listen with <code>on</code> and the event name as written: <code>oninput</code>, <code>onchange</code>, <code>onpage-change</code>. A value control fires <code>input</code> and <code>change</code> from its tag, with <code>event.currentTarget.value</code> already updated. A control you wrote fires React’s own events.</p>
+  <p>In JSX, listen with <code>on</code> and the event name as written: <code>oninput</code>, <code>onchange</code>, <code>onpage-change</code>. A value control fires <code>input</code> and <code>change</code> from its tag, with <code>event.currentTarget.value</code> already updated. A control you wrote fires React’s own events. TypeScript needs the <code>sb-*</code> tags declared in <code>JSX.IntrinsicElements</code>; <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> derives them from the package types.</p>
 
-  <CodeBlock lang="tsx" code={`<sb-input
-  label="Name"
-  name="name"
-  defaultValue={user.name}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-<sb-pagination page={page} page-count={8} onpage-change={(event) => setPage(event.detail.page)} />`} />
+  <CodeBlock lang="tsx" code={formSample} />
 
   <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
 
@@ -166,17 +165,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     React does not expect.
   </p>
 
-  <CodeBlock lang="tsx" code={`function EmailField() {
-  const [hydrated, setHydrated] = useState(false);
-  useEffect(() => setHydrated(true), []);
-  return (
-    <sb-input defer-hydration={!hydrated}>
-      <label>
-        Email <input name="email" type="email" />
-      </label>
-    </sb-input>
-  );
-}`} />
+  <CodeBlock lang="tsx" code={hydrationSample} />
 
   <p>
     This repository tests it with two React roots in three engines: text typed before hydration stays. An element you set up through attributes alone shows nothing until it upgrades, so give

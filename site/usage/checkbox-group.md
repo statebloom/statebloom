@@ -18,11 +18,3 @@ plans.addEventListener('change', () => save(plans.value));
 ```
 
 ## Framework
-
-```tsx
-<sb-checkbox-group
-  label="Plans"
-  items={items}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-```

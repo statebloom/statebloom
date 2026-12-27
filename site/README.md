@@ -27,10 +27,19 @@ npx astro preview          # serve dist/ locally
 The generated pages and `public/gallery/` are gitignored; never edit them by hand.
 
 The "Use" section of a component page is written by hand in `usage/<gallery section id>.md`: the
-HTML form, then a `## Framework` line and the framework form. `gen:components` puts the typed
-factory between the two, from the ```` ```ts ```` example in the factory's doc comment, and fails when
-a section with a factory has no file. A compound component has its markup only. `pnpm
-check:templates` checks the `html` and `ts` blocks.
+HTML form, then a `## Framework` line and what to say about the framework form. `gen:components` puts
+the typed factory between the two, from the ```` ```ts ```` example in the factory's doc comment, and
+prints the React block of the section after them. It fails when a section with a factory has no file
+or no block. A compound component has its markup only.
+
+What checks a sample:
+
+- `pnpm check:templates` type-checks the `html`, `ts` and `js` blocks of the pages, the usage files
+  and the READMEs as templates and fragments. It does not run them.
+- `pnpm check:doc-examples` checks only that the utility classes the docs show exist.
+- The React, Vue, Svelte, Solid and Angular samples are files in
+  `../examples/framework-interop-conformance/src/samples/`, which the pages read between
+  `docgen-example` markers. See "Documentation samples" in that example's README.
 
 ## Navigation
 

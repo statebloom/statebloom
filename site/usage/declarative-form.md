@@ -21,14 +21,3 @@ Object.assign(form, {
 ## Framework
 
 React 19 writes each property as it is.
-
-```tsx
-<sb-declarative-form
-  submit-label="Save"
-  fields={fields}
-  initialValues={initialValues}
-  parse={parse}
-  commit={save}
-  onform-cancel={close}
-/>
-```

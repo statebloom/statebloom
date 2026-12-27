@@ -9,7 +9,3 @@ defineSpinner(); // registers <sb-spinner>
 ```
 
 ## Framework
-
-```tsx
-<sb-spinner label="Loading members" />
-```

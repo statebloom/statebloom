@@ -16,7 +16,3 @@ list.rows = tasks;
 ```
 
 ## Framework
-
-```tsx
-<sb-virtual-list label="Tasks" row-height={36} columns={columns} rows={tasks} rowId={rowId} />
-```

@@ -9,7 +9,3 @@ defineSyncStatus(); // registers <sb-sync-status>
 ```
 
 ## Framework
-
-```tsx
-<sb-sync-status offline={!online} pending={pending} />
-```

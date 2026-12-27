@@ -21,12 +21,3 @@ defineCheckbox(); // registers <sb-checkbox>
 ## Framework
 
 `defaultChecked` is the starting state and survives a render. `checked` drives the box.
-
-```tsx
-<sb-checkbox
-  label="I accept the terms"
-  name="terms"
-  defaultChecked={accepted}
-  onchange={(event) => save(event.currentTarget.checked)}
-/>
-```

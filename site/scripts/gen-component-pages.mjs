@@ -7,7 +7,9 @@
 //   - the live demo: an <iframe> onto the built gallery, `/gallery/?section=<id>`, which shows that
 //     section alone (examples/gallery/src/main.ts);
 //   - how to use it (site/usage/<id>.md): HTML first, then the typed factory, whose example is read
-//     off the factory's doc comment, then the framework form (below that file's `## Framework`);
+//     off the factory's doc comment, then the React form, the block of that name in
+//     examples/framework-interop-conformance/src/samples/react-components.tsx, after what the usage
+//     file says below `## Framework`;
 //   - the import line, from the exports the section's COMPONENT_MAP entry names;
 //   - the keyboard table, from the section's `keys`;
 //   - a link to its conformance page (scripts/gen-conformance-pages.mjs);
@@ -36,6 +38,7 @@ import {
   parseStylingHooks,
 } from './lib/component-pages.mjs';
 import { conformanceRoute } from './lib/conformance-pages.mjs';
+import { exampleFromText } from './lib/doc-examples.mjs';
 import { codeBlocks } from '../../scripts/lib/doc-code.mjs';
 import { publicSourceUrl, sourceLink } from './lib/public-repo.mjs';
 import { extractExports, loadPackageProgram } from './lib/ts-extract.mjs';
@@ -45,6 +48,8 @@ const REPO_ROOT = path.resolve(SITE_ROOT, '..');
 const OUT_DIR = path.join(SITE_ROOT, 'src', 'pages', 'components');
 const UI_README = 'packages/ui/README.md';
 const USAGE_DIR = path.join(SITE_ROOT, 'usage');
+const REACT_SAMPLES = 'examples/framework-interop-conformance/src/samples/react-components.tsx';
+const reactSamples = readFileSync(path.join(REPO_ROOT, REACT_SAMPLES), 'utf8');
 
 function fail(message) {
   console.error(`FAIL gen:components: ${message}`);
@@ -279,6 +284,12 @@ function renderUsage(id, exportsBySpecifier) {
     '### In a framework',
     '',
     framework.trim(),
+    '',
+    'In React:',
+    '',
+    '```tsx',
+    exampleFromText(reactSamples, REACT_SAMPLES, id),
+    '```',
     '',
     'Your framework page under "Coming from" in the sidebar says how it binds values and events, and what a server-rendered page needs.',
     '',

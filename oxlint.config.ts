@@ -17,6 +17,11 @@ export default defineConfig({
   ],
   overrides: [
     {
+      // Compiler macros of `<script setup>`.
+      files: ['**/*.vue'],
+      globals: { defineProps: 'readonly' },
+    },
+    {
       env: {
         node: true,
       },

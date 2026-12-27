@@ -9,7 +9,3 @@ defineSkeleton(); // registers <sb-skeleton>
 ```
 
 ## Framework
-
-```tsx
-<sb-skeleton shape="block" />
-```

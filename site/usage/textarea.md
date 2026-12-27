@@ -19,12 +19,3 @@ defineTextarea(); // registers <sb-textarea>
 ```
 
 ## Framework
-
-```tsx
-<sb-textarea
-  label="Note"
-  name="note"
-  defaultValue={task.note}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-```

@@ -13,6 +13,18 @@ This package is **adopter evidence only**. `react`, `react-dom`, `vue`, `svelte`
 StateBloom package and no production bundle
 (`scripts/framework-dependency-containment.test.ts` fails otherwise).
 
+## Documentation samples
+
+`src/samples/` holds every React, Vue, Svelte, Solid and Angular sample of the docs site, so a page
+prints code that was compiled and run. `samples.test.ts` mounts each one in the three engines. For the
+five framework pages it checks `defaultValue` against `value`, the events and `defer-hydration`, and
+for React it hydrates server markup. The React samples of the component pages are mounted with
+nothing reported on the console.
+
+`pnpm build` type-checks the `.ts` and `.tsx` files (`elements.d.ts` declares the tags for JSX). It
+does not type-check the templates of the `.vue`, `.svelte` and Angular samples: the tests compile and
+run them. The Vue, Solid and Svelte compilers run as Vite plugins (`sample-compilers.ts`).
+
 ## Verified versions
 
 Recorded so an upgrade is a deliberate act. The real-browser leg prints the resolved versions on

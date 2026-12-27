@@ -14,7 +14,3 @@ code.addEventListener('input', () => {
 ```
 
 ## Framework
-
-```tsx
-<sb-input-otp label="Code" name="code" oninput={(event) => setCode(event.currentTarget.value)} />
-```

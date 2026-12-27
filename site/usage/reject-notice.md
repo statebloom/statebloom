@@ -17,7 +17,3 @@ Object.assign(document.querySelector('sb-reject-notice')!, {
 ```
 
 ## Framework
-
-```tsx
-<sb-reject-notice rejects={rejects} store={store} reapply={reapply} />
-```

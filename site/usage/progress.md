@@ -9,7 +9,3 @@ defineProgress(); // registers <sb-progress>
 ```
 
 ## Framework
-
-```tsx
-<sb-progress label="Uploading" value={percent} />
-```

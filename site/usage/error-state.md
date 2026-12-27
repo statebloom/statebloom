@@ -13,7 +13,3 @@ document.querySelector('sb-error-state')!.addEventListener('action-activate', (e
 ```
 
 ## Framework
-
-```tsx
-<sb-error-state message="Members did not load." action-label="Retry" onaction-activate={retry} />
-```

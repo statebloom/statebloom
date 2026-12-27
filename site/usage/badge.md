@@ -11,7 +11,3 @@ defineBadge(); // registers <sb-badge>
 The children are the badge. They stay yours, before and after the element is defined.
 
 ## Framework
-
-```tsx
-<sb-badge tone="info">{pending} pending</sb-badge>
-```

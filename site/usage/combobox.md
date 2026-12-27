@@ -18,12 +18,3 @@ city.addEventListener('change', () => save(city.value));
 ```
 
 ## Framework
-
-```tsx
-<sb-combobox
-  label="City"
-  options={cities}
-  defaultValue={user.city}
-  onchange={(event) => save(event.currentTarget.value)}
-/>
-```

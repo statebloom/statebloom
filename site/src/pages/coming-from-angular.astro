@@ -4,6 +4,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Angular": a concise translation from Angular (signals-based, current APIs) onto the
 // canonical concepts defined at /concepts/. Intentionally does not restate the depth living there
 // or on /content-projection/, /context/, /getting-started/; it maps and links.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/angular.ts?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/angular.ts', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/angular.ts', 'hydration');
 ---
 <DocsLayout
   title="Coming from Angular"
@@ -148,8 +153,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <p>Add <code>schemas: [CUSTOM_ELEMENTS_SCHEMA]</code> to the component. Bind properties with <code>[name]</code> and events with <code>(name)</code>.</p>
 
-  <CodeBlock lang="angular-html" code={`<sb-input label="Name" name="name" [defaultValue]="user.name" (change)="save($event.target.value)"></sb-input>
-<sb-pagination [page]="page()" [pageCount]="8" (page-change)="page.set($event.detail.page)"></sb-pagination>`} />
+  <CodeBlock lang="ts" code={formSample} />
 
   <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
 
@@ -170,22 +174,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     Angular does not expect.
   </p>
 
-  <CodeBlock lang="ts" code={`@Component({
-  selector: 'app-email',
-  schemas: [CUSTOM_ELEMENTS_SCHEMA],
-  template: \`
-    <sb-input [attr.defer-hydration]="hydrated() ? null : ''">
-      <label>Email <input name="email" type="email" /></label>
-    </sb-input>
-  \`,
-})
-export class EmailField {
-  readonly hydrated = signal(false);
-
-  constructor() {
-    afterNextRender(() => this.hydrated.set(true));
-  }
-}`} />
+  <CodeBlock lang="ts" code={hydrationSample} />
 
   <p>
     The hydration test of this repository uses React; this form has not been run with Angular’s server rendering. An element you set up through attributes alone shows nothing until it upgrades, so give

@@ -4,6 +4,12 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Vue": a concise translation from Vue's Composition API onto the canonical concepts
 // defined at /concepts/. This page intentionally does not restate the depth that lives there or on
 // /content-projection/, /context/, /getting-started/; it maps and links.
+import formSource from '../../../examples/framework-interop-conformance/src/samples/ProfileForm.vue?raw';
+import hydrationSource from '../../../examples/framework-interop-conformance/src/samples/EmailField.vue?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(formSource, 'examples/framework-interop-conformance/src/samples/ProfileForm.vue', 'form');
+const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-interop-conformance/src/samples/EmailField.vue', 'hydration');
 ---
 <DocsLayout
   title="Coming from Vue"
@@ -139,8 +145,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <p>In a template, bind a property with a leading dot, which sets the DOM property also before the element is defined, and listen with <code>@</code>.</p>
 
-  <CodeBlock lang="vue" code={`<sb-input label="Name" name="name" .defaultValue="user.name" @change="save($event.target.value)"></sb-input>
-<sb-pagination :page="page" :page-count="8" @page-change="page = $event.detail.page"></sb-pagination>`} />
+  <CodeBlock lang="vue" code={formSample} />
 
   <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
 
@@ -149,7 +154,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     reset returns to it. <code>value</code> is the current value: a write always replaces what is
     shown, typing included. <code>defaultChecked</code> and <code>checked</code> do the same on a
     checkbox or switch. In HTML the <code>value</code> and <code>checked</code> attributes set the
-    default. Without the dot, Vue writes an attribute while the element is not defined yet. The repository tests <code>.defaultValue</code> and <code>.defaultChecked</code> over renders and a form reset.
+    default. Tell the Vue compiler that <code>sb-*</code> tags are custom elements, with <code>compilerOptions.isCustomElement: (tag) =&gt; tag.startsWith('sb-')</code>. Without the dot, Vue writes an attribute while the element is not defined yet. The repository tests <code>.defaultValue</code> and <code>.defaultChecked</code> over renders and a form reset.
   </p>
 
   <h3 id="server-rendering">Pages rendered on a server</h3>
@@ -161,18 +166,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     Vue does not expect.
   </p>
 
-  <CodeBlock lang="vue" code={`<script setup>
-import { onMounted, ref } from 'vue';
-
-const mounted = ref(false);
-onMounted(() => (mounted.value = true));
-</script>
-
-<template>
-  <sb-input :defer-hydration="mounted ? null : ''">
-    <label>Email <input name="email" type="email" /></label>
-  </sb-input>
-</template>`} />
+  <CodeBlock lang="vue" code={hydrationSample} />
 
   <p>
     Bind <code>null</code> to remove the attribute: Vue writes <code>false</code> as the text <code>"false"</code>. The hydration test of this repository uses React; this form has not been run with Vue’s server rendering. An element you set up through attributes alone shows nothing until it upgrades, so give

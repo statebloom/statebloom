@@ -11,7 +11,3 @@ defineItem(); // registers <sb-item>
 `media` and `actions` are properties.
 
 ## Framework
-
-```tsx
-<sb-item heading={report.title} description={report.summary} />
-```

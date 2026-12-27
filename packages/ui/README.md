@@ -1594,15 +1594,15 @@ it, an element that upgrades first adds nodes React does not expect, and React r
 with what the user has typed.
 
 ```tsx
-function Alerts() {
+export function EmailField() {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   return (
-    <sb-switch defer-hydration={!hydrated}>
+    <sb-input defer-hydration={!hydrated}>
       <label>
-        Alerts <input type="checkbox" name="alerts" />
+        Email <input name="email" type="email" />
       </label>
-    </sb-switch>
+    </sb-input>
   );
 }
 ```

@@ -4,6 +4,12 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // "Coming from Svelte": a concise translation from Svelte 5 (runes) onto the canonical concepts
 // defined at /concepts/. Intentionally does not restate the depth living there or on
 // /content-projection/, /context/, /getting-started/; it maps and links.
+import formSource from '../../../examples/framework-interop-conformance/src/samples/ProfileForm.svelte?raw';
+import hydrationSource from '../../../examples/framework-interop-conformance/src/samples/EmailField.svelte?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(formSource, 'examples/framework-interop-conformance/src/samples/ProfileForm.svelte', 'form');
+const hydrationSample = exampleFromText(hydrationSource, 'examples/framework-interop-conformance/src/samples/EmailField.svelte', 'hydration');
 ---
 <DocsLayout
   title="Coming from Svelte"
@@ -136,8 +142,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <p>On a tag you write in the markup, Svelte keeps the property name as you write it. Listen with <code>on</code> and the event name.</p>
 
-  <CodeBlock lang="svelte" code={`<sb-input label="Name" name="name" defaultValue={user.name} onchange={(event) => save(event.currentTarget.value)}></sb-input>
-<sb-pagination page={page} page-count={8} onpage-change={(event) => (page = event.detail.page)}></sb-pagination>`} />
+  <CodeBlock lang="svelte" code={formSample} />
 
   <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
 
@@ -158,16 +163,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     Svelte does not expect.
   </p>
 
-  <CodeBlock lang="svelte" code={`<script>
-  import { onMount } from 'svelte';
-
-  let mounted = $state(false);
-  onMount(() => (mounted = true));
-</script>
-
-<sb-input defer-hydration={mounted ? undefined : ''}>
-  <label>Email <input name="email" type="email" /></label>
-</sb-input>`} />
+  <CodeBlock lang="svelte" code={hydrationSample} />
 
   <p>
     The hydration test of this repository uses React; this form has not been run with SvelteKit. An element you set up through attributes alone shows nothing until it upgrades, so give

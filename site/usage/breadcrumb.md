@@ -10,7 +10,7 @@ import { defineBreadcrumb } from '@statebloom/ui/breadcrumb';
 defineBreadcrumb(); // registers <sb-breadcrumb>
 
 const trail = document.querySelector('sb-breadcrumb')!;
-trail.items = [{ href: '/', label: 'Home' }, { label: 'Riverside Tower' }];
+trail.items = [{ href: '/', label: 'Home' }, { href: '/riverside', label: 'Riverside Tower' }];
 trail.addEventListener('item-activate', (event) => {
   event.preventDefault(); // stops the link, for a client-side router
   navigate(event.detail.item.href);
@@ -18,7 +18,3 @@ trail.addEventListener('item-activate', (event) => {
 ```
 
 ## Framework
-
-```tsx
-<sb-breadcrumb items={trail} onitem-activate={open} />
-```

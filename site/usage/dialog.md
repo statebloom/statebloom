@@ -17,12 +17,3 @@ confirm.addEventListener('overlay-close', discardDraft);
 ```
 
 ## Framework
-
-```tsx
-<sb-overlay
-  heading="Delete the project?"
-  body="This removes its tasks too."
-  open={asking}
-  onoverlay-close={() => setAsking(false)}
-/>
-```

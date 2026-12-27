@@ -13,7 +13,3 @@ document.querySelector('sb-pagination')!.addEventListener('page-change', (event)
 The element goes to the page the user chose before it fires `page-change`.
 
 ## Framework
-
-```tsx
-<sb-pagination page={page} page-count={8} onpage-change={(event) => setPage(event.detail.page)} />
-```

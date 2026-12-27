@@ -17,14 +17,3 @@ table.addEventListener('row-activate', (event) => open(event.detail.row));
 ```
 
 ## Framework
-
-```tsx
-<sb-table
-  caption="Tasks"
-  row-height={36}
-  columns={columns}
-  rows={tasks}
-  rowId={rowId}
-  onrow-activate={open}
-/>
-```

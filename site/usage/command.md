@@ -15,11 +15,3 @@ palette.addEventListener('item-activate', (event) => run(event.detail.item.id));
 ```
 
 ## Framework
-
-```tsx
-<sb-command
-  label="Commands"
-  items={commands}
-  onitem-activate={(event) => run(event.detail.item.id)}
-/>
-```

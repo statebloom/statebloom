@@ -12,6 +12,11 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // 1.x name a 1.x reader still carries, rather than dropping either. Sourced to
 // https://v2.solidjs.com/migration/from-solid-1 and
 // https://www.solidjs.com/blog/solid-2-0-the-long-hold/.
+import sampleSource from '../../../examples/framework-interop-conformance/src/samples/solid.tsx?raw';
+import { exampleFromText } from '../../scripts/lib/doc-examples.mjs';
+
+const formSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'form');
+const hydrationSample = exampleFromText(sampleSource, 'examples/framework-interop-conformance/src/samples/solid.tsx', 'hydration');
 ---
 <DocsLayout
   title="Coming from Solid"
@@ -168,15 +173,9 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 
   <CodeBlock lang="ts" code={`input({ label: 'Name', defaultValue: user.name, onChange: (name) => save(name) });`} />
 
-  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>.</p>
+  <p><strong>Solid lowercases the name of a property on a custom element.</strong> <code>defaultValue</code> and <code>initialValues</code> never arrive unless you write <code>prop:defaultValue</code> and <code>prop:initialValues</code>. A kebab-case name such as <code>page-count</code> becomes <code>pageCount</code> and works. Listen with <code>on:</code>. TypeScript needs the tags declared in Solid’s <code>JSX</code> namespace, as <a href="https://github.com/statebloom/statebloom/blob/main/examples/framework-interop-conformance/src/samples/elements.d.ts">this declaration</a> does.</p>
 
-  <CodeBlock lang="tsx" code={`<sb-input
-  label="Name"
-  name="name"
-  prop:defaultValue={user().name}
-  on:change={(event) => save(event.currentTarget.value)}
-/>
-<sb-pagination page={page()} page-count={8} on:page-change={(event) => setPage(event.detail.page)} />`} />
+  <CodeBlock lang="tsx" code={formSample} />
 
   <h3 id="default-value"><code>defaultValue</code> and <code>value</code></h3>
 
@@ -197,14 +196,7 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     Solid does not expect.
   </p>
 
-  <CodeBlock lang="tsx" code={`const [mounted, setMounted] = createSignal(false);
-onMount(() => setMounted(true));
-
-<sb-input attr:defer-hydration={mounted() ? undefined : ''}>
-  <label>
-    Email <input name="email" type="email" />
-  </label>
-</sb-input>;`} />
+  <CodeBlock lang="tsx" code={hydrationSample} />
 
   <p>
     Write <code>attr:</code>, or Solid sets a property named <code>deferHydration</code>. The hydration test of this repository uses React; this form has not been run with SolidStart. An element you set up through attributes alone shows nothing until it upgrades, so give
@@ -310,8 +302,7 @@ onMount(() => setMounted(true));
     fresh state; a keyed <code>&lt;Show keyed&gt;</code> whose value changes also creates a fresh
     instance. Solid never re-runs a component function, so "a host rerender" means an <a href="/glossary/#effect">effect</a> re-running
     over the host state the element depends on: the matrix bounds exactly that. A <code>defineView</code> element that renders <code>inputs.content</code> moves your children into its template on first connect and does not look again. The elements of <code>@statebloom/ui</code> leave your children in place. What was measured is Solid's runtime through
-    <code>solid-js/h</code>, which compiled JSX calls into; the JSX compiler itself is not part of the
-    suite. Nothing here ships an adapter or wrapper library.
+    <code>solid-js/h</code>, which compiled JSX calls into; the JSX compiler itself is not part of that suite; the samples above are compiled with it. Nothing here ships an adapter or wrapper library.
   </p>
 
   <style>

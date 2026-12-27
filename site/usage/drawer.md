@@ -16,13 +16,3 @@ filters.open = true;
 ```
 
 ## Framework
-
-```tsx
-<sb-overlay
-  heading="Filters"
-  placement="inline-end"
-  body="No filters yet."
-  open={filtering}
-  onoverlay-close={() => setFiltering(false)}
-/>
-```

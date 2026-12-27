@@ -18,12 +18,3 @@ sections.addEventListener('change', () => show(sections.value));
 ```
 
 ## Framework
-
-```tsx
-<sb-tabs
-  label="Sections"
-  value={section}
-  tabs={sections}
-  onchange={(event) => setSection(event.currentTarget.value)}
-/>
-```
