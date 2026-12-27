@@ -475,6 +475,53 @@ describe('<sb-virtual-list> options', () => {
   });
 });
 
+/** The ranks of the rendered rows the user can see, in order. */
+function ranksInView(element: Element): number[] {
+  const view = grid(element).getBoundingClientRect();
+  const header = element.querySelector('[role="columnheader"]')!.parentElement!;
+  const top = header.getBoundingClientRect().bottom;
+  return [...element.querySelectorAll<HTMLElement>('[data-rowindex]')]
+    .filter((row) => {
+      const box = row.getBoundingClientRect();
+      return box.bottom > top && box.top < view.bottom;
+    })
+    .map((row) => Number(row.dataset['rowindex']))
+    .toSorted((a, b) => a - b);
+}
+
+describe('<sb-virtual-list> created again while scrolled', () => {
+  it.each<[string, Options]>([
+    ['rowHeight', { rowHeight: 16 }],
+    ['overscan', { overscan: 3 }],
+    ['multiselectable', { multiselectable: true }],
+    ['keymap', { keymap: { keepSelection: true } }],
+    ['columns', { columns: COLUMNS.slice(0, 1) }],
+  ])('shows the rows in view as soon as a new `%s` shows', async (_, next) => {
+    const element = mount(options(tasks(2000)));
+    const container = grid(element);
+    container.scrollTop = 100 * ROW;
+    await expect.poll(() => ranksInView(element)[0]).toBe(100);
+    // Chromium reports no scroll when the position is again what the last frame had.
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const windows: Array<{ end: number; start: number }> = [];
+    element.addEventListener('window-change', ({ detail }) => windows.push(detail));
+
+    await show(element, next);
+    const height = next.rowHeight ?? ROW;
+    const first = Math.floor((100 * ROW) / height);
+    const past = Math.ceil((100 * ROW + container.clientHeight - height) / height);
+    expect(container.scrollTop).toBe(100 * ROW);
+    expect(ranksInView(element)).toEqual(Array.from({ length: past - first }, (_, i) => first + i));
+
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    expect(windows).toHaveLength(1);
+    expect(windows[0]!.start).toBeLessThanOrEqual(first);
+    expect(windows[0]!.end).toBeGreaterThanOrEqual(past);
+  });
+});
+
 describe('<sb-virtual-list> leaving the document', () => {
   it('keeps the list, its focusable grid and its position when it is moved', async () => {
     const element = mount(options(tasks(100)));

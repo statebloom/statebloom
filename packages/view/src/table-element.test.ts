@@ -159,6 +159,25 @@ describe('<sb-table>', () => {
     expect(header(element, 'Name').getAttribute('aria-sort')).toBe('ascending');
   });
 
+  it('shows the rows in view as soon as other columns show in a scrolled table', async () => {
+    const rows = Array.from({ length: 2000 }, (_, i) => ({
+      id: `r${i}`,
+      name: `City ${i}`,
+      people: i,
+    }));
+    const element = mount({ rows });
+    const container = element.querySelector<HTMLElement>('[role="grid"]')!;
+    const row = (rank: number) => element.querySelector(`[data-rowindex="${rank}"]`);
+    container.scrollTop = 2000;
+    await expect.poll(() => row(100)).not.toBeNull();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+
+    await write(element, { columns: COLUMNS.slice(0, 1) });
+    expect(container.scrollTop).toBe(2000);
+    expect(row(100)?.textContent).toBe('City 100');
+  });
+
   it('table() renders it with typed rows and callbacks', async () => {
     const sorted: SortChangeDetail[] = [];
     const host = document.createElement('div');

@@ -369,7 +369,12 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
         parts.list.setSelection(next.selection ?? []);
       }
     });
-    if (recreate) this.restoreScroll();
+    if (recreate) {
+      this.restoreScroll();
+      // The new list shows its rows and asks for their window on a scroll, and Chromium reports none
+      // when the position is again what the last frame had. A first list has no position to restore.
+      if (before !== null) container.dispatchEvent(new Event('scroll'));
+    }
   }
 
   /** The element left the document. A move disconnects and connects again in one go; only an element
@@ -454,8 +459,6 @@ export class GridView<Row, ColumnType extends Column<Row>, Parts extends GridPar
     const at = rows.findIndex((row) => row !== null && rowId(row) === held.rowId);
     const column = columns.findIndex(({ key }) => key === held.columnKey);
     if (at === -1 || column === -1) return;
-    // The list renders the rows at the restored scroll position on its scroll event, which is later.
-    this.#parts.apply(resetTo(applied));
     focusControl(container, { ...held.place, column, rank: start + at });
   };
 
