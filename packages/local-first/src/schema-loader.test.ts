@@ -28,6 +28,7 @@ import {
   readSchemaVersion,
   splitSchemaBlocks,
   upgradeSchema,
+  wipeSchema,
 } from './schema-loader.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
@@ -756,6 +757,159 @@ describe("bootCoordinator and the store's owner", () => {
     expect(await intentIds(engine)).toEqual([INTENT_ID]);
     await expect(boot(engine, 'user-2', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
     await engine.close();
+  });
+
+  describe('with tables an earlier schema version defined', () => {
+    /** V1 of the application: `SCHEMA_SQL` plus tables later versions retire. */
+    const WITH_RETIRED = {
+      sql: `${SCHEMA_SQL}
+CREATE TABLE drafts (
+  id text PRIMARY KEY,
+  body text
+);
+
+CREATE TABLE "Old ""Notes's" (
+  id text PRIMARY KEY
+);
+`,
+      version: 1,
+    };
+    const RETIRED = ['Old "Notes\'s', 'drafts'];
+
+    async function tables(engine: PgliteEngine): Promise<string[]> {
+      const res = await engine.query<{ name: string }>(
+        'SELECT tablename::text AS name FROM pg_tables WHERE schemaname = current_schema()'
+      );
+      return res.rows.map((row) => row.name).toSorted();
+    }
+
+    function takeOver(engine: PgliteEngine, userId: string, version: number) {
+      return bootCoordinator<{ title: string }>({
+        engine,
+        schema: { sql: SCHEMA_SQL, version },
+        submit: { submit: () => new Promise(() => {}) },
+        takeOver: true,
+        userId,
+        workspaceId: WS,
+      });
+    }
+
+    /** A store of `user-1` at V1 with a row in a table V2 no longer defines. */
+    async function seed(): Promise<PgliteEngine> {
+      const engine = await openEngine({ dataDir: 'memory://' });
+      await boot(engine, 'user-1', { schema: WITH_RETIRED });
+      await engine.exec("INSERT INTO drafts VALUES ('d1', 'private to user-1');");
+      expect(await tables(engine)).toEqual(expect.arrayContaining(RETIRED));
+      return engine;
+    }
+
+    /** `engine` as a build that recorded no table inventory left it. */
+    async function forgetInventory(engine: PgliteEngine): Promise<void> {
+      await engine.exec("DELETE FROM statebloom_meta WHERE key = 'schema_tables';");
+    }
+
+    it('takeOver by a newer version drops the tables that version retired', async () => {
+      const engine = await seed();
+      await takeOver(engine, 'user-2', 2);
+      expect(await tables(engine)).toEqual(['intents', 'notes', 'statebloom_meta']);
+      await engine.close();
+    });
+
+    it('takeOver drops tables retired several upgrades before it', async () => {
+      const engine = await seed();
+      await boot(engine, 'user-1', { schema: { sql: SCHEMA_SQL, version: 2 } });
+      await boot(engine, 'user-1', { schema: { sql: SCHEMA_SQL, version: 3 } });
+      // An upgrade by the same user deletes nothing the new schema does not define.
+      const drafts = await engine.query<{ body: string }>('SELECT body FROM drafts');
+      expect(drafts.rows).toEqual([{ body: 'private to user-1' }]);
+
+      await takeOver(engine, 'user-2', 3);
+      expect(await tables(engine)).toEqual(['intents', 'notes', 'statebloom_meta']);
+      await engine.close();
+    });
+
+    it('takeOver leaves a table the application created itself, however often it runs', async () => {
+      const engine = await seed();
+      await engine.exec("CREATE TABLE app_own (id text); INSERT INTO app_own VALUES ('kept');");
+      await takeOver(engine, 'user-2', 2);
+      await takeOver(engine, 'user-3', 2);
+      expect(await tables(engine)).toEqual(['app_own', 'intents', 'notes', 'statebloom_meta']);
+      const own = await engine.query<{ id: string }>('SELECT id FROM app_own');
+      expect(own.rows).toEqual([{ id: 'kept' }]);
+      await engine.close();
+    });
+
+    it('refuses to take over a store without an inventory that holds an unknown table, and deletes nothing', async () => {
+      for (const upgradeFirst of [false, true]) {
+        const engine = await seed();
+        await queueIntent(engine);
+        await forgetInventory(engine);
+        // An upgrade must not record an inventory that misses the tables it cannot attribute.
+        if (upgradeFirst) {
+          await boot(engine, 'user-1', { schema: { sql: SCHEMA_SQL, version: 2 } });
+        }
+        const before = await tables(engine);
+
+        await expect(takeOver(engine, 'user-2', 2)).rejects.toBeInstanceOf(StoreOwnerError);
+
+        expect(await tables(engine)).toEqual(before);
+        expect(await intentIds(engine)).toEqual([INTENT_ID]);
+        const drafts = await engine.query<{ body: string }>('SELECT body FROM drafts');
+        expect(drafts.rows).toEqual([{ body: 'private to user-1' }]);
+        await expect(
+          boot(engine, 'user-2', { schema: { sql: SCHEMA_SQL, version: 2 } })
+        ).rejects.toBeInstanceOf(StoreOwnerError);
+        await engine.close();
+      }
+    });
+
+    it('takes over a store without an inventory when the schema accounts for every table', async () => {
+      const engine = await openEngine({ dataDir: 'memory://' });
+      await boot(engine, 'user-1', { schema: V1 });
+      await queueIntent(engine);
+      await forgetInventory(engine);
+      await takeOver(engine, 'user-2', 1);
+      expect(await intentIds(engine)).toEqual([]);
+      await expect(boot(engine, 'user-1', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
+      await engine.close();
+    });
+
+    it('an interrupted takeOver keeps the retired tables and their inventory for the next one', async () => {
+      const engine = await seed();
+      const dying: PgliteEngine = {
+        ...engine,
+        transaction: (fn) =>
+          engine.transaction(async (tx) => {
+            await fn(tx);
+            throw new Error('tab closed');
+          }),
+      };
+      await expect(takeOver(dying, 'user-2', 2)).rejects.toThrow('tab closed');
+      expect(await tables(engine)).toEqual(expect.arrayContaining(RETIRED));
+
+      await takeOver(engine, 'user-2', 2);
+      expect(await tables(engine)).toEqual(['intents', 'notes', 'statebloom_meta']);
+      await engine.close();
+    });
+
+    it('a wipe drops retired tables, and keeps the owner when it cannot account for a table', async () => {
+      const engine = await seed();
+      await boot(engine, 'user-1', { schema: { sql: SCHEMA_SQL, version: 2 } });
+      await wipeSchema(engine, { sql: SCHEMA_SQL, version: 2 });
+      expect(await tables(engine)).toEqual([]);
+      await wipeSchema(engine, { sql: SCHEMA_SQL, version: 2 }); // nothing left: a no-op
+      await engine.close();
+
+      const legacy = await seed();
+      await queueIntent(legacy);
+      await forgetInventory(legacy);
+      await wipeSchema(legacy, { sql: SCHEMA_SQL, version: 2 });
+      expect(await tables(legacy)).toEqual([...RETIRED, 'statebloom_meta'].toSorted());
+      const next = { schema: { sql: SCHEMA_SQL, version: 2 } };
+      await expect(boot(legacy, 'user-2', next)).rejects.toBeInstanceOf(StoreOwnerError);
+      expect((await boot(legacy, 'user-1', next)).snapshot().intents).toEqual([]);
+      await legacy.close();
+    });
   });
 
   it('two memory:// engines are two stores, each with its own owner', async () => {

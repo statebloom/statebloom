@@ -71,6 +71,21 @@ describe('redact numbers option', () => {
   });
 });
 
+describe('redact booleans option', () => {
+  it('tags true and false alike at every depth, independently of numbers', () => {
+    const payload = (flag: boolean) => ({ consent: flag, list: [flag, { deep: flag }], n: 5 });
+    expect(redact(payload(true), { booleans: 'tag' })).toEqual({
+      consent: '‹bool›',
+      list: ['‹bool›', { deep: '‹bool›' }],
+      n: 5,
+    });
+    expect(redact(payload(false), { booleans: 'tag' })).toEqual(
+      redact(payload(true), { booleans: 'tag' })
+    );
+    expect(redact(payload(true), { numbers: 'tag' })).toMatchObject({ consent: true, n: '‹num›' });
+  });
+});
+
 describe('traced error messages', () => {
   async function tracedError(thrown: unknown): Promise<unknown> {
     const events: TraceEvent[] = [];

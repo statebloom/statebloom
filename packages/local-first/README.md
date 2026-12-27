@@ -219,7 +219,8 @@ holds one user's copy of one workspace: name it after both.
   for the store and sends nothing from it. The application chooses what follows: open a different
   `dataDir`, or take the store over. Taking over is an explicit call: `createStore` with
   `takeOver: true` and a new worker (the refused one serves nothing more), or `bootCoordinator`
-  with `takeOver: true` and `schema`. The boot then deletes the other user's tables, unsent writes,
+  with `takeOver: true` and `schema`. The boot then deletes the other user's tables (those of
+  earlier schema versions too), unsent writes,
   intent quarantine and owner stamp in the same transaction that adopts the store, so nothing of
   theirs is loaded or sent, and an interrupted takeover leaves their store as it was
   (`schema-loader.test.ts`, "takeOver drops the other user's store in the boot transaction: nothing
@@ -231,6 +232,16 @@ holds one user's copy of one workspace: name it after both.
   (`multitab/runtime.owner.test.ts`, "B takes over the store of A with tabs of A attached: they
   close, B boots it empty, nothing of A is sent"). A store core passes the `boot` request's
   `takeOver` to `bootCoordinator`.
+- **Tables of earlier schema versions.** An upgrade keeps a table the new schema no longer defines,
+  since it may hold data only this store has. `statebloom_meta` records the name of every table any
+  version defined, and a takeover or a wipe drops them all. A table the application created outside
+  its `ClientSchema` is not recorded and not dropped: clear it yourself. A store written before that
+  record existed, holding a table the current schema does not define, cannot be accounted for: a
+  takeover is refused with `StoreOwnerError` and deletes nothing, and `wipeStore` keeps that table
+  and the owner stamp, so no other user can boot the store. `StoreHandle.wipe()` removes the data
+  directory, that table with it. To give such a store to another user, open a different `dataDir`,
+  or close every store on it and call `removeDataDir(dataDir)`, which also deletes unsent writes
+  (`schema-loader.test.ts`, suite "with tables an earlier schema version defined").
 - **No owner yet.** A store created before the owner stamp existed, or whose schema the caller
   loaded without `bootCoordinator`'s `schema` option, is adopted by the first boot with a `userId`
   (`schema-loader.test.ts`, "a store with no owner stamp is adopted by the first user that boots
@@ -240,7 +251,8 @@ holds one user's copy of one workspace: name it after both.
   not let another user in, and an interrupted upgrade leaves the owner as it was
   (`schema-loader.test.ts`, "a stale-schema discard keeps the owner stamp: a bumped version does
   not let another user in").
-- **Sign-out.** `wipe()` on the store handle deletes every table of the schema, the intent log with
+- **Sign-out.** `wipe()` on the store handle deletes every table of the schema and of its earlier
+  versions, the intent log with
   its unsent writes, the intent quarantine and the owner stamp, closes the store as `destroy()`
   does, then removes the data directory from browser storage (see "What stays on disk"); the next
   boot, by any user, starts empty. A flush waiting on a submit abandons its batch, so no write is

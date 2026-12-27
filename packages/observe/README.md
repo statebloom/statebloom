@@ -30,15 +30,17 @@ missing map does not change the public API.
 
 ## Public exports, at minimum
 
-- **`redact(value: unknown, options?: { numbers?: 'keep' | 'tag' }): Redacted`** — strips string
+- **`redact(value: unknown, options?: RedactOptions): Redacted`** — strips string
   content from arbitrary params before they can reach a trace event, replacing every string with a
   `'‹str›'` type tag while preserving numeric/boolean values and object/array _structure_ (up to 50
   array entries, 4 levels of nesting). Object keys are kept verbatim (that is what lets the
   inspector render the shape), so never key a params map by user data such as an email or a name.
   The `Redacted` brand makes this unforgeable: nothing can be placed into a `TraceEventBase.params`
   field without having gone through `redact()` first (`src/redact.ts`). `{ numbers: 'tag' }` also
-  replaces numbers and bigints with `'‹num›'`, for user payloads such as an intent `change`; the
-  kernel's inspection snapshot uses it there and keeps numeric values for projection params. A
+  replaces numbers and bigints with `'‹num›'`, and `{ booleans: 'tag' }` replaces booleans with
+  `'‹bool›'`, for user payloads such as an intent `change`; the kernel's inspection snapshot uses
+  both there and keeps numeric and boolean values for projection params. Field names, array lengths,
+  value types and `null` stay visible with every option. A
   traced error is summarized without its message text unless it is a domain error: a non-domain
   error becomes its name, plus its string `code` when it has one (`Error (ECONNREFUSED)`), because
   an unquoted value in a message cannot be told apart from its wording. A domain error keeps its
@@ -146,7 +148,7 @@ and `createTraceBuffer()` in particular have zero dependencies at all.
   and `createTraceAggregator`'s `export` hands batches to a consumer callback — this package never
   logs, persists, or ships an event over the network itself.
 - **No redaction allowlist/denylist by field name.** `redact()` strips every string unconditionally
-  and preserves only structure and numeric/boolean values; it has no notion of which fields are
+  and by default preserves structure and numeric/boolean values; it has no notion of which fields are
   "safe" to keep verbatim (`src/redact.ts`).
 - **No production-default tracing.** `instrument()`/`traced()`/`startSpan()` are dev-gated by
   default (`!isProduction()`, read from the bare `process.env.NODE_ENV` expression that bundlers

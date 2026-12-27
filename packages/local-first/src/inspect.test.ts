@@ -48,6 +48,38 @@ describe('buildInspectionSnapshot', () => {
     expect(snap.subscriptions[0]?.params).toEqual({ start: 100, end: 150 });
   });
 
+  it('shows the same change whichever way its booleans are set, but keeps boolean params', () => {
+    const inspect = (flag: boolean) => {
+      const change = { consent: flag, nested: { flags: [flag, { deep: flag }] }, note: null };
+      const log = createIntent(createLog<Record<string, unknown>>(), {
+        id: asIntentId('intent-3'),
+        entityId: E,
+        change,
+        expectedRevision: 0,
+        auditLabel: 'person.update',
+        ts: 7,
+      });
+      const subscription: SubscriptionInfo = {
+        subscriptionId: 's3',
+        projection: 'people',
+        params: { archived: flag },
+        count: 1,
+        createdAt: 1,
+        lastChangeAt: 2,
+      };
+      const snap = buildInspectionSnapshot(log, [subscription], []);
+      expect(change.consent).toBe(flag); // the write itself is not altered
+      expect(snap.subscriptions[0]?.params).toEqual({ archived: flag });
+      return snap.intents;
+    };
+    expect(inspect(true)).toEqual(inspect(false));
+    expect(inspect(true)[0]?.change).toEqual({
+      consent: '‹bool›',
+      nested: { flags: ['‹bool›', { deep: '‹bool›' }] },
+      note: null,
+    });
+  });
+
   it('redacts subscription params and passes traces through', () => {
     const subs: SubscriptionInfo[] = [
       {
