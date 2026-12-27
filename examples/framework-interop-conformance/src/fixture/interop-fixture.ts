@@ -5,9 +5,9 @@
 // easier component. Everything the ten required scenarios need is folded into this one element,
 // and each declaration below names the scenario it exists for.
 //
-// Built on `@statebloom/view/view`, the lean entry, not the root barrel, so this package's evidence
-// is about the entry an adopter is told to import.
-import { defineView, html, signal } from '@statebloom/view/view';
+// Built on the root entry of `@statebloom/view`, so this package's evidence is about the entry an
+// adopter is told to import.
+import { defineView, html, signal } from '@statebloom/view';
 
 export const INTEROP_FIXTURE_TAG = 'sb-interop-fixture';
 

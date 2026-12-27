@@ -8,7 +8,7 @@ import {
   selectTriggerClass,
 } from '@statebloom/ui/select';
 import { defineMenu, defineSelect, type SelectElement } from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

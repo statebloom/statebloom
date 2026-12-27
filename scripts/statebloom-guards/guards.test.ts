@@ -772,16 +772,21 @@ describe('docs-site-build-output', () => {
         ...[
           ...MIRRORS,
           'api/view/anchor',
+          'api/view/animation',
           'api/view/announcer',
+          'api/view/async',
           'api/view/context',
+          'api/view/controllers',
+          'api/view/dev',
           'api/view/element',
           'api/view/forms',
           'api/view/latency-budget',
           'api/view/messages',
           'api/view/overlays',
+          'api/view/pre-upgrade',
+          'api/view/primitives',
           'api/view/signals',
           'api/view/table',
-          'api/view/view',
           'api/view/virtual-list',
           'api/ui/forms',
         ].map((s) => `${s}.md`),
@@ -1546,10 +1551,10 @@ describe('size-budget', async () => {
       'packages/local-first/size-budget.json': localFirst,
       'packages/view/package.json': JSON.stringify({
         name: '@statebloom/view',
-        exports: { './view': { default: './dist/view.js' } },
+        exports: { './signals': { default: './dist/signals.js' } },
       }),
-      'packages/view/dist/view.js': 'export const view = 1;\n',
-      'packages/view/size-budget.json': '{"entries": {"./view": 1000000}}',
+      'packages/view/dist/signals.js': 'export const signal = 1;\n',
+      'packages/view/size-budget.json': '{"entries": {"./signals": 1000000}}',
       'packages/ui/package.json': JSON.stringify({
         name: '@statebloom/ui',
         exports: { './*': { default: './dist/*.js' } },
@@ -1561,7 +1566,7 @@ describe('size-budget', async () => {
   it('measures every budgeted entry, and fails naming the one over its budget', () => {
     const result = guard('size-budget', ['--root', budgetTree('{"entries": {"./input": 1}}')]);
     expect(result.status).toBe(1);
-    expect(result.out).toContain('size-budget: @statebloom/view/view: budget too loose');
+    expect(result.out).toContain('size-budget: @statebloom/view/signals: budget too loose');
     expect(result.out).toContain('size-budget: @statebloom/ui/input: over budget');
     expect(result.out).toContain('"./input" in packages/ui/size-budget.json');
   });
@@ -1595,11 +1600,11 @@ describe('size-budget', async () => {
 
   it('cannot run without the built entry a budget names', () => {
     const root = budgetTree('{"entries": {"./input": 1}}');
-    rmSync(join(root, 'packages/view/dist/view.js'));
+    rmSync(join(root, 'packages/view/dist/signals.js'));
     const result = guard('size-budget', ['--root', root]);
     expect(result.status).toBe(2);
     expect(result.out).toContain(
-      'packages/view/dist/view.js is missing; build @statebloom/view first'
+      'packages/view/dist/signals.js is missing; build @statebloom/view first'
     );
   });
 

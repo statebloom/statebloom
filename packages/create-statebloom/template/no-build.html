@@ -4,14 +4,12 @@
     <meta charset="UTF-8" />
     <title>StateBloom — no-build</title>
     <!--
-      No build step: this import map is the entire toolchain. `@statebloom/view`'s root barrel
-      (dist/index.js) re-exports `AnchorController`/`AnimationController`, whose own modules
-      bare-import `@floating-ui/dom`/`motion` — importing the barrel evaluates those re-exports
-      regardless of which names this file actually uses. This page imports the lean
-      `@statebloom/view/view` entry instead — the complete `defineView` authoring surface,
-      with neither of those two pulled in. esm.sh resolves a fetched package's own internal bare
-      imports through itself automatically (whole-dependency-graph CDN resolution), so this one entry
-      is sufficient here. See `template/README.md`'s "No-build CDN snippet" section for how this is
+      No build step: this import map is the entire toolchain. A browser fetches the whole module
+      graph of what a page imports, whichever names it uses. `@statebloom/view` is the core of the
+      package, so that graph is small: `lit-html` is the only other package in it. Another entry of
+      the package, such as `@statebloom/view/overlays`, needs a line of its own in the map. esm.sh
+      resolves a fetched package's own internal bare imports through itself automatically
+      (whole-dependency-graph CDN resolution), so this one line is sufficient here. See `template/README.md`'s "No-build CDN snippet" section for how this is
       verified against the real built `@statebloom/view` output, and for the CDN-availability
       blocker that applies until `@statebloom/view` is published.
 
@@ -23,13 +21,13 @@
       check. A production page installs the packages and bundles or self-hosts them.
     -->
     <script type="importmap">
-      { "imports": { "@statebloom/view/view": "https://esm.sh/@statebloom/view@0.1.0/view?dev" } }
+      { "imports": { "@statebloom/view": "https://esm.sh/@statebloom/view@0.1.0?dev" } }
     </script>
   </head>
   <body>
     <sb-hello-counter></sb-hello-counter>
     <script type="module">
-      import { defineView, html, signal } from '@statebloom/view/view';
+      import { defineView, html, signal } from '@statebloom/view';
 
       defineView({
         tag: 'sb-hello-counter',

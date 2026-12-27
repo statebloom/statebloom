@@ -1,7 +1,7 @@
 // An element that takes over markup already on the page gives it a look and a state in one step, which
 // must not fade in from the browser's own look, or from "off". The user's own change does fade.
 import './test-setup.js';
-import { defineRadioGroup, defineToggleGroup } from '@statebloom/view';
+import { defineRadioGroup, defineToggleGroup } from '@statebloom/view/primitives';
 import { afterEach, beforeAll, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { defineCheckbox } from './checkbox.js';

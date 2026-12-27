@@ -47,7 +47,7 @@ describe('typecheck rung', () => {
 
 describe('template rung', () => {
   const report = [
-    'src/verify-seed.ts(2,27): error unknown-tag: Unknown tag <sb-not-registered>. Declare an element of your own on HTMLElementTagNameMap.',
+    'src/verify-seed.ts(2,27): error unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
     "src/verify-seed.ts(3,31): error wrong-type: '@click' on <button>: Argument of type '(e: CustomEvent<string>) => string' is not assignable to parameter of type 'Listener<PointerEvent>'.",
     "  Type '(e: CustomEvent<string>) => string' is not assignable to type '(event: PointerEvent) => unknown'.",
     '2 template problems in 9 templates of 5 files.',
@@ -59,7 +59,7 @@ describe('template rung', () => {
     expect(finding).toEqual({
       location: 'src/verify-seed.ts:2',
       message:
-        'unknown-tag: Unknown tag <sb-not-registered>. Declare an element of your own on HTMLElementTagNameMap.',
+        'unknown-tag: Unknown tag <sb-not-registered>. Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.',
       fix: expect.stringContaining('register the element with defineView({ tag })'),
     });
     expect(others).toHaveLength(1);

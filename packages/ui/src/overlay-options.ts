@@ -1,6 +1,6 @@
 // What `dialog()`, `alertDialog()` and `drawer()` write on their `<sb-overlay>`. Internal: not re-exported
 // from the package barrel.
-import { render, type TemplateResult } from '@statebloom/view/view';
+import { render, type TemplateResult } from '@statebloom/view';
 import type { OverlayElement } from '@statebloom/view/overlays';
 import type { DialogOptions } from './dialog.js';
 

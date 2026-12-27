@@ -73,10 +73,10 @@ const FACTORIES: Record<string, Factory> = {
   'sb-spinner': ui('spinner'),
   'sb-switch': ui('switchControl', 'SwitchElement'),
   'sb-sync-status': ui('syncStatus'),
-  'sb-table': view('', 'table', 'TableElement'),
+  'sb-table': view('/table', 'table', 'TableElement'),
   'sb-tabs': ui('tabs', 'TabsElement'),
   'sb-textarea': ui('textarea', 'TextareaElement'),
-  'sb-virtual-list': view('', 'virtualList', 'VirtualListElement'),
+  'sb-virtual-list': view('/virtual-list', 'virtualList', 'VirtualListElement'),
 };
 
 /** The production bundle of `export { names } from entry`, with identifiers kept readable unless

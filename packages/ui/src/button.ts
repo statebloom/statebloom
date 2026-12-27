@@ -37,7 +37,7 @@ import {
   ref,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 

@@ -9,7 +9,7 @@ import {
   installMountHostProfiler,
   resetInspectables,
   resetRenderStats,
-} from '@statebloom/view';
+} from '@statebloom/view/dev';
 
 /** Switches both runtime profilers off and clears what they recorded. */
 export function resetRuntimeProfilers(): void {

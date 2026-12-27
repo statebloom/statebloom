@@ -72,14 +72,14 @@ export const HOW_DO_I = [
     guide: { title: 'Context', path: '/composition/#context' },
     example: null,
     exports: ['createContext'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/context',
   },
   {
     need: 'Reusable behavior tied to an element lifecycle',
     guide: { title: 'Lifecycle and controllers', path: '/controllers/' },
     example: { label: 'member-picker-stage2.ts', repoPath: 'examples/devtools-demo/src/member-picker-stage2.ts' },
     exports: ['ReactiveController'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/controllers',
   },
   {
     need: 'Form fields with labels, validation and errors',
@@ -100,14 +100,14 @@ export const HOW_DO_I = [
     guide: { title: 'Async resources', path: '/async-resources/#fetch' },
     example: null,
     exports: ['createAsyncResource'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/async',
   },
   {
     need: 'Loading a component on demand',
     guide: { title: 'Loading a component on demand', path: '/async-resources/#lazy' },
     example: { label: 'lazy-loading-demo', repoPath: 'examples/lazy-loading-demo', tree: true },
     exports: ['createLazyComponent'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/async',
   },
   {
     need: 'Announcing a transient message to screen readers',
@@ -121,7 +121,7 @@ export const HOW_DO_I = [
     guide: { title: 'Keyboard interaction', path: '/accessibility/#keyboard' },
     example: { label: 'member-picker-stage2.ts', repoPath: 'examples/devtools-demo/src/member-picker-stage2.ts' },
     exports: ['RovingTabindexController'],
-    from: '@statebloom/view',
+    from: '@statebloom/view/controllers',
   },
   {
     need: 'Keyboard and focus behavior, proven by a test',

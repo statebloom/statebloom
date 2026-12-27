@@ -102,7 +102,7 @@ interface RegisteredIcon {
 
 // Module-level source of truth for the registered catalog (mirrors `currentTagPrefix` in
 // define-element.ts). Catalog entries must be authored with this package's own `svg` tag (the
-// SVG-namespaced sibling of `html`, re-exported from the root barrel) so lit-html builds their nodes
+// SVG-namespaced sibling of `html`, exported from the root entry) so lit-html builds their nodes
 // in the SVG namespace when interpolated into `icon()`'s wrapper below.
 const iconCatalog = new Map<string, RegisteredIcon>();
 

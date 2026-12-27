@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { checkbox, defineCheckbox } from '@statebloom/ui/checkbox';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

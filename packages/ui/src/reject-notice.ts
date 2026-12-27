@@ -36,7 +36,7 @@ import {
   ref,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { button } from './button.js';
 import { cn } from './cn.js';

@@ -18,7 +18,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const paginationPath = resolve(here, 'pagination.ts');
-const viewPath = resolve(here, '../../view/dist/view.js');
+const viewPath = resolve(here, '../../view/dist/index.js');
 const stylesPath = resolve(here, '../styles.css');
 
 // Each host is one rendering mode: a wide container shows the numbered range, a narrow one shows

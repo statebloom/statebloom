@@ -1,4 +1,4 @@
-import { effect, render, type TemplateResult } from '@statebloom/view/view';
+import { effect, render, type TemplateResult } from '@statebloom/view';
 
 /**
  * A container that re-renders `template` whenever a signal read inside it changes. The template

@@ -595,7 +595,7 @@ too: about 2 KB of compressed JavaScript. A page with a view has them already.
 
 ## radio-group.ts
 
-The radio group lives at the package root and is exported from the main barrel rather than a subpath
+The radio group lives at the package root and is exported from `/primitives` rather than `/overlays`
 because, unlike Select, Menu and Combobox, it has no popover or anchoring.
 
 A radiogroup moves real DOM focus among its radios, per APG, rather than using Select's
@@ -939,23 +939,26 @@ positions. lit-html's development build throws for that one.
 The cost of a render is one `WeakMap` lookup per template that has values, and one check per bound URL.
 A template is read again only when its `strings` are new.
 
-## view.ts
+## index.ts
 
-ES module `export … from` evaluates every source module the moment anything is imported from the
-barrel, regardless of which names the importer uses. A page that only calls `defineView`, `html` and
-`signal` from the published root module therefore pays for `@floating-ui/dom` and `motion`. Tree
-shaking fixes this for a bundled consumer but not for a direct CDN or import-map consumer.
+The root entry is the core: the names an ordinary application needs to write components and the page
+around them. It used to re-export 47 modules, so `signal` and `defineView` sat beside
+`CompoundHostElement`, and a reader could not tell which names mattered. A second, smaller entry existed
+for pages without a bundler, but the scaffold and the guides imported the large one. Now there is one
+entry to start from, and every other name has a subpath with one subject.
 
-A source-text grep cannot catch an edit that re-routes one of the leaf modules through the barrel,
-which is why `pnpm check:create-statebloom-nobuild` checks the built output: it loads the entry in a
-real browser whose import map resolves only `lit-html`, so any other external package fails the
-load. The `./view` gzip budget in `size-budget.json` is a proxy for the rule, and the proxy is what
-gets raised when reach is worth the bytes. `pnpm check:size-budget` measures it (the minified
-production bundle of the built entry with `lit-html` included, gzip level 9) and also fails when the
-budget sits more than 10% above the size, so the budget is lowered whenever the entry shrinks. The
-same file budgets the root barrel and the other runtime subpaths the same way.
-`text-direction.ts` and `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and
-`icon.ts` imports `lit-html` and `cx.js`, both already in the graph.
+ES module `export … from` evaluates every source module the moment anything is imported from an entry,
+regardless of which names the importer uses. Tree shaking fixes that for a bundled consumer but not for a
+direct CDN or import-map consumer, who would pay for `@floating-ui/dom` and `motion` to call `defineView`.
+So the core is defined by its module graph as well as by its names. `subpath-graph.node.test.ts` checks the
+graph of the source, and `entry-surface.node.test.ts` the names. A source-text grep could not catch an edit
+that re-routes a leaf module, which is why `pnpm check:create-statebloom-nobuild` also checks the built
+output: it loads the entry in a real browser whose import map resolves only `lit-html`, so any other
+external package fails the load. The gzip budget of the entry in `size-budget.json` is a proxy for the
+rule, and the proxy is what gets raised when reach is worth the bytes. `pnpm check:size-budget` measures it
+(the minified production bundle of the built entry with `lit-html` included, gzip level 9) and also fails
+when the budget sits more than 10% above the size, so the budget is lowered whenever the entry shrinks. The
+same file budgets every subpath the same way.
 
 The included names and their reasons:
 
@@ -964,7 +967,7 @@ The included names and their reasons:
   entry that hands out instances must export their type. Both are already in the module graph, so
   neither costs bytes.
 - `signal`, `computed` and `effect` are the reactive primitives every basic example reads or writes,
-  with the types needed to annotate them.
+  with the types needed to annotate them and their options.
 - `untrack`, `batch`, `onCleanup` and `readonly` are the signal helpers a component's own code calls:
   SB203 and SB205 name `untrack()` as their fix. They live in `signals.ts` beside the primitives, so
   they add no module.
@@ -976,23 +979,35 @@ The included names and their reasons:
   imports it from here. `trustedHtml` and `trustedUrl` are the way past the guard of `render`, which
   this entry exports.
 - Manual registration, `visuallyHiddenClass`, `resolveTextDirection` and the icon functions are
-  exported at root-barrel parity rather than at the minimum their callers import.
-- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, which
-  `animation-controller.ts` re-exports, so a native `Element.animate` caller (the virtual list's
-  re-rank slide, `@statebloom/ui`'s drawer) times itself by the tokens without loading `motion`.
+  exported complete rather than at the minimum their callers import. `text-direction.ts` and
+  `define-element.ts` import nothing, `visually-hidden.ts` imports `cx.js`, and `icon.ts` imports
+  `lit-html` and `cx.js`, both already in the graph.
+- The `MOTION_*` timing tokens live in the dependency-free `motion-tokens.ts`, so a native
+  `Element.animate` caller (the virtual list's re-rank slide, `@statebloom/ui`'s drawer) times itself by
+  the tokens without loading `motion`. `/animation` does not repeat them.
+- `announce`, `teardownAnnouncer`, `skipLink` and `installUnregisteredElementCheck` are what the scaffold
+  puts on the page around its components: a screen-reader message, its reset between tests, the link past
+  the navigation and the warning for a component nobody registered. Each is a leaf with small helpers
+  behind it. Together they add 1.9 kB to the gzipped entry (0.9, 0.4 and 0.6 kB), and a bundle that does not
+  call them has none of it.
 
 The excluded names and their reasons:
 
 - `MountHost`, `ReactiveController` and `ReactiveControllerHost` belong to the separate behavior-enhancement
-  path. `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
-  from a `state()` factory, but a `/view`-only consumer cannot name those base types to declare a
-  controller of its own.
-- `AnchorController` and `AnimationController` are the weight this entry exists to shed.
-- Forms, overlays, table, virtual list, latency budget, context and announcer are separate concerns,
-  each with its own subpath (`/forms`, `/overlays`, `/table`, `/virtual-list`, `/latency-budget`,
-  `/context`, `/announcer`). Anchored positioning has `/anchor`.
-- Dev-only instrumentation, HMR and unregistered-element-check helpers are opt-in tooling outside
-  this entry's contract.
+  path (`/controllers`). `DefineViewHost` extends `ReactiveControllerHost`, so its members stay callable
+  from a `state()` factory, and code that declares a controller of its own imports that entry. The type of
+  the `scheduler` option, `UpdateScheduler`, is there too, beside the other host that takes one.
+- `FormAssociation` and `FormViewHost`, which the types of `defineView` mention, are on `/forms` with the
+  `formValue()` that makes the one and gives a component the other.
+- `AnchorController` and `AnimationController` load a package each (`/anchor`, `/animation`).
+- Forms, overlays, the in-page primitives, table, virtual list, async work, latency budget and context are
+  separate concerns, each with its own subpath.
+- Instrumentation, the profiler and hot reload are the work of tools (`/dev`). A page without a bundler
+  would fetch them to no use.
+
+Two subpaths repeat names of the root. `/signals` is the reactivity core for code that must not load the
+renderer, such as a store or a worker, and `defineView` is of no use without signals. `/announcer` is what
+`@statebloom/ui` loads to speak one message, and `announce()` is what an application calls most.
 
 ## virtual-list.ts
 
@@ -1115,11 +1130,11 @@ because Chromium does not run the restore callback for `null` (#631).
 
 ## forms/form-value.ts
 
-`formAssociated: true` would need `defineView` to import the form code, and a page that loads `/view`
-from an import map fetches the static graph of that entry without tree shaking. So the option takes a
+`formAssociated: true` would need `defineView` to import the form code, and a page that loads the root
+entry from an import map fetches the static graph of that entry without tree shaking. So the option takes a
 value from `/forms` that brings the code with it. `defineView` hands it the class it generated and
-registers the class it returns, which costs the lean entry one optional call.
-`src/subpath-graph.node.test.ts` keeps `src/forms/` out of the graph of `/view`.
+registers the class it returns, which costs the root entry one optional call.
+`src/subpath-graph.node.test.ts` keeps `src/forms/` out of the graph of the root entry.
 
 The returned class extends the generated one and not the reverse. The generated class has its
 lifecycle in module functions that know nothing about forms, and a base class below it could not see the

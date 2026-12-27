@@ -289,7 +289,7 @@ describe('sourceHash', () => {
     const view = 'packages/view/src';
     write(
       root,
-      `${view}/view.ts`,
+      `${view}/index.ts`,
       "export { signal } from './signals.js';\nexport { defineView } from './define-view.js';\n"
     );
     write(
@@ -313,7 +313,7 @@ describe('sourceHash', () => {
       write(root, `examples/gallery/src/sections/${id}.ts`, code);
     section(
       'badge',
-      "import { badge } from '@statebloom/ui/badge';\nimport { signal } from '@statebloom/view/view';\nexport const section = [badge, signal];\n"
+      "import { badge } from '@statebloom/ui/badge';\nimport { signal } from '@statebloom/view';\nexport const section = [badge, signal];\n"
     );
     section(
       'picker',
@@ -321,7 +321,7 @@ describe('sourceHash', () => {
     );
     section(
       'panel',
-      "import { defineView } from '@statebloom/view/view';\nexport const section = defineView();\n"
+      "import { defineView } from '@statebloom/view';\nexport const section = defineView();\n"
     );
     return root;
   };

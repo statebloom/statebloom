@@ -18,7 +18,7 @@ import {
   trustedHtml,
   trustedUrl,
   type TemplateResult,
-} from './view.js';
+} from './index.js';
 
 /** Bound as text. `nothing` is cast to it, for the render before an update. */
 type Payload = string;

@@ -24,44 +24,48 @@ independent halves that compose but do not depend on each other beyond the share
 
 ## Entry points
 
-| Entry point                       | For                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Stability                                                          |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `@statebloom/view`                | The full curated surface: signals, `defineView`, the Reactive Controller protocol, `AnchorController`, `RovingTabindexController`, `createAbortHandle`, `bindProjection`, the `VirtualList` renderer, and the re-exported lit-html templating primitives.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Stable, curated public API.                                        |
-| `@statebloom/view/view`           | The lean authoring path: `defineView`, `signal`/`computed`/`effect`/`batch`/`untrack`/`onCleanup`/`readonly`, `html`/`svg`/`nothing`/`ifDefined`/`live`/`render`, `keyedRepeat`/`createRef`/`ref`, `fromObject`/`cx`/`safeUrl`/`trustedHtml`/`trustedUrl`, manual registration (`defineElement`/`tag`/`configureTagPrefix`), `visuallyHiddenClass`, `resolveTextDirection`, the icon functions and the `MOTION_*` timing tokens. Its bundled module graph never reaches `@floating-ui/dom` or `motion` (only reachable via `AnchorController`/`AnimationController`), for a browser import-map consumer that loads a specifier directly with no bundler tree-shaking. See `src/view.ts`'s header and `pnpm check:create-statebloom-nobuild`. | Stable — tree-shakeable subset of the root export; graph-checked.  |
-| `@statebloom/view/signals`        | Just the reactivity core (`signal`/`computed`/`effect`/`batch`/`untrack`/`on`), for a consumer that wants reactivity without the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Stable — tree-shakeable subset of the root export.                 |
-| `@statebloom/view/element`        | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. An application component uses `defineView`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Subpath only; not in the root barrel.                              |
-| `@statebloom/view/latency-budget` | The `measureBudget`/`assertWithinBudget` gate, standalone and engine-free — usable from anywhere that needs a timing budget without pulling in signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                                                                                                                                    | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/messages`       | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Subpath only; not in the root barrel.                              |
-| `@statebloom/view/overlays`       | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                                                                                                                                        | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`) and their types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/context`        | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/announcer`      | `announce`, `mountAnnouncer` and `teardownAnnouncer`, the screen-reader announcer, with its options and timing constants. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Stable; a tree-shakeable subset of the root export, graph-checked. |
-| `@statebloom/view/anchor`         | `AnchorController` and its engine, options and `Placement` types, for anchored positioning without `AnimationController`. Its only third-party import is `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable; a tree-shakeable subset of the root export, graph-checked. |
+An application imports from the root, `@statebloom/view`, and that is enough to write components. Each of
+the other entries is one advanced subject that you add when you need it. Every entry is public API. An
+export is on one entry only; the names that `/signals` and `/announcer` share with the root are the
+exception. `npx --no statebloom-help <export>` prints the entry of a name, and the
+[API reference](https://docs.statebloom.dev/api/view/) marks each export as core or advanced.
 
-### `/element`, `/overlays`, `/forms`, `/messages` and `/latency-budget` are subpath-only
+| Entry point                       | For                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@statebloom/view`                | **The core.** Components (`defineView`), signals (`signal`, `computed`, `effect`, `batch`, `untrack`, `onCleanup`, `readonly`, `fromObject`), templates (`html`, `svg`, `render`, `nothing`, `ifDefined`, `live`, `keyedRepeat`, `createRef`, `ref`, `cx`, `styleProperties`, `safeUrl`, `trustedHtml`, `trustedUrl`), registration (`defineElement`, `tag`, `configureTagPrefix`), icons, `visuallyHiddenClass`, `resolveTextDirection`, the `MOTION_*` timing tokens, and what the page around them needs: `announce`, `teardownAnnouncer`, `skipLink`, `installUnregisteredElementCheck`. No third-party package but lit-html. |
+| `@statebloom/view/primitives`     | The headless elements that are part of the page: accordion, radio group, toggle group and split pane (`defineAccordion`, `defineRadioGroup`, `defineToggleGroup`, `defineResizable`), and `CompoundHostElement` with `CustomStates` to build one of your own.                                                                                                                                                                                                                                                                                                                                                                     |
+| `@statebloom/view/overlays`       | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                             |
+| `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, `formValue()`, which makes a `defineView` element a form control, and `formControl()`, which gives a class the members of one. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                         |
+| `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`, `virtualList()`), and `bindProjection`, which feeds either from a live query, with `coalesce` and the `ProjectionDelta` type.                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`, `table()`) and `applyTableQuery`, with their types.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `@statebloom/view/async`          | Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent` and `createDebouncedCallback`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@statebloom/view/context`        | The Context Protocol pair: `createContext`, `ContextProvider`, `ContextConsumer`, `ContextRequestEvent` and `consume`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `@statebloom/view/controllers`    | The Reactive Controller protocol (`ReactiveController`, `ReactiveControllerHost`), `MountHost` to attach a controller to an element `defineView` did not make, and `RovingTabindexController`.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `@statebloom/view/anchor`         | `AnchorController` and its engine, options and `Placement` types, for anchored positioning. Loads `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `@statebloom/view/animation`      | `AnimationController`, `springTransition` and their types. Loads `motion`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@statebloom/view/announcer`      | The whole screen-reader announcer: the `announce` and `teardownAnnouncer` of the root, `mountAnnouncer`, and the timing constants.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `@statebloom/view/messages`       | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `@statebloom/view/signals`        | The whole reactivity core without the renderer: the signal functions of the root, `on`, `unowned`, the inspection functions, `keyedMap` and `reducerSignal`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `@statebloom/view/element`        | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. An application component uses `defineView`.                                                                                                                                                                                                                                                                                                                                                                 |
+| `@statebloom/view/latency-budget` | The `measureBudget`/`assertWithinBudget` gate and `observeInputLatency`, without signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `@statebloom/view/dev`            | Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `@statebloom/view/pre-upgrade`    | `preUpgradeCss(prefix)`, for a build script; see [Before the elements are defined](#before-the-elements-are-defined).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
-The overlay shells (`OverlayElement`, `PopoverElement`, `ToasterElement`, `ComboboxElement`, the `Select`
-family and the rest; their surface classes are Tailwind utilities inside this package's `dist`, so a Tailwind v4
-host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file), the form primitives (`field`, `FormAssociatedElement`, `formClasses`, …), the message catalog (`provideMessages`, `messageLocale`, …) and the
-latency-budget gate (`measureBudget`, `setBudgetMode`, …) are exported only from
-`@statebloom/view/overlays`, `@statebloom/view/forms`, `@statebloom/view/messages` and `@statebloom/view/latency-budget`.
-The root barrel does not re-export them.
+A page without a bundler (an import map, a CDN) fetches the whole module graph of an entry, whichever
+names it uses. Only `/animation` reaches `motion`, and only `/anchor` and `/overlays` reach
+`@floating-ui/dom`; `src/subpath-graph.node.test.ts` checks that for every entry. `/animation` is apart
+from the `MOTION_*` tokens, which are on the root, so timing a native `Element.animate` loads no engine.
+
+The surface classes of `/overlays` are Tailwind utilities inside this package's `dist`, so a Tailwind v4
+host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file.
 
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
 code. `ContextMenuElement`'s `show(point)` takes viewport coordinates; without one it opens at its
 trigger. Whichever control called, focus returns to
 the element's trigger.
 
-`/virtual-list`, `/table`, `/context`, `/announcer` and `/anchor` are the opposite: each re-exports
-one concern of the root barrel under the same names, so a page loading it with no bundler (an import
-map, a CDN) fetches that concern's module graph instead of the whole barrel, whose graph includes
-`motion` and `@floating-ui/dom`. `src/subpath-graph.node.test.ts` checks which of those two each subpath
-reaches.
-
-This package has no separate API-inventory doc: `src/index.ts`, the file `exports['.']` points at, is the
-authoritative inventory: every export there carries a comment naming what it is and why it exists.
+This package has no separate API-inventory doc: the files that `exports` in `package.json` points at are
+the inventory, `src/index.ts` for the core, and each says in its header what belongs in it.
 The other two generic-core packages sit alongside this one:
 [`@statebloom/local-first`](../local-first) (the data-layer core) and [`@statebloom/boundaries`](../boundaries) (the boundary
 contract types both `@statebloom/local-first` and this package type-check against without depending on each other).
@@ -94,14 +98,14 @@ run the test in a DOM environment (happy-dom, jsdom).
 `@statebloom/boundaries`'s boundary types (`ProjectionDelta`, `ProjectionSource`) are consumed as **type-only**
 imports, but the published `.d.ts` files import them, so `@statebloom/boundaries` is a regular `dependency` (a
 consumer's compiler resolves it from its own `node_modules`; without it `ProjectionSource` silently becomes `any`
-under `skipLibCheck`). Nothing from it ships in this package's runtime output. The root entry re-exports
+under `skipLibCheck`). Nothing from it ships in this package's runtime output. `/virtual-list` re-exports
 `ProjectionDelta` as a type, so typing a delta for `VirtualList.apply` or `DeltaSink.apply`
 needs no direct dependency on `@statebloom/boundaries`.
 
 ### TypeScript settings
 
 Every entry point type-checks with TypeScript's default `"skipLibCheck": false`.
-`src/lib-check.node.test.ts` type-checks a consumer that imports all six with that setting.
+`src/lib-check.node.test.ts` type-checks a consumer that imports all of them with that setting.
 
 ## Supported environments
 
@@ -147,7 +151,8 @@ StateBloom's authoring surface is exactly **two idioms**:
 2. **The `ReactiveController` protocol** (ADR-0006): the unit of composable _behavior_. A controller
    implements the `hostConnected`/`hostDisconnected`/`hostUpdate`/`hostUpdated` lifecycle edges against
    a `ReactiveControllerHost` (`MountHost` for a headless, non-element mount), using Lit's exact member
-   names for structural interop. `AnchorController` and `RovingTabindexController` are the shipped catalog.
+   names for structural interop. The protocol is on `@statebloom/view/controllers`. `RovingTabindexController`
+   (same entry), `AnchorController` (`/anchor`) and `AnimationController` (`/animation`) are the shipped catalog.
 
 **`mount*(container, …) => Dispose` is not part of the public authoring surface.** It is an internal
 adapter pattern: a five-line façade that creates a `MountHost`, attaches the relevant controllers, and
@@ -180,8 +185,8 @@ which returns it.
 `html`/`svg`/`render`/`nothing`/`ifDefined` cover the templating basics. Four more ordinary-authoring
 needs are covered here: identity-keyed lists, stable DOM references, inline styles a strict CSP
 allows, and `defineView.template`'s return type. **Do not import `lit-html` or
-`lit-html/directives/*` directly**: every curated helper below is re-exported through this
-package's own root barrel (`@statebloom/view`), as `html`/`ifDefined` are, so lit-html stays an
+`lit-html/directives/*` directly**: every curated helper below is exported from this
+package's root entry (`@statebloom/view`), as `html`/`ifDefined` are, so lit-html stays an
 implementation detail that your code never takes as a dependency.
 
 - **`keyedRepeat(items, keyFn, itemTemplate)`**: identity-keyed list rendering. React-style
@@ -628,7 +633,8 @@ the "explicit register over module side effect" convention of the devtools demo'
 component:
 
 ```ts
-import { createLazyComponent, defineView, html } from '@statebloom/view';
+import { defineView, html } from '@statebloom/view';
+import { createLazyComponent } from '@statebloom/view/async';
 
 // A module-scope singleton: every consumer that might trigger this load (multiple mounted host
 // elements, a hover-prefetch AND a click) shares ONE `LazyComponent`, so the underlying chunk is
@@ -802,8 +808,8 @@ diagnose by name than by stack trace alone:
   the names of the effects that threw, when any are set.
 - `MountHostFlushLoopError` (the re-entrant flush cap) names the attached controllers' classes; a
   named host also identifies _which_ `MountHost` instance looped, useful when many hosts exist across
-  an app. It and `defineView`'s `DefineViewFlushLoopError` are exported from both the root and `/view`
-  entries, so `instanceof` works without a deep import.
+  an app. It and `defineView`'s `DefineViewFlushLoopError` are both exported from the root
+  entry, so `instanceof` works without a deep import.
 - In development builds, a signal converted to a string (`${count}` in an `html` template, or
   `String(count)`) throws `SignalStringifiedError` during the element's render, naming the signal
   when it has a debug name and pointing at `${count()}`. Browsers report it as an uncaught error
@@ -874,9 +880,8 @@ second copy logs one `console.warn` naming both versions; production bundles con
 
 ## Size budget
 
-Each entry point that matters carries a byte budget, minified + gzip level 9, recorded per `exports`
-subpath in `size-budget.json`: the root barrel, `/element`, `/view` (<!-- generated:view-entry-budget -->18,600<!-- /generated:view-entry-budget --> bytes), `/overlays`,
-`/virtual-list`, `/table`, `/context`, `/announcer` and `/anchor`. `@statebloom/ui`'s
+Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,600<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry and for `/input`, the no-build island's graph, and
 `@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
 `createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.
@@ -885,7 +890,7 @@ browser as one ES module with nothing external (`lit-html`, `motion` and `@float
 counted when the entry reaches them), minified, with `import.meta.env.DEV` false, and the size is that
 output gzipped at level 9. The check fails when a size is over its budget, and when a budget is more
 than 10% above its size, so a shrink gets recorded: lower that entry's budget to the value the message
-suggests (the size plus 5%, rounded up to 50 bytes). `pnpm check:create-statebloom-nobuild` loads the built `/view` entry in a real browser and
+suggests (the size plus 5%, rounded up to 50 bytes). `pnpm check:create-statebloom-nobuild` loads the built root entry in a real browser and
 fails when its module graph reaches any external package other than `lit-html` (so
 `@floating-ui/dom` and `motion` stay out), and the `src/*.prod-bundle.node.test.ts` files fail when a dev-only diagnostic reaches a production bundle.
 
@@ -897,7 +902,6 @@ Numbers from a packaging measurement:
 - The package's `exports` map + `sideEffects: false` add nothing to a host bundle: the measured host
   bundle stayed at exactly 1,353,533 bytes, same content hash, with and without them.
 
-`/signals`, `/latency-budget` and `/forms` have no byte budget.
 Release and compatibility rules:
 [ADR-0040, the StateBloom changelog and breaking-change policy](../../adrs/0040-statebloom-changelog-and-pre-1-0-breaking-changes.md).
 
@@ -922,14 +926,14 @@ consumer would surface.
 - `@statebloom/view/overlays::menubar-element`
 - `@statebloom/view/overlays::select`
 
-Scope note: this list covers `@statebloom/view/overlays` only. The root barrel's own exports
+Scope note: this list covers `@statebloom/view/overlays` only. The exports of the other entries
 (signals, `defineView`, the controller protocol, `createVirtualList`, `createTable`) are not
 listed, because "no direct application caller" carries no information about a reactivity or
 rendering primitive; it is proven by what is built on top of it.
 
 ## Core by design: `reducerSignal` and `keyedMap`
 
-Two root-barrel exports have **no caller in this repository outside their own tests**:
+Two exports of `@statebloom/view/signals` have **no caller in this repository outside their own tests**:
 `reducerSignal` and `keyedMap`. If you look for a call site to learn from, there is none; that is
 intended.
 

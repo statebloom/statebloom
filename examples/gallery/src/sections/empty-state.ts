@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { defineEmptyState, emptyState } from '@statebloom/ui/emptyState';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 export const section: GallerySection = {

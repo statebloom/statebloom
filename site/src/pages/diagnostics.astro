@@ -196,8 +196,9 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   <CodeBlock lang="bash" code={helpCommand} />
   <p>
     For a code it prints the title, the rewrite and the link to its section here. For an export it
-    prints the kind, the signature, the import path and the link to its API reference entry, read from
-    the generated API docs. An unknown name exits non-zero and suggests close matches;
+    prints the kind, the signature, the import statement and the link to its API reference entry, read
+    from the generated API docs. For <code>@statebloom/view</code> it also says whether the export is core,
+    on the root entry, or advanced, on an entry of its own subject. An unknown name exits non-zero and suggests close matches;
     <code>statebloom-help --list</code> prints every code.
   </p>
   <p>
@@ -335,7 +336,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     the lifecycle belongs to a <code>MountHost</code>, which coalesces re-renders and connects and
     disconnects symmetrically. The lint rule <code>mount-host-compose</code> (error) checks only a file
     that imports <code>MountHost</code> or <code>ReactiveController</code> from
-    <code>@statebloom/view</code>; a file without either import is not checked. In such a file it reports an
+    <code>@statebloom/view/controllers</code>; a file without either import is not checked. In such a file it reports an
     exported <a href="/glossary/#mount-star"><code>mount*</code></a> function whose body never mentions <code>MountHost</code>. A function
     that only creates a custom element with <code>document.createElement()</code>, configures it and
     appends it, with no <code>effect()</code> of its own, is not reported: the element's class owns

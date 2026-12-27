@@ -5,7 +5,7 @@ import './test-setup.js';
 import './merge.js';
 import { fieldArray } from '@statebloom/view/forms';
 import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
-import { html, render } from '@statebloom/view/view';
+import { html, render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { button, buttonClass } from './button.js';
 import { defineDatePicker } from './date-picker.js';

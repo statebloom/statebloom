@@ -1,5 +1,5 @@
 // Shared by the tests of the elements that are declared with `declareElement()`.
-import { render, type TemplateResult } from '@statebloom/view/view';
+import { render, type TemplateResult } from '@statebloom/view';
 
 /** The end of this task, when every microtask and mutation observer has run. No clock is involved. */
 export function taskEnd(): Promise<void> {

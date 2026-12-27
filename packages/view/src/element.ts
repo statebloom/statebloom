@@ -2,7 +2,7 @@
 // elements of `@statebloom/ui` and the configurable ones of this package are declared through it, and a
 // design system built the same way can use it. An application component uses `defineView`.
 //
-// It is on no other entry point: `/view` and the root barrel stay as large as an application needs.
+// It is on no other entry point: the root entry stays as large as an application needs.
 
 /**
  * What the event `item-activate` carries, by element. `<sb-command>` adds its entry, and a package with

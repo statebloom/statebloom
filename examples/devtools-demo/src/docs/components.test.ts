@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // What the "Defining components" page says each of its samples (./components.ts) does.
-import type { ElementOf } from '@statebloom/view';
-import { html } from '@statebloom/view';
+import { type ElementOf, html } from '@statebloom/view';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Panel, showMemberCard } from './components.js';
 

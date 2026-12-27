@@ -20,7 +20,7 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     TypeScript and no dev server. The scaffold ships one such page,
     <code>no-build.html</code>: an
     <a href="https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap">import
-    map</a> that points <code>@statebloom/view/view</code> at esm.sh, and a module script that
+    map</a> that points <code>@statebloom/view</code> at esm.sh, and a module script that
     defines the same counter as <a href="/getting-started/#first-component">Getting Started</a>.
   </p>
 
@@ -32,9 +32,9 @@ import { publicSourceUrl } from '../../scripts/lib/public-repo.mjs';
     Serve the folder with any static file server, such as <code>npx serve .</code>, and open
     <code>/no-build.html</code>. Do not open it through <code>npm run dev</code>: Vite's dev server
     transforms modules, which is what the file does without. The page imports
-    <code>@statebloom/view/view</code>, the entry that holds <code>defineView</code>, signals and
-    templates, rather than the package root, which also loads the positioning and animation code and
-    their dependencies.
+    <code>@statebloom/view</code>, the core of the package: <code>defineView</code>, signals and
+    templates. Its other entries, such as <code>@statebloom/view/overlays</code>, load more code, and
+    each needs its own line in the import map.
   </p>
 
   <h2 id="checked">How it is checked</h2>

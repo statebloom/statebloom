@@ -1,4 +1,4 @@
-// The `@statebloom/view/overlays` subpath barrel: the headless overlay shells. The modal
+// The `@statebloom/view/overlays` entry point: the headless overlay shells. The modal
 // `OverlayElement` (native `<dialog>` + focus trap), the non-modal `PopoverElement`, the
 // `TooltipElement` and `MenuElement` (WAI-ARIA APG behavior over light-DOM children), the
 // `ToasterElement` + its framework-free `toast` pub/sub bus, and the `ComboboxElement`
@@ -6,8 +6,7 @@
 // primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: built-in
 // text comes from the message catalog (`@statebloom/view/messages`), and every element registers
 // explicitly through a caller-invoked
-// `defineXxx()` helper (never a module-load side-effect). Also re-exported through the root barrel;
-// this subpath is a tree-shakeable subset of the root export, like `forms` / `signals`.
+// `defineXxx()` helper (never a module-load side-effect). None of it is on the root entry.
 export {
   OverlayElement,
   OVERLAY_DEFAULT_TAG,

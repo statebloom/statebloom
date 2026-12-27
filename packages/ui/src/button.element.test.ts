@@ -3,7 +3,7 @@
 // events reach a listener on the tag.
 import './test-setup.js';
 import axe from 'axe-core';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { button, buttonClass, ButtonElement, defineButton } from './button.js';

@@ -1,7 +1,7 @@
 import { buttonClass } from '@statebloom/ui/button';
 import { tooltipContentClass } from '@statebloom/ui/tooltip';
 import { defineTooltip } from '@statebloom/view/overlays';
-import { html, icon, type TemplateResult } from '@statebloom/view/view';
+import { html, icon, type TemplateResult } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 type Placement = 'bottom' | 'left' | 'right' | 'top';

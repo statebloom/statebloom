@@ -1,6 +1,6 @@
 import { button, type ButtonAttributes } from '@statebloom/ui/button';
 import { defineToaster, toast } from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

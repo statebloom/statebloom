@@ -1,7 +1,7 @@
 import { button } from '@statebloom/ui/button';
 import { drawer, type DrawerPlacement } from '@statebloom/ui/drawer';
 import { input } from '@statebloom/ui/input';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 

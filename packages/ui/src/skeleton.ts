@@ -14,7 +14,7 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 
 /** What `<sb-skeleton>` takes: its attribute and the shared options of `skeleton()`. */

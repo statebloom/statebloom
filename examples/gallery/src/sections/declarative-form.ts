@@ -1,6 +1,6 @@
 import { declarativeForm, defineDeclarativeForm } from '@statebloom/ui/forms';
 import type { FormSchemaIssue, FormSchemaResult } from '@statebloom/view/forms';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

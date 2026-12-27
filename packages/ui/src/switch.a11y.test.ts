@@ -3,7 +3,7 @@ import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { provideMessages } from '@statebloom/view/messages';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { renderInto, taskEnd } from './declared.test.support.js';
 import { loadStyles } from './elements.test.support.js';
 import { defineSwitch, switchControl, SwitchElement } from './switch.js';

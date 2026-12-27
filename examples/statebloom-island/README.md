@@ -52,7 +52,7 @@ It lists `@statebloom/ui`, the `@statebloom/ui/` prefix the page's `@statebloom/
 resolves through, the third-party packages in its dependency closure (`lit-html`, `tailwind-merge`,
 `tslib`, `motion` and its `framer-motion`/`motion-dom`/`motion-utils` parts, `@floating-ui/*`), and
 `@statebloom/view`. The page imports `@statebloom/ui/input`, not the root entry, so the modules it
-loads reach only `@statebloom/view`'s `/view` and `/forms` entries: `motion` and `@floating-ui/*` are
+loads reach only the root, `/element` and `/forms` entries of `@statebloom/view`: `motion` and `@floating-ui/*` are
 never fetched. They stay in the map because the closure is counted from the package manifests, and
 the check below holds the map to that closure; an unused entry costs no request.
 

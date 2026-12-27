@@ -4,7 +4,7 @@
 // depends on this" from the live reactive graph, which the render HUD (counts and frame time) and the
 // inspector's Components tab (declared inputs and state) do not.
 //
-// Data comes from `@statebloom/view`'s `inspectNode`/`getNamedNodes`/`subscribeNodeChanges`, which exist
+// Data comes from `@statebloom/view/signals`' `inspectNode`/`getNamedNodes`/`subscribeNodeChanges`, which exist
 // only in development builds (see `packages/view/src/signal-graph-inspect.ts`): in a production build
 // they return nothing and this panel has nothing to show. A consumer mounts it behind their own dev
 // gate via `installStatebloomDevtools`, so the whole subtree is tree-shaken from production.
@@ -16,15 +16,14 @@
 //
 // Authored as a plain owned element (not `defineView`) to match the sibling overlays in this package.
 import { HTMLElementBase } from './html-element-base.js';
+import { html, nothing, render } from '@statebloom/view';
 import {
   getNamedNodes,
-  html,
   inspectNode,
-  nothing,
-  render,
   subscribeNodeChanges,
-} from '@statebloom/view';
-import type { NodeInspection, NodeRef } from '@statebloom/view';
+  type NodeInspection,
+  type NodeRef,
+} from '@statebloom/view/signals';
 import { pushOpenPanel, removeOpenPanel } from './open-panels.js';
 import { ensureSignalGraphStyles } from './styles.js';
 

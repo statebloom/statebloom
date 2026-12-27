@@ -7,10 +7,10 @@ import { emptyState } from '@statebloom/ui/emptyState';
 import { contextMenuTriggerClass, menuContentClass, menuItemClass } from '@statebloom/ui/menu';
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
 import { spinner } from '@statebloom/ui/spinner';
-import { defineToggleGroup } from '@statebloom/view';
+import { defineToggleGroup } from '@statebloom/view/primitives';
 import { defineContextMenu, defineToaster, toast } from '@statebloom/view/overlays';
 import { createTable } from '@statebloom/view/table';
-import { effect, html, render, signal, type TemplateResult } from '@statebloom/view/view';
+import { effect, html, render, signal, type TemplateResult } from '@statebloom/view';
 
 const menu = (): TemplateResult =>
   html`<div data-context-menu-content aria-label="Row actions" class=${menuContentClass()}>

@@ -23,7 +23,7 @@ import { dirname, join } from 'node:path';
 import { COMPONENT_MAP } from '../../site/scripts/lib/component-pages.mjs';
 import { normaliseSource } from './normalise-source.mjs';
 
-const RUNTIME_ENTRY = 'packages/view/src/view.ts';
+const RUNTIME_ENTRY = 'packages/view/src/index.ts';
 const RUNTIME_NAMES = ['computed', 'defineElement', 'defineView', 'effect', 'render', 'signal'];
 
 /**

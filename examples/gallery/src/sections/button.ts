@@ -5,7 +5,7 @@ import {
   type ButtonVariant,
   defineButton,
 } from '@statebloom/ui/button';
-import { html, icon } from '@statebloom/view/view';
+import { html, icon } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const VARIANTS: ReadonlyArray<[ButtonVariant, string]> = [

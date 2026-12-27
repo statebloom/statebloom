@@ -22,10 +22,12 @@ export const write = (root: string, file: string, text: string): void => {
 export function repository(): string {
   count += 1;
   const root = join(scratch, String(count));
-  const manifest = JSON.stringify({ exports: { './*': { default: './dist/*.js' } } });
+  const manifest = JSON.stringify({
+    exports: { '.': { default: './dist/index.js' }, './*': { default: './dist/*.js' } },
+  });
   write(root, 'packages/ui/package.json', manifest);
   write(root, 'packages/view/package.json', manifest);
-  write(root, 'packages/view/src/view.ts', "export { signal } from './signals.js';\n");
+  write(root, 'packages/view/src/index.ts', "export { signal } from './signals.js';\n");
   write(root, 'packages/view/src/signals.ts', 'export const signal = 1;\n');
   write(
     root,

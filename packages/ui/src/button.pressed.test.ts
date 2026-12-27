@@ -3,7 +3,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { button, type ButtonVariant } from './button.js';
 import { tab } from './tab.test.support.js';
 

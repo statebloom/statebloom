@@ -1,7 +1,7 @@
 // When the value controls report (ADR-0041 §5), with real input, in each engine. One report per tag is in
 // `form-control.conformance.test.ts`; here are the gestures with several steps and what reports nothing.
 import './test-setup.js';
-import { defineAccordion, defineRadioGroup, defineResizable } from '@statebloom/view';
+import { defineAccordion, defineRadioGroup, defineResizable } from '@statebloom/view/primitives';
 import { defineCombobox, defineCommand } from '@statebloom/view/overlays';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { userEvent } from 'vitest/browser';

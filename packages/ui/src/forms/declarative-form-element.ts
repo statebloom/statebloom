@@ -30,14 +30,8 @@
 // (`container-type: inline-size`) and the action row, a descendant, carries the `@sb-md:`
 // variants. `40rem` equals Tailwind's `sm:` viewport threshold (640px), measured against the form's
 // own box instead of the viewport.
-import { eventType } from '@statebloom/view';
 import {
-  declaredOptions,
-  declareElement,
-  elementFactory,
-  type FactoryOptions,
-} from '@statebloom/view/element';
-import {
+  eventType,
   defineElement,
   html,
   ifDefined,
@@ -47,7 +41,13 @@ import {
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
+import {
+  declaredOptions,
+  declareElement,
+  elementFactory,
+  type FactoryOptions,
+} from '@statebloom/view/element';
 import {
   FormAssociatedElement,
   formClasses,

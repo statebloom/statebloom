@@ -13,8 +13,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { page, userEvent } from 'vitest/browser';
 import viewManifest from '../../view/custom-elements.json' with { type: 'json' };
 import uiManifest from '../custom-elements.json' with { type: 'json' };
-import * as view from '@statebloom/view';
 import * as overlays from '@statebloom/view/overlays';
+import * as primitives from '@statebloom/view/primitives';
+import * as table from '@statebloom/view/table';
+import * as virtualList from '@statebloom/view/virtual-list';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
 
@@ -369,8 +371,8 @@ const rows: readonly Row[] = [
 const registered: Array<[tag: string, type: CustomElementConstructor]> = [];
 beforeAll(() => {
   const define = vi.spyOn(customElements, 'define');
-  for (const [name, register] of [view, overlays, ui, forms].flatMap((entry) =>
-    Object.entries(entry as Record<string, unknown>)
+  for (const [name, register] of [primitives, table, virtualList, overlays, ui, forms].flatMap(
+    (entry) => Object.entries(entry as Record<string, unknown>)
   )) {
     // A function that registers an element has a default for every argument; `defineView` has none.
     if (/^define[A-Z]/.test(name) && typeof register === 'function' && register.length === 0) {

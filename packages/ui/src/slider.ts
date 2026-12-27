@@ -50,7 +50,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import type { SliderMessages } from './messages.js';

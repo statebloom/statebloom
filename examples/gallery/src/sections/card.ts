@@ -1,5 +1,5 @@
 import { card, type CardSize, type CardTone, defineCard } from '@statebloom/ui/card';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const TONES: ReadonlyArray<[CardTone, string]> = [

@@ -51,9 +51,9 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
   <p>
     Acquire in <code>hostConnected</code> and release in <code>hostDisconnected</code>. Both run on
     every connect and disconnect, so an element that is moved or removed and put back starts its
-    timer again. <code>@statebloom/view</code> ships <code>RovingTabindexController</code>, which
-    gives a listbox, toolbar or list one Tab stop and moves focus with the arrow keys, Home and End, and
-    <code>AnchorController</code>, which positions a floating element.
+    timer again. <code>RovingTabindexController</code> from <code>@statebloom/view/controllers</code>
+    gives a listbox, toolbar or list one Tab stop and moves focus with the arrow keys, Home and End.
+    <code>AnchorController</code> from <code>@statebloom/view/anchor</code> positions a floating element.
     The <a href="/tutorial/">tutorial</a> adds <code>RovingTabindexController</code> to a component
     in its second stage, and <a href="/accessibility/#keyboard">Keyboard interaction</a> lists the
     keyboard rules it follows.

@@ -1,4 +1,4 @@
-// The `@statebloom/view/forms` subpath barrel: form primitives. It holds the stateless
+// The `@statebloom/view/forms` entry point: form primitives. It holds the stateless
 // `field()`/`fieldA11y()` label↔control primitive, `fieldArray()`, `formErrorSummary()`, and the
 // `FormAssociatedElement` `attachInternals()` base with draft→commit semantics and per-field
 // Zod-issue surfacing, `formControl()`, which gives any element the members of a native form
@@ -7,8 +7,7 @@
 // `@statebloom/view`, never the reverse (design_system_authoring.md §5k Rule 1).
 // No i18n or application coupling: message text comes from the message catalog
 // (`@statebloom/view/messages`), and validation is a plain `FormSchemaResult` discriminated union (no Zod
-// dependency). Also re-exported through the root barrel; this subpath is a tree-shakeable subset of
-// the root export, like `signals` / `latency-budget`.
+// dependency). None of it is on the root entry.
 export { field, fieldA11y, type FieldControlBinding, type FieldOptions } from './field.js';
 export { fieldArray, type FieldArrayOptions } from './field-array.js';
 export {
@@ -41,4 +40,6 @@ export type {
 } from './form-value-types.js';
 export { reportChange, reportChoice, reportInput } from './value-events.js';
 export { formMessageSource } from './form-text.js';
+// Also on `/messages`, which has the texts of every element: a `FormSchemaResult` is made of these issues,
+// and the element's `messages` property takes these texts.
 export type { FormMessages, FormSchemaIssue } from '../messages.js';

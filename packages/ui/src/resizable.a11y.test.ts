@@ -5,7 +5,7 @@
 // writes. The module is styling only (see `resizable.ts`'s file header);
 // `packages/view/src/resizable.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineResizable, type ResizableElement } from '@statebloom/view';
+import { defineResizable, type ResizableElement } from '@statebloom/view/primitives';
 import {
   resizableClass,
   resizableGutterClass,

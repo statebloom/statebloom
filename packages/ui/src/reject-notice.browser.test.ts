@@ -19,7 +19,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 // The entry is written to a temporary directory, where a bare `@statebloom/view` does not resolve.
-const viewPath = resolve(here, '../node_modules/@statebloom/view/dist/view.js');
+const viewPath = resolve(here, '../node_modules/@statebloom/view/dist/index.js');
 
 // The application re-renders on the next animation frame, as a signals renderer does, so the
 // notice leaves the list after the click handler has returned.

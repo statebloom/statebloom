@@ -20,7 +20,8 @@
 // the entire package out. There is no mutable global registration that survives into prod. The
 // runtime check in `installStatebloomDevtools` is a second line for a build that imports it anyway;
 // it does not remove the code from the bundle.
-import { defineElement, installRuntimeProfiler, tag } from '@statebloom/view';
+import { defineElement, tag } from '@statebloom/view';
+import { installRuntimeProfiler } from '@statebloom/view/dev';
 import { isProductionEnvironment } from './environment.js';
 import type { StoreSource } from './store-source.js';
 import type { IntentLogSource } from './intent-log-source.js';

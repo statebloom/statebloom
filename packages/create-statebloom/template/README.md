@@ -148,7 +148,7 @@ This scaffold's default path (`npm install && npm run dev`) runs through Vite. S
 elements need none of that to work — `no-build.html`, next to this README, is a single
 hand-authored HTML file with no TypeScript and no build step: an [import
 map](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/script/type/importmap)
-pointing `@statebloom/view/view` at `https://esm.sh/@statebloom/view@0.1.0/view?dev`, and an inline `<script
+pointing `@statebloom/view` at `https://esm.sh/@statebloom/view@0.1.0?dev`, and an inline `<script
 type="module">` registering the same click counter as
 `src/hello-counter.ts` above, verbatim in behavior.
 
@@ -282,7 +282,7 @@ provides the binary). They catch mistakes that otherwise show only in the browse
 - a hand-built dialog, menu, popover or tooltip instead of the library one (SB403, warning),
 - `as any` on data read from a store (SB501, error),
 - an exported `mount*` function that composes no `MountHost`, in a file that imports `MountHost` or
-  `ReactiveController` from `@statebloom/view` (SB106, error); other files are not checked,
+  `ReactiveController` from `@statebloom/view/controllers` (SB106, error); other files are not checked,
 - a bare `customElements.define('x-tag', …)` instead of `defineElement` (error),
 - a `@click` on an element a keyboard cannot reach: not a `<button>`, `<a href>` or other native control,
   and with no `role`, `tabindex` or key handler in the tag (warning),

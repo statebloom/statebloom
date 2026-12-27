@@ -16,7 +16,7 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 import { TONE_FORCED_COLORS_CLASS } from './tone-forced-colors.js';
 

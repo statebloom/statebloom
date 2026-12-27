@@ -1,10 +1,7 @@
-// Behavioral proof for the lean `@statebloom/view/view` entry point. Every import below comes from
-// `./view.js` only (never `./index.js` or any other sibling module directly): an external consumer
-// that imports defineView/html/signal only from @statebloom/view/view can define a custom element,
-// render it, and update it reactively, exercised as a real DOM test rather than asserted from the
-// module graph alone. `pnpm check:create-statebloom-nobuild` proves the built entry's graph never
-// reaches `@floating-ui/dom`/`motion`; this file proves the curated surface is sufficient to author
-// a working component, mirroring `define-view.test.ts`'s first three cases against the root export.
+// Behavioral proof for the root entry point. Every import below comes from `./index.js` only, never
+// from a sibling module: an application that imports nothing but `@statebloom/view` can define a custom
+// element, render it, and update it reactively. `subpath-graph.node.test.ts` holds what the entry's
+// graph reaches, and `entry-surface.node.test.ts` which names it has.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, freshTag as statebloomFreshTag, mountElement } from '@statebloom/testing';
 import {
@@ -23,15 +20,15 @@ import {
   ref,
   signal,
   untrack,
-} from './view.js';
+} from './index.js';
 
-const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-view-entry-test');
+const freshTag = (): `${string}-${string}` => statebloomFreshTag('sb-root-entry-test');
 
 afterEach(() => {
   cleanup();
 });
 
-describe('@statebloom/view/view', () => {
+describe('@statebloom/view', () => {
   it('defineView + html + signal render into the element light DOM on connect', () => {
     const tag = freshTag();
     defineView({
@@ -77,7 +74,7 @@ describe('@statebloom/view/view', () => {
     expect(el.querySelector('.d')?.textContent).toBe('1 -> 2');
   });
 
-  it('keyedRepeat/createRef/ref/fromObject/cx are usable together from the view entry alone', () => {
+  it('keyedRepeat/createRef/ref/fromObject/cx are usable together from the root entry alone', () => {
     const tag = freshTag();
     defineView({
       tag,
@@ -125,7 +122,7 @@ describe('@statebloom/view/view', () => {
     expect(box.checked).toBe(true);
   });
 
-  it('untrack, batch, onCleanup and readonly work from the view entry alone', () => {
+  it('untrack, batch, onCleanup and readonly work from the root entry alone', () => {
     const a = signal(1);
     const b = signal(1);
     const runs: number[] = [];

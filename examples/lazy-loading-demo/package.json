@@ -4,7 +4,7 @@
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "description": "Demo: interaction-triggered lazy loading and code-splitting with @statebloom/view's createLazyComponent — a defineView host with a \"Load\" button demonstrating pending/error/success states (accessible status, error, and focus handling) and dedup across multiple independently-mounted consumers sharing one lazily-loaded chunk. Isolated example package with no app coupling.",
+  "description": "Demo: interaction-triggered lazy loading and code-splitting with createLazyComponent of @statebloom/view/async — a defineView host with a \"Load\" button demonstrating pending/error/success states (accessible status, error, and focus handling) and dedup across multiple independently-mounted consumers sharing one lazily-loaded chunk. Isolated example package with no app coupling.",
   "main": "./dist/lazy-panel-loader.js",
   "types": "./dist/lazy-panel-loader.d.ts",
   "scripts": {

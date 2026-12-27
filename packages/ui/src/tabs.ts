@@ -40,7 +40,7 @@ import {
   resolveTextDirection,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { hasCommandModifier } from './modifier-keys.js';
 import { reportChoice } from '@statebloom/view/forms';
 

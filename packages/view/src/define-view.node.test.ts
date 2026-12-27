@@ -3,7 +3,7 @@
 // during SSR or from a node-environment test executes that call without a DOM.
 import { describe, expect, it } from 'vitest';
 import { defineElement } from './define-element.js';
-import { defineView, html } from './view.js';
+import { defineView, html } from './index.js';
 
 describe('defineView without a DOM', () => {
   it('imports every entry point without a DOM', async () => {
@@ -13,8 +13,19 @@ describe('defineView without a DOM', () => {
     // outcome per entry rather than the whole file failing on the first throwing import.
     for (const [name, load] of [
       ['.', () => import('./index.js')],
-      ['./view', () => import('./view.js')],
-      ['./signals', () => import('./signals.js')],
+      ['./signals', () => import('./signals-entry.js')],
+      ['./element', () => import('./element.js')],
+      ['./messages', () => import('./messages.js')],
+      ['./async', () => import('./async.js')],
+      ['./controllers', () => import('./controllers.js')],
+      ['./primitives', () => import('./primitives.js')],
+      ['./virtual-list', () => import('./virtual-list-entry.js')],
+      ['./table', () => import('./table-entry.js')],
+      ['./context', () => import('./context.js')],
+      ['./announcer', () => import('./announcer.js')],
+      ['./anchor', () => import('./anchor-controller.js')],
+      ['./animation', () => import('./animation-controller.js')],
+      ['./dev', () => import('./dev.js')],
       ['./forms', () => import('./forms/index.js')],
       ['./overlays', () => import('./overlays/index.js')],
       ['./latency-budget', () => import('./latency-budget.js')],
@@ -28,8 +39,19 @@ describe('defineView without a DOM', () => {
     }
     expect(outcomes).toEqual({
       '.': 'ok',
-      './view': 'ok',
       './signals': 'ok',
+      './element': 'ok',
+      './messages': 'ok',
+      './async': 'ok',
+      './controllers': 'ok',
+      './primitives': 'ok',
+      './virtual-list': 'ok',
+      './table': 'ok',
+      './context': 'ok',
+      './announcer': 'ok',
+      './anchor': 'ok',
+      './animation': 'ok',
+      './dev': 'ok',
       './forms': 'ok',
       './overlays': 'ok',
       './latency-budget': 'ok',

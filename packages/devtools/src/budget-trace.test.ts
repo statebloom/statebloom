@@ -1,4 +1,4 @@
-// `measureBudget` (`@statebloom/view`) with `@statebloom/observe`'s span and buffer: the composition
+// `measureBudget` (`@statebloom/view/latency-budget`) with `@statebloom/observe`'s span and buffer: the composition
 // an inspector reads when an overrun report arrives. Lives here because devtools depends on both.
 import { describe, expect, it } from 'vitest';
 import { measureBudgetAsync, type BudgetReport } from '@statebloom/view/latency-budget';

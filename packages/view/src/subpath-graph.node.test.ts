@@ -6,8 +6,8 @@
 // entry that reaches `animation-controller.ts` costs it the whole `motion` graph, and one that
 // reaches `anchor-controller.ts` costs it `@floating-ui/dom`. Each subpath's source is bundled with
 // every package left external, and the packages its static imports reach (dynamic `import()` is not
-// followed: a page loads those only when they run) are compared with what that subpath needs. The
-// root barrel is the control: it reaches both.
+// followed: a page loads those only when they run) are compared with what that subpath needs. `/anchor`
+// and `/animation` are the control: each reaches its own. An entry without a row here fails.
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,23 +69,73 @@ async function graphOf(entry: string): Promise<{ modules: string[]; packages: st
 const heavyPackagesOf = async (entry: string): Promise<string[]> =>
   (await graphOf(entry)).packages.filter((name) => HEAVY[name] === true);
 
+const HEAVY_PACKAGES: ReadonlyArray<readonly [subpath: string, packages: readonly string[]]> = [
+  ['.', []],
+  ['./signals', []],
+  ['./element', []],
+  ['./messages', []],
+  ['./async', []],
+  ['./controllers', []],
+  ['./primitives', []],
+  ['./latency-budget', []],
+  ['./forms', []],
+  ['./virtual-list', []],
+  ['./table', []],
+  ['./context', []],
+  ['./announcer', []],
+  ['./anchor', ['@floating-ui/dom']],
+  ['./animation', ['motion']],
+  ['./overlays', ['@floating-ui/dom']],
+  ['./dev', []],
+  ['./pre-upgrade', []],
+];
+
 describe('the heavy packages each subpath loads', () => {
-  it.each([
-    ['./signals', []],
-    ['./view', []],
-    ['./element', []],
-    ['./messages', []],
-    ['./latency-budget', []],
-    ['./forms', []],
-    ['./virtual-list', []],
-    ['./table', []],
-    ['./context', []],
-    ['./announcer', []],
-    ['./anchor', ['@floating-ui/dom']],
-    ['./overlays', ['@floating-ui/dom']],
-    ['.', ['@floating-ui/dom', 'motion']],
-  ])('%s reaches %j', async (subpath, expected) => {
+  it.each(HEAVY_PACKAGES)('%s reaches %j', async (subpath, expected) => {
     expect(await heavyPackagesOf(sourceOf(subpath))).toEqual(expected);
+  });
+
+  it('covers every module entry of the package', () => {
+    const entries = Object.keys(manifest.exports).filter((subpath) => !subpath.endsWith('.css'));
+    expect(HEAVY_PACKAGES.map(([subpath]) => subpath).sort()).toEqual(entries.sort());
+  });
+});
+
+// The root entry is what every application and every no-build page loads, so nothing that has a subpath
+// of its own may come with it, beside the leaf modules both share.
+describe('the graph of the root entry', () => {
+  it('has the core and none of the modules behind the subpaths', async () => {
+    const { modules } = await graphOf(sourceOf('.'));
+    expect(modules).toContain('src/define-view.ts');
+    const advanced = new Set([
+      'src/accordion.ts',
+      'src/anchor-controller.ts',
+      'src/animation-controller.ts',
+      'src/async-resource.ts',
+      'src/compound-host-element.ts',
+      'src/context.ts',
+      'src/declared-element.ts',
+      'src/declared-options.ts',
+      'src/define-view-hmr.ts',
+      'src/define-view-instrumentation.ts',
+      'src/grid-view.ts',
+      'src/keyed-map.ts',
+      'src/latency-budget.ts',
+      'src/lazy-component.ts',
+      'src/messages.ts',
+      'src/radio-group.ts',
+      'src/reactive-controller.ts',
+      'src/reducer-signal.ts',
+      'src/render-profiler.ts',
+      'src/resizable.ts',
+      'src/roving-tabindex-controller.ts',
+      'src/table.ts',
+      'src/toggle-group.ts',
+      'src/virtual-list.ts',
+    ]);
+    expect(
+      modules.filter((module) => advanced.has(module) || /^src\/(forms|overlays)\//.test(module))
+    ).toEqual([]);
   });
 });
 
@@ -94,8 +144,8 @@ describe('the heavy packages each subpath loads', () => {
 describe('the code behind formAssociated', () => {
   const FIELD_MODULES = ['src/forms/form-control.ts', 'src/forms/form-value.ts'];
 
-  it('is not in the graph of ./view or ./signals', async () => {
-    for (const subpath of ['./view', './signals']) {
+  it('is not in the graph of the root entry or ./signals', async () => {
+    for (const subpath of ['.', './signals']) {
       const { modules } = await graphOf(sourceOf(subpath));
       expect(
         modules.filter((module) => module.startsWith('src/forms/')),
@@ -104,9 +154,8 @@ describe('the code behind formAssociated', () => {
     }
   });
 
-  it('comes with ./forms, and the root barrel does not load formValue()', async () => {
+  it('comes with ./forms', async () => {
     const forms = (await graphOf(sourceOf('./forms'))).modules;
     expect(forms).toEqual(expect.arrayContaining(FIELD_MODULES));
-    expect((await graphOf(sourceOf('.'))).modules).not.toContain('src/forms/form-value.ts');
   });
 });

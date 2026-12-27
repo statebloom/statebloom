@@ -5,7 +5,7 @@
 // entry point, the root entry included. With it off, the compiler checks every `.d.ts` file an
 // import reaches, so one dependency `.d.ts` that does not compile under the consumer's `lib` fails
 // the consumer's build.
-// Motion's did (`HTMLWebViewElement`, absent from the `DOM` lib) while the root barrel re-exported
+// Motion's did (`HTMLWebViewElement`, absent from the `DOM` lib) while `@statebloom/view` re-exported
 // Motion's types; `animation-controller.ts` now declares its own.
 //
 // It checks the built declarations (`dist/*.d.ts`), the files a consumer's compiler reads, through
@@ -26,22 +26,48 @@ const tscBin = join(
   'tsc'
 );
 
-const CONSUMER = `import {
+const CONSUMER = `import { defineView, html, signal } from '@statebloom/view';
+import {
   AnimationController,
-  defineView,
-  html,
-  signal,
   springTransition,
   type AnimationOptions,
   type DOMKeyframesDefinition,
-} from '@statebloom/view';
+} from '@statebloom/view/animation';
+import * as anchor from '@statebloom/view/anchor';
+import * as announcer from '@statebloom/view/announcer';
+import * as async from '@statebloom/view/async';
+import * as context from '@statebloom/view/context';
+import * as controllers from '@statebloom/view/controllers';
+import * as dev from '@statebloom/view/dev';
+import * as element from '@statebloom/view/element';
 import * as forms from '@statebloom/view/forms';
 import * as latencyBudget from '@statebloom/view/latency-budget';
+import * as messages from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
+import * as preUpgrade from '@statebloom/view/pre-upgrade';
+import * as primitives from '@statebloom/view/primitives';
 import * as signals from '@statebloom/view/signals';
-import * as view from '@statebloom/view/view';
+import * as table from '@statebloom/view/table';
+import * as virtualList from '@statebloom/view/virtual-list';
 
-export const entries = [forms, latencyBudget, overlays, signals, view];
+export const entries = [
+  anchor,
+  announcer,
+  async,
+  context,
+  controllers,
+  dev,
+  element,
+  forms,
+  latencyBudget,
+  messages,
+  overlays,
+  preUpgrade,
+  primitives,
+  signals,
+  table,
+  virtualList,
+];
 const keyframes: DOMKeyframesDefinition = { opacity: [0, 1], x: ['-8px', null] };
 const transition: AnimationOptions = { duration: 0.2, ease: [0.4, 0, 0.2, 1] };
 const controller = new AnimationController(null);

@@ -1,5 +1,5 @@
 import { defineSwitch, switchControl } from '@statebloom/ui/switch';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

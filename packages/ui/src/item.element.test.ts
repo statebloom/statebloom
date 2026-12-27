@@ -3,7 +3,7 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import { defineDataList } from './data-list.js';
 import { mountElement, update } from './elements.test.support.js';
 import { defineEmptyState } from './emptyState.js';

@@ -3,7 +3,7 @@
 import { defineButton } from '@statebloom/ui/button';
 import { defineSwitch } from '@statebloom/ui/switch';
 import { type ControlAdditions, declaredElement, declareElement } from '@statebloom/view/element';
-import { defineElement, html, nothing } from '@statebloom/view/view';
+import { defineElement, html, nothing } from '@statebloom/view';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';

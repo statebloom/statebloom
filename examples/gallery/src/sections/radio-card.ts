@@ -1,6 +1,6 @@
-import { defineRadioGroup, type RadioGroupElement } from '@statebloom/view';
+import { html, signal } from '@statebloom/view';
+import { defineRadioGroup, type RadioGroupElement } from '@statebloom/view/primitives';
 import { radioCardClass, radioGroupCardClass } from '@statebloom/ui/radio-card';
-import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

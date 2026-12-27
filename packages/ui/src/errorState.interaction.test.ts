@@ -2,7 +2,7 @@
 import './test-setup.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { errorState } from './errorState.js';
 
 afterEach(() => document.body.replaceChildren());

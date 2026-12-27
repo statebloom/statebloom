@@ -23,7 +23,7 @@ import { assertRuntimeCompatibility } from './runtime-compatibility.js';
 const INSTALL_MARKER = '__statebloomInstallHmr';
 const HEADER =
   `import { installDefineViewHotReload as ${INSTALL_MARKER}, ` +
-  `acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view';\n` +
+  `acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev';\n` +
   // Runs before the module body's `defineView(...)` calls (ESM imports hoist above it), so the runtime
   // hook is installed in time for the first definition to register and its instances to track.
   `${INSTALL_MARKER}();\n`;

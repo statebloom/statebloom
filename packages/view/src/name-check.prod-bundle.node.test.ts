@@ -74,7 +74,14 @@ async function bundle(entry: string, nodeEnv: 'development' | 'production'): Pro
   return output;
 }
 
-const ENTRIES = ['./element.js', './index.js', './overlays/index.js', './forms/index.js'];
+const ENTRIES = [
+  './element.js',
+  './primitives.js',
+  './table-entry.js',
+  './virtual-list-entry.js',
+  './overlays/index.js',
+  './forms/index.js',
+];
 const CHECK = ['checkName', 'has no accessible name', 'SB405', 'unnamed-control'];
 
 describe.each(ENTRIES)('a production bundle of %s drops the name check', (entry) => {

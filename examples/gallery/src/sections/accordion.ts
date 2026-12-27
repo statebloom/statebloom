@@ -5,8 +5,8 @@ import {
   accordionPanelClass,
   accordionTriggerClass,
 } from '@statebloom/ui/accordion';
-import { defineAccordion } from '@statebloom/view';
-import { html, type TemplateResult } from '@statebloom/view/view';
+import { html, type TemplateResult } from '@statebloom/view';
+import { defineAccordion } from '@statebloom/view/primitives';
 import type { GallerySection } from '../section.js';
 
 interface Entry {

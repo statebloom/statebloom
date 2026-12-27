@@ -31,7 +31,7 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 
 /** What `<sb-item>` takes: its attributes, its properties and the shared options of `item()`. */

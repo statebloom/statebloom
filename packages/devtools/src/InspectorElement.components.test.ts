@@ -1,13 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  defineView,
-  html,
-  installDefineViewProfiler,
-  resetInspectables,
-  signal,
-  tag as resolveTag,
-} from '@statebloom/view';
+import { defineView, html, signal, tag as resolveTag } from '@statebloom/view';
+import { installDefineViewProfiler, resetInspectables } from '@statebloom/view/dev';
 import { InspectorElement } from './InspectorElement.js';
 
 // Aliased on import (`resolveTag`) — every `it` below declares its own local `const tag = freshTag()`

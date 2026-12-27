@@ -19,7 +19,7 @@ describe('injectDefineViewHmr', () => {
     expect(out).not.toBeNull();
     // Install runs before the module body (the runtime hook must be set before the defineView call).
     expect(out).toContain(
-      "import { installDefineViewHotReload as __statebloomInstallHmr, acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view';"
+      "import { installDefineViewHotReload as __statebloomInstallHmr, acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev';"
     );
     expect(out).toContain('__statebloomInstallHmr();');
     // Accept handler is appended, and it must be below the original defineView call.

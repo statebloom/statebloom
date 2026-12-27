@@ -19,7 +19,7 @@ import {
   ref,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
 

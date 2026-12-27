@@ -1,6 +1,6 @@
 import { createVirtualList, defineVirtualList } from '@statebloom/view/virtual-list';
 import { button } from '@statebloom/ui/button';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { mountInto } from '../mount.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

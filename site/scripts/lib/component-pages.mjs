@@ -30,7 +30,7 @@ export const COMPONENT_MAP = {
   accordion: {
     elements: ['sb-accordion', 'sb-accordion-item', 'sb-accordion-trigger', 'sb-accordion-panel'],
     exports: {
-      '@statebloom/view': ['defineAccordion'],
+      '@statebloom/view/primitives': ['defineAccordion'],
       '@statebloom/ui/accordion': [
         'accordionClass',
         'accordionItemClass',
@@ -288,7 +288,7 @@ export const COMPONENT_MAP = {
   'radio-card': {
     elements: ['sb-radio-group', 'sb-radio'],
     exports: {
-      '@statebloom/view': ['defineRadioGroup'],
+      '@statebloom/view/primitives': ['defineRadioGroup'],
       '@statebloom/ui/radio-card': [
         'radioGroupCardClass',
         'radioCardClass',
@@ -317,7 +317,7 @@ export const COMPONENT_MAP = {
   resizable: {
     elements: ['sb-resizable'],
     exports: {
-      '@statebloom/view': ['defineResizable'],
+      '@statebloom/view/primitives': ['defineResizable'],
       '@statebloom/ui/resizable': [
         'resizableClass',
         'resizablePaneClass',
@@ -331,7 +331,7 @@ export const COMPONENT_MAP = {
   'segmented-control': {
     elements: ['sb-toggle-group', 'sb-toggle'],
     exports: {
-      '@statebloom/view': ['defineToggleGroup'],
+      '@statebloom/view/primitives': ['defineToggleGroup'],
       '@statebloom/ui/segmented-control': [
         'segmentedControlClass',
         'segmentedItemClass',

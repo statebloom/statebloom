@@ -38,7 +38,7 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';

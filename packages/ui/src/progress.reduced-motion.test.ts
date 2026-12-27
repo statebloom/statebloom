@@ -6,7 +6,7 @@ import './test-setup.js';
 import type {} from '@vitest/browser-playwright';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { cdp, page, server } from 'vitest/browser';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { progress, type ProgressOptions } from './progress.js';
 
 const emulate = (features: Record<string, string>): Promise<unknown> =>

@@ -38,7 +38,7 @@ import {
   nothing,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { checkboxMarkup, handleCheckboxKey } from './checkbox-markup.js';
 import { cn } from './cn.js';
 import { requiredMarker } from './field-label.js';

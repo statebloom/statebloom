@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createTraceBuffer, type TraceBuffer, type TraceEvent } from '@statebloom/observe';
-import { MountHost } from '@statebloom/view';
+import { MountHost } from '@statebloom/view/controllers';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { flushAsync } from './multitab/testing.js';
 import type { StoreCore, StoreEvent, StoreRequest } from './protocol.js';

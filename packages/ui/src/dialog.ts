@@ -23,7 +23,7 @@
 //     bound `OverlayElement` to its own tag must pass that tag.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`: announcements go through the
 //     shared `announcer.ts`.
-import { html, nothing, tag as resolveTag, type TemplateResult } from '@statebloom/view/view';
+import { html, nothing, tag as resolveTag, type TemplateResult } from '@statebloom/view';
 import { defineOverlay, type OverlayElement, type OverlaySize } from '@statebloom/view/overlays';
 import type { OverlayMessages } from '@statebloom/view/messages';
 import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';

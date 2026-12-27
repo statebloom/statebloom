@@ -29,7 +29,13 @@ const source = (file: string): string => JSON.stringify(resolve(here, file));
 const stylesheet = readFileSync(resolve(here, '../styles.css'), 'utf8');
 
 const entry = `
-import { defineAccordion, defineRadioGroup, defineResizable, defineToggleGroup, html, render } from '@statebloom/view';
+import { html, render } from '@statebloom/view';
+import {
+  defineAccordion,
+  defineRadioGroup,
+  defineResizable,
+  defineToggleGroup,
+} from '@statebloom/view/primitives';
 import { defineCommand, defineContextMenu, defineMenu, defineMenubar, defineSelect } from '@statebloom/view/overlays';
 import { button } from ${source('button.ts')};
 import { checkboxGroup } from ${source('checkbox-group.ts')};

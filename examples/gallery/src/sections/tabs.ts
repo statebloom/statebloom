@@ -1,5 +1,5 @@
 import { defineTabs } from '@statebloom/ui/tabs';
-import { effect, html, signal, type TemplateResult } from '@statebloom/view/view';
+import { effect, html, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 

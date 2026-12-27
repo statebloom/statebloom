@@ -1,5 +1,5 @@
 import { defineSpinner, spinner, type SpinnerSize } from '@statebloom/ui/spinner';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const SIZES: ReadonlyArray<[SpinnerSize, string]> = [

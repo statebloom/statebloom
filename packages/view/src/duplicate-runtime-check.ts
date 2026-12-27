@@ -11,7 +11,7 @@
 // across copies by definition). The copy that finds a list already holding another entry warns once,
 // naming both versions. A third copy stays silent: the first warning already told the reader.
 //
-// Dev-only, and verified absent from production. `index.ts` and `view.ts` call
+// Dev-only, and verified absent from production. `index.ts` calls
 // `noteRuntimeCopy` only inside a bare `process.env.NODE_ENV !== 'production'` branch, so a
 // production bundle folds the call away and `"sideEffects": false` drops this module
 // (`duplicate-runtime-check.prod-bundle.node.test.ts`). Not exported from any package entry point.

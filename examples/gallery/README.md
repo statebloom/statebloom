@@ -65,7 +65,7 @@ section, until you do; the sidebar entry follows from the section itself.
 ### The type
 
 ```ts
-import type { TemplateResult } from '@statebloom/view/view';
+import type { TemplateResult } from '@statebloom/view';
 
 export type GalleryGroup =
   | 'Actions'
@@ -103,7 +103,7 @@ export interface GallerySection {
 - `module` is the specifier a reader copies, starting with `@statebloom/`. A primitive from
   `@statebloom/view` uses its entry point, for example `@statebloom/view/overlays`.
 - `render()` is called once, after the page frame is in the document. It returns one
-  `TemplateResult`. It may create signals (`signal` from `@statebloom/view/view`) and close over them
+  `TemplateResult`. It may create signals (`signal` from `@statebloom/view`) and close over them
   for interactive state; the template re-renders through bindings as usual.
 
 - `keys` is the keyboard table of the primitive: see "Keys" below.
@@ -140,7 +140,7 @@ keys: [
 
 ```ts
 import { badge } from '@statebloom/ui/badge';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 export const section: GallerySection = {
@@ -158,7 +158,7 @@ export const section: GallerySection = {
 ```
 
 Import from the primitive's subpath (`@statebloom/ui/badge`), not the package root, and import
-`html` and the other template helpers from `@statebloom/view/view`. Imports use the `.js` suffix
+`html` and the other template helpers from `@statebloom/view`. Imports use the `.js` suffix
 for local files (`../section.js`).
 
 Such a primitive also has an element (`<sb-badge>`). End the demo with a group headed "As an element"
@@ -283,10 +283,10 @@ tokens (`var(--app-fg)`, `var(--border)`, `var(--surface)`…) so it follows eve
 `@statebloom/ui` names its icons by string and ships none. The gallery supplies a small catalog in
 `src/icons.ts` (`Download`, `Plus`, `User`, `Calendar`, `ArrowLeft`, `ArrowRight`), registered once
 by `src/main.ts` before any section renders. A section uses one with `icon` from
-`@statebloom/view/view`, as a child of the primitive that takes content:
+`@statebloom/view`, as a child of the primitive that takes content:
 
 ```ts
-import { icon } from '@statebloom/view/view';
+import { icon } from '@statebloom/view';
 
 button({}, icon('Download', { size: 'sm' }), 'Export'); // beside a visible label: decorative
 button({ label: 'Add item' }, icon('Plus', { size: 'sm' })); // alone: the button carries the name

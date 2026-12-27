@@ -4,7 +4,7 @@
 // strings select off is present where they expect it. The module is styling only (see `select.ts`'s
 // file header); `packages/view/src/overlays/select.a11y.test.ts` covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import type { CompoundHostElement } from '@statebloom/view';
+import type { CompoundHostElement } from '@statebloom/view/primitives';
 import { defineSelect, type SelectElement } from '@statebloom/view/overlays';
 import { selectClass, selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
 

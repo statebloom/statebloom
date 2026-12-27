@@ -5,8 +5,8 @@ import {
   resizablePaneClass,
   resizableStepClass,
 } from '@statebloom/ui/resizable';
-import { defineResizable, type ResizableElement } from '@statebloom/view';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
+import { defineResizable, type ResizableElement } from '@statebloom/view/primitives';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 

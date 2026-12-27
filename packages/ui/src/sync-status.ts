@@ -23,7 +23,7 @@ import {
   ref,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
 import type { SyncStatusMessages } from './messages.js';

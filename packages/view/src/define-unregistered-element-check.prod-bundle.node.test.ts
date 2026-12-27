@@ -56,7 +56,7 @@ const tsResolvePlugin = {
       cb: (args: { importer: string; kind: string; path: string }) => { path: string } | undefined
     ): void;
   }): void {
-    build.onResolve({ filter: /\.js$/ }, (args) => {
+    build.onResolve({ filter: /^\.{1,2}\/.*\.js$/ }, (args) => {
       if (args.kind === 'entry-point' || args.importer === '') return undefined;
       const absolute = resolve(dirname(args.importer), args.path);
       const tsPath = absolute.replace(/\.js$/, '.ts');
@@ -67,10 +67,10 @@ const tsResolvePlugin = {
 
 async function bundleWithDev(dev: boolean): Promise<string> {
   const build = await loadEsbuild();
-  // The entry imports the real module and installs it only behind `import.meta.env.DEV`, the same
-  // shape `main.ts` and the scaffold use. esbuild statically replaces `import.meta.env.DEV`.
+  // Imported from the root entry and installed only behind `import.meta.env.DEV`, as the scaffold does.
+  // esbuild statically replaces `import.meta.env.DEV`.
   const entry = [
-    `import { installUnregisteredElementCheck } from './define-unregistered-element-check.js';`,
+    `import { installUnregisteredElementCheck } from './index.js';`,
     `if (import.meta.env.DEV) { installUnregisteredElementCheck(); }`,
   ].join('\n');
 

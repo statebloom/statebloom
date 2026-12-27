@@ -579,10 +579,10 @@ async function closureImportSmoke(scratchRoot, tarballPaths) {
 
   const smokeSource = `import { signal } from '@statebloom/view';
 import { stepCount } from '@statebloom/local-first';
-// Proves the packed \`@statebloom/view/view\` subpath — a SEPARATE
-// package.json exports entry from the root import above — resolves both its ESM output and its
-// TypeScript declarations from the real npm-installed tarball, not just from the workspace.
-import { defineView, html, signal as viewSignal } from '@statebloom/view/view';
+// Proves a packed subpath, a SEPARATE package.json exports entry from the root import above, resolves
+// both its ESM output and its TypeScript declarations from the real npm-installed tarball, not just
+// from the workspace. Both entries hand out one signal implementation.
+import { keyedMap, signal as subpathSignal } from '@statebloom/view/signals';
 // Proves @statebloom/ui's own tarball resolves outside the workspace too, including its non-JS
 // export (./styles.css) alongside its JS.
 import { defineInput, INPUT_DEFAULT_TAG } from '@statebloom/ui';
@@ -601,10 +601,10 @@ if (runtimeValue !== 41) {
 if (typeof stepCount !== 'function') {
   throw new Error(\`@statebloom/local-first stepCount is \${typeof stepCount}, expected function\`);
 }
-if (typeof defineView !== 'function' || typeof html !== 'function' || typeof viewSignal !== 'function') {
+if (typeof keyedMap !== 'function' || subpathSignal !== signal) {
   throw new Error(
-    \`@statebloom/view/view exported {defineView: \${typeof defineView}, html: \${typeof html}, \` +
-      \`signal: \${typeof viewSignal}}, expected all three to be functions\`
+    \`@statebloom/view/signals exported {keyedMap: \${typeof keyedMap}, signal: \${typeof subpathSignal}}, \` +
+      \`expected a function and the signal of the root entry\`
   );
 }
 if (typeof defineInput !== 'function' || INPUT_DEFAULT_TAG !== 'sb-input') {
@@ -640,7 +640,7 @@ if (lintPreset?.rules?.['typescript/no-explicit-any'] !== 'warn') {
 console.log(\`[smoke] @statebloom/view signal -> \${runtimeValue}\`);
 console.log(\`[smoke] @statebloom/local-first stepCount -> \${typeof stepCount}\`);
 console.log(
-  \`[smoke] @statebloom/view/view defineView/html/signal -> \${typeof defineView}/\${typeof html}/\${typeof viewSignal}\`
+  \`[smoke] @statebloom/view/signals keyedMap/signal -> \${typeof keyedMap}/\${typeof subpathSignal}\`
 );
 console.log(
   \`[smoke] @statebloom/ui defineInput/INPUT_DEFAULT_TAG -> \${typeof defineInput}/\${INPUT_DEFAULT_TAG}\`
@@ -673,7 +673,7 @@ console.log('[smoke] statebloom-lint-preset/oxlint/preset.js -> rules');
     throw new Error('statebloom-help SB201 did not print the bare-signal-read docs link.');
   }
   const exportAnswer = runCapture(bin, ['signal'], projectDir);
-  if (!exportAnswer.includes('from @statebloom/view')) {
+  if (!exportAnswer.includes('from @statebloom/view)')) {
     throw new Error('statebloom-help signal did not resolve the signal export.');
   }
   return projectDir;

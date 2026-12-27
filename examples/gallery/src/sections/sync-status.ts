@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { defineSyncStatus, syncStatus } from '@statebloom/ui/sync-status';
-import { html, signal, type Signal } from '@statebloom/view/view';
+import { html, signal, type Signal } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 

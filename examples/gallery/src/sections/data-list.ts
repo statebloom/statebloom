@@ -1,6 +1,6 @@
 import { badge } from '@statebloom/ui/badge';
 import { dataList, defineDataList } from '@statebloom/ui/data-list';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const ITEMS = [

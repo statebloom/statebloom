@@ -262,14 +262,14 @@ describe('defineView instrumentation module', () => {
   });
 });
 
-import * as barrel from './index.js';
+import * as dev from './dev.js';
 
-describe('barrel surface', () => {
+describe('the /dev entry', () => {
   it('exports the dev instrumentation API but not the internal hook setter', () => {
-    expect(typeof barrel.installDefineViewProfiler).toBe('function');
-    expect(typeof barrel.installRuntimeProfiler).toBe('function');
-    expect(typeof barrel.getInspectableComponents).toBe('function');
-    expect(typeof barrel.subscribeInspectable).toBe('function');
-    expect('setDefineViewInstrumentationHook' in barrel).toBe(false);
+    expect(typeof dev.installDefineViewProfiler).toBe('function');
+    expect(typeof dev.installRuntimeProfiler).toBe('function');
+    expect(typeof dev.getInspectableComponents).toBe('function');
+    expect(typeof dev.subscribeInspectable).toBe('function');
+    expect('setDefineViewInstrumentationHook' in dev).toBe(false);
   });
 });

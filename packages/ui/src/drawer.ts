@@ -18,7 +18,7 @@
 //     the viewport limit on the block axis. Only the edge away from the viewport is rounded.
 //   - Motion: enter and exit are one native `Element.animate()` slide each (`slide()`), timed by the
 //     base motion token, never a CSS transition. Not `AnimationController`: for one transform tween
-//     it would load `motion` and the root barrel into every page that imports `@statebloom/ui`.
+//     it would load `motion` into every page that imports `@statebloom/ui`.
 //     Reduced motion is honoured as `AnimationController` honours it: under
 //     `prefers-reduced-motion: reduce`, or with no `Element.animate`, nothing runs and the slide's
 //     promise is already resolved. Exit runs in the overlay's `beforeClose`, so the dialog
@@ -35,7 +35,7 @@
 //     required `placement`.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`.
 //
-// Imports `/view`, not the root barrel, so the drawer's module graph does not reach `motion`
+// Imports no `@statebloom/view/animation`, so the drawer's module graph does not reach `motion`
 // (`module-graph.node.test.ts`).
 import {
   MOTION_DURATION_BASE,
@@ -43,7 +43,7 @@ import {
   resolveTextDirection,
   tag as resolveTag,
   type TextDirection,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { defineOverlay, type OverlayElement } from '@statebloom/view/overlays';
 import { dialogBody, type DialogOptions } from './dialog.js';
 import { createOverlayBody, setOverlayOptions } from './overlay-options.js';

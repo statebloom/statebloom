@@ -176,7 +176,7 @@ caller-supplied `render: () => void` callback, and the class only schedules upda
 **Minimal example:**
 
 ```ts
-import { MountHost, RovingTabindexController } from '@statebloom/view';
+import { MountHost, RovingTabindexController } from '@statebloom/view/controllers';
 
 const listbox = document.querySelector<HTMLElement>('#my-listbox')!; // the consumer's DOM
 const host = new MountHost(() => {}); // renders nothing

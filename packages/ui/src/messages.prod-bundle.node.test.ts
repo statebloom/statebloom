@@ -60,7 +60,7 @@ describe('the text in a production bundle', () => {
       `export { defineCombobox } from '@statebloom/view/overlays';`,
       ['combobox', 'form'],
     ],
-    ['a table', `export { createTable } from '@statebloom/view';`, ['table']],
+    ['a table', `export { createTable } from '@statebloom/view/table';`, ['table']],
     ['the catalog', `export * from '@statebloom/view/messages';`, []],
   ])('%s brings its own', async (_name, contents, groups) => {
     expect(await groupsIn(contents)).toEqual(groups);
@@ -68,7 +68,8 @@ describe('the text in a production bundle', () => {
 
   it('has everything when everything is used, and the check in development', async () => {
     const all = `export * from './index.js'; export * from './forms/index.js';
-      export * from '@statebloom/view'; export * from '@statebloom/view/overlays';`;
+      export * from '@statebloom/view'; export * from '@statebloom/view/overlays';
+      export * from '@statebloom/view/primitives'; export * from '@statebloom/view/table';`;
     expect(await groupsIn(all)).toEqual(Object.keys(TEXT));
     expect(await groupsIn(all, 'development')).toEqual([...Object.keys(TEXT), 'SB407']);
   });

@@ -1,6 +1,6 @@
 import { segmentedControlClass, segmentedItemClass } from '@statebloom/ui/segmented-control';
-import { defineToggleGroup, type ToggleGroupElement } from '@statebloom/view';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
+import { defineToggleGroup, type ToggleGroupElement } from '@statebloom/view/primitives';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

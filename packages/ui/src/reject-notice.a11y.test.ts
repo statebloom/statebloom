@@ -3,7 +3,7 @@
 // lands on the next notice when one is resolved.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Announcer from '@statebloom/view/announcer';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { rejectNotice, type RejectNoticeOptions, type RejectNoticeStore } from './reject-notice.js';
 
 const { announce } = vi.hoisted(() => ({ announce: vi.fn() }));

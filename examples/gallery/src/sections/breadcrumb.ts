@@ -1,5 +1,5 @@
 import { breadcrumb, defineBreadcrumb } from '@statebloom/ui/breadcrumb';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const SHORT = [

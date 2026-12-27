@@ -11,7 +11,7 @@ import {
   nothing,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 
 /** The visible required marker: an `aria-hidden` ` *`, or nothing when the control is not required. */
 export function requiredMarker(required: boolean | undefined): TemplateResult | typeof nothing {

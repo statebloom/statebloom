@@ -17,7 +17,7 @@ import {
   nothing,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 import { fieldLabel, requiredMarker } from './field-label.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';

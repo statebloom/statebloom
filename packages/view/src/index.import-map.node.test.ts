@@ -2,12 +2,12 @@
 // Node only: hides `process` and mocks modules, as an import-map page would leave them.
 //
 // A page that loads this package through an import map, with no bundler, has no `process` global
-// and maps only the packages it imports. Each entry must load and render there without
+// and maps only the packages it imports. The root entry must load and render there without
 // `@statebloom/observe` or `@statebloom/core`: flush tracing loads them only where
 // `process.env.NODE_ENV` can be read (`flush-trace.ts`). Here both packages throw when imported,
 // and `process` is absent while the entry is evaluated, which is when that read happens.
 //
-// Each case loads its entry once with `process` in place first. That reads every file the graph
+// The test loads the entry once with `process` in place first. That reads every file the graph
 // needs, so the second, measured evaluation (a fresh copy of every source module) touches no file
 // while `process` is gone: the test runner's own file loading may need `process`, a page's does not.
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -33,11 +33,10 @@ async function withoutProcess<T>(load: () => Promise<T>): Promise<T> {
   }
 }
 
-describe.each([
-  // Dynamic imports: each entry must be evaluated fresh, after the mocks and with no `process`.
-  ['@statebloom/view/view', () => import('./view.js')],
-  ['@statebloom/view', () => import('./index.js')],
-] as const)('%s loaded through an import map', (_entry, load) => {
+describe('@statebloom/view loaded through an import map', () => {
+  // A dynamic import: the entry must be evaluated fresh, after the mocks and with no `process`.
+  const load = () => import('./index.js');
+
   it('loads and renders with no mapping for @statebloom/observe or @statebloom/core', async () => {
     await load();
     vi.resetModules();

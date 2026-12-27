@@ -7,10 +7,13 @@ import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import viewManifest from '../../view/custom-elements.json' with { type: 'json' };
 import uiManifest from '../custom-elements.json' with { type: 'json' };
-import * as view from '@statebloom/view';
+import { effect, html, render } from '@statebloom/view';
 import * as viewForms from '@statebloom/view/forms';
 import { messageLocale, provideMessages } from '@statebloom/view/messages';
 import * as overlays from '@statebloom/view/overlays';
+import * as primitives from '@statebloom/view/primitives';
+import * as table from '@statebloom/view/table';
+import * as virtualList from '@statebloom/view/virtual-list';
 import { taskEnd } from './declared.test.support.js';
 import * as forms from './forms/index.js';
 import * as ui from './index.js';
@@ -238,7 +241,7 @@ const rows: readonly Row[] = [
     ownText: 'Person 2',
     // The text is spoken, so each read moves the cursor again.
     read: (el) => {
-      const list = el as unknown as view.VirtualListElement;
+      const list = el as unknown as virtualList.VirtualListElement;
       list.selectIndex(0);
       list.selectIndex(1);
       return text('[aria-live]')(el);
@@ -259,7 +262,7 @@ function mount({ html = '', open, options, tag }: Row): TextElement {
 }
 
 beforeAll(() => {
-  for (const module of [view, overlays, ui, forms]) {
+  for (const module of [primitives, table, virtualList, overlays, ui, forms]) {
     for (const [name, value] of Object.entries(module)) {
       // `defineView`, `defineElement` and the like take a definition.
       if (/^define[A-Z]/.test(name) && !/^define(?:Element|View)$/.test(name)) {
@@ -347,15 +350,15 @@ describe('the functions that render or open something', () => {
   it('follow the language in a template that a signal effect renders', () => {
     provideMessages((locale) => (locale === 'de' ? de : undefined));
     const element = host();
-    const stop = view.effect(() => {
-      view.render(
-        view.html`${ui.spinner()}
+    const stop = effect(() => {
+      render(
+        html`${ui.spinner()}
         ${viewForms.fieldArray({
           items: ['a'],
           legend: 'Items',
           onAdd: () => {},
           onRemove: () => {},
-          renderItem: () => view.html``,
+          renderItem: () => html``,
         })}
         ${viewForms.formErrorSummary({ errors: [{ fieldId: 'a', label: 'A', message: 'No' }] })}`,
         element

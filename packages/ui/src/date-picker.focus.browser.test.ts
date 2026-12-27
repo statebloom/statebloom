@@ -36,7 +36,7 @@ import { scaledTimeout as scaled } from './timeout-scale.test.support.js';
 const here = dirname(fileURLToPath(import.meta.url));
 const pickerPath = resolve(here, 'date-picker.ts');
 // The entry file lives in a temp directory, which has no `node_modules`, so the icon registry comes
-// in by path (the same built module the date-picker's own `@statebloom/view/view` import resolves to).
+// in by path (the same built module the date-picker's own `@statebloom/view` import resolves to).
 const viewPath = resolve(here, '../../view/dist/index.js');
 
 // A range picker, so the dialog holds month buttons, the day grid, four presets and Clear: seven

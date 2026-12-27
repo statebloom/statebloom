@@ -1,5 +1,5 @@
 import { badge, type BadgeTone, defineBadge } from '@statebloom/ui/badge';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const TONES: ReadonlyArray<[BadgeTone, string]> = [

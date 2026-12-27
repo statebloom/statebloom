@@ -20,15 +20,8 @@
 // composes the headless `MountHost` (the same `ReactiveControllerHost` every owned `mount*`
 // controller in the app uses) purely to satisfy the controller's lifecycle hooks; painting stays
 // driven by this element's own `effect`, like `defineView`'s internal render effect.
-import {
-  effect,
-  html,
-  MountHost,
-  render,
-  RovingTabindexController,
-  signal,
-  type Dispose,
-} from '@statebloom/view';
+import { effect, html, render, signal, type Dispose } from '@statebloom/view';
+import { MountHost, RovingTabindexController } from '@statebloom/view/controllers';
 import { filterMembers, type Member } from './member-data';
 
 export const MEMBER_PICKER_STAGE3_TAG = 'app-member-picker';

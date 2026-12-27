@@ -1,5 +1,5 @@
 import { datePicker, type DateRange, defineDatePicker } from '@statebloom/ui/date-picker';
-import { html, ref, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, ref, signal, type TemplateResult } from '@statebloom/view';
 import { live } from '../live.js';
 import type { GallerySection } from '../section.js';
 

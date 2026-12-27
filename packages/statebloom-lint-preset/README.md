@@ -101,10 +101,9 @@ own subscribe/render/teardown lifecycle; it must compose `MountHost` (directly, 
 correctness guarantees the protocol exists to provide, instead of a bespoke copy of the pattern that
 can silently regress (the exact class of bug — an async-rebuild race — ADR-0006 cites as motivation).
 
-The rule checks only a file that imports `MountHost` or `ReactiveController` from `@statebloom/view`
-(or one of its subpaths). Such a file has opted into the protocol. A file without either import, for
-example an app that follows the lean `@statebloom/view/view` entry and builds components with
-`defineView`, can export `mount*` helpers without a report. In a checked file the rule matches the
+The rule checks only a file that imports `MountHost` or `ReactiveController` from
+`@statebloom/view/controllers`. Such a file has opted into the protocol. A file without either import,
+for example an app that builds its components with `defineView`, can export `mount*` helpers without a report. In a checked file the rule matches the
 violation directly: an exported `mount*` function whose entire body never
 references the `MountHost` identifier. A function that only creates a custom element with
 `document.createElement(...)`, configures it and appends it (`append`/`appendChild`, with no

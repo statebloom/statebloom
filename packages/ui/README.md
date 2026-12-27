@@ -1674,7 +1674,7 @@ empty when the page opens.
 
 Both speak through the shared live regions of `announce()` from `@statebloom/view`, since a live region
 that enters the page together with its text is often not read. An application whose first announcement
-comes right after it starts calls `mountAnnouncer()` from `@statebloom/view` at startup.
+comes right after it starts calls `mountAnnouncer()` from `@statebloom/view/announcer` at startup.
 
 ## `rejectNotice` and `syncStatus`: telling the user where their changes are
 
@@ -1776,7 +1776,7 @@ README, "Showing it to the user", has the wiring.
 
 ## `accordion` and `resizable`: the markup the class functions expect
 
-Both modules style elements of `@statebloom/view` (`defineAccordion()`, `defineResizable()`); you
+Both modules style elements of `@statebloom/view/primitives` (`defineAccordion()`, `defineResizable()`); you
 register those and write their markup, then put one class function on each part.
 
 - `accordion`: put `accordionClass()` on `<sb-accordion>`, `accordionItemClass()` on each

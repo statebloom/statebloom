@@ -338,7 +338,7 @@ to the first control of the new last row, provided `onAdd` appended one. To loca
 button, pass `removeText` (its visible text, "Remove" by default) together with a `removeLabel` that
 contains it, so speech input can target the button by what it shows.
 
-Both primitives are exported from the `@statebloom/view/forms` barrel.
+Both primitives are exported from `@statebloom/view/forms`.
 
 ### Input hint & browser-assistance metadata
 
@@ -507,7 +507,7 @@ honest-cost table, every sample extracted from a typechecked, unit-tested exampl
 Every primitive that floats over the page (popover, tooltip, menu, combobox) anchors its floating
 element through **one owned controller**, `AnchorController` (`packages/view/src/anchor-controller.ts`),
 which is the **single import site** for `@floating-ui/dom` in the whole codebase. No primitive imports
-floating-ui directly: the type surface (`Placement`) is re-exported from `@statebloom/view` too. When CSS
+floating-ui directly: the type surface (`Placement`) is exported from `@statebloom/view/anchor` too. When CSS
 Anchor Positioning ships across the browser matrix, the swap happens inside that one file and no
 primitive changes. The alternatives are worse: an owned mini-engine is months of edge cases
 for no differentiation, and anchor-positioning-first means broken popovers for Firefox users of a
@@ -562,7 +562,7 @@ controller**, `AnimationController` (`packages/view/src/animation-controller.ts`
 **single import site** for **Motion One** (the framework-agnostic `motion` package) in the whole
 codebase: the same discipline §5b's `AnchorController` applies to `@floating-ui/dom`. No primitive or
 view imports `motion` directly; the Motion One type surface it
-needs (`DOMKeyframesDefinition`, `AnimationOptions`) is re-exported from `@statebloom/view` too. Swap the
+needs (`DOMKeyframesDefinition`, `AnimationOptions`) is exported from `@statebloom/view/animation` too. Swap the
 engine (WAAPI directly, a different library) inside that one file and no consumer changes.
 
 `AnimationController` is a `ReactiveController` (ADR-0006): attach it to a host and `hostDisconnected`
@@ -633,14 +633,14 @@ hook it awaits before a close by the user. Three properties to preserve if you t
 
 **The one exception to the one-engine rule: `drawer()` slides with native WAAPI.** Its enter and exit are
 each a single `transform` tween, run with `Element.animate()` in `packages/ui/src/drawer.ts`'s `slide()`,
-bypassing `AnimationController`. The controller is exported only from `@statebloom/view`'s root barrel
-and imports `motion`, so a page without a bundler (an import map, a CDN) that imported `@statebloom/ui`
-fetched the whole `motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
+bypassing `AnimationController`. The controller (`@statebloom/view/animation`) imports `motion`, so a
+page without a bundler (an import map, a CDN) that imported `@statebloom/ui` fetched the whole
+`motion` graph for that one tween (issue #92). `slide()` keeps the engine's contract:
 it is timed by the same motion tokens (`MOTION_DURATION_BASE`, `MOTION_EASE_STANDARD`, exported from
-`@statebloom/view/view`), and it honours reduced motion the same way, running nothing and resolving at
+`@statebloom/view`), and it honours reduced motion the same way, running nothing and resolving at
 once under `prefers-reduced-motion: reduce` or where `Element.animate` is missing. No `@statebloom/ui`
 module imports `motion` (`packages/ui/src/module-graph.node.test.ts`); a new ui animation follows the drawer
-or makes the case for reaching the controller through a narrower entry.
+or makes the case for loading `motion`.
 
 Note that `drawer()` runs its exit through its own `slide()` rather than
 `AnimatePresenceController.exit()`, even though this is the AnimatePresence-shaped half. `exit()` removes

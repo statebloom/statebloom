@@ -4,7 +4,7 @@ import {
   type ProgressSize,
   type ProgressTone,
 } from '@statebloom/ui/progress';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 const VALUES: ReadonlyArray<number> = [0, 25, 60, 100];

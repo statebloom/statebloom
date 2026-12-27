@@ -1,5 +1,5 @@
 import { defineTextarea, textarea } from '@statebloom/ui/textarea';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

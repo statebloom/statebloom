@@ -19,7 +19,7 @@ app" section below is for adding it to a Vite project that wasn't scaffolded wit
 This package's own code never imports `@statebloom/view`. `import.meta.hot.accept` is per-module and
 must live in the **consumer's** module (the one calling `defineView`), never inside
 `@statebloom/view` itself — so the plugin's `transform` hook injects two lines of code that
-**reference** `@statebloom/view`'s exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`)
+**reference** `@statebloom/view/dev`'s exports (`installDefineViewHotReload`, `acceptDefineViewHotReload`)
 as string literals into the consumer's own module source, rather than importing them here. That
 string-literal indirection is exactly why version drift between this plugin and the installed
 `@statebloom/view` needs an active compatibility check — see "Protocol compatibility" below.
@@ -91,7 +91,7 @@ module keeps to itself does not reload the page either, but an edit creates it a
 
 ## Protocol compatibility
 
-`installDefineViewHotReload`/`acceptDefineViewHotReload` are a `@statebloom/view` implementation
+`installDefineViewHotReload`/`acceptDefineViewHotReload` are a `@statebloom/view/dev` implementation
 detail this plugin's injected code assumes exists with a specific shape. Two independent signals
 guard against a version mismatch:
 

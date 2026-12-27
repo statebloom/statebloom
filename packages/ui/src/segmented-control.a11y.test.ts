@@ -5,7 +5,11 @@
 // The segmented control is styling only (see `segmented-control.ts`'s file header);
 // `toggle-group.a11y.test.ts` in @statebloom/view covers the primitive itself.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { defineToggleGroup, ToggleGroupElement, type CompoundHostElement } from '@statebloom/view';
+import {
+  defineToggleGroup,
+  ToggleGroupElement,
+  type CompoundHostElement,
+} from '@statebloom/view/primitives';
 import { segmentedControlClass, segmentedItemClass } from './segmented-control.js';
 
 beforeAll(() => {

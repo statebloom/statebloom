@@ -2,7 +2,7 @@
 //
 // No `@statebloom/ui` module loads `motion`. A no-build page (an import map, a CDN) fetches exactly
 // the static import graph of what it imports, with no tree-shaking, so one ui module reaching
-// `@statebloom/view`'s root barrel, which re-exports `AnimationController`, would cost every such
+// `@statebloom/view/animation`, the entry of `AnimationController`, would cost every such
 // page the whole `motion` graph. The drawer, the one ui module that animates, slides through native
 // `Element.animate` instead (`drawer.ts`'s file header). The ui source is bundled with
 // `@statebloom/view` resolved to its source through its `exports` map, every other package left

@@ -285,7 +285,7 @@ jobs:
     #     import map (no bundler) and checks in Chromium that the no-build island hydrates, styles
     #     and validates.
     #   - check:create-statebloom-nobuild loads the shipped no-build page (an import map, no build
-    #     step) in Chromium against the built `@statebloom/view/view` entry and its workspace
+    #     step) in Chromium against the built `@statebloom/view` entry and its workspace
     #     dependencies, checks the counter renders and increments, and checks the request graph
     #     reaches lit-html but never @floating-ui/dom or motion. lit-html comes from esm.sh.
     #   - check:benchmark-counts runs StateBloom's js-framework-benchmark implementation in Chromium

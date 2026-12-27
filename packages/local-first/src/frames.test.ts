@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import type { ProjectionDelta } from '@statebloom/boundaries';
-import { bindProjection } from '@statebloom/view';
+import { bindProjection } from '@statebloom/view/virtual-list';
 import { createStore, type WorkerLike } from './client.js';
 import type { StoreEvent, TabRequest } from './protocol.js';
 

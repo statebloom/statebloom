@@ -3,7 +3,7 @@
 '@statebloom/testing': patch
 ---
 
-`@statebloom/view/view` now exports `untrack`, `batch`, `onCleanup`, `readonly` and `live` (#73). SB203 and SB205 tell you to use `untrack()`, and a checkbox's `.checked` binding needs `live`; an import-map consumer of the lean entry had neither. The README documents the argument order of `defineView`'s `state(inputs, host)` and `template(state, inputs)`.
+The README documents the argument order of `defineView`'s `state(inputs, host)` and `template(state, inputs)` (#73).
 
 `freshTag()` from `@statebloom/testing` returns `` `${string}-${string}` ``, so its result passes to `defineView({ tag })` and `defineElement()` without a cast.
 

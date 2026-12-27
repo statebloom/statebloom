@@ -18,7 +18,7 @@ import {
 } from './declarative-form-element.js';
 import { configure, type FormTestOptions } from './declarative-form.test.support.js';
 import { type FormSchemaResult } from '@statebloom/view/forms';
-import { defineElement } from '@statebloom/view/view';
+import { defineElement } from '@statebloom/view';
 import { taskEnd } from '../declared.test.support.js';
 import type { InputElement } from '../input.js';
 

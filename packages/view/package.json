@@ -49,12 +49,8 @@
       "default": "./dist/index.js"
     },
     "./signals": {
-      "types": "./dist/signals.d.ts",
-      "default": "./dist/signals.js"
-    },
-    "./view": {
-      "types": "./dist/view.d.ts",
-      "default": "./dist/view.js"
+      "types": "./dist/signals-entry.d.ts",
+      "default": "./dist/signals-entry.js"
     },
     "./element": {
       "types": "./dist/element.d.ts",
@@ -63,6 +59,18 @@
     "./messages": {
       "types": "./dist/messages.d.ts",
       "default": "./dist/messages.js"
+    },
+    "./async": {
+      "types": "./dist/async.d.ts",
+      "default": "./dist/async.js"
+    },
+    "./controllers": {
+      "types": "./dist/controllers.d.ts",
+      "default": "./dist/controllers.js"
+    },
+    "./primitives": {
+      "types": "./dist/primitives.d.ts",
+      "default": "./dist/primitives.js"
     },
     "./latency-budget": {
       "types": "./dist/latency-budget.d.ts",
@@ -95,6 +103,14 @@
     "./anchor": {
       "types": "./dist/anchor-controller.d.ts",
       "default": "./dist/anchor-controller.js"
+    },
+    "./animation": {
+      "types": "./dist/animation-controller.d.ts",
+      "default": "./dist/animation-controller.js"
+    },
+    "./dev": {
+      "types": "./dist/dev.d.ts",
+      "default": "./dist/dev.js"
     },
     "./pre-upgrade": {
       "types": "./dist/pre-upgrade.d.ts",

@@ -23,7 +23,7 @@ const TONES = ['accent', 'neutral', 'info', 'success', 'warning', 'destructive']
 const SIZES = ['sm', 'md', 'lg'] as const;
 
 const entry = `
-import { html, render } from ${source('../node_modules/@statebloom/view/dist/view.js')};
+import { html, render } from ${source('../node_modules/@statebloom/view/dist/index.js')};
 import { button } from ${source('button.ts')};
 import { defineInput } from ${source('input.ts')};
 import { declarativeForm } from ${source('forms/declarative-form-element.ts')};

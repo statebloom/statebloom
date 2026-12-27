@@ -23,10 +23,11 @@
 
 import { animate, hover, press } from 'motion';
 import { prefersReducedMotion } from './environment.js';
+import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
 import type { ReactiveController, ReactiveControllerHost } from './reactive-controller.js';
 
 // The type surface: StateBloom's own subset of Motion's option, keyframe and playback types, not a
-// re-export of Motion's. A re-export makes every importer of the root barrel type-check Motion's
+// re-export of Motion's. A re-export makes every importer of this entry type-check Motion's
 // `.d.ts` files, which reference `HTMLWebViewElement` (absent from TypeScript's `DOM` lib), so the
 // import failed under `skipLibCheck: false` (`lib-check.node.test.ts`). Each type below is assignable to
 // Motion's type of the same name; `defaultAnimationEngine` passing them straight to Motion's
@@ -104,16 +105,6 @@ export type OnPressStartEvent = (element: Element, event: PointerEvent) => OnPre
 export type OnHoverEndEvent = (event: PointerEvent) => void;
 /** Called when a hover starts; may return the handler for its end. */
 export type OnHoverStartEvent = (element: Element, event: PointerEvent) => OnHoverEndEvent | void;
-
-// The motion tokens live in the dependency-free `motion-tokens.ts`, so a module that needs only the
-// timing does not load this file and `motion`; re-exported here for this module's consumers.
-import { MOTION_DURATION_BASE, MOTION_EASE_STANDARD } from './motion-tokens.js';
-export {
-  MOTION_DURATION_BASE,
-  MOTION_DURATION_FAST,
-  MOTION_DURATION_SLOW,
-  MOTION_EASE_STANDARD,
-} from './motion-tokens.js';
 
 /** Default spring bounce: a calm, low-overshoot spring that matches the tokens' restrained ease. */
 export const DEFAULT_SPRING_BOUNCE = 0.2;

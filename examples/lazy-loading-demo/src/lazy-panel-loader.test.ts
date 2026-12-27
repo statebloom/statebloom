@@ -4,7 +4,7 @@
 // of the sibling `devtools-demo` package (`document.createElement`/`.click()`/`querySelector`), not
 // a testing-library dependency.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createLazyComponent, type LazyComponent } from '@statebloom/view';
+import { createLazyComponent, type LazyComponent } from '@statebloom/view/async';
 import {
   LAZY_PANEL_LOADER_TAG,
   createLazyPanelLoaderElement,

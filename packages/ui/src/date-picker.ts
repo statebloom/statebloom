@@ -51,8 +51,6 @@
 // range mode: [D1] two fields, one per endpoint; [D2] no separator is parsed; [D3] a partial range
 // never commits; [D4] a reversed typed range is rejected, a reversed calendar pick is swapped;
 // [D5] `min`/`max` apply to both endpoints, on both routes.
-//
-// Imports `/view` and `/anchor`, not the root barrel, whose module graph reaches `motion`.
 import { AnchorController } from '@statebloom/view/anchor';
 import { announce } from '@statebloom/view/announcer';
 import {
@@ -84,7 +82,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';

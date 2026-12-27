@@ -2,7 +2,7 @@ import { badge } from '@statebloom/ui/badge';
 import { button } from '@statebloom/ui/button';
 import { avatar } from '@statebloom/ui/avatar';
 import { defineItem, item } from '@statebloom/ui/item';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 export const section: GallerySection = {

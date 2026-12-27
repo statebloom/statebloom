@@ -1,6 +1,6 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { avatar, AvatarElement } from './avatar.js';
 
 beforeAll(() => {

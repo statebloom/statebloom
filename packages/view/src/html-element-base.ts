@@ -4,7 +4,7 @@
 // imports the module (never instantiates the class) hits `ReferenceError: HTMLElement is not defined`
 // at import time, before any guard in that consumer's own code gets a chance to run. Extending this
 // instead defers that failure to actual instantiation (which requires a real DOM regardless), keeping
-// "importable from Node" true for every root-barrel export — the invariant this package's
+// "importable from Node" true for every export — the invariant this package's
 // signal/computed-only consumers rely on (see e.g.
 // examples/devtools-demo/src/local-store-todo.test.ts, which imports `@statebloom/view` under Vitest's
 // default `node` environment and never touches DOM at all).

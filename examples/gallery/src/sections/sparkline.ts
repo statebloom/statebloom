@@ -1,5 +1,5 @@
 import { defineSparkline, sparkline } from '@statebloom/ui/sparkline';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 interface Series {

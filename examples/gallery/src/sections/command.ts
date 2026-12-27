@@ -1,7 +1,7 @@
 import { button } from '@statebloom/ui/button';
 import { dialog } from '@statebloom/ui/dialog';
 import { command, defineCommand, type CommandItem } from '@statebloom/view/overlays';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

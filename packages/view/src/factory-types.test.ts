@@ -12,15 +12,17 @@ import type {
   SelectionChangeDetail,
   WindowChangeDetail,
 } from './grid-view.js';
-import * as root from './index.js';
 import * as overlays from './overlays/index.js';
 import type { CommandItemActivateDetail, CommandQueryChangeDetail } from './overlays/index.js';
 import type { SortChangeDetail } from './table-element.js';
+import * as tables from './table-entry.js';
+import * as lists from './virtual-list-entry.js';
 
 const { combobox, command } = overlays;
-const { table, virtualList } = root;
+const { table } = tables;
+const { virtualList } = lists;
 
-type Exports = typeof root & typeof overlays;
+type Exports = typeof tables & typeof lists & typeof overlays;
 /** The factory's name of each element class that has a declaration. */
 type Factory = Exclude<
   {

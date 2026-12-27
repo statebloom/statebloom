@@ -62,7 +62,7 @@ function check(
 }
 
 const example = (template: string, before = ''): string =>
-  `import { html, live, nothing } from '@statebloom/view';\nimport '@statebloom/ui';\nimport '@statebloom/ui/forms';\n${before}export const example = () => html\`${template}\`;\nvoid live;\nvoid nothing;\n`;
+  `import { html, live, nothing } from '@statebloom/view';\nimport '@statebloom/ui';\nimport '@statebloom/ui/forms';\nimport '@statebloom/view/primitives';\nimport '@statebloom/view/table';\nimport '@statebloom/view/virtual-list';\n${before}export const example = () => html\`${template}\`;\nvoid live;\nvoid nothing;\n`;
 const rulesOf = (template: string, before?: string): string[] =>
   check({ 'src/a.ts': example(template, before) }).map(({ rule }) => rule);
 
@@ -245,7 +245,13 @@ declare global { interface HTMLElementTagNameMap { 'my-rating': ElementOf<typeof
 
 describe('the props of a component', () => {
   // The forms packages/view/README.md documents.
-  const volume = `import { defineView, enumProp, html, type ElementOf, type ViewPropDeclaration } from '@statebloom/view';
+  const volume = `import {
+  defineView,
+  enumProp,
+  html,
+  type ElementOf,
+  type ViewPropDeclaration,
+} from '@statebloom/view';
 export const Volume = defineView({
   tag: 'my-volume',
   props: {

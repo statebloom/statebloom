@@ -1,7 +1,7 @@
 // When a factory registers a tag (ADR-0041 §5), once per kind of factory: those of stateful elements
 // return the tag, the others bare markup. A registration lasts as long as the page, so the tests use
 // tags of their own.
-import { configureTagPrefix, DEFAULT_TAG_PREFIX } from '@statebloom/view/view';
+import { configureTagPrefix, DEFAULT_TAG_PREFIX } from '@statebloom/view';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { renderInto } from './declared.test.support.js';
 

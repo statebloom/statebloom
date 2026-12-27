@@ -14,16 +14,18 @@
 // to clear out from under it.
 import { HTMLElementBase } from './html-element-base.js';
 import {
-  getInspectableComponents,
   html,
   nothing,
   render,
-  subscribeInspectable,
   type InputDescriptor,
-  type InspectableComponent,
   type InspectionValue,
   type StateFieldDescriptor,
 } from '@statebloom/view';
+import {
+  getInspectableComponents,
+  subscribeInspectable,
+  type InspectableComponent,
+} from '@statebloom/view/dev';
 import type { InspectedIntent } from '@statebloom/local-first';
 import { InspectionSnapshot, StoreHandle, TraceEvent } from '@statebloom/local-first';
 import { resourceUsage } from '@statebloom/observe';

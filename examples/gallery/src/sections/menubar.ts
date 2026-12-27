@@ -6,7 +6,7 @@ import {
   menuSeparatorClass,
 } from '@statebloom/ui/menu';
 import { defineMenubar } from '@statebloom/view/overlays';
-import { html, signal, type TemplateResult } from '@statebloom/view/view';
+import { html, signal, type TemplateResult } from '@statebloom/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
 

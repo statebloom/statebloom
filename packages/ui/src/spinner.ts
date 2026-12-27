@@ -22,7 +22,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';

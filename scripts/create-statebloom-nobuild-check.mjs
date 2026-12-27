@@ -2,12 +2,12 @@
 // No-build CDN snippet verification for create-statebloom. Proves the shipped
 // `packages/create-statebloom/template/no-build.html` (a single file with an import map and an
 // inline `<script type="module">`, no build step) renders and is interactive when its
-// `@statebloom/view/view` import resolves to the real built `packages/view/dist/` output (not a
+// `@statebloom/view` import resolves to the real built `packages/view/dist/` output (not a
 // hand-copied fixture), served by a `node:http` static file server on a local scratch port. This
 // is the manual verification that `template/README.md`'s "No-build CDN snippet" section refers to.
 //
-// The shipped snippet imports the lean `@statebloom/view/view` entry, not the root barrel. This
-// script's browser request-log assertion (see `runBrowserCheck` below) is the real-browser proof
+// The shipped snippet imports the root entry, which must stay clear of the packages behind the
+// `/anchor` and `/animation` entries. This script's browser request-log assertion (see `runBrowserCheck` below) is the real-browser proof
 // that the emitted graph never reaches `@floating-ui/dom`/`motion` through that entry,
 // with an actual browser load.
 //
@@ -16,23 +16,23 @@
 // It is independent of `create-statebloom-smoke`: its own package script, no shared state.
 //
 // Import map: the shipped `no-build.html` needs exactly one import-map entry
-// (`@statebloom/view/view` -> `https://esm.sh/@statebloom/view@0.1.0/view?dev`) because esm.sh
+// (`@statebloom/view` -> `https://esm.sh/@statebloom/view@0.1.0?dev`) because esm.sh
 // rewrites a fetched package's own internal bare imports to resolve via esm.sh too
 // (whole-dependency-graph CDN resolution from one entry URL, a documented esm.sh feature). This
-// harness serves the raw `packages/view/dist/view.js` bytes from a plain static file server with
+// harness serves the raw `packages/view/dist/index.js` bytes from a plain static file server with
 // no URL rewriting, so every bare import in that graph needs its own import-map entry: `lit-html`
 // with the directive subpaths evaluated as soon as the entry is imported (ES-module `export … from`
 // semantics). No other package gets one. `@statebloom/observe` (and through it `@statebloom/core`)
 // is loaded by the entry's flush tracing only where `process.env.NODE_ENV` can be read, which this
 // page cannot, and `assertNoWorkspaceImports` fails by name if the entry's static graph reaches a
 // workspace package. `@floating-ui/dom`/`motion` get no entry on
-// purpose: if an edit to `view.ts`'s leaf modules routes through
+// purpose: if an edit to `index.ts`'s leaf modules routes through
 // `anchor-controller.js`/`animation-controller.js`, the resulting bare `import` has nowhere to
 // resolve and the page fails to load. The absent map entry is part of the graph assertion. The
 // lit-html entries point at esm.sh at the version installed in this workspace (read from the
 // installed package, never hand-kept) rather than vendoring them locally; only this test copy of the import map is
 // rewritten, never the shipped file. What this checks is "do the real shipped
-// `@statebloom/view/view` bytes work in a no-build browser load", not "is esm.sh reachable"; the
+// `@statebloom/view` bytes work in a no-build browser load", not "is esm.sh reachable"; the
 // latter cannot be proven before publishing.
 //
 // No extra dependencies: `@playwright/test` is a root devDependency (browsers are assumed
@@ -57,7 +57,7 @@ const repoRoot = join(__dirname, '..');
 const RUNTIME_DIST_DIR = join(repoRoot, 'packages/view/dist');
 const NO_BUILD_HTML_SRC = join(repoRoot, 'packages/create-statebloom/template/no-build.html');
 
-// lit-html subpaths the `view` entry evaluates transitively. They are served by esm.sh at the
+// lit-html subpaths the root entry evaluates transitively. They are served by esm.sh at the
 // version installed for `@statebloom/view`, so the check exercises the version a consumer gets.
 const LIT_HTML_SPECIFIERS = [
   'lit-html',
@@ -87,7 +87,7 @@ async function installedLitHtmlVersion() {
   }
 }
 
-// Any request URL containing one of these is a graph regression: `@statebloom/view/view`
+// Any request URL containing one of these is a graph regression: `@statebloom/view`
 // must never reach either package. Matched against the path the browser requests, not the import
 // specifier, so this catches the dependency regardless of which local/CDN URL served it.
 const FORBIDDEN_REQUEST_SUBSTRINGS = ['floating-ui', 'esm.sh/motion', '/motion@'];
@@ -116,7 +116,7 @@ async function buildRuntimeDist() {
 /**
  * Copies `packages/view/dist/` into the scratch server root (real built bytes, not a
  * fixture) and a rewritten-import-map copy of the shipped `no-build.html` alongside it, pointing
- * `@statebloom/view/view` at this local static server and its one real transitive dep (lit-html)
+ * `@statebloom/view` at this local static server and its one real transitive dep (lit-html)
  * at esm.sh (see header comment). Returns the server root's absolute path.
  */
 async function stageServerRoot(scratchRoot) {
@@ -125,7 +125,7 @@ async function stageServerRoot(scratchRoot) {
 
   const runtimeDistOut = join(serverRoot, 'runtime-dist');
   await cp(RUNTIME_DIST_DIR, runtimeDistOut, { recursive: true });
-  await assertNoWorkspaceImports(join(runtimeDistOut, 'view.js'));
+  await assertNoWorkspaceImports(join(runtimeDistOut, 'index.js'));
 
   const litHtmlVersion = await installedLitHtmlVersion();
   const litHtmlEntries = LIT_HTML_SPECIFIERS.map((specifier) => [
@@ -136,7 +136,7 @@ async function stageServerRoot(scratchRoot) {
   const originalHtml = await readFile(NO_BUILD_HTML_SRC, 'utf8');
   const importMap = {
     imports: {
-      '@statebloom/view/view': '/runtime-dist/view.js',
+      '@statebloom/view': '/runtime-dist/index.js',
       ...Object.fromEntries(litHtmlEntries),
     },
   };
@@ -154,7 +154,7 @@ async function stageServerRoot(scratchRoot) {
 }
 
 /**
- * Walks the static module graph the browser loads from the `view` entry (`import … from`,
+ * Walks the static module graph the browser loads from the root entry (`import … from`,
  * `export … from` and bare `import '…'` of relative files) and fails, naming each package, when it
  * reaches a bare `@statebloom/*` import, which this harness's import map has no entry for. A dynamic
  * `import()` is not followed: the entry's only one (`flush-trace.js` loading the span code) runs
@@ -183,8 +183,8 @@ async function assertNoWorkspaceImports(entryFile) {
   }
   if (imported.size > 0) {
     throw new Error(
-      `the \`view\` entry's static graph imports ${[...imported].join(', ')}, which a page ` +
-        `without a bundler would have to map; this harness maps only \`@statebloom/view/view\` and lit-html`
+      `the root entry's static graph imports ${[...imported].join(', ')}, which a page ` +
+        `without a bundler would have to map; this harness maps only \`@statebloom/view\` and lit-html`
     );
   }
 }
@@ -311,7 +311,7 @@ async function runBrowserCheck(baseUrl) {
     );
     if (forbiddenRequests.length > 0) {
       throw new Error(
-        `@statebloom/view/view reached a forbidden dependency over the network — this entry ` +
+        `@statebloom/view reached a forbidden dependency over the network — this entry ` +
           `must never request @floating-ui/dom or motion:\n${forbiddenRequests.join('\n')}\n\n` +
           `All requests:\n${requestedUrls.join('\n')}`
       );

@@ -1,5 +1,5 @@
 import { combobox, defineCombobox, type ComboboxOption } from '@statebloom/view/overlays';
-import { html, ref, signal } from '@statebloom/view/view';
+import { html, ref, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

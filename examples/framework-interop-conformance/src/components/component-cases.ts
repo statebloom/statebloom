@@ -2,17 +2,15 @@
 // with the tags of a compound element (accordion, radio group, select, toggle group) in one entry.
 // `coverage.json` lists the components, their parts and the events they declare; the type below makes
 // a missing entry a compile error, and `check:component-elements` compares the list with the manifests.
+import { registerIcons, svg } from '@statebloom/view';
 import {
   defineAccordion,
   defineRadioGroup,
   defineResizable,
-  defineTable,
   defineToggleGroup,
-  defineVirtualList,
-  registerIcons,
-  svg,
-  type VirtualListElement,
-} from '@statebloom/view';
+} from '@statebloom/view/primitives';
+import { defineTable } from '@statebloom/view/table';
+import { defineVirtualList, type VirtualListElement } from '@statebloom/view/virtual-list';
 import {
   defineCombobox,
   defineCommand,

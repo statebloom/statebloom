@@ -1,13 +1,22 @@
 {
   "entries": {
-    ".": 88800,
-    "./view": 18600,
+    ".": 20600,
+    "./signals": 3650,
+    "./element": 14250,
+    "./messages": 2850,
+    "./async": 2000,
+    "./controllers": 3450,
+    "./primitives": 14950,
+    "./latency-budget": 1600,
+    "./forms": 20800,
     "./overlays": 50550,
-    "./virtual-list": 29400,
+    "./virtual-list": 30100,
     "./table": 31350,
     "./context": 3000,
     "./announcer": 1400,
     "./anchor": 7700,
-    "./element": 14250
+    "./animation": 24450,
+    "./dev": 2700,
+    "./pre-upgrade": 1000
   }
 }

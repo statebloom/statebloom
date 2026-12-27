@@ -2,7 +2,7 @@
 // keeps its height) when everything is saved, and announces a change of state once, politely.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Announcer from '@statebloom/view/announcer';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import {
   syncStatus,
   syncStatusClass,

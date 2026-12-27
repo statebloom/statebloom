@@ -9,6 +9,7 @@ const EXPORTS: readonly ExportRecord[] = [
     docs: 'https://docs.statebloom.dev/api/view/#signal',
     importPath: '@statebloom/view',
     kind: 'function',
+    level: 'core',
     name: 'signal',
     signature: 'function signal<T>(initial: T): Signal<T>',
     summary: 'Creates a reactive cell.',
@@ -61,6 +62,24 @@ describe('statebloom-help', () => {
     expect(result.out).not.toContain('SignalState');
   });
 
+  it('prints the import of an advanced export, and says that the root does not have it', () => {
+    const table: ExportRecord = {
+      docs: 'https://docs.statebloom.dev/api/view/table/#tableoptions',
+      importPath: '@statebloom/view/table',
+      kind: 'interface',
+      level: 'advanced',
+      name: 'TableOptions',
+      signature: 'interface TableOptions<Row>',
+      summary: '',
+    };
+    const result = run(['TableOptions'], [...EXPORTS, table]);
+    expect(result.out).toContain("import type { TableOptions } from '@statebloom/view/table';");
+    expect(result.out).toContain('advanced. @statebloom/view itself does not export it.');
+    const core = run(['signal']).out;
+    expect(core).toContain("import { signal } from '@statebloom/view';");
+    expect(core).toContain('Level: core.');
+  });
+
   it('falls back to a case-insensitive export match', () => {
     expect(run(['SIGNALSTATE']).out).toContain('SignalState  (type');
   });
@@ -76,8 +95,8 @@ describe('statebloom-help', () => {
 
   it('resolves a concept word to the exports whose description mentions it', () => {
     const roving: ExportRecord = {
-      docs: 'https://docs.statebloom.dev/api/view/#rovingtabindexcontroller',
-      importPath: '@statebloom/view',
+      docs: 'https://docs.statebloom.dev/api/view/controllers/#rovingtabindexcontroller',
+      importPath: '@statebloom/view/controllers',
       kind: 'class',
       name: 'RovingTabindexController',
       signature: 'class RovingTabindexController',
@@ -85,7 +104,9 @@ describe('statebloom-help', () => {
     };
     const result = run(['listbox'], [...EXPORTS, roving]);
     expect(result.code).toBe(0);
-    expect(result.out).toContain('RovingTabindexController  (class, from @statebloom/view)');
+    expect(result.out).toContain(
+      'RovingTabindexController  (class, from @statebloom/view/controllers)'
+    );
     expect(result.out).not.toContain('signal  (function');
   });
 

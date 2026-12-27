@@ -2,7 +2,7 @@
 // beside Save) lines up.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { button, type ButtonSize, type ButtonVariant } from './button.js';
 
 const variants: readonly ButtonVariant[] = ['primary', 'outline', 'ghost', 'subtle'];

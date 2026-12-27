@@ -179,7 +179,6 @@ from nothing already in this template.
 -// See `member-picker-stage2.ts` for the only diff this component takes to host a real
 -// `RovingTabindexController` (attaching a controller changes nothing here: same `state` shape, same
 -// template body, same event wiring), and `member-picker-stage3.ts` for the eject.
--import { defineView, html, signal } from '@statebloom/view';
 +// Diff against stage 1, in full:
 +//   - `state: () => ({ query, membersId })` becomes `state: (_props, host) => { ...; return { query,
 +//     membersId }; }`: the same state shape, plus the controller construction line.
@@ -188,7 +187,8 @@ from nothing already in this template.
 +//     then applies `role="listbox"`/`role="option"` and manages `tabindex`/`aria-selected` itself;
 +//     nothing in this file sets those attributes by hand.
 +//   - Filtering, the input binding, and the rendered markup are otherwise byte-identical to stage 1.
-+import { defineView, html, RovingTabindexController, signal } from '@statebloom/view';
+ import { defineView, html, signal } from '@statebloom/view';
++import { RovingTabindexController } from '@statebloom/view/controllers';
  import { filterMembers, MEMBERS } from './member-data';
 
 -export const MEMBER_PICKER_STAGE1_TAG = 'sb-member-picker-stage1';
@@ -296,15 +296,8 @@ Full file, `examples/devtools-demo/src/member-picker-stage3.ts`:
 // composes the headless `MountHost` (the same `ReactiveControllerHost` every owned `mount*`
 // controller in the app uses) purely to satisfy the controller's lifecycle hooks; painting stays
 // driven by this element's own `effect`, like `defineView`'s internal render effect.
-import {
-  effect,
-  html,
-  MountHost,
-  render,
-  RovingTabindexController,
-  signal,
-  type Dispose,
-} from '@statebloom/view';
+import { effect, html, render, signal, type Dispose } from '@statebloom/view';
+import { MountHost, RovingTabindexController } from '@statebloom/view/controllers';
 import { filterMembers, type Member } from './member-data';
 
 export const MEMBER_PICKER_STAGE3_TAG = 'app-member-picker';

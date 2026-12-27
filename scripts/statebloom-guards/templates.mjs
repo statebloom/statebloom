@@ -86,7 +86,12 @@ function checkDocs(root) {
   for (const { name, source } of modules) {
     if (source !== undefined) writeFileSync(join(dir, name), source);
   }
-  writeFileSync(join(dir, 'elements.ts'), "import '@statebloom/ui';\nimport '@statebloom/view';\n");
+  writeFileSync(
+    join(dir, 'elements.ts'),
+    ['ui', 'view/overlays', 'view/primitives', 'view/table', 'view/virtual-list']
+      .map((entry) => `import '@statebloom/${entry}';\n`)
+      .join('')
+  );
   const config = join(dir, 'tsconfig.json');
   writeFileSync(
     config,

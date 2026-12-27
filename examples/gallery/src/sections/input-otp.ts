@@ -1,6 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { defineInputOtp, inputOtp } from '@statebloom/ui/input-otp';
-import { html, signal } from '@statebloom/view/view';
+import { html, signal } from '@statebloom/view';
 import { live } from '../live.js';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';

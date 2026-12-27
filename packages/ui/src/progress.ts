@@ -45,7 +45,7 @@ import {
   styleProperties,
   tag as resolveTag,
   type TemplateResult,
-} from '@statebloom/view/view';
+} from '@statebloom/view';
 import { cn } from './cn.js';
 
 /** What `<sb-progress>` takes: its attributes and the shared options of `progress()`. */

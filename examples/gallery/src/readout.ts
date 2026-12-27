@@ -1,4 +1,4 @@
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import { live } from './live.js';
 
 /**

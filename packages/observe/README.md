@@ -73,7 +73,7 @@ missing map does not change the public API.
   is one comparison and nothing is allocated.
 - **`startSpan(boundary, op, params, sink, options)`** — opens a span synchronously and returns
   `{ context, recording, end(count?), fail(thrown) }`, or `undefined` when tracing is fully off.
-  `@statebloom/view`'s `measureBudget` takes it through its `span` option, so a budget report
+  `measureBudget` (`@statebloom/view/latency-budget`) takes it through its `span` option, so a budget report
   carries the trace id of the run it measured.
 - **`activeTrace()`** — the `{ sink, options }` of the recorded `traced()` span the caller runs inside
   synchronously, for `startSpan`; `undefined` otherwise, including when tracing is off. It lets work a

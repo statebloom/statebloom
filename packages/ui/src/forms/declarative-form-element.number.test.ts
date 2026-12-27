@@ -2,7 +2,7 @@
 // that is not a number yet (`1e`, `-`), so the draft and the visible text disagree while typing.
 import '../test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import { userEvent } from 'vitest/browser';
 import { defineDeclarativeForm, type DeclarativeFormElement } from './declarative-form-element.js';
 import { configure, type FormTestOptions } from './declarative-form.test.support.js';

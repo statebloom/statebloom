@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Node only: builds a production bundle and reads it.
 //
-// The duplicate-runtime-copy warning is absent from a production bundle of the lean `./view`
+// The duplicate-runtime-copy warning is absent from a production bundle of the root
 // entry, shown with esbuild (same method as `signal-stringify-check.prod-bundle.node.test.ts`).
 import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
@@ -53,7 +53,7 @@ async function bundleView(nodeEnv: 'development' | 'production'): Promise<string
   const build = await loadEsbuild();
   const result = await build({
     stdin: {
-      contents: `export * from './view.js';`,
+      contents: `export * from './index.js';`,
       resolveDir: here,
       sourcefile: 'entry.ts',
       loader: 'ts',

@@ -6,7 +6,7 @@
 //   - `definition`, the definition of StateBloom (`DEFINITION`), into README.md,
 //     site/public/llms.txt and packages/view/README.md;
 //   - in README.md only, which follows the home page's order: `counter-sample` (the counter from
-//     examples/devtools-demo/src/hello-counter.ts) and `view-entry-budget` (the `./view` entry of
+//     examples/devtools-demo/src/hello-counter.ts) and `view-entry-budget` (the root entry of
 //     packages/view/size-budget.json).
 // It also stamps the copyright notice (`COPYRIGHT_MARKDOWN`, site/scripts/lib/copyright.mjs) into the
 // `copyright` region at the end of site/public/llms.txt.

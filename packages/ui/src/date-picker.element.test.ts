@@ -1,7 +1,7 @@
 // `<sb-date-picker>` from HTML alone, its name and description, and `datePicker()` in a template.
 import './test-setup.js';
 import axe from 'axe-core';
-import { render } from '@statebloom/view/view';
+import { render } from '@statebloom/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { datePicker, defineDatePicker } from './date-picker.js';

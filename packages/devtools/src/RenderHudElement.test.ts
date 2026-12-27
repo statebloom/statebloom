@@ -1,16 +1,8 @@
 /** @vitest-environment jsdom */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import {
-  computed,
-  defineElement,
-  effect,
-  recordRender,
-  resetPropagationStats,
-  resetRenderStats,
-  signal,
-  tag,
-  type Dispose,
-} from '@statebloom/view';
+import { computed, defineElement, effect, signal, tag, type Dispose } from '@statebloom/view';
+import { recordRender, resetRenderStats } from '@statebloom/view/dev';
+import { resetPropagationStats } from '@statebloom/view/signals';
 import { RenderHudElement } from './RenderHudElement.js';
 
 const RENDER_HUD_TAG = tag('render-hud');

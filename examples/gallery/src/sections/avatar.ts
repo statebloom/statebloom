@@ -1,5 +1,5 @@
 import { type AvatarSize, defineAvatar } from '@statebloom/ui/avatar';
-import { html } from '@statebloom/view/view';
+import { html } from '@statebloom/view';
 import type { GallerySection } from '../section.js';
 
 // A silhouette drawn in theme tokens, so the demo follows the theme. An inline SVG would need no

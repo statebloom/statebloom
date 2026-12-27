@@ -524,6 +524,10 @@ per package.
 - `PACKAGES` lists the packages with a page and `SUBPATHS` the entry points beyond a package's root.
   `@statebloom/view/bundle` has none on purpose. `create-statebloom` and `statebloom-lint-preset`
   have no page; the index says why.
+- The root entry of `@statebloom/view` is its core and every subpath an advanced subject, so each of its
+  exports is marked core or advanced, on its page and in `help-exports.json` (`CORE_PACKAGES`). A new
+  export goes to the subpath of its subject. The core is a list the project's owner approved, held by
+  `packages/view/src/entry-surface.node.test.ts`.
 - Every export of a covered entry point needs a doc comment: JSDoc on its declaration, the
   barrel's one-line comment on the re-export, or, for the interactive-primitive files listed in
   `AC4_PRIMARY_EXPORTS`, the module-header comment. A relative link in a copied document that

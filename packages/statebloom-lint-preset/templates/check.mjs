@@ -333,7 +333,7 @@ function describe({ kind, name, naming, tag }, message) {
   if (kind === 'tag') {
     const suggestion =
       nearest === undefined
-        ? 'Declare an element of your own on HTMLElementTagNameMap.'
+        ? 'Import the entry point that defines it, or declare an element of your own on HTMLElementTagNameMap.'
         : `Did you mean <${nearest}>?`;
     return { rule: 'unknown-tag', message: `Unknown tag <${tag}>. ${suggestion}` };
   }

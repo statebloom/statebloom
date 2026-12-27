@@ -66,8 +66,8 @@ export const HelloCounter = defineView({
   component into a hand-written `HTMLElement` subclass that you own.
 - **More than a renderer.** The same repository ships styled components, a local store that syncs to
   your server, a router, devtools and testing helpers. [Packages](#packages) lists them all.
-- **Small, and runs without a build.** The lean entry, `@statebloom/view/view`, has a budget of
-  <!-- generated:view-entry-budget -->18,600<!-- /generated:view-entry-budget --> bytes minified and
+- **Small, and runs without a build.** The root entry, `@statebloom/view`, has a budget of
+  <!-- generated:view-entry-budget -->20,600<!-- /generated:view-entry-budget --> bytes minified and
   gzipped, which `pnpm check:size-budget` enforces in CI, and
   [`no-build.html`](packages/create-statebloom/template/no-build.html) runs the counter with no
   bundler.
@@ -196,7 +196,7 @@ upgrade keeps them. `pnpm check:framework-interop` runs the shared interop speci
 host frameworks in the same three engines. `pnpm check:island` packs `@statebloom/ui` and checks in
 Chromium that the no-build island hydrates, styles and validates with only an import map.
 `pnpm check:create-statebloom-nobuild` loads the shipped no-build page in Chromium against the built
-`@statebloom/view/view` entry, checks that the counter increments and that the page never requests
+`@statebloom/view` entry, checks that the counter increments and that the page never requests
 `@floating-ui/dom` or `motion`. `pnpm check:gallery` builds the component gallery and checks every theme in Chromium, Firefox and WebKit (CI also runs WebKit on macOS, the engine Safari uses): the theme applies, every section renders, the console is clean, and axe's WCAG 2.0, 2.1 and 2.2 A and AA rules, which test part of the standard, report no violation on the page or in any overlay a demo opens. It also checks keyboard operation, reflow, target size, text spacing, forced colors and right-to-left layout (`examples/gallery/README.md`).
 `pnpm smoke:create-statebloom` packs the packages, scaffolds a new app from them and runs it.
 They need `pnpm exec playwright install chromium firefox webkit`. CI runs them in separate jobs on every push and
