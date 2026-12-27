@@ -18,6 +18,7 @@
     "./anchor": 7700,
     "./animation": 24450,
     "./dev": 2700,
-    "./pre-upgrade": 1000
+    "./pre-upgrade": 1000,
+    "./content-security-policy": 340
   }
 }
