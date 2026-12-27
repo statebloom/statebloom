@@ -863,9 +863,9 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   its writes, even with its create still in the log. With any other id, which may be unique only in
   its table, those writes are evicted while that create is in the log or the quarantine; so are the
   logged writes of another project's row with the same id in another table, since a write does not
-  say which table it is for. The row itself stays. It returns those entities,
-  and the store core passes them to the coordinator's `evictEntities`, so none of their writes is
-  sent, overlays or is listed as a reject
+  say which table it is for. The row itself stays. It returns what it evicted, and the store core
+  passes that on, `await coordinator.evict(await evictProject(engine, projectId, tables))`, so none
+  of those writes is sent, overlays or is listed as a conflict or a reject
   (`evict.test.ts`, "evictProject and the intent log"). In the same transaction it
   deletes the quarantined rows that name the project or one of its entities, and those it cannot
   attribute to any project, because they may hold the project's content. A quarantined row stays
@@ -879,9 +879,32 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   exactly. An edit in the log of an entity with no row, and no create left in the log or the
   quarantine, names no project and is not evicted, and neither is a synced row whose pivot is such
   an entity. A create whose `emit` has not persisted it yet is not evicted either: the next flush
-  sends it and the server refuses it. Each `kind: 'direct'` and `kind: 'via-pivot'` entry sets
+  sends it and the server refuses it. Conflicts and the feed have their own rules below. Each
+  `kind: 'direct'` and `kind: 'via-pivot'` entry sets
   `idColumn`: the column naming its rows' entities, or `null` for a table whose rows are not entities
   the intent log writes to (a link table with no single id column).
+- **Conflicts of a revoked project.** A conflict holds the server's row, and that row can be in the
+  project when the local one is gone or still names another project. `evictProject` reads it with the
+  rule of the quarantine: the conflict is deleted when the row names the project or one of its
+  entities, and when it cannot be attributed to any project, such as a comment whose task is not in
+  the store. It stays when it is attributable to another project. An entity whose own row is in
+  another project keeps its other writes, and only the conflicted one goes. An entity with no row
+  that a conflict puts in the project loses all its writes
+  (`evict.test.ts`, "evictProject and the conflicts of the project").
+  - A write that was on the wire during the revocation can still be answered with a row of the
+    project. It is then stored as a plain refusal without that row: `listRejects()` lists it and
+    `listConflicts()` does not. The coordinator knows this until the store closes. After a reload it
+    stores the answer to a repeated write as it comes, so the server has to check access before it
+    repeats a conflict, and must not put a row in it that the user may no longer read.
+  - What cannot be attributed: the user's own `change` that moves an entity of another project into
+    the revoked one stays, since it holds the project's id and the user's words only. A late answer
+    whose row names only something that is not in the store (that comment again) is stored whole.
+    The other writes to a row of a `kind: 'pivot-endpoints'` table stay, since such an entry names no
+    entity.
+- **Stop the project's feed first.** `evictProject` deletes what the store holds when it runs, and
+  nothing remembers that the project was revoked. A sync batch applied after it, one already queued
+  behind it included, writes the project's rows again. The host stops the project's feed, waits for
+  the batches it has sent, and then asks for the eviction.
 - Signing out (`wipe()`) deletes the store's tables and intents, including unsent writes, the
   intent quarantine and its owner, and removes the data directory, so the next user starts empty
   (`schema-loader.test.ts`, suite "wipeStore"; `data-dir.browser.test.ts`).

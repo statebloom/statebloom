@@ -141,8 +141,8 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
   // who else has the workspace open. `multitab/leader.ts`'s `route()` only special-cases
   // `req.kind === 'evict'`, so this kind is unconditionally forwarded by construction. The store
   // core runs `evictProject`, which deletes the project's rows, the intents for its entities, unsent
-  // writes included, and the quarantined intents not known to be another project's, and passes the
-  // entities it returns to the coordinator's `evictEntities`.
+  // writes included, and the conflicts and quarantined intents not known to be another project's, and
+  // passes what it returns to the coordinator's `evict`.
   traced({
     kind: z.literal('evict-project'),
     scope: z.object({ projectId: projectIdSchema }),

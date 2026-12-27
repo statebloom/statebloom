@@ -12,12 +12,14 @@
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { recordGauge, traced } from '@statebloom/observe';
+import type { EvictedWrites } from '../evict.js';
 import { idKey } from '../id-key.js';
 import type { EvictReason } from '../protocol.js';
 import { spanClock, spanOptions, traceParent, type TraceSettings } from '../trace.js';
 import {
   acknowledgeReject,
   applyServerResult,
+  awaitsAnswer,
   awaitsInFlight,
   awaitsInsert,
   BASELESS_REVISION,
@@ -157,17 +159,22 @@ export interface WritePathCoordinator<V extends object> {
    */
   emit(spec: NewIntent<V>): Promise<void>;
   /**
-   * Project eviction: drop everything this coordinator holds for `entityIds`, the entities
-   * `evictProject` returned: their intents, surfaced conflicts and rejects, retry bookkeeping and
-   * `base` rows. None of their writes is sent, overlays or is listed after this, and a flush parked
-   * on a submit of one of them drops the server's answer and goes on with the other writes. Their
-   * durable rows were deleted in `evictProject`'s transaction; this deletes the rows of the dropped
-   * intents again, behind every emit's durable write already under way, so an insert that was still
-   * being written does not outlive the eviction. A UUID matches in any spelling Postgres reads
-   * (upper case, without hyphens, in braces), since a uuid column returns another than the one
-   * emitted; any other id matches exactly. Idempotent.
+   * Project eviction: drop everything this coordinator holds of what `evictProject` evicted: the
+   * intents of its `entities`, with their surfaced conflicts and rejects, retry bookkeeping and
+   * `base` rows, and the single `intents` it names. None of those writes is sent, overlays or is
+   * listed after this, and a flush parked on a submit of one of them drops the server's answer and
+   * goes on with the other writes. Their durable rows were deleted in `evictProject`'s transaction;
+   * this deletes the rows of the dropped intents again, behind every durable write already under way,
+   * so an insert that was still being written does not outlive the eviction, nor a conflict that was.
+   *
+   * A write of another entity that was sent before this and is answered after it with a conflict
+   * whose row names the project is stored and listed as a plain reject, without that row. In memory
+   * only: a write replayed after a reload is stored with the row its server answers.
+   *
+   * A UUID matches in any spelling Postgres reads (upper case, without hyphens, in braces), since a
+   * uuid column returns another than the one emitted; any other id matches exactly. Idempotent.
    */
-  evictEntities(entityIds: ReadonlyArray<EntityId>): Promise<void>;
+  evict(eviction: EvictedWrites): Promise<void>;
   /**
    * Stop serving `workspaceId`. Either way the coordinator drops everything it holds in memory for
    * it (every intent, every surfaced conflict and reject, every `base` row), and a flush parked on a
@@ -500,6 +507,9 @@ export function createWritePathCoordinator<V extends object>(
   const refusedWhileSuperseded = new Set<IntentId>();
   // The dismissals whose durable delete is under way, by intent id.
   const dismissals = new Map<IntentId, Promise<void>>();
+  // For each write the server had not answered when a project was evicted, the test of each such
+  // eviction: its answer may hold a row of the project (see `settle`).
+  const evictedSinceSent = new Map<IntentId, Array<EvictedWrites['namesProject']>>();
   // Queued writes a flush skipped because an earlier write to their entity was still unsettled.
   // Whichever flush settles that write sends them, so a write held by an overlapping
   // flush is not stranded until some later `flush()` call.
@@ -536,6 +546,32 @@ export function createWritePathCoordinator<V extends object>(
     const collected = before.filter((it) => !survivingIds.has(it.id)).map((it) => it.id);
     forgetIntents(collected);
     await persistence.remove([...collected, ...dropGarbage()]);
+  }
+
+  // Removes the intents `isDropped` selects from the in-memory log, whatever their status, with their
+  // notices and bookkeeping. Returns their ids for the caller to delete durably.
+  function dropIntents(
+    isDropped: (intent: Intent<Partial<V>>) => boolean
+  ): ReadonlyArray<IntentId> {
+    const dropped = new Set(log.intents.filter(isDropped).map((it) => it.id));
+    if (dropped.size === 0) return [];
+    log = {
+      base: log.base,
+      intents: log.intents.filter((it) => !dropped.has(it.id)),
+      conflicts: log.conflicts.filter((conflict) => !dropped.has(conflict.intentId)),
+      rejects: log.rejects.filter((reject) => !dropped.has(reject.intentId)),
+    };
+    for (const id of dropped) {
+      retryAttempts.delete(id);
+      intentTraces.delete(id);
+      retrying.delete(id);
+      backoff.delete(id);
+      forgetUnanswered(id);
+      heldWrites.delete(id);
+      evictedSinceSent.delete(id);
+    }
+    transitioned();
+    return [...dropped];
   }
 
   // Drops the in-memory bookkeeping of intents that left the log. None of them has retry
@@ -652,8 +688,15 @@ export function createWritePathCoordinator<V extends object>(
   // landed, so its write reaches those rows, and an insert behind it stores the intent as the answer
   // left it (see `emit`). The log may change during the write (an emit, a sync, an eviction), so the
   // answer is applied to the log as it is then. Rejects with the log as it was.
-  async function settle(id: IntentId, result: ServerResult<V>): Promise<void> {
+  //
+  // A conflict whose row names a project evicted since the write was sent is applied as a refusal:
+  // the user still learns that the write did not go through, and the project's row is kept nowhere.
+  async function settle(id: IntentId, answer: ServerResult<V>): Promise<void> {
     await onPersistChain(async () => {
+      const namesEvicted =
+        answer.type === 'conflict' &&
+        evictedSinceSent.get(id)?.some((namesProject) => namesProject(answer.currentValue));
+      const result: ServerResult<V> = namesEvicted === true ? { type: 'reject' } : answer;
       const before = log;
       const answered = applyServerResult(before, id, result);
       const settled = answered.intents.find((it) => it.id === id);
@@ -684,6 +727,7 @@ export function createWritePathCoordinator<V extends object>(
       }
       retryAttempts.delete(id);
       retrying.delete(id);
+      evictedSinceSent.delete(id);
       transitioned();
     });
   }
@@ -994,6 +1038,7 @@ export function createWritePathCoordinator<V extends object>(
         forgetUnanswered(intentId);
         retryAttempts.delete(intentId);
         intentTraces.delete(intentId);
+        evictedSinceSent.delete(intentId);
         log = {
           base: log.base,
           intents: log.intents.filter((it) => it.id !== intentId),
@@ -1088,31 +1133,31 @@ export function createWritePathCoordinator<V extends object>(
 
     applySyncBatch,
 
-    async evictEntities(entityIds) {
-      const keys = new Set(entityIds.map(idKey));
-      const isEvicted = (entityId: EntityId): boolean => keys.has(idKey(entityId));
-      const dropped = log.intents.filter((it) => isEvicted(it.entityId)).map((it) => it.id);
+    async evict({ entities, intents, namesProject }) {
+      const entityKeys = new Set(entities.map(idKey));
+      const intentKeys = new Set(intents.map(idKey));
+      const isEvicted = (entityId: EntityId): boolean => entityKeys.has(idKey(entityId));
       const base = writableBase();
       for (const entityId of base.keys()) if (isEvicted(entityId)) base.delete(entityId);
-      log = {
-        base,
-        intents: log.intents.filter((it) => !isEvicted(it.entityId)),
-        conflicts: log.conflicts.filter((conflict) => !isEvicted(conflict.entityId)),
-        rejects: log.rejects.filter((reject) => !isEvicted(reject.entityId)),
-      };
-      transitioned();
+      log = { base, intents: log.intents, conflicts: log.conflicts, rejects: log.rejects };
       for (const entityId of deletedWhileUnanswered) {
         if (isEvicted(entityId)) deletedWhileUnanswered.delete(entityId);
       }
-      for (const id of dropped) {
-        retryAttempts.delete(id);
-        intentTraces.delete(id);
-        retrying.delete(id);
-        backoff.delete(id);
-        forgetUnanswered(id);
-        heldWrites.delete(id);
+      const dropped = dropIntents((it) => isEvicted(it.entityId) || intentKeys.has(idKey(it.id)));
+      for (const it of log.intents) {
+        if (!awaitsAnswer(it)) continue;
+        evictedSinceSent.set(it.id, [...(evictedSinceSent.get(it.id) ?? []), namesProject]);
       }
-      if (dropped.length > 0) await onPersistChain(() => persistence.remove(dropped));
+      await onPersistChain(async () => {
+        // An answer stored after `evictProject` read the conflicts and before this ran, or being
+        // stored when it did, is in the log by now.
+        const late = new Set(
+          log.conflicts.filter((it) => namesProject(it.serverValue)).map((it) => it.intentId)
+        );
+        if (dropped.length === 0 && late.size === 0) return;
+        await persistence.remove([...dropped, ...late]);
+        dropIntents((it) => late.has(it.id));
+      });
     },
 
     async evictWorkspace(evicted, reason) {
@@ -1130,6 +1175,7 @@ export function createWritePathCoordinator<V extends object>(
       unanswered.clear();
       unansweredVersion += 1;
       heldWrites.clear();
+      evictedSinceSent.clear();
       deletedWhileUnanswered.clear();
       // Invalidate every flush currently parked mid-submit; see `evictionGeneration`.
       evictionGeneration += 1;

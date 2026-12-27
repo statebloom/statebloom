@@ -791,6 +791,14 @@ function carrySent<T extends object>(it: object, next: T): T {
   return next;
 }
 
+/**
+ * Whether the submit port was handed `it` and the server's answer is still open: it is on the wire,
+ * or queued again after a failed attempt, which a later flush repeats by its id.
+ */
+export function awaitsAnswer(it: Intent<unknown>): boolean {
+  return it.status === 'pending' || (it.status === 'queued' && sentIntents.has(it));
+}
+
 /** `it` as `queued`, marked sent. */
 function sentCopy<V extends object>(it: Intent<Partial<V>>): Intent<Partial<V>> {
   const queued = Object.freeze({ ...it, status: 'queued' as const });

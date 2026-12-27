@@ -1,8 +1,15 @@
 // Permission/eviction: on access change, scoped rows are deleted so a revoked workspace's data can
 // never surface in a projection. The workspace id is always a bound param.
-import { asEntityId, type EntityId, type ProjectId, type WorkspaceId } from '@statebloom/core';
+import {
+  asEntityId,
+  asIntentId,
+  type EntityId,
+  type IntentId,
+  type ProjectId,
+  type WorkspaceId,
+} from '@statebloom/core';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
-import { purgeProjectQuarantine } from './evict-quarantine.js';
+import { evictHeldWrites, projectNamer } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
 
 /**
@@ -331,9 +338,40 @@ async function projectEntities(
   return [...ids].map((id) => asEntityId(id));
 }
 
+/** The ids of the project's rows in every pivot table, with its unsynced pivots. */
+async function projectPivots(
+  tx: PgliteTransaction,
+  evicted: EvictedKeys
+): Promise<EvictedKeys['pivots']> {
+  const pivots = new Map<ProjectPivot, ReadonlyArray<string>>();
+  for (const [pivot, unsynced] of evicted.pivots) {
+    const params = new Params();
+    const rows = await tx.query<{ id: string }>(
+      `SELECT "${pivot.idColumn}"::text AS id FROM "${pivot.table}" ` +
+        `WHERE ${params.isAnyOf(`"${pivot.projectColumn}"::text`, [evicted.project])}`,
+      params.values
+    );
+    pivots.set(pivot, [...unsynced, ...rows.rows.map((row) => row.id)]);
+  }
+  return pivots;
+}
+
+/** What {@link evictProject} evicted: the coordinator's `evict` takes it as it is. */
+export interface EvictedWrites {
+  /** The project's entities: every write to one is gone, and so must be what memory holds of it. */
+  readonly entities: ReadonlyArray<EntityId>;
+  /** Single writes that are gone while their entity stays: its conflicts with a row of the project. */
+  readonly intents: ReadonlyArray<IntentId>;
+  /**
+   * Whether a row of the server names the project, one of its entities or one of its pivot rows. The
+   * coordinator asks it about the answer to a write that was on the wire during the eviction.
+   */
+  readonly namesProject: (value: unknown) => boolean;
+}
+
 /**
- * Delete every row belonging to one project, every intent for its entities, and every quarantined
- * intent not known to be another project's, leaving the rest of the workspace in place.
+ * Delete every row belonging to one project, every intent for its entities, and every conflict and
+ * quarantined intent not known to be another project's, leaving the rest of the workspace in place.
  *
  * The narrow sibling of `evictWorkspace`: the primitive a host calls when the application's server
  * withdraws the user's access to one project. In one transaction it reads the project's entities
@@ -344,15 +382,19 @@ async function projectEntities(
  * so a task that moved to another project keeps its row and its writes. Any other id may name a row of
  * each table, so its unsynced create decides too: such a task keeps its row, but its logged writes go
  * while a create naming this project is in the log or the quarantine. It also deletes the
- * quarantined rows (`readQuarantinedIntents`) that name the project or one of its entities, and
- * those that cannot be attributed to any project, since they may hold the project's content; a row
- * attributable to another project stays (see `purgeProjectQuarantine`). The entities of the
- * project's quarantined creates count as its entities, and so do those of the logged creates that
- * depend on them, so their logged writes go too. A synced row that depends on a pivot with no row
+ * quarantined rows (`readQuarantinedIntents`) and the conflicts, by the server's row in their
+ * `conflict_snapshot`, that name the project or one of its entities, and those that cannot be
+ * attributed to any project, since they may hold the project's content; one attributable to another
+ * project stays (see `evictHeldWrites`). The entities of the project's quarantined creates count as
+ * its entities, and so do those with no synced row that a conflict puts in it and those of the logged
+ * creates that depend on either, so their logged writes go too. A synced row that depends on a pivot with no row
  * here (a comment that arrived before its task) goes when a logged or quarantined create of the
- * pivot puts it in the project. It returns all those
- * entities: the host passes them to the write-path coordinator's `evictEntities`, which drops them
- * from its log in memory, so none of their writes is sent, overlays or is listed as a reject.
+ * pivot puts it in the project. It returns all those entities, with the conflicts that went while
+ * their entity stayed: the host passes the result to the write-path coordinator's `evict`, which
+ * drops them from its log in memory, so none of those writes is sent, overlays or is listed as a
+ * conflict or a reject.
+ *
+ * The host stops the project's sync feed first: a batch applied after this writes its rows again.
  *
  * A UUID matches in any spelling Postgres reads (upper case, without hyphens, in braces), whether
  * `projectId`, a project column or a write spells it so; any other id matches exactly.
@@ -361,7 +403,9 @@ async function projectEntities(
  * in the quarantine (a confirmed create collected before its row synced, or a quarantined one the
  * user dismissed), and a synced row that depends on such an entity. Nothing here ties them to the
  * project: the edit's `change` names only the fields it edits, and the row only its missing pivot.
- * They stay, and the server refuses the edit. Nor is a create whose `emit` has not persisted it yet:
+ * They stay, and the server refuses the edit. So does the user's own edit that moves an entity of
+ * another project into this one: its `change` holds the project's id and the user's words. Nor is a
+ * create whose `emit` has not persisted it yet:
  * this reads the `intents` table, and the coordinator, which holds the create in memory, cannot tell
  * which project it is for. The next flush sends it and the server refuses it. Issuing the eviction
  * again once that `emit` has resolved drops the create if it is still in the log.
@@ -373,32 +417,45 @@ export async function evictProject(
   engine: PgliteEngine,
   projectId: ProjectId,
   scopedTables: EvictProjectScopedTables
-): Promise<ReadonlyArray<EntityId>> {
+): Promise<EvictedWrites> {
   const order = projectEvictionOrder(scopedTables);
   return engine.transaction(async (tx) => {
     const project = idKey(projectId);
     let pivots = await unsyncedPivots(tx, project, new Map(), scopedTables);
     let evicted: EvictedKeys = { pivots, project };
     let known = await projectEntities(tx, evicted, scopedTables);
-    // First: attributing a quarantined row reads the rows and intents deleted below.
-    const unsynced = await purgeProjectQuarantine(tx, projectId, known, scopedTables);
-    if (unsynced.entities.length > 0 || [...unsynced.pivots.values()].flat().length > 0) {
-      // A quarantined create can be a pivot too: find the synced rows that depend on it.
-      pivots = await unsyncedPivots(tx, project, unsynced.pivots, scopedTables);
+    // First: attributing a held write reads the rows and intents deleted below.
+    const held = await evictHeldWrites(tx, projectId, known, scopedTables);
+    if (held.entities.length > 0 || [...held.pivots.values()].flat().length > 0) {
+      // Its entity can be a pivot too: find the synced rows that depend on it.
+      pivots = await unsyncedPivots(tx, project, held.pivots, scopedTables);
       evicted = { pivots, project };
       known = await projectEntities(tx, evicted, scopedTables);
     }
-    const entities = new Set([...known, ...unsynced.entities]);
-    if (entities.size > 0) {
+    const entities = new Set([...known, ...held.entities]);
+    const namesProject = projectNamer(
+      projectId,
+      [...entities],
+      await projectPivots(tx, evicted),
+      scopedTables
+    );
+    const intents: IntentId[] = [];
+    if (entities.size > 0 || held.intents.length > 0) {
       // As text: a quarantined row's entity id need not be a value of the column's type.
       const params = new Params();
-      const written = params.isAnyOf('entity_id::text', [...entities].map(idKey));
-      const deleted = await tx.query<{ id: string }>(
-        `DELETE FROM intents WHERE ${written} RETURNING entity_id::text AS id`,
+      const keys = new Set([...entities].map(idKey));
+      const written = params.isAnyOf('entity_id::text', [...keys]);
+      const conflicted = params.isAnyOf('id::text', held.intents.map(idKey));
+      const deleted = await tx.query<{ entity: string; id: string }>(
+        `DELETE FROM intents WHERE ${written} OR ${conflicted} ` +
+          'RETURNING id::text AS id, entity_id::text AS entity',
         params.values
       );
-      // The caller matches its log by the spelling the log uses, which a text column keeps.
-      for (const { id } of deleted.rows) entities.add(asEntityId(id));
+      for (const { entity, id } of deleted.rows) {
+        // The caller matches its log by the spelling the log uses, which a text column keeps.
+        if (keys.has(idKey(entity))) entities.add(asEntityId(entity));
+        else intents.push(asIntentId(id));
+      }
     }
     for (const table of order) {
       const resolution = scopedTables[table];
@@ -408,6 +465,6 @@ export async function evictProject(
       const rows = inProject(resolution, 'rows', evicted, params);
       await tx.query(`DELETE FROM "${table}" WHERE ${rows}`, params.values);
     }
-    return [...entities];
+    return { entities: [...entities], intents, namesProject };
   });
 }

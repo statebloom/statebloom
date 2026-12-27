@@ -151,6 +151,7 @@ export {
   type SyncState,
   type WritePathCoordinator,
 } from './intent/coordinator.js';
+export type { EvictedWrites } from './evict.js';
 
 // ── Write-path bindings (entity-agnostic; the task/comment adapters are excluded) ──
 export {
