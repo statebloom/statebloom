@@ -645,15 +645,17 @@ describe('DatePicker form state inside onChange', () => {
       onChange: () => {
         el.configuration = { ...config };
       },
-      rangeSelectedMessage: (start, end) => {
-        const message = `${start} / ${end}`;
-        spoken.push(message);
-        return message;
-      },
       textEntry: true,
       value: { end: '2026-06-20', start: '2026-06-10' },
     };
     const el: DatePickerElement = mountDate(config);
+    el.messages = {
+      rangeSelected: (start, end) => {
+        const message = `${start} / ${end}`;
+        spoken.push(message);
+        return message;
+      },
+    };
     spoken.length = 0;
     const start = el.querySelector<HTMLInputElement>('[data-dp-input-start]');
     if (!start) throw new Error('input not rendered');

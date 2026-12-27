@@ -116,7 +116,11 @@ describe('pagination — prev/next disabled state at the ends', () => {
 
   it('accepts caller-supplied prev/next labels', () => {
     const el = mount(
-      pagination({ page: 1, pageCount: 10, prevLabel: 'Earlier page', nextLabel: 'Later page' })
+      pagination({
+        messages: { nextPage: 'Later page', previousPage: 'Earlier page' },
+        page: 1,
+        pageCount: 10,
+      })
     );
     expect(el.querySelector('[aria-label="Earlier page"]')).not.toBeNull();
     expect(el.querySelector('[aria-label="Later page"]')).not.toBeNull();

@@ -66,6 +66,7 @@ export function reducerSignal<M, A>(
   options?: SignalOptions<M>
 ): [ReadonlySignal<M>, (action: A) => void] {
   const model = signal(initial, options);
+  // not-ui-text: names the reducer in the message of a cycle error
   const label = options?.name === undefined ? 'reducer' : `reducer "${options.name}"`;
 
   // Envelopes, not bare actions: `Array#shift()` is typed `A | undefined`, and `A` itself may

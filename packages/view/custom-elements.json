@@ -359,6 +359,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ComboboxMessages & ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "value",
               "type": {
                 "text": "string"
@@ -429,6 +437,14 @@
           },
           "attributes": [],
           "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<CommandMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -597,6 +613,14 @@
           },
           "attributes": [],
           "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<OverlayMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -1026,7 +1050,16 @@
               }
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ToasterMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -1382,6 +1415,14 @@
           "members": [
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<ResizableMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "orientation",
               "type": {
                 "text": "ResizableOrientation"
@@ -1475,6 +1516,14 @@
           },
           "attributes": [],
           "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<GridMessages & TableMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
             {
               "kind": "field",
               "name": "configuration",
@@ -1753,6 +1802,14 @@
           },
           "attributes": [],
           "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<GridMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
             {
               "kind": "field",
               "name": "configuration",

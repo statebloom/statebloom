@@ -37,16 +37,16 @@
 //     removed row's place, the previous row's when the last row went, and the Add button when the
 //     list is empty; after Add it moves to the first control of the new last row. A removed row
 //     would otherwise drop focus to `<body>` (WCAG 2.4.3).
-// - Imports only `lit-html` and `keyedRepeat`. Copy is
-//     caller-supplied; the defaults ('Add' / 'Remove' / `Remove item N`) stay calm and neutral.
+//   - The text of the buttons comes from the message catalog unless the caller passes it.
 import { html, type TemplateResult } from 'lit-html';
 import { cx } from '../cx.js';
+import { type FieldArrayMessages, messageSource, type MessageSource } from '../messages.js';
 import { keyedRepeat, type KeyedRepeatKeyFn } from '../template-directives.js';
 import { formClasses } from './form-associated-element.js';
 
 /** Options accepted by {@link fieldArray}. */
 export interface FieldArrayOptions<T> {
-  /** Neutral label for the Add button. Default: `'Add'`. */
+  /** Neutral label for the Add button. Default: the `add` message, "Add". */
   readonly addLabel?: string | undefined;
   /** Escape-hatch extra classes on the `<fieldset>`, appended after the primitive's own (§9). */
   readonly class?: string | undefined;
@@ -72,21 +72,25 @@ export interface FieldArrayOptions<T> {
   readonly onRemove: (index: number) => void;
   /**
    * Per-row accessible label for that row's Remove button. It must contain the button's visible
-   * text (WCAG 2.5.3), so pass `removeText` with a localized label. Default:
-   * `` `Remove item ${index + 1}` ``, or `` `${removeText} ${index + 1}` `` with a `removeText` that
-   * has a letter or digit.
+   * text (WCAG 2.5.3), so pass `removeText` with it. Default: the `removeItem` message,
+   * "Remove item 1", or `` `${removeText} ${index + 1}` `` with a `removeText` that has a letter or
+   * digit.
    */
   readonly removeLabel?: ((index: number) => string) | undefined;
-  /** Visible text of every row's Remove button. Default: `'Remove'`. */
+  /** Visible text of every row's Remove button. Default: the `remove` message, "Remove". */
   readonly removeText?: string | undefined;
   /** Renders one row's field(s) given its current value and index. The row's own `field()`/control
    * `id`s must be derived from `index` (see file header) to stay unique across rows. */
   readonly renderItem: (item: T, index: number) => TemplateResult;
 }
 
-const DEFAULT_ADD_LABEL = 'Add';
-const DEFAULT_REMOVE_TEXT = 'Remove';
-const defaultRemoveLabel = (index: number): string => `Remove item ${index + 1}`;
+const fieldArrayText: MessageSource<FieldArrayMessages> = /* @__PURE__ */ messageSource({
+  fieldArray: {
+    add: 'Add',
+    remove: 'Remove',
+    removeItem: (position) => `Remove item ${position}`,
+  },
+});
 // A symbol such as `✕` is no name for the button, so it keeps the default label.
 const WORD = /[\p{L}\p{N}]/u;
 
@@ -151,11 +155,12 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
     removeText,
     renderItem,
   } = options;
+  const text = fieldArrayText.read();
   const resolveRemoveLabel =
     removeLabel ??
     (removeText !== undefined && WORD.test(removeText)
       ? (index: number) => `${removeText} ${index + 1}`
-      : defaultRemoveLabel);
+      : (index: number) => text.removeItem(index + 1));
   // `items-center` (not `items-start`): the Remove button aligns to the vertical middle of its row's
   // control instead of the row's top. With `items-start`, a `renderItem` that stacks a label above
   // its input (the field() composition this primitive documents) pulls Remove level with the label
@@ -185,7 +190,7 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
           }
         }}
       >
-        ${removeText ?? DEFAULT_REMOVE_TEXT}
+        ${removeText ?? text.remove}
       </button>
     </div>
   `;
@@ -208,7 +213,7 @@ export function fieldArray<T>(options: FieldArrayOptions<T>): TemplateResult {
           }
         }}
       >
-        ${addLabel ?? DEFAULT_ADD_LABEL}
+        ${addLabel ?? text.add}
       </button>
     </fieldset>
   `;

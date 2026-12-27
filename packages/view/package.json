@@ -57,6 +57,10 @@
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
     },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "default": "./dist/messages.js"
+    },
     "./latency-budget": {
       "types": "./dist/latency-budget.d.ts",
       "default": "./dist/latency-budget.js"

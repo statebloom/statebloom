@@ -1,22 +1,9 @@
 // The form-associated custom-element base: an `attachInternals()` base with draft→commit semantics,
 // per-field Zod-issue surfacing, and ADR-0008 `data-*` state exposure.
 //
-// Host coupling: a published library cannot depend on an application's i18n, so the base exposes two
-// seams instead:
-//
-//   1. Message text: {@link FormMessages}, surfaced through the overridable `protected messages()`
-//      method (the same abstract-with-default idiom this class uses for `fieldLabel`). The base
-//      default returns English, or, when the application has called {@link configureDefaultFormMessages}
-// once at boot, whatever that provider returns. That is how an application routes these strings through
-//      i18n without this file importing i18n. A subclass with custom copy can override `messages()`
-//      directly.
-//
-//   2. Locale-change re-render: {@link refreshMountedForms}, a caller-invoked "re-render every mounted
-//      form now" function over a module-level registry of connected instances. The host wires it to its
-// own locale-change signal once at boot (for example `i18n.on('languageChanged', refreshMountedForms)`).
-//      This follows `configureTagPrefix()` in `define-element.ts` (a single page-global, app-configured
-//      injection point) and keeps "re-render on locale change" a base-class cross-cutting concern
-//      rather than a subscription in every concrete subclass's lifecycle methods.
+// Message text comes from the message catalog (`messages.ts`): a subclass reads it as `this.text`, and
+// one with text of its own overrides `messageSource`. A mounted element follows a change of the
+// language or of its `messages` property, the errors it shows included.
 import { html, nothing, type TemplateResult } from 'lit-html';
 // The package's own batching `render()` wrapper (auto-batched template-bound `@event=` handlers),
 // not lit-html's raw export; the same `render` exported via `@statebloom/view`.
@@ -25,7 +12,13 @@ import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
-import { formMessageSource, type FormMessages, type FormSchemaIssue } from './form-messages.js';
+import {
+  InstanceMessages,
+  type FormMessages,
+  type FormSchemaIssue,
+  type MessageSource,
+} from '../messages.js';
+import { formMessageSource } from './form-text.js';
 
 /** The discriminated result `parseDraft` must return: either the parsed `Value` on success, or every
  * {@link FormSchemaIssue} on failure — mirroring a Zod `safeParse()` result without importing Zod. */
@@ -39,6 +32,7 @@ export type FormSchemaResult<Value> =
 /** What a host can write before the tag is defined, in the order it is applied again: the first
  * render sees `readOnly` and the form members, and a value outranks the configuration it goes with. */
 const UPGRADED_PROPERTIES = [
+  'messages',
   'readOnly',
   'name',
   'disabled',
@@ -49,6 +43,15 @@ const UPGRADED_PROPERTIES = [
   'value',
   'checked',
 ];
+
+/** An issue that is shown, and who raised it: the text of a commit failure is shown as it is. */
+interface ShownIssue {
+  readonly issue: FormSchemaIssue;
+  readonly source: 'commit' | 'parse';
+}
+
+/** A commit that failed without saying why. */
+const SAVE_FAILED: ShownIssue = { issue: { message: '', path: [] }, source: 'commit' };
 
 // Per-instance sequence source: every generated id embeds it so two forms on one page never share
 // an id (a duplicate id silently breaks `label[for]` and `aria-describedby`).
@@ -270,6 +273,7 @@ export const formClasses = {
   // Sized like `.help` (its non-error counterpart under a control) rather than like `.error`, which
   // is a boxed form-level banner.
   invalidText: 'text-xs font-medium text-[color:var(--danger-soft-text)]',
+  // not-ui-text: utility classes
   label: 'text-sm font-semibold text-[color:var(--app-fg)]',
   // An outline rather than `.input`'s ring, in the same width and colour: Safari (macOS WebKit) does
   // not paint `box-shadow` on a natively drawn `<select>`, so a ring left it with no focus indicator.
@@ -287,7 +291,12 @@ export const formClasses = {
  * `validationSummary()`, and `submitting`/`readOnly`/`isDirty` as the ADR-0008 custom states
  * `:state(loading)`, `:state(readonly)` and `:state(dirty)` rather than hardcoded styling.
  */
-export abstract class FormAssociatedElement<Configuration, Draft extends object, CommitValue>
+export abstract class FormAssociatedElement<
+  Configuration,
+  Draft extends object,
+  CommitValue,
+  Messages extends FormMessages = FormMessages,
+>
   extends /* @__PURE__ */ formControl(HTMLElementBase)
 {
   /** Observed so that a `name` or `required` written later re-renders the control inside. */
@@ -313,7 +322,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
   private summaryMessage = '';
   // The first invalid control, where the browser points when the element reports the summary.
   private summaryAnchor: HTMLElement | undefined;
-  private readonly validationIssuesByField = new Map<string, string>();
+  private readonly validationIssuesByField = new Map<string, ShownIssue>();
   // Fields that currently validate live ("reward early, punish late"): a field enters this set the
   // first time it is blurred (or surfaced by a failed submit) and, once in it, re-validates on every
   // subsequent draft edit so its error clears as the user fixes it. A field not opted in via
@@ -328,7 +337,10 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
   // Properties written on the element before its class was registered (a lazy chunk, a late
   // `defineElement`): captured by the constructor, replayed by `replayPreUpgradeWrites`.
   private preUpgradeWrites: Map<string, unknown> | undefined;
-  private stopMessages: (() => void) | undefined;
+  private readonly instanceMessages = new InstanceMessages<Messages>(this.messageSource, () => {
+    this.translateIssues();
+    this.requestRender();
+  });
 
   /** A number unique to this instance, allocated once at construction (so it is stable across
    * re-renders). Subclasses embed it in every id they render, as `fieldErrorId` must. */
@@ -502,10 +514,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
 
   public connectedCallback(): void {
     this.replayPreUpgradeWrites();
-    // Register this instance's re-render so `refreshMountedForms()` (wired by the host to its
-    // locale-change signal) can re-run its template.
-    this.stopMessages?.();
-    this.stopMessages = formMessageSource.subscribe(this.rerender);
+    this.instanceMessages.connect();
     // Delegated blur listener for live per-field validation (a no-op for forms that opt no field in
     // via `liveValidatedFields()`). `focusout` bubbles (unlike `blur`), so one host listener covers
     // every control. `pointerdown` and `click` time that blur's render around a mouse press (see
@@ -517,8 +526,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
   }
 
   public disconnectedCallback(): void {
-    this.stopMessages?.();
-    this.stopMessages = undefined;
+    this.instanceMessages.disconnect();
     this.removeEventListener('focusout', this.onFocusOut);
     this.removeEventListener('pointerdown', this.onPointerDown);
     this.removeEventListener('click', this.flushBlurRefresh);
@@ -652,12 +660,24 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
 
   protected abstract template(): TemplateResult;
 
-  /** The human-readable strings the base surfaces on submit-failure and validation. The default
-   * resolves through the host-configured provider ({@link configureDefaultFormMessages}), falling
-   * back to built-in English, so no subclass needs to override this to get localized copy. Override
-   * only for custom per-form copy. */
-  protected messages(): FormMessages {
-    return formMessageSource.read();
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<Messages> | undefined {
+    return this.instanceMessages.override;
+  }
+
+  public set messages(messages: Partial<Messages> | undefined) {
+    this.instanceMessages.override = messages;
+  }
+
+  /** Where the built-in text comes from. A subclass with text of its own overrides it with a
+   * `messageSource()` that includes `formMessageSource`. Read once, by the constructor. */
+  protected get messageSource(): MessageSource<Messages> {
+    return formMessageSource as MessageSource<FormMessages> as MessageSource<Messages>;
+  }
+
+  /** The built-in text, with {@link messages} over it. */
+  protected get text(): Messages {
+    return this.instanceMessages.text;
   }
 
   /** The field names (matching `parseDraft` issue paths and control `name`s) that validate live:
@@ -769,11 +789,10 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
         }
       }
     }
-    const messages = this.messages();
     for (const field of this.touchedFields) {
       const issue = issuesByField.get(field);
       if (issue) {
-        this.validationIssuesByField.set(field, messages.invalid(this.fieldLabel(field), issue));
+        this.validationIssuesByField.set(field, { issue, source: 'parse' });
       } else {
         this.validationIssuesByField.delete(field);
       }
@@ -888,7 +907,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
       for (const field of Object.keys(patch)) {
         this.validationIssuesByField.delete(field);
       }
-      this.formLevelMessage = undefined;
+      this.formLevelIssue = undefined;
     }
     // Both reconcile the controls and the summary with the remaining errors; the live pass also
     // re-validates the touched fields first.
@@ -949,7 +968,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
    * a single one too, although the summary then carries the same text: every error sits next to its
    * field. */
   protected fieldError(field: string): string | undefined {
-    return this.validationIssuesByField.get(field);
+    return this.fieldText(field);
   }
 
   /**
@@ -982,9 +1001,9 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
    * `validationIssuesByField` map `fieldError`/`isFieldInvalid` read; it does not change what counts
    * as invalid or how issues are collected (`applyValidationIssues`, below). */
   protected fieldErrorEntries(): ReadonlyArray<{ field: string; message: string }> {
-    return [...this.validationIssuesByField.entries()].map(([field, message]) => ({
+    return [...this.validationIssuesByField.keys()].map((field) => ({
       field,
-      message,
+      message: this.fieldText(field)!,
     }));
   }
 
@@ -1025,8 +1044,8 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
       failed = true;
       // The generic message is set first, so it stays the fallback if `commitFailed` returns no
       // issues, or throws, which rejects this handler and leaves that error visible.
-      this.formLevelMessage = this.messages().saveFailed;
-      this.summaryMessage = this.formLevelMessage;
+      this.formLevelIssue = SAVE_FAILED;
+      this.summaryMessage = this.formLevelText(SAVE_FAILED);
       this.summaryAnchor = undefined;
       this.reflectSummary();
       const issues = this.commitFailed(error, configuration);
@@ -1061,13 +1080,13 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
 
   /**
    * Called with whatever a failed `commitValue` threw or rejected with (the draft is left as it was).
-   * The default returns nothing, so the form shows the generic `messages().saveFailed`.
+   * The default returns nothing, so the form shows the generic `saveFailed` message.
    *
    * Return issues in the `parseDraft` shape to show the failure's own text instead; this is how a
    * server rejection (a 409/422 naming a field) reaches the user: an issue whose `path[0]` names a
    * field marks that control `aria-invalid` and shows its `message` as that field's error; an issue
    * with an empty path shows its `message` in the form-level summary. Unlike `parseDraft` issues,
-   * which go through `messages().invalid(label, issue)`, these messages are shown verbatim (an
+   * which go through the `invalid` message, these messages are shown verbatim (an
    * empty one gets the generic text), so write them for the person filling in the form. Like any submit error, a field's error clears
    * when that field is edited, and a form-level one at the next edit of any field.
    */
@@ -1078,39 +1097,25 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
 
   protected cancel(_configuration: Configuration): void {}
 
-  // The bound re-render registered in `mountedFormRenderers` while connected (see connectedCallback).
-  private readonly rerender = (): void => {
-    this.requestRender();
-  };
-
   /** Maps every issue to its field (not just the first) so a multi-error form can show every field's
-   * error at once. Parse issues take their text from `messages().invalid`; commit-failure issues
+   * error at once. Parse issues take their text from the `invalid` message; commit-failure issues
    * ({@link commitFailed}) carry their own `message`. The first form-level issue becomes the
    * summary. */
   private applyValidationIssues(
     issues: readonly FormSchemaIssue[],
     source: 'commit' | 'parse' = 'parse'
   ): void {
-    const messages = this.messages();
     this.validationIssuesByField.clear();
-    this.formLevelMessage = undefined;
+    this.formLevelIssue = undefined;
     const liveFields = this.liveValidatedFields();
     for (const issue of issues) {
       const field = typeof issue.path[0] === 'string' ? issue.path[0] : null;
       if (!field) {
-        this.formLevelMessage ??=
-          source === 'commit'
-            ? issue.message || messages.saveFailed
-            : messages.invalid('', issue) || messages.validationSummary;
+        this.formLevelIssue ??= { issue, source };
         continue;
       }
       if (!this.validationIssuesByField.has(field)) {
-        this.validationIssuesByField.set(
-          field,
-          source === 'commit' && issue.message
-            ? issue.message
-            : messages.invalid(this.fieldLabel(field), issue)
-        );
+        this.validationIssuesByField.set(field, { issue, source });
       }
       // A field surfaced by a failed submit becomes live from then on: the user gets the "reward
       // early" clear-as-you-fix behavior on the very next edit, not another full submit round-trip.
@@ -1121,9 +1126,47 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
     this.applyValidityFromIssues();
   }
 
-  /** The summary text of a form-level issue or a failed save. It outlives the live re-validation
+  /** The form-level issue or failed save behind the summary. It outlives the live re-validation
    * of single fields; an edit, or the next submit, drops it. */
-  private formLevelMessage: string | undefined;
+  private formLevelIssue: ShownIssue | undefined;
+
+  private formLevelText({ issue, source }: ShownIssue): string {
+    const { text } = this;
+    return source === 'commit'
+      ? issue.message || text.saveFailed
+      : text.invalid('', issue) || text.validationSummary;
+  }
+
+  /** The text of the issue shown for `field`, or `undefined`. */
+  private fieldText(field: string): string | undefined {
+    const shown = this.validationIssuesByField.get(field);
+    if (shown === undefined) return undefined;
+    const { issue, source } = shown;
+    return source === 'commit' && issue.message
+      ? issue.message
+      : this.text.invalid(this.fieldLabel(field), issue);
+  }
+
+  /** The built-in text changed: say the errors that show in the new one. `parseDraft` runs again,
+   * since its issues carry text too; which errors show does not change. */
+  private translateIssues(): void {
+    const shown = this.validationIssuesByField;
+    if (!this.draftValue || (shown.size === 0 && this.formLevelIssue === undefined)) return;
+    const parsed = this.parseDraft(this.draftValue);
+    const seen = new Set<string | null>();
+    for (const issue of parsed.success ? [] : parsed.error.issues) {
+      const field = typeof issue.path[0] === 'string' && issue.path[0] ? issue.path[0] : null;
+      if (seen.has(field)) continue;
+      seen.add(field);
+      if (field === null) {
+        if (this.formLevelIssue?.source === 'parse')
+          this.formLevelIssue = { issue, source: 'parse' };
+      } else if (shown.get(field)?.source === 'parse') {
+        shown.set(field, { issue, source: 'parse' });
+      }
+    }
+    this.applyValidityFromIssues();
+  }
 
   /** Controls on which this class wrote `aria-invalid="true"`. `clearValidation` unwinds only these,
    * never a subclass template's own binding (a lit binding does not re-commit an unchanged value). */
@@ -1138,10 +1181,14 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
     // A form-level message is the summary. Otherwise a single invalid field keeps its own message and
     // 2+ fall back to the generic summary: the alert can't read out every field's message at once, but
     // each field's own `field()` error slot still can (`fieldError`).
-    const fieldMessages = [...this.validationIssuesByField.values()];
-    this.summaryMessage =
-      this.formLevelMessage ??
-      (fieldMessages.length > 1 ? this.messages().validationSummary : (fieldMessages[0] ?? ''));
+    const [first, ...others] = this.validationIssuesByField.keys();
+    if (this.formLevelIssue !== undefined) {
+      this.summaryMessage = this.formLevelText(this.formLevelIssue);
+    } else if (others.length > 0) {
+      this.summaryMessage = this.text.validationSummary;
+    } else {
+      this.summaryMessage = first === undefined ? '' : this.fieldText(first)!;
+    }
 
     let anchor: HTMLElement | undefined;
     for (const element of this.querySelectorAll<HTMLElement>('[name]')) {
@@ -1160,7 +1207,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
         // which `:invalid`/`:user-invalid` need to match in CSS. `aria-invalid` above stays the a11y
         // channel; this is a second, browser-owned reflection of the same
         // `validationIssuesByField` entry, so that map remains the one source of validity truth.
-        this.syncNativeCustomValidity(element, this.validationIssuesByField.get(name) ?? '');
+        this.syncNativeCustomValidity(element, this.fieldText(name)!);
         anchor ??= element;
       } else if (name && this.describedByThisForm(element, name)) {
         // Only walk back aria this class itself wrote, whichever managed id the field is carrying.
@@ -1228,7 +1275,7 @@ export abstract class FormAssociatedElement<Configuration, Draft extends object,
 
   private clearValidation(): void {
     this.validationIssuesByField.clear();
-    this.formLevelMessage = undefined;
+    this.formLevelIssue = undefined;
     this.summaryMessage = '';
     this.summaryAnchor = undefined;
     this.reflectSummary();

@@ -1,23 +1,16 @@
-// The i18n seams: `messages()` (English default, or a host-configured provider via
-// `configureDefaultFormMessages`) and `refreshMountedForms()` (re-render every mounted form). This
-// suite covers the package side of those seams; that a real subclass re-renders on a live locale
-// change is for the consuming application to check.
+// The text of `FormAssociatedElement`: where the validation messages come from, and what the message of
+// an issue does.
 import { afterEach, describe, expect, it } from 'vitest';
 import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
+import { provideMessages, type FormMessages, type FormSchemaIssue } from '../messages.js';
 import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
-import {
-  configureDefaultFormMessages,
-  refreshMountedForms,
-  type FormSchemaIssue,
-} from './form-messages.js';
 
-// A probe that fails every parse with its configured issues (by default, one field without text), so a submit drives `messages().invalid(...)` into the alert,
-// and a template that reads a module-level label so `refreshMountedForms()` has an observable effect.
-let externalLabel = 'initial';
-
+// A probe that fails every parse with its configured issues: by default one field without text, so a
+// submit shows the `invalid` message.
 interface ProbeConfig {
-  issues?: readonly FormSchemaIssue[];
+  fails?: Error;
+  issues?: () => readonly FormSchemaIssue[];
   live?: boolean;
 }
 
@@ -26,7 +19,9 @@ class MessagesProbeFormElement extends FormAssociatedElement<
   { x: string },
   { x: string }
 > {
-  protected commitValue(): void {}
+  protected commitValue(): void {
+    throw this.currentConfiguration.fails;
+  }
   protected createDraft(): { x: string } {
     return { x: '' };
   }
@@ -34,7 +29,9 @@ class MessagesProbeFormElement extends FormAssociatedElement<
     return 'Widget';
   }
   protected parseDraft(): FormSchemaResult<{ x: string }> {
-    const issues = this.currentConfiguration.issues ?? [{ message: '', path: ['x'] }];
+    const { fails, issues: configured } = this.currentConfiguration;
+    if (fails !== undefined) return { data: { x: '' }, success: true };
+    const issues = configured?.() ?? [{ message: '', path: ['x'] }];
     return { error: { issues }, success: false };
   }
   protected override liveValidatedFields(): readonly string[] {
@@ -49,7 +46,6 @@ class MessagesProbeFormElement extends FormAssociatedElement<
         ${this.validationSummary()}
         <input name="x" />
         <span class="field-error">${this.fieldError('x')}</span>
-        <span class="external">${externalLabel}</span>
         <button type="submit">Save</button>
       </form>
     `;
@@ -78,62 +74,67 @@ function inlineText(element: HTMLElement): string {
   return element.querySelector('.field-error')!.textContent!.trim();
 }
 
+const spanish: FormMessages = {
+  invalid: (field, issue) => issue.message || `¡${field} no es válido!`,
+  saveFailed: 'No se guardó.',
+  validationSummary: 'Revise los campos.',
+};
+
 afterEach(() => {
   document.body.replaceChildren();
-  configureDefaultFormMessages(undefined); // restore the built-in English default between tests
-  externalLabel = 'initial';
+  provideMessages(undefined);
 });
 
-describe('FormAssociatedElement.messages() — default + provider', () => {
-  it('uses the built-in English default when no provider is configured', () => {
+describe('FormAssociatedElement text', () => {
+  it('is English, then the translation, then the messages of the element', () => {
     const element = mountProbe();
-
-    element
-      .querySelector('form')!
-      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-
-    // Single invalid field ⇒ the summary is that field's `invalid(...)` message.
+    submit(element);
+    // Single invalid field ⇒ the summary is that field's `invalid` message.
     expect(alertText(element)).toBe('Widget is not valid.');
-  });
-
-  it('routes through a host-configured provider (this is how an application injects i18n)', () => {
-    configureDefaultFormMessages(() => ({
-      invalid: (field) => `¡${field} no es válido!`,
-      saveFailed: 'no se guardó',
-      validationSummary: 'revisar',
-    }));
-    const element = mountProbe();
-
-    element
-      .querySelector('form')!
-      .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-
+    provideMessages(() => ({ form: spanish }));
     expect(alertText(element)).toBe('¡Widget no es válido!');
+    expect(inlineText(element)).toBe('¡Widget no es válido!');
+    element.messages = { invalid: (field) => `${field}?` };
+    expect(alertText(element)).toBe('Widget?');
   });
 
-  it('reads the provider fresh on each validation, so a provider swap takes effect immediately', () => {
-    let locale = 'en';
-    configureDefaultFormMessages(() => ({
-      invalid: (field) => (locale === 'es' ? `${field} inválido` : `${field} is not valid.`),
-      saveFailed: 'x',
-      validationSummary: 'y',
-    }));
+  it('asks parseDraft again for the text of its issues in a new language', () => {
+    let language = 'en';
+    const element = mountProbe({
+      issues: () => [
+        { message: language === 'es' ? 'Las fechas no cuadran.' : 'The dates differ.', path: [] },
+        { message: language === 'es' ? 'Falta.' : 'Missing.', path: ['x'] },
+      ],
+    });
+    submit(element);
+    expect([alertText(element), inlineText(element)]).toEqual(['The dates differ.', 'Missing.']);
+    language = 'es';
+    provideMessages(() => ({ form: spanish }));
+    expect([alertText(element), inlineText(element)]).toEqual(['Las fechas no cuadran.', 'Falta.']);
+  });
+
+  it('shows no error for a new language alone', () => {
     const element = mountProbe();
-    const form = (): HTMLFormElement => element.querySelector('form')!;
+    provideMessages(() => ({ form: spanish }));
+    expect(alertText(element)).toBe('');
+    expect(element.checkValidity()).toBe(true);
+  });
 
-    form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    expect(alertText(element)).toBe('Widget is not valid.');
-
-    locale = 'es';
-    form().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    expect(alertText(element)).toBe('Widget inválido');
+  it('translates a failed save that said nothing', async () => {
+    const element = mountProbe({ fails: new Error('offline') });
+    submit(element);
+    await expect
+      .poll(() => alertText(element))
+      .toBe('Changes were not saved. Review the form and try again.');
+    provideMessages(() => ({ form: spanish }));
+    expect(alertText(element)).toBe('No se guardó.');
   });
 });
 
 describe('parse issue messages', () => {
   it("shows a field issue's message", () => {
     const element = mountProbe({
-      issues: [{ message: 'Enter at least 3 characters.', path: ['x'] }],
+      issues: () => [{ message: 'Enter at least 3 characters.', path: ['x'] }],
     });
 
     submit(element);
@@ -143,7 +144,7 @@ describe('parse issue messages', () => {
 
   it("shows a form-level issue's message in the summary, above the field messages", () => {
     const element = mountProbe({
-      issues: [
+      issues: () => [
         { message: 'The end date is before the start date.', path: [] },
         { message: 'Enter a date.', path: ['x'] },
       ],
@@ -156,7 +157,7 @@ describe('parse issue messages', () => {
   });
 
   it('falls back to the generic summary for a form-level issue without text', () => {
-    const element = mountProbe({ issues: [{ message: '', path: [] }] });
+    const element = mountProbe({ issues: () => [{ message: '', path: [] }] });
 
     submit(element);
 
@@ -165,7 +166,7 @@ describe('parse issue messages', () => {
 
   it('keeps the form-level message while a live field is re-validated on blur', () => {
     const element = mountProbe({
-      issues: [
+      issues: () => [
         { message: 'The two addresses differ.', path: [] },
         { message: 'Enter an address.', path: ['x'] },
       ],
@@ -180,13 +181,14 @@ describe('parse issue messages', () => {
   });
 
   it('hands field and form-level issues to a configured provider', () => {
-    configureDefaultFormMessages(() => ({
-      invalid: (field, issue) => `[${field}|${issue.path.join('.')}|${issue.message}]`,
-      saveFailed: 'x',
-      validationSummary: 'y',
+    provideMessages(() => ({
+      form: {
+        ...spanish,
+        invalid: (field, issue) => `[${field}|${issue.path.join('.')}|${issue.message}]`,
+      },
     }));
     const element = mountProbe({
-      issues: [
+      issues: () => [
         { message: 'range', path: [] },
         { message: 'short', path: ['x'] },
       ],
@@ -196,31 +198,5 @@ describe('parse issue messages', () => {
 
     expect(alertText(element)).toBe('[||range]');
     expect(inlineText(element)).toBe('[Widget|x|short]');
-  });
-});
-
-describe('refreshMountedForms() — locale-change re-render seam', () => {
-  it('re-renders every mounted form (the replacement for the per-element languageChanged subscription)', () => {
-    const first = mountProbe();
-    const second = mountProbe();
-    expect(first.querySelector('.external')!.textContent).toBe('initial');
-    expect(second.querySelector('.external')!.textContent).toBe('initial');
-
-    externalLabel = 'switched';
-    refreshMountedForms();
-
-    expect(first.querySelector('.external')!.textContent).toBe('switched');
-    expect(second.querySelector('.external')!.textContent).toBe('switched');
-  });
-
-  it('does not re-render (or throw on) a form that has been disconnected', () => {
-    const element = mountProbe();
-    expect(element.querySelector('.external')!.textContent).toBe('initial');
-    element.remove(); // disconnectedCallback removes it from the registry
-
-    externalLabel = 'switched';
-    expect(() => refreshMountedForms()).not.toThrow();
-    // A disconnected element keeps its last-rendered DOM: it is not in the mounted registry.
-    expect(element.querySelector('.external')!.textContent).toBe('initial');
   });
 });

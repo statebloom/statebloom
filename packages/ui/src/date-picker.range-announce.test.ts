@@ -126,11 +126,9 @@ describe('range commit announcement', () => {
     );
   });
 
-  it('uses rangeSelectedMessage with the locale-formatted endpoints', async () => {
-    const el = mountRange({
-      locale: 'de-DE',
-      rangeSelectedMessage: (start, end) => `Zeitraum ${start} bis ${end}`,
-    });
+  it('uses the rangeSelected message with the locale-formatted endpoints', async () => {
+    const el = mountRange({ locale: 'de-DE' });
+    el.messages = { rangeSelected: (start, end) => `Zeitraum ${start} bis ${end}` };
     open(el);
     day(el, '2026-06-20').click();
     day(el, '2026-06-24').click();

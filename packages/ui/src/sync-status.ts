@@ -23,8 +23,10 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+import { MessageTemplateElement } from './configuration-element.js';
+import type { SyncStatusMessages } from './messages.js';
 
 /**
  * Where the writes stand, most urgent first: `offline` (no connection), `stalled` (writes the store
@@ -44,32 +46,19 @@ export interface SyncStatusState {
   readonly unanswered?: number;
 }
 
-/** The copy of `syncStatus()`. Every field has an English default; pass any of them to translate. */
-export interface SyncStatusMessages {
-  /** Shown while offline, with the number of writes waiting. */
-  readonly offline: (pending: number) => string;
-  /** Shown while a failed attempt is retried. */
-  readonly retrying: (retrying: number) => string;
-  /** Shown while writes are on their way. */
-  readonly saving: (pending: number) => string;
-  /** Shown when writes were not sent after the retry cap. */
-  readonly stalled: (unanswered: number) => string;
-  /** Not shown; spoken when the writes are saved after being offline, retried or not sent. */
-  readonly synced: string;
-}
-
-const changes = (count: number): string => (count === 1 ? '1 change' : `${count} changes`);
-
-const DEFAULT_MESSAGES: SyncStatusMessages = {
-  offline: (pending) =>
-    pending === 0
-      ? 'Offline. Changes are kept on this device.'
-      : `Offline. ${changes(pending)} will be sent when you are back online.`,
-  retrying: () => 'The server did not answer. Trying again.',
-  saving: (pending) => `Saving ${changes(pending)}.`,
-  stalled: (unanswered) => `${changes(unanswered)} could not be sent.`,
-  synced: 'All changes saved.',
-};
+const syncStatusText: MessageSource<SyncStatusMessages> = /* @__PURE__ */ messageSource({
+  syncStatus: {
+    offline: (pending) =>
+      pending === 0
+        ? 'Offline. Changes are kept on this device.'
+        : `Offline. ${pending} ${pending === 1 ? 'change' : 'changes'} will be sent when you are back online.`,
+    retrying: () => 'The server did not answer. Trying again.',
+    saving: (pending) => `Saving ${pending} ${pending === 1 ? 'change' : 'changes'}.`,
+    stalled: (unanswered) =>
+      `${unanswered} ${unanswered === 1 ? 'change' : 'changes'} could not be sent.`,
+    synced: 'All changes saved.',
+  },
+});
 
 /** Options for `syncStatus()`. */
 export interface SyncStatusOptions extends SyncStatusState {
@@ -78,6 +67,7 @@ export interface SyncStatusOptions extends SyncStatusState {
    * conflicting utility beats the primitive's own (§9).
    */
   readonly class?: string;
+  /** Overrides the built-in text. */
   readonly messages?: Partial<SyncStatusMessages>;
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
   readonly testId?: string;
@@ -221,7 +211,7 @@ function track(phase: SyncStatusPhase, spoken: string): (element?: Element) => v
  * ```
  */
 export function syncStatus(options: SyncStatusOptions): TemplateResult {
-  const messages = { ...DEFAULT_MESSAGES, ...options.messages };
+  const messages = syncStatusText.read(options.messages);
   const phase = syncStatusPhase(options);
   const text = statusText(phase, options, messages);
   return html`<p
@@ -239,9 +229,16 @@ export function syncStatus(options: SyncStatusOptions): TemplateResult {
  * `<sb-sync-status>`: {@link syncStatus} as an element. Keep it in the page and set a new
  * configuration as the numbers change: it announces the changes between phases.
  */
-export class SyncStatusElement extends TemplateElement<SyncStatusOptions> {
+export class SyncStatusElement extends MessageTemplateElement<
+  SyncStatusOptions,
+  SyncStatusMessages
+> {
+  public constructor() {
+    super(syncStatusText);
+  }
+
   protected template(configuration: SyncStatusOptions): TemplateResult {
-    return syncStatus(configuration);
+    return syncStatus(this.withMessages(configuration));
   }
 }
 

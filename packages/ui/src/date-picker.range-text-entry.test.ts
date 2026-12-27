@@ -448,7 +448,8 @@ describe('date-picker range typed entry — reversed order is rejected, not swap
   });
 
   it('honours a caller-supplied reversed-range message', () => {
-    const m = mountRange({ reversedRangeMessage: 'The window runs forwards.' });
+    const m = mountRange();
+    m.el.messages = { reversedRange: 'The window runs forwards.' };
     typeRange(m, '2026-06-26', '2026-06-20');
     expect(errorFor(m.el, 'range')?.textContent).toContain('The window runs forwards.');
   });
@@ -552,12 +553,11 @@ describe('date-picker range typed entry — hint and error associations', () => 
   });
 
   it('accepts caller-supplied endpoint labels, hint and incomplete-range copy', () => {
-    const m = mountRange({
-      endLabel: 'Hasta',
+    const m = mountRange({ endLabel: 'Hasta', startLabel: 'Desde' });
+    m.el.messages = {
       formatHint: 'Año-Mes-Día (YYYY-MM-DD)',
-      incompleteRangeMessage: 'Ambas fechas, por favor.',
-      startLabel: 'Desde',
-    });
+      incompleteRange: 'Ambas fechas, por favor.',
+    };
     expect(m.el.querySelector(`label[for="${m.start.id}"]`)?.textContent).toContain('Desde');
     expect(m.el.querySelector(`label[for="${m.end.id}"]`)?.textContent).toContain('Hasta');
     expect(m.el.querySelector('[data-dp-hint]')?.textContent).toContain('Año-Mes-Día');

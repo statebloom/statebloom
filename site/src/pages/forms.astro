@@ -82,8 +82,8 @@ const fieldSample = exampleFromText(samplesSource, SAMPLES, 'field');
     <code>safeParse</code>; <code>commitValue</code> runs only for a valid draft. Each issue's
     <code>message</code> is shown to the person filling in the form, so write it for them, a schema
     library's messages included: what is wrong and how to fix it. An empty one shows "{'{'}field{'}'} is not
-    valid.", and <code>configureDefaultFormMessages</code> translates or replaces the text through
-    <code>invalid(label, issue)</code>. Each field's error is
+    valid.". The <code>invalid(label, issue)</code> message of the <code>form</code> group
+    <a href="/translation/">translates or replaces the text</a>. Each field's error is
     reported separately through <code>fieldError</code> rather than collected in one error object, and
     <code>isDirty</code>, read-only and submitting states are set as <code>data-*</code> attributes
     for your styles. A form schema needs no Zod dependency: any function that returns that shape works.

@@ -63,6 +63,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB404: { anchor: 'nested-menu', name: 'NESTED_MENU' },
   SB405: { anchor: 'unnamed-separator', name: 'UNNAMED_SEPARATOR' },
   SB406: { anchor: 'control-role-conflict', name: 'CONTROL_ROLE_CONFLICT' },
+  SB407: { anchor: 'untranslated-text', name: 'UNTRANSLATED_TEXT' },
   SB501: { anchor: 'store-data-any-cast', name: 'STORE_DATA_ANY_CAST' },
   SB601: { anchor: 'latency-budget-exceeded', name: 'LATENCY_BUDGET_EXCEEDED' },
 };

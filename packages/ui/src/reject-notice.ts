@@ -36,9 +36,11 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { button } from './button.js';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+import { MessageTemplateElement } from './configuration-element.js';
+import type { RejectNoticeMessages } from './messages.js';
 
 /** Why a write is listed: the server refused it, or it never answered within the retry cap. */
 export type RejectNoticeReason = 'refused' | 'unanswered';
@@ -68,31 +70,17 @@ export interface RejectNoticeStore {
   retryUnanswered?(intentId: string): void | Promise<void>; // parse-once-exempt: structural port the store's branded method fits
 }
 
-/** The copy of `rejectNotice()`. Every field has an English default; pass any of them to translate. */
-export interface RejectNoticeMessages {
-  /** Spoken politely when `count` writes are newly listed. */
-  readonly announce: (count: number) => string;
-  /** The Discard button. */
-  readonly discard: string;
-  /** Accessible name of the list. */
-  readonly label: string;
-  /** The text of a refused write when there is no `describe`. */
-  readonly refused: string;
-  /** The Retry button. */
-  readonly retry: string;
-  /** The text of an unanswered write when there is no `describe`. */
-  readonly unanswered: string;
-}
-
-const DEFAULT_MESSAGES: RejectNoticeMessages = {
-  announce: (count) =>
-    count === 1 ? 'A change was not saved.' : `${count} changes were not saved.`,
-  discard: 'Discard',
-  label: 'Changes not saved',
-  refused: 'A change was not saved. The server refused it.',
-  retry: 'Retry',
-  unanswered: 'A change has not been saved. The server did not answer.',
-};
+const rejectNoticeText: MessageSource<RejectNoticeMessages> = /* @__PURE__ */ messageSource({
+  rejectNotice: {
+    announce: (count) =>
+      count === 1 ? 'A change was not saved.' : `${count} changes were not saved.`,
+    discard: 'Discard',
+    label: 'Changes not saved',
+    refused: 'A change was not saved. The server refused it.',
+    retry: 'Retry',
+    unanswered: 'A change has not been saved. The server did not answer.',
+  },
+});
 
 /** Options for `rejectNotice()`. */
 export interface RejectNoticeOptions<R extends RejectNoticeReject> {
@@ -106,6 +94,7 @@ export interface RejectNoticeOptions<R extends RejectNoticeReject> {
    * Defaults to `messages.refused` or `messages.unanswered`.
    */
   readonly describe?: (reject: R) => string;
+  /** Overrides the built-in text. */
   readonly messages?: Partial<RejectNoticeMessages>;
   /**
    * Writes a refused change again, for example `(r) => store.update(r.entityId, r.change)`. A
@@ -332,7 +321,7 @@ export function rejectNotice<R extends RejectNoticeReject>(
   options: RejectNoticeOptions<R>
 ): TemplateResult {
   const { rejects, testId } = options;
-  const messages = { ...DEFAULT_MESSAGES, ...options.messages };
+  const messages = rejectNoticeText.read(options.messages);
   const ids = rejects.map((reject) => reject.intentId);
   return html`<div
     class=${rejectNoticeClass(options)}
@@ -364,9 +353,13 @@ export function rejectNotice<R extends RejectNoticeReject>(
  */
 export class RejectNoticeElement<
   R extends RejectNoticeReject = RejectNoticeReject,
-> extends TemplateElement<RejectNoticeOptions<R>> {
+> extends MessageTemplateElement<RejectNoticeOptions<R>, RejectNoticeMessages> {
+  public constructor() {
+    super(rejectNoticeText);
+  }
+
   protected template(configuration: RejectNoticeOptions<R>): TemplateResult {
-    return rejectNotice(configuration);
+    return rejectNotice(this.withMessages(configuration));
   }
 }
 

@@ -4,8 +4,9 @@ import { html, nothing } from 'lit-html';
 import { ifDefined } from 'lit-html/directives/if-defined.js';
 import { eventType } from './define-view.js';
 import { declaredElement, type ControlAdditions } from './declared-element.js';
-import { declareElement, type ElementContent, type MessageSource } from './element-declaration.js';
+import { declareElement, type ElementContent } from './element-declaration.js';
 import { elementFactory } from './element-factory.js';
+import type { MessageSource } from './messages.js';
 
 export interface FieldMessages {
   readonly missing: string;
@@ -15,7 +16,7 @@ export interface FieldMessages {
 let locale: FieldMessages = { missing: 'Fill this in.', unused: '' };
 const listeners = new Set<() => void>();
 const messages: MessageSource<FieldMessages> = {
-  read: () => locale,
+  read: (override) => ({ ...locale, ...override }),
   subscribe: (listener) => {
     listeners.add(listener);
     return () => listeners.delete(listener);

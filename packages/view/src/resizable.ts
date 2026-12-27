@@ -25,8 +25,8 @@
 //   - SC 2.5.7: step buttons are generated when the consumer authors none, so no instance is
 //     drag-only. They are siblings of the separator, never children ("Children Presentational").
 //   - The host takes `role="group"` unless a role is set, so `aria-label` on it is allowed.
-//   - Never `announce()`; the focused separator's value is the channel. Generated step labels
-//     default to English; hosts override them with `decrease-label`/`increase-label`.
+//   - Never `announce()`; the focused separator's value is the channel. Generated step labels come
+//     from the message catalog; `decrease-label`/`increase-label` replace them.
 //   - The handle is a focusable `role="separator"` with `aria-orientation`, `aria-valuemin`/`-max`/
 //     `-now` (percent), `aria-valuetext` and `aria-controls`; without a name of its own it takes the
 //     host's `aria-labelledby` or `aria-label` and follows later changes. A separator left unnamed
@@ -49,6 +49,12 @@ import { CustomStates } from './custom-states.js';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
+import {
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+  type ResizableMessages,
+} from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { checkResizableName } from './resizable-name-check.js';
 import { watchScrollStop } from './scroll-stop.js';
@@ -71,8 +77,10 @@ const DEFAULT_STEP = 5;
 /** The ≥24×24 CSS-px pointer-target floor. Applied as a `min-*` so a caller's own styling can only
  * ever make it larger. */
 const MIN_TARGET_SIZE = '24px';
-const DEFAULT_DECREASE_LABEL = 'Decrease size';
-const DEFAULT_INCREASE_LABEL = 'Increase size';
+
+const resizableText: MessageSource<ResizableMessages> = /* @__PURE__ */ messageSource({
+  resizable: { decrease: 'Decrease size', increase: 'Increase size' },
+});
 
 /** Monotonic suffix for generated primary-pane ids (`aria-controls` needs a target with an id).
  * Same shape as `accordion.ts`'s own id sequence. */
@@ -102,6 +110,7 @@ export class ResizableElement extends HTMLElementBase {
     readonly value: string;
   } | null = null;
   #steps: HTMLElement[] = [];
+  readonly #messages = new InstanceMessages(resizableText, () => this.#labelGeneratedSteps());
   /** End the watch that makes each pane a Tab stop while it scrolls; empty while disconnected. */
   #scrollStops: Dispose[] = [];
   /** Step controls whose `aria-disabled` this element wrote. */
@@ -146,6 +155,15 @@ export class ResizableElement extends HTMLElementBase {
       'aria-label',
       'aria-labelledby',
     ];
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ResizableMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ResizableMessages> | undefined) {
+    this.#messages.override = messages;
   }
 
   /** The separator's orientation (see {@link ResizableOrientation}). Defaults to `'vertical'`. */
@@ -207,9 +225,10 @@ export class ResizableElement extends HTMLElementBase {
     // A `value` written before the tag was defined is re-applied while still disconnected, so it
     // lands as a pre-connect assignment: silent, clamped below, and outranking the attribute.
     if (!this.#initialised) {
-      upgradeProperties(this, ['orientation', 'min', 'max', 'step', 'value']);
+      upgradeProperties(this, ['messages', 'orientation', 'min', 'max', 'step', 'value']);
     }
     this.#connected = true;
+    this.#messages.connect();
     // `AriaDefaults` defers to an author-set `role` (ownership is tracked per attribute, on every
     // write, so a role set after connect also wins) and falls back to `internals.role`.
     this.#ariaDefaults.set('role', 'group');
@@ -232,6 +251,7 @@ export class ResizableElement extends HTMLElementBase {
 
   public disconnectedCallback(): void {
     this.#connected = false;
+    this.#messages.disconnect();
     stopWaitingForParts(this);
     this.#endDrag();
     this.#unwire();
@@ -383,9 +403,9 @@ export class ResizableElement extends HTMLElementBase {
     const controls = this.#steps.filter((c) => c.dataset.resizableGenerated !== undefined);
     for (const control of controls) {
       const decrease = control.dataset.resizableStep === 'decrease';
-      const attribute = decrease ? 'decrease-label' : 'increase-label';
-      const fallback = decrease ? DEFAULT_DECREASE_LABEL : DEFAULT_INCREASE_LABEL;
-      control.setAttribute('aria-label', this.getAttribute(attribute) ?? fallback);
+      const label = this.getAttribute(decrease ? 'decrease-label' : 'increase-label');
+      const { text } = this.#messages;
+      control.setAttribute('aria-label', label ?? (decrease ? text.decrease : text.increase));
     }
   }
 

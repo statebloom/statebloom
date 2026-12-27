@@ -226,42 +226,29 @@ describe('parse hook', () => {
 });
 
 describe('out-of-range message', () => {
-  it('can be a function of the locale-formatted bounds', () => {
-    const outOfRangeMessage = vi.fn(
+  it('receives the locale-formatted bounds', () => {
+    const outOfRange = vi.fn(
       ({ max, min }: { max: string | null; min: string | null }) => `Entre ${min} et ${max}.`
     );
     const { el, input } = mountSingle({
       locale: 'fr-FR',
       max: '2026-06-30',
       min: '2026-06-01',
-      outOfRangeMessage,
       textEntry: true,
     });
+    el.messages = { outOfRange };
     typeAndEnter(input, '01/07/2026');
-    expect(outOfRangeMessage).toHaveBeenCalledWith({ max: '30 juin 2026', min: '1 juin 2026' });
+    expect(outOfRange).toHaveBeenCalledWith({ max: '30 juin 2026', min: '1 juin 2026' });
     expect(error(el)).toBe('Entre 1 juin 2026 et 30 juin 2026.');
   });
 
   it('passes null for a bound that is not set', () => {
-    const outOfRangeMessage = vi.fn(() => 'Too early.');
-    const { input } = mountSingle({
-      min: '2026-06-01',
-      outOfRangeMessage,
-      textEntry: true,
-    });
+    const outOfRange = vi.fn(() => 'Too early.');
+    const { el, input } = mountSingle({ min: '2026-06-01', textEntry: true });
+    el.messages = { outOfRange };
     typeAndEnter(input, '2026-05-01');
-    expect(outOfRangeMessage).toHaveBeenCalledWith(
+    expect(outOfRange).toHaveBeenCalledWith(
       expect.objectContaining({ max: null, min: expect.any(String) })
     );
-  });
-
-  it('still takes a plain string', () => {
-    const { el, input } = mountSingle({
-      max: '2026-06-30',
-      outOfRangeMessage: 'Pick a June date.',
-      textEntry: true,
-    });
-    typeAndEnter(input, '2026-07-01');
-    expect(error(el)).toBe('Pick a June date.');
   });
 });

@@ -43,8 +43,15 @@ import { setDefaultDisplay } from '../default-display.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import {
+  type CommandMessages,
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+} from '../messages.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { render } from '../render.js';
+import { untrack } from '../signals.js';
 import { visuallyHiddenClass } from '../visually-hidden.js';
 import {
   clampedStep,
@@ -78,7 +85,7 @@ export interface CommandItem {
 
 /** The configuration a host pushes into {@link command} / {@link CommandElement}. */
 export interface CommandConfiguration {
-  /** Text shown when the query matches nothing. Default {@link DEFAULT_EMPTY_LABEL}. */
+  /** Text shown when the query matches nothing. Default: the `empty` message. */
   readonly emptyLabel?: string;
   /**
    * The match function. Defaults to {@link filterCommandItems} (case-insensitive substring over
@@ -99,9 +106,8 @@ export interface CommandConfiguration {
   readonly items: ReadonlyArray<CommandItem>;
   /** Required accessible name for the results grid (`aria-label`). */
   readonly label: string;
-  /** Text of the line after a capped result list: how many matches are not rendered. Default
-   * `${count} more`. */
-  readonly moreLabel?: (count: number) => string;
+  /** Overrides the built-in text for this list. */
+  readonly messages?: Partial<CommandMessages>;
   /**
    * Called with the raw query text on every keystroke. A host that wants this debounced (so a registry
    * does not recompute results per character) debounces in its own
@@ -109,33 +115,29 @@ export interface CommandConfiguration {
    */
   readonly onQueryChange?: (query: string) => void;
   readonly placeholder?: string;
-  /** Live-region copy for the match count, spoken once the user pauses. It chooses its own singular
-   * and plural. Default {@link defaultResultsLabel}. */
-  readonly resultsLabel?: (count: number) => string;
   /** `data-testid` on the query input. */
   readonly testId?: string;
 }
 
 /** The imperative surface {@link command} returns to its host. */
 export interface CommandHandle {
-  /** Push a new configuration and re-render. The active row is clamped into the new result range. */
+  /** Push a new configuration and re-render. The active row is clamped into the new result range.
+   * Call it after a change of language too: a handle has no end, so it does not listen for one. */
   configure: (configuration: CommandConfiguration) => void;
   /** Move keyboard focus into the query input, if it is rendered. */
   focus: () => void;
 }
 
-/** Text rendered when the query matches nothing and no `emptyLabel` was supplied. */
-export const DEFAULT_EMPTY_LABEL = 'No matching commands';
-
-/** Default live-region copy: the bare match count. */
-export const defaultResultsLabel = (count: number): string =>
-  `${count} ${count === 1 ? 'result' : 'results'}`;
+const commandText: MessageSource<CommandMessages> = /* @__PURE__ */ messageSource({
+  command: {
+    empty: 'No matching commands',
+    more: (count) => `${count} more`,
+    results: (count) => (count === 1 ? '1 result' : `${count} results`),
+  },
+});
 
 /** Most rows rendered at once. The matches after it collapse into one "N more" line. */
 const MAX_RENDERED_ROWS = 100;
-
-/** Default copy for the line after a capped result list: the number of matches not rendered. */
-const defaultMoreLabel = (count: number): string => `${count} more`;
 
 const normalize = (value: string): string => value.trim().toLowerCase();
 
@@ -213,8 +215,12 @@ class CommandView {
     render(this.#template(), this.#host);
   }
 
+  get #text(): CommandMessages {
+    return untrack(() => commandText.read(this.#config.messages));
+  }
+
   #resultsLabel(): string {
-    return (this.#config.resultsLabel ?? defaultResultsLabel)(this.#filtered().length);
+    return this.#text.results(this.#filtered().length);
   }
 
   /** Say the match count once it has been the same for the delay. */
@@ -389,7 +395,7 @@ class CommandView {
           // `role="grid"` may own only rows. The live region and `aria-rowcount` carry the full count.
           rows.length < filtered.length
             ? html`<div class="px-4 py-2 text-xs text-[color:var(--text-soft)]" data-command-more>
-                ${(config.moreLabel ?? defaultMoreLabel)(filtered.length - rows.length)}
+                ${this.#text.more(filtered.length - rows.length)}
               </div>`
             : nothing
         }
@@ -398,7 +404,7 @@ class CommandView {
           // rows, and the live region above already announces the zero count.
           filtered.length === 0
             ? html`<div class="${resultsBoxClass} px-4 py-6 text-sm text-[color:var(--text-muted)]">
-                ${config.emptyLabel ?? DEFAULT_EMPTY_LABEL}
+                ${config.emptyLabel ?? this.#text.empty}
               </div>`
             : nothing
         }
@@ -496,14 +502,30 @@ export function command(host: HTMLElement, configuration: CommandConfiguration):
 export class CommandElement extends HTMLElementBase {
   #config: CommandConfiguration | null = null;
   #handle: CommandHandle | null = null;
+  readonly #messages = new InstanceMessages(commandText, () => this.#configure());
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<CommandMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<CommandMessages> | undefined) {
+    this.#messages.override = messages;
+  }
 
   public set configuration(config: CommandConfiguration) {
     this.#config = config;
-    if (this.#handle) {
-      this.#handle.configure(config);
-    } else {
-      this.#handle = command(this, config);
-    }
+    this.#configure();
+  }
+
+  #configure(): void {
+    if (this.#config === null) return;
+    const config = {
+      ...this.#config,
+      messages: { ...this.#config.messages, ...this.messages },
+    };
+    if (this.#handle) this.#handle.configure(config);
+    else this.#handle = command(this, config);
   }
 
   public get configuration(): CommandConfiguration | null {
@@ -512,8 +534,13 @@ export class CommandElement extends HTMLElementBase {
 
   public connectedCallback(): void {
     setDefaultDisplay(this, 'block');
-    upgradeProperties(this, ['configuration']);
-    if (this.#config) this.#handle?.configure(this.#config);
+    this.#messages.connect();
+    upgradeProperties(this, ['messages', 'configuration']);
+    this.#configure();
+  }
+
+  public disconnectedCallback(): void {
+    this.#messages.disconnect();
   }
 
   /** Move keyboard focus into the query input. Named `focusInput` so it never shadows `HTMLElement.focus`. */

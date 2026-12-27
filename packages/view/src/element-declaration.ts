@@ -24,6 +24,7 @@ import type {
   ViewPropValue,
   WidenPropLiteral,
 } from './define-view-types.js';
+import type { MessageSource } from './messages.js';
 
 /**
  * Rich content for an option: text, a DOM element the host built (which the host keeps updating
@@ -63,14 +64,6 @@ export type ElementProps = Record<string, ElementPropDeclaration | ViewPropValue
 /** One event: `'native'` for a platform event of that name (`input`, `change`, `click`), or
  * `eventType<Detail>()` for a `CustomEvent`. */
 export type ElementEvents = Record<string, ViewEventDeclaration<unknown> | 'native'>;
-
-/** Built-in text an element shows or announces, and how to hear that it changed (a new locale). */
-export interface MessageSource<M extends object> {
-  /** The text now. */
-  read(): M;
-  /** Call `listener` after a change, until the returned function is called. */
-  subscribe(listener: () => void): () => void;
-}
 
 /** The control inside an element. */
 export interface ElementControl {

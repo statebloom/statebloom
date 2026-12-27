@@ -472,6 +472,18 @@ export const CONTROL_ROLE_CONFLICT = {
   url: 'https://docs.statebloom.dev/diagnostics/#control-role-conflict',
 } as const satisfies DiagnosticEntry;
 
+/** SB407: built-in English text on a page in another language. */
+export const UNTRANSLATED_TEXT = {
+  anchor: 'untranslated-text',
+  code: 'SB407',
+  name: 'UNTRANSLATED_TEXT',
+  rewrite:
+    'Register a translation with provideMessages() from @statebloom/view/messages, or set the messages property of the element.',
+  sources: ['packages/view/src/untranslated-text-check.ts'],
+  title: 'Built-in text in English',
+  url: 'https://docs.statebloom.dev/diagnostics/#untranslated-text',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -537,6 +549,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   NESTED_MENU,
   UNNAMED_SEPARATOR,
   CONTROL_ROLE_CONFLICT,
+  UNTRANSLATED_TEXT,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

@@ -21,6 +21,8 @@ export { composeDescribedBy } from './aria.js';
 // Content/display primitives (function factories → `TemplateResult`), each with an element that
 // renders it (`defineBadge()` → `<sb-badge>`) for a page or framework that has no lit-html.
 export type { ElementContent } from './configuration-element.js';
+// The text of this package's elements in the message catalog of `@statebloom/view/messages`.
+export type * from './messages.js';
 export * from './badge.js';
 // Breadcrumb navigation: an ordered `<nav>`/`<ol>` trail with `aria-current="page"` on the last
 // (non-link) crumb. See packages/ui/DESIGN.md, "breadcrumb.ts", for the current-crumb-as-text, separator, RTL,

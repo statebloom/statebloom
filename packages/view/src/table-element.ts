@@ -3,6 +3,7 @@
 // the shared column template and the reflected filters. As `createTable` does, it never sorts or
 // filters: the host answers `sort-change` with the rows in the new order.
 import { defineElement, tag as resolveTag } from './define-element.js';
+import type { GridMessages, MessageSource, TableMessages } from './messages.js';
 import {
   createTable,
   type SortDirection,
@@ -10,6 +11,7 @@ import {
   type TableHandle,
   type TableOptions,
   type TableSortState,
+  tableText,
 } from './table.js';
 import { type GridConfiguration, GridElement } from './virtual-list-element.js';
 import type { VirtualListOptions } from './virtual-list.js';
@@ -20,7 +22,7 @@ export interface TableConfiguration<Row>
     GridConfiguration<Row>,
     Pick<
       TableOptions<Row>,
-      'filters' | 'globalFilter' | 'gridTemplateColumns' | 'onSort' | 'sort' | 'sortDescription'
+      'filters' | 'globalFilter' | 'gridTemplateColumns' | 'onSort' | 'sort'
     > {
   /** The accessible name of the grid. */
   readonly caption: string;
@@ -46,15 +48,20 @@ export class TableElement<Row = unknown> extends GridElement<
   Row,
   TableColumn<Row>,
   TableConfiguration<Row>,
-  TableHandle<Row>
+  TableHandle<Row>,
+  GridMessages & TableMessages
 > {
   /** The sort the headers show: the user's last, or the last one the host set. */
   #sort: TableSortState | null = null;
 
+  protected override get messageSource(): MessageSource<GridMessages & TableMessages> {
+    return tableText;
+  }
+
   protected override shape(configuration: TableConfiguration<Row>): unknown[] {
     return [
       ...super.shape(configuration),
-      configuration.sortDescription,
+      this.messages?.sort,
       configuration.columns.map(({ filterable, searchable, sortable }) => [
         filterable,
         searchable,
@@ -65,7 +72,7 @@ export class TableElement<Row = unknown> extends GridElement<
 
   protected create(
     options: VirtualListOptions<Row> & { readonly columns: ReadonlyArray<TableColumn<Row>> },
-    { caption, sortDescription }: TableConfiguration<Row>
+    { caption }: TableConfiguration<Row>
   ): TableHandle<Row> {
     return createTable<Row>({
       ...options,
@@ -81,7 +88,7 @@ export class TableElement<Row = unknown> extends GridElement<
           })
         );
       },
-      ...(sortDescription !== undefined && { sortDescription }),
+      ...(this.messages && { messages: this.messages }),
     });
   }
 

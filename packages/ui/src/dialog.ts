@@ -36,6 +36,7 @@ import {
   type OverlayElement,
   type OverlaySize,
 } from '@statebloom/view/overlays';
+import type { OverlayMessages } from '@statebloom/view/messages';
 import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
 import { cn } from './cn.js';
 import { overlayFocusConfiguration } from './overlay-focus.js';
@@ -120,6 +121,8 @@ export interface DialogOptions {
    * for that (and `alertDialog()` requires it).
    */
   readonly message?: string;
+  /** Overrides the built-in text: the name of the close button. */
+  readonly messages?: Partial<OverlayMessages>;
   /**
    * Called once after the dialog closes by any route: close control, Escape (including a
    * browser-forced close of a `dismissable: false` dialog), backdrop, or a native close such as a
@@ -284,6 +287,7 @@ function openDialog(options: DialogOptions, role: 'alertdialog' | undefined): Di
   const container = createOverlayContentContainer();
   const element = document.createElement(tag) as OverlayElement;
   document.body.append(element);
+  element.messages = current.messages;
   element.configuration = toOverlayConfiguration(current, role, container);
 
   let destroyed = false;
@@ -301,6 +305,7 @@ function openDialog(options: DialogOptions, role: 'alertdialog' | undefined): Di
         return;
       }
       current = { ...current, ...partial };
+      element.messages = current.messages;
       element.configuration = toOverlayConfiguration(current, role, container);
     },
   };

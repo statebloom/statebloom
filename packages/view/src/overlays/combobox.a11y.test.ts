@@ -226,7 +226,7 @@ describe('ComboboxElement a11y', () => {
       expect(status(el).textContent?.trim()).toBe('3 results');
     });
 
-    it('speaks the no-match label for zero, and honours resultsLabel', () => {
+    it('speaks the no-match label for zero', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       const { el, input } = mount({ noMatchLabel: 'Nobody here' });
       typeText(input, 'zzz');
@@ -234,9 +234,10 @@ describe('ComboboxElement a11y', () => {
       expect(status(el).textContent?.trim()).toBe('Nobody here');
     });
 
-    it('uses resultsLabel for the copy', () => {
+    it('uses the results message for the copy', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      const { el, input } = mount({ resultsLabel: (n) => `${n} Treffer` });
+      const { el, input } = mount();
+      el.messages = { results: (n) => `${n} Treffer` };
       typeText(input, 'gr');
       vi.advanceTimersByTime(500);
       expect(status(el).textContent?.trim()).toBe('1 Treffer');
@@ -285,13 +286,14 @@ describe('ComboboxElement a11y', () => {
       }
     });
 
-    it('has no "N more" row and no set size at or below the cap, and honours moreLabel', () => {
+    it('has no "N more" row and no set size at or below the cap, and honours its message', () => {
       const small = mount({ options: many(100) });
       key(small.input, 'ArrowDown');
       expect(moreRow(small.el)).toBeNull();
       expect(options(small.el)[0]!.hasAttribute('aria-setsize')).toBe(false);
 
-      const custom = mount({ moreLabel: (n) => `${n} weitere`, options: many(103) });
+      const custom = mount({ options: many(103) });
+      custom.el.messages = { more: (n) => `${n} weitere` };
       key(custom.input, 'ArrowDown');
       expect(moreRow(custom.el)?.textContent?.trim()).toBe('3 weitere');
     });

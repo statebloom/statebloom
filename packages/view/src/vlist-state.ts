@@ -1,6 +1,7 @@
 // The per-instance state one `createVirtualList` call shares across its `vlist-*` modules. Every
 // module function takes this object first.
-import type { Dispose, Signal } from './signals.js';
+import { type CatalogSource, type GridMessages, messageSource } from './messages.js';
+import { type Dispose, type Signal, untrack } from './signals.js';
 import { computeScrollAdjustment, computeVisibleRange, type VisibleRange } from './vlist-layout.js';
 import type { SelectionModel } from './vlist-identity.js';
 import type { Column, VirtualListOptions } from './vlist-types.js';
@@ -119,9 +120,10 @@ export interface VListState<Row> {
   windowStart: number;
 }
 
-/** Default `announce` formatter; overridable so the library never forces English on a host. */
-export const defaultAnnounce = (rank: number, count: number): string =>
-  `Row ${rank + 1} of ${count}`;
+/** The text of a list or table without an `announce` formatter. */
+export const gridText: CatalogSource<GridMessages> = /* @__PURE__ */ messageSource({
+  grid: { row: (position, count) => `Row ${position} of ${count}` },
+});
 
 /** The row data backing a rank, if it is in the current window (else null). */
 export function rowAt<Row>(s: VListState<Row>, rank: number): Row | null {
@@ -228,7 +230,8 @@ export function syncCursorReference<Row>(s: VListState<Row>): void {
 
 export function announce<Row>(s: VListState<Row>, rank: number): void {
   nameCursor(s);
-  s.live.textContent = (s.options.announce ?? defaultAnnounce)(rank, s.count);
+  s.live.textContent =
+    s.options.announce?.(rank, s.count) ?? untrack(() => gridText.read()).row(rank + 1, s.count);
 }
 
 export function scrollIntoView<Row>(s: VListState<Row>, rank: number): void {

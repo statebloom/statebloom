@@ -351,7 +351,7 @@ describe('command primitive — filtering', () => {
 
 describe('command primitive — announcements and rendered state', () => {
   it('announces the result count in a visually-hidden polite live region once typing pauses', async () => {
-    const { el, input } = mount({ resultsLabel: (count) => `Results: ${count}` });
+    const { el, input } = mount({ messages: { results: (count) => `Results: ${count}` } });
     const status = el.querySelector<HTMLElement>('[role="status"]');
     expect(status).not.toBeNull();
     expect(status!.getAttribute('aria-live')).toBe('polite');
@@ -458,9 +458,9 @@ describe('command primitive — large result sets', () => {
     expect(rows(el)[99]!.getAttribute('aria-rowindex')).toBe('100');
   });
 
-  it('renders no "N more" line at exactly 100 matches, and honours moreLabel', () => {
+  it('renders no "N more" line at exactly 100 matches, and honours its message', () => {
     expect(more(mount({ items: many(100) }).el)).toBeNull();
-    const { el } = mount({ items: many(101), moreLabel: (n) => `${n} weitere` });
+    const { el } = mount({ items: many(101), messages: { more: (n) => `${n} weitere` } });
     expect(more(el)?.textContent?.trim()).toBe('1 weitere');
   });
 

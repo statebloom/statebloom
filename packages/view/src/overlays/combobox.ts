@@ -39,6 +39,14 @@ import {
   formControl,
   type FormSubmission,
 } from '../forms/form-control.js';
+import { formMessageSource } from '../forms/form-text.js';
+import {
+  type ComboboxMessages,
+  type ControlMessages,
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+} from '../messages.js';
 import type { Dispose } from '../signals.js';
 import { listenOutsidePointer } from './popover-visibility.js';
 import { reportChoice } from '../forms/value-events.js';
@@ -63,22 +71,16 @@ export interface ComboboxConfiguration {
   readonly hideLabel?: boolean;
   /** Required accessible label, rendered as an associated `<label>`. */
   readonly label: string;
-  /** Text of the row after a capped list: the number of matches that are not rendered. The row is not
-   * an option. Default: `` `${count} more` ``. */
-  readonly moreLabel?: (count: number) => string;
   /** Form field name. The committed option `value` (never the visible label or an in-progress query)
    * is submitted under it. A non-empty `name` attribute on the tag takes precedence; without one this
    * name is copied there. */
   readonly name?: string;
-  /** Text shown when nothing matches the query. Default `'No matches'`. */
+  /** Text shown, and spoken, when nothing matches the query. Default: the `empty` message. */
   readonly noMatchLabel?: string;
   /** Called with the chosen option's `value` when the user chooses it. */
   readonly onChange?: (value: string) => void;
   readonly options: readonly ComboboxOption[];
   readonly placeholder?: string;
-  /** Live-region copy for the match count, spoken a moment after the user stops typing or the list
-   * opens. Default: `No matches` (or `noMatchLabel`) for zero, otherwise `1 result` / `N results`. */
-  readonly resultsLabel?: (count: number) => string;
   readonly testId?: string;
   /** The currently-selected option value (controlled). */
   readonly value?: string;
@@ -132,7 +134,17 @@ const MAX_RENDERED_OPTIONS = 100;
 
 const NO_OPTIONS: readonly ComboboxOption[] = [];
 
-const defaultMoreLabel = (count: number): string => `${count} more`;
+const comboboxText: MessageSource<ComboboxMessages & ControlMessages> =
+  /* @__PURE__ */ messageSource(
+    {
+      combobox: {
+        empty: 'No matches',
+        more: (count) => `${count} more`,
+        results: (count) => (count === 1 ? '1 result' : `${count} results`),
+      },
+    },
+    formMessageSource
+  );
 
 const stopEvent = (event: Event): void => event.stopPropagation();
 
@@ -145,6 +157,11 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   public static readonly observedAttributes: readonly string[] = ['name', 'required'];
 
   readonly #baseId = `sb-combobox-${(comboboxSeq += 1)}`;
+  readonly #messages = new InstanceMessages(comboboxText, () => {
+    if (this.#config === null) return;
+    if (this.#status !== '') this.#scheduleStatus();
+    this.#renderView();
+  });
   #config: ComboboxConfiguration | null = null;
   #query = '';
   /** Whether the user has edited the text since it last named the selection: only then it filters. */
@@ -176,6 +193,15 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
     placement: 'bottom-start',
     reference: () => this.querySelector<HTMLElement>('[data-combobox-input]'),
   });
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ComboboxMessages & ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<ComboboxMessages & ControlMessages> | undefined) {
+    this.#messages.override = messages;
+  }
 
   /** The value of the selected option, or `''` for none. Writing it selects that option, drops text
    * the user was typing and leaves {@link defaultValue} alone. */
@@ -285,7 +311,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
   protected override formViolation(): ConstraintViolation | null {
     return this.#config === null || this.#value !== ''
       ? null
-      : this.missingValue(this.#config.label);
+      : this.missingValue(this.#config.label, this.#messages.text);
   }
 
   protected override formDisabledChanged(): void {
@@ -305,12 +331,14 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
 
   public connectedCallback(): void {
     setDefaultDisplay(this, 'block');
-    upgradeProperties(this, ['configuration']);
+    this.#messages.connect();
+    upgradeProperties(this, ['messages', 'configuration']);
     this.upgradeFormProperties();
     if (this.#config) this.#renderView();
   }
 
   public disconnectedCallback(): void {
+    this.#messages.disconnect();
     // Come back closed, like the menus (which re-init closed on connect). Left `true`, `#open` would
     // make the next `#openList` skip reinstalling the outside listener disposed below, so the list
     // could no longer be dismissed by an outside press. `connectedCallback` re-renders closed.
@@ -335,11 +363,8 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
       const config = this.#config;
       if (!config || !this.#open) return;
       const count = this.#filtered().length;
-      this.#status =
-        config.resultsLabel?.(count) ??
-        (count === 0
-          ? (config.noMatchLabel ?? 'No matches')
-          : `${count} ${count === 1 ? 'result' : 'results'}`);
+      const { text } = this.#messages;
+      this.#status = count === 0 ? (config.noMatchLabel ?? text.empty) : text.results(count);
       this.#renderView();
     }, RESULTS_ANNOUNCE_DELAY_MS);
   }
@@ -689,7 +714,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
                   ? // Hidden from assistive technology: a listbox may hold only options, and the live
                     // region says the same.
                     html`<li aria-hidden="true" class="px-3 py-2 text-text-soft">
-                      ${config.noMatchLabel ?? 'No matches'}
+                      ${config.noMatchLabel ?? this.#messages.text.empty}
                     </li>`
                   : visible.map((option, index) => {
                       const isActive = index === this.#activeIndex;
@@ -718,7 +743,7 @@ export class ComboboxElement extends /* @__PURE__ */ formControl(HTMLElementBase
                       data-combobox-more
                       role="presentation"
                     >
-                      ${(config.moreLabel ?? defaultMoreLabel)(filtered.length - visible.length)}
+                      ${this.#messages.text.more(filtered.length - visible.length)}
                     </li>`
                   : nothing
               }

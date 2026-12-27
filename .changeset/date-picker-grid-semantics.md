@@ -11,4 +11,4 @@
   start to end is `aria-selected`.
 - A picker-only trigger no longer carries `aria-invalid`, which a button does not take. An `invalid`
   one now renders `errorMessage` under it, and its description carries that message, or the new
-  `invalidLabel` (default `'Invalid'`, visually hidden) when there is none.
+  `invalidValue` message ("Invalid", visually hidden) when there is none.

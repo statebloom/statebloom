@@ -181,7 +181,8 @@ describe('date-picker typed entry — format hint', () => {
   });
 
   it('accepts a caller-supplied hint override', () => {
-    const { el } = mountEntry({ formatHint: 'Año-Mes-Día (YYYY-MM-DD)' });
+    const { el } = mountEntry();
+    el.messages = { formatHint: 'Año-Mes-Día (YYYY-MM-DD)' };
     expect(hintNode(el)?.textContent).toContain('Año-Mes-Día');
   });
 
@@ -241,7 +242,8 @@ describe('date-picker typed entry — calm rejection, never a silent reinterpret
   });
 
   it('shows the caller-supplied invalid-format message when given', () => {
-    const { el, input } = mountEntry({ invalidFormatMessage: 'Use four-digit-year ISO order.' });
+    const { el, input } = mountEntry();
+    el.messages = { invalidFormat: 'Use four-digit-year ISO order.' };
     typeAndEnter(input, 'nope');
     expect(errorNode(el)?.textContent).toContain('Use four-digit-year ISO order.');
   });
@@ -358,10 +360,8 @@ describe('date-picker typed entry — min/max boundaries', () => {
   });
 
   it('shows a caller-supplied out-of-range message when given', () => {
-    const { el, input } = mountEntry({
-      ...bounds,
-      outOfRangeMessage: 'Outside the review window.',
-    });
+    const { el, input } = mountEntry(bounds);
+    el.messages = { outOfRange: () => 'Outside the review window.' };
     typeAndEnter(input, '2026-07-01');
     expect(errorNode(el)?.textContent).toContain('Outside the review window.');
   });

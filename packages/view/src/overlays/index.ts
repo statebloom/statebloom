@@ -3,10 +3,9 @@
 // `TooltipElement` and `MenuElement` (WAI-ARIA APG behavior over light-DOM children), the
 // `ToasterElement` + its framework-free `toast` pub/sub bus, and the `ComboboxElement`
 // searchable-select. Positioning/motion go through `AnchorController` / `AnimationController`; no
-// primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: the
-// aria-label strings on the overlay/toaster and
-// their locale-change re-render are host-injected via `configureDefaultOverlayMessages` /
-// `refreshMountedOverlays`, and every element registers explicitly through a caller-invoked
+// primitive imports `@floating-ui/dom` or `motion` directly. No i18n or application coupling: built-in
+// text comes from the message catalog (`@statebloom/view/messages`), and every element registers
+// explicitly through a caller-invoked
 // `defineXxx()` helper (never a module-load side-effect). Also re-exported through the root barrel;
 // this subpath is a tree-shakeable subset of the root export, like `forms` / `signals`.
 export {
@@ -45,9 +44,7 @@ export {
 export {
   CommandElement,
   COMMAND_DEFAULT_TAG,
-  DEFAULT_EMPTY_LABEL,
   command,
-  defaultResultsLabel,
   defineCommand,
   filterCommandItems,
   type CommandConfiguration,
@@ -74,9 +71,4 @@ export {
   type ToastOptions,
   type ToastType,
 } from './toast.js';
-export {
-  configureDefaultOverlayMessages,
-  refreshMountedOverlays,
-  type OverlayMessages,
-} from './overlay-messages.js';
 export { clampedStep, scrollActiveIntoView } from './list-active-index.js';

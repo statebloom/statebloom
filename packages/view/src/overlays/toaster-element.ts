@@ -54,10 +54,8 @@
 //   - Removed together with its hosting dialog, it goes back home; removed by the app, it stays
 //     removed. Moved by the app while hosted, its new place becomes its home.
 //
-// Host coupling, the same seam OverlayElement uses: aria-labels resolve through
-// {@link resolveDefaultOverlayMessages}; locale re-render goes through the caller-invoked
-// {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
-// caller-invoked {@link defineToaster} helper, not a module-load side-effect.
+// The aria-labels come from the message catalog (`messages.ts`); registration is the caller-invoked
+// {@link defineToaster} helper, not a module-load side-effect.
 import { html, nothing } from 'lit-html';
 import { processValue, render } from '../render.js';
 import { repeat } from '../repeat.js';
@@ -66,12 +64,18 @@ import { HTMLElementBase } from '../html-element-base.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';
 import { subscribeToastRetractions, subscribeToasts, type ToastMessage } from './toast.js';
 import {
-  registerMountedOverlay,
-  resolveDefaultOverlayMessages,
-  unregisterMountedOverlay,
-} from './overlay-messages.js';
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+  type ToasterMessages,
+} from '../messages.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
+
+const toasterText: MessageSource<ToasterMessages> = /* @__PURE__ */ messageSource({
+  toaster: { dismiss: 'Dismiss', region: 'Notifications' },
+});
 
 /** Auto-dismiss delay for a success toast without an action or an explicit duration, when the
  * toaster's `duration` attribute does not set one. */
@@ -149,6 +153,9 @@ export class ToasterElement extends HTMLElementBase {
     return ['duration'];
   }
 
+  private readonly instanceMessages = new InstanceMessages(toasterText, () => {
+    if (this.isConnected) this.requestRender();
+  });
   private toasts: ToastMessage[] = [];
   /** Running auto-dismiss timers, with the time each ends at (to keep the remainder while hidden). */
   private readonly timers = new Map<
@@ -188,8 +195,18 @@ export class ToasterElement extends HTMLElementBase {
    * sliding in). */
   private focusObserver: IntersectionObserver | null = null;
 
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<ToasterMessages> | undefined {
+    return this.instanceMessages.override;
+  }
+
+  public set messages(messages: Partial<ToasterMessages> | undefined) {
+    this.instanceMessages.override = messages;
+  }
+
   public connectedCallback(): void {
     if (this.relocating) return;
+    upgradeProperties(this, ['messages']);
     // Before the first toast's text, and before this element follows a modal (see the file header).
     mountAnnouncer();
     // `disconnectedCallback` clears every timer but keeps the queue, so a move by the app (disconnect
@@ -202,9 +219,7 @@ export class ToasterElement extends HTMLElementBase {
     // dismiss button uses, so both routes stay in lockstep (clear timer, remove from the render list,
     // re-render).
     this.unsubscribeRetract = subscribeToastRetractions(this.dismiss);
-    // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
-    // locale-change signal) can re-run its template.
-    registerMountedOverlay(this.requestRender);
+    this.instanceMessages.connect();
     this.unsubscribeOpenModals = subscribeOpenModals(this.followOpenModal);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
     // A `duration` changed while disconnected can have exposed another toast.
@@ -246,7 +261,7 @@ export class ToasterElement extends HTMLElementBase {
     this.unsubscribeRetract = null;
     this.unsubscribeOpenModals?.();
     this.unsubscribeOpenModals = null;
-    unregisterMountedOverlay(this.requestRender);
+    this.instanceMessages.disconnect();
     document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     for (const { handle } of this.timers.values()) {
       clearTimeout(handle);
@@ -745,7 +760,7 @@ export class ToasterElement extends HTMLElementBase {
         } ${this.capped ? 'max-h-[calc(50%-1rem)] overflow-y-auto!' : ''}"
         role="region"
         aria-keyshortcuts="F6"
-        aria-label=${resolveDefaultOverlayMessages().notifications}
+        aria-label=${this.instanceMessages.text.region}
         @keydown=${this.handleStackKeydown}
       >
         ${repeat(
@@ -799,7 +814,7 @@ export class ToasterElement extends HTMLElementBase {
               : nothing
           }
           <button
-            aria-label=${resolveDefaultOverlayMessages().dismiss}
+            aria-label=${this.instanceMessages.text.dismiss}
             class="inline-flex min-h-[24px] min-w-[24px] items-center justify-center rounded-control border-0 bg-transparent p-1 font-[inherit] text-sm text-current"
             type="button"
             @click=${() => this.dismiss(toast.id)}

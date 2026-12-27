@@ -31,15 +31,14 @@ import {
   declaredElement,
   declareElement,
   elementFactory,
-  type MessageSource,
 } from '@statebloom/view/element';
 import {
   type ConstraintViolation,
   formControl,
-  type FormMessages,
   formMessageSource,
   type FormSubmission,
 } from '@statebloom/view/forms';
+import type { ControlMessages, MessageSource } from '@statebloom/view/messages';
 import {
   defineElement,
   html,
@@ -54,10 +53,7 @@ import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 
-/** The built-in text of `<sb-switch>`: what the browser shows when a required switch is off. */
-export type SwitchMessages = Pick<FormMessages, 'invalid' | 'validationSummary'>;
-
-const switchMessages: MessageSource<SwitchMessages> = formMessageSource;
+const switchMessages: MessageSource<ControlMessages> = formMessageSource;
 
 /** What `<sb-switch>` and `switchControl()` take. */
 export const switchDeclaration = /* @__PURE__ */ declareElement({

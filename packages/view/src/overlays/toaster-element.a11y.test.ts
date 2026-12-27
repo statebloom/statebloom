@@ -1,6 +1,6 @@
 // Behavior + a11y coverage for ToasterElement, with plain DOM assertions:
 // pause-on-hover, the one-shot action slot, configurable duration, dismiss button. The dismiss
-// button's aria-label resolves through the package's English `OverlayMessages` default ('Dismiss').
+// button's aria-label is the English text of the message catalog ('Dismiss').
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OverlayElement } from './overlay-element.js';
 import { ToasterElement } from './toaster-element.js';

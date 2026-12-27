@@ -32,14 +32,23 @@ import {
   html,
   render as renderTemplate,
   tag as resolveTag,
+  untrack,
+  upgradeProperties,
 } from '@statebloom/view/view';
 import {
   type ConfiguredControl,
   type ConstraintViolation,
   formControl,
   type FormSubmission,
+  formMessageSource,
   reportChoice,
 } from '@statebloom/view/forms';
+import {
+  type ControlMessages,
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+} from '@statebloom/view/messages';
 import { checkboxGroupHooks, type CheckboxGroupHooks, NO_HOOKS } from './checkbox-group-hooks.js';
 import { cn } from './cn.js';
 import { requiredMarker } from './field-label.js';
@@ -50,6 +59,10 @@ import {
   type CheckboxLayout,
 } from './checkbox.js';
 import { ConfigurationElement } from './configuration-element.js';
+import type { CheckboxGroupMessages } from './messages.js';
+
+const checkboxGroupText: MessageSource<CheckboxGroupMessages & ControlMessages> =
+  /* @__PURE__ */ messageSource({ checkboxGroup: { selectAll: 'Select all' } }, formMessageSource);
 
 /** One item in a {@link checkboxGroup}. */
 export interface CheckboxGroupItem {
@@ -86,6 +99,8 @@ export interface CheckboxGroupOptions {
   /** Threaded onto every rendered checkbox (summary + items); see `checkbox.ts`'s `CheckboxLayout`.
    * Default `'inline'`. */
   readonly layout?: CheckboxLayout;
+  /** Overrides the built-in text. */
+  readonly messages?: Partial<CheckboxGroupMessages>;
   /** Form field name every item checkbox submits under: inside a `<form>`, each checked,
    * non-disabled item contributes `name=item.value`, like a native group of same-named checkboxes. The
    * summary checkbox never submits. Omit it and the group contributes nothing to a form. */
@@ -94,7 +109,7 @@ export interface CheckboxGroupOptions {
    * toggle. The group re-renders itself from this same array; a caller that also wants to own the
    * array (e.g. to persist it) may pass it straight back via `update()`. */
   readonly onChange: (items: readonly CheckboxGroupItem[]) => void;
-  /** Accessible name for the summary ("select all") checkbox. Default `'Select all'`. */
+  /** Accessible name for the summary checkbox. Default: the `selectAll` message, "Select all". */
   readonly selectAllLabel?: string;
   /** Tag `CheckboxElement` is (or will be) registered under; see the file header on tag ownership.
    * Defaults to the resolved default checkbox tag. A host that already bound its own tag must pass it. */
@@ -109,7 +124,8 @@ export interface CheckboxGroupOptions {
  * `element` is returned rather than auto-appended to `document.body`, since a checkbox group has no
  * portal/anchoring concern of its own. */
 export interface CheckboxGroupHandle {
-  /** Remove the group from the DOM. Idempotent. */
+  /** Remove the group from the DOM. Idempotent. Until then the group follows the language of the
+   * message catalog. */
   destroy(): void;
   /** The `<fieldset>` host. Append it wherever the caller wants the group to render. */
   readonly element: HTMLFieldSetElement;
@@ -162,6 +178,7 @@ interface CheckboxGroupController extends Pick<CheckboxGroupHandle, 'element' | 
   /** Replace every option except `tag`, including the set of items and their order. */
   configure(next: CheckboxGroupOptions): void;
   readonly items: readonly CheckboxGroupItem[];
+  render(): void;
   reset(): void;
   /** Check exactly the items with `values`, now or in the default. */
   setChecked(which: 'current' | 'default', values: readonly string[]): void;
@@ -252,7 +269,8 @@ function createCheckboxGroup(
       checked: summary === 'checked',
       disabled: options.disabled === true,
       indeterminate: summary === 'indeterminate',
-      label: options.selectAllLabel ?? 'Select all',
+      label:
+        options.selectAllLabel ?? untrack(() => checkboxGroupText.read(options.messages)).selectAll,
       onChange: (nextChecked) => {
         // Toggle-all skips individually disabled items; see the file header.
         commit(current.map((i) => (i.disabled ? i : { ...i, checked: nextChecked })));
@@ -369,6 +387,7 @@ function createCheckboxGroup(
     get items() {
       return current;
     },
+    render,
     reset,
     setChecked: (which, values) => {
       const wanted = new Set(values);
@@ -415,9 +434,11 @@ function createCheckboxGroup(
  * ```
  */
 export function checkboxGroup(options: CheckboxGroupOptions): CheckboxGroupHandle {
-  const { element, update } = createCheckboxGroup(options);
+  const { element, render, update } = createCheckboxGroup(options);
+  const stopMessages = checkboxGroupText.subscribe(render);
   return {
     destroy: (): void => {
+      stopMessages();
       element.remove();
     },
     element,
@@ -454,10 +475,22 @@ export class CheckboxGroupElement
 
   protected readonly displayClass = 'contents';
   #group: CheckboxGroupController | undefined;
+  readonly #messages = new InstanceMessages(checkboxGroupText, () => {
+    if (this.#group) this.update();
+  });
   /** What a host wrote before there were items. */
   #early: { current?: readonly string[]; default?: readonly string[] } = {};
   /** Whether the choices were written, made or restored since they last showed the default. */
   #changed = false;
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<CheckboxGroupMessages & ControlMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<CheckboxGroupMessages & ControlMessages> | undefined) {
+    this.#messages.override = messages;
+  }
 
   /** The values of the checked items, in the order of the items. Writing it checks exactly those and
    * leaves {@link defaultValue} alone. A disabled item counts here and is not submitted. */
@@ -486,8 +519,14 @@ export class CheckboxGroupElement
   }
 
   public override connectedCallback(): void {
+    this.#messages.connect();
+    upgradeProperties(this, ['messages']);
     super.connectedCallback();
     this.upgradeFormProperties();
+  }
+
+  public disconnectedCallback(): void {
+    this.#messages.disconnect();
   }
 
   public override attributeChangedCallback(name?: string): void {
@@ -508,6 +547,7 @@ export class CheckboxGroupElement
     const options: CheckboxGroupOptions = {
       ...configuration,
       disabled: configuration.disabled === true || this.isDisabled(),
+      messages: { ...configuration.messages, ...this.messages },
       onChange: this.#change,
     };
     if (this.#group) {
@@ -568,7 +608,7 @@ export class CheckboxGroupElement
   protected override formViolation(): ConstraintViolation | null {
     return this.#group === undefined || this.value.length > 0
       ? null
-      : this.missingValue(this.configuration?.label);
+      : this.missingValue(this.configuration?.label, this.#messages.text);
   }
 
   protected override formDisabledChanged(): void {

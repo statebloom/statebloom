@@ -349,6 +349,75 @@ describe('aria-styling', () => {
   });
 });
 
+describe('built-in-text', () => {
+  const files = {
+    'packages/ui/src/a.ts': [
+      "const text = messageSource({ a: { close: 'Close', more: (n) => `${n} more` } });",
+      'interface A { readonly label?: string }',
+      "type Tone = 'Calm' | 'Loud';",
+      "if (event.key === 'Enter' || event.key !== 'Home') throw new Error('Nothing to do.');",
+      "switch (event.key) { case 'End': break; }",
+      "const next = rtl ? 'ArrowLeft' : 'ArrowRight';",
+      'const boxClass = `flex ${size} items-center gap-2`;',
+      "const field = root.querySelector('input, textarea');",
+      '// not-ui-text: key names',
+      "const keys = new Set(['Home', 'End']);",
+      "const tag = 'Meter'; // not-ui-text: a debugger name",
+      'export const t = html`<!-- A note --><button aria-label=${label ?? text.read().close}',
+      '  class="flex w-full" title=${title}>&hellip; ✕ ${icon(\'Calendar\')}</button>`;',
+      '',
+    ].join('\n'),
+    'packages/ui/src/a.test.ts': "expect(el.textContent).toBe('Close dialog');\n",
+  };
+
+  it('passes the catalog, comparisons, key names, classes, errors, marked text and tests', () => {
+    const result = guard('built-in-text', ['--root', fixture(files)]);
+    expect(result.out).toContain('OK built-in-text');
+    expect(result.status).toBe(0);
+  });
+
+  it('asks for every file of its developer list once one is there', () => {
+    const rel = 'packages/view/src/strict-read-check.ts';
+    const root = fixture({ ...files, [rel]: "export const message = 'Read it later.';\n" });
+    const result = guard('built-in-text', ['--root', root]);
+    expect(result.status).toBe(1);
+    expect(result.out).not.toContain(`FAIL ${rel}`);
+    expect(result.out).toContain('FAIL packages/view/src/help-cli.ts: is gone');
+  });
+
+  it.each([
+    ['words in the markup', 1, 'export const t = html`<p>close</p>`;'],
+    ['a static attribute', 1, 'export const t = html`<i aria-label="close"></i>`;'],
+    ['a bound default', 2, 'export const t = html`<i\n  aria-label=${x ?? "close"}></i>`;'],
+    ['a default shown as text', 1, "export const t = html`<b>${done ? 'yes' : name}</b>`;"],
+    ['a default of an option', 1, "const { label = 'pages' } = options;"],
+    ['a constant', 1, "const DEFAULT_EMPTY_LABEL = 'nothing';"],
+    ['a formatter', 1, 'const defaultMoreLabel = (n: number) => `${n} more`;'],
+    ['prose in a call', 1, "show('No matches');"],
+    ['lowercase prose', 1, 'show(`${n} of ${count}`);'],
+    ['a plural', 1, "show(n + (n === 1 ? 'row' : 'rows'));"],
+    ['textContent', 1, "hint.textContent = 'sort';"],
+    ['setAttribute', 1, "el.setAttribute('aria-label', given ?? 'close');"],
+    ['an announcement', 1, "announce('saved');"],
+    [
+      'text after a marked statement',
+      3,
+      "// not-ui-text: a name\nconst a = 'Meter';\nshow('Meter');",
+    ],
+    ['a marker without a reason', 1, "show('Meter'); // not-ui-text"],
+    ['a marker that covers nothing', 1, 'show(1); // not-ui-text: a number'],
+  ])('fails on %s', (_label, line, content) => {
+    const rel = 'packages/view/src/x.ts';
+    const result = guard('built-in-text', ['--root', fixture({ ...files, [rel]: `${content}\n` })]);
+    expect(result.out).toContain(`FAIL ${rel}:${line}: `);
+    expect(result.status).toBe(1);
+  });
+
+  it('refuses to report green on an empty tree', () => {
+    expect(guard('built-in-text', ['--root', fixture({})]).status).toBe(2);
+  });
+});
+
 describe('inline-style-attributes', () => {
   const ok = {
     'packages/view/src/a.ts': [
@@ -709,6 +778,7 @@ describe('docs-site-build-output', () => {
           'api/view/element',
           'api/view/forms',
           'api/view/latency-budget',
+          'api/view/messages',
           'api/view/overlays',
           'api/view/signals',
           'api/view/table',

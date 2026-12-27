@@ -2,7 +2,7 @@ import './test-setup.js';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { configureDefaultFormMessages, refreshMountedForms } from '@statebloom/view/forms';
+import { provideMessages } from '@statebloom/view/messages';
 import { render } from '@statebloom/view/view';
 import { renderInto, taskEnd } from './declared.test.support.js';
 import { loadStyles } from './elements.test.support.js';
@@ -19,7 +19,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation((message: string) => void warnings.push(message));
 });
 afterEach(() => {
-  configureDefaultFormMessages(undefined);
+  provideMessages(undefined);
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -252,12 +252,9 @@ it('a locale change reaches the validity message', async () => {
   const { el } = mount('<form><sb-switch name="x" label="Terms" required></sb-switch></form>');
   expect(document.querySelector('form')!.checkValidity()).toBe(false);
   expect(setValidity.mock.lastCall![1]).toBe('Terms is not valid.');
-  configureDefaultFormMessages(() => ({
-    invalid: (field) => `${field} fehlt.`,
-    saveFailed: '',
-    validationSummary: '',
+  provideMessages(() => ({
+    form: { invalid: (field) => `${field} fehlt.`, saveFailed: '', validationSummary: '' },
   }));
-  refreshMountedForms();
   await el.updateComplete;
   expect(setValidity.mock.lastCall![1]).toBe('Terms fehlt.');
   el.messages = { invalid: () => 'Please accept.' };

@@ -98,7 +98,7 @@
           "tagName": "sb-breadcrumb",
           "description": "Default tag registered by `defineBreadcrumb()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "TemplateElement"
+            "name": "MessageTemplateElement"
           },
           "attributes": [],
           "members": [
@@ -109,6 +109,14 @@
                 "text": "BreadcrumbOptions"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<BreadcrumbMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [],
@@ -553,6 +561,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<CheckboxGroupMessages & ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "value",
               "type": {
                 "text": "readonly string[]"
@@ -749,6 +765,14 @@
                 "text": "CheckboxConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",
@@ -974,6 +998,14 @@
               },
               "description": "Whether the element takes part in validation: `false` while it is disabled.",
               "readonly": true
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<DatePickerMessages & ControlMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",
@@ -1287,6 +1319,14 @@
                 "text": "DeclarativeFormConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<DeclarativeFormMessages & FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [],
@@ -1472,6 +1512,14 @@
                 "text": "InputOtpConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",
@@ -1677,6 +1725,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "type",
               "type": {
                 "text": "InputType"
@@ -1779,7 +1835,7 @@
           "tagName": "sb-pagination",
           "description": "Default tag registered by `definePagination()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "TemplateElement"
+            "name": "MessageTemplateElement"
           },
           "attributes": [],
           "members": [
@@ -1790,6 +1846,14 @@
                 "text": "PaginationOptions"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<PaginationMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [
@@ -1891,7 +1955,7 @@
           "tagName": "sb-reject-notice",
           "description": "Default tag registered by `defineRejectNotice()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "TemplateElement"
+            "name": "MessageTemplateElement"
           },
           "attributes": [],
           "members": [
@@ -1902,6 +1966,14 @@
                 "text": "RejectNoticeOptions<R>"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<RejectNoticeMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [],
@@ -2073,6 +2145,14 @@
             },
             {
               "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<SliderMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
               "name": "type",
               "type": {
                 "text": "'range'"
@@ -2200,7 +2280,7 @@
           "tagName": "sb-spinner",
           "description": "Default tag registered by `defineSpinner()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "TemplateElement"
+            "name": "MessageTemplateElement"
           },
           "attributes": [],
           "members": [
@@ -2211,6 +2291,14 @@
                 "text": "SpinnerOptions"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<SpinnerMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [],
@@ -2473,7 +2561,7 @@
               "kind": "field",
               "name": "messages",
               "type": {
-                "text": "Partial<SwitchMessages> | undefined"
+                "text": "Partial<ControlMessages> | undefined"
               },
               "description": "Overrides the built-in text for this element."
             },
@@ -2604,7 +2692,7 @@
           "tagName": "sb-sync-status",
           "description": "Default tag registered by `defineSyncStatus()`. The tag is configurable — pass a different value to the factory to override it.",
           "superclass": {
-            "name": "TemplateElement"
+            "name": "MessageTemplateElement"
           },
           "attributes": [],
           "members": [
@@ -2615,6 +2703,14 @@
                 "text": "SyncStatusOptions"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<SyncStatusMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             }
           ],
           "events": [],
@@ -2847,6 +2943,14 @@
                 "text": "TextareaConfiguration"
               },
               "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute."
+            },
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<FormMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
             },
             {
               "kind": "field",

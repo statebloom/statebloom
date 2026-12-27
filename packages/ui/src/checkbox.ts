@@ -266,7 +266,7 @@ export class CheckboxElement extends FormAssociatedElement<
   // missing value through `ElementInternals` (the base re-reads this after every render).
   protected override constraintViolation(draft: CheckboxDraft): ConstraintViolation | null {
     const { label } = this.currentConfiguration;
-    return draft.checked ? null : this.missingValue(label, this.messages(), 'checked');
+    return draft.checked ? null : this.missingValue(label, this.text, 'checked');
   }
 
   protected createDraft(configuration: CheckboxConfiguration): CheckboxDraft {

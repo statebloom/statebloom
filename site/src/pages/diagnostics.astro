@@ -795,6 +795,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <strong>Fix:</strong> remove the <code>role</code> attribute from the control.
   </p>
 
+  <h3 id="untranslated-text"><span id="SB407"></span>Built-in text in English <code class="diag-code">{codeOf('untranslated-text')}</code></h3>
+
+  <p>
+    The page's <code>&lt;html lang&gt;</code> names a language other than English, and an element used one
+    of its English texts. A screen reader reads it with the pronunciation of the page's language.
+    Development builds warn once per page and name the first message, for example
+    <code>combobox.empty</code>, so there may be more.
+  </p>
+  <p>
+    <strong>Fix:</strong> register a translation with <code>provideMessages()</code>, or set the
+    <code>messages</code> property of the element. <a href="/translation/">Translating built-in text</a>
+    shows both. If the page is in English after all, correct its <code>lang</code>.
+  </p>
+
   <h2 id="store-data">Store data</h2>
 
   <h3 id="store-data-any-cast"><span id="SB501"></span><code>any</code> on store data <code class="diag-code">{codeOf('store-data-any-cast')}</code></h3>

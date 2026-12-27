@@ -17,7 +17,7 @@
 //     sortable), Left/Right/Home/End move between the sortable headers that CSS does not hide
 //     (`aria-activedescendant` names the header cell, which carries `data-active-cell`), and
 //     ArrowDown returns to the rows (the APG grid and sortable-table patterns). The header cell is
-//     the control, so what says it can be activated is its description (`sortDescription`), not a
+//     the control, so what says it can be activated is its description (the `sort` message), not a
 //     `button` nested in it, which would be a second element for the grid's focus to name.
 //     Headless: Table never re-sorts the data; it emits the hook, and the consumer re-sorts and
 //     feeds the new row order back through `apply()`. Single-sort: sorting one column resets every
@@ -40,10 +40,24 @@ import {
   type VirtualListOptions,
   createVirtualList,
 } from './virtual-list.js';
+import {
+  type GridMessages,
+  messageSource,
+  type MessageSource,
+  type TableMessages,
+} from './messages.js';
+import { untrack } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
 import { keymapAction } from './vlist-keymap.js';
 import { nearestShown, shownIndex } from './vlist-shown.js';
+import { gridText } from './vlist-state.js';
 import type { ProjectionDelta } from '@statebloom/boundaries';
+
+/** The text of the table, and of the list in it. */
+export const tableText: MessageSource<GridMessages & TableMessages> = /* @__PURE__ */ messageSource(
+  { table: { sort: 'Activate to sort' } },
+  gridText
+);
 
 /** The two directed sort states a column can be in (the third, `none`, is the absence of a sort). */
 export type SortDirection = 'ascending' | 'descending';
@@ -136,6 +150,8 @@ export interface TableOptions<Row> {
    * select a row, and the header's own keys keep their action (Enter and Space sort).
    */
   keymap?: VirtualListOptions<Row>['keymap'];
+  /** Overrides the built-in text of the header. `announce` is the text of the rows. */
+  messages?: Partial<TableMessages>;
   onActivate?: (rank: number, row: Row | null) => void;
   onEditCommit?: VirtualListOptions<Row>['onEditCommit'];
   onSelect?: (rank: number, row: Row | null) => void;
@@ -157,11 +173,6 @@ export interface TableOptions<Row> {
   rowTestId?: (row: Row) => string | undefined;
   /** Controlled initial sort reflected as `aria-sort` at mount; user clicks + `setSort` move it after. */
   sort?: TableSortState | null;
-  /**
-   * The accessible description of every sortable header, which tells a screen reader user that the
-   * header can be activated. Default `'Activate to sort'`; set it to translate it.
-   */
-  sortDescription?: string;
   viewportHeight?: number;
 }
 
@@ -202,6 +213,7 @@ export interface TableHandle<Row> {
 let tableSeq = 0;
 
 /** Keys the grid maps without a Ctrl/Cmd chord; while the header row has focus it takes them. */
+// not-ui-text: key names
 const HEADER_NAV_KEYS: ReadonlySet<string> = new Set([
   'ArrowUp',
   'ArrowDown',
@@ -217,6 +229,7 @@ const HEADER_NAV_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** Keys the grid maps under Ctrl/Cmd (without Shift); the header row takes them too. */
+// not-ui-text: key names
 const HEADER_CHORD_KEYS: ReadonlySet<string> = new Set([
   'a',
   'A',
@@ -512,7 +525,11 @@ export function createTable<Row>(options: TableOptions<Row>): TableHandle<Row> {
       const hint = document.createElement('span');
       hint.id = `${headerIdPrefix}hint`;
       hint.hidden = true;
-      hint.textContent = options.sortDescription ?? 'Activate to sort';
+      const describe = (): void => {
+        hint.textContent = untrack(() => tableText.read(options.messages)).sort;
+      };
+      describe();
+      disposers.push(tableText.subscribe(describe));
       container.append(hint);
       for (const { cell } of sortableCells) cell.setAttribute('aria-describedby', hint.id);
       disposers.push(() => hint.remove());

@@ -42,6 +42,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "BreadcrumbOptions"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<BreadcrumbMessages> | undefined"
               }
             ]
           }
@@ -338,6 +343,11 @@
                 "read-only": true
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<CheckboxGroupMessages & ControlMessages> | undefined"
+              },
+              {
                 "name": "value",
                 "description": "The values of the checked items, in the order of the items. Writing it checks exactly those and leaves `defaultValue` alone. A disabled item counts here and is not submitted.",
                 "type": "readonly string[]"
@@ -465,6 +475,11 @@
                 "type": "CheckboxConfiguration"
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<FormMessages> | undefined"
+              },
+              {
                 "name": "checked",
                 "description": "Whether the box is checked. Writing it leaves `defaultChecked` alone.",
                 "type": "boolean"
@@ -583,6 +598,11 @@
                 "description": "Whether the element takes part in validation: `false` while it is disabled.",
                 "type": "boolean",
                 "read-only": true
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<DatePickerMessages & ControlMessages> | undefined"
               },
               {
                 "name": "type",
@@ -754,6 +774,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "DeclarativeFormConfiguration"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<DeclarativeFormMessages & FormMessages> | undefined"
               }
             ]
           }
@@ -859,6 +884,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "InputOtpConfiguration"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<FormMessages> | undefined"
               },
               {
                 "name": "type",
@@ -984,6 +1014,11 @@
                 "type": "InputConfiguration"
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<FormMessages> | undefined"
+              },
+              {
                 "name": "type",
                 "description": "The kind of text the field takes.",
                 "type": "InputType",
@@ -1026,6 +1061,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "PaginationOptions"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<PaginationMessages> | undefined"
               }
             ],
             "events": [
@@ -1059,6 +1099,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "RejectNoticeOptions<R>"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<RejectNoticeMessages> | undefined"
               }
             ]
           }
@@ -1153,6 +1198,11 @@
                 "read-only": true
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<SliderMessages> | undefined"
+              },
+              {
                 "name": "type",
                 "description": "`'range'`, as on the native control.",
                 "type": "'range'",
@@ -1210,6 +1260,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "SpinnerOptions"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<SpinnerMessages> | undefined"
               }
             ]
           }
@@ -1401,7 +1456,7 @@
               {
                 "name": "messages",
                 "description": "Overrides the built-in text for this element.",
-                "type": "Partial<SwitchMessages> | undefined"
+                "type": "Partial<ControlMessages> | undefined"
               },
               {
                 "name": "rootClass",
@@ -1479,6 +1534,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "SyncStatusOptions"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<SyncStatusMessages> | undefined"
               }
             ]
           }
@@ -1614,6 +1674,11 @@
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "TextareaConfiguration"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<FormMessages> | undefined"
               },
               {
                 "name": "type",

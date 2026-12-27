@@ -41,8 +41,10 @@ import {
 } from './element-declaration.js';
 import { valueEvent } from './forms/value-events.js';
 import { HTMLElementBase } from './html-element-base.js';
+import type { MessageSource } from './messages.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import { render } from './render.js';
+import { untrack } from './signals.js';
 import { takeOwnProperty } from './upgrade-properties.js';
 
 /** What `decorate()` adds for an authored control. */
@@ -205,9 +207,10 @@ export abstract class DeclaredElement<
   }
 
   /** The built-in text: the declaration's source, with the `messages` of this instance over it. */
-  protected get text(): NonNullable<D['messages']> extends { read(): infer M } ? M : never {
+  protected get text(): NonNullable<D['messages']> extends MessageSource<infer M> ? M : never {
     const messages = this.#read(this.#definition.byName.get('messages')!) as object | undefined;
-    return { ...this.#definition.declaration.messages!.read(), ...messages } as never;
+    // Not tracked: the element renders from its subscription.
+    return untrack(() => this.#definition.declaration.messages!.read(messages)) as never;
   }
 
   /** Ask for a render, for a change the options do not show. */

@@ -42,14 +42,30 @@ import {
 import {
   FormAssociatedElement,
   formClasses,
+  formMessageSource,
   type FormSchemaIssue,
   type FormSchemaResult,
 } from '@statebloom/view/forms';
+import { type FormMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import type { AutocompleteToken } from '../autocomplete.js';
 import { fieldLabel, requiredMarker } from '../field-label.js';
 import { defineInput, InputElement, type InputConfiguration } from '../input.js';
+import type { DeclarativeFormMessages } from '../messages.js';
 import { isSecretAutocomplete } from '../secret-autocomplete.js';
 import { defineTextarea, TextareaElement, type TextareaConfiguration } from '../textarea.js';
+
+const declarativeFormText: MessageSource<DeclarativeFormMessages & FormMessages> =
+  /* @__PURE__ */ messageSource(
+    {
+      declarativeForm: {
+        cancel: 'Cancel',
+        chooseOption: 'Choose an option.',
+        enterNumber: 'Enter a number.',
+        required: 'required',
+      },
+    },
+    formMessageSource
+  );
 
 type DraftValue = boolean | string | string[];
 type DeclarativeDraft = Record<string, DraftValue>;
@@ -104,7 +120,7 @@ export type DeclarativeField =
       kind: 'checkboxes';
       options: readonly { label: string; value: string }[];
       /** The word a `required` group's accessible name ends with, since a group has no required state
-       * of its own to expose. Default `'required'`; pass a translated word for a non-English form. */
+       * of its own to expose. Default: the `required` message. */
       requiredLabel?: string;
     })
   | (AutofillFieldBase & {
@@ -153,7 +169,8 @@ export type DeclarativeField =
  * shape, initial values, submit/cancel copy, and the `parse`/`onCommit`/`onCancel` callbacks that give
  * the otherwise domain-free element its actual behavior. */
 export interface DeclarativeFormConfiguration<CommitValue = unknown> {
-  cancelLabel: string;
+  /** Default: the `cancel` message, "Cancel". */
+  cancelLabel?: string;
   content?: TemplateResult;
   disabled?: boolean;
   fields: readonly DeclarativeField[];
@@ -178,8 +195,8 @@ export interface DeclarativeFormConfiguration<CommitValue = unknown> {
   onDraftChange?: (draft: Readonly<DeclarativeDraft>) => void;
   /** Validates the draft on submit (and on blur and edit for a live field). The person filling in
    * the form reads each issue's `message`: under its field (`path[0]`), or above the fields for an
-   * empty path. An empty `message` shows the generic text; `configureDefaultFormMessages` translates
-   * or replaces both. */
+   * empty path. An empty `message` shows the generic text; the `invalid` message translates or
+   * replaces both. */
   parse: (draft: DeclarativeDraft) => FormSchemaResult<CommitValue>;
   submitLabel: string;
   /** Optional label shown on the submit button while a commit is in flight; falls back to
@@ -282,8 +299,12 @@ export interface DeclarativeFormOptions {
 export class DeclarativeFormElement extends FormAssociatedElement<
   DeclarativeFormConfiguration,
   DeclarativeDraft,
-  unknown
+  unknown,
+  DeclarativeFormMessages & FormMessages
 > {
+  protected override get messageSource(): MessageSource<DeclarativeFormMessages & FormMessages> {
+    return declarativeFormText;
+  }
   /**
    * The nested `input`/`textarea` primitive rendered for each delegated field, keyed by
    * `<tag>:<field name>`.
@@ -509,12 +530,12 @@ export class DeclarativeFormElement extends FormAssociatedElement<
   protected parseDraft(draft: DeclarativeDraft): FormSchemaResult<unknown> {
     const parsed = this.currentConfiguration.parse(this.#shownDraft(draft));
     const issues = this.#partialNumbers().map(({ name }) => ({
-      message: 'Enter a number.',
+      message: this.text.enterNumber,
       path: [name],
     }));
     for (const field of this.currentConfiguration.fields) {
       if (field.kind === 'select' && field.required === true && !holdsOption(field, draft)) {
-        issues.push({ message: 'Choose an option.', path: [field.name] });
+        issues.push({ message: this.text.chooseOption, path: [field.name] });
       }
     }
     if (issues.length === 0) {
@@ -770,7 +791,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
                     type="button"
                     @click=${this.#cancelUnlessBusy}
                   >
-                    ${this.currentConfiguration.cancelLabel}
+                    ${this.currentConfiguration.cancelLabel ?? this.text.cancel}
                   </button>
                 `
           }
@@ -999,7 +1020,7 @@ export class DeclarativeFormElement extends FormAssociatedElement<
             ${field.label}${requiredMarker(field.required)}${
               field.required === true
                 ? html`<span class=${visuallyHiddenClass()}>
-                    ${field.requiredLabel ?? 'required'}</span
+                    ${field.requiredLabel ?? this.text.required}</span
                   >`
                 : nothing
             }

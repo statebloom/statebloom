@@ -70,6 +70,7 @@ describe('the heavy packages each subpath loads', () => {
     ['./signals', []],
     ['./view', []],
     ['./element', []],
+    ['./messages', []],
     ['./latency-budget', []],
     ['./forms', []],
     ['./virtual-list', []],

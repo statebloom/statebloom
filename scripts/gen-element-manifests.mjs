@@ -35,8 +35,9 @@
 //   - public instance accessors and fields, not `_`-prefixed and not tagged `@internal`: the
 //     properties. A getter without a setter is `readonly`. A class that extends one of the
 //     `CONFIGURATION_BASES` (`FormAssociatedElement<Config, …>`, `TemplateElement<Config>`) without
-//     its own `configuration` gets one typed `Config`. A base class in another file is followed when
-//     that file registers an element too (`GridElement`, which `sb-table` shares).
+//     its own `configuration` gets one typed `Config`, and one of the `MESSAGE_BASES` types `messages`
+//     the same way. A base class in another file is followed when that file registers an element too
+//     (`GridElement`, which `sb-table` shares).
 //   - a class that extends `formControl(Base)` is read as one that extends `Base`. Such a class, and one
 //     that extends `FormAssociatedElement`, also gets the public members of `FormControlElement` (and
 //     of that base) and the form attributes, unless its declaration lists them.
@@ -99,8 +100,18 @@ const CONFIGURATION_BASES = new Map([
   ['ConfigurationElement', 0],
   ['FormAssociatedElement', 0],
   ['GridElement', 2],
+  ['MessageTemplateElement', 0],
   ['TemplateElement', 0],
 ]);
+
+/** Generic base classes with a `messages` property: the index of the type argument that types it, and
+ * its default. */
+const MESSAGE_BASES = new Map([
+  ['FormAssociatedElement', { index: 3, initial: 'FormMessages' }],
+  ['GridElement', { index: 4, initial: 'GridMessages' }],
+  ['MessageTemplateElement', { index: 1 }],
+]);
+const MESSAGES_NOTE = 'Overrides the built-in text for this element.';
 
 /** The mixin that adds the form members, the class that has them, and the base class made with it. */
 const FORM_MIXIN = 'formControl';
@@ -548,7 +559,7 @@ function readDeclaration(object, constants, path) {
       kind: 'field',
       name: 'messages',
       type: { text: `Partial<${squash(type.typeArguments[0].getText())}> | undefined` },
-      description: 'Overrides the built-in text for this element.',
+      description: MESSAGES_NOTE,
     });
   }
   const text = (name, attribute, description) => {
@@ -887,6 +898,20 @@ function scanParsed(parsed, parsedBases) {
             description: CONFIGURATION_NOTE,
           });
         }
+      }
+      const textBase = chain
+        .map((link) => superclassOf(link))
+        .find((type) => type !== undefined && MESSAGE_BASES.has(type.name));
+      if (textBase !== undefined) {
+        const { index, initial } = MESSAGE_BASES.get(textBase.name);
+        const argument = textBase.type.typeArguments?.[index];
+        const type = {
+          text: `Partial<${argument === undefined ? initial : squash(argument.getText())}> | undefined`,
+        };
+        const inherited = members.find((member) => member.name === 'messages');
+        if (inherited === undefined) {
+          members.push({ kind: 'field', name: 'messages', type, description: MESSAGES_NOTE });
+        } else inherited.type = type;
       }
       const configType = members
         .find((member) => member.name === 'configuration')

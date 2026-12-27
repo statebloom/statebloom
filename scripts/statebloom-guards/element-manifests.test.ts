@@ -171,7 +171,8 @@ describe('scanElements', () => {
     const names = (list: { name: string }[]) => list.map(({ name }) => name).sort();
     const form = ['configuration', 'disabled', 'name', 'required', 'validity', 'value'];
     expect(names(dial.members)).toEqual(form);
-    expect(names(note.members)).toEqual(form);
+    // The base class has the text of its errors.
+    expect(names(note.members)).toEqual([...form, 'messages'].sort());
     expect(names(dial.attributes)).toEqual(['disabled', 'name', 'required']);
     expect(names(note.attributes)).toEqual(['disabled', 'name', 'required']);
     expect(dial.attributes[0]).toEqual({
@@ -211,6 +212,7 @@ describe('scanElements', () => {
     ]);
     expect(element.members).toMatchObject([
       { name: 'configuration', type: { text: 'TableConfiguration<Row>' } },
+      { name: 'messages', type: { text: 'Partial<GridMessages> | undefined' } },
     ]);
   });
 

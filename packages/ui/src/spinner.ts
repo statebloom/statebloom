@@ -6,9 +6,8 @@
 // label changes. It goes through the shared `announce()` regions, since a live region inserted with
 // its text is often silent; `aria-live="off"` keeps the node itself from speaking it a second time.
 //
-// Not i18n-aware (same convention as button.ts's `label` and icon.ts's `ariaLabel`): the primitive
-// stays generic, so callers pass their own translated `label`; a plain "Loading" fallback covers
-// call sites that have nothing more specific to say.
+// Callers pass a `label` that says what loads; "Loading" from the message catalog covers call sites that
+// have nothing more specific to say.
 import {
   defineElement,
   html,
@@ -18,9 +17,15 @@ import {
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { announcesContent } from './announce-content.js';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+import { MessageTemplateElement } from './configuration-element.js';
+import type { SpinnerMessages } from './messages.js';
+
+const spinnerText: MessageSource<SpinnerMessages> = /* @__PURE__ */ messageSource({
+  spinner: { label: 'Loading' },
+});
 
 /** One size scale everywhere (§1). */
 export type SpinnerSize = 'sm' | 'md' | 'lg';
@@ -33,9 +38,11 @@ export interface SpinnerOptions {
    */
   readonly class?: string;
   /** Text announced when the spinner appears, rendered inside its `role="status"` node as visually
-   * hidden text. Defaults to "Loading". A spinner inside `aria-hidden="true"`, `hidden` or `inert` is
-   * not announced. */
+   * hidden text. Default: the `label` message, "Loading". A spinner inside `aria-hidden="true"`,
+   * `hidden` or `inert` is not announced. */
   readonly label?: string;
+  /** Overrides the built-in text. */
+  readonly messages?: Partial<SpinnerMessages>;
   readonly size?: SpinnerSize;
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
   readonly testId?: string;
@@ -67,7 +74,7 @@ export function spinnerClass(options: SpinnerOptions = {}): string {
  * ```
  */
 export function spinner(options: SpinnerOptions = {}): TemplateResult {
-  const { label = 'Loading', testId } = options;
+  const { label = spinnerText.read(options.messages).label, testId } = options;
   return html`<div
     class=${spinnerClass(options)}
     role="status"
@@ -83,11 +90,15 @@ export function spinner(options: SpinnerOptions = {}): TemplateResult {
  * `<sb-spinner>`: {@link spinner} as an element; without a configuration its label is "Loading". The
  * label is spoken when the element appears and when a new configuration changes it.
  */
-export class SpinnerElement extends TemplateElement<SpinnerOptions> {
+export class SpinnerElement extends MessageTemplateElement<SpinnerOptions, SpinnerMessages> {
   protected override readonly defaultConfiguration = {};
 
+  public constructor() {
+    super(spinnerText);
+  }
+
   protected template(configuration: SpinnerOptions): TemplateResult {
-    return spinner(configuration);
+    return spinner(this.withMessages(configuration));
   }
 }
 

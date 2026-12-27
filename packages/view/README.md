@@ -31,7 +31,8 @@ independent halves that compose but do not depend on each other beyond the share
 | `@statebloom/view/signals`        | Just the reactivity core (`signal`/`computed`/`effect`/`batch`/`untrack`/`on`), for a consumer that wants reactivity without the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Stable — tree-shakeable subset of the root export.                 |
 | `@statebloom/view/element`        | `declareElement`, `declaredElement` and `elementFactory`: what the elements of `@statebloom/ui` are made with. One declaration gives an element its attributes, properties, option types, factory and manifest entry. An application component uses `defineView`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Subpath only; not in the root barrel.                              |
 | `@statebloom/view/latency-budget` | The `measureBudget`/`assertWithinBudget` gate, standalone and engine-free — usable from anywhere that needs a timing budget without pulling in signals or the renderer.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Stable — subpath only; not in the root barrel.                     |
-| `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, and `formControl()`, which gives an element the members of a native form control. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. No i18n or app coupling: message text is host-injected.                                                                                                                                                                                                                                                              | Stable — subpath only; not in the root barrel.                     |
+| `@statebloom/view/forms`          | The form primitives: `field`/`fieldA11y`, `fieldArray`, `formErrorSummary`, the `FormAssociatedElement` draft→commit base with per-field Zod-issue surfacing, and `formControl()`, which gives an element the members of a native form control. The schema-driven `DeclarativeFormElement` lives in `@statebloom/ui/forms` because it composes `@statebloom/ui` primitives, and this package never depends on that one. Message text comes from `/messages`.                                                                                                                                                                                                                                                                                 | Stable — subpath only; not in the root barrel.                     |
+| `@statebloom/view/messages`       | The message catalog: `MessageCatalog` types every text the elements show or announce, `provideMessages` and `messageLocale` translate it, `messageSource` serves an element of your own.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Subpath only; not in the root barrel.                              |
 | `@statebloom/view/overlays`       | The overlay shells (behavior-owning, but styled with Tailwind utilities, see the `@source` note below): modal `OverlayElement`, `PopoverElement`, `TooltipElement`, `MenuElement`, `ToasterElement` + the `toast` bus, `ComboboxElement`, `CommandElement`, `ContextMenuElement`, `MenubarElement`, and the `Select` family. Positioning/motion stay behind `AnchorController`/`AnimationController`.                                                                                                                                                                                                                                                                                                                                        | Stable — subpath only; not in the root barrel.                     |
 | `@statebloom/view/virtual-list`   | `createVirtualList`, the `<sb-virtual-list>` element over it (`defineVirtualList`) and their types, without the rest of the root barrel. Its module graph is the list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/table`          | `createTable`, the `<sb-table>` element over it (`defineTable`) and `applyTableQuery`, with their types. Its module graph is the table, the virtual list and lit-html: no `motion`, no `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Stable; a tree-shakeable subset of the root export, graph-checked. |
@@ -39,13 +40,13 @@ independent halves that compose but do not depend on each other beyond the share
 | `@statebloom/view/announcer`      | `announce`, `mountAnnouncer` and `teardownAnnouncer`, the screen-reader announcer, with its options and timing constants. No third-party imports.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Stable; a tree-shakeable subset of the root export, graph-checked. |
 | `@statebloom/view/anchor`         | `AnchorController` and its engine, options and `Placement` types, for anchored positioning without `AnimationController`. Its only third-party import is `@floating-ui/dom`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Stable; a tree-shakeable subset of the root export, graph-checked. |
 
-### `/element`, `/overlays`, `/forms` and `/latency-budget` are subpath-only
+### `/element`, `/overlays`, `/forms`, `/messages` and `/latency-budget` are subpath-only
 
 The overlay shells (`OverlayElement`, `PopoverElement`, `ToasterElement`, `ComboboxElement`, the `Select`
 family and the rest; their surface classes are Tailwind utilities inside this package's `dist`, so a Tailwind v4
-host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file), the form primitives (`field`, `FormAssociatedElement`, `formClasses`, …) and the
+host needs `@source '../node_modules/@statebloom/view/dist';` in its CSS entry, relative to that file), the form primitives (`field`, `FormAssociatedElement`, `formClasses`, …), the message catalog (`provideMessages`, `messageLocale`, …) and the
 latency-budget gate (`measureBudget`, `setBudgetMode`, …) are exported only from
-`@statebloom/view/overlays`, `@statebloom/view/forms` and `@statebloom/view/latency-budget`.
+`@statebloom/view/overlays`, `@statebloom/view/forms`, `@statebloom/view/messages` and `@statebloom/view/latency-budget`.
 The root barrel does not re-export them.
 
 `PopoverElement` and `ContextMenuElement` have `show()` and `close()`, to open and dismiss them from
@@ -1123,7 +1124,7 @@ the focused header cell, which carries `data-active-cell`. From an active cell i
 column's header when it is sortable, otherwise to the header last used. Arrow Left/Right move to the
 previous or next sortable header, and Home/End to the first or last. Each sortable header has the
 accessible description "Activate to sort", so a screen reader says it can be activated;
-`sortDescription` replaces the text, for another language. Enter or Space sorts the focused header
+the `sort` message replaces the text. Enter or Space sorts the focused header
 (`aria-sort` and `onSort` update, and the header stays focused), and Arrow Down returns to the
 cursor row without changing the selection. Arrow Up in the header row, and the other keys the grid
 maps (Page Up/Down, F2, Ctrl/Cmd + A), do nothing there. A click on a header also sorts it. Focus
@@ -1242,10 +1243,10 @@ alone. Toolbars, tab lists and the other roles have no type-ahead.
 The combobox and the command palette each have a visually hidden `role="status"` region that speaks
 the match count, and the combobox's listbox is named by its `label`. Both wait 400 ms after the last
 keystroke (the combobox also after its list opens) before they speak, so typing a word is one
-announcement. Set `resultsLabel` on either configuration to change the wording. A combobox says
-"No matches" (or its `noMatchLabel`) for zero results.
+announcement. The `results` message of either changes the wording. A combobox says
+"No matches" (the `empty` message, or its `noMatchLabel`) for zero results.
 
-Both render at most 100 matches, then one "N more" line that is not an option (`moreLabel` changes
+Both render at most 100 matches, then one "N more" line that is not an option (the `more` message has
 the wording). Typing narrows the list; the arrow keys and Enter stay within the rendered options, and
 the announced count and `aria-rowcount` are the full match count. A capped combobox sets
 `aria-setsize` and `aria-posinset` on its options. The matches for a query are computed once and
@@ -1339,6 +1340,50 @@ it minimal costs an adopter nothing.
 to add one here. The adopter installs it in **their** project. A runnable recipe would add a
 dependency on a library this package does not use (and newly published versions are held back by
 this repo's pnpm release-age cooldown, `pnpm-workspace.yaml`); a doc cannot rot into a dependency.
+
+## Translating built-in text
+
+The text the elements show or announce themselves ("Close dialog", "No matches", "Row 3 of 120") is in
+English until you translate it. `MessageCatalog` lists all of it by element, so `tsc` reports a message
+that a translation lacks:
+
+```ts
+import { messageLocale, provideMessages, type MessageCatalog } from '@statebloom/view/messages';
+
+// The groups of the elements this application uses. With `MessageCatalog` alone, all of them.
+const de: Pick<MessageCatalog, 'combobox' | 'form' | 'overlay'> = {
+  combobox: {
+    empty: 'Keine Treffer',
+    more: (count) => `${count} weitere`,
+    results: (count) => (count === 1 ? '1 Ergebnis' : `${count} Ergebnisse`),
+  },
+  form: {
+    invalid: (field, issue) => issue.message || (field === '' ? '' : `${field} ist ungültig.`),
+    saveFailed: 'Die Änderungen wurden nicht gespeichert.',
+    validationSummary: 'Prüfen Sie die markierten Felder.',
+  },
+  overlay: { close: 'Dialog schließen' },
+};
+
+// Once, when the application starts. `undefined` is English.
+provideMessages((locale) => (locale.startsWith('de') ? de : undefined));
+
+/** When the user chooses a language. */
+export function changeLanguage(locale: string): void {
+  document.documentElement.lang = locale;
+  messageLocale.set(locale);
+}
+```
+
+Mounted elements follow `messageLocale`. Until it is set, the provider receives the page's
+`<html lang>`. The provider may read signals, so a translation can load later. A message with a value in
+it is a function: your language decides the order of the words and the plural. For one element, set its
+`messages` property: `overlay.messages = { close: 'Leave' }`. No translations ship with the package. A
+page whose `<html lang>` is not English gets one warning in development (SB407) when an English text is
+used. [Translating built-in text](https://docs.statebloom.dev/translation/) has the details.
+
+An application ships the English of the elements it imports and no other. In a program that uses
+`@statebloom/ui`, take the type from `@statebloom/ui/messages`, which has the groups of both packages.
 
 ## Toasts
 

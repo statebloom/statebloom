@@ -125,8 +125,8 @@ describe('Table — sortable columnheaders (net-new over virtual-list)', () => {
     await expect.element(headerCell(1)).toHaveAccessibleName('ID');
   });
 
-  it('takes the sort description from the options and removes it on destroy', async () => {
-    const table = mount({ sortDescription: 'Sortieren' });
+  it('takes the sort description from its messages and removes it on destroy', async () => {
+    const table = mount({ messages: { sort: 'Sortieren' } });
     await expect.element(headerCell(1)).toHaveAccessibleDescription('Sortieren');
     table.destroy();
     current = undefined;

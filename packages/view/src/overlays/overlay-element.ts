@@ -3,9 +3,7 @@
 // and focus restore with a fallback, Escape/backdrop close (gated by `dismissable`), `role="dialog"` +
 // `aria-labelledby`/`aria-describedby`. Rationale for each rule below is in packages/view/DESIGN.md.
 //
-// Host coupling, the same seams as `form-associated-element.ts`: the close-button label resolves
-// through {@link resolveDefaultOverlayMessages}; locale re-render goes through the caller-invoked
-// {@link refreshMountedOverlays} fan-out this element registers with on connect; registration is the
+// The close button's label comes from the message catalog (`messages.ts`); registration is the
 // caller-invoked {@link defineOverlay} helper.
 //
 // Small-viewport containment:
@@ -56,10 +54,15 @@ import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import {
-  registerMountedOverlay,
-  resolveDefaultOverlayMessages,
-  unregisterMountedOverlay,
-} from './overlay-messages.js';
+  InstanceMessages,
+  messageSource,
+  type MessageSource,
+  type OverlayMessages,
+} from '../messages.js';
+
+const overlayText: MessageSource<OverlayMessages> = /* @__PURE__ */ messageSource({
+  overlay: { close: 'Close dialog' },
+});
 
 /** Width presets for the modal surface: the naming spine's `sm`/`md`/`lg` scale with the same
  * meaning as every other `size`, plus one larger step, `xl`, for a dialog or drawer that holds a
@@ -429,6 +432,17 @@ export class OverlayElement extends HTMLElementBase {
   /** A configuration was set while the element was out of the document, where a dialog cannot open. */
   private openOnConnect = false;
 
+  private readonly instanceMessages = new InstanceMessages(overlayText, () => this.requestRender());
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<OverlayMessages> | undefined {
+    return this.instanceMessages.override;
+  }
+
+  public set messages(messages: Partial<OverlayMessages> | undefined) {
+    this.instanceMessages.override = messages;
+  }
+
   public set configuration(value: OverlayConfiguration) {
     this.config = value;
     if (!this.isConnected) {
@@ -440,10 +454,8 @@ export class OverlayElement extends HTMLElementBase {
   }
 
   public connectedCallback(): void {
-    // Register this instance's re-render so `refreshMountedOverlays()` (wired by the host to its
-    // locale-change signal) can re-run its template.
-    registerMountedOverlay(this.requestRender);
-    upgradeProperties(this, ['configuration']);
+    this.instanceMessages.connect();
+    upgradeProperties(this, ['messages', 'configuration']);
     this.requestRender();
     if (this.openOnConnect) {
       this.openOnConnect = false;
@@ -452,7 +464,7 @@ export class OverlayElement extends HTMLElementBase {
   }
 
   public disconnectedCallback(): void {
-    unregisterMountedOverlay(this.requestRender);
+    this.instanceMessages.disconnect();
     // Removed while open: release what the open dialog held and return focus, as a close does.
     // A close releases the scroll lock before `onClose`, so a caller's `destroy()` there restores
     // nothing here and the close restores focus after `onClose` returns.
@@ -850,7 +862,7 @@ export class OverlayElement extends HTMLElementBase {
             }
           </div>
           <button
-            aria-label=${resolveDefaultOverlayMessages().closeDialog}
+            aria-label=${this.instanceMessages.text.close}
             class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-transparent bg-transparent font-[family-name:inherit] text-[color:var(--text-muted)] hover:bg-[color:var(--surface-muted)] hover:text-[color:var(--app-fg)]"
             data-overlay-close
             type="button"

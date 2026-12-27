@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { html, type TemplateResult } from 'lit-html';
 import { defineElement } from '../define-element.js';
 import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
-import { type FormSchemaIssue } from './form-messages.js';
+import type { FormSchemaIssue } from '../messages.js';
 
 interface TitleDraft {
   title: string;

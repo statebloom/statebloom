@@ -556,6 +556,43 @@ overwrite `state`, and on a late success `data`, with stale information. Seriali
 attempt's settlement avoids that, at the cost of "fresh" meaning "fresh once the old attempt has
 finished rejecting".
 
+## messages.ts
+
+A published library cannot depend on an application's i18n, so the text the elements bring themselves
+sits behind one catalog. Before it there were two providers for six strings, each with its own "render
+again" function, and about sixty strings an application could only reach through an option of one
+element, or not at all.
+
+**The type is in one place, the English is not.** A module with all the English would be simple, but a
+page that loads modules without a bundler, or a route that shares a chunk with others, would fetch the
+text of every element. Each element therefore hands its own English to `messageSource()`, and the
+interface is what all of them have in common. `messages.prod-bundle.node.test.ts` in `@statebloom/ui`
+checks which text a bundle has. `@statebloom/ui` adds its groups to the interface by declaration merging:
+one `MessageCatalog` covers what a program uses, and this package knows nothing of the other.
+
+**The provider is a function behind a computed value.** It runs again when `messageLocale` or a signal it
+reads changes, so a translation that loads later needs no second mechanism, and a render that reads ten
+messages does not run it ten times. A plain table of languages would have to define fallback (`de-AT` to
+`de`), which the application knows better.
+
+**Elements subscribe, templates track.** An element renders from one shared effect, which exists while an
+element with text is on the page, and reads its text untracked, so an effect that sets its options does
+not run again for a new language. A template function such as `pagination()` has no life of its own: its
+read is tracked by the view that calls it.
+
+**A group is complete or absent.** `provideMessages()` takes some of the groups, and `tsc` reports a
+missing message in each. A `Partial` inside a group would hide exactly the omission it should report.
+Only the `messages` of one element are partial.
+
+**The development report looks at reads.** SB407 wraps the text in a proxy and reports the first English
+message that something reads. A check of which messages exist would accuse an application that sets every
+text it shows through options. Only a page in another language pays for the proxy, until the report.
+
+`pnpm check:built-in-text` keeps text out of the other modules.
+
+The catalog uses `effect` and `computed`, so a page with a single `<sb-input>` and no view loads them
+too: about 2 KB of compressed JavaScript. A page with a view has them already.
+
 ## radio-group.ts
 
 The radio group lives at the package root and is exported from the main barrel rather than a subpath
@@ -1146,8 +1183,6 @@ No live region. As in `context-menu-element.ts`, opening and closing moves real 
 Styling. Like `MenuElement` and `ContextMenuElement`, the element renders no markup and ships no default classes. Consumers, the gallery entry among them, supply their own look with the same bridged app-level utility classes (`bg-surface`, `border-border`, `data-[highlighted]:bg-accent-soft` and so on) the menu and context-menu gallery sections use. Appearance keys off the ADR-0008 `data-state` and `data-highlighted` seams the element writes.
 
 ## overlays/overlay-element.ts
-
-A published library cannot depend on an application's i18n, which is why the close-button label and locale re-render go through the overlay-messages seams rather than a translation import.
 
 Small-viewport containment. The height cap is a height constraint, so it is not gated on a width breakpoint: a viewport that is short but narrow (a phone, a zoomed desktop window, mobile landscape) needs it most, or long dialog content pushes past the bottom of the viewport with no way to reach it. An `inline-start`/`inline-end` drawer is full height, so its cap is `100dvh` itself; the centred surface and the `block-end` sheet stop 2rem and the safe-area insets short of it. Edge drawers also reset the UA's `margin: auto` and the inset opposite their edge (`packages/ui/DESIGN.md`, "drawer.ts").
 

@@ -15,20 +15,26 @@ const byName = (c: HTMLElement, name: string): HTMLButtonElement | undefined =>
   [...c.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === name);
 
 describe('pagination — visible Previous/Next text', () => {
-  it('prevLabel/nextLabel are both the accessible name and the visible text', () => {
-    const c = mount({ page: 2, pageCount: 5, prevLabel: 'Précédent', nextLabel: 'Suivant' });
+  it('nextPage and previousPage alone are both the accessible name and the visible text', () => {
+    const c = mount({
+      messages: { nextPage: 'Suivant', previousPage: 'Précédent' },
+      page: 2,
+      pageCount: 5,
+    });
     expect(byName(c, 'Précédent')?.textContent?.trim()).toBe('Précédent');
     expect(byName(c, 'Suivant')?.textContent?.trim()).toBe('Suivant');
   });
 
-  it('prevText/nextText set the visible text independently of the label', () => {
+  it('next and previous set the visible text independently of the name', () => {
     const c = mount({
+      messages: {
+        next: 'Suiv.',
+        nextPage: 'Page suivante',
+        previous: 'Préc.',
+        previousPage: 'Page précédente',
+      },
       page: 2,
       pageCount: 5,
-      prevLabel: 'Page précédente',
-      prevText: 'Préc.',
-      nextLabel: 'Page suivante',
-      nextText: 'Suiv.',
     });
     expect(byName(c, 'Page précédente')?.textContent?.trim()).toBe('Préc.');
     expect(byName(c, 'Page suivante')?.textContent?.trim()).toBe('Suiv.');
@@ -70,12 +76,12 @@ describe('pagination — a text without a label (#399)', () => {
   };
 
   it('names Previous and Next by their visible words', () => {
-    const c = mount({ page: 2, pageCount: 5, prevText: 'Newer', nextText: 'Older' });
+    const c = mount({ messages: { next: 'Older', previous: 'Newer' }, page: 2, pageCount: 5 });
     expect(namesOf(c)).toEqual(['Newer', 'Older']);
   });
 
   it('keeps the default names for symbols', () => {
-    const c = mount({ page: 2, pageCount: 5, prevText: '‹', nextText: '›' });
+    const c = mount({ messages: { next: '›', previous: '‹' }, page: 2, pageCount: 5 });
     expect(namesOf(c)).toEqual(['Previous page', 'Next page']);
   });
 });

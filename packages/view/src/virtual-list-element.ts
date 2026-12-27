@@ -31,6 +31,7 @@ import type { ProjectionDelta } from '@statebloom/boundaries';
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, tag as resolveTag } from './define-element.js';
 import { HTMLElementBase } from './html-element-base.js';
+import { type GridMessages, InstanceMessages, type MessageSource } from './messages.js';
 import { upgradeProperties } from './upgrade-properties.js';
 import {
   type Column,
@@ -43,7 +44,7 @@ import {
   type VirtualListSnapshot,
 } from './virtual-list.js';
 import { type CellControl, focusControl, focusedIn, locateControl } from './vlist-cells.js';
-import { defaultAnnounce } from './vlist-state.js';
+import { gridText } from './vlist-state.js';
 
 /** The `keymap` of `<sb-virtual-list>` and `<sb-table>`: {@link VirtualListKeymap}, whose preview needs
  * no callback, since the element also dispatches `row-preview`. */
@@ -198,7 +199,11 @@ export abstract class GridElement<
   ColumnType extends Column<Row>,
   Configuration extends GridConfiguration<Row> & { readonly columns: ReadonlyArray<ColumnType> },
   Parts extends GridParts<Row> = GridParts<Row>,
+  Messages extends GridMessages = GridMessages,
 > extends HTMLElementBase {
+  readonly #messages = new InstanceMessages<Messages>(this.messageSource, () => {
+    if (this.isConnected) this.#update();
+  });
   #configuration: Configuration | null = null;
   /** The configuration the list shows. */
   #applied: Configuration | null = null;
@@ -215,6 +220,20 @@ export abstract class GridElement<
   readonly #columns = signal<ReadonlyArray<ColumnType>>([]);
   readonly #rowAttrs = signal<GridConfiguration<Row>['rowAttrs']>(undefined);
   readonly #rowTestId = signal<GridConfiguration<Row>['rowTestId']>(undefined);
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<Messages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<Messages> | undefined) {
+    this.#messages.override = messages;
+  }
+
+  /** Where the built-in text comes from. Read once, by the constructor. */
+  protected get messageSource(): MessageSource<Messages> {
+    return gridText as MessageSource<GridMessages> as MessageSource<Messages>;
+  }
 
   /** Create the list or table on `options.container`. */
   protected abstract create(
@@ -281,13 +300,15 @@ export abstract class GridElement<
   public connectedCallback(): void {
     setDefaultDisplay(this, 'flex');
     this.style.flexDirection = 'column';
-    upgradeProperties(this, ['configuration']);
+    this.#messages.connect();
+    upgradeProperties(this, ['messages', 'configuration']);
     this.#update();
     // The browser drops the scroll position of what leaves the document.
     this.#restoreScroll();
   }
 
   public disconnectedCallback(): void {
+    this.#messages.disconnect();
     // A move disconnects and connects again in one go; only an element that stays out lets go.
     queueMicrotask(() => {
       if (!this.isConnected) this.#destroy();
@@ -429,7 +450,7 @@ export abstract class GridElement<
     const { keymap, overscan, rowHeight, viewportHeight } = configuration;
     const current = (): Configuration => this.#applied!;
     const announce = (rank: number, count: number): string =>
-      (current().announce ?? defaultAnnounce)(rank, count);
+      current().announce?.(rank, count) ?? this.#messages.text.row(rank + 1, count);
     return {
       announce,
       columns: configuration.columns.map((column, index) => this.column(index, column)),

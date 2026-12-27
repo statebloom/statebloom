@@ -110,9 +110,7 @@ export interface VirtualListSnapshot {
 export interface VirtualListOptions<Row> {
   /**
    * Formats the live-region string announced on cursor move. Receives the 0-based rank and
-   * the full result count; defaults to the English `Row ${rank + 1} of ${count}`. The library never
-   * hardcodes locale-specific text beyond that default; a host with i18n (e.g. i18next) supplies its
-   * own translated formatter here instead of patching the library.
+   * the full result count. Default: the `row` message of the message catalog, "Row 3 of 120".
    */
   announce?: (rank: number, count: number) => string;
   columns: ReadonlyArray<Column<Row>>;

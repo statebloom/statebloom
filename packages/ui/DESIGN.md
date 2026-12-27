@@ -340,14 +340,12 @@ dialog's own padding does not discard form state, `aria-labelledby`/`aria-descri
 small-viewport height containment. This module composes it and adds only the handle, the role and
 the body shape.
 
-There is no message provider for action labels. `OverlayElement` resolves its close button's label
-through `overlay-messages.ts` because the caller never sees or configures that button, and a
-published package cannot read an application's i18n. Action labels are the opposite case: "Delete project"
-or "Keep editing" is the decision the caller is making, never boilerplate, and a built-in "OK" or
-"Cancel" would be wrong more often than right. Extending the overlay's provider would also break
-every host that implements it, since all of `OverlayMessages`' fields are required, and an
-application's default such as `i18n.t('common.cancel')` is application policy, which the two-layer
-split keeps out of the generic layer. The application resolves the string and passes it down.
+The message catalog has no action labels. `OverlayElement` takes its close button's label from the
+catalog because the caller never sees or configures that button. Action labels are the opposite case:
+"Delete project" or "Keep editing" is the decision the caller is making, never boilerplate, and a
+built-in "OK" or "Cancel" would be wrong more often than right. An application's default such as
+`i18n.t('common.cancel')` is application policy, which the two-layer split keeps out of the generic
+layer. The application resolves the string and passes it down.
 
 `alertDialog()` does not force `dismissable: false`, unlike shadcn's AlertDialog:
 
@@ -859,8 +857,8 @@ and End on the lower thumb go to the upper thumb's value, which makes sense mech
 assistive technology. `largeStep` defaults to `step * 10`, as in Base UI.
 
 The two thumbs are named apart, as the APG example does: `lowerLabel` and `upperLabel` (default
-`Minimum` and `Maximum`; the package has no i18n, so a caller translates them) follow the slider's own
-name, giving "Price Minimum" and "Price Maximum". With `ariaLabel` the two are joined in each thumb's
+`Minimum` and `Maximum`, from the message catalog) follow the slider's own name,
+giving "Price Minimum" and "Price Maximum". With `ariaLabel` the two are joined in each thumb's
 `aria-label`. With a name from `ariaLabelledby` or `label`, a thumb is `aria-labelledby="<name id>
 <own id>"` with its own `aria-label` set to the thumb label, so the visible label stays the source of
 the first half. `valueText` takes `(value, index)` in range mode and has no string form there: one

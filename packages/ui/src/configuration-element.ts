@@ -29,6 +29,7 @@ import {
   upgradeProperties,
 } from '@statebloom/view/view';
 import type { ElementContent } from '@statebloom/view/element';
+import { InstanceMessages, type MessageSource } from '@statebloom/view/messages';
 import { HTMLElementBase } from './html-element-base.js';
 
 export type { ElementContent } from '@statebloom/view/element';
@@ -136,5 +137,51 @@ export abstract class TemplateElement<
     this.writeTagClasses(this.displayClass);
     const configuration = this.configuration ?? this.defaultConfiguration;
     this.#part = render(configuration === null ? nothing : this.template(configuration), this);
+  }
+}
+
+/**
+ * A {@link TemplateElement} whose template function has built-in text. The `messages` property overrides
+ * it, also over the `messages` of the configuration.
+ */
+export abstract class MessageTemplateElement<
+  Configuration extends { readonly messages?: Partial<Messages> },
+  Messages extends object,
+> extends TemplateElement<Configuration> {
+  readonly #messages: InstanceMessages<Messages>;
+
+  /** `source` is what the template function reads its text from. */
+  public constructor(source: MessageSource<Messages>) {
+    super();
+    this.#messages = new InstanceMessages(source, () => {
+      if (this.isConnected) this.update();
+    });
+  }
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<Messages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<Messages> | undefined) {
+    this.#messages.override = messages;
+  }
+
+  public override connectedCallback(): void {
+    this.#messages.connect();
+    upgradeProperties(this, ['messages']);
+    super.connectedCallback();
+  }
+
+  public override disconnectedCallback(): void {
+    this.#messages.disconnect();
+    super.disconnectedCallback();
+  }
+
+  /** `configuration` with {@link messages} over its own. */
+  protected withMessages(configuration: Configuration): Configuration {
+    return this.messages === undefined
+      ? configuration
+      : { ...configuration, messages: { ...configuration.messages, ...this.messages } };
   }
 }

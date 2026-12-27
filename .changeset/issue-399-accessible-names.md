@@ -9,7 +9,7 @@ Accessible names now match what is on screen and stay current (#399).
   `aria-labelledby`, and development builds report an unnamed separator (SB405).
 - `fieldArray()` takes `removeText`, the visible text of the Remove buttons.
 - `createVirtualList` takes `label`, the accessible name of the grid.
-- `pagination()` with `prevText` or `nextText` and no matching label now uses that text as the
+- `pagination()` with its own `previous` or `next` text and no matching name now uses that text as the
   accessible name, unless it is only a symbol.
 - The `slider` documentation no longer says a `<label for>` names the thumb; use `label`,
   `ariaLabelledby` or `ariaLabel`.

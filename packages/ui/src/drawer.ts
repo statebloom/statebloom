@@ -297,6 +297,7 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
   const slideState: SlideState = { animation: undefined };
   const beforeClose = (): Promise<void> =>
     playExitAnimation(element, current.placement, slideState);
+  element.messages = current.messages;
   element.configuration = toOverlayConfiguration(current, beforeClose, container);
   playEnterAnimation(element, current.placement, slideState);
 
@@ -316,6 +317,7 @@ function openDrawer(options: DrawerOptions): DrawerHandle {
         return;
       }
       current = { ...current, ...partial };
+      element.messages = current.messages;
       element.configuration = toOverlayConfiguration(current, beforeClose, container);
     },
   };

@@ -6,7 +6,7 @@ runtime ships the element/render/signals/forms machinery with no opinion on appe
 ships 35 generic, **domain-free** primitives. All but `tabs` render with a real look; `tabs` renders only
 the tab strip with no classes of its own, and `tabClass` is where you style it.
 
-**No application-domain coupling crosses this boundary**: no i18n, no copy policy, no
+**No application-domain coupling crosses this boundary**: no i18n library, no copy policy, no
 signals/experiment/notice domain type. What ships is generic; what is
 Application-specific components are not part of this package (see "Scope" below).
 
@@ -848,6 +848,35 @@ extension on any other type.
 Other tools can ignore both safely: the DTCG spec requires implementations to _preserve_
 extensions they do not understand. A tool that ignores `app.statebloom.themes` sees the light theme.
 
+## Text the elements bring themselves
+
+The close button of a dialog, "Previous page" or "Loading" are in English until you translate them. The
+[message catalog of `@statebloom/view`](../view/README.md#translating-built-in-text) holds the text of
+both packages. Take its type from here, and `tsc` reports every message that is missing:
+
+```ts
+import { provideMessages } from '@statebloom/view/messages';
+import type { MessageCatalog } from '@statebloom/ui/messages';
+
+const de: Pick<MessageCatalog, 'pagination' | 'spinner'> = {
+  pagination: {
+    compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,
+    label: 'Seitennavigation',
+    next: 'Weiter',
+    nextPage: 'Weiter zur nächsten Seite',
+    page: (page) => `Seite ${page}`,
+    previous: 'Zurück',
+    previousPage: 'Zurück zur vorigen Seite',
+  },
+  spinner: { label: 'Wird geladen' },
+};
+provideMessages((locale) => (locale === 'de' ? de : undefined));
+```
+
+[`messages.de.test.support.ts`](./src/messages.de.test.support.ts) is a complete translation, checked
+with every build and not published. For one element, set its `messages` property, or the `messages`
+option of the function: `pagination({ messages: { next: 'Older' }, … })`.
+
 ## Icons: the host owns the catalog
 
 `avatar` and `date-picker` render icons through `@statebloom/view`'s generic **icon mechanism**
@@ -885,7 +914,7 @@ Each day is a focusable `gridcell` (`[data-dp-day]`), as in the APG example. Tod
 
 An `invalid` picker-only trigger is a button, so it takes no `aria-invalid`. It renders
 `errorMessage` under itself (`[data-dp-error]`) and is described by it, after any `describedBy`.
-With no `errorMessage` it is described by the visually hidden `invalidLabel` (default `'Invalid'`).
+With no `errorMessage` it is described by the visually hidden `invalidValue` message ("Invalid").
 
 ## `date-picker`: sizes
 
@@ -909,11 +938,12 @@ and the all-numeric date in the order `locale` writes it: `20/06/2026` for `fr-F
 `en-US`, `20.06.2026` for `de-DE`. The separator can be any punctuation or space, the year needs four
 digits, and the day must exist in the month. Any Unicode decimal digits count as their ASCII digits
 (Arabic-Indic, Devanagari, full-width), so `٢٠٢٦-٠٦-٢٠` and `٢٠/٠٦/٢٠٢٦` (`ar-EG`) are read. With no
-`locale` configured, the runtime default locale (`new Intl.DateTimeFormat().resolvedOptions().locale`,
-resolved once) is used for the typed order, the month and day names and the first day of the week
-alike. A locale whose default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
+`locale` configured, `messageLocale` of the message catalog, or the runtime default locale
+(`new Intl.DateTimeFormat().resolvedOptions().locale`, resolved once) while that is not set, is used
+for the typed order, the month and day names and the first day of the week alike. A locale whose
+default calendar is not Gregorian (`th-TH`, `fa-IR`, `ar-SA`) reads only
 `YYYY-MM-DD`, because its typed years are not Gregorian years. The default hint and placeholder
-still name `YYYY-MM-DD`; pass `formatHint` and `placeholder` to name the locale's own order. The hint
+still name `YYYY-MM-DD`; the messages `formatHint` and `placeholder` name the locale's own order. The hint
 (`[data-dp-hint]`) is always visible and wired into the field's `aria-describedby`, alongside any
 error id, through [`composeDescribedBy`](./src/aria.ts), so a hint and an error are announced
 together and neither silently replaces the other.
@@ -934,11 +964,11 @@ receives the trimmed text; return `null` to reject. The `Date` is read in the lo
 reads as the day before in time zones west of Greenwich. An invalid `Date` rejects. `min`, `max`, the
 rejection message and the commit path are the same as for typed text without the hook.
 
-**Messages in the user's language.** `invalidFormatMessage`, `formatHint`, `placeholder`,
-`incompleteRangeMessage` and `reversedRangeMessage` take strings. `outOfRangeMessage` takes a string
-or a function `({ max, min }) => string` that receives the bounds already formatted for `locale`
-(`null` for a bound that is not set), for a translated sentence that names the dates. In range mode
-`rangeSelectedMessage` does the same for the committed-range announcement.
+**Messages in the user's language.** They are the `datePicker` group of the
+[message catalog](#text-the-elements-bring-themselves), and the `messages` property sets them for one
+picker. `outOfRange` is a function `({ max, min }) => string` that receives the bounds already formatted
+for `locale` (`null` for a bound that is not set), for a sentence that names the dates. In range mode
+`rangeSelected(start, end)` does the same for the committed-range announcement.
 
 **Rejection is calm and never lossy.** Unparseable, incomplete, ambiguous, impossible
 (`2026-02-30`, checked against the real days-in-month, never rolled forward to March 2), and
@@ -991,15 +1021,15 @@ labelled by `config.label`, with one shared format hint (both endpoints take the
 the intra-date separator, so `2026-06-20-2026-06-26` is ambiguous at the character level; `–` is
 typographically right but cannot be typed on an ordinary keyboard; `..` is unambiguous but obscure
 enough to need teaching; `to` is readable but locale-shaped, and a **parsing** token that must be
-localized is worse than a display string that must be (get the override wrong and input silently
-stops parsing), and this primitive owns no i18n.
+localized is worse than a display string that must be: get the translation wrong and input silently
+stops parsing.
 
 **Decision 3: a partial range never commits.** `onChange` keeps its `DateRange | null` shape: two
 dates or nothing, never an open-ended range. The two-click calendar flow cannot express an
 open-ended range at all, so a value shape only _one_ route can produce would break the shared commit
 path. A half-entered range gets no error: leaving the start field with the end still empty commits
 nothing **and says nothing**; an explicit commit (Enter) names the missing endpoint
-(`incompleteRangeMessage`). An endpoint that is present but unparseable is flagged either way, since
+(the `incompleteRange` message). An endpoint that is present but unparseable is flagged either way, since
 it is wrong regardless of what the other field holds. The two routes interoperate: a
 typed-but-incomplete start **seeds the calendar's in-progress anchor**, so typing the start and
 clicking one day finishes the range; symmetrically, a first calendar click fills the start field.
@@ -1010,7 +1040,7 @@ movement, there is no text to rewrite, and the resulting range is shaded in fron
 commits. Typed text asserts an order: the user wrote one value into a box labelled "Start" and
 another into one labelled "End". Swapping them would rewrite visible text the user authored, the
 same silent substitution this primitive refuses everywhere else. So a reversed pair raises a
-pair-level `role="alert"` (`reversedRangeMessage`) that describes both fields, commits nothing, and
+pair-level `role="alert"` (the `reversedRange` message) that describes both fields, commits nothing, and
 leaves both strings exactly as typed. The rule, **the swap follows the gesture that supplies the
 second endpoint**, also settles the mixed case: a typed start completed by a calendar click swaps,
 because a click is a click. Accept-and-normalize with a live announcement is not used: it still
@@ -1034,8 +1064,7 @@ should focus). Form naming belongs to the picker itself; see the next section.
 **A committed range is announced.** Every route that commits a range (two calendar clicks, a preset,
 typed entry) speaks "Selected range: Saturday, June 20, 2026 to Wednesday, June 24, 2026" through
 the shared announcer, because the dialog's own live region leaves the page when the dialog closes.
-Pass `rangeSelectedMessage: (start, end) => string` for another language or wording; it receives the
-endpoints already formatted for `locale`.
+The `rangeSelected` message has the wording; it receives the endpoints already formatted for `locale`.
 
 ## The members every form control has
 
@@ -1379,7 +1408,7 @@ hard-code these ids; query a control by `name` or `data-testid`.
 
 `required: true` on a field of any `kind` adds the ` *` marker to its label and exposes the required
 state to assistive tech: from the control, or for `checkboxes` from the group's name, which ends with
-`requiredLabel` (default `'required'`; pass a translated word). It states the rule and does not enforce
+`requiredLabel` (default: the `required` message). It states the rule and does not enforce
 it, so `parse` still has to reject the empty value. A required `select` that shows no choice because
 none of its options holds its value is refused whatever `parse` says.
 
@@ -1413,8 +1442,8 @@ The person filling in the form reads the `message` of each issue `parse` returns
 (`path[0]`), or above the fields for an empty `path`. Write each one as a sentence that names the
 field and says what is wrong and how to fix it, since a single field error is also the text above
 the fields. A schema library's own messages are usually written for developers, so set your own. An empty `message`
-shows "{label} is not valid.". `configureDefaultFormMessages` from `@statebloom/view/forms` translates
-or replaces the text through `invalid(label, issue)`.
+shows "{label} is not valid.". The `invalid(label, issue)` message of the `form` group translates or
+replaces the text ([message catalog](#text-the-elements-bring-themselves)).
 
 A `number` field holding text that is not a number yet, such as `1e`, is `''` in the draft. Submitting
 it marks the field invalid, whatever `parse` says about `''`.
@@ -1617,7 +1646,8 @@ that did not go through, in the order given, each with a Retry and a Discard but
 The text of each write is `describe(reject)`, in the user's terms ("Marking 'Write the docs' as done
 was not saved."), or else a generic sentence per reason. The `auditLabel` of an intent is a
 developer's name and is never shown. Every string, the button labels and the announcement included,
-can be replaced through `messages` for translation.
+can be replaced through `messages`, or translated for the whole application in the `rejectNotice` group
+of the [message catalog](#text-the-elements-bring-themselves).
 
 New rejects are announced with `announce()` from `@statebloom/view`, politely and once each; the
 list itself is not a live region, so nothing is spoken twice. When the user resolves a notice and

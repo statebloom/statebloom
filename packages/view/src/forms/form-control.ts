@@ -24,7 +24,9 @@
 // data lives in a `WeakMap`.
 import { HTMLElementBase } from '../html-element-base.js';
 import { upgradeProperties } from '../upgrade-properties.js';
-import { formMessageSource, type FormMessages } from './form-messages.js';
+import type { ControlMessages } from '../messages.js';
+import { untrack } from '../signals.js';
+import { formMessageSource } from './form-text.js';
 
 /** A constraint-validation failure a control reports through `ElementInternals` when its own
  * rendered markup cannot (a `role="checkbox"` button has no native `required`). */
@@ -429,7 +431,7 @@ export abstract class FormControlElement extends HTMLElementBase {
    * misses nothing. */
   protected missingValue(
     label = '',
-    messages: Pick<FormMessages, 'invalid' | 'validationSummary'> = formMessageSource.read(),
+    messages: ControlMessages = untrack(() => formMessageSource.read()),
     member: 'checked' | 'value' = 'value'
   ): ConstraintViolation | null {
     if (!this.required || this.isDisabled() || this.configuredControl().disabled === true) {

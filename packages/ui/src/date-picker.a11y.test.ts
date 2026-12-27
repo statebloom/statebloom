@@ -114,7 +114,8 @@ describe('DatePickerElement a11y', () => {
     expect(description(byDefault.el, byDefault.trigger)).toBe('Invalid');
     expect(byDefault.el.querySelector('[data-dp-error]')).toBeNull();
 
-    const translated = mount({ invalid: true, invalidLabel: 'Ungültig' });
+    const translated = mount({ invalid: true });
+    translated.el.messages = { invalidValue: 'Ungültig' };
     expect(description(translated.el, translated.trigger)).toBe('Ungültig');
   });
 

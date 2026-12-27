@@ -122,7 +122,7 @@ export function createPropagationMeter(
   };
 
   return {
-    [Symbol.toStringTag]: 'PropagationMeter',
+    [Symbol.toStringTag]: 'PropagationMeter', // not-ui-text: names the object in a debugger
 
     measureCompute(fn) {
       turn().computeds++;

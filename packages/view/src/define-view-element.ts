@@ -1383,6 +1383,7 @@ function emitDeclaredEvent(
     const message =
       `defineView("${def.viewName}"): emit("${type}") — that event is not declared in this ` +
       `definition's \`events\` option, so it has no dispatch contract to build from.`;
+    // not-ui-text: a diagnostic
     const fix =
       `Fix: add "${type}" to the definition's \`events\` option, or emit a declared name. ` +
       `See: ${UNDECLARED_EVENT.url}.`;

@@ -217,6 +217,11 @@
                 "read-only": true
               },
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ComboboxMessages & ControlMessages> | undefined"
+              },
+              {
                 "name": "value",
                 "description": "The value of the selected option, or `''` for none. Writing it selects that option, drops text the user was typing and leaves `defaultValue` alone.",
                 "type": "string"
@@ -252,6 +257,11 @@
           "js": {
             "properties": [
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<CommandMessages> | undefined"
+              },
+              {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
                 "type": "CommandConfiguration | null"
@@ -276,6 +286,11 @@
           "description": "Default tag registered by `defineOverlay()`. The tag is configurable — pass a different value to the factory to override it.",
           "js": {
             "properties": [
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<OverlayMessages> | undefined"
+              },
               {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
@@ -487,7 +502,16 @@
                 "type": "string"
               }
             }
-          ]
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ToasterMessages> | undefined"
+              }
+            ]
+          }
         },
         {
           "name": "sb-tooltip",
@@ -715,6 +739,11 @@
           "js": {
             "properties": [
               {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<ResizableMessages> | undefined"
+              },
+              {
                 "name": "orientation",
                 "description": "The separator's orientation (see `ResizableOrientation`). Defaults to `'vertical'`.",
                 "type": "ResizableOrientation"
@@ -759,6 +788,11 @@
           "description": "Default tag registered by `defineTable()`. The tag is configurable — pass a different value to the factory to override it.",
           "js": {
             "properties": [
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<GridMessages & TableMessages> | undefined"
+              },
               {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
@@ -932,6 +966,11 @@
           "description": "Default tag registered by `defineVirtualList()`. The tag is configurable — pass a different value to the factory to override it.",
           "js": {
             "properties": [
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<GridMessages> | undefined"
+              },
               {
                 "name": "configuration",
                 "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",

@@ -65,9 +65,11 @@ function handleInvalidAttr<T extends ViewPropValue | undefined>(
     ctx.reject(raw, reason);
     return fallback;
   }
+  // not-ui-text: a diagnostic
   const message =
     `defineView("${ctx.viewName}"): attribute "${ctx.attribute}" (prop "${ctx.key}") received an ` +
     `invalid value ${JSON.stringify(raw)} — ${reason}.`;
+  // not-ui-text: a diagnostic
   const fix =
     'Fix: pass a value the prop declaration accepts, or remove the attribute to use the declared ' +
     `default. See: ${INVALID_ATTRIBUTE_VALUE.url}.`;

@@ -53,8 +53,10 @@ import {
   reportChange,
   reportInput,
 } from '@statebloom/view/forms';
+import { InstanceMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
 import { HTMLElementBase } from './html-element-base.js';
+import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_MIN_CLASS } from './target-size.js';
 
@@ -123,12 +125,12 @@ export interface SingleSliderConfiguration extends SliderSharedConfiguration {
 export interface RangeSliderConfiguration extends SliderSharedConfiguration {
   /** Name of the lower thumb, in the caller's language. Screen readers announce it after the
    * slider's own name (`ariaLabel`, `ariaLabelledby` or `label`), so "Price" and "Minimum" read as
-   * "Price Minimum". Defaults to `Minimum`. */
+   * "Price Minimum". Default: the `lower` message, "Minimum". */
   readonly lowerLabel?: string;
   /** Called with the new `[lower, upper]` tuple on every committed change, always sorted ascending,
    * never a crossed pair (no-crossover is enforced before `onChange` fires). */
   readonly onChange?: (value: [number, number]) => void;
-  /** Name of the upper thumb; see `lowerLabel`. Defaults to `Maximum`. */
+  /** Name of the upper thumb; see `lowerLabel`. Default: the `upper` message, "Maximum". */
   readonly upperLabel?: string;
   /** The current `[lower, upper]` value (controlled). */
   readonly value: readonly [number, number];
@@ -233,6 +235,10 @@ const markBase =
 const markLabelBase =
   'absolute top-4 start-1/2 -translate-x-1/2 [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:translate-x-1/2 whitespace-nowrap text-xs text-text-muted';
 
+const sliderText: MessageSource<SliderMessages> = /* @__PURE__ */ messageSource({
+  slider: { lower: 'Minimum', upper: 'Maximum' },
+});
+
 let sliderSeq = 0;
 
 // No `@customElement` JSDoc tag here: this class is framework-neutral (the host supplies the tag
@@ -246,6 +252,9 @@ let sliderSeq = 0;
  */
 export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) {
   readonly #baseId = `sb-slider-${(sliderSeq += 1)}`;
+  readonly #messages = new InstanceMessages(sliderText, () => {
+    if (this.#config !== null) this.#renderView();
+  });
   #config: SliderConfiguration | null = null;
   /** The value as it was written: {@link value} reads it for the mode and moves it into the range, so
    * the order in which a host writes the value and its limits does not matter. */
@@ -264,6 +273,15 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
   #rangePendingAt: number | null = null;
   /** The name the host submits under, resolved at the start of each render; also on each thumb. */
   #submitName = '';
+
+  /** Overrides the built-in text for this element. */
+  public get messages(): Partial<SliderMessages> | undefined {
+    return this.#messages.override;
+  }
+
+  public set messages(messages: Partial<SliderMessages> | undefined) {
+    this.#messages.override = messages;
+  }
 
   /** `'range'`, as on the native control. */
   public get type(): 'range' {
@@ -365,9 +383,14 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
     // Light-DOM custom elements are inline by default; a block host makes the track size to its
     // container (same imperative-style idiom as `combobox`/`input`, no shared stylesheet edit).
     setDefaultDisplay(this, 'block');
-    upgradeProperties(this, ['configuration']);
+    this.#messages.connect();
+    upgradeProperties(this, ['messages', 'configuration']);
     this.upgradeFormProperties();
     if (this.#config) this.#renderView();
+  }
+
+  public disconnectedCallback(): void {
+    this.#messages.disconnect();
   }
 
   /**
@@ -798,13 +821,13 @@ export class SliderElement extends /* @__PURE__ */ formControl(HTMLElementBase) 
       config.ariaLabel,
       ariaLabelledby,
       lowerId,
-      config.lowerLabel ?? 'Minimum'
+      config.lowerLabel ?? this.#messages.text.lower
     );
     const upperName = rangeThumbName(
       config.ariaLabel,
       ariaLabelledby,
       upperId,
-      config.upperLabel ?? 'Maximum'
+      config.upperLabel ?? this.#messages.text.upper
     );
 
     return html`

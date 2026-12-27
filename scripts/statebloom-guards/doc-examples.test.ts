@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { checkDocExamples } from '../check-doc-examples.mjs';
+import { exampleFromText } from '../../site/scripts/lib/doc-examples.mjs';
 import { documentedClasses, isCheckedClass, utilityOf } from '../lib/statebloom-doc-examples.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -134,5 +135,11 @@ describe('this repository', () => {
     });
     expect(`${result.stdout}${result.stderr}`).toContain('OK check-doc-examples');
     expect(result.status).toBe(0);
+  });
+
+  it('shows the tested translation example in the README of @statebloom/view', () => {
+    const file = 'examples/devtools-demo/src/docs/translation.ts';
+    const sample = exampleFromText(readFileSync(join(ROOT, file), 'utf8'), file, 'translation');
+    expect(readFileSync(join(ROOT, 'packages/view/README.md'), 'utf8')).toContain(sample);
   });
 });

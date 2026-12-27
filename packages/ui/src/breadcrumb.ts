@@ -28,8 +28,10 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view/view';
+import { messageSource, type MessageSource } from '@statebloom/view/messages';
 import { cn } from './cn.js';
-import { TemplateElement } from './configuration-element.js';
+import { MessageTemplateElement } from './configuration-element.js';
+import type { BreadcrumbMessages } from './messages.js';
 
 /** One entry in a breadcrumb trail. */
 export interface BreadcrumbItem {
@@ -64,11 +66,17 @@ export interface BreadcrumbOptions {
   readonly class?: string;
   /** The ordered trail, root first, current page last. An empty array renders an empty (but valid) landmark. */
   readonly items: readonly BreadcrumbItem[];
-  /** Accessible name for the `<nav>` landmark. Defaults to a neutral, calm label; never left unnamed. */
+  /** Accessible name for the `<nav>` landmark. Default: the `label` message, "Breadcrumb". */
   readonly label?: string;
+  /** Overrides the built-in text. */
+  readonly messages?: Partial<BreadcrumbMessages>;
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
   readonly testId?: string;
 }
+
+const breadcrumbText: MessageSource<BreadcrumbMessages> = /* @__PURE__ */ messageSource({
+  breadcrumb: { label: 'Breadcrumb' },
+});
 
 const navBase = 'w-full';
 const listBase = 'flex flex-wrap items-center gap-x-1 gap-y-1 text-sm';
@@ -115,7 +123,7 @@ function ancestorCrumb(item: BreadcrumbItem): TemplateResult {
  * ```
  */
 export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
-  const { items, label = 'Breadcrumb', testId } = options;
+  const { items, label = breadcrumbText.read(options.messages).label, testId } = options;
   const lastIndex = items.length - 1;
 
   return html`<nav
@@ -144,9 +152,16 @@ export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
  * the native `click` on the tag (it bubbles from the crumb's `<a>`) and call `preventDefault()`, or
  * give the item an `onClick`.
  */
-export class BreadcrumbElement extends TemplateElement<BreadcrumbOptions> {
+export class BreadcrumbElement extends MessageTemplateElement<
+  BreadcrumbOptions,
+  BreadcrumbMessages
+> {
+  public constructor() {
+    super(breadcrumbText);
+  }
+
   protected template(configuration: BreadcrumbOptions): TemplateResult {
-    return breadcrumb(configuration);
+    return breadcrumb(this.withMessages(configuration));
   }
 }
 
