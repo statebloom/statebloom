@@ -110,6 +110,39 @@ describe('breadcrumb — current crumb is plain text, never a link', () => {
   });
 });
 
+describe('breadcrumb — a crumb whose href could run script is plain text', () => {
+  it('renders the label with no link, no tab stop, no handler and no aria-current', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onClick = vi.fn();
+    const el = mount(
+      breadcrumb({
+        items: [
+          { href: '/', label: 'Home' },
+          { href: ' java\nscript:void(0)', label: 'Projects', onClick },
+          { href: '/projects/7', label: 'Report' },
+        ],
+      })
+    );
+    const refused = el.querySelectorAll('li')[1]!.firstElementChild as HTMLElement;
+    refused.click();
+    const reports = warn.mock.calls.map(([message]) => String(message));
+    warn.mockRestore();
+
+    expect(refused.tagName).toBe('SPAN');
+    expect(refused.textContent).toBe('Projects');
+    expect(refused.getAttributeNames()).toEqual(['class']);
+    expect(refused.tabIndex).toBe(-1);
+    expect(onClick).not.toHaveBeenCalled();
+    // The rest of the trail is unchanged.
+    expect([...el.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Home']);
+    expect(el.querySelectorAll('[aria-current]')).toHaveLength(1);
+    expect(el.querySelectorAll('[aria-hidden="true"]')).toHaveLength(2);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toContain('[SB208]');
+    expect(reports[0]).not.toContain('void(0)');
+  });
+});
+
 describe('breadcrumb — separators never reach the accessibility tree', () => {
   it('every separator is aria-hidden and there is exactly items.length - 1 of them', () => {
     const el = mount(breadcrumb({ items: TRAIL }));

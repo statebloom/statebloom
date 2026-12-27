@@ -136,46 +136,31 @@ describe('module mode', () => {
   });
 });
 
-// The three application interaction paths that call `measureBudget` use these exact name/budget
-// pairs (task-detail panel open, primary-view navigation, grid keypress-to-paint; see the
-// application integration points and packages/view/src/virtual-list.ts). Those call sites do not
-// inject a fake clock (they measure real interactions), so the deterministic strict-throw /
-// lenient-continue contract for each budget is proven here, against the real `measureBudget`. Each
-// call site's own test file (mountTaskDetailController.test.ts, mountContentRouter.test.ts,
-// virtual-list.latency-budget.test.ts) proves the wiring — that the real call site invokes
-// `measureBudget` with this exact name/budget — via a spy on this module.
-describe('wired budget contracts', () => {
-  const wired: ReadonlyArray<{ budgetMs: number; name: string }> = [
-    { name: 'open-task-panel', budgetMs: 100 }, // "Open a task / panel" — performance_budget.md
-    { name: 'navigate-primary-view', budgetMs: 150 }, // "Navigate between primary views"
-    { name: 'grid-keypress-to-paint', budgetMs: 16 }, // "Keypress / typing feedback"
-  ];
+// The gate contract for a budget an application declares. The clock is fake: no real interaction is
+// timed here.
+describe('application budget contract', () => {
+  const name = 'render-list';
+  const budgetMs = 50;
 
-  it.each(wired)(
-    'strict mode throws LatencyBudgetError when "$name" (budget $budgetMs ms) overruns',
-    ({ name, budgetMs }) => {
-      const now = fakeClock(0, budgetMs * 4); // comfortably over budget, deterministic
-      expect(() => measureBudget(name, budgetMs, () => undefined, { now, mode: 'strict' })).toThrow(
-        LatencyBudgetError
-      );
-    }
-  );
+  it('strict mode throws LatencyBudgetError on an overrun', () => {
+    const now = fakeClock(0, budgetMs * 4); // comfortably over budget, deterministic
+    expect(() => measureBudget(name, budgetMs, () => undefined, { now, mode: 'strict' })).toThrow(
+      LatencyBudgetError
+    );
+  });
 
-  it.each(wired)(
-    'lenient mode does NOT throw when "$name" (budget $budgetMs ms) overruns, and reports it',
-    ({ name, budgetMs }) => {
-      const now = fakeClock(0, budgetMs * 4);
-      const reports: BudgetReport[] = [];
-      const value = measureBudget(name, budgetMs, () => 'ok', {
-        now,
-        mode: 'lenient',
-        onReport: (r) => reports.push(r),
-      });
-      expect(value).toBe('ok'); // the result still passes through calmly
-      expect(reports).toHaveLength(1);
-      expect(reports[0]).toMatchObject({ name, budgetMs, withinBudget: false });
-    }
-  );
+  it('lenient mode does not throw on an overrun, and reports it', () => {
+    const now = fakeClock(0, budgetMs * 4);
+    const reports: BudgetReport[] = [];
+    const value = measureBudget(name, budgetMs, () => 'ok', {
+      now,
+      mode: 'lenient',
+      onReport: (r) => reports.push(r),
+    });
+    expect(value).toBe('ok'); // the result still passes through calmly
+    expect(reports).toHaveLength(1);
+    expect(reports[0]).toMatchObject({ name, budgetMs, withinBudget: false });
+  });
 });
 
 describe('real-clock smoke (no injected now)', () => {

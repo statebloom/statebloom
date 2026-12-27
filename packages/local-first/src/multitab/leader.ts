@@ -52,7 +52,8 @@
 // a window never moves across them.
 import type { BootTiming } from '../boot.js';
 import { removeDataDir } from '../data-dir.js';
-import { REQUEST_FAILURE, type StoreEvent, type StoreRequest } from '../protocol.js';
+import type { StoreEvent, StoreRequest } from '../protocol.js';
+import { REQUEST_FAILURE } from '../request-failure.js';
 import type { StoreCore } from '../protocol.js';
 import { SCHEMA_DOWNGRADE_FAILURE } from '../schema-downgrade.js';
 import {

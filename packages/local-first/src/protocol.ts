@@ -192,14 +192,6 @@ export const storeRequestSchema = z.discriminatedUnion('kind', [
 /** A request the main thread posts to the worker; see {@link TraceCarrier} for the optional `trace`. */
 export type StoreRequest = z.infer<typeof storeRequestSchema>;
 
-/**
- * `context.failure` of an `error` event: the store core rejected a request the tab sent, and did
- * not finish handling it. `context.request` is the request's kind; for an `emit`,
- * `context.intentId` is the intent's id (that write was not stored, and no tab replays it), and for
- * a `subscribe` or `subscribeSyncState`, `context.subscriptionId` is the tab's subscription id.
- */
-export const REQUEST_FAILURE = 'request';
-
 /** Parses an event the worker posts to the main thread, or the leader forwards to a follower tab. */
 export const storeEventSchema = z.discriminatedUnion('kind', [
   traced({ kind: z.literal('ready'), timing: record<BootTiming>(), warm: z.boolean() }),

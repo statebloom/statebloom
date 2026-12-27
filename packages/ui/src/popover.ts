@@ -21,8 +21,7 @@
 //   - Motion: none of its own. The panel appears and disappears at once, and the trigger keeps only
 //     `button.ts`'s colour transition.
 //   - The trigger is a `<button>` and the island stylesheet has no reset: `buttonClass()` already
-//     sets its background, and `font-[family-name:inherit]` replaces the user agent's button font
-//     (the `family-name:` hint keeps `cn` from reading it as a weight).
+//     sets its background and font family.
 import { buttonClass } from './button.js';
 import { cn } from './cn.js';
 
@@ -64,7 +63,7 @@ export interface PopoverContentClassOptions {
 export function popoverTriggerClass(options: PopoverTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    'font-[family-name:inherit] data-[state=open]:bg-surface-muted forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight]',
+    'data-[state=open]:bg-surface-muted forced-colors:data-[state=open]:outline-solid forced-colors:data-[state=open]:outline-2 forced-colors:data-[state=open]:-outline-offset-2 forced-colors:data-[state=open]:[outline-color:Highlight]',
     options.class
   );
 }

@@ -40,11 +40,11 @@ export const section: GallerySection = {
     { keys: 'Type', action: 'Filter the options by what you typed.' },
     {
       keys: 'Arrow Down',
-      action: 'Open the list on the first option, or move to the next option.',
+      action: 'Open the list on the chosen or first option, or move to the next option.',
     },
     {
       keys: 'Arrow Up',
-      action: 'Open the list on the last option, or move to the previous option.',
+      action: 'Open the list on the chosen or last option, or move to the previous option.',
     },
     { keys: 'Enter', action: 'Choose the active option.' },
     { keys: 'Escape', action: 'Close the list.' },
@@ -75,8 +75,8 @@ export const section: GallerySection = {
     };
     return html`<div class="gallery-stack">
       <p>
-        The list opens when you type in the field or press the down arrow key, not on a click.
-        Escape closes it.
+        The list opens when you click or tap the field or its button, type in the field or press the
+        down arrow key. Escape closes it.
       </p>
       <div class="gallery-grid">
         <div class="gallery-stack">

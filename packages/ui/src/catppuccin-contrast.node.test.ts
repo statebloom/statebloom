@@ -135,7 +135,7 @@ const PAIRS: ReadonlyArray<Pair> = [
     }))
   ),
   // Ghost and outline buttons and field error messages put tone text straight on a surface.
-  ...['success', 'warning', 'danger', 'info'].flatMap((tone) =>
+  ...['accent', 'success', 'warning', 'danger', 'info'].flatMap((tone) =>
     SURFACES.map((bg) => ({ fg: `${tone}-soft-text`, bg, min: TEXT }))
   ),
   // Control boundaries, the focus indicator, checked and on fills, and the invalid border.

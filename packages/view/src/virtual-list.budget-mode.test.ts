@@ -1,4 +1,4 @@
-// The grid's `grid-keypress-to-paint` gate is the library's own: its time includes the adopter's
+// The grid's `grid-key-handler` gate is the library's own: its time includes the adopter's
 // `onActivate`, so it must not throw whatever the budget mode, including the strict mode of a
 // development page, a `PERF_STRICT=1` test run or an unbundled import-map page. It reports the
 // first overrun of each list as an SB601 warning instead. Uses the real `measureBudget`; the
@@ -92,7 +92,7 @@ describe('grid keypress budget in strict mode', () => {
     const [event] = diagnostics.events;
     expect(event?.code).toBe(LATENCY_BUDGET_EXCEEDED.code);
     expect(event?.severity).toBe('warn');
-    expect(event?.message).toContain('grid-keypress-to-paint');
+    expect(event?.message).toContain('grid-key-handler');
     expect(event?.message).toContain('setBudgetMode');
   });
 

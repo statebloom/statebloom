@@ -342,7 +342,7 @@ export class InputOtpElement extends FormAssociatedElement<
     // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
     this.toggleAttribute('data-invalid', invalid);
 
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const length = config.length ?? DEFAULT_INPUT_OTP_LENGTH;
     const value = this.draft.value;
     const shown = this.#composing ?? value;
@@ -369,7 +369,7 @@ export class InputOtpElement extends FormAssociatedElement<
           aria-describedby=${describedBy ?? nothing}
           aria-invalid=${invalid ? 'true' : 'false'}
           autocomplete="one-time-code"
-          class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
+          class="absolute inset-0 z-raised h-full w-full cursor-text border-0 bg-transparent font-[family-name:inherit] text-base text-transparent caret-transparent forced-color-adjust-none selection:bg-transparent selection:text-transparent focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed forced-colors:focus:[outline-color:Highlight]"
           data-testid=${config.testId ?? nothing}
           ?disabled=${disabled}
           id=${this.#otpId}

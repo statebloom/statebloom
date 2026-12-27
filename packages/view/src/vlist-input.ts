@@ -41,9 +41,10 @@ function reportKeypressOverrun(s: object, report: BudgetReport): void {
   emitDiagnostic({
     code: LATENCY_BUDGET_EXCEEDED.code,
     message:
-      `createVirtualList: a grid key press took ${report.durationMs.toFixed(1)}ms, over the ` +
-      `${report.budgetMs}ms "${report.name}" budget. The time includes onActivate, onSelect, ` +
-      'onSelectionChange and onPreview. This gate belongs to the library: it reports the first ' +
+      `createVirtualList: handling a grid key press took ${report.durationMs.toFixed(1)}ms, over ` +
+      `the ${report.budgetMs}ms "${report.name}" budget. The time includes onActivate, onSelect, ` +
+      'onSelectionChange and onPreview, and stops before paint. ' +
+      'This gate belongs to the library: it reports the first ' +
       "overrun of each list and never throws; setBudgetMode('strict') makes only your own " +
       'measureBudget gates ' +
       'throw. Fix: keep those callbacks short, and move slow work out of them. ' +
@@ -184,17 +185,14 @@ export function handleKeydown<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   // Alt chords and the Ctrl/Cmd chords the grid does not map are browser and system shortcuts.
   if (e.altKey) return;
   if ((e.ctrlKey || e.metaKey) && (e.shiftKey || GRID_CHORD_KEYS[e.key] !== true)) return;
-  // Budget: performance_budget.md's "Keypress / typing feedback" row (≤16/33/50ms) rather than
-  // "Reorder / drag interaction" — this handler moves the roving cursor/selection from the
-  // keyboard, not a pointer-drag reorder. Both rows share the same numbers, so the choice only
-  // affects the telemetry label. Wraps the selection-move + synchronous re-render
-  // (selectIndex/extendSelection/etc. call `emitWindow`/`renderWindow` inline) so the budget
-  // covers the whole keypress-to-paint window, not just the dispatch. Always lenient: the window
-  // includes the adopter's callbacks, and a library gate must not throw out of a keydown listener.
+  // Budget: 16 ms of handler time. It covers the selection move, the re-render that runs inline and
+  // the adopter's callbacks, and stops before paint (`observeInputLatency` times input to paint).
+  // Always lenient: the time includes the adopter's callbacks, and a library gate must not throw
+  // out of a keydown listener.
   const report = keypressReport;
   const budget: BudgetOptions =
     report === undefined ? { mode: 'lenient' } : { mode: 'lenient', onReport: (r) => report(s, r) };
-  measureBudget('grid-keypress-to-paint', 16, () => runGridKey(s, e), budget);
+  measureBudget('grid-key-handler', 16, () => runGridKey(s, e), budget);
 }
 
 /**
@@ -331,10 +329,12 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
 /** How far (CSS px) a touch or pen contact may travel and still count as a tap rather than a pan. */
 const TAP_SLOP_PX = 10;
 
-/** Pointer input for one list: the container's `pointerdown` handler and the gesture it may own. */
+/** Pointer input for one list: the container's `pointerdown` handler and the gesture it may own,
+ * and its `click` handler. */
 export interface PointerInput {
   /** Drops a pending press and its gesture listeners without activating anything. */
   cancel(): void;
+  readonly handleClick: (e: MouseEvent) => void;
   readonly handlePointerDown: (e: PointerEvent) => void;
 }
 
@@ -358,6 +358,25 @@ interface PendingPress<Row> {
 }
 
 type PressModifiers = Pick<PointerEvent, 'ctrlKey' | 'metaKey' | 'shiftKey'>;
+
+/** The rank of the data row a `pointerdown` or `click` is for, or null when it is not on a row or
+ * belongs to a control in a cell. */
+function targetRank<Row>(s: VListState<Row>, e: Event): number | null {
+  // A press on a cell's control or the open inline editor belongs to that control.
+  if (pressesRowControl(e)) return null;
+  // A click must land on an actual pooled data row host to select/activate. `[data-rowindex]`
+  // (not `[role="row"]`, which the header also carries) excludes the header and empty space below
+  // the last row (or, on platforms with overlay-less scrollbars, the scrollbar itself), which
+  // deliver pointerdown with target === the container.
+  const host = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-rowindex]');
+  if (!host) return null;
+  // The rank is the hit host's, not one derived from the pointer's y: while a re-rank slide
+  // runs, a host is drawn away from its layout slot, and the click belongs to the row under the
+  // pointer, not to whichever row's slot that y is. A tap keeps this rank to its `pointerup` for
+  // the same reason.
+  const rank = Number(host.dataset.rowindex);
+  return rank >= 0 && rank < s.count ? rank : null;
+}
 
 /** Selects (and, for a plain press, activates) `rank` as a pointer press with `mods` held. */
 function pressRow<Row>(s: VListState<Row>, rank: number, mods: PressModifiers): void {
@@ -480,7 +499,7 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
   // A tap on an editable cell makes it the active cell; a tap on the active cell of the cursor row
   // edits it (touch has no double-click or F2). The editing tap does not select or activate the row
   // again: it is already the cursor row.
-  const tapRow = (tap: PendingPress<Row>): void => {
+  const tapRow = (tap: PressModifiers & Pick<PendingPress<Row>, 'columnKey' | 'rank'>): void => {
     const plain = !tap.ctrlKey && !tap.metaKey && !tap.shiftKey;
     const key = plain ? tap.columnKey : null;
     if (
@@ -510,20 +529,8 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     // Right/middle-click and non-primary pointer buttons must not move the cursor or activate a
     // row; only the primary button (0) does.
     if (e.button !== 0) return;
-    // A press on a cell's control or the open inline editor belongs to that control.
-    if (pressesRowControl(e)) return;
-    // A click must land on an actual pooled data row host to select/activate. `[data-rowindex]`
-    // (not `[role="row"]`, which the header also carries) excludes the header and empty space below
-    // the last row (or, on platforms with overlay-less scrollbars, the scrollbar itself), which
-    // deliver pointerdown with target === the container.
-    const host = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-rowindex]');
-    if (!host) return;
-    // The rank is the hit host's, not one derived from the pointer's y: while a re-rank slide
-    // runs, a host is drawn away from its layout slot, and the click belongs to the row under the
-    // pointer, not to whichever row's slot that y is. A tap keeps this rank to its `pointerup` for
-    // the same reason.
-    const rank = Number(host.dataset.rowindex);
-    if (rank < 0 || rank >= s.count) return;
+    const rank = targetRank(s, e);
+    if (rank === null) return;
     cancel();
     pending = {
       columnKey: touch ? (editableCellAt(s, e.target)?.key ?? null) : null,
@@ -545,5 +552,21 @@ export function createPointerInput<Row>(s: VListState<Row>, container: HTMLEleme
     doc.addEventListener('pointercancel', onCancel, true);
   };
 
-  return { handlePointerDown, cancel };
+  // A `click` with no press behind it (`detail` 0): `row.click()`, or assistive technology that
+  // sends no pointer events. It acts as a tap, and a real press has `detail` > 0, so it never acts
+  // twice.
+  const handleClick = (e: MouseEvent): void => {
+    if (e.detail !== 0) return;
+    const rank = targetRank(s, e);
+    if (rank === null) return;
+    tapRow({
+      columnKey: editableCellAt(s, e.target)?.key ?? null,
+      rank,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+      shiftKey: e.shiftKey,
+    });
+  };
+
+  return { handleClick, handlePointerDown, cancel };
 }

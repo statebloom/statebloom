@@ -1,8 +1,8 @@
-// Verifies the grid keydown handler is wired to the "Keypress / typing feedback" latency
-// budget (performance_budget.md, ideal ≤16ms) via `measureBudget`. This mocks the internal
-// `./latency-budget` module so the assertion is a deterministic call-args check, independent of real
-// elapsed time; the budget contract itself (strict-mode throw / lenient-mode continue) is covered
-// directly against the real `measureBudget` in `latency-budget.test.ts`, using this same name/budget.
+// Verifies the grid keydown handler runs inside the 16 ms `grid-key-handler` latency budget via
+// `measureBudget`. This mocks the internal `./latency-budget` module so the assertion is a
+// deterministic call-args check, independent of real elapsed time; the gate itself (strict-mode
+// throw / lenient-mode continue) is covered against the real `measureBudget` in
+// `latency-budget.test.ts`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
@@ -64,18 +64,14 @@ afterEach(() => {
 });
 
 describe('grid keydown latency-budget wiring', () => {
-  it('measures an ArrowDown selection-move under the "grid-keypress-to-paint" budget (16ms)', () => {
+  it('measures an ArrowDown selection-move under the "grid-key-handler" budget (16ms)', () => {
     const list = mount();
     list.apply(reset(mkRows(5)));
 
     container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
 
     expect(measureBudgetSpy).toHaveBeenCalledTimes(1);
-    expect(measureBudgetSpy).toHaveBeenCalledWith(
-      'grid-keypress-to-paint',
-      16,
-      expect.any(Function)
-    );
+    expect(measureBudgetSpy).toHaveBeenCalledWith('grid-key-handler', 16, expect.any(Function));
     // The wrapped work still ran (cursor actually moved from its initial rank 0) — transparent wrap.
     expect(list.selectedRank).toBe(1);
     list.destroy();

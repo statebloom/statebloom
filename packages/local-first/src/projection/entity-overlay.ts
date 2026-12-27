@@ -1,6 +1,6 @@
 // Optimism-as-join, generalized over an entity descriptor. The overlay rule: every overlaying
 // intent for each entity is folded, oldest first, into one jsonb `change` (the newest write to a
-// key wins), LEFT JOINed onto the base row, where it overrides columns by key presence (an explicit
+// key wins), looked up per base row, where it overrides columns by key presence (an explicit
 // JSON null clears), with an `optimistic` flag marking overridden rows; plus a UNION-ed
 // insert-overlay branch for not-yet-synced creates (a create is an intent at
 // `expected_revision = 0`), whose synthesized row the same folded change overlays the same way.
@@ -21,9 +21,9 @@
 // source. Callers needing a precisely-typed subquery (the task projections) re-assert the row shape
 // at their boundary via `.$castTo` in the thin wrapper.
 
-import { type Kysely, sql } from 'kysely';
+import { type Kysely, type RawBuilder, sql } from 'kysely';
 
-/** Intent statuses eligible to overlay a base row (the confirmed guard is applied in the join). */
+/** Intent statuses eligible to overlay a base row (the confirmed guard is applied in the fold). */
 export const OVERLAY_STATUSES = ['queued', 'pending', 'confirmed'] as const;
 
 /**
@@ -146,7 +146,8 @@ const DEFAULT_DELETED_COLUMN: CastColumn = { name: 'deleted_at', pgType: 'timest
  * applies in `ts` order, so the newest write to each key wins and an earlier in-flight or confirmed
  * field is not reverted by a later write to another field. A create-only intent (no base row yet)
  * is UNION-ed in as a synthesized optimistic row from its `change`, which those same overlaying
- * intents override like a base row. Use as a subquery:
+ * intents override like a base row. A query folds every overlaying intent in the log once, even when
+ * it reads a single row. Use as a subquery:
  * `selectFrom(optimisticEntity(qb, descriptor, [...]).as('t'))`.
  */
 export function optimisticEntity<
@@ -173,43 +174,52 @@ export function optimisticEntity<
   // breaking `.$castTo` at every call site).
   const kb = qb as unknown as Kysely<{ intents: OverlayIntentsTable }>;
 
-  // Every overlaying intent for one entity, folded oldest-first into a single jsonb `change`
-  // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins). The
-  // order is the store's replay order (`store.ts` `LOG_ORDER`: ts, a create first, then id), so a
-  // reloaded machine folds the same intents in the same order; `createIntent` keeps `ts` strictly
-  // increasing, so only rows persisted with tied timestamps reach the tiebreaks. The `HAVING` drops
-  // the row when no intent overlays, so the join below yields no `o` row at all, which is what flags
-  // a row optimistic, even for an intent with an empty `change`. A non-object `change` contributes
-  // no keys, as `->>` on it yields NULL. `confirmedGuard` is the per-intent handoff test: a
-  // confirmed intent overlays only while the base is behind it.
+  // Every overlaying intent, folded oldest-first into one jsonb `change` per entity
+  // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins), then
+  // into one object keyed by entity id, in which `entity` is looked up. The order is the store's
+  // replay order (`store.ts` `LOG_ORDER`: ts, a create first, then id), so a reloaded machine folds
+  // the same intents in the same order; `createIntent` keeps `ts` strictly increasing, so only rows
+  // persisted with tied timestamps reach the tiebreaks.
+  //
+  // `o.change` is NULL when no intent overlays the entity, and `{}` when one does without setting a
+  // key: an empty `change`, or a non-object one, which `->>` could not read either. That is what
+  // flags a row optimistic. The confirmed test is the per-intent handoff: a confirmed intent
+  // overlays while the base is behind it, or while there is no base row (I1).
+  //
+  // The innermost SELECT must not refer to `entity`. Postgres then runs it at most once per branch,
+  // whatever it estimates. Joining a grouped subquery instead is only as good as the estimate: on a
+  // store that never ran ANALYZE, Postgres repeats the whole aggregate for every base row.
+  // `OFFSET 0` stops it from copying the lookup, and the fold with it, into every column that
+  // reads `o.change`.
   const overlayStatuses = sql.join(OVERLAY_STATUSES.map((status) => sql.lit(status)));
-  const layered = (entity: ReturnType<typeof sql>, confirmedGuard: ReturnType<typeof sql>) => sql`
+  const layered = (entity: RawBuilder<unknown>) => sql<{ change: unknown }>`
     LATERAL (
-      SELECT count(*) AS n,
-        jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.expected_revision = 0) DESC, i.id)
-          FILTER (WHERE e.key IS NOT NULL) AS change
-      FROM intents AS i
-      LEFT JOIN LATERAL jsonb_each(
-        CASE WHEN jsonb_typeof(i.change) = 'object' THEN i.change ELSE '{}'::jsonb END
-      ) AS e ON TRUE
-      WHERE i.entity_id = ${entity}
-        AND i.status IN (${overlayStatuses})
-        AND ${confirmedGuard}
-      HAVING count(*) > 0
+      SELECT (
+        SELECT jsonb_object_agg(f.entity_id::text, coalesce(f.change, '{}'::jsonb))
+        FROM (
+          SELECT i.entity_id,
+            jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.expected_revision = 0) DESC, i.id)
+              FILTER (WHERE e.key IS NOT NULL) AS change
+          FROM intents AS i
+          LEFT JOIN ${sql.table(descriptor.baseTable)} AS b ON b.${sql.ref(idColumn)} = i.entity_id
+          LEFT JOIN LATERAL jsonb_each(
+            CASE WHEN jsonb_typeof(i.change) = 'object' THEN i.change ELSE '{}'::jsonb END
+          ) AS e ON TRUE
+          WHERE i.status IN (${overlayStatuses})
+            AND (i.status <> 'confirmed'
+              OR b.${sql.ref(idColumn)} IS NULL
+              OR b.${sql.ref(revisionColumn)} < i.server_revision)
+          GROUP BY i.entity_id
+        ) AS f
+      ) -> ${entity}::text AS change
+      OFFSET 0
     )
   `;
 
-  // Branch A: base rows with their folded overlaying intents LEFT JOINed on (update overlay).
-  // A confirmed intent overlays only until base has synced past its serverRevision.
+  // Branch A: base rows, each with its folded overlaying intents (update overlay).
   const overlaid = kb
     .selectFrom(sql.table(descriptor.baseTable).as('t'))
-    .leftJoin(
-      layered(
-        sql`t.${sql.ref(idColumn)}`,
-        sql`(i.status <> 'confirmed' OR t.${sql.ref(revisionColumn)} < i.server_revision)`
-      ).as('o'),
-      (join) => join.onTrue()
-    )
+    .crossJoin(layered(sql`t.${sql.ref(idColumn)}`).as('o'))
     .select([
       sql`t.${sql.ref(idColumn)}`.as(idColumn),
       ...descriptor.scopeColumns.map((c) => sql`t.${sql.ref(c.name)}`.as(c.name)),
@@ -231,7 +241,7 @@ export function optimisticEntity<
         )
       ),
       ...passthrough.map((col) => sql`t.${sql.ref(col)}`.as(col)),
-      sql<boolean>`(o.n IS NOT NULL)`.as('optimistic'),
+      sql<boolean>`(o.change IS NOT NULL)`.as('optimistic'),
     ]);
 
   // The most-recent create intent per not-yet-synced entity. Restricted to creates (a partial
@@ -268,7 +278,7 @@ export function optimisticEntity<
   // edit overlays until the entity syncs (I1).
   const inserted = kb
     .selectFrom(created)
-    .leftJoin(layered(sql`c.entity_id`, sql`TRUE`).as('o'), (join) => join.onTrue())
+    .crossJoin(layered(sql`c.entity_id`).as('o'))
     .select([
       sql`c.entity_id`.as(idColumn),
       ...descriptor.scopeColumns.map((c) =>

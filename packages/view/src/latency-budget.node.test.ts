@@ -10,11 +10,11 @@ afterEach(() => {
 });
 
 // Under `NODE_ENV === 'test'` the module's ambient default is `lenient`, unless `PERF_STRICT=1` opts
-// a dedicated, serially-run perf gate into strict enforcement. Under the parallel
+// into strict mode. Under the parallel
 // vitest/turbo `test` run, CPU contention across many concurrently building/testing packages
 // can push a real (unmocked) wall-clock measurement in a functional test past its budget; in strict
 // mode an application's gate then throws on noise, not on a regression. (The grid's own
-// `grid-keypress-to-paint` gate is always lenient: `virtual-list.budget-mode.test.ts`.) These tests
+// `grid-key-handler` gate is always lenient: `virtual-list.budget-mode.test.ts`.) These tests
 // re-evaluate the module fresh (via
 // `vi.resetModules()` + a dynamic re-import) against the real, un-overridden `process.env`, so they
 // exercise `detectDefaultMode()` itself rather than the `setBudgetMode` escape hatch covered above.

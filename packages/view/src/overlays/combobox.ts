@@ -7,7 +7,9 @@
 // WAI-ARIA APG "Combobox" (list autocomplete, `aria-autocomplete="list"`): a text `<input
 // role="combobox">` owns focus throughout; the filtered options live in a sibling `role="listbox"`;
 // the active option is tracked with `aria-activedescendant` (not roving tabindex: focus never leaves
-// the input, which is what lets the user keep typing). Keyboard: ArrowDown/Up move the active option
+// the input, which is what lets the user keep typing). A click on the field opens the list; the button
+// inside it, outside the Tab order, opens and closes it. Until the user edits the text, the list shows
+// every option, and opening it highlights the current one. Keyboard: ArrowDown/Up move the active option
 // (opening the list if closed), Enter selects the active option, Escape closes. Home and End are not
 // handled: in a text field they move the caret, and the list is open whenever the user is typing
 // (APG "Editable Combobox With List Autocomplete"). A disabled option can be highlighted and is never
@@ -78,7 +80,12 @@ export interface ComboboxConfiguration {
 // family): this sizes a native `<input role="combobox">`, which never wraps its own value, so a
 // taller SC 1.4.12 line box has nothing to vertically clip.
 const inputBase =
-  'flex h-10 w-full rounded-control border border-border-control bg-surface px-3 py-2 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex h-10 w-full rounded-control border border-border-control bg-surface px-3 py-2 text-base md:text-sm text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+// The toggle button lies over the end of the input, which keeps that much padding free. It follows the
+// input in the row, so it stays at the input's end when `class` makes the input narrower. The arrow is
+// drawn with borders, like the option's check mark, so forced colors keep it.
+const toggleBase =
+  "-ms-10 flex w-10 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-text-muted before:block before:size-2 before:-translate-y-0.5 before:rotate-45 before:border-r-2 before:border-b-2 before:border-current before:content-[''] disabled:cursor-not-allowed disabled:opacity-50";
 const listboxBase =
   'z-overlay max-h-60 overflow-auto rounded-control border border-border bg-surface py-1 text-sm shadow-overlay';
 // The selected option has a check mark, drawn as in `selectItemClass` (`@statebloom/ui/select`): a
@@ -126,6 +133,8 @@ export class ComboboxElement extends HTMLElementBase {
   readonly #baseId = `sb-combobox-${(comboboxSeq += 1)}`;
   #config: ComboboxConfiguration | null = null;
   #query = '';
+  /** Whether the user has edited the text since it last named the selection: only then it filters. */
+  #edited = false;
   #open = false;
   #disposeOutside: Dispose | null = null;
   /** Index into the *filtered* option list; -1 when nothing is active. */
@@ -154,6 +163,7 @@ export class ComboboxElement extends HTMLElementBase {
     const previous = this.#config;
     const previousLabel = previous?.options.find((o) => o.value === this.#value)?.label ?? null;
     const previousValue = this.#value;
+    const highlighted = this.#filtered()[this.#activeIndex]?.value;
     this.#config = config;
     this.#value = config.value ?? this.#value;
     // A control disabled while its list is open must not keep an interactive list.
@@ -168,6 +178,12 @@ export class ComboboxElement extends HTMLElementBase {
       (selected?.label ?? null) !== previousLabel
     ) {
       this.#query = selected ? selected.label : '';
+      this.#edited = false;
+    }
+    // The highlight follows its option, not its position, so Enter never commits a neighbour. A new
+    // value takes the highlight to itself.
+    if (this.#open) {
+      this.#activeIndex = this.#indexOf(this.#value === previousValue ? highlighted : this.#value);
     }
     this.#renderView();
   }
@@ -219,12 +235,12 @@ export class ComboboxElement extends HTMLElementBase {
     this.#status = '';
   }
 
-  /** Options whose label contains the current query (case-insensitive). An empty query shows all.
-   * Memoized per (query, options identity); never mutate the result. */
+  /** Options whose label contains what the user typed (case-insensitive). An empty query, or a field
+   * the user has not edited, shows all. Memoized per (query, options identity); never mutate the result. */
   #filtered(): readonly ComboboxOption[] {
     const config = this.#config;
     if (!config) return [];
-    const query = this.#query.trim().toLowerCase();
+    const query = this.#edited ? this.#query.trim().toLowerCase() : '';
     const { options } = config;
     if (this.#filterOptions === options && this.#filterQuery === query) return this.#filterResult;
     let result = options;
@@ -246,6 +262,19 @@ export class ComboboxElement extends HTMLElementBase {
   /** The matches that are rendered, and navigable, for `filtered`. */
   #renderedCount(filtered: readonly ComboboxOption[]): number {
     return Math.min(filtered.length, MAX_RENDERED_OPTIONS);
+  }
+
+  /** The index of the rendered match with `value`: -1 when it is not rendered, `fallback` when
+   * nothing matches it. */
+  #indexOf(value: string | undefined, fallback = -1): number {
+    const index = this.#filtered().findIndex((option) => option.value === value);
+    if (index < 0) return fallback;
+    return index < MAX_RENDERED_OPTIONS ? index : -1;
+  }
+
+  /** The index to highlight on opening: the selection an unedited field shows, else `fallback`. */
+  #currentIndex(fallback: number): number {
+    return this.#edited ? fallback : this.#indexOf(this.#value, fallback);
   }
 
   #openList(activeIndex: number): void {
@@ -302,6 +331,7 @@ export class ComboboxElement extends HTMLElementBase {
     if (option.disabled === true) return;
     this.#value = option.value;
     this.#query = option.label;
+    this.#edited = false;
     this.#closeList();
     this.#renderView();
     this.#config?.onChange?.(option.value);
@@ -315,6 +345,7 @@ export class ComboboxElement extends HTMLElementBase {
     if (!config) return;
     const selected = config.options.find((option) => option.value === this.#value);
     const resolved = selected ? selected.label : '';
+    this.#edited = false;
     if (this.#query === resolved) return;
     this.#query = resolved;
     this.#renderView();
@@ -347,6 +378,8 @@ export class ComboboxElement extends HTMLElementBase {
     this.#visited = true;
   };
 
+  /** Leaving the field, or the button a screen reader can focus. The list is kept out of the Tab order
+   * because an engine makes a scrolling list a Tab stop by itself. */
   readonly #onBlur = (event: FocusEvent): void => {
     // A blur that hands focus to a node still inside this element (e.g. interacting with the listbox)
     // is not a real focus-out: leave the open list and in-progress query alone.
@@ -356,12 +389,30 @@ export class ComboboxElement extends HTMLElementBase {
     this.#reconcileQuery();
   };
 
+  /** Removing a focused list blurs it too, in some engines, in the middle of the render that closes
+   * it: only a blur of an open list is a focus-out. */
+  readonly #onListBlur = (event: FocusEvent): void => {
+    if (this.#open) this.#onBlur(event);
+  };
+
   readonly #onInput = (event: Event): void => {
     this.#query = (event.currentTarget as HTMLInputElement).value;
+    this.#edited = true;
     // Typing (re)opens the list; highlight the first match, or nothing when there are none.
     const hasMatches = this.#filtered().length > 0;
     this.#openList(hasMatches ? 0 : -1);
     this.#scheduleStatus();
+  };
+
+  /** A click on the field, also the one a click on its label makes. An open list is left as it is. */
+  readonly #onClick = (): void => {
+    if (!this.#open) this.#openList(this.#currentIndex(-1));
+  };
+
+  readonly #onToggleClick = (): void => {
+    this.querySelector<HTMLInputElement>('[data-combobox-input]')?.focus();
+    if (this.#open) this.#closeList();
+    else this.#openList(this.#currentIndex(-1));
   };
 
   // Option `<li>`s are not focusable, so a `mousedown` on one would otherwise move focus away from
@@ -371,8 +422,9 @@ export class ComboboxElement extends HTMLElementBase {
   // browser from moving focus at all, so no blur fires and the subsequent `click` still reaches
   // `#onListClick` (`preventDefault` on `mousedown` does not suppress `click`). `mousedown` (not
   // `pointerdown`) because its default action is what moves focus, and preventing it here doesn't
-  // interfere with touch-scrolling a long listbox.
-  readonly #onListMousedown = (event: MouseEvent): void => event.preventDefault();
+  // interfere with touch-scrolling a long listbox. The toggle button uses it too: the arrow keys work
+  // only on the input, and a blur would close the list before the button's `click` toggles it.
+  readonly #keepFocus = (event: MouseEvent): void => event.preventDefault();
 
   /** One delegated handler for every option: the option's position is its `data-index`. */
   readonly #onListClick = (event: MouseEvent): void => {
@@ -398,7 +450,7 @@ export class ComboboxElement extends HTMLElementBase {
       case 'ArrowDown':
         event.preventDefault();
         if (!this.#open) {
-          this.#openList(count > 0 ? 0 : -1);
+          this.#openList(this.#currentIndex(count > 0 ? 0 : -1));
         } else {
           this.#openList(clampedStep(this.#activeIndex, 1, count));
         }
@@ -406,7 +458,7 @@ export class ComboboxElement extends HTMLElementBase {
       case 'ArrowUp':
         event.preventDefault();
         if (!this.#open) {
-          this.#openList(count - 1);
+          this.#openList(this.#currentIndex(count - 1));
         } else if (event.altKey) {
           if (active) this.#selectOption(active);
           // A disabled option is refused above, and this key closes regardless.
@@ -456,28 +508,44 @@ export class ComboboxElement extends HTMLElementBase {
       >
         ${config.label}
       </label>
-      <input
-        aria-activedescendant=${activeId}
-        aria-autocomplete="list"
-        aria-controls=${listboxId}
-        aria-expanded=${this.#open ? 'true' : 'false'}
-        aria-haspopup="listbox"
-        autocomplete="off"
-        class=${cx(inputBase, config.class)}
-        data-combobox-input
-        data-testid=${config.testId ?? nothing}
-        ?disabled=${disabled}
-        id=${this.#baseId}
-        placeholder=${ifDefined(config.placeholder)}
-        role="combobox"
-        type="text"
-        .value=${this.#query}
-        @blur=${this.#onBlur}
-        @focus=${this.#onFocus}
-        @input=${this.#onInput}
-        @keydown=${this.#onKeydown}
-        @mousedown=${this.#onMousedown}
-      />
+      <div class="flex">
+        <input
+          aria-activedescendant=${activeId}
+          aria-autocomplete="list"
+          aria-controls=${listboxId}
+          aria-expanded=${this.#open ? 'true' : 'false'}
+          aria-haspopup="listbox"
+          autocomplete="off"
+          class=${cx(inputBase, 'min-w-0 pe-10', config.class)}
+          data-combobox-input
+          data-testid=${config.testId ?? nothing}
+          ?disabled=${disabled}
+          id=${this.#baseId}
+          placeholder=${ifDefined(config.placeholder)}
+          role="combobox"
+          type="text"
+          .value=${this.#query}
+          @blur=${this.#onBlur}
+          @click=${this.#onClick}
+          @focus=${this.#onFocus}
+          @input=${this.#onInput}
+          @keydown=${this.#onKeydown}
+          @mousedown=${this.#onMousedown}
+        />
+        <button
+          aria-controls=${listboxId}
+          aria-expanded=${this.#open ? 'true' : 'false'}
+          aria-label=${config.label}
+          class=${toggleBase}
+          data-combobox-toggle
+          ?disabled=${disabled}
+          tabindex="-1"
+          type="button"
+          @blur=${this.#onBlur}
+          @click=${this.#onToggleClick}
+          @mousedown=${this.#keepFocus}
+        ></button>
+      </div>
       <div aria-live="polite" class=${visuallyHiddenClass()} data-combobox-status role="status">
         ${this.#status}
       </div>
@@ -500,8 +568,10 @@ export class ComboboxElement extends HTMLElementBase {
               data-state="open"
               id=${listboxId}
               role="listbox"
+              tabindex="-1"
+              @blur=${this.#onListBlur}
               @click=${this.#onListClick}
-              @mousedown=${this.#onListMousedown}
+              @mousedown=${this.#keepFocus}
             >
               ${
                 filtered.length === 0

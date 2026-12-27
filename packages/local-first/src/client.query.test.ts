@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
-import { REQUEST_FAILURE, type StoreEvent, type StoreRequest } from './protocol.js';
+import type { StoreEvent, StoreRequest } from './protocol.js';
+import { REQUEST_FAILURE } from './request-failure.js';
 
 interface Row {
   readonly id: string;

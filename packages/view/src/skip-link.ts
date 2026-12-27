@@ -20,6 +20,7 @@
 // `<base href>`, `#id` resolves against the base and would load another page.
 //
 // Rationale and trade-offs: packages/view/DESIGN.md, `skip-link.ts`.
+import { safeUrl } from './safe-url.js';
 import { focusTransiently } from './transient-focus.js';
 import { visuallyHiddenClass } from './visually-hidden.js';
 
@@ -32,7 +33,8 @@ const FOCUS_RING_CLASS =
 export interface SkipLinkOptions {
   /** An additional class string appended last, so a consumer override composes on top. */
   class?: string;
-  /** The fragment identifier of the target landmark, e.g. `'#main-content'`. Must start with `#`. */
+  /** The fragment identifier of the target landmark, e.g. `'#main-content'`. Must start with `#`. A
+   * URL that `safeUrl()` refuses gives an anchor that is not a link: see {@link skipLink}. */
   href: string;
   /** Visible (once focused) link text, e.g. `'Skip to content'`. Caller-supplied: this module has no
    * i18n table of its own; it is the generic layer of `design_system_authoring.md`'s two-layer
@@ -51,14 +53,18 @@ export interface SkipLinkOptions {
  * When the target does not exist in the document at activation time, the handler does nothing (no
  * throw, no `preventDefault()`).
  *
+ * An `href` that could run script (`javascript:`, `vbscript:` or `data:`; see `safeUrl`) is not
+ * written. The returned `<a>` then has the label but no `href` and no click handler, which makes
+ * it plain text. Tab passes it by, so it stays visually hidden.
+ *
  * The caller owns two things this module does not: making the target itself focusable (see the
  * module header's "Landmark requirement"), and placing the returned node as the first tabbable
  * element in the document. This module only builds the link and its activation behavior.
  */
 export function skipLink(options: SkipLinkOptions): HTMLAnchorElement {
-  const { href, label, class: extra } = options;
+  const { label, class: extra } = options;
+  const href = safeUrl(options.href);
   const link = document.createElement('a');
-  link.href = href;
   // Every positioning/box utility here is `focus:`-scoped, and that is load-bearing. `sr-only`
   // works by setting `position:absolute; width:1px; height:1px; padding:0; clip-path:inset(50%)`.
   // An unscoped `fixed`/`px-3`/`py-2` alongside it overrides those declarations in the cascade
@@ -83,6 +89,8 @@ export function skipLink(options: SkipLinkOptions): HTMLAnchorElement {
     focusable: true,
   });
   link.textContent = label;
+  if (href === undefined) return link;
+  link.href = href;
   link.addEventListener('click', (event) => {
     const id = href.startsWith('#') ? href.slice(1) : href;
     const target = document.getElementById(id);

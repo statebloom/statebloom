@@ -7,8 +7,7 @@
 // It asserts render *work* (cell-render invocations) rather than wall-clock ms on purpose: the count
 // is deterministic and environment-independent, so the DOM's op cost and a busy CI runner
 // cannot flake it, while a genuine O(count) regression still fails the unit gate that introduces it.
-// The real-time per-frame budget is measured against a real browser in the Playwright `store-check`
-// gate, where wall-clock timing is meaningful; it does not belong in this DB-free unit gate.
+// No frame time is measured here: wall-clock timing does not belong in this DB-free unit gate.
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectionDelta, RowPatch } from '@statebloom/boundaries';
 import { applyTableQuery } from './table-query.js';

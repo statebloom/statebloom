@@ -302,7 +302,7 @@ interface InputDraft {
 // vertically clip. This was checked by hand under the four SC 1.4.12 overrides at 320/667/1024px;
 // no automated check in this repository applies them.
 const inputBase =
-  'flex w-full rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex w-full rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 // size → height, inline padding and type size. Shared by the bare `<input>` and the `<input>`
 // inside an addon wrapper, so both paths grow by the same steps. Every size is 16px below `md`
@@ -359,7 +359,7 @@ const inputGroupWrapperBase = 'flex w-full items-center rounded-control border b
 // opacity. The addons render at `text-text-muted`, which clears AA on `bg-surface` on every theme,
 // so they stay legible while the input itself dims.
 const inputGroupControlBase =
-  'flex min-w-0 flex-1 border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex min-w-0 flex-1 border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
  * Id used for a `kind: 'text'` addon's `aria-describedby` entry (see the ordering note above
@@ -604,7 +604,7 @@ export class InputElement extends FormAssociatedElement<InputConfiguration, Inpu
     // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
     this.toggleAttribute('data-invalid', invalid);
 
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const size = config.size ?? 'md';
     const hintId = `${this.#inputId}-hint`;
     const errorId = `${this.#inputId}-error`;

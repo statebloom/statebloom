@@ -61,6 +61,14 @@ caller-side special-casing to swallow the click, and `aria-current="page"` alrea
 technology which crumb is current without presenting it as an interactive affordance.
 `pagination.ts` reaches the same conclusion for its own `aria-current`.
 
+A crumb often takes its `href` from stored or synced data, so each one goes through `safeUrl` from
+`@statebloom/view`. A crumb whose URL could run script (`javascript:`, `vbscript:` or `data:`) renders
+its label in a plain `<span>`, so the trail keeps its place names. It is not an `<a>` without `href`:
+that is not focusable, so a kept `onClick` would work with a pointer and not with a keyboard. It has no
+`aria-current`, since it is not the current page. An action, such as `javascript:void(0)` with an
+`onClick`, belongs in a `button()`. `avatar.ts` writes its image `src` without the check: an image runs
+no script, and SVG `data:` images are supported.
+
 Separators are explicit `<span aria-hidden="true">` nodes, never CSS `content`, which some
 browser and assistive-technology combinations expose. An explicit node is unambiguous and can be
 asserted directly; `pagination.ts` uses the same strategy for its ellipsis. The glyph is `/` rather
@@ -119,6 +127,10 @@ The spinner is a bordered span using `border-current`, so it takes the button's 
 variant and tone. `./spinner` is not used because its fixed `border-accent-strong` disappears on a
 `primary` button's accent fill, and a new inline SVG would break the `design-token-inline-svg`
 guardrail.
+
+The island stylesheet has no reset, so a native control keeps the browser's own font. Every class
+string that styles one with text therefore sets `font-[family-name:inherit]`. A new native control is
+listed in `native-control-font.node.test.ts`, as covered or as an exception with a reason.
 
 The `on` channel is keyed by real DOM event names so there is no camelCase guessing (`dblclick`, not
 `onDblClick` or `onDoubleClick`), and `lit-analyzer`'s `no-unknown-event` check rejects any key that

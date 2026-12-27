@@ -86,7 +86,7 @@ async function loadBundled(nodeEnv: 'development' | 'production' | null): Promis
 function slowKeypress(probe: Probe): string {
   let t = 0;
   try {
-    return probe.measureBudget('grid-keypress-to-paint', 16, () => 'result', {
+    return probe.measureBudget('grid-key-handler', 16, () => 'result', {
       now: () => (t += 40),
     });
   } catch (error) {

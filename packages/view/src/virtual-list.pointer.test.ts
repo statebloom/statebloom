@@ -499,3 +499,80 @@ describe('VirtualList — a press activates on pointerup, never on a drag-off or
     }
   });
 });
+
+describe('VirtualList — a click with no press behind it (detail 0) is a tap', () => {
+  it('row.click() moves the cursor, selects and activates once, without moving focus', () => {
+    const activates: number[] = [];
+    const selected: number[] = [];
+    const changes: number[][] = [];
+    const list = mount({
+      onActivate: (rank) => activates.push(rank),
+      onSelect: (rank) => selected.push(rank),
+      onSelectionChange: (ranks) => changes.push(ranks),
+    });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    list.toggleSelection(1);
+    selected.length = 0;
+    changes.length = 0;
+    const outside = document.createElement('input');
+    document.body.append(outside);
+    outside.focus();
+
+    (rowHost(3).firstElementChild as HTMLElement).click();
+
+    expect(document.activeElement).toBe(outside);
+    outside.remove();
+    expect(list.selectedRank).toBe(3);
+    // The multi-selection collapses to the cursor row, reported once.
+    expect(rowHost(3).getAttribute('aria-selected')).toBe('true');
+    expect(rowHost(1).getAttribute('aria-selected')).toBe('false');
+    expect(activates).toEqual([3]);
+    expect(selected).toEqual([3]);
+    expect(changes).toEqual([[]]);
+  });
+
+  it('keeps the modifiers a tap has: Ctrl/Cmd toggles, Shift selects a range', () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    const click = (rank: number, init: MouseEventInit): void => {
+      rowHost(rank).dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }));
+    };
+    click(1, {});
+
+    click(3, { ctrlKey: true });
+    click(4, { metaKey: true });
+    expect(list.selectedRanks).toEqual([1, 3, 4]);
+    click(2, { shiftKey: true });
+    expect(list.selectedRanks).toEqual([2, 3, 4]); // from the anchor, row 4
+    expect(activates).toEqual([1]);
+  });
+
+  it('ignores the header, the container and a click with a detail', () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    list.selectIndex(2);
+
+    container.querySelector<HTMLElement>('[role="columnheader"]')!.click();
+    container.click();
+    rowHost(4).dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+
+    expect(activates).toEqual([]);
+    expect(list.selectedRank).toBe(2);
+  });
+
+  it('destroy() removes the click listener', () => {
+    const activates: number[] = [];
+    const list = mount({ onActivate: (rank) => activates.push(rank) });
+    list.apply(reset(0, mkRows(0, 6), 6));
+    const host = rowHost(3) as HTMLElement;
+
+    list.destroy();
+    currentList = undefined;
+    container.append(host);
+    host.click();
+
+    expect(activates).toEqual([]);
+  });
+});

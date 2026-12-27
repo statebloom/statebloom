@@ -3,7 +3,7 @@
 'create-statebloom': patch
 ---
 
-The `grid-keypress-to-paint` latency gate around each `createVirtualList` and `createTable` key
+The `grid-key-handler` latency gate around each `createVirtualList` and `createTable` key
 press no longer throws `LatencyBudgetError`, whatever `setBudgetMode` says. Its time includes the
 application's `onActivate`, `onSelect` and `onSelectionChange`, so a slow callback threw out of the
 grid's keydown listener in development, under `PERF_STRICT=1` and on unbundled import-map pages. The

@@ -57,12 +57,12 @@ jobs:
   pack:
     # Builds and packs every publishable package, runs publint and attw on the tarballs, checks the
     # bundled docs and manifests, and installs the closure into a clean project. Then the bundle-size
-    # budget (check:size-budget) bundles each entry point budgeted in packages/view/size-budget.json
-    # and packages/ui/size-budget.json and fails when one's minified gzip size is over its budget, or
-    # its budget is more than 10% above it. `pack:check` builds both packages in place (`prepack`),
-    # so their `dist/` survives for it; no Playwright engine is needed. A failure names the entry
-    # over budget or the file it could not measure. Remedy: cut the bytes, or raise the budget in the
-    # same change and say why.
+    # budget (check:size-budget) bundles each entry point, or single export, budgeted in the
+    # size-budget.json of packages/view, packages/ui and packages/local-first and fails when one's
+    # minified gzip size is over its budget, or its budget is more than 10% above it. `pack:check`
+    # builds these packages in place (`prepack`), so their `dist/` survives for it; no Playwright
+    # engine is needed. A failure names the entry over budget or what it could not measure. Remedy:
+    # cut the bytes, or raise the budget in the same change and say why.
     name: Pack check
     runs-on: ubuntu-latest
     timeout-minutes: 30

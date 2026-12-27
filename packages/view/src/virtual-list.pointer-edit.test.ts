@@ -138,6 +138,22 @@ describe('a touch tap on an editable cell', () => {
   });
 });
 
+describe('a click with no press behind it on an editable cell', () => {
+  it('first makes the cell active, then edits it on the next click, as a tap does', () => {
+    const onActivate = vi.fn();
+    const list = mount({ onActivate });
+    (cell(3, 1) as HTMLElement).click();
+    expect(list.selectedRank).toBe(3);
+    expect(list.editing).toBeNull();
+    expect(onActivate).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[data-active-cell]')).toBe(cell(3, 1));
+
+    (cell(3, 1) as HTMLElement).click();
+    expect(list.editing).toEqual({ columnKey: 'status', rank: 3 });
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Ctrl/Cmd+click with nothing explicitly selected', () => {
   it.each([['ctrlKey'], ['metaKey']] as const)('keeps the cursor row selected (%s)', (modifier) => {
     const list = mount();

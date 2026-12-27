@@ -1,14 +1,15 @@
-// Latency-budget instrumentation: a runtime primitive for the desktop-class latency budgets stated
-// as keypress ≤16/33/50ms and panel-open ≤100/200/400ms.
+// Latency-budget instrumentation: a runtime primitive for timing work against a limit in
+// milliseconds that the caller chooses.
 // `measureBudget` wraps an operation, times it, and runs it through a gate whose over-budget
-// behavior follows the codebase's "fail loud in dev/test, calm in production" rule: a strict-mode overrun throws a descriptive error so budget regressions surface immediately
-// in development and CI; a lenient-mode overrun reports the fact (for telemetry or a calm UI notice)
-// and lets the operation's result through unharmed.
+// behavior follows the codebase's "fail loud in dev/test, calm in production" rule: a strict-mode
+// overrun throws a descriptive error so it surfaces immediately; a lenient-mode overrun reports the
+// fact (for telemetry or a calm UI notice) and lets the operation's result through unharmed.
 //
-// The mode governs the gates an application calls. The library's own gates (the grid's
-// `grid-keypress-to-paint`, which also times the adopter's `onActivate`) pass `mode: 'lenient'` and
-// report an overrun as a development diagnostic instead: a library gate must not throw out of an
-// event listener around code the application wrote.
+// The mode governs the gates an application calls. The library's own gate (the grid's
+// `grid-key-handler`, which times the synchronous key handler, the adopter's `onActivate` included,
+// and stops before paint) passes `mode: 'lenient'` and reports an overrun as a development
+// diagnostic instead: a library gate must not throw out of an event listener around code the
+// application wrote.
 //
 // This module is pure and has no import-time side effects (see `sideEffects` in package.json).
 import { LATENCY_BUDGET_EXCEEDED } from './diagnostic-registry.js';
@@ -110,8 +111,8 @@ function detectDefaultMode(): BudgetMode {
   // Under the parallel vitest/turbo `test` run, real wall-clock measurements are subject to
   // CPU contention across ~25 concurrently building/testing packages and can spuriously exceed
   // even a generous budget — that's noise, not a regression signal, for functional tests
-  // that only incidentally exercise a wired call site. Default to lenient there; a dedicated,
-  // serially-run perf gate can opt back into strict enforcement via PERF_STRICT=1.
+  // that only incidentally exercise a wired call site. Default to lenient there; PERF_STRICT=1
+  // opts a run back into strict mode.
   if (env?.NODE_ENV === 'test' && env?.PERF_STRICT !== '1') return 'lenient';
   return 'strict';
 }

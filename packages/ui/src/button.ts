@@ -35,8 +35,9 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
 export type ButtonVariant = 'primary' | 'outline' | 'ghost' | 'subtle';
 /** One size scale everywhere (§1). */
 export type ButtonSize = 'sm' | 'md' | 'lg';
-/** Semantic intent: the **industry-norm** tone set (§1); app-specific accents are excluded. */
-export type ButtonTone = 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
+/** Semantic intent: the **industry-norm** tone set (§1) plus `accent`, the theme's brand colour;
+ * app-specific accents are excluded. */
+export type ButtonTone = 'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive';
 
 /**
  * The curated set of real DOM event names Button wires as static lit-html `@event` bindings.
@@ -108,6 +109,7 @@ export interface ButtonOptions {
   /** Passthrough to `data-testid`, the codebase-wide E2E/unit selector hook. */
   readonly testId?: string;
   readonly title?: string;
+  /** Defaults to `accent` for the `primary` variant and `neutral` for the others. */
   readonly tone?: ButtonTone;
   readonly type?: 'button' | 'reset' | 'submit';
   /** The native `value`; see {@link ButtonOptions.name}. */
@@ -133,7 +135,7 @@ export interface ButtonOptions {
 // Toggled on: `aria-pressed="true"` draws a 2px `currentColor` frame 2px inside the button, so a
 // filled button keeps its fill around it. It is a real border on `::after`, so forced-colors mode
 // keeps it, the button does not change size, and the focus ring outside the button is untouched.
-const buttonBase = `relative inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center gap-2 rounded-control font-medium transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:active:translate-y-0 aria-pressed:after:pointer-events-none aria-pressed:after:absolute aria-pressed:after:inset-0.5 aria-pressed:after:rounded-[inherit] aria-pressed:after:border-2 aria-pressed:after:border-current focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 disabled:border-transparent`;
+const buttonBase = `relative inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} items-center justify-center gap-2 rounded-control font-[family-name:inherit] font-medium transition-colors duration-fast ease-standard active:translate-y-px aria-disabled:active:translate-y-0 aria-pressed:after:pointer-events-none aria-pressed:after:absolute aria-pressed:after:inset-0.5 aria-pressed:after:rounded-[inherit] aria-pressed:after:border-2 aria-pressed:after:border-current focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:pointer-events-none disabled:opacity-50 disabled:border-transparent`;
 
 // The loading-state overlay's spinner: not `./spinner` (its `border-accent-strong` would be invisible
 // on a `primary` button's accent-colored fill) and not a new inline SVG element (banned by the
@@ -180,7 +182,7 @@ const filledForcedColors =
 // tone × variant colour matrix. Every tone has a strong fill + paired contrast fg
 // (`--color-{tone}-strong`/`--color-{tone}-strong-hover`/`--color-{tone}-contrast`), sourced from the
 // tonal ramp's step-9/step-10 solids and bridged per theme by the alias layer, so `primary` is a real
-// filled button for all five tones (`destructive` uses `--color-destructive`). `outline`/`ghost`/
+// filled button for all six tones (`destructive` uses `--color-destructive`). `outline`/`ghost`/
 // `subtle` stay on each tone's `-soft*` family for every tone: those are deliberately tinted,
 // lower-emphasis variants. `neutral`'s non-primary variants use the plain surface/border/text-fg
 // tokens rather than `neutral-soft*`: a plain-surface secondary/ghost/subtle button is the correct
@@ -210,6 +212,16 @@ const filledForcedColors =
 // the only moment the colour changes, and with the mouse the pressed state differs from the hover
 // by the `active:translate-y-px` shift on `buttonBase`.
 const buttonTones: Record<ButtonTone, Record<ButtonVariant, string>> = {
+  accent: {
+    primary:
+      'border-0 bg-accent-strong text-accent-contrast hover:bg-accent-strong-hover active:bg-accent-strong-hover',
+    outline:
+      'border border-accent-soft-border bg-transparent text-accent-soft-text hover:bg-accent-soft active:bg-accent-soft',
+    ghost:
+      'border-0 bg-transparent text-accent-soft-text hover:bg-accent-soft active:bg-accent-soft',
+    subtle:
+      'border border-border-control bg-accent-soft text-accent-soft-text hover:bg-surface active:bg-surface',
+  },
   neutral: {
     primary:
       'border-0 bg-neutral-strong text-neutral-contrast hover:bg-neutral-strong-hover active:bg-neutral-strong-hover',
@@ -265,7 +277,7 @@ export function buttonClass(options: ButtonOptions = {}): string {
   const {
     variant = 'primary',
     size = 'md',
-    tone = 'neutral',
+    tone = variant === 'primary' ? 'accent' : 'neutral',
     loading = false,
     class: extra,
   } = options;

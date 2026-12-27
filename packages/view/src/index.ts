@@ -213,6 +213,9 @@ export {
   type RefOrCallback,
 } from './template-directives.js';
 export { styleProperties, type StyleProperties } from './style-properties.js';
+// The check for a link whose URL comes from data: `undefined` for a URL that could run script. The
+// components of this package and `@statebloom/ui` that write a link go through it.
+export { safeUrl } from './safe-url.js';
 export {
   RovingTabindexController,
   type RovingTabindexOptions,

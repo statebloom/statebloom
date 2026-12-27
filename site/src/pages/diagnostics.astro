@@ -480,6 +480,22 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <code>&lt;div {'${styleProperties({ … })}'}&gt;</code>.
   </p>
 
+  <h3 id="script-url-refused"><span id="SB208"></span>Script URL refused <code class="diag-code">{codeOf('script-url-refused')}</code></h3>
+
+  <p>
+    <code>safeUrl()</code> got a URL that could run script: its scheme is <code>javascript:</code>,
+    <code>vbscript:</code> or <code>data:</code>, however it is spelled. It returned
+    <code>undefined</code>, so no link was written. <code>breadcrumb()</code> and
+    <code>skipLink()</code> check their <code>href</code> this way and render the label as plain text,
+    with no click handler. Every build refuses the URL. Development builds also log one warning per
+    URL, which does not print the URL because it can hold private data.
+  </p>
+  <p>
+    <strong>Fix:</strong> find where the URL comes from, and link to one with another scheme. For an
+    action, such as <code>javascript:void(0)</code> with a click handler, use a
+    <code>&lt;button&gt;</code>. See <a href="/security/#not-escaped">the security model</a>.
+  </p>
+
   <h2 id="inputs-and-events">Component inputs and events</h2>
 
   <h3 id="callback-prop-intercepted"><span id="SB301"></span>Callback prop taken for an event listener <code class="diag-code">{codeOf('callback-prop-intercepted')}</code></h3>
@@ -682,10 +698,12 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
   </p>
   <p>
     The mode applies to the gates your application calls. StateBloom's own gate,
-    <code>grid-keypress-to-paint</code> around a <code>createVirtualList</code> or
-    <code>createTable</code> key press, never throws in any mode: its time includes your
-    <code>onActivate</code>, <code>onSelect</code> and <code>onSelectionChange</code> callbacks, so a
-    development build prints the first overrun of each list as a <code>console.warn</code> instead.
+    <code>grid-key-handler</code>, times the synchronous key handler of a
+    <code>createVirtualList</code> or <code>createTable</code> grid and stops before the browser
+    paints; <code>observeInputLatency()</code> measures input to paint. The gate never throws in any
+    mode: its time includes your <code>onActivate</code>, <code>onSelect</code>,
+    <code>onSelectionChange</code> and <code>onPreview</code> callbacks, so a development build
+    prints the first overrun of each list as a <code>console.warn</code> instead.
   </p>
   <CodeBlock lang="ts" code={latencyBudget} />
   <p>

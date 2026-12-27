@@ -149,7 +149,7 @@ interface TextareaDraft {
 // using this file's own bridged-utility naming (`bg-surface`, `text-app-fg`, …) rather than
 // `formClasses`' `[color:var(--…)]` form, as `input.ts` does.
 const textareaBase =
-  'flex w-full resize-y rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'font-[family-name:inherit] flex w-full resize-y rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
 
 // size → starting floor, padding and type size (the `md` floor is the `formClasses` match above).
 // Every size is 16px below `md` (`text-base`): iOS Safari zooms the page when a focused field
@@ -317,7 +317,7 @@ export class TextareaElement extends FormAssociatedElement<
 
     // The repo's disabled contract (`aria-disabled` on role-based/non-native controls) does not apply
     // here: `disabled` drives the native `disabled` attribute on a real `<textarea>`.
-    const disabled = this.disabled || config.disabled === true;
+    const disabled = this.isDisabled() || config.disabled === true;
     const hintId = `${this.#textareaId}-hint`;
     const errorId = `${this.#textareaId}-error`;
     const showHint = Boolean(config.hint);

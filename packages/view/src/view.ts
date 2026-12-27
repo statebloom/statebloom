@@ -95,6 +95,7 @@ export {
   type RefOrCallback,
 } from './template-directives.js';
 export { styleProperties, type StyleProperties } from './style-properties.js';
+export { safeUrl } from './safe-url.js';
 export { fromObject, type SignalBag } from './from-object.js';
 export { cx, type CxInput } from './cx.js';
 // What a hand-written element's `connectedCallback` needs to behave under any host: the properties

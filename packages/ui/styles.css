@@ -211,6 +211,9 @@
   .my-1 {
     margin-block: var(--spacing);
   }
+  .-ms-10 {
+    margin-inline-start: calc(var(--spacing) * -10);
+  }
   .me-2 {
     margin-inline-end: calc(var(--spacing) * 2);
   }
@@ -846,6 +849,9 @@
   .border-\[color\:var\(--danger-strong\)\] {
     border-color: var(--danger-strong);
   }
+  .border-accent-soft-border {
+    border-color: var(--accent-soft-border);
+  }
   .border-accent-strong {
     border-color: var(--accent-strong);
   }
@@ -911,6 +917,12 @@
   }
   .bg-\[color\:var\(--warning-strong\)\] {
     background-color: var(--warning-strong);
+  }
+  .bg-accent-soft {
+    background-color: var(--accent-soft);
+  }
+  .bg-accent-strong {
+    background-color: var(--accent-strong);
   }
   .bg-app-fg {
     background-color: var(--app-fg);
@@ -1050,6 +1062,9 @@
   .ps-5 {
     padding-inline-start: calc(var(--spacing) * 5);
   }
+  .pe-10 {
+    padding-inline-end: calc(var(--spacing) * 10);
+  }
   .pt-2 {
     padding-top: calc(var(--spacing) * 2);
   }
@@ -1153,6 +1168,12 @@
   }
   .text-\[color\:var\(--text-soft\)\] {
     color: var(--text-soft);
+  }
+  .text-accent-contrast {
+    color: var(--accent-contrast);
+  }
+  .text-accent-soft-text {
+    color: var(--accent-soft-text);
   }
   .text-app-bg {
     color: var(--app-bg);
@@ -1451,6 +1472,11 @@
     content: var(--tw-content);
     display: block;
   }
+  .before\:size-2::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 2);
+    height: calc(var(--spacing) * 2);
+  }
   .before\:h-2\.5::before {
     content: var(--tw-content);
     height: calc(var(--spacing) * 2.5);
@@ -1472,9 +1498,23 @@
     content: var(--tw-content);
     rotate: 45deg;
   }
+  .before\:border-r-2::before {
+    content: var(--tw-content);
+    border-right-style: var(--tw-border-style);
+    border-right-width: 2px;
+  }
+  .before\:border-b-2::before {
+    content: var(--tw-content);
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 2px;
+  }
   .before\:border-border-control::before {
     content: var(--tw-content);
     border-color: var(--border-control);
+  }
+  .before\:border-current::before {
+    content: var(--tw-content);
+    border-color: currentcolor;
   }
   .before\:content-\[\'\'\]::before {
     --tw-content: '';
@@ -1579,6 +1619,9 @@
     }
     .hover\:bg-accent-soft:hover {
       background-color: var(--accent-soft);
+    }
+    .hover\:bg-accent-strong-hover:hover {
+      background-color: var(--accent-strong-hover);
     }
     .hover\:bg-destructive-hover:hover {
       background-color: var(--danger-strong-hover);
@@ -1741,6 +1784,9 @@
   }
   .active\:bg-accent-soft:active {
     background-color: var(--accent-soft);
+  }
+  .active\:bg-accent-strong-hover:active {
+    background-color: var(--accent-strong-hover);
   }
   .active\:bg-destructive-hover:active {
     background-color: var(--danger-strong-hover);

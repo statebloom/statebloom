@@ -1,0 +1,56 @@
+// Node only: bundles the sources as a production build would and reads esbuild's metafile.
+//
+// A page that uses `createStore` or `createLocalStore` ships no Zod. `protocol.ts` builds its
+// schemas when it loads, so one value imported from it brings all of Zod along.
+import { fileURLToPath } from 'node:url';
+import { build, type Metafile } from 'esbuild';
+import { describe, expect, it } from 'vitest';
+
+const src = fileURLToPath(new URL('.', import.meta.url));
+const isZod = (path: string): boolean => path.includes('/zod/');
+
+/** The import statements that lead from the entry to the first Zod module the bundle holds. */
+function chainToZod(inputs: Metafile['inputs'], bundled: Set<string>): string {
+  const queue: [string, string[]][] = [['<stdin>', []]];
+  const seen = new Set<string>();
+  for (const [file, chain] of queue) {
+    for (const { path, original } of inputs[file]?.imports ?? []) {
+      // A barrel holds no bytes of its own; any other empty module was shaken out.
+      if (seen.has(path) || !(bundled.has(path) || isZod(path) || /(^|\/)index\.ts$/.test(path))) {
+        continue;
+      }
+      seen.add(path);
+      const next = [...chain, `${file} imports '${original ?? path}'`];
+      if (isZod(path)) return next.join('\n');
+      queue.push([path, next]);
+    }
+  }
+  return 'no chain found';
+}
+
+describe('a page bundle of one store', () => {
+  it.each(['createStore', 'createLocalStore'])('%s brings no Zod', async (name) => {
+    const { metafile } = await build({
+      stdin: { contents: `export { ${name} } from './index.ts';`, resolveDir: src },
+      absWorkingDir: src,
+      bundle: true,
+      minify: true,
+      format: 'esm',
+      platform: 'browser',
+      define: { 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },
+      metafile: true,
+      write: false,
+      logLevel: 'silent',
+    });
+    const bundled = new Set(
+      Object.values(metafile.outputs).flatMap((output) =>
+        Object.entries(output.inputs)
+          .filter(([, input]) => input.bytesInOutput > 0)
+          .map(([path]) => path)
+      )
+    );
+    expect(bundled.size).toBeGreaterThan(0);
+    const zod = [...bundled].some(isZod) ? chainToZod(metafile.inputs, bundled) : '';
+    expect(zod, `Zod is in the bundle of ${name}:\n${zod}`).toBe('');
+  });
+});

@@ -1394,7 +1394,7 @@ describe('lit-analyzer', () => {
 });
 
 describe('size-budget', async () => {
-  const { evaluateBudget, parseBudget, resolveExport, suggestedBudget } =
+  const { evaluateBudget, parseBudget, resolveExport, splitBudgetKey, suggestedBudget } =
     await import('./size-budget.mjs');
   const where = '"./view" in packages/view/size-budget.json';
   const file = 'packages/view/size-budget.json';
@@ -1443,6 +1443,9 @@ describe('size-budget', async () => {
     ['the old single-entry shape', '{"entryGzipBytes": 15850}'],
     ['no entry', '{"entries": {}}'],
     ['a key that is not a subpath', '{"entries": {"view": 15850}}'],
+    ['a key that names no export', '{"entries": {".#": 15850}}'],
+    ['a key that names no identifier', '{"entries": {".#a b": 15850}}'],
+    ['a key with an export and no subpath', '{"entries": {"#view": 15850}}'],
     ['a string', '{"entries": {"./view": "15850"}}'],
     ['a fraction', '{"entries": {"./view": 1.5}}'],
     ['zero', '{"entries": {"./view": 0}}'],
@@ -1450,6 +1453,11 @@ describe('size-budget', async () => {
     ['null', 'null'],
   ])('rejects a malformed budget file: %s', (_name, text) => {
     expect(() => parseBudget(text, file)).toThrow(/size-budget\.json/);
+  });
+
+  it('splits a key into its subpath and the export it names', () => {
+    expect(splitBudgetKey('./view')).toEqual({ subpath: './view', name: undefined });
+    expect(splitBudgetKey('.#createStore')).toEqual({ subpath: '.', name: 'createStore' });
   });
 
   it('resolves a subpath through an exact exports key or a * pattern', () => {
@@ -1464,9 +1472,24 @@ describe('size-budget', async () => {
     expect(resolveExport({ '.': './dist/index.js' }, './input')).toBeUndefined();
   });
 
-  // A tree with both packages' budget files, measured for real.
-  const budgetTree = (uiBudget: string) =>
+  // Two exports, one much larger than the other: text that gzip cannot shrink to nothing.
+  const bulk = Array.from({ length: 200 }, (_, i) => ((i + 1) * 2_654_435_761).toString(36));
+  const localFirstEntry = [
+    'export const small = () => 1;',
+    `export const large = () => '${bulk.join('')}';`,
+  ].join('\n');
+  const localFirstBudget = '{"entries": {".#small": 1000000}}';
+
+  // A tree with every package's budget file, measured for real.
+  const budgetTree = (uiBudget: string, localFirst = localFirstBudget) =>
     fixture({
+      'packages/local-first/package.json': JSON.stringify({
+        name: '@statebloom/local-first',
+        exports: { '.': { default: './dist/index.js' } },
+        sideEffects: false,
+      }),
+      'packages/local-first/dist/index.js': localFirstEntry,
+      'packages/local-first/size-budget.json': localFirst,
       'packages/view/package.json': JSON.stringify({
         name: '@statebloom/view',
         exports: { './view': { default: './dist/view.js' } },
@@ -1487,6 +1510,27 @@ describe('size-budget', async () => {
     expect(result.out).toContain('size-budget: @statebloom/view/view: budget too loose');
     expect(result.out).toContain('size-budget: @statebloom/ui/input: over budget');
     expect(result.out).toContain('"./input" in packages/ui/size-budget.json');
+  });
+
+  it('measures one named export apart from the rest of its entry point', () => {
+    const result = guard('size-budget', [
+      '--root',
+      budgetTree('{"entries": {"./input": 1}}', '{"entries": {".#small": 60, ".#large": 60}}'),
+    ]);
+    expect(result.out).toContain('size-budget: @statebloom/local-first#small: budget too loose');
+    expect(result.out).toContain('size-budget: @statebloom/local-first#large: over budget');
+    expect(result.out).toContain('".#large" in packages/local-first/size-budget.json');
+  });
+
+  it('cannot run on an export the entry point does not have', () => {
+    const result = guard('size-budget', [
+      '--root',
+      budgetTree('{"entries": {"./input": 1}}', '{"entries": {".#absent": 100}}'),
+    ]);
+    expect(result.status).toBe(2);
+    expect(result.out).toContain(
+      'packages/local-first/size-budget.json: @statebloom/local-first "." has no export "absent"'
+    );
   });
 
   it('cannot run on a budgeted subpath the package does not export', () => {

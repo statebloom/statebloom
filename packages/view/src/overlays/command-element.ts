@@ -359,7 +359,7 @@ class CommandView {
           aria-haspopup="grid"
           aria-label=${config.label}
           autocomplete="off"
-          class="w-full rounded-control border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
+          class="w-full rounded-control font-[family-name:inherit] border border-[color:var(--border-control)] bg-[color:var(--surface)] px-3 py-2 text-base md:text-sm text-[color:var(--app-fg)] focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-[color:var(--focus-ring)]"
           data-testid=${config.testId ?? nothing}
           placeholder=${ifDefined(config.placeholder)}
           role="combobox"
@@ -433,7 +433,7 @@ class CommandView {
         <button
           aria-disabled=${disabled}
           aria-selected=${isActive}
-          class="flex w-full items-center justify-between gap-3 border-none px-4 py-2.5 text-left text-sm transition-colors ${stateClass} ${textClass}"
+          class="flex w-full items-center justify-between gap-3 border-none px-4 py-2.5 text-left font-[family-name:inherit] text-sm transition-colors ${stateClass} ${textClass}"
           ?data-disabled=${disabled}
           ?data-highlighted=${isActive}
           data-index=${index}

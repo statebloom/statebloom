@@ -34,8 +34,10 @@ The kernel's external runtime dependencies match `package.json`:
   PGlite 0.6 runs Postgres 19 and 0.5 runs Postgres 18, and neither opens a data directory the other wrote: see
   "Moving a stored database to PGlite 0.6".
 - **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/local-first/internal`).
-- **Zod** (`zod`) — contract parsing at the boundary (`intent/store.ts`; the worker and multi-tab
-  messages in `protocol.ts` and `multitab/protocol.ts`).
+- **Zod** (`zod`) — parses stored intents (`intent/store.ts`) and the messages between tabs
+  (`channelMessageSchema` in `multitab/protocol.ts`, built on the schemas in `protocol.ts`). A
+  malformed message from another tab is dropped. Messages between a page and its own worker are not
+  parsed. A page that uses `createStore` or `createLocalStore` bundles no Zod.
 
 Sibling workspace dependencies (`@statebloom/core`, `@statebloom/observe`, `@statebloom/boundaries`) supply common types, observability hooks, and boundary contracts.
 

@@ -143,7 +143,7 @@ export interface MenuLabelClassOptions {
 export function menuTriggerClass(options: MenuTriggerClassOptions = {}): string {
   return cn(
     buttonClass({ size: 'sm', variant: 'outline' }),
-    "font-[family-name:inherit] data-[state=open]:bg-surface-muted after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none data-[state=open]:after:translate-y-0.5 data-[state=open]:after:rotate-[225deg]",
+    "data-[state=open]:bg-surface-muted after:block after:size-2 after:shrink-0 after:-translate-y-0.5 after:rotate-45 after:border-r-2 after:border-b-2 after:border-current after:content-[''] after:transition-[rotate,translate] after:duration-fast after:ease-standard motion-reduce:after:transition-none data-[state=open]:after:translate-y-0.5 data-[state=open]:after:rotate-[225deg]",
     options.class
   );
 }

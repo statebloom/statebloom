@@ -7,9 +7,11 @@
 // Served at /components/, not /gallery/, because that exact path is claimed by the copied gallery
 // (public/gallery/index.html); Astro's public/ takes precedence over a same-path page route and
 // silently skips building the page there.
+import uiReadme from '../../../packages/ui/README.md?raw';
 import CodeBlock from '../components/CodeBlock.astro';
 import DocsLayout from '../layouts/DocsLayout.astro';
 import { componentRoute, loadComponentSections } from '../../scripts/lib/component-pages.mjs';
+import { tailwindEntry } from '../../scripts/lib/tailwind-entry.mjs';
 
 const { groups: GROUPS, sections: SECTIONS } = loadComponentSections();
 const slug = (group: string) => group.toLowerCase().replace(/\s+/g, '-');
@@ -45,16 +47,23 @@ const slug = (group: string) => group.toLowerCase().replace(/\s+/g, '-');
     Import a component and supply the design tokens. <a href="/theming/">Theming &amp; Tokens</a> and
     <a href="/overrides/">Overrides</a> cover changing how they look.
   </p>
-  <CodeBlock lang="ts" code={`// app.css
-@import "tailwindcss";
-@import "@statebloom/ui/tokens.css";   // starting-point calm-light theme (or provide your own @theme)
+  <p>
+    The CSS entry of a Tailwind v4 build. The paths after <code>@source</code> are relative to this
+    file:
+  </p>
+  <CodeBlock lang="css" code={tailwindEntry(uiReadme)} />
+  <p>
+    The script. <code>@statebloom/ui/merge</code> lets your <code>class</code> replace a conflicting
+    class of the component:
+  </p>
+  <CodeBlock lang="ts" code={`import '@statebloom/ui/merge';
+import { button } from '@statebloom/ui';
+import { defineDatePicker } from '@statebloom/ui/date-picker'; // importing registers nothing
+import { render } from '@statebloom/view';
 
-// a view
-import { button, badge } from "@statebloom/ui";
-import { defineDatePicker } from "@statebloom/ui/date-picker";  // importing registers nothing
 defineDatePicker(); // registers <sb-date-picker>
 
-render(html\`\${button({ tone: "success", class: "px-6" })}\`, root);`} />
+render(button({ tone: 'success', class: 'px-6' }, 'Save'), document.body);`} />
   <p>
     <strong>Maturity:</strong> <code>@statebloom/ui</code> and <code>@statebloom/view</code> are
     <code>private</code> and not yet published to npm. Their exports are listed in the

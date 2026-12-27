@@ -354,6 +354,7 @@ export function contrastRatio(x, y) {
 
 /** The tone families `button()` and `badge()` paint with, by the `tone` name they accept. */
 const CONTRAST_TONES = [
+  ['accent', 'accent'],
   ['neutral', 'neutral'],
   ['info', 'info'],
   ['success', 'success'],
