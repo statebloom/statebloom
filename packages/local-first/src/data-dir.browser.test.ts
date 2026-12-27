@@ -115,6 +115,50 @@ describe('a store worker killed mid-write', () => {
   );
 });
 
+const FOUND = {
+  applyChanges: { intents: 1, notes: ['synced'] },
+  boot: { intents: 0, notes: [] },
+  evictProject: { intents: 0, notes: [] },
+  evictWorkspace: { intents: 1, notes: [] },
+} as const;
+
+// `memfs2opfs://` is left out where the test browser has no origin private file system to give it.
+const COMMIT_CASES = [
+  { type: chromium, dataDir: 'idb://commits' },
+  { type: chromium, dataDir: 'memfs2opfs://commits' },
+  { type: firefox, dataDir: 'idb://commits' },
+  { type: firefox, dataDir: 'memfs2opfs://commits' },
+  { type: webkit, dataDir: 'idb://commits' },
+];
+
+describe.concurrent.each(COMMIT_CASES)(
+  'a worker killed right after a commit to $dataDir resolved',
+  ({ type, dataDir }) => {
+    const suite = browserSuite(type, origin);
+    const commits = Object.keys(FOUND) as (keyof typeof FOUND)[];
+
+    it(
+      `leaves it for the next boot in ${type.name()}`,
+      async () => {
+        const page = await suite.tab();
+        const found: Record<string, unknown> = {};
+        for (const commit of commits) {
+          const store = `${dataDir}-${commit}`;
+          await page.evaluate((request) => harness.commitAndKill(request), {
+            commit,
+            dataDir: store,
+          });
+          found[commit] = await page.evaluate((request) => harness.commitAndKill(request), {
+            dataDir: store,
+          });
+        }
+        expect(found).toEqual(FOUND);
+      },
+      2 * commits.length * BOOT_LIMIT
+    );
+  }
+);
+
 describe('wipe() and what has the data directory open', () => {
   const suite = browserSuite(chromium, origin);
 

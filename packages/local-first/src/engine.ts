@@ -30,6 +30,9 @@ export interface PgliteEngine {
    * it so an interrupted upgrade leaves the previous schema and its intent log in place. Inside `fn`
    * use only `tx`: the engine's own methods wait for the transaction to end, so calling one from
    * `fn` never completes.
+   *
+   * It resolves once the commit is in the `dataDir`'s storage, so it outlives the worker. When that
+   * write to storage fails it rejects, although the engine holds the commit.
    */
   transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>): Promise<T>;
 }
@@ -76,7 +79,7 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
       return { rows: res.rows };
     },
     async transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>): Promise<T> {
-      return db.transaction(async (tx) => {
+      const result = await db.transaction(async (tx) => {
         return fn({
           async copyFrom(target, data) {
             // PGlite serves a query's `blob` option as the file `/dev/blob`.
@@ -91,6 +94,11 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
           },
         });
       });
+      // PGlite writes to storage before BEGIN and not after COMMIT (electric-sql/pglite#1065), so
+      // a worker stopped now would boot without the commit. `query` and `exec` flush by
+      // themselves. Remove once every PGlite version of the peer range flushes after COMMIT.
+      await db.syncToFs();
+      return result;
     },
     async close() {
       await db.close();

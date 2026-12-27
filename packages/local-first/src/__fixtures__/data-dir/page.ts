@@ -2,6 +2,7 @@
 // scan of what the browser stores for the origin.
 import { asWorkspaceId } from '@statebloom/core';
 import { createStore, removeDataDir, type StoreHandle } from '../../index.js';
+import type { CommitReply, CommitRequest } from './commits.js';
 
 /** The text the tests write to the store and look for in browser storage. */
 export const MARKER = 'marker-7f3a9c51-private-note';
@@ -86,6 +87,21 @@ async function directoryAt(path: string): Promise<FileSystemDirectoryHandle> {
 
 const harness = {
   removeDataDir,
+  /**
+   * Sends `request` to a new worker that serves `commits.ts`, and terminates it as soon as it
+   * answers. Returns what a read found.
+   */
+  async commitAndKill(request: CommitRequest): Promise<CommitReply['found']> {
+    const worker = new Worker('/worker.js', { name: 'commit', type: 'module' });
+    const { promise, resolve, reject } = Promise.withResolvers<CommitReply['found']>();
+    worker.onmessage = ({ data }: MessageEvent<CommitReply>) => {
+      worker.terminate();
+      if (data.error === undefined) resolve(data.found);
+      else reject(new Error(data.error));
+    };
+    worker.postMessage(request);
+    return promise;
+  },
   /** The `context.failure` of every `onWorkerError` this page's store reported. */
   failures: () => failures,
   async open(options: OpenOptions): Promise<void> {

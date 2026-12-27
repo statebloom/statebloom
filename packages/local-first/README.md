@@ -816,7 +816,12 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   when the worker died is returned to `queued` on boot and sent again (`intent/bindings.test.ts`,
   "replays a write the worker died holding in flight, and keeps its optimistic overlay").
 - Durability is that of the `dataDir` given to the engine; an in-memory directory does not survive a
-  reload.
+  reload. On a persistent one, a resolved `query`, `exec` or `transaction` of the engine is in browser
+  storage, so it outlives a tab closed right after: an eviction, a sync batch or a schema boot
+  included (`data-dir.browser.test.ts`, suite "a worker killed right after a commit"). PGlite does
+  not write to storage after a commit (electric-sql/pglite#1065), so the engine's `transaction` does.
+  It rejects when that write fails, although the engine holds the commit until it closes. A core that
+  calls PGlite itself has to call `syncToFs()` after its own transactions.
 - The package does not detect connectivity. The application calls `flush` on reconnect and at boot
   (`intent/coordinator.ts`, retry notes on `IntentRetrying`).
 - Leaving a workspace (an `evict` request with `reason` `'teardown'`, the default; the

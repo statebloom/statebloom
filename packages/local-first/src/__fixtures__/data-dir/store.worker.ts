@@ -2,9 +2,9 @@
 // application's: a store core over a real engine that knows nothing of removing its data directory,
 // shared between tabs by `createMultiTabRuntime`, or driven directly when the worker's name has
 // `single`. With `online` in it the server answers each write, and its id is posted on the `sent`
-// channel. The options are in the name because PGlite's OPFS chunks import this module by its plain
-// URL: with a query on the worker's, that import would run it a second time and replace `onmessage`
-// with an unbooted core's.
+// channel. With `commit` it serves `commits.ts` instead of a store. The options are in the name
+// because PGlite's OPFS chunks import this module by its plain URL: with a query on the worker's,
+// that import would run it a second time and replace `onmessage` with an unbooted core's.
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   bootCoordinator,
@@ -22,6 +22,7 @@ import {
   type SyncSink,
   type WritePathCoordinator,
 } from '../../internal.js';
+import { serveCommit } from './commits.js';
 
 const SCHEMA = {
   sql: `CREATE TABLE intents (
@@ -108,7 +109,9 @@ function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
 
 const emitToTab = (event: StoreEvent): void => self.postMessage(event);
 
-if (options.includes('single')) {
+if (options.includes('commit')) {
+  serveCommit();
+} else if (options.includes('single')) {
   // As the README's "Content-Security-Policy" shows it.
   const core = createStoreCore(emitToTab);
   const reportBootFailure = (error: unknown): void => {

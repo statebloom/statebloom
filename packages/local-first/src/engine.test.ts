@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PGlite } from '@electric-sql/pglite';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openEngine } from './engine.js';
 
 describe('PgliteEngine', () => {
@@ -41,6 +42,54 @@ describe('PgliteEngine', () => {
 
     const res = await engine.query<{ n: number }>('SELECT COUNT(*)::int AS n FROM t');
     expect(Number(res.rows[0]?.n)).toBe(0);
+    await engine.close();
+  });
+});
+
+// PGlite's `syncToFs` is its one write to storage; `data-dir.browser.test.ts` shows what it keeps.
+describe('PgliteEngine storage flushes', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  async function counted() {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await engine.exec('CREATE TABLE t (id int PRIMARY KEY);');
+    return { engine, flush: vi.spyOn(PGlite.prototype, 'syncToFs') };
+  }
+
+  it('flushes once after each commit, before the transaction resolves', async () => {
+    const { engine, flush } = await counted();
+    for (const id of [1, 2]) {
+      flush.mockClear();
+      let beforeCommit = 0;
+      await engine.transaction(async (tx) => {
+        await tx.exec(`INSERT INTO t VALUES (${id});`);
+        await tx.query('SELECT 1');
+        beforeCommit = flush.mock.calls.length;
+      });
+      expect(flush.mock.calls.length - beforeCommit).toBe(1);
+    }
+    await engine.close();
+  });
+
+  it('flushes a single query or exec once', async () => {
+    const { engine, flush } = await counted();
+    await engine.query('INSERT INTO t VALUES ($1);', [1]);
+    expect(flush).toHaveBeenCalledTimes(1);
+    await engine.exec('INSERT INTO t VALUES (2);');
+    expect(flush).toHaveBeenCalledTimes(2);
+    await engine.close();
+  });
+
+  it('rejects the transaction when the flush after its commit fails', async () => {
+    const { engine, flush } = await counted();
+    await expect(
+      engine.transaction(async (tx) => {
+        await tx.exec('INSERT INTO t VALUES (1);');
+        flush.mockRejectedValueOnce(new Error('quota'));
+      })
+    ).rejects.toThrow('quota');
     await engine.close();
   });
 });
