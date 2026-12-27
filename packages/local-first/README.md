@@ -767,28 +767,25 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   snapshot collects only the creates of its own table.
 - Several overlaid tables can share one intent log. A table shows only the writes emitted with it as
   their `entityTable`, also when two tables have an entity with the same id
-  (`projection/entity-overlay.shared-log.test.ts`).
-- When such a coordinator is also created with `base` rows, pass each sink the ids of its own table's
-  rows as `seededIds`. A `reset` then drops the seeded rows the new snapshot omits. Without it the
-  coordinator cannot tell whose rows they are: a `reset` is refused, before anything is written,
-  while a seeded row is neither declared nor delivered by a sink
-  (`intent/bindings.sync-base.test.ts`, suite "a reset on a coordinator seeded with the rows of
-  several tables"). A coordinator that serves one table does not need it.
-- `createSyncBackSink` writes a batch through its base sink first and hands it to the coordinator
-  once that has resolved. The exception is the `confirmed` creates of the entities the batch leaves
-  deleted or that a snapshot it completes did not deliver: they are removed from the log and from
-  `intents` before the base sink runs, so a crash after the base sink has written the batch cannot
-  leave such a create showing after the next boot (`intent/bindings.test.ts`, "leaves no confirmed
-  create for the next boot when the process dies after the base table wrote a delete"). When that
-  removal fails, `applyChanges` rejects before the base sink runs and the creates stay in the log, so
-  delivering the batch again removes them (`intent/bindings.sync-base.test.ts`). A base
-  sink that throws leaves the coordinator otherwise untouched; with `createBaseTableSink` the table
-  is then unchanged too ("a batch the table refuses reaches neither base"). Over
-  `createBaseTableSink` the coordinator step can then fail only in removing the intents it
-  collected from `intents`: the coordinator's base already holds the batch, so it agrees with the
-  table, and `applyChanges` rejects. Those rows stay in `intents` until the next boot loads them
-  and a later batch for their entity collects them; none of them shows in the SQL overlay.
-  Delivering a batch again does not change the table.
+  (`projection/entity-overlay.shared-log.test.ts`). The coordinator knows an entity by its table and
+  its id too: a write to task 7 neither replaces, holds back nor hides one to note 7, and
+  `project(table, id)` and the `base` rows of `bootCoordinator` name the table
+  (`intent/coordinator.tables.test.ts`). A `reset` drops the seeded rows of its own table that the
+  new snapshot omits (`intent/bindings.sync-base.test.ts`).
+- Over `createBaseTableSink`, `createSyncBackSink` writes a batch and deletes the intents it collects
+  in one transaction, and the coordinator adopts the batch once that is stored. A store that stops at
+  any moment boots with all of the batch or none of it. When the transaction fails, `applyChanges`
+  rejects, the table, `intents` and the coordinator are as they were, and the same batch delivered
+  again does it all (`intent/coordinator.crash.test.ts`; `intent/bindings.sync-base.test.ts`).
+- A base sink of your own takes part in this with an `applyChangesWith` method
+  (`TransactionalSyncSink`): it runs the function it is given in the transaction that writes the
+  batch. One without it keeps three steps, each stored by itself. First the `confirmed` creates that
+  the batch leaves deleted, or that a snapshot it completes did not deliver, are deleted, so a crash
+  later cannot leave such a create showing after the next boot (`intent/bindings.test.ts`, "leaves no
+  confirmed create for the next boot when the process dies after the base table wrote a delete").
+  Then your sink writes. Then the other intents the batch collects are deleted. If one of them fails,
+  `applyChanges` rejects and the coordinator has not adopted the batch; the table may already hold it.
+  Deliver the batch again, which has to be safe with your sink.
 - `createSyncBackSink` and `createSyncBackSinks` read the key and version of each synced row from
   `idColumn` and `revisionColumn` (defaults `'id'` and `'revision'`). Pass the same names as the
   table's `EntityOverlayDescriptor`, one pair per `SyncBackSinkEntry`; an upsert without a string
@@ -928,9 +925,19 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   reload. On a persistent one, a resolved `query`, `exec` or `transaction` of the engine is in browser
   storage, so it outlives a tab closed right after: an eviction, a sync batch or a schema boot
   included (`data-dir.browser.test.ts`, suite "a worker killed right after a commit"). PGlite does
-  not write to storage after a commit (PGlite issue 1065), so the engine's `transaction` does.
-  It rejects when that write fails, although the engine holds the commit until it closes. A core that
-  calls PGlite itself has to call `syncToFs()` after its own transactions.
+  not write to storage after a commit (PGlite issue 1065), so the engine's `transaction` does. A core
+  that calls PGlite itself has to call `syncToFs()` after its own transactions.
+- **When storage refuses a write** (a full disk, for example), PGlite has committed it already and is
+  ahead of storage. The call rejects with `StorageFlushError`, whose `cause` is the browser's error.
+  Before the next call runs, the engine closes PGlite and opens it again from storage, so no query
+  reads what was not stored and no later flush stores it (`engine.test.ts`, suite "PgliteEngine after
+  a flush that failed"). An `emit` then rejects as `'not-stored'` and its write is neither shown nor
+  sent, now or after a reload; an answer, a dismissal, a sync batch or an eviction can be made again
+  (`intent/coordinator.crash.test.ts`). While storage keeps refusing, every call rejects, reads
+  included, and each one tries again.
+- The coordinator stores one step at a time, in call order, and reports a step once it is stored. An
+  `emit` is the exception: the coordinator's `project` and `syncState` follow it at once, and go back
+  if it is not stored. A write says `pending` once its row does, and is sent after that.
 - The package does not detect connectivity. The application calls `flush` on reconnect and at boot
   (`intent/coordinator.ts`, retry notes on `IntentRetrying`).
 - Leaving a workspace (an `evict` request with `reason` `'teardown'`, the default; the

@@ -68,6 +68,8 @@ export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgra
 export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 // A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting.
 export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
+// The browser's storage did not take a write, which is then not stored.
+export { StorageFlushError } from './storage-flush-error.js';
 // The browser refuses the database that lists the origin's stores, so none is opened.
 export { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 export { REQUEST_FAILURE } from './request-failure.js';
@@ -96,7 +98,7 @@ export {
 export type { BootTiming } from './boot.js';
 
 // ── Sync source/sink contracts + sync replication ──────────────────────
-export type { RowChange, SyncSink, SyncSource } from './sync/sync-source.js';
+export type { RowChange, SyncSink, SyncSource, TransactionalSyncSink } from './sync/sync-source.js';
 
 // ── Intent machine ──────────────────────────────────────────────────────────
 export {
@@ -116,8 +118,14 @@ export {
   type IntentReject,
   type NewIntent,
   type ProjectedEntity,
+  type SeedRows,
   type ServerResult,
+  type SyncBaseDelete,
+  type SyncBaseEntry,
+  type SyncBaseRow,
 } from './intent/machine.js';
+// The key of `IntentLog.base`: a table and an id.
+export { rowKey } from './id-key.js';
 export {
   hasConflict,
   listConflicts,
@@ -131,7 +139,9 @@ export {
   loadIntents,
   loadRejects,
   type ConflictServerRow,
+  type IntentChange,
   type IntentPersistence,
+  type IntentUpdate,
 } from './intent/store.js';
 // Intent rows a boot could not load into the log, kept for the application.
 export {

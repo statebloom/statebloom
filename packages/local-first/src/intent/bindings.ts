@@ -7,9 +7,9 @@
 //    idempotency) and maps the HTTP outcome to a ServerResult: 200 is ack(new revision), a 409
 //    revision mismatch is conflict(authoritative snapshot), a transient status is retry, 401 is
 //    undelivered (thrown), and any other refusal is reject.
-//  - createSyncBackSink: a SyncSink wrapper that drives coordinator.applySyncBatch for every
-//    authoritative batch of the overlaid table (sync handoff: reconcile base + GC confirmed
-//    intents) before forwarding the batch unchanged to the underlying store sink.
+//  - createSyncBackSink: a SyncSink wrapper that hands every authoritative batch of the overlaid
+//    table to the coordinator as well (sync handoff: reconcile base + GC confirmed intents), in the
+//    transaction in which the underlying store sink writes the batch when it has one.
 //  - createSyncBackSinks: the list form of createSyncBackSink; folds N per-entity entries (each
 //    with its own coordinator + overlayTable) over a single base sink, so a consumer with multiple
 //    optimistic entities does not hand-nest createSyncBackSink calls one level per entity.
@@ -22,23 +22,26 @@
 import type { EntityId, IntentId, WorkspaceId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
-import type { RowChange, SyncSink } from '../sync/sync-source.js';
+import {
+  isTransactional,
+  type RowChange,
+  type SyncSink,
+  type TransactionalSyncSink,
+} from '../sync/sync-source.js';
 import {
   createLog,
   requeue,
-  type BaseRow,
   type IntentLog,
+  type SeedRows,
   type ServerResult,
   type SyncBaseEntry,
 } from './machine.js';
 import {
-  collectConfirmedCreates,
-  confirmedCreateEntities,
   createWritePathCoordinator,
-  removeSyncedRows,
-  seededRowEntities,
-  workspaceOf,
+  findInternals,
+  internalsOf,
   type IntentSubmitPort,
+  type SyncedBatch,
   type WritePathCoordinator,
 } from './coordinator.js';
 import {
@@ -290,15 +293,6 @@ export interface SyncBackSinkOptions {
   overlayTable: string;
   /** The overlaid table's monotonic version column; match `EntityOverlayDescriptor.revisionColumn`. Default `'revision'`. */
   revisionColumn?: string;
-  /**
-   * The ids of this table's rows in the `base` the coordinator was created with, all of them; `[]`
-   * when none is. Needed when the coordinator also serves another overlaid table: a base row does
-   * not say which table it came from, so a `reset` of this one could not tell which seeded rows to
-   * drop. Without it such a `reset` is refused, and nothing of its batch is applied, while the
-   * coordinator holds a seeded row that no sink has declared or been delivered. Not needed when the
-   * coordinator serves this table alone, or was created without `base`.
-   */
-  seededIds?: ReadonlyArray<string>;
 }
 
 function syncableRow(
@@ -316,11 +310,8 @@ function syncableRow(
   return { revision, row: change.row };
 }
 
-/**
- * The overlaid tables each coordinator serves through a sync-back sink, each with the entities whose
- * base rows are known to be that table's: declared as seeded, or handed over by its sink.
- */
-const servedTables = new WeakMap<object, Map<string, Set<EntityId>>>();
+/** What `TransactionalSyncSink.applyChangesWith` runs beside a batch. */
+type AlsoWrite = Parameters<TransactionalSyncSink['applyChangesWith']>[2];
 
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
@@ -337,39 +328,36 @@ interface SnapshotTracking {
  * Wrap a store SyncSink so authoritative rows of the overlaid table also drive the coordinator's
  * `applySyncBatch`: reconcile the overlay base to every upsert's synced value/revision in one call
  * and GC any confirmed intent whose serverRevision has now landed (the sync handoff, invariant
- * I5). The batch is then forwarded unchanged to the underlying sink, so the base store table
+ * I5). The batch goes unchanged to the underlying sink, so the base store table
  * reconciles as it would without the wrapper. A hard delete of an overlaid row is handed on in
  * batch order too: it drops the coordinator's base row for it, so that map does not keep every row
  * ever synced, and an entity the batch leaves deleted loses its confirmed intents, durably (a
  * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
  * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
- * is. A `reset` drops every base row and collects no intent: the snapshot after it may continue in
- * later batches, so an entity missing from this one may still arrive. The sink records the
+ * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
+ * continue in later batches, so an entity missing from this one may still arrive. The sink records the
  * entities the snapshot delivers, and its `snapshot-end` collects the confirmed intents of every
  * entity whose create was confirmed before the `reset` arrived and that the snapshot did not
  * deliver, as a delete would. The record is in memory: after a reload, or a second `reset`, only a
  * snapshot that a `reset` since then started is judged (see `RowChange`). Other tables pass
  * straight through. The overlaid table is the caller's to name (`overlayTable`).
  *
- * The confirmed creates of the entities a batch leaves deleted, or that a snapshot it completes
- * did not deliver, are collected in memory and from `intents` before `base` writes the batch, so a
- * crash after `base` has written it cannot leave such a create showing a row the server does not
- * have; the entities' other confirmed intents go with the rest of the batch, after `base`. When
- * deleting them from `intents` fails, `applyChanges` rejects before `base` runs and they stay in
- * memory too, so the batch delivered again collects them.
- *
  * `base` writes the table the SQL overlay reads; `createBaseTableSink` is a `base` that applies the
- * coordinator's revision, delete and reset rules to that table. `base` runs first, and the
- * coordinator adopts the batch only once it has resolved. If `base` throws, the coordinator does
- * not adopt it and `applyChanges` rejects; `createBaseTableSink` writes a batch in one
- * transaction, so both bases are then as they were. Only the confirmed creates collected before
- * `base` ran are gone: the batch has shown that their rows are not on the server. Over
- * `createBaseTableSink`, which refuses a batch the coordinator would
- * throw on, the coordinator step can fail only in removing the intents it collected from
- * `intents`: its base has adopted the batch by then, so the two bases agree, and `applyChanges`
- * rejects. Those rows stay in `intents` until a batch collects them again after the next boot has
- * loaded them. Delivering a batch again is safe with `createBaseTableSink`: it rewrites a row it
- * holds at the same revision with the same values and keeps a newer one.
+ * coordinator's revision, delete and reset rules to that table. It is a `TransactionalSyncSink`: the
+ * rows and the deletion of the intents the batch collects are one transaction, and the coordinator
+ * adopts the batch once that is stored. When it fails, `applyChanges` rejects with the table,
+ * `intents` and the coordinator as they were, and the same batch delivered again does it all.
+ *
+ * A `base` without `applyChangesWith` writes on its own, so the batch takes three steps. The confirmed
+ * creates of the entities it leaves deleted, or that a snapshot it completes did not deliver, are
+ * collected first, so a crash after `base` has written the batch cannot leave such a create showing a
+ * row the server does not have. Then `base` writes. Then the other intents the batch collects are
+ * deleted, and the coordinator adopts it. If any of them fails, `applyChanges` rejects, the
+ * coordinator has not adopted the batch, and delivering it again does what is left. Until then the
+ * table can be ahead of the coordinator, whose confirmed writes keep showing in `project`.
+ *
+ * Delivering a batch again is safe with `createBaseTableSink`: it rewrites a row it holds at the same
+ * revision with the same values and keeps a newer one.
  *
  * Every upsert and delete in the batch is collected and `applySyncBatch` is called once, so the
  * whole batch reconciles against a single copy of the base map. Applying row by row would copy the
@@ -380,135 +368,129 @@ export function createSyncBackSink<V extends object>(
   coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>,
   options: SyncBackSinkOptions
 ): SyncSink {
-  const overlayTable = options.overlayTable;
+  const entityTable = options.overlayTable;
   const idColumn = options.idColumn ?? 'id';
   const revisionColumn = options.revisionColumn ?? 'revision';
-  let served = servedTables.get(coordinator);
-  if (served === undefined) {
-    served = new Map();
-    servedTables.set(coordinator, served);
-  }
-  const tables = served;
-  // The entities of this table's base rows, so a `reset` drops only those when the coordinator
-  // serves other tables too. Alone on its coordinator, a sink drops every row instead, which also
-  // covers rows the coordinator was seeded with.
-  const synced = tables.get(overlayTable) ?? new Set<EntityId>();
-  tables.set(overlayTable, synced);
-  for (const id of options.seededIds ?? []) synced.add(id as EntityId);
+  const own = findInternals(coordinator);
   let snapshot: SnapshotTracking | undefined;
 
-  // Refuses a `reset` that could not tell which of the coordinator's seeded rows are this table's.
-  function assertSeededRowsOwned(): void {
-    if (tables.size === 1 || options.seededIds !== undefined) return;
-    const owned = [...tables.values()];
-    if (seededRowEntities(coordinator).every((id) => owned.some((ids) => ids.has(id)))) return;
-    throw new Error(
-      `[sync-back] a reset of "${overlayTable}" cannot tell which rows of its coordinator's base are its own, since the coordinator also serves ${otherTables()}; set seededIds to the ids of the "${overlayTable}" rows the base was seeded with`
-    );
+  // `base.applyChanges`, with `also` in its transaction when the caller has one to run there.
+  function writeRows(changes: ReadonlyArray<RowChange>, also?: AlsoWrite): Promise<void> {
+    return also !== undefined && isTransactional(base)
+      ? base.applyChangesWith(entityTable, changes, also)
+      : base.applyChanges(entityTable, changes);
   }
 
-  function otherTables(): string {
-    return [...tables.keys()].filter((name) => name !== overlayTable).join(', ');
-  }
-
-  return {
-    async applyChanges(table, changes) {
-      if (table !== overlayTable) {
-        await base.applyChanges(table, changes);
-        return;
-      }
-      // Read the batch in order: the snapshot it continues or starts, the entities it leaves
-      // deleted, and those a snapshot it completes did not deliver. A `reset` empties the table,
-      // so what came before it in the batch no longer counts.
-      let tracking = snapshot;
-      const deleted = new Set<EntityId>();
-      const omitted = new Set<EntityId>();
-      for (const change of changes) {
-        switch (change.op) {
-          case 'reset':
-            assertSeededRowsOwned();
-            tracking = {
-              delivered: new Set(),
-              eligible: confirmedCreateEntities(coordinator, overlayTable),
-            };
-            deleted.clear();
-            omitted.clear();
-            break;
-          case 'snapshot-end':
-            if (tracking !== undefined) {
-              const { delivered, eligible } = tracking;
-              for (const id of eligible) if (!delivered.has(id)) omitted.add(id);
-            }
-            tracking = undefined;
-            break;
-          case 'upsert': {
-            const id = change.row[idColumn];
-            if (typeof id !== 'string') break;
-            tracking?.delivered.add(id as EntityId);
-            deleted.delete(id as EntityId);
-            omitted.delete(id as EntityId);
-            break;
+  // Applies a batch of the overlaid table. `also` is what a sink around this one adds to the
+  // transaction, so only when `base` has one.
+  async function applyOverlaid(changes: ReadonlyArray<RowChange>, also?: AlsoWrite): Promise<void> {
+    // Read the batch in order: the snapshot it continues or starts, the entities it leaves
+    // deleted, and those a snapshot it completes did not deliver. A `reset` empties the table,
+    // so what came before it in the batch no longer counts.
+    let tracking = snapshot;
+    const deleted = new Set<EntityId>();
+    const omitted = new Set<EntityId>();
+    for (const change of changes) {
+      switch (change.op) {
+        case 'reset':
+          tracking = {
+            delivered: new Set(),
+            eligible: own?.confirmedCreates(entityTable) ?? new Set(),
+          };
+          deleted.clear();
+          omitted.clear();
+          break;
+        case 'snapshot-end':
+          if (tracking !== undefined) {
+            const { delivered, eligible } = tracking;
+            for (const id of eligible) if (!delivered.has(id)) omitted.add(id);
           }
-          case 'delete': {
-            const id = change.key[idColumn];
-            if (typeof id !== 'string') break;
-            tracking?.delivered.delete(id as EntityId);
-            deleted.add(id as EntityId);
-            break;
-          }
+          tracking = undefined;
+          break;
+        case 'upsert': {
+          const id = change.row[idColumn];
+          if (typeof id !== 'string') break;
+          tracking?.delivered.add(id as EntityId);
+          deleted.delete(id as EntityId);
+          omitted.delete(id as EntityId);
+          break;
         }
-      }
-      const gone = omitted.size === 0 ? deleted : new Set([...deleted, ...omitted]);
-      if (gone.size > 0) await collectConfirmedCreates(coordinator, overlayTable, gone);
-      // Write the authoritative base row to PGlite first, then GC the confirmed intent. The overlay
-      // (intent log) and the base row are two separate PGlite writes a projection re-query can
-      // interleave: GC first would open a window with neither overlay nor base, and the row would
-      // flicker to empty. Base-first guarantees the projection always sees base or overlay across
-      // the handoff, preserving I1/I5 (no flicker). The entities whose creates were collected above
-      // have no row once this write lands.
-      await base.applyChanges(table, changes);
-      snapshot = tracking;
-      // A `reset` empties the store table, so rows before the last one are gone and the
-      // coordinator base drops them too; only what follows it is adopted.
-      const lastReset = changes.findLastIndex((change) => change.op === 'reset');
-      if (lastReset >= 0) {
-        removeSyncedRows(coordinator, tables.size === 1 ? undefined : new Set(synced));
-        synced.clear();
-      }
-      let unusable = 0;
-      const entries = changes.flatMap((change, index): ReadonlyArray<SyncBaseEntry<V>> => {
-        if (index < lastReset || change.op === 'reset' || change.op === 'snapshot-end') return [];
-        if (change.op === 'delete') {
+        case 'delete': {
           const id = change.key[idColumn];
-          return typeof id === 'string' ? [{ entityId: id as EntityId, deleted: true }] : [];
+          if (typeof id !== 'string') break;
+          tracking?.delivered.delete(id as EntityId);
+          deleted.add(id as EntityId);
+          break;
         }
-        const synced = syncableRow(change, idColumn, revisionColumn);
-        if (synced === undefined) {
-          unusable += 1;
-          return [];
-        }
-        return [
-          {
-            entityId: synced.row[idColumn] as EntityId,
-            value: synced.row as unknown as V,
-            revision: synced.revision,
-          },
-        ];
-      });
-      // An entity a completed snapshot omitted is gone from the server's feed, as if deleted.
-      for (const entityId of omitted) entries.push({ entityId, deleted: true });
-      if (unusable > 0) {
-        console.warn(
-          `[sync-back] ${unusable} upsert(s) for "${overlayTable}" lack a string "${idColumn}" or numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
-        );
       }
-      await coordinator.applySyncBatch(entries);
-      for (const entry of entries) {
-        if ('deleted' in entry) synced.delete(entry.entityId);
-        else synced.add(entry.entityId);
+    }
+    // A `reset` empties the store table, so rows before the last one are gone and the
+    // coordinator base drops them too; only what follows it is adopted.
+    const lastReset = changes.findLastIndex((change) => change.op === 'reset');
+    let unusable = 0;
+    const entries = changes.flatMap((change, index): ReadonlyArray<SyncBaseEntry<V>> => {
+      if (index < lastReset || change.op === 'reset' || change.op === 'snapshot-end') return [];
+      if (change.op === 'delete') {
+        const id = change.key[idColumn];
+        return typeof id === 'string'
+          ? [{ entityId: id as EntityId, entityTable, deleted: true }]
+          : [];
       }
-    },
+      const synced = syncableRow(change, idColumn, revisionColumn);
+      if (synced === undefined) {
+        unusable += 1;
+        return [];
+      }
+      return [
+        {
+          entityId: synced.row[idColumn] as EntityId,
+          entityTable,
+          value: synced.row as unknown as V,
+          revision: synced.revision,
+        },
+      ];
+    });
+    // An entity a completed snapshot omitted is gone from the server's feed, as if deleted.
+    for (const entityId of omitted) entries.push({ entityId, entityTable, deleted: true });
+    if (unusable > 0) {
+      console.warn(
+        `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string "${idColumn}" or numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
+      );
+    }
+    const batch: SyncedBatch<V> = lastReset >= 0 ? { entries, reset: entityTable } : { entries };
+    if (own !== undefined && isTransactional(base)) {
+      await own.applySynced(batch, (removeIntents) =>
+        writeRows(changes, async (tx) => {
+          await removeIntents(tx);
+          await also?.(tx);
+        })
+      );
+      snapshot = tracking;
+      return;
+    }
+    const gone = new Set([...deleted, ...omitted]);
+    if (gone.size > 0) await own?.collectCreates(entityTable, gone);
+    // The rows first, then the other intents: a query between the two writes sees base or overlay
+    // and never neither, which would flicker the row to empty (I1/I5). The entities whose creates
+    // were collected above have no row once this write lands.
+    await writeRows(changes, also);
+    snapshot = tracking;
+    await (own === undefined ? coordinator.applySyncBatch(entries) : own.applySynced(batch));
+  }
+
+  const sink: SyncSink = {
+    applyChanges: (table, changes) =>
+      table === entityTable ? applyOverlaid(changes) : base.applyChanges(table, changes),
   };
+  if (!isTransactional(base)) return sink;
+  const transactional: TransactionalSyncSink = {
+    ...sink,
+    applyChangesWith: (table, changes, also) =>
+      table === entityTable
+        ? applyOverlaid(changes, also)
+        : base.applyChangesWith(table, changes, also),
+  };
+  return transactional;
 }
 
 /** One overlaid entity's slot in a `createSyncBackSinks` list: its own coordinator plus the
@@ -521,8 +503,6 @@ export interface SyncBackSinkEntry<V extends object> {
   overlayTable: string;
   /** Version column of this table; default `'revision'`. */
   revisionColumn?: string;
-  /** The ids of this table's seeded base rows; see `SyncBackSinkOptions.seededIds`. */
-  seededIds?: ReadonlyArray<string>;
 }
 
 /**
@@ -535,9 +515,10 @@ export interface SyncBackSinkEntry<V extends object> {
  *
  * The fold preserves every invariant of the single-entity sink: the underlying `base` sink always
  * sits at the bottom of the resulting closure chain, so the authoritative row is written to PGlite
- * exactly once per `applyChanges` call and always before any entry's `applySync` (no
- * neither-overlay-nor-base flicker). Each entry only reacts to its own `overlayTable`, so entries
- * never race or interfere with each other and list order is semantically irrelevant.
+ * exactly once per `applyChanges` call, and with a `TransactionalSyncSink` in one transaction with the
+ * intents it collects (no neither-overlay-nor-base flicker). Each entry only reacts to its own
+ * `overlayTable`, so entries never race or interfere with each other and list order is semantically
+ * irrelevant. Name a table once per coordinator.
  */
 export function createSyncBackSinks<V extends object>(
   base: SyncSink,
@@ -549,7 +530,6 @@ export function createSyncBackSinks<V extends object>(
         overlayTable: entry.overlayTable,
         ...(entry.idColumn !== undefined && { idColumn: entry.idColumn }),
         ...(entry.revisionColumn !== undefined && { revisionColumn: entry.revisionColumn }),
-        ...(entry.seededIds !== undefined && { seededIds: entry.seededIds }),
       }),
     base
   );
@@ -611,12 +591,8 @@ export type BootCoordinatorOptions<
 > = BootSchemaOptions<Table> & BootBaseOptions<V>;
 
 export interface BootBaseOptions<V extends object> {
-  /**
-   * Seed authoritative base rows (keyed by raw entity id) the rehydrated overlay sits over. When the
-   * rows come from several tables, tell each table's sync-back sink which are its own
-   * (`SyncBackSinkOptions.seededIds`).
-   */
-  base?: Readonly<Record<string, BaseRow<V>>>;
+  /** Seed authoritative base rows the rehydrated overlay sits over: by table, then by entity id. */
+  base?: SeedRows<V>;
   engine: PgliteEngine;
   /**
    * Told once what the boot did to the stored intent log, after the rehydrate and before the
@@ -786,5 +762,5 @@ export interface WipeStoreOptions<V extends object> {
  */
 export async function wipeStore<V extends object>(options: WipeStoreOptions<V>): Promise<void> {
   const { coordinator, engine, schema } = options;
-  await workspaceOf(coordinator).discard(() => wipeSchema(engine, schema));
+  await internalsOf(coordinator).discard(() => wipeSchema(engine, schema));
 }

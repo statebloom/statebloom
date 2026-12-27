@@ -185,8 +185,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       A <code>SyncSource</code>: the feed of the server's rows. Its <code>start(sink)</code> calls
       <code>sink.applyChanges(table, changes)</code> with each batch. <code>createSyncBackSink</code>
       builds that sink: it writes the batch into the local table through the sink you give it,
-      usually <code>createBaseTableSink</code>, then hands it to the coordinator, which stops
-      showing the writes the new rows confirm.
+      usually <code>createBaseTableSink</code>, and deletes the writes the new rows confirm in the
+      same transaction. The coordinator then stops showing them.
     </li>
   </ul>
 

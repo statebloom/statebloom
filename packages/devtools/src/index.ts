@@ -13,13 +13,14 @@ export { storeSourceFromHandle, type StoreSource } from './store-source.js';
 
 // ── Time-travel data seam + adapters ─────────────────────────────────────────
 export {
-  entityIdsInLog,
+  entitiesInLog,
   localStoreIntentLogSource,
   staticIntentLogSource,
   syncedStoreIntentLogSource,
   syncedStoreIntentLogSourceFromHandle,
   type FullIntentLogSource,
   type IntentLogSource,
+  type LogEntity,
   type RedactedIntentLogSource,
 } from './intent-log-source.js';
 

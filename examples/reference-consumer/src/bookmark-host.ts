@@ -200,8 +200,8 @@ export async function createReferenceConsumer(
 
   // The base SyncSink writes each batch into `bookmarks` in one transaction: an upsert older than
   // the stored revision is ignored, and deletes and resets are applied. `createSyncBackSink` wraps
-  // it so the same batch then reconciles the coordinator's base and GCs the confirmed intent
-  // (invariant I5).
+  // it so the confirmed intents the batch takes over are deleted in the same transaction and the
+  // coordinator's base follows (invariant I5).
   const baseSink = createBaseTableSink(engine, [
     {
       table: 'bookmarks',

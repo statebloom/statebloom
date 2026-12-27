@@ -34,6 +34,7 @@
 
 import { asIntentId, type EntityId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
+import { entityKey } from './id-key.js';
 import {
   acknowledgeReject as acknowledgeRejectTx,
   applyServerResult,
@@ -50,6 +51,7 @@ import {
   type NewIntent,
   type ProjectedEntity,
   type ServerResult,
+  type SyncBaseRow,
 } from './intent/machine.js';
 import { isSemanticAuditLabel } from './intent/coordinator.js';
 import { logAtStep } from './time-travel.js';
@@ -89,7 +91,7 @@ export interface LocalStoreUpdateMeta {
 }
 
 export interface LocalStoreOptions<V extends object> {
-  /** Seed authoritative base rows the log sits over (keyed by raw entity id), exactly as `createLog`. */
+  /** Seed authoritative base rows the log sits over, keyed by raw entity id, all of `entityTable`. */
   readonly base?: Readonly<Record<string, BaseRow<V>>>;
   /** The `entityTable` of the intents `update` makes. Defaults to `'local'`. Name the table of the
    *  worker store's schema here when the log's intents move on to `createWritePathCoordinator`, which
@@ -140,10 +142,15 @@ export interface LocalStore<V extends object> {
    *  shows its change, as the live projection does. `step` is clamped to range. */
   logAt(step: number): IntentLog<V>;
   /** Reconcile `entityId` through the current log (base overlaid by its active intent). Reads the
-   *  backing signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next `update`. */
-  project(entityId: EntityId): ProjectedEntity<V> | undefined;
-  /** `entityId`'s reconciled value as of step `step` (`project(logAt(step), entityId)`): time travel. */
-  projectionAt(entityId: EntityId, step: number): ProjectedEntity<V> | undefined;
+   *  backing signal, so a `@statebloom/view` `computed`/`effect` calling this re-runs on the next `update`.
+   *  `entityTable` defaults to the store's; name it for an intent `dispatch` recorded for another. */
+  project(entityId: EntityId, entityTable?: string): ProjectedEntity<V> | undefined;
+  /** `entityId`'s reconciled value as of step `step` (`project` over `logAt(step)`): time travel. */
+  projectionAt(
+    entityId: EntityId,
+    step: number,
+    entityTable?: string
+  ): ProjectedEntity<V> | undefined;
   /** Apply a server result to a pending intent: confirm `{type:'ack',serverRevision}`, reject
    *  `{type:'reject'}`, or a `{type:'conflict'}` snapshot. Thin wrapper over machine
    *  `applyServerResult`; a no-op if the intent is not `pending`. The local tier has no sync, so an
@@ -191,13 +198,15 @@ function shows<V>({ intent: { status }, replaced }: Step<V>): boolean {
   return status === 'queued' || status === 'pending' || (status === 'confirmed' && !replaced);
 }
 
-/** The row an acknowledged change leaves over `held`, at the higher of the two revisions. */
+/** The row an acknowledged write leaves over `held`, at the higher of the two revisions. */
 function acknowledgedRow<V extends object>(
   held: BaseRow<V> | undefined,
-  change: Partial<V>,
-  serverRevision: number
-): BaseRow<V> {
+  { change, entityId, entityTable, serverRevision }: Intent<Partial<V>>
+): SyncBaseRow<V> | undefined {
+  if (serverRevision === undefined) return undefined;
   return {
+    entityId,
+    entityTable,
     value: { ...held?.value, ...change } as V,
     revision: Math.max(held?.revision ?? serverRevision, serverRevision),
   };
@@ -218,7 +227,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
         'for a store you read through subscribe().'
     );
   }
-  const initial = createLog<V>(options.base);
+  const ownTable = options.entityTable ?? 'local';
+  const initial = createLog<V>({ [ownTable]: options.base ?? {} });
   // The store's one piece of reactive state: the current log. `project` reads it (so a real signal
   // tracks); `dispatch` writes it via `.set` (so a real signal notifies).
   const state: WritableSignal<IntentLog<V>> = options.signalFactory(initial);
@@ -271,16 +281,14 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // that is higher (nothing else advances this base), which lets the confirmed intent go
   // (`syncBaseBatch`). Superseded intents go too (`collectGarbage`): neither overlays any more.
   function compact(log: IntentLog<V>): IntentLog<V> {
-    const rows = new Map<EntityId, BaseRow<V>>();
+    const rows = new Map<string, SyncBaseRow<V>>();
     for (const it of log.intents) {
-      if (it.status !== 'confirmed' || it.serverRevision === undefined) continue;
-      const held = rows.get(it.entityId) ?? log.base.get(it.entityId);
-      rows.set(it.entityId, acknowledgedRow(held, it.change, it.serverRevision));
+      if (it.status !== 'confirmed') continue;
+      const key = entityKey(it);
+      const row = acknowledgedRow(rows.get(key) ?? log.base.get(key), it);
+      if (row !== undefined) rows.set(key, row);
     }
-    const folded = syncBaseBatch(
-      log,
-      Array.from(rows, ([entityId, row]) => ({ entityId, ...row }))
-    );
+    const folded = syncBaseBatch(log, [...rows.values()]);
     const collected = new Set(collectGarbage(folded));
     return collected.size === 0
       ? folded
@@ -292,17 +300,16 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     while (steps.length > historyLimit) {
       const oldest = steps[0];
       if (oldest === undefined) return;
-      const { change, entityId, serverRevision, status } = oldest.intent;
+      const { status } = oldest.intent;
       let index = 0;
       if (status === 'queued' || status === 'pending') {
         index = steps.findIndex((step) => !shows(step));
         if (index === -1) return;
-      } else if (shows(oldest) && serverRevision !== undefined) {
+      } else if (shows(oldest)) {
         // Folded as `compact` folds it into the live base.
-        historyBase = new Map(historyBase).set(
-          entityId,
-          Object.freeze(acknowledgedRow(historyBase.get(entityId), change, serverRevision))
-        );
+        const key = entityKey(oldest.intent);
+        const row = acknowledgedRow(historyBase.get(key), oldest.intent);
+        if (row !== undefined) historyBase = new Map(historyBase).set(key, Object.freeze(row));
       }
       const [dropped] = steps.splice(index, 1);
       if (dropped !== undefined) stepOf.delete(dropped.intent.id);
@@ -329,8 +336,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
   // write go once base has its revision, which holds for a base a server feeds. This tier's acks may
   // repeat or go below the held revision, and the step's change is still not in that base.
   function overHistoryBase({ intent, replaced }: Step<V>): Intent<Partial<V>> {
-    const { entityId, serverRevision, status } = intent;
-    const held = historyBase.get(entityId)?.revision;
+    const { serverRevision, status } = intent;
+    const held = historyBase.get(entityKey(intent))?.revision;
     if (status !== 'confirmed' || replaced || held === undefined) return intent;
     return serverRevision === undefined || serverRevision > held
       ? intent
@@ -354,21 +361,25 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
     // A custom submit port can report a conflict without a server row: there is none to adopt.
     const row: unknown = conflict.serverValue;
     adopt &&= typeof row === 'object' && row !== null && !Array.isArray(row);
+    const key = entityKey(conflict);
     // Nor is a row older than the live base's: the history must not take what the live base refuses.
-    adopt &&= conflict.serverRevision >= (latest.base.get(conflict.entityId)?.revision ?? 0);
+    adopt &&= conflict.serverRevision >= (latest.base.get(key)?.revision ?? 0);
+    const { entityId, entityTable, serverRevision, serverValue } = conflict;
     const adopted = adopt
-      ? syncBase(latest, conflict.entityId, conflict.serverValue, conflict.serverRevision)
+      ? syncBase(latest, entityTable, entityId, serverValue, serverRevision)
       : latest;
     if (adopt) {
       historyBase = syncBase(
         { base: historyBase, intents: [], conflicts: [], rejects: [] },
-        conflict.entityId,
-        conflict.serverValue,
-        conflict.serverRevision
+        entityTable,
+        entityId,
+        serverValue,
+        serverRevision
       ).base;
       for (const step of steps) {
-        const { entityId, status } = step.intent;
-        if (entityId === conflict.entityId && status === 'confirmed') step.replaced = true;
+        if (step.intent.status === 'confirmed' && entityKey(step.intent) === key) {
+          step.replaced = true;
+        }
       }
     }
     const next = clearConflictTx(adopted, intentId);
@@ -402,8 +413,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       return state();
     },
 
-    project(entityId) {
-      return project(state(), entityId);
+    project(entityId, entityTable = ownTable) {
+      return project(state(), entityTable, entityId);
     },
 
     stepCount() {
@@ -411,8 +422,8 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       return steps.length;
     },
 
-    projectionAt(entityId, step) {
-      return project(logAtStep(history(), step), entityId);
+    projectionAt(entityId, step, entityTable = ownTable) {
+      return project(logAtStep(history(), step), entityTable, entityId);
     },
 
     logAt(step) {
@@ -434,10 +445,11 @@ export function createLocalStore<V extends object>(options: LocalStoreOptions<V>
       // Unpinned: the current projection's revision. For an entity whose only row is a local create
       // that is the first stored revision, 1 (`project`), so the edit is not itself taken for a
       // create; a wholly unknown entity's first write is the create (0).
-      const expectedRevision = meta.expectedRevision ?? project(latest, entityId)?.revision ?? 0;
+      const expectedRevision =
+        meta.expectedRevision ?? project(latest, ownTable, entityId)?.revision ?? 0;
       return dispatch({
         id,
-        entityTable: options.entityTable ?? 'local',
+        entityTable: ownTable,
         entityId,
         change,
         expectedRevision,

@@ -1,5 +1,6 @@
 // The step history of `createLocalStore` against its live log: the newest step reads the field values
 // the live projection shows, whatever revisions the acks carried and however short the history is.
+import { rowKey } from './id-key.js';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { asEntityId, type EntityId, type IntentId } from '@statebloom/core';
@@ -65,8 +66,8 @@ describe('an acknowledged step', () => {
     s.resolve(id, ack(1));
     const log = s.logAt(1);
     expect(log.intents).toMatchObject([{ id, status: 'confirmed', change: { title: 'Final' } }]);
-    expect(project(log, DOC)).toEqual(s.projectionAt(DOC, 1));
-    expect(project(log, DOC)?.value.title).toBe('Final');
+    expect(project(log, 'local', DOC)).toEqual(s.projectionAt(DOC, 1));
+    expect(project(log, 'local', DOC)?.value.title).toBe('Final');
   });
 
   it('does not come back over a server row adopted after it', () => {
@@ -195,7 +196,7 @@ describe('the newest step', () => {
               const target = pending[act.pick % Math.max(pending.length, 1)];
               if (target === undefined) return;
               answered += 1;
-              const held = s.log.base.get(target.entityId)?.revision ?? 0;
+              const held = s.log.base.get(rowKey('local', target.entityId))?.revision ?? 0;
               answer(s, target.id, act, held, i);
             }
             for (const id of [DOC, OTHER]) {

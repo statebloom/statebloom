@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   createSyncBackSink,
+  rowKey,
   SchemaDowngradeError,
   StoreOwnerError,
   type BootReport,
@@ -128,7 +129,7 @@ describe('reference consumer: bookmarks through the kernel public API', () => {
     expect(before.rows[0]).toMatchObject({ id: B1, title: 'Kernel docs', optimistic: true });
 
     // The coordinator's in-memory projection agrees.
-    const projected = app.coordinator.project(asEntityId(B1));
+    const projected = app.coordinator.project('bookmarks', asEntityId(B1));
     expect(projected?.optimistic).toBe(true);
     expect(projected?.value.title).toBe('Kernel docs');
 
@@ -466,7 +467,7 @@ describe('reference consumer: the synced table follows the feed', () => {
     expect(rows.rows).toEqual([
       expect.objectContaining({ id: B1, title: 'Kernel guide', optimistic: false }),
     ]);
-    expect(app.coordinator.snapshot().base.get(asEntityId(B1))?.revision).toBe(2);
+    expect(app.coordinator.snapshot().base.get(rowKey('bookmarks', B1))?.revision).toBe(2);
   });
 
   it('a server delete removes the row, and a reset leaves only the rows of the new snapshot', async () => {
@@ -477,7 +478,7 @@ describe('reference consumer: the synced table follows the feed', () => {
     await app.deliverBookmarkChanges([{ op: 'delete', key: { id: B1 } }]);
     const afterDelete = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
     expect(afterDelete.rows.map((row) => row.id)).toEqual([B2]);
-    expect(app.coordinator.project(asEntityId(B1))).toBeUndefined();
+    expect(app.coordinator.project('bookmarks', asEntityId(B1))).toBeUndefined();
 
     await app.deliverBookmarkChanges([
       { op: 'reset' },
@@ -485,7 +486,7 @@ describe('reference consumer: the synced table follows the feed', () => {
     ]);
     const afterReset = await app.queryBookmarks({ workspaceId: WS, folderId: FOLDER });
     expect(afterReset.rows.map((row) => row.id)).toEqual([B3]);
-    expect([...app.coordinator.snapshot().base.keys()]).toEqual([B3]);
+    expect([...app.coordinator.snapshot().base.values()].map((it) => it.entityId)).toEqual([B3]);
   });
 });
 

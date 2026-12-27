@@ -22,6 +22,7 @@ import {
   type SignalFactory,
   type WritableSignal,
 } from './local-store.js';
+import { rowKey } from './id-key.js';
 import { createLog, type IntentLog, type NewIntent } from './intent/machine.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
 import type { IntentPersistence } from './intent/store.js';
@@ -54,9 +55,7 @@ function fakeSignalFactory(): SignalFactory {
 // write-path coordinator (the synced tier) headless; same shape as coordinator.test.ts's fakes.
 function inMemoryPersistence<V extends object>(): IntentPersistence<V> {
   return {
-    async insert() {},
-    async update() {},
-    async remove() {},
+    async write() {},
   };
 }
 
@@ -273,7 +272,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
     // Tier 2, the in-memory local store: dispatch the shared specs, no transport at all.
     const local = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
     for (const spec of specs) local.dispatch(spec);
-    const localProjection = local.project(DOC);
+    const localProjection = local.project(DOC, 'docs');
 
     // Tier 3, the same specs through the durable write-path coordinator (transport added). The
     // optimistic projection (before any server verdict) must match the local store's exactly:
@@ -286,7 +285,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
       initial: createLog<Doc>(),
     });
     for (const spec of specs) await coordinator.emit(spec);
-    const syncedProjection = coordinator.project(DOC);
+    const syncedProjection = coordinator.project('docs', DOC);
 
     expect(syncedProjection).toEqual(localProjection);
     expect(syncedProjection?.optimistic).toBe(true);
@@ -486,9 +485,7 @@ describe('growth path into the synced tier', () => {
     done: boolean;
   }
   const persistence: IntentPersistence<Todo> = {
-    async insert() {},
-    async update() {},
-    async remove() {},
+    async write() {},
   };
 
   it('a non-semantic auditLabel throws the coordinator message at the first tier', () => {
@@ -573,7 +570,7 @@ describe('the live log lets go of settled intents', () => {
     const create = store.update(DOC, { title: 'Write the docs', status: 'todo' });
     const edit = store.update(DOC, { status: 'done' });
     store.resolve(create, { type: 'ack', serverRevision: 1, rebaseSiblings: true });
-    expect(store.log.base.get(DOC)).toEqual({
+    expect(store.log.base.get(rowKey('local', DOC))).toMatchObject({
       value: { title: 'Write the docs', status: 'todo' },
       revision: 1,
     });

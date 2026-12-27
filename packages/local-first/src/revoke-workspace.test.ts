@@ -145,7 +145,7 @@ const revoke = (
 describe('revokeWorkspace', () => {
   it('deletes the writes, the quarantine, the scoped rows and a retired table, in the store and in memory', async () => {
     const { coordinator, engine } = await seed();
-    await coordinator.applySync(asEntityId(NOTE_2), { title: 'secret' }, 1);
+    await coordinator.applySync('notes', asEntityId(NOTE_2), { title: 'secret' }, 1);
 
     await revoke(engine, coordinator);
 

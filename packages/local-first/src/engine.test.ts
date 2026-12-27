@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { openEngine } from './engine.js';
+import { openEngine, type PgliteEngine } from './engine.js';
+import { Disk } from './test/disk.js';
 
 describe('PgliteEngine', () => {
   it('opens in-memory, execs DDL, and runs a parameterized query', async () => {
@@ -89,7 +90,109 @@ describe('PgliteEngine storage flushes', () => {
         await tx.exec('INSERT INTO t VALUES (1);');
         flush.mockRejectedValueOnce(new Error('quota'));
       })
-    ).rejects.toThrow('quota');
+    ).rejects.toMatchObject({ cause: new Error('quota'), name: 'StorageFlushError' });
     await engine.close();
+  });
+});
+
+// The engine commits in memory first, so a flush that fails leaves it ahead of its storage.
+describe('PgliteEngine after a flush that failed', () => {
+  const quota = new Error('QuotaExceededError');
+
+  /** An engine whose next flushes the test fails, and what another engine finds on its disk. */
+  async function onDisk() {
+    const disk = new Disk();
+    const engine = await disk.open();
+    await engine.exec('CREATE TABLE t (id int PRIMARY KEY);');
+    const failNext = (count: number) => {
+      let left = count;
+      disk.onFlush = async (write) => {
+        if (left > 0) {
+          left -= 1;
+          throw quota;
+        }
+        await write();
+      };
+    };
+    const ids = async (of: PgliteEngine) =>
+      (await of.query<{ id: number }>('SELECT id FROM t ORDER BY id')).rows.map((row) => row.id);
+    const stored = async () => {
+      const next = await new Disk(disk.files).open();
+      const found = await ids(next);
+      await next.close();
+      return found;
+    };
+    return { disk, engine, failNext, ids: () => ids(engine), stored };
+  }
+
+  it('drops what was not stored, before the calls already waiting run', async () => {
+    const { engine, failNext, ids, stored } = await onDisk();
+    failNext(1);
+    const lost = engine.query('INSERT INTO t VALUES (1)');
+    const read = ids();
+    const again = engine.query('INSERT INTO t VALUES (1)');
+
+    await expect(lost).rejects.toMatchObject({ cause: quota, name: 'StorageFlushError' });
+    expect(await read).toEqual([]);
+    await again;
+    expect(await stored()).toEqual([1]);
+    await engine.close();
+  });
+
+  it('leaves no transaction open when the flush before BEGIN fails', async () => {
+    const { engine, failNext, stored } = await onDisk();
+    failNext(1);
+    let ran = false;
+    await expect(
+      engine.transaction(async () => {
+        ran = true;
+      })
+    ).rejects.toMatchObject({ name: 'StorageFlushError' });
+    expect(ran).toBe(false);
+
+    await engine.query('INSERT INTO t VALUES (1)');
+    await expect(
+      engine.transaction(async (tx) => {
+        await tx.query('INSERT INTO t VALUES (2)');
+        throw new Error('rolled back');
+      })
+    ).rejects.toThrow('rolled back');
+    expect(await stored()).toEqual([1]);
+    await engine.close();
+  });
+
+  it('does not store a rejected commit when it closes', async () => {
+    const { disk, engine, stored } = await onDisk();
+    let flushes = 0;
+    disk.onFlush = async (write) => {
+      flushes += 1;
+      if (flushes === 2) throw quota; // the one after COMMIT; the first is before BEGIN
+      await write();
+    };
+    await expect(
+      engine.transaction((tx) => tx.exec('INSERT INTO t VALUES (1);'))
+    ).rejects.toMatchObject({ name: 'StorageFlushError' });
+    await engine.close();
+    expect(await stored()).toEqual([]);
+  });
+
+  it('rejects every call while storage fails, and serves again once it does not', async () => {
+    const { engine, failNext, ids, stored } = await onDisk();
+    await engine.query('INSERT INTO t VALUES (1)');
+    failNext(Number.POSITIVE_INFINITY);
+    for (const call of [
+      () => engine.query('INSERT INTO t VALUES (2)'),
+      () => engine.exec('INSERT INTO t VALUES (2);'),
+      () => engine.transaction((tx) => tx.exec('INSERT INTO t VALUES (2);')),
+      ids,
+    ]) {
+      await expect(call()).rejects.toMatchObject({ cause: quota, name: 'StorageFlushError' });
+    }
+    expect(await stored()).toEqual([1]);
+
+    failNext(0);
+    expect(await ids()).toEqual([1]);
+    await engine.close();
+    await expect(ids()).rejects.toThrow();
   });
 });

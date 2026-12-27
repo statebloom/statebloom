@@ -25,8 +25,9 @@ If the same generic engine drives this correctly, the seam is app-agnostic by co
 → `createSyncBackSink` over `createBaseTableSink`.
 
 The sync feed's rows reach the `bookmarks` table through `createBaseTableSink`: an upsert older
-than the stored revision is ignored, and a delete or reset removes rows. `createSyncBackSink` then
-hands the same batch to the coordinator, so the table and the coordinator's base agree. A
+than the stored revision is ignored, and a delete or reset removes rows. `createSyncBackSink`
+deletes the writes the batch confirms in the same transaction and then hands the batch to the
+coordinator, so the table, the intent log and the coordinator's base agree. A
 `snapshot-end` after the rows that follow a reset collects an acknowledged create the snapshot
 did not deliver.
 

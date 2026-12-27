@@ -533,11 +533,9 @@ describe('the write path', () => {
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
       persistence: {
-        async insert(intent) {
-          inserted.push(intent);
+        async write(changes) {
+          for (const it of changes) if (it.op === 'insert') inserted.push(it.intent);
         },
-        async update() {},
-        async remove() {},
       },
       submit,
       trace,
@@ -577,9 +575,7 @@ describe('the write path', () => {
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
       persistence: {
-        async insert() {},
-        async update() {},
-        async remove() {},
+        async write() {},
       },
       submit: {
         submit: async () => {
@@ -637,9 +633,7 @@ describe('the write path', () => {
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
       persistence: {
-        async insert() {},
-        async update() {},
-        async remove() {},
+        async write() {},
       },
       submit: {
         submit: async () => {
@@ -714,12 +708,10 @@ describe('the write path', () => {
     const coordinator = createWritePathCoordinator<{ title: string }, string>({
       entities: { notes: 'id' },
       persistence: {
-        async insert() {
+        async write() {
           inserts += 1;
           if (inserts === 1) await firstInsert.promise;
         },
-        async update() {},
-        async remove() {},
       },
       submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       trace: { sink: buffer.sink, clock: () => now, now: () => now },
@@ -799,10 +791,10 @@ describe('the write path', () => {
       ts: 1,
     };
 
-    await persistence.insert(intent);
+    await persistence.write([{ op: 'insert', intent }]);
     const { coordinator, inserted } = coordinatorOver({ sink: () => {} });
     await coordinator.emit({ ...intent, trace: 'tr1/sp1' });
-    await persistence.insert(inserted[0]!);
+    await persistence.write([{ op: 'insert', intent: inserted[0]! }]);
 
     expect(queries[0]?.sql).not.toMatch(/trace/i);
     expect(queries[1]).toEqual(queries[0]);

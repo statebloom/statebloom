@@ -1,6 +1,7 @@
 // The only module that imports PGlite. Everything else depends on this narrow interface, so the
 // engine stays swappable and no SQL-engine types leak upward.
 import { PGlite } from '@electric-sql/pglite';
+import { StorageFlushError } from './storage-flush-error.js';
 import { WasmBlockedError } from './wasm-blocked.js';
 
 export interface QueryResult<Row> {
@@ -19,6 +20,11 @@ export interface PgliteTransaction {
   query<Row>(sql: string, params?: ReadonlyArray<unknown>): Promise<QueryResult<Row>>;
 }
 
+/**
+ * An open database. Calls run one at a time, in call order. One that resolved is in the `dataDir`'s
+ * storage; one that could not be written there rejects with `StorageFlushError`, and the engine opens
+ * the database again from storage before it runs the next.
+ */
 export interface PgliteEngine {
   close(): Promise<void>;
   exec(sql: string): Promise<void>;
@@ -31,8 +37,7 @@ export interface PgliteEngine {
    * use only `tx`: the engine's own methods wait for the transaction to end, so calling one from
    * `fn` never completes.
    *
-   * It resolves once the commit is in the `dataDir`'s storage, so it outlives the worker. When that
-   * write to storage fails it rejects, although the engine holds the commit.
+   * It resolves once the commit is in the `dataDir`'s storage, so it outlives the worker.
    */
   transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>): Promise<T>;
 }
@@ -73,41 +78,127 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
     );
   }
   assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
-  const db = options.loadDataDir
-    ? await PGlite.create({ dataDir: options.dataDir, loadDataDir: options.loadDataDir })
-    : await PGlite.create(options.dataDir);
+  const { dataDir, loadDataDir } = options;
+  return createEngine(
+    await (loadDataDir ? PGlite.create({ dataDir, loadDataDir }) : PGlite.create(dataDir)),
+    () => new PGlite(dataDir)
+  );
+}
+
+/**
+ * Close a PGlite that is ahead of its storage, and write nothing more: some of its filesystems flush
+ * when they close, which would store what a caller was told is not stored.
+ */
+async function abandon(db: PGlite): Promise<void> {
+  if (db.fs !== undefined) db.fs.syncToFs = async () => {};
+  try {
+    await db.close();
+  } catch {
+    // It is not used again either way, and the open that follows reports a storage that is still held.
+  }
+}
+
+/**
+ * The engine over an open PGlite; `reopen` starts another on the same storage. Kernel-internal, for
+ * `openEngine` and for a test that holds the storage itself.
+ */
+export function createEngine(first: PGlite, reopen: () => PGlite): PgliteEngine {
+  let db: PGlite | undefined = first;
+  let closed = false;
+  // The error of a flush that failed, until its PGlite is abandoned.
+  let flushFailure: { readonly cause: unknown } | undefined;
+  let tail: Promise<unknown> = Promise.resolve();
+
+  function watchFlushes(opened: PGlite): void {
+    // PGlite rejects a call with the bare error of its filesystem, which cannot be told from others.
+    opened.syncToFs = async () => {
+      try {
+        await PGlite.prototype.syncToFs.call(opened);
+      } catch (cause) {
+        flushFailure = { cause };
+        throw cause;
+      }
+    };
+  }
+
+  async function openAgain(): Promise<PGlite> {
+    const opened = reopen();
+    try {
+      await opened.waitReady;
+    } catch (cause) {
+      await abandon(opened);
+      throw new StorageFlushError(cause);
+    }
+    watchFlushes(opened);
+    db = opened;
+    return opened;
+  }
+
+  // Behind every earlier call. PGlite runs one at a time as well, but would answer the calls it has
+  // queued from memory after a flush failed.
+  function inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const result = tail.then(run);
+    tail = result.catch(() => {});
+    return result;
+  }
+
+  function call<T>(run: (db: PGlite) => Promise<T>): Promise<T> {
+    return inTurn(async () => {
+      if (closed) throw new Error('[store] the engine is closed');
+      const opened = db ?? (await openAgain());
+      try {
+        return await run(opened);
+      } catch (error) {
+        if (flushFailure === undefined) throw error;
+        // PGlite holds a commit that storage does not or, when the flush before BEGIN failed, an open
+        // transaction that would swallow the calls after it.
+        const { cause } = flushFailure;
+        flushFailure = undefined;
+        db = undefined;
+        await abandon(opened);
+        throw new StorageFlushError(cause);
+      }
+    });
+  }
+
+  watchFlushes(first);
   return {
-    async exec(sql) {
-      await db.exec(sql);
-    },
-    async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
-      const res = await db.query<Row>(sql, params as unknown[]);
-      return { rows: res.rows };
-    },
-    async transaction<T>(fn: (tx: PgliteTransaction) => Promise<T>): Promise<T> {
-      const result = await db.transaction(async (tx) => {
-        return fn({
-          async copyFrom(target, data) {
-            // PGlite serves a query's `blob` option as the file `/dev/blob`.
-            await tx.query(`COPY ${target} FROM '/dev/blob'`, [], { blob: new Blob([data]) });
-          },
-          async exec(sql) {
-            await tx.exec(sql);
-          },
-          async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
-            const res = await tx.query<Row>(sql, params as unknown[]);
-            return { rows: res.rows };
-          },
-        });
-      });
-      // PGlite writes to storage before BEGIN and not after COMMIT (PGlite issue 1065), so
-      // a worker stopped now would boot without the commit. `query` and `exec` flush by
-      // themselves. Remove once every PGlite version of the peer range flushes after COMMIT.
-      await db.syncToFs();
-      return result;
-    },
-    async close() {
-      await db.close();
-    },
+    exec: (sql) =>
+      call(async (opened) => {
+        await opened.exec(sql);
+      }),
+    query: <Row>(sql: string, params: ReadonlyArray<unknown> = []) =>
+      call(async (opened) => {
+        const res = await opened.query<Row>(sql, params as unknown[]);
+        return { rows: res.rows };
+      }),
+    transaction: <T>(fn: (tx: PgliteTransaction) => Promise<T>) =>
+      call(async (opened) => {
+        const result = await opened.transaction((tx) =>
+          fn({
+            async copyFrom(target, data) {
+              // PGlite serves a query's `blob` option as the file `/dev/blob`.
+              await tx.query(`COPY ${target} FROM '/dev/blob'`, [], { blob: new Blob([data]) });
+            },
+            async exec(sql) {
+              await tx.exec(sql);
+            },
+            async query<Row>(sql: string, params: ReadonlyArray<unknown> = []) {
+              const res = await tx.query<Row>(sql, params as unknown[]);
+              return { rows: res.rows };
+            },
+          })
+        );
+        // PGlite writes to storage before BEGIN and not after COMMIT (PGlite issue 1065), so
+        // a worker stopped now would boot without the commit. `query` and `exec` flush by
+        // themselves. Remove once every PGlite version of the peer range flushes after COMMIT.
+        await opened.syncToFs();
+        return result;
+      }),
+    close: () =>
+      inTurn(async () => {
+        closed = true;
+        await db?.close();
+      }),
   };
 }

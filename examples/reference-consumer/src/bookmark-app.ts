@@ -252,7 +252,7 @@ export function bootBookmarkWritePath(
     submit,
     userId: options.userId,
     workspaceId,
-    ...(options.base === undefined ? {} : { base: options.base }),
+    ...(options.base === undefined ? {} : { base: { bookmarks: options.base } }),
     ...(options.onBootReport === undefined ? {} : { onBootReport: options.onBootReport }),
     ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
   });

@@ -325,9 +325,11 @@ describe('evictProject and the intent log', () => {
         },
       },
       initial: createLog<Row>({
-        [T1A]: { value: { title: 'evicted a' }, revision: 1 },
-        [T1B]: { value: { title: 'evicted b' }, revision: 1 },
-        [T2A]: { value: { title: 'kept a' }, revision: 1 },
+        tasks: {
+          [T1A]: { value: { title: 'evicted a' }, revision: 1 },
+          [T1B]: { value: { title: 'evicted b' }, revision: 1 },
+          [T2A]: { value: { title: 'kept a' }, revision: 1 },
+        },
       }),
     });
     // Refused before the eviction, so a reject names the evicted project's task.
@@ -374,7 +376,7 @@ describe('evictProject and the intent log', () => {
     expect(durable.map((it) => it.id)).toEqual([kept.id]);
     // In memory: none of them overlays, and no reject names one.
     for (const entity of [T_NEW, C_NEW, T1A, T1B]) {
-      expect(coordinator.project(asEntityId(entity))).toBeUndefined();
+      expect(coordinator.project('tasks', asEntityId(entity))).toBeUndefined();
     }
     expect(coordinator.listRejects()).toEqual([]);
     await coordinator.flush();
@@ -412,7 +414,7 @@ describe('evictProject and the intent log', () => {
     expect(idsOf(evicted)).toContain(task.toLowerCase());
     await coordinator.evict(evicted);
 
-    expect(coordinator.project(asEntityId(task))).toBeUndefined();
+    expect(coordinator.project('tasks', asEntityId(task))).toBeUndefined();
     await coordinator.flush();
     expect(sent).toEqual([]);
     await engine.close();
@@ -422,10 +424,15 @@ describe('evictProject and the intent log', () => {
     const engine = await seed();
     const ws = asWorkspaceId(WS);
     const persistence = createPgliteIntentPersistence<Row>(engine, ws, ENTITIES);
-    await persistence.insert({
-      ...write('a0000000-0000-4000-8000-000000000006', T2A, { title: 'kept' }, 1),
-      status: 'queued',
-    });
+    await persistence.write([
+      {
+        op: 'insert',
+        intent: {
+          ...write('a0000000-0000-4000-8000-000000000006', T2A, { title: 'kept' }, 1),
+          status: 'queued',
+        },
+      },
+    ]);
 
     const evicted = await evictProject(
       engine,

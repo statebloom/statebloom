@@ -26,7 +26,9 @@ function conflictFrom(
   serverValue: Task,
   serverRevision: number
 ): IntentConflict<Task> {
-  let log = createLog<Task>({ A: { value: { status: 'todo', title: 'A' }, revision: 1 } });
+  let log = createLog<Task>({
+    tasks: { A: { value: { status: 'todo', title: 'A' }, revision: 1 } },
+  });
   log = createIntent(log, {
     id: asIntentId('i1'),
     entityTable: 'tasks',
@@ -98,7 +100,9 @@ describe('resolveConflict', () => {
 
 describe('listConflicts / hasConflict', () => {
   it('lists every recorded conflict and answers per-entity presence', () => {
-    let log = createLog<Task>({ A: { value: { status: 'todo', title: 'A' }, revision: 1 } });
+    let log = createLog<Task>({
+      tasks: { A: { value: { status: 'todo', title: 'A' }, revision: 1 } },
+    });
     log = createIntent(log, {
       id: asIntentId('i1'),
       entityTable: 'tasks',
@@ -115,8 +119,8 @@ describe('listConflicts / hasConflict', () => {
       currentValue: { status: 'active', title: 'A' },
     });
 
-    expect(hasConflict(log, A)).toBe(true);
-    expect(hasConflict(log, asEntityId('Z'))).toBe(false);
+    expect(hasConflict(log, 'tasks', A)).toBe(true);
+    expect(hasConflict(log, 'tasks', asEntityId('Z'))).toBe(false);
     const all = listConflicts(log);
     expect(all).toHaveLength(1);
     expect(all[0]?.fields[0]?.field).toBe('status');

@@ -7,9 +7,10 @@
 import * as z from 'zod/mini';
 import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@statebloom/core';
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
-import type { PgliteEngine } from '../engine.js';
+import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { canonicalId } from '../id-key.js';
 import { quoteIdent, type EntityTables } from '../schema-loader.js';
+import { StorageFlushError } from '../storage-flush-error.js';
 import type { IntentConflict, IntentReject } from './machine.js';
 import { describeRowFailure, moveLogRowsToQuarantine, type QuarantineEntry } from './quarantine.js';
 
@@ -44,44 +45,88 @@ export interface ConflictServerRow {
   readonly value: unknown;
 }
 
-/** Write side of the intent log, used by the coordinator to write through every transition. */
+/** What an update sets of a stored intent; a field left out keeps its value. */
+export interface IntentUpdate {
+  /** The server's row, with the `rejected` of a conflict, so that the conflict survives a reload. */
+  readonly conflict?: ConflictServerRow;
+  /** The revision an ack rebased the write onto (see `rebasedIds` in machine.ts). */
+  readonly expectedRevision?: number;
+  readonly serverRevision?: number;
+  readonly status?: IntentStatus;
+}
+
+/** One change of the stored intents. An id with no stored row is skipped. */
+export type IntentChange<V extends object> =
+  | { readonly intent: Intent<Partial<V>>; readonly op: 'insert' }
+  | { readonly ids: ReadonlyArray<IntentId>; readonly op: 'remove' }
+  | { readonly ids: ReadonlyArray<IntentId>; readonly op: 'update'; readonly set: IntentUpdate };
+
+/** Write side of the intent log: the coordinator stores every durable step through it. */
 export interface IntentPersistence<V extends object> {
   /**
-   * Store a new intent. `superseded` names the stored, never-sent writes it replaces (see
-   * `supersededBy` in machine.ts): their status becomes `superseded` in the same atomic write, so
-   * an interruption or a failure leaves either the replaced writes or the new intent to send, and
-   * never neither. A rejection means nothing was changed: the caller writes nothing to undo it. An
-   * id with no stored row is skipped.
+   * Store `changes`, all of them or none: an interruption leaves the stored intents as they were or
+   * as the whole list makes them, and a rejection means nothing was changed. Resolves once they
+   * outlive the worker. No two changes of a list name the same intent.
+   *
+   * With `tx`, they are written in that transaction, which its owner commits: the coordinator stores
+   * what a sync batch does to the intents with the batch's rows this way.
    */
-  insert(intent: Intent<Partial<V>>, superseded?: ReadonlyArray<IntentId>): Promise<void>;
-  remove(ids: ReadonlyArray<IntentId>): Promise<void>;
-  /**
-   * Persist a status transition. `conflict` is set only on the terminal conflict transition (the
-   * intent becomes `rejected` and its authoritative snapshot must survive reload); every
-   * other transition passes it undefined, which clears any prior snapshot. `rebased` is set only
-   * with an ack that rebased queued writes to the same entity (see `rebasedIds` in machine.ts): their
-   * `expected_revision` becomes `serverRevision` in the same atomic write as the ack, so a reload
-   * never finds one without the other. `refused` is set only when the server refused a create: the
-   * writes that waited for it (see `insertDependents` in machine.ts) become `rejected` in the same
-   * atomic write, so no reload finds one that can be sent alone. An id with no stored row is
-   * skipped. A rejection means nothing was changed.
-   */
-  update(
-    id: IntentId,
-    status: IntentStatus,
-    serverRevision?: number,
-    conflict?: ConflictServerRow,
-    rebased?: ReadonlyArray<IntentId>,
-    refused?: ReadonlyArray<IntentId>
+  write(
+    changes: ReadonlyArray<IntentChange<V>>,
+    tx?: Pick<PgliteTransaction, 'query'>
   ): Promise<void>;
 }
 
+/** The SQL of one change; `bind` adds a parameter and returns its placeholder. */
+function changeStatement<V extends object>(
+  change: IntentChange<V>,
+  workspaceId: WorkspaceId,
+  entities: EntityTables,
+  bind: (value: unknown) => string
+): string {
+  switch (change.op) {
+    case 'insert': {
+      const { intent } = change;
+      const { entityTable } = intent;
+      const idColumn = Object.hasOwn(entities, entityTable) ? entities[entityTable] : undefined;
+      if (idColumn === undefined) throw unknownTable(entityTable);
+      // `workspace_id` comes from the persistence's own construction, never from the intent: the
+      // store owns exactly one workspace for its whole lifetime, so stamping here means no intent
+      // builder can leave the column out.
+      //
+      // `COALESCE` with an empty read of the id column gives the entity id that column's type.
+      return `INSERT INTO intents
+           (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
+         VALUES (${bind(intent.id)},
+           COALESCE(${bind(intent.entityId)}, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
+           ${bind(canonicalId(workspaceId))}, ${bind(JSON.stringify(intent.change))}::jsonb,
+           ${bind(intent.expectedRevision)}, ${bind(intent.auditLabel)}, ${bind(intent.status)},
+           ${bind(intent.serverRevision ?? null)}, ${bind(intent.ts)}, ${bind(entityTable)})`;
+    }
+    case 'update': {
+      const { conflict, expectedRevision, serverRevision, status } = change.set;
+      const assignments: string[] = [];
+      if (status !== undefined) assignments.push(`status = ${bind(status)}`);
+      if (serverRevision !== undefined) {
+        assignments.push(`server_revision = ${bind(serverRevision)}`);
+      }
+      if (expectedRevision !== undefined) {
+        assignments.push(`expected_revision = ${bind(expectedRevision)}`);
+      }
+      if (conflict !== undefined) {
+        assignments.push(`conflict_snapshot = ${bind(JSON.stringify(conflict))}::jsonb`);
+      }
+      return `UPDATE intents SET ${assignments.join(', ')} WHERE id = ANY(${bind(change.ids)})`;
+    }
+    case 'remove':
+      return `DELETE FROM intents WHERE id = ANY(${bind(change.ids)})`;
+  }
+}
+
 /**
- * Build the PGlite-backed {@link IntentPersistence} that writes through every intent transition to
- * the library's `intents` table (see file header): parameterized `insert`/`update`/`remove`, with
- * `insert`'s `superseded` argument marking the rows it replaces in the same statement, `update`'s
- * `conflict` argument persisting (or, when omitted, clearing) the row's `conflict_snapshot`
- * and its `rebased` and `refused` arguments writing those rows in the same statement.
+ * Build the PGlite-backed {@link IntentPersistence} that writes through to the library's `intents`
+ * table (see file header): each list is one parameterized statement, so it is atomic and flushed once
+ * without a transaction of its own.
  *
  * `entities` are those of the store's `ClientSchema`. An insert reads the entity id as the type of
  * its table's id column does, so an id that type refuses rejects, and `08` or an upper-case UUID is
@@ -93,73 +138,31 @@ export function createPgliteIntentPersistence<V extends object>(
   entities: EntityTables
 ): IntentPersistence<V> {
   return {
-    async insert(intent, superseded = []) {
-      const { entityTable } = intent;
-      const idColumn = Object.hasOwn(entities, entityTable) ? entities[entityTable] : undefined;
-      if (idColumn === undefined) throw unknownTable(entityTable);
-      // A freshly appended intent is never conflicted, so conflict_snapshot starts null.
-      // `workspace_id` comes from the persistence's own construction, never from the intent: the
-      // store owns exactly one workspace for its whole lifetime, so stamping here means no intent
-      // builder can leave the column out.
-      //
-      // `COALESCE` with an empty read of the id column gives `$2` that column's type.
-      const insert = `INSERT INTO intents
-           (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
-         VALUES ($1, COALESCE($2, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
-           $3, $4::jsonb, $5, $6, $7, $8, $9, $10)`;
-      const params = [
-        intent.id,
-        intent.entityId,
-        canonicalId(workspaceId),
-        JSON.stringify(intent.change),
-        intent.expectedRevision,
-        intent.auditLabel,
-        intent.status,
-        intent.serverRevision ?? null,
-        intent.ts,
-        entityTable,
-      ];
-      if (superseded.length === 0) {
-        await engine.query(insert, params);
+    async write(changes, tx) {
+      if (changes.length === 0) return;
+      const params: unknown[] = [];
+      const bind = (value: unknown): string => `$${params.push(value)}`;
+      const statements = changes.map((it) => changeStatement(it, workspaceId, entities, bind));
+      const last = statements.pop();
+      const others = statements.map((statement, index) => `change${index} AS (${statement})`);
+      const sql = others.length === 0 ? `${last}` : `WITH ${others.join(', ')} ${last}`;
+      if (tx !== undefined) {
+        await tx.query(sql, params);
         return;
       }
-      // One statement, so the replaced writes stay stored until the replacement is.
-      await engine.query(
-        `WITH replaced AS (UPDATE intents SET status = 'superseded' WHERE id = ANY($11)) ${insert}`,
-        [...params, superseded]
-      );
-    },
-    async update(id, status, serverRevision, conflict, rebased = [], refused = []) {
-      const params: unknown[] = [
-        id,
-        status,
-        serverRevision ?? null,
-        conflict ? JSON.stringify(conflict) : null,
-      ];
-      const settle =
-        'UPDATE intents SET status = $2, server_revision = $3, conflict_snapshot = $4::jsonb WHERE id = $1';
-      // One statement, so the answer and what it does to other writes commit together or not at all.
-      const effects: string[] = [];
-      if (rebased.length > 0) {
-        params.push(rebased);
-        effects.push(
-          `rebased AS (UPDATE intents SET expected_revision = $3 WHERE id = ANY($${params.length}))`
-        );
+      try {
+        await engine.query(sql, params);
+      } catch (error) {
+        // A flush can fail after it has stored the commit: a filesystem that writes file by file has
+        // no way back. The engine reads its storage again now, so ask what is there. Only an insert
+        // needs it, since every other change can be made again.
+        const insert = changes.find((it) => it.op === 'insert');
+        if (!(error instanceof StorageFlushError) || insert === undefined) throw error;
+        const stored = await engine.query('SELECT 1 FROM intents WHERE id = $1', [
+          insert.intent.id,
+        ]);
+        if (stored.rows.length === 0) throw error;
       }
-      if (refused.length > 0) {
-        params.push(refused);
-        effects.push(
-          `refused AS (UPDATE intents SET status = 'rejected' WHERE id = ANY($${params.length}))`
-        );
-      }
-      await engine.query(
-        effects.length === 0 ? settle : `WITH ${effects.join(', ')} ${settle}`,
-        params
-      );
-    },
-    async remove(ids) {
-      if (ids.length === 0) return;
-      await engine.query('DELETE FROM intents WHERE id = ANY($1)', [ids]);
     },
   };
 }

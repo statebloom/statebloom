@@ -67,17 +67,22 @@ describe('upgradeSchema, the upgrade of a caller that boots without `schema`', (
       ...(serverRevision === undefined ? {} : { serverRevision }),
     });
     const persistence = createPgliteIntentPersistence(engine, WS, ENTITIES);
-    await persistence.insert(write(1, 'confirmed', 4));
-    await persistence.insert(write(2, 'pending'));
-    await persistence.insert(write(3, 'queued'));
-    await persistence.insert(write(4, 'pending'));
-    await persistence.update(id(4), 'rejected', undefined, {
-      revision: 7,
-      value: { title: 'server title' },
-    });
-    await persistence.insert(write(5, 'rejected'));
-    await persistence.insert(write(6, 'superseded'));
-    await createPgliteIntentPersistence(engine, OTHER_WS, ENTITIES).insert(write(7, 'queued'));
+    await persistence.write([{ op: 'insert', intent: write(1, 'confirmed', 4) }]);
+    await persistence.write([{ op: 'insert', intent: write(2, 'pending') }]);
+    await persistence.write([{ op: 'insert', intent: write(3, 'queued') }]);
+    await persistence.write([{ op: 'insert', intent: write(4, 'pending') }]);
+    await persistence.write([
+      {
+        op: 'update',
+        ids: [id(4)],
+        set: { status: 'rejected', conflict: { revision: 7, value: { title: 'server title' } } },
+      },
+    ]);
+    await persistence.write([{ op: 'insert', intent: write(5, 'rejected') }]);
+    await persistence.write([{ op: 'insert', intent: write(6, 'superseded') }]);
+    await createPgliteIntentPersistence(engine, OTHER_WS, ENTITIES).write([
+      { op: 'insert', intent: write(7, 'queued') },
+    ]);
     return engine;
   }
   const rows = async (engine: PgliteEngine) =>
@@ -134,16 +139,21 @@ describe('discardStaleSchema', () => {
   it('drops the tables of the schema and leaves the intent log', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, schemaAt(1));
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c'),
-      change: { title: 'typed offline, never sent' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: asEntityId('5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c'),
+          change: { title: 'typed offline, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
 
     const check = await discardStaleSchema(engine, schemaAt(2));
 
@@ -178,16 +188,21 @@ describe('bootCoordinator with a schema', () => {
   it('discards a stale schema and flushes the writes the log kept', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, schemaAt(1));
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'typed offline, never sent' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'typed offline, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
     await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
 
     const submit = vi.fn(async (_intent: Intent<Partial<{ title: string }>>) => ({
@@ -274,16 +289,21 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, schemaAt(1));
     await claimStoreOwner(engine, 'user-1');
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'typed offline, never sent' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'typed offline, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
     await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
     return engine;
   }
@@ -362,15 +382,17 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
 
   it('a conflict keeps its conflict_snapshot across a schema-upgrade boot', async () => {
     const engine = await seed();
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).update(
-      asIntentId(INTENT_ID),
-      'rejected',
-      5,
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
       {
-        revision: 7,
-        value: { title: 'server title' },
-      }
-    );
+        op: 'update',
+        ids: [asIntentId(INTENT_ID)],
+        set: {
+          status: 'rejected',
+          serverRevision: 5,
+          conflict: { revision: 7, value: { title: 'server title' } },
+        },
+      },
+    ]);
 
     const log = (await boot(engine, V2)).snapshot();
     expect(log.conflicts).toEqual([
@@ -395,16 +417,21 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     expect((await boot(engine, v1)).snapshot().intents).toEqual([]);
     expect(await readSchemaVersion(engine)).toBe(1);
 
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'queued' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'queued' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
     await engine.exec("INSERT INTO notes (id, title) VALUES (gen_random_uuid(), 'cached');");
     const coordinator = await boot(engine, v1);
     expect(coordinator.snapshot().intents.map((it) => it.id)).toEqual([INTENT_ID]);
@@ -460,16 +487,21 @@ describe("bootCoordinator and the store's owner", () => {
   }
 
   async function queueIntent(engine: PgliteEngine): Promise<void> {
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'written by user-1, never sent' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'written by user-1, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
   }
 
   function boot(
@@ -593,16 +625,21 @@ describe("bootCoordinator and the store's owner", () => {
     expect(submit).not.toHaveBeenCalled();
     // The store is user-2's now; user-1 is refused, and a takeOver by the owner deletes nothing.
     await expect(boot(engine, 'user-1', { schema: V1 })).rejects.toBeInstanceOf(StoreOwnerError);
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'written by user-2' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'written by user-2' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
     await bootCoordinator<{ title: string }, string>({
       engine,
       schema: V1,
@@ -967,16 +1004,21 @@ describe('the intent quarantine', () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     await loadSchema(engine, V1);
     await claimStoreOwner(engine, 'user-1');
-    await createPgliteIntentPersistence(engine, WS, ENTITIES).insert({
-      id: asIntentId(INTENT_ID),
-      entityTable: 'notes',
-      entityId: NOTE_ID,
-      change: { title: 'typed offline, never sent' },
-      expectedRevision: 3,
-      auditLabel: 'note.title.update',
-      status: 'queued',
-      ts: 1,
-    });
+    await createPgliteIntentPersistence(engine, WS, ENTITIES).write([
+      {
+        op: 'insert',
+        intent: {
+          id: asIntentId(INTENT_ID),
+          entityTable: 'notes',
+          entityId: NOTE_ID,
+          change: { title: 'typed offline, never sent' },
+          expectedRevision: 3,
+          auditLabel: 'note.title.update',
+          status: 'queued',
+          ts: 1,
+        },
+      },
+    ]);
     await engine.query(
       `INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, ts)
        VALUES ($1, 'notes', $2, $3, $4::jsonb, 3, 'note.title.update', 'parked', 2)`,

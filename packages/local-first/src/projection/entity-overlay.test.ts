@@ -9,6 +9,7 @@ import { asEntityId, asIntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
+import { rowKey } from '../id-key.js';
 import { createIntent, createLog, project, submit, type IntentLog } from '../intent/machine.js';
 import { loadIntents } from '../intent/store.js';
 import { ensureIntentsTable } from '../intent/table.js';
@@ -234,8 +235,10 @@ function logOf(index: number, scenario: Scenario): IntentLog<Note> {
       ? []
       : [
           [
-            entityId,
+            rowKey('notes', entityId),
             {
+              entityId,
+              entityTable: 'notes',
               value: { body: scenario.base.body, color: scenario.base.color },
               revision: scenario.base.revision,
             },
@@ -307,7 +310,11 @@ describe('layered overlay', () => {
     };
     const shape: ProjectionQuery<number, Record<string, unknown>> = {
       query: async (index) => {
-        const projected = project(logOf(index, SCENARIOS[index]!), asEntityId(nid(index + 1)));
+        const projected = project(
+          logOf(index, SCENARIOS[index]!),
+          'notes',
+          asEntityId(nid(index + 1))
+        );
         return resultOf(
           projected === undefined
             ? []
@@ -489,7 +496,7 @@ describe('differential: create detection and equal-ts order', () => {
   function machineLog(entity: number, c: Case): IntentLog<Note> {
     const entityId = asEntityId(nid(entity));
     let log = createLog<Note>(
-      c.base === undefined ? {} : { [entityId]: { value: c.base, revision: 1 } }
+      c.base === undefined ? {} : { notes: { [entityId]: { value: c.base, revision: 1 } } }
     );
     for (const it of c.intents) {
       const id = asIntentId(iid(entity * 100 + it.n));
@@ -529,7 +536,7 @@ describe('differential: create detection and equal-ts order', () => {
   }
 
   function machineRow(entity: number, log: IntentLog<Note>) {
-    const projected = project(log, asEntityId(nid(entity)));
+    const projected = project(log, 'notes', asEntityId(nid(entity)));
     return projected === undefined
       ? undefined
       : {
@@ -582,6 +589,7 @@ describe('differential: create detection and equal-ts order', () => {
     const intents = await loadIntents<Note & { workspace_id: string }>(engine, WS as never);
     const projected = project(
       { base: new Map(), intents, conflicts: [], rejects: [] },
+      'notes',
       asEntityId(nid(entity))
     );
     const qb = createQueryBuilder<object>();
@@ -671,18 +679,20 @@ describe('differential: create detection and equal-ts order', () => {
     await engine.close();
 
     const log: IntentLog<Note & { workspace_id: string }> = {
-      base: new Map(
-        scenarios.flatMap((s, index) =>
-          s.withBase
-            ? [
-                [
-                  asEntityId(nid(1000 + index)),
-                  { value: { ...BASE, workspace_id: WS }, revision: 1 },
-                ] as const,
-              ]
-            : []
-        )
-      ),
+      base: createLog({
+        notes: Object.fromEntries(
+          scenarios.flatMap((s, index) =>
+            s.withBase
+              ? [
+                  [
+                    nid(1000 + index),
+                    { value: { ...BASE, workspace_id: WS }, revision: 1 },
+                  ] as const,
+                ]
+              : []
+          )
+        ),
+      }).base,
       intents,
       conflicts: [],
       rejects: [],
@@ -694,7 +704,7 @@ describe('differential: create detection and equal-ts order', () => {
         row === undefined
           ? undefined
           : { body: row.body, color: row.color, optimistic: row.optimistic };
-      const projected = project(log, asEntityId(id));
+      const projected = project(log, 'notes', asEntityId(id));
       const machine =
         projected === undefined
           ? undefined

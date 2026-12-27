@@ -1,9 +1,9 @@
 // The SyncSink that writes the sync feed's rows into the store tables an overlay reads as its base.
 // Each upsert is guarded by the row's revision, so a row older than the stored one never replaces
-// it, the rule the coordinator applies to its own base (`syncBaseInto` in intent/machine.ts).
+// it, the rule the coordinator applies to its own base (`syncOutcome` in intent/machine.ts).
 // Identifiers are quoted and every value is a bound parameter.
 import type { PgliteEngine, PgliteTransaction } from '../engine.js';
-import type { RowChange, SyncSink } from './sync-source.js';
+import type { RowChange, TransactionalSyncSink } from './sync-source.js';
 
 /** One store table a {@link createBaseTableSink} writes. */
 export interface BaseTableSinkEntry {
@@ -110,26 +110,33 @@ async function applyChange(
  * An upsert whose revision is not a number of at least 1 throws, so nothing of its batch is
  * written. A batch for a table not listed throws, so the feed's rows are never dropped unseen.
  *
- * Wrap it in `createSyncBackSink` (or `createSyncBackSinks`) for an overlaid table: the wrapper
- * writes the batch through this sink before the coordinator adopts it, so a failure of this sink
- * leaves both bases as they were, and the coordinator applies the same revision, delete and reset
- * rules to the same batch.
+ * Wrap it in `createSyncBackSink` (or `createSyncBackSinks`) for an overlaid table: the batch and
+ * the intents it collects are then written in one transaction, and the coordinator adopts the batch
+ * once that is stored. A failure leaves the table, `intents` and the coordinator as they were. The
+ * coordinator applies the same revision, delete and reset rules to the same batch.
  */
 export function createBaseTableSink(
   engine: Pick<PgliteEngine, 'transaction'>,
   entries: ReadonlyArray<BaseTableSinkEntry>
-): SyncSink {
+): TransactionalSyncSink {
   const byTable = new Map(entries.map((entry) => [entry.table, tableStatements(entry)]));
+  async function write(
+    table: string,
+    changes: ReadonlyArray<RowChange>,
+    also?: (tx: PgliteTransaction) => Promise<void>
+  ): Promise<void> {
+    const statements = byTable.get(table);
+    if (statements === undefined) {
+      throw new Error(`[base-table-sink] no entry for table "${table}"`);
+    }
+    if (changes.length === 0 && also === undefined) return;
+    await engine.transaction(async (tx) => {
+      for (const change of changes) await applyChange(tx, table, statements, change);
+      await also?.(tx);
+    });
+  }
   return {
-    async applyChanges(table, changes) {
-      const statements = byTable.get(table);
-      if (statements === undefined) {
-        throw new Error(`[base-table-sink] no entry for table "${table}"`);
-      }
-      if (changes.length === 0) return;
-      await engine.transaction(async (tx) => {
-        for (const change of changes) await applyChange(tx, table, statements, change);
-      });
-    },
+    applyChanges: (table, changes) => write(table, changes),
+    applyChangesWith: write,
   };
 }

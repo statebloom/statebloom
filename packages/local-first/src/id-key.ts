@@ -1,3 +1,5 @@
+import type { EntityId } from '@statebloom/core';
+
 /** The {@link idKey} of a UUID: its 32 lower-case hex digits. */
 export const UUID_KEY = /^[0-9a-f]{32}$/;
 
@@ -25,4 +27,22 @@ export function canonicalId(id: string): string {
 /** One key for a row of `table`: ids are compared as {@link idKey}s, and only within their table. */
 export function rowKey(table: string, id: string): string {
   return JSON.stringify([table, idKey(id)]);
+}
+
+const entityKeys = new WeakMap<object, string>();
+
+/**
+ * The {@link rowKey} of the entity a write in the log is of. Every scan of the log compares it, so it
+ * is kept with the object, which must never change: not for a spec or a batch a caller passed in.
+ */
+export function entityKey(of: {
+  readonly entityId: EntityId;
+  readonly entityTable: string;
+}): string {
+  let key = entityKeys.get(of);
+  if (key === undefined) {
+    key = rowKey(of.entityTable, of.entityId);
+    entityKeys.set(of, key);
+  }
+  return key;
 }

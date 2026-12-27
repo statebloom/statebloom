@@ -25,8 +25,10 @@ export const TRACKED_ENTITIES = [TASK_A, TASK_B] as const;
  */
 export function buildDemoLog(): IntentLog<DemoTask> {
   let log = createLog<DemoTask>({
-    [TASK_A]: { value: { title: 'Write the POC', status: 'todo' }, revision: 1 },
-    [TASK_B]: { value: { title: 'Ship the demo', status: 'todo' }, revision: 1 },
+    tasks: {
+      [TASK_A]: { value: { title: 'Write the POC', status: 'todo' }, revision: 1 },
+      [TASK_B]: { value: { title: 'Ship the demo', status: 'todo' }, revision: 1 },
+    },
   });
 
   log = submit(

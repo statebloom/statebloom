@@ -158,9 +158,7 @@ describe('createBaseTableSink under createSyncBackSink', () => {
   async function setup() {
     const db = await store();
     const persistence: IntentPersistence<Note> = {
-      insert: async () => {},
-      update: async () => {},
-      remove: async () => {},
+      write: async () => {},
     };
     const coordinator = createWritePathCoordinator<Note, string>({
       entities: { notes: 'id' },
@@ -172,7 +170,10 @@ describe('createBaseTableSink under createSyncBackSink', () => {
       overlayTable: 'notes',
     });
     const coordinatorBase = () =>
-      [...coordinator.snapshot().base].map(([id, row]) => ({ id, revision: row.revision }));
+      [...coordinator.snapshot().base.values()].map((row) => ({
+        id: row.entityId,
+        revision: row.revision,
+      }));
     const tableBase = async () => (await notes(db)).map(({ id, revision }) => ({ id, revision }));
     return { coordinatorBase, db, sink, tableBase };
   }

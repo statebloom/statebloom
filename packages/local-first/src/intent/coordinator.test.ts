@@ -7,6 +7,8 @@ import { flushAsync } from '../multitab/testing.js';
 import { asEntityId, asIntentId, asWorkspaceId, type IntentId } from '@statebloom/core';
 import type { Intent } from '@statebloom/boundaries';
 import { cancel, createIntent, createLog, type IntentLog, type ServerResult } from './machine.js';
+import { rowKey } from '../id-key.js';
+import { describeWrite, insertedBy, statusWritten, writeStatuses } from '../test/intent-writes.js';
 import type { IntentPersistence } from './store.js';
 import {
   createWritePathCoordinator,
@@ -30,7 +32,7 @@ const A = asEntityId('A');
 // A coordinator serves exactly one workspace. Every construction below shares this one;
 // only the eviction suite, which is about workspace matching, uses distinct ids.
 const TEST_WS = asWorkspaceId('11111111-1111-1111-1111-111111111111');
-const base = () => createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
+const base = () => createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
 
 // Records every durable write as a compact string so the persisted lifecycle is assertable.
 function fakePersistence(): { ops: string[]; persistence: IntentPersistence<Task> } {
@@ -38,16 +40,8 @@ function fakePersistence(): { ops: string[]; persistence: IntentPersistence<Task
   return {
     ops,
     persistence: {
-      async insert(i, superseded = []) {
-        const replaces = superseded.length > 0 ? `:supersedes ${superseded.join(',')}` : '';
-        ops.push(`insert:${i.id}:${i.status}${replaces}`);
-      },
-      async update(id, status, serverRevision, _conflict, _rebased, refused = []) {
-        const refuses = refused.length > 0 ? `:refuses ${refused.join(',')}` : '';
-        ops.push(`update:${id}:${status}:${serverRevision ?? '-'}${refuses}`);
-      },
-      async remove(ids) {
-        ops.push(`remove:${[...ids].join(',')}`);
+      async write(changes) {
+        ops.push(describeWrite(changes));
       },
     },
   };
@@ -132,17 +126,20 @@ describe('write-path coordinator loop', () => {
     });
 
     await c.emit(emitSpec());
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
 
     await c.flush();
     expect(submit.submit).toHaveBeenCalledTimes(1);
     // confirmed but base still at rev 1 → still overlays (no flicker)
     expect(c.snapshot().intents[0]?.status).toBe('confirmed');
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
 
-    await c.applySync(A, { status: 'blocked' }, 2);
+    await c.applySync('tasks', A, { status: 'blocked' }, 2);
     expect(c.snapshot().intents).toHaveLength(0); // GC'd on handoff
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: false });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'blocked' },
+      optimistic: false,
+    });
 
     expect(ops).toEqual([
       'insert:i1:queued',
@@ -216,7 +213,7 @@ describe('write-path coordinator loop', () => {
     // Offline flush: submit throws → the intent is reverted to queued (not rejected), still overlays.
     await c.flush();
     expect(c.snapshot().intents[0]?.status).toBe('queued');
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
 
     // Reconnect: the same queued intent replays and acks.
     online = true;
@@ -258,7 +255,7 @@ describe('write-path coordinator loop', () => {
 
     // Requeued, not rejected: the optimistic overlay is untouched.
     expect(c.snapshot().intents[0]?.status).toBe('queued');
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
     expect(c.hasRetrying()).toBe(true);
     expect(c.listRetrying()).toEqual([
       {
@@ -329,7 +326,7 @@ describe('write-path coordinator loop', () => {
     ]);
     // Never rejected, never reverted to base.
     expect(c.snapshot().intents[0]?.status).toBe('queued');
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
     expect(c.snapshot().rejects).toHaveLength(0);
     expect(c.snapshot().conflicts).toHaveLength(0);
 
@@ -358,7 +355,7 @@ describe('write-path coordinator loop', () => {
 
     expect(c.snapshot().intents[0]?.status).toBe('rejected');
     expect(c.snapshot().conflicts).toHaveLength(1);
-    expect(c.project(A)).toMatchObject({ value: { status: 'todo' }, optimistic: false });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'todo' }, optimistic: false });
     expect(ops).toEqual(['insert:i1:queued', 'update:i1:pending:-', 'update:i1:rejected:-']);
   });
 
@@ -428,7 +425,7 @@ describe('write-path coordinator loop', () => {
       change: { status: 'blocked' },
       auditLabel: 'task.status.update',
     });
-    expect(c.project(A)).toMatchObject({ value: { status: 'todo' }, optimistic: false });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'todo' }, optimistic: false });
 
     await c.acknowledgeReject(asIntentId('i1'));
 
@@ -495,7 +492,7 @@ describe('write-path coordinator loop', () => {
       ts: 2,
     });
 
-    expect(c.project(A)).toMatchObject({ value: { status: 'in_progress' } }); // last writer wins
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'in_progress' } }); // last writer wins
     expect(ops).toEqual(['insert:i1:queued', 'insert:i2:queued:supersedes i1']);
   });
 });
@@ -657,7 +654,10 @@ describe('emit while an intent is pending', () => {
     expect(statusOf(c, I2)).toBe('queued');
     expect(c.snapshot().intents).toHaveLength(2); // two live intents for ONE entity
     // Last-writer-wins still holds: both statuses overlay, and the layering applies them in ts order.
-    expect(c.project(A)).toMatchObject({ value: { status: 'in_progress' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'in_progress' },
+      optimistic: true,
+    });
 
     // The in-flight intent still receives its verdict, which is why it must not be superseded (see
     // point 2 above: `applyServerResult` would be a no-op on it).
@@ -666,7 +666,10 @@ describe('emit while an intent is pending', () => {
 
     expect(statusOf(c, I1)).toBe('confirmed'); // the ack landed, serverRevision recorded
     expect(statusOf(c, I2)).toBe('queued'); // still waiting for its own flush
-    expect(c.project(A)).toMatchObject({ value: { status: 'in_progress' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'in_progress' },
+      optimistic: true,
+    });
 
     // Note the absence of any `update:i1:superseded:-` — the durable log agrees with memory.
     expect(ops).toEqual([
@@ -732,7 +735,10 @@ describe('emit while an intent is pending', () => {
     expect(statusOf(c, I2)).toBe('confirmed');
     expect(c.hasConflict()).toBe(false);
     expect(c.listConflicts()).toEqual([]);
-    expect(c.project(A)).toMatchObject({ value: { status: 'in_progress' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'in_progress' },
+      optimistic: true,
+    });
   });
 
   // The half the rebase must not break. Optimistic concurrency exists to catch a foreign write, and
@@ -791,7 +797,7 @@ describe('emit while an intent is pending', () => {
     });
     // The projection falls back to the surviving confirmed intent (still above base rev 1), NOT to
     // base — the first write is not collateral damage of the second one's conflict.
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
   });
 
   // The client half of a keepalive replay, without a browser. U1 landed at revision 2 (a keepalive
@@ -927,8 +933,10 @@ describe('emit after the entity own acked write while the stream lags', () => {
   }
   const bothBases = () =>
     createLog<Task>({
-      A: { value: { status: 'todo' }, revision: 1 },
-      B: { value: { status: 'todo' }, revision: 1 },
+      tasks: {
+        A: { value: { status: 'todo' }, revision: 1 },
+        B: { value: { status: 'todo' }, revision: 1 },
+      },
     });
 
   it('rebases an edit emitted after its own ack, while the confirmed write still overlays, and it does not 409', async () => {
@@ -946,7 +954,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
     await c.flush();
     expect(statusOf(c, I1)).toBe('confirmed');
     // The stream has not delivered revision 2: base is still 1, the confirmed write still overlays.
-    expect(c.snapshot().base.get(A)?.revision).toBe(1);
+    expect(c.snapshot().base.get(rowKey('tasks', A))?.revision).toBe(1);
 
     await c.emit(spec(I2, A, 'in_progress', 2)); // the UI still says expectedRevision 1
     expect(c.snapshot().intents.find((it) => it.id === I2)?.expectedRevision).toBe(2);
@@ -1015,7 +1023,7 @@ describe('emit after the entity own acked write while the stream lags', () => {
 
     await c.emit(spec(I1, A, 'blocked', 1));
     await c.flush();
-    await c.applySync(A, { status: 'blocked' }, 2); // the handoff: the confirmed intent is dropped
+    await c.applySync('tasks', A, { status: 'blocked' }, 2); // the handoff: the confirmed intent is dropped
     expect(c.snapshot().intents).toHaveLength(0);
 
     await c.emit(spec(I2, A, 'in_progress', 2)); // a caller holding a stale revision keeps it
@@ -1175,7 +1183,7 @@ describe('coordinator.evictWorkspace', () => {
 
     await c.emit(updateSpec('u1', E1));
     // No base row for E1 (never synced) and no create-intent for it anywhere in the log.
-    expect(c.snapshot().base.get(E1)).toBeUndefined();
+    expect(c.snapshot().base.get(rowKey('tasks', E1))).toBeUndefined();
     expect(c.snapshot().intents.filter((i) => i.auditLabel === 'task.create')).toHaveLength(0);
     // Guard the premise: this intent cannot be attributed from its payload or a sibling create.
     const orphan = c.snapshot().intents[0];
@@ -1201,13 +1209,13 @@ describe('coordinator.evictWorkspace', () => {
       workspaceId: WS_A,
     });
 
-    await c.applySync(E1, { status: 'active', workspace_id: WS_A }, 3);
-    expect(c.snapshot().base.get(E1)?.value).toMatchObject({ status: 'active' });
+    await c.applySync('tasks', E1, { status: 'active', workspace_id: WS_A }, 3);
+    expect(c.snapshot().base.get(rowKey('tasks', E1))?.value).toMatchObject({ status: 'active' });
 
     await c.evictWorkspace(WS_A);
 
     expect(c.snapshot().base.size).toBe(0);
-    expect(c.project(E1)).toBeUndefined(); // nothing left to project the entity from
+    expect(c.project('tasks', E1)).toBeUndefined(); // nothing left to project the entity from
   });
 });
 
@@ -1279,8 +1287,10 @@ describe('eviction while a flush is parked mid-submit', () => {
       persistence,
       submit,
       initial: createLog<Task>({
-        A: { value: { status: 'todo' }, revision: 1 },
-        B: { value: { status: 'todo' }, revision: 1 },
+        tasks: {
+          A: { value: { status: 'todo' }, revision: 1 },
+          B: { value: { status: 'todo' }, revision: 1 },
+        },
       }),
     });
     await c.emit(spec);
@@ -1299,7 +1309,7 @@ describe('eviction while a flush is parked mid-submit', () => {
     await inFlight;
 
     expect(c.listRejects()).toEqual([]);
-    expect(c.project(A)).toBeUndefined(); // neither the intent nor the base row is left
+    expect(c.project('tasks', A)).toBeUndefined(); // neither the intent nor the base row is left
     expect(ops.slice(ops.indexOf('remove:i1'))).toEqual([
       'remove:i1',
       'update:i2:pending:-',
@@ -1501,7 +1511,7 @@ describe('coordinator.gc', () => {
     await c.gc();
 
     expect(c.snapshot().intents).toHaveLength(1); // confirmed-above-base survives
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' }, optimistic: true });
   });
 });
 
@@ -1556,7 +1566,9 @@ describe('automatic garbage collection', () => {
     await c.emit(write('i1', 'A', 'blocked', 2));
     await c.emit(write('i2', 'A', 'in_progress', 3));
 
-    await c.applySyncBatch([{ entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 }]);
+    await c.applySyncBatch([
+      { entityTable: 'tasks', entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 },
+    ]);
 
     expect(ids(c)).toEqual(['i2:queued']);
     expect(ops.at(-1)).toBe('remove:gone,i1');
@@ -1591,7 +1603,9 @@ describe('automatic garbage collection', () => {
     await c.emit(write('a2', 'A', 'in_progress', 5));
 
     await c.flush();
-    await c.applySyncBatch([{ entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 }]);
+    await c.applySyncBatch([
+      { entityTable: 'tasks', entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 },
+    ]);
     await c.gc();
 
     expect(ids(c)).toEqual([
@@ -1615,13 +1629,12 @@ describe('automatic garbage collection', () => {
     const { ops, persistence } = fakePersistence();
     const insertParked = deferred<void>();
     const failing: IntentPersistence<Task> = {
-      ...persistence,
-      async insert(intent) {
-        if (intent.id === asIntentId('i2')) {
+      async write(changes) {
+        if (insertedBy(changes) === 'i2') {
           await insertParked.promise;
           throw new Error('disk full');
         }
-        await persistence.insert(intent);
+        await persistence.write(changes);
       },
     };
     const sent: string[] = [];
@@ -1642,12 +1655,17 @@ describe('automatic garbage collection', () => {
     expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
 
     await c.gc();
-    await c.applySyncBatch([{ entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 }]);
+    // One step at a time: the sync waits its turn behind the emit.
+    const synced = c.applySyncBatch([
+      { entityTable: 'tasks', entityId: asEntityId('B'), value: { status: 'open' }, revision: 1 },
+    ]);
     expect(statusOf(c, asIntentId('i1'))).toBe('superseded');
     expect(ops).not.toContain('remove:i1');
 
     insertParked.resolve();
     await expect(replacing).rejects.toThrow('disk full');
+    await synced;
+    expect(ops).not.toContain('remove:i1');
     expect(ids(c)).toEqual(['i1:queued']);
     await c.flush();
     expect(sent).toEqual(['i1']);
@@ -1670,13 +1688,16 @@ describe('applySyncBatch', () => {
     expect(c.snapshot().intents).toHaveLength(1);
 
     await c.applySyncBatch([
-      { entityId: B, value: { status: 'active' }, revision: 1 },
-      { entityId: A, value: { status: 'blocked' }, revision: 2 },
+      { entityTable: 'tasks', entityId: B, value: { status: 'active' }, revision: 1 },
+      { entityTable: 'tasks', entityId: A, value: { status: 'blocked' }, revision: 2 },
     ]);
 
     expect(c.snapshot().intents).toHaveLength(0); // GC'd on handoff, same as applySync
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' }, optimistic: false });
-    expect(c.project(B)).toMatchObject({ value: { status: 'active' }, optimistic: false });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'blocked' },
+      optimistic: false,
+    });
+    expect(c.project('tasks', B)).toMatchObject({ value: { status: 'active' }, optimistic: false });
     expect(ops.at(-1)).toBe('remove:i1');
   });
 
@@ -1695,8 +1716,8 @@ describe('applySyncBatch', () => {
   it('produces the same final state as calling applySync once per entry, sequentially', async () => {
     const B = asEntityId('B');
     const entries = [
-      { entityId: A, value: { status: 'blocked' }, revision: 2 },
-      { entityId: B, value: { status: 'active' }, revision: 1 },
+      { entityTable: 'tasks', entityId: A, value: { status: 'blocked' }, revision: 2 },
+      { entityTable: 'tasks', entityId: B, value: { status: 'active' }, revision: 1 },
     ];
 
     const seq = fakePersistence();
@@ -1707,7 +1728,7 @@ describe('applySyncBatch', () => {
       submit: portReturning({ type: 'reject' }),
       initial: base(),
     });
-    for (const e of entries) await cSeq.applySync(e.entityId, e.value, e.revision);
+    for (const e of entries) await cSeq.applySync('tasks', e.entityId, e.value, e.revision);
 
     const batch = fakePersistence();
     const cBatch = createWritePathCoordinator<Task, string>({
@@ -1719,8 +1740,8 @@ describe('applySyncBatch', () => {
     });
     await cBatch.applySyncBatch(entries);
 
-    expect(cBatch.project(A)).toEqual(cSeq.project(A));
-    expect(cBatch.project(B)).toEqual(cSeq.project(B));
+    expect(cBatch.project('tasks', A)).toEqual(cSeq.project('tasks', A));
+    expect(cBatch.project('tasks', B)).toEqual(cSeq.project('tasks', B));
   });
 });
 
@@ -1899,17 +1920,17 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     const { ops, persistence } = fakePersistence();
     const row = (rows: ReadonlyArray<{ revision: number; value: Task }>) =>
       rows.length === 0
-        ? [{ entityId: NEW, deleted: true as const }]
-        : rows.map((it) => ({ entityId: NEW, ...it }));
+        ? [{ entityTable: 'tasks', entityId: NEW, deleted: true as const }]
+        : rows.map((it) => ({ entityTable: 'tasks', entityId: NEW, ...it }));
     const answer = deferred<ServerResult<Task>>();
+    let synced: Promise<void> | undefined;
     const c: WritePathCoordinator<Task, string> = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: {
-        ...persistence,
-        async update(...args) {
-          if (args[1] === 'rejected') await c.applySyncBatch(row(during));
-          await persistence.update(...args);
+        async write(changes) {
+          if (statusWritten(changes) === 'rejected') synced = c.applySyncBatch(row(during));
+          await persistence.write(changes);
         },
       },
       submit: {
@@ -1927,6 +1948,7 @@ describe('a sync that lands while the refusal of a create is being stored', () =
     await c.applySyncBatch(row(before));
     answer.resolve({ type: 'reject' });
     await flushed;
+    await synced;
 
     const refusedInStore = ops.some((op) => op.endsWith(':refuses edit'));
     expect(refusedInStore).toBe(before.length === 0);
@@ -1975,7 +1997,7 @@ describe('retrying records and failed claims', () => {
     expect(statusOf(c, I1)).toBe('queued');
     expect(statusOf(c, I2)).toBe('queued');
     expect(c.listRetrying().map((r) => r.intentId)).toEqual([I1]);
-    expect(c.project(A)).toMatchObject({ value: { status: 'done' }, optimistic: true });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'done' }, optimistic: true });
 
     shed = false;
     scheduled[0]?.(); // i1 waits out its delay; its timer's flush sends it, then i2
@@ -1995,10 +2017,9 @@ describe('retrying records and failed claims', () => {
   it('a failed durable claim leaves the intent unsent: a later write to the same field supersedes it', async () => {
     const { ops, persistence } = fakePersistence();
     const flaky: IntentPersistence<Task> = {
-      ...persistence,
-      async update(id, status, serverRevision, conflict) {
-        if (status === 'pending') throw new Error('pglite: transient');
-        return persistence.update(id, status, serverRevision, conflict);
+      async write(changes) {
+        if (statusWritten(changes) === 'pending') throw new Error('pglite: transient');
+        await persistence.write(changes);
       },
     };
     const c = createWritePathCoordinator<Task, string>({
@@ -2021,10 +2042,11 @@ describe('retrying records and failed claims', () => {
     const { ops, persistence } = fakePersistence();
     let claims = 0;
     const flaky: IntentPersistence<Task> = {
-      ...persistence,
-      async update(id, status, serverRevision, conflict) {
-        if (status === 'pending' && ++claims === 2) throw new Error('pglite: disk full');
-        return persistence.update(id, status, serverRevision, conflict);
+      async write(changes) {
+        if (statusWritten(changes) === 'pending' && ++claims === 2) {
+          throw new Error('pglite: disk full');
+        }
+        await persistence.write(changes);
       },
     };
     let sends = 0;
@@ -2061,13 +2083,12 @@ describe('retrying records and failed claims', () => {
     const { ops, persistence } = fakePersistence();
     let failNextPending = true;
     const flaky: IntentPersistence<Task> = {
-      ...persistence,
-      async update(id, status, serverRevision, conflict) {
-        if (status === 'pending' && failNextPending) {
+      async write(changes) {
+        if (statusWritten(changes) === 'pending' && failNextPending) {
           failNextPending = false;
           throw new Error('pglite: transient');
         }
-        return persistence.update(id, status, serverRevision, conflict);
+        await persistence.write(changes);
       },
     };
     const submit = recordingPort(ops, () => ({
@@ -2109,7 +2130,9 @@ describe('queued intents that write different fields', () => {
   }
   const bulkBase = () =>
     createLog<BulkTask>({
-      A: { value: { status: 'backlog', assignee_id: 'ann', checkpoint_date: null }, revision: 3 },
+      tasks: {
+        A: { value: { status: 'backlog', assignee_id: 'ann', checkpoint_date: null }, revision: 3 },
+      },
     });
   const spec = (id: string, label: string, change: Partial<BulkTask>, ts: number) => ({
     id: asIntentId(id),
@@ -2131,15 +2154,12 @@ describe('queued intents that write different fields', () => {
     const ops: string[] = [];
     const sent: Array<{ change: unknown; expectedRevision: number; label: string }> = [];
     let revision = 3;
+    const rows = new Map<string, string>();
     const persistence: IntentPersistence<BulkTask> = {
-      async insert(i, superseded = []) {
-        ops.push(`insert:${i.id}:${i.status}`);
-        for (const id of superseded) ops.push(`update:${id}:superseded`);
+      async write(changes) {
+        ops.push(describeWrite(changes));
+        writeStatuses(rows, changes);
       },
-      async update(id, status) {
-        ops.push(`update:${id}:${status}`);
-      },
-      async remove() {},
     };
     const submit: IntentSubmitPort<BulkTask> = {
       async submit(intent) {
@@ -2153,7 +2173,7 @@ describe('queued intents that write different fields', () => {
           return {
             type: 'conflict',
             currentRevision: revision,
-            currentValue: bulkBase().base.get(A)!.value,
+            currentValue: bulkBase().base.get(rowKey('tasks', A))!.value,
           };
         }
         revision += 1;
@@ -2167,14 +2187,14 @@ describe('queued intents that write different fields', () => {
       submit,
       initial: bulkBase(),
     });
-    return { c, ops, sent };
+    return { c, ops, rows, sent };
   }
 
   it('sends every field group of a bulk edit and projects them all', async () => {
     const { c, ops, sent } = bulkHarness();
     for (const s of bulk) await c.emit(s);
 
-    expect(c.project(A)?.value).toEqual({
+    expect(c.project('tasks', A)?.value).toEqual({
       status: 'todo',
       assignee_id: null,
       checkpoint_date: '2026-12-01',
@@ -2197,17 +2217,17 @@ describe('queued intents that write different fields', () => {
     ]);
     expect(c.hasConflict()).toBe(false);
     // Optimism holds until sync: all three confirmed fields still project.
-    expect(c.project(A)?.value).toEqual({
+    expect(c.project('tasks', A)?.value).toEqual({
       status: 'todo',
       assignee_id: null,
       checkpoint_date: '2026-12-01',
     });
-    expect(ops.some((op) => op.includes('superseded'))).toBe(false);
+    expect(ops.some((op) => op.includes('supersedes'))).toBe(false);
   });
 
   it('an offline edit survives the next edit of a different field; same-field edits still supersede; durable rows match memory', async () => {
     let offline = true;
-    const { c, ops, sent } = bulkHarness({ offline: () => offline });
+    const { c, ops, rows, sent } = bulkHarness({ offline: () => offline });
     await c.emit(bulk[0]!);
     await c.flush(); // transport failure: requeued
     expect(statusOf2(c, 'status')).toBe('queued');
@@ -2221,15 +2241,9 @@ describe('queued intents that write different fields', () => {
     offline = false;
     await c.flush();
     expect(sent.map((s) => s.change)).toEqual([{ status: 'todo' }, { assignee_id: 'bob' }]);
-    expect(ops).toContain('update:assignee:superseded');
-    expect(ops).not.toContain('update:status:superseded');
-    // The durable status of every intent equals the in-memory one.
-    const durable = new Map<string, string>();
-    for (const op of ops) {
-      const [kind, id, status] = op.split(':');
-      if (kind === 'insert' || kind === 'update') durable.set(id!, status!);
-    }
-    for (const it of c.snapshot().intents) expect(durable.get(it.id)).toBe(it.status);
+    expect(ops).toContain('insert:assignee2:queued:supersedes assignee');
+    expect(Object.fromEntries(rows)).toEqual({ assignee2: 'confirmed', status: 'confirmed' });
+    for (const it of c.snapshot().intents) expect(rows.get(it.id)).toBe(it.status);
   });
 
   function statusOf2(c: WritePathCoordinator<BulkTask>, id: string) {
@@ -2245,8 +2259,10 @@ describe('overlapping emits', () => {
   const B = asEntityId('B');
   const twoEntities = () =>
     createLog<Task>({
-      A: { value: { status: 'todo' }, revision: 1 },
-      B: { value: { status: 'todo' }, revision: 1 },
+      tasks: {
+        A: { value: { status: 'todo' }, revision: 1 },
+        B: { value: { status: 'todo' }, revision: 1 },
+      },
     });
   const emitFor = (id: string, entityId: typeof A, status: string, ts: number) => ({
     id: asIntentId(id),
@@ -2270,20 +2286,12 @@ describe('overlapping emits', () => {
     const gate = deferred<void>();
     let gated = false;
     const persistence: IntentPersistence<Task> = {
-      async insert(intent, superseded = []) {
-        if (gated && superseded.length > 0) await gate.promise;
-        if (rows.has(intent.id)) {
-          throw new Error(`duplicate key value violates "intents_pkey": ${intent.id}`);
-        }
-        ops.push(`insert:${intent.id}`);
-        rows.set(intent.id, intent.status);
-        for (const id of superseded) if (rows.has(id)) rows.set(id, 'superseded');
+      async write(changes) {
+        const inserted = insertedBy(changes);
+        if (gated && inserted !== undefined && changes.length > 1) await gate.promise;
+        writeStatuses(rows, changes);
+        ops.push(inserted === undefined ? describeWrite(changes) : `insert:${inserted}`);
       },
-      async update(id, status) {
-        ops.push(`update:${id}:${status}`);
-        if (rows.has(id)) rows.set(id, status);
-      },
-      async remove() {},
     };
     return {
       ops,
@@ -2362,13 +2370,12 @@ describe('overlapping emits', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: {
-        ...table.persistence,
-        insert: async (intent) => {
+        write: async (changes) => {
           if (failNext) {
             failNext = false;
             throw new Error('disk full');
           }
-          await table.persistence.insert(intent);
+          await table.persistence.write(changes);
         },
       },
       submit: portReturning({ type: 'ack', serverRevision: 2, rebaseSiblings: true }),
@@ -2420,17 +2427,12 @@ describe('an emit whose persistence fails', () => {
   function failingTable(...failInsertOf: string[]) {
     const rows = new Map<string, string>();
     const persistence: IntentPersistence<Task> = {
-      async insert(intent, superseded = []) {
-        if (failInsertOf.includes(intent.id)) {
+      async write(changes) {
+        if (failInsertOf.includes(insertedBy(changes) ?? '')) {
           throw new Error('QuotaExceededError: IndexedDB write failed');
         }
-        rows.set(intent.id, intent.status);
-        for (const id of superseded) if (rows.has(id)) rows.set(id, 'superseded');
+        writeStatuses(rows, changes);
       },
-      async update(id, status) {
-        if (rows.has(id)) rows.set(id, status);
-      },
-      async remove() {},
     };
     return { persistence, rows };
   }
@@ -2448,7 +2450,7 @@ describe('an emit whose persistence fails', () => {
     await expect(c.emit(spec('i1', A, { status: 'todo' }, 0))).rejects.toThrow(/QuotaExceeded/);
     // the failed intent is gone from memory, so nothing projects it either.
     expect(statusOf(c, asIntentId('i1'))).toBeUndefined();
-    expect(c.project(A)).toBeUndefined();
+    expect(c.project('tasks', A)).toBeUndefined();
 
     // The user, told the save failed, saves again: a new intent id.
     await c.emit(spec('i2', asEntityId('A-retry'), { status: 'todo' }, 0));
@@ -2474,7 +2476,7 @@ describe('an emit whose persistence fails', () => {
     expect(statusOf(c, asIntentId('i2'))).toBeUndefined(); //
     expect(statusOf(c, asIntentId('i1'))).toBe('queued'); //
     expect(table.rows).toEqual(new Map([['i1', 'queued']])); // durable row agrees
-    expect(c.project(A)).toMatchObject({ value: { status: 'blocked' } });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'blocked' } });
 
     await c.flush();
     expect(ops).toEqual(['submit:i1']); //
@@ -2505,7 +2507,7 @@ describe('an emit whose persistence fails', () => {
       'i1:queued',
       'i3:queued',
     ]);
-    expect(c.project(A)).toMatchObject({ value: { status: 'done' } });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'done' } });
   });
 
   it('a flush under way while a replacement fails sends the restored write once, and the rows agree', async () => {
@@ -2513,17 +2515,13 @@ describe('an emit whose persistence fails', () => {
     const rows = new Map<string, string>();
     const insertGate = deferred<void>();
     const persistence: IntentPersistence<Task> = {
-      async insert(intent) {
-        if (intent.id === 'i2') {
+      async write(changes) {
+        if (insertedBy(changes) === 'i2') {
           await insertGate.promise;
           throw new Error('QuotaExceededError: IndexedDB write failed');
         }
-        rows.set(intent.id, intent.status);
+        writeStatuses(rows, changes);
       },
-      async update(id, status) {
-        if (rows.has(id)) rows.set(id, status);
-      },
-      async remove() {},
     };
     const z1Verdict = deferred<ServerResult<Task>>();
     const ops: string[] = [];
@@ -2537,8 +2535,10 @@ describe('an emit whose persistence fails', () => {
           : { type: 'ack', serverRevision: 2, rebaseSiblings: true }
       ),
       initial: createLog<Task>({
-        A: { value: { status: 'todo' }, revision: 1 },
-        B: { value: { status: 'todo' }, revision: 1 },
+        tasks: {
+          A: { value: { status: 'todo' }, revision: 1 },
+          B: { value: { status: 'todo' }, revision: 1 },
+        },
       }),
     });
 
@@ -2577,14 +2577,14 @@ describe('an emit of an id whose first emit is still being stored', () => {
   function gatedStore() {
     const inserts: string[] = [];
     let gate = Promise.withResolvers<void>();
-    const { persistence } = fakePersistence();
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: {
-        ...persistence,
-        async insert(intent) {
-          inserts.push(intent.id);
+        async write(changes) {
+          const inserted = insertedBy(changes);
+          if (inserted === undefined) return;
+          inserts.push(inserted);
           await gate.promise;
         },
       },
@@ -2638,7 +2638,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
     await flushAsync();
     store.settle(new Error('disk full'));
     expect(await progress([...both, other])).toEqual(['disk full', 'disk full', 'waiting']);
-    expect(store.c.project(A)?.value).toEqual({ status: 'todo', note: 'kept' });
+    expect(store.c.project('tasks', A)?.value).toEqual({ status: 'todo', note: 'kept' });
     store.settle();
     await other;
 
@@ -2647,7 +2647,7 @@ describe('an emit of an id whose first emit is still being stored', () => {
     store.settle();
     await retried;
     expect(store.inserts).toEqual(['i1', 'i2', 'i1']);
-    expect(store.c.project(A)?.value).toEqual({ status: 'done', note: 'kept' });
+    expect(store.c.project('tasks', A)?.value).toEqual({ status: 'done', note: 'kept' });
   });
 });
 
@@ -2702,8 +2702,10 @@ describe('overlapping flushes and one entity', () => {
       persistence: fakePersistence().persistence,
       submit: port,
       initial: createLog<Task>({
-        A: { value: { status: 'todo' }, revision: 1 },
-        B: { value: { status: 'todo' }, revision: 1 },
+        tasks: {
+          A: { value: { status: 'todo' }, revision: 1 },
+          B: { value: { status: 'todo' }, revision: 1 },
+        },
       }),
     });
 
@@ -2776,8 +2778,10 @@ describe('a submit that throws', () => {
   });
   const twoEntities = () =>
     createLog<Task>({
-      A: { value: { status: 'todo' }, revision: 1 },
-      B: { value: { status: 'todo' }, revision: 1 },
+      tasks: {
+        A: { value: { status: 'todo' }, revision: 1 },
+        B: { value: { status: 'todo' }, revision: 1 },
+      },
     });
   /** An adapter whose `readRevision` dereferences `body.data`, as a real one does: a 204 throws. */
   const mutation: EntityMutationAdapter = {
@@ -2866,10 +2870,9 @@ describe('flush failures reach the application', () => {
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
       persistence: {
-        ...persistence,
-        async update(id, status, serverRevision, conflict) {
-          if (status === 'pending' && failClaims) throw diskFull;
-          return persistence.update(id, status, serverRevision, conflict);
+        async write(changes) {
+          if (statusWritten(changes) === 'pending' && failClaims) throw diskFull;
+          await persistence.write(changes);
         },
       },
       submit: portReturning({ type: 'retry', retryAfterMs: 10 }),
@@ -2899,8 +2902,10 @@ describe('a write that keeps failing', () => {
   const LATER = asIntentId('a2');
   const twoEntities = () =>
     createLog<Task>({
-      A: { value: { status: 'todo' }, revision: 1 },
-      B: { value: { status: 'todo' }, revision: 1 },
+      tasks: {
+        A: { value: { status: 'todo' }, revision: 1 },
+        B: { value: { status: 'todo' }, revision: 1 },
+      },
     });
   const write = (id: string, entityId: typeof A, change: Partial<Task>) => ({
     id: asIntentId(id),
@@ -2971,7 +2976,7 @@ describe('a write that keeps failing', () => {
     ]);
     expect(c.hasReject()).toBe(true);
     expect(c.listRetrying()).toEqual([]);
-    expect(c.project(A)).toMatchObject({
+    expect(c.project('tasks', A)).toMatchObject({
       value: { status: 'blocked', note: 'after the poison' },
       optimistic: true,
     });
@@ -3035,7 +3040,9 @@ describe('a write that keeps failing', () => {
     expect(ops).toContain('remove:a1');
     expect(c.snapshot().intents.some((it) => it.id === POISON)).toBe(false);
     expect(c.listRejects()).toEqual([]);
-    expect(c.project(A)).toMatchObject({ value: { status: 'todo', note: 'after the poison' } });
+    expect(c.project('tasks', A)).toMatchObject({
+      value: { status: 'todo', note: 'after the poison' },
+    });
     await c.flush();
     expect(sent().at(-1)).toBe('submit:a2');
     expect(statusOf(c, LATER)).toBe('confirmed');
@@ -3059,7 +3066,7 @@ describe('a write that keeps failing', () => {
     await c.discardUnanswered(POISON);
     await c.flush();
     expect(sent().at(-1)).toBe('submit:a3');
-    expect(c.project(A)).toMatchObject({ value: { status: 'archived' } });
+    expect(c.project('tasks', A)).toMatchObject({ value: { status: 'archived' } });
   });
 
   it('does not count a throw while every submit of the flush throws: an offline write is never surfaced', async () => {
@@ -3152,16 +3159,21 @@ describe('a settle while a later emit is still being written', () => {
     const parked = deferred<void>();
     const parkInsertOf = asIntentId('i2'); // its insert waits until the test lets it land
     const persistence: IntentPersistence<Task> = {
-      async insert(intent) {
-        if (intent.id === parkInsertOf) await parked.promise;
-        ops.push(`insert:${intent.id}:expects ${intent.expectedRevision}`);
+      async write(changes) {
+        if (insertedBy(changes) === parkInsertOf) await parked.promise;
+        for (const it of changes) {
+          if (it.op === 'insert') {
+            ops.push(`insert:${it.intent.id}:expects ${it.intent.expectedRevision}`);
+          } else if (it.op === 'update') {
+            const { expectedRevision, serverRevision, status } = it.set;
+            ops.push(
+              expectedRevision === undefined
+                ? `update:${it.ids.join(',')}:${status}:${serverRevision ?? '-'}`
+                : `rebase:${it.ids.join(',')}:expects ${expectedRevision}`
+            );
+          }
+        }
       },
-      async update(id, status, serverRevision, _conflict, rebased) {
-        ops.push(
-          `update:${id}:${status}:${serverRevision ?? '-'}:rebased ${rebased?.join(',') ?? '-'}`
-        );
-      },
-      async remove() {},
     };
     const held = deferred<ServerResult<Task>>();
     const c = createWritePathCoordinator<Task, string>({
@@ -3185,9 +3197,10 @@ describe('a settle while a later emit is still being written', () => {
     await Promise.all([flushing, emitting]);
     expect(statusOf(c, asIntentId('i1'))).toBe('confirmed');
 
-    expect(ops.slice(-2)).toEqual([
+    expect(ops.slice(-3)).toEqual([
       'insert:i2:expects 1',
-      'update:i1:confirmed:2:rebased i2', // after the insert, so the row it rebases exists
+      'update:i1:confirmed:2',
+      'rebase:i2:expects 2', // after the insert, so the row it rebases exists
     ]);
   });
 });
@@ -3218,7 +3231,7 @@ describe('an edit of an unsent create pinned at the projected revision', () => {
     });
     await c.emit(create('create', 1));
     // The natural adopter code: pin the edit at the revision the coordinator projects.
-    const revision = c.project(NOTE)?.revision;
+    const revision = c.project('tasks', NOTE)?.revision;
     await c.emit({
       id: asIntentId('rename'),
       entityTable: 'tasks',
@@ -3258,14 +3271,14 @@ describe('the coordinator base map under sync', () => {
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
       submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
-      initial: createLog<Task>(
-        Object.fromEntries(
+      initial: createLog<Task>({
+        tasks: Object.fromEntries(
           Array.from({ length: B }, (_, i) => [
             `t${i}`,
             { value: { status: `task ${i}` }, revision: 1 },
           ])
-        )
-      ),
+        ),
+      }),
     });
   /** Map entries written while `run` runs: a whole-map copy writes every entry through `set`. */
   async function mapWrites(run: () => Promise<void>): Promise<number> {
@@ -3281,12 +3294,14 @@ describe('the coordinator base map under sync', () => {
   it('a 1-row applySync over a 10k base copies no entries when no snapshot is outstanding', async () => {
     const c = seeded();
     // The first write copies the caller-owned `initial` map once; it is never written in place.
-    await c.applySync(asEntityId('t0'), { status: 'warm' }, 2);
+    await c.applySync('tasks', asEntityId('t0'), { status: 'warm' }, 2);
 
-    const writes = await mapWrites(() => c.applySync(asEntityId('t42'), { status: 'renamed' }, 2));
+    const writes = await mapWrites(() =>
+      c.applySync('tasks', asEntityId('t42'), { status: 'renamed' }, 2)
+    );
 
     expect(writes).toBeLessThan(100); // not O(base): ~1 entry, not 10,000
-    expect(c.snapshot().base.get(asEntityId('t42'))).toEqual({
+    expect(c.snapshot().base.get(rowKey('tasks', asEntityId('t42')))).toMatchObject({
       value: { status: 'renamed' },
       revision: 2,
     });
@@ -3294,7 +3309,7 @@ describe('the coordinator base map under sync', () => {
   });
 
   it('a snapshot taken before a sync and the initial log keep the rows they held', async () => {
-    const initial = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
+    const initial = createLog<Task>({ tasks: { A: { value: { status: 'todo' }, revision: 1 } } });
     const c = createWritePathCoordinator<Task, string>({
       entities: { tasks: 'id' },
       workspaceId: TEST_WS,
@@ -3302,13 +3317,13 @@ describe('the coordinator base map under sync', () => {
       submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial,
     });
-    await c.applySync(A, { status: 'doing' }, 2);
+    await c.applySync('tasks', A, { status: 'doing' }, 2);
     const before = c.snapshot();
-    await c.applySync(A, { status: 'done' }, 3);
+    await c.applySync('tasks', A, { status: 'done' }, 3);
 
-    expect(initial.base.get(A)?.value).toEqual({ status: 'todo' });
-    expect(before.base.get(A)?.value).toEqual({ status: 'doing' });
-    expect(c.snapshot().base.get(A)?.value).toEqual({ status: 'done' });
+    expect(initial.base.get(rowKey('tasks', A))?.value).toEqual({ status: 'todo' });
+    expect(before.base.get(rowKey('tasks', A))?.value).toEqual({ status: 'doing' });
+    expect(c.snapshot().base.get(rowKey('tasks', A))?.value).toEqual({ status: 'done' });
   });
 
   it('a hard delete of an overlay-table row removes the entity from the base', async () => {
@@ -3318,8 +3333,10 @@ describe('the coordinator base map under sync', () => {
       persistence: fakePersistence().persistence,
       submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
       initial: createLog<Task>({
-        A: { value: { status: 'todo' }, revision: 1 },
-        B: { value: { status: 'todo' }, revision: 1 },
+        tasks: {
+          A: { value: { status: 'todo' }, revision: 1 },
+          B: { value: { status: 'todo' }, revision: 1 },
+        },
       }),
     });
     const sink = createSyncBackSink<Task>({ applyChanges: async () => {} }, c, {
@@ -3329,8 +3346,8 @@ describe('the coordinator base map under sync', () => {
     await sink.applyChanges('tasks', [{ op: 'delete', key: { id: 'A' } }]);
     await sink.applyChanges('comments', [{ op: 'delete', key: { id: 'B' } }]);
 
-    expect(c.snapshot().base.has(A)).toBe(false); //
-    expect(c.snapshot().base.has(asEntityId('B'))).toBe(true); // another table's delete
+    expect(c.snapshot().base.has(rowKey('tasks', A))).toBe(false); //
+    expect(c.snapshot().base.has(rowKey('tasks', asEntityId('B')))).toBe(true); // another table's delete
   });
 
   it('follows batch order: an upsert before the delete is dropped, one after it re-creates the row', async () => {
@@ -3339,7 +3356,7 @@ describe('the coordinator base map under sync', () => {
       workspaceId: TEST_WS,
       persistence: fakePersistence().persistence,
       submit: portReturning({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
-      initial: createLog<Task>({ D: { value: { status: 'old' }, revision: 3 } }),
+      initial: createLog<Task>({ tasks: { D: { value: { status: 'old' }, revision: 3 } } }),
     });
     const sink = createSyncBackSink<Task>({ applyChanges: async () => {} }, c, {
       overlayTable: 'tasks',
@@ -3352,8 +3369,8 @@ describe('the coordinator base map under sync', () => {
       { op: 'upsert', row: { id: 'D', status: 'recreated', revision: 1 } },
     ]);
 
-    expect(c.snapshot().base.has(asEntityId('C'))).toBe(false);
-    expect(c.snapshot().base.get(asEntityId('D'))?.revision).toBe(1);
+    expect(c.snapshot().base.has(rowKey('tasks', asEntityId('C')))).toBe(false);
+    expect(c.snapshot().base.get(rowKey('tasks', asEntityId('D')))?.revision).toBe(1);
   });
 });
 
@@ -3363,15 +3380,7 @@ describe('an emit of an intent already in the log', () => {
   it('is ignored: the original is kept, and nothing is persisted, superseded or sent twice', async () => {
     const rows = new Map<string, string>();
     const persistence: IntentPersistence<Task> = {
-      async insert(intent) {
-        // Keyed by intent id, as the durable table is: a second insert of an id fails.
-        if (rows.has(intent.id)) throw new Error('ConstraintError: Key already exists');
-        rows.set(intent.id, intent.status);
-      },
-      async update(id, status) {
-        if (rows.has(id)) rows.set(id, status);
-      },
-      async remove() {},
+      write: async (changes) => writeStatuses(rows, changes),
     };
     const ops: string[] = [];
     const c = createWritePathCoordinator<Task, string>({
@@ -3420,16 +3429,12 @@ describe('overlapping flushes settling different entities', () => {
     const b1Wire = deferred<void>();
     const a1Write = deferred<void>();
     const persistence: IntentPersistence<Task> = {
-      async insert(i) {
-        ops.push(`insert:${i.id}:${i.status}`);
+      async write(changes) {
+        const [first] = changes;
+        const conflict = first?.op === 'update' && first.set.conflict !== undefined;
+        ops.push(`${describeWrite(changes)}${conflict ? ':conflict' : ''}`);
+        if (describeWrite(changes) === 'update:a1:confirmed:2') await a1Write.promise;
       },
-      async update(id, status, serverRevision, conflict) {
-        ops.push(
-          `update:${id}:${status}:${serverRevision ?? '-'}${conflict === undefined ? '' : ':conflict'}`
-        );
-        if (id === 'a1' && status === 'confirmed') await a1Write.promise;
-      },
-      async remove() {},
     };
     const port: IntentSubmitPort<Task> = {
       async submit(intent) {
@@ -3447,8 +3452,10 @@ describe('overlapping flushes settling different entities', () => {
       persistence,
       submit: port,
       initial: createLog<Task>({
-        A: { value: { status: 'todo' }, revision: 1 },
-        B: { value: { status: 'todo' }, revision: 1 },
+        tasks: {
+          A: { value: { status: 'todo' }, revision: 1 },
+          B: { value: { status: 'todo' }, revision: 1 },
+        },
       }),
     });
     await c.emit(spec('a1', A, 1));
@@ -3539,10 +3546,11 @@ describe('emit and a change JSON cannot store', () => {
       workspaceId: TEST_WS,
       initial: base(),
       persistence: {
-        ...persistence,
-        async insert(intent) {
-          stored.push(JSON.stringify(intent.change));
-          await persistence.insert(intent);
+        async write(changes) {
+          for (const it of changes) {
+            if (it.op === 'insert') stored.push(JSON.stringify(it.intent.change));
+          }
+          await persistence.write(changes);
         },
       },
       submit: portReturning({ type: 'reject' }),
@@ -3579,13 +3587,13 @@ describe('emit and a change JSON cannot store', () => {
     ['a cycle', cycle],
   ])('rejects %s and leaves the log untouched', async (_name, value) => {
     const { coordinator, emit, ops } = setup();
-    const before = coordinator.project(A);
+    const before = coordinator.project('tasks', A);
 
     await expect(emit({ status: 'done', note: value })).rejects.toThrow(
       'a change JSON cannot store, at field "note"'
     );
 
-    expect(coordinator.project(A)).toEqual(before);
+    expect(coordinator.project('tasks', A)).toEqual(before);
     expect(coordinator.syncState().pending).toBe(0);
     expect(ops).toEqual([]);
   });
@@ -3621,6 +3629,9 @@ describe('emit and a change JSON cannot store', () => {
     expect(stored.map((row) => JSON.parse(row) as unknown)).toStrictEqual([
       { status: 'done', extra: { zero: 0 } },
     ]);
-    expect(coordinator.project(A)?.value).toStrictEqual({ status: 'done', extra: { zero: 0 } });
+    expect(coordinator.project('tasks', A)?.value).toStrictEqual({
+      status: 'done',
+      extra: { zero: 0 },
+    });
   });
 });

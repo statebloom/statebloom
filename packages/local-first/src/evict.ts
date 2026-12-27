@@ -10,7 +10,7 @@ import {
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
 import { evictHeldWrites, projectNamer, type EvictedEntity } from './evict-quarantine.js';
 import { idKey, UUID_KEY } from './id-key.js';
-import { workspaceOf, type WritePathCoordinator } from './intent/coordinator.js';
+import { internalsOf, type WritePathCoordinator } from './intent/coordinator.js';
 import { clearQuarantine } from './intent/quarantine.js';
 import {
   definedTables,
@@ -530,7 +530,7 @@ export async function revokeWorkspace<V extends object>(
   options: RevokeWorkspaceOptions<V>
 ): Promise<void> {
   const { coordinator, engine, schema, scopedTables, workspaceId } = options;
-  const served = workspaceOf(coordinator);
+  const served = internalsOf(coordinator);
   if (idKey(served.workspaceId) !== idKey(workspaceId)) {
     throw new RevokeWorkspaceError(
       'other-workspace',

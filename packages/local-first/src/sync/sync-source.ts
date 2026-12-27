@@ -1,6 +1,8 @@
 // The sync feed seam behind which sync adapters sit. Any implementation (a sync transport, a test
 // fake, a native feed) satisfies this; the store cannot tell which. The docs site's Local-first data
 // guide prints the code between the docgen-example markers.
+import type { PgliteTransaction } from '../engine.js';
+
 export type Unsubscribe = () => void;
 
 /**
@@ -41,3 +43,25 @@ export interface SyncSource {
   start(sink: SyncSink): Promise<Unsubscribe>;
 }
 // docgen-example:end sync-source
+
+/**
+ * A `SyncSink` that writes each batch in one transaction and lets the caller write in it too.
+ * `createSyncBackSink` stores a batch and what it does to the intent log together over one, which
+ * `createBaseTableSink` is.
+ */
+export interface TransactionalSyncSink extends SyncSink {
+  /**
+   * `applyChanges`, with `also` run in the same transaction, for an empty batch too. What `also`
+   * writes is stored together with the rows; when either throws, nothing is. Call `also` once. The
+   * coordinator waits for this, so do not wait for a write of the coordinator in it.
+   */
+  applyChangesWith(
+    table: string,
+    changes: ReadonlyArray<RowChange>,
+    also: (tx: Pick<PgliteTransaction, 'query'>) => Promise<void>
+  ): Promise<void>;
+}
+
+export function isTransactional(sink: SyncSink): sink is TransactionalSyncSink {
+  return 'applyChangesWith' in sink;
+}
