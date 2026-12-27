@@ -41,7 +41,7 @@ import {
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
-import { checkboxResetHooks } from './checkbox-reset.js';
+import { checkboxGroupHooks } from './checkbox-group-hooks.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel, requiredMarker } from './field-label.js';
 import { defineElement } from '@statebloom/view/view';
@@ -144,6 +144,9 @@ const ariaCheckedOf = (state: CheckboxState): 'false' | 'mixed' | 'true' => {
   return state === 'checked' ? 'true' : 'false';
 };
 
+/** The form state the browser keeps for an unchecked box. */
+const UNCHECKED_STATE = 'unchecked';
+
 let checkboxSeq = 0;
 
 /** `<sb-checkbox>`: a form-associated checkbox. */
@@ -166,7 +169,20 @@ export class CheckboxElement extends FormAssociatedElement<
 
   public override formResetCallback(): void {
     super.formResetCallback();
-    checkboxResetHooks.get(this)?.();
+    checkboxGroupHooks.get(this)?.reset?.();
+  }
+
+  public override formStateRestoreCallback(
+    state: File | FormData | string | null,
+    mode: 'autocomplete' | 'restore'
+  ): void {
+    super.formStateRestoreCallback(state, mode);
+    checkboxGroupHooks.get(this)?.restored?.(this.draft.checked);
+  }
+
+  // A group's "select all" box only shows what its items are.
+  protected override restoresFormState(): boolean {
+    return checkboxGroupHooks.get(this)?.reset === undefined;
   }
 
   // `required` is not a native attribute on the `<button role="checkbox">`, so the host reports a
@@ -228,10 +244,15 @@ export class CheckboxElement extends FormAssociatedElement<
     return this.currentConfiguration.value ?? 'on';
   }
 
-  // The stored form value is the configured value when checked and absent when not (above), so a
-  // restored state is "checked" iff it is present. A restored checkbox is not indeterminate.
+  // Not the form value: a disabled box submits nothing but has a choice, and Chromium does not run the
+  // restore callback for a `null` state, which would bring an unchecked box back checked.
+  protected override restorableState(draft: CheckboxDraft): string {
+    return draft.checked ? 'checked' : UNCHECKED_STATE;
+  }
+
+  // A restored checkbox is not indeterminate.
   protected override restoreDraft(_draft: CheckboxDraft, state: string | null): CheckboxDraft {
-    return { checked: state !== null, indeterminate: false };
+    return { checked: state !== null && state !== UNCHECKED_STATE, indeterminate: false };
   }
 
   protected template(): TemplateResult {
