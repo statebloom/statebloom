@@ -1,6 +1,7 @@
 // The pull request scan (.github/workflows/disclosure-pr.yml) runs only the base commit's scripts,
 // and reads both allowlists from the base checkout, never from the pull request's head: a head that
-// adds an allowlist row for its own finding still fails. The commands are taken from the workflow
+// adds an allowlist row for its own finding still fails. A fork's pull request is scanned with the
+// built-in rules alone and never gets the private ones. The commands are taken from the workflow
 // as written and run against a fixture laid out as the job lays out its runner: `base/` (the
 // checkout), `head/` (the head commit's files) and `head-files` (its file list).
 
@@ -38,7 +39,10 @@ function runCommands(text: string): string[] {
   return commands;
 }
 
-const commands = runCommands(readFileSync(WORKFLOW, 'utf8'));
+const workflow = readFileSync(WORKFLOW, 'utf8');
+const commands = runCommands(workflow);
+/** The workflow's steps, as written. */
+const steps = workflow.slice(workflow.indexOf('    steps:\n')).split(/^(?= {6}- )/m);
 const scriptRuns = commands.filter((command) => /\bnode\s/.test(command));
 const EMAIL = ['jane.doe', 'acme.dev'].join('@');
 
@@ -80,19 +84,45 @@ describe('disclosure-pr.yml', () => {
   it('runs the scan and the import check, and only scripts of the base checkout', () => {
     expect(
       scriptRuns.map((command) => /scripts\/disclosure\/([\w-]+\.mjs)/.exec(command)?.[1])
-    ).toEqual(['scan-forbidden.mjs', 'check-imports.mjs']);
+    ).toEqual(['scan-forbidden.mjs', 'scan-forbidden.mjs', 'check-imports.mjs']);
     for (const command of scriptRuns) {
       expect(command).toMatch(/^node base\/scripts\/disclosure\/[\w-]+\.mjs /);
       expect(command).toMatch(/--allow base\/scripts\/disclosure\/(?:allow|imports-allow)\.tsv /);
     }
   });
 
-  it.each([0, 1])("fails command %i on a finding the head's own allowlist accepts", (index) => {
+  it('gives the private rules to a branch of this repository only', () => {
+    const HEAD = 'github.event.pull_request.head.repo.full_name';
+    const scans = steps.filter((step) => step.includes('scan-forbidden.mjs'));
+    expect(scans).toHaveLength(2);
+    const [fork, own] = scans;
+    expect(fork).toContain(`if: ${HEAD} != github.repository\n`);
+    expect(fork).toContain('--public-only');
+    expect(own).toContain(`if: ${HEAD} == github.repository\n`);
+    expect(own).not.toContain('--public-only');
+    // The secret is read once in the workflow: in the step a fork's pull request skips.
+    expect(workflow.split('secrets.')).toHaveLength(2);
+    expect(own).toContain('FORBIDDEN_PATTERNS: ${{ secrets.FORBIDDEN_PATTERNS }}');
+  });
+
+  it("tells a fork's scan nothing about a private rule, even with the rules in its environment", () => {
+    const allow = 'docs/a.md\temail\tAccepted on main.\n';
+    const clean = runInRunner(scriptRuns[0], runnerTemp({ allow, imports: '' }));
+    const temp = runnerTemp({ allow, imports: '' });
+    writeFileSync(join(temp, 'head/docs/a.md'), `Contact ${EMAIL}.\nacme_secret\n`);
+    const matching = runInRunner(scriptRuns[0], temp);
+    expect(matching.status).toBe(0);
+    expect(matching.stderr).toBe(clean.stderr);
+    expect(matching.stdout).toBe(clean.stdout);
+    expect(runInRunner(scriptRuns[1], temp).status).toBe(1);
+  });
+
+  it.each([0, 1, 2])("fails command %i on a finding the head's own allowlist accepts", (index) => {
     const result = runInRunner(scriptRuns[index], runnerTemp({ allow: '', imports: '' }));
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(1);
   });
 
-  it.each([0, 1])("passes command %i on a finding the base's allowlist accepts", (index) => {
+  it.each([0, 1, 2])("passes command %i on a finding the base's allowlist accepts", (index) => {
     const temp = runnerTemp({
       allow: 'docs/a.md\temail\tAccepted on main.\n',
       imports: 'src/main.ts\tleft-pad\tAccepted on main.\n',
@@ -101,7 +131,7 @@ describe('disclosure-pr.yml', () => {
     expect(result.status, `${result.stdout}${result.stderr}`).toBe(0);
   });
 
-  it.each([0, 1])('passes command %i when the head no longer needs a base row', (index) => {
+  it.each([0, 1, 2])('passes command %i when the head no longer needs a base row', (index) => {
     const temp = runnerTemp({
       allow: 'docs/a.md\temail\tAccepted on main.\nREADME.md\temail\tGone in the head.\n',
       imports: 'src/main.ts\tleft-pad\tAccepted on main.\nsrc/old.ts\tx\tGone in the head.\n',

@@ -77,7 +77,8 @@ jobs:
     # On a push to main: the tracked text files against the built-in rules (local home and volume
     # paths, email addresses outside the example domains, links to another repository's issues or
     # pull requests) and the private rules in the FORBIDDEN_PATTERNS repository secret. A finding
-    # prints the file, line, rule id and the line's text, never a pattern. A missing secret fails
+    # of a built-in rule prints the file, line, rule id and the line's text; for a private rule the log
+    # says only that one matched (`--show-private` shows the place, locally). A missing secret fails
     # the job (exit 2). Remedy: remove the text in a follow-up commit; the pushed commit stays in
     # history. Text that is meant to be public gets a row in scripts/disclosure/allow.tsv.
     name: No forbidden text on main

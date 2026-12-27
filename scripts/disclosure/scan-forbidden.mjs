@@ -4,9 +4,11 @@
 // reference to an issue or pull request in another repository, or a match for one of the
 // maintainers' private rules.
 //
-// Usage: node scripts/disclosure/scan-forbidden.mjs [--public-only] [--files <list>] [--allow <tsv>] [--allow-stale] <dir>
+// Usage: node scripts/disclosure/scan-forbidden.mjs [--public-only | --show-private] [--files <list>] [--allow <tsv>] [--allow-stale] <dir>
 //   (pnpm run check:disclosure runs it with --public-only on the repository root)
 //   --public-only  apply the built-in rules alone; without it FORBIDDEN_PATTERNS must be set
+//   --show-private print a private rule's findings in full, for a maintainer's own terminal; refused
+//                  in GitHub Actions, whose logs are public
 //   --files        the files to scan, one per line or NUL-separated (`git ls-tree -r -z --name-only`);
 //                  by default `git ls-files` when <dir> is a work tree, else a walk of <dir>
 //   --allow        the allowlist (default: <dir>/scripts/disclosure/allow.tsv; absent means empty).
@@ -16,8 +18,10 @@
 //                  judges the base's rows against the head, which may have removed the text
 // Exit: 0 clean; 1 findings or a stale allowlist row; 2 bad usage or configuration.
 //
-// Output: one `path:line: [rule-id] text` line per finding, the line trimmed to 140 characters. A
-// rule's pattern is never printed, so a private rule stays private in a public CI log.
+// Output: one `path:line: [rule-id] text` line per finding of a built-in rule, the line trimmed to
+// 140 characters. For the private rules it says at most that one matched, or that an allowlist row
+// for one is stale: never the text, the place, the id, or how many findings or rules there are. A
+// rule's pattern is never printed, and neither is the content of a malformed line.
 //
 // FORBIDDEN_PATTERNS holds one rule per line, `<id><TAB>/<regex>/<flags>`; blank lines and lines
 // starting with `#` are ignored. A malformed line exits 2 naming its line number only. The rules
@@ -32,7 +36,7 @@ import { runGuard, UsageError } from '../statebloom-guards/lib.mjs';
 import { applyAllowlist, listFiles, readAllowlist } from './lib.mjs';
 
 const USAGE =
-  'usage: scan-forbidden.mjs [--public-only] [--files <list>] [--allow <tsv>] [--allow-stale] <dir> (exit 0 clean, 1 findings, 2 usage)';
+  'usage: scan-forbidden.mjs [--public-only | --show-private] [--files <list>] [--allow <tsv>] [--allow-stale] <dir> (exit 0 clean, 1 findings, 2 usage)';
 export const ALLOW_FILE = 'scripts/disclosure/allow.tsv';
 const MAX_TEXT = 140;
 const RULE_ID = /^[\w.-]+$/;
@@ -129,6 +133,7 @@ export function main(argv, env = process.env) {
   const { values, positionals } = parseCliArgs(
     {
       'public-only': { type: 'boolean' },
+      'show-private': { type: 'boolean' },
       files: { type: 'string' },
       allow: { type: 'string' },
       'allow-stale': { type: 'boolean' },
@@ -139,6 +144,11 @@ export function main(argv, env = process.env) {
   const root = resolve(positionals[0]);
 
   const publicOnly = values['public-only'] === true;
+  const showPrivate = values['show-private'] === true;
+  if (showPrivate && publicOnly) throw new UsageError(USAGE);
+  if (showPrivate && env.GITHUB_ACTIONS) {
+    throw new UsageError('--show-private is refused in GitHub Actions: its logs are public');
+  }
   let rules = PUBLIC_RULES;
   if (!publicOnly) {
     const text = env.FORBIDDEN_PATTERNS ?? '';
@@ -167,22 +177,38 @@ export function main(argv, env = process.env) {
   if (scanned === 0) throw new UsageError(`no text file to scan under ${root}`);
 
   const { reported, stale: unmatched, accepted } = applyAllowlist(judged, findings);
-  for (const f of reported) console.log(`${f.path}:${f.line}: [${f.key}] ${f.text}`);
+  const builtIn = new Set(PUBLIC_RULES.map((rule) => rule.id));
+  const shown = (key) => showPrivate || builtIn.has(key);
+  const shownReported = reported.filter((f) => shown(f.key));
+  for (const f of shownReported) console.log(`${f.path}:${f.line}: [${f.key}] ${f.text}`);
   const staleFails = values['allow-stale'] !== true;
   const stale = staleFails ? unmatched : [];
+  const shownStale = stale.filter((row) => shown(row.key));
   for (const row of unmatched) {
+    if (!shown(row.key)) continue;
     const message = `${allow.name}:${row.line}: [stale-allow] ${row.path} [${row.key}] has no finding`;
     if (staleFails) console.log(`${message}; delete the row`);
     else console.error(`${message} in this tree (not an error with --allow-stale)`);
   }
   for (const { row, count } of accepted) {
+    if (!shown(row.key)) continue;
     console.error(`allowed: ${row.path} [${row.key}] ${count} line(s): ${row.reason}`);
   }
 
-  const mode = publicOnly ? 'built-in rules only' : `${rules.length} rules`;
+  if (shownReported.length < reported.length) {
+    console.log('A private rule matched. A maintainer can see where with --show-private, locally.');
+  }
+  if (shownStale.length < stale.length) {
+    console.log(
+      `${allow.name} has a stale row for a private rule. A maintainer can see which with --show-private, locally.`
+    );
+  }
+
+  const mode = publicOnly ? 'built-in rules only' : 'built-in and private rules';
   if (reported.length > 0 || stale.length > 0) {
+    const scope = showPrivate || publicOnly ? '' : ' of the built-in rules';
     console.error(
-      `scan-forbidden: ${reported.length} finding(s), ${stale.length} stale allowlist row(s) in ${scanned} files (${mode}). ` +
+      `scan-forbidden: ${shownReported.length} finding(s), ${shownStale.length} stale allowlist row(s)${scope} in ${scanned} files (${mode}). ` +
         `Remove the text, or add a row to ${ALLOW_FILE} (path, rule id, reason) when it is meant to be public.`
     );
     return 1;

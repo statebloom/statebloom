@@ -40,10 +40,13 @@ function fixture(files: Record<string, string | Buffer>): string {
   return root;
 }
 
-function scan(args: string[], patterns?: string) {
+function scan(args: string[], patterns?: string, inActions = false) {
   const env = { ...process.env };
   delete env.FORBIDDEN_PATTERNS;
   if (patterns !== undefined) env.FORBIDDEN_PATTERNS = patterns;
+  // This suite runs in CI too, where `--show-private` is refused.
+  delete env.GITHUB_ACTIONS;
+  if (inActions) env.GITHUB_ACTIONS = 'true';
   const result = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', env });
   return { status: result.status, stdout: result.stdout, out: `${result.stdout}${result.stderr}` };
 }
@@ -106,12 +109,52 @@ describe('scan-forbidden built-in rules', () => {
 });
 
 describe('scan-forbidden private rules', () => {
-  it('reports a private match by id, never by pattern', () => {
+  const MATCHED =
+    'A private rule matched. A maintainer can see where with --show-private, locally.\n';
+
+  it('says that a private rule matched, and nothing about the match or the rules', () => {
+    const one = scan([fixture({ ...CLEAN, 'src/a.ts': `x = '${PRIVATE_TERM}';\n` })], PATTERNS);
+    expect(one.status).toBe(1);
+    expect(one.stdout).toBe(MATCHED);
+    for (const hidden of [PRIVATE_TERM, PRIVATE_SOURCE, 'acme-1', 'src/a.ts']) {
+      expect(one.out).not.toContain(hidden);
+    }
+    // More matches, in another place, under more rules: the same output.
+    const many = scan(
+      [fixture({ ...CLEAN, 'b.md': `${PRIVATE_TERM}\nother_secret\n${PRIVATE_TERM}\n` })],
+      `${PATTERNS}acme-2\t/other_secret/\n`
+    );
+    expect(many).toEqual(one);
+  });
+
+  it('still shows a built-in finding beside a private match', () => {
+    const result = scan([fixture({ 'a.md': `${EMAIL}\n${PRIVATE_TERM}\n` })], PATTERNS);
+    expect(result.stdout).toBe(`a.md:1: [email] ${EMAIL}\n${MATCHED}`);
+    expect(result.out).toContain('1 finding(s)');
+    expect(result.out).not.toContain('acme-1');
+  });
+
+  it('shows a private match in full with --show-private, never the pattern', () => {
     const root = fixture({ ...CLEAN, 'src/a.ts': `const x = '${PRIVATE_TERM}';\n` });
-    const result = scan([root], PATTERNS);
+    const result = scan(['--show-private', root], PATTERNS);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe(`src/a.ts:1: [acme-1] const x = '${PRIVATE_TERM}';\n`);
     expect(result.out).not.toContain(PRIVATE_SOURCE);
+  });
+
+  it('refuses --show-private in GitHub Actions and with --public-only', () => {
+    const root = fixture({ 'a.md': PRIVATE_TERM });
+    const inActions = scan(['--show-private', root], PATTERNS, true);
+    expect(inActions.status).toBe(2);
+    expect(inActions.out).not.toContain(PRIVATE_TERM);
+    expect(scan(['--show-private', '--public-only', root], PATTERNS).status).toBe(2);
+  });
+
+  it('does not say how many rules there are', () => {
+    const root = fixture(CLEAN);
+    const one = scan([root], PATTERNS);
+    expect(one.status).toBe(0);
+    expect(scan([root], `${PATTERNS}acme-2\t/other_secret/\n`)).toEqual(one);
   });
 
   it('passes a tree without a private match', () => {
@@ -168,7 +211,10 @@ describe('scan-forbidden allowlist', () => {
 
   it('accepts a listed private finding', () => {
     const root = fixture({ 'a.md': PRIVATE_TERM, [ALLOW]: 'a.md\tacme-1\tA reason.\n' });
-    expect(scan([root], PATTERNS).status).toBe(0);
+    const result = scan([root], PATTERNS);
+    expect(result.status).toBe(0);
+    expect(result.out).not.toContain('acme-1');
+    expect(scan(['--show-private', root], PATTERNS).out).toContain('allowed: a.md [acme-1]');
   });
 
   it('still reports another rule or file', () => {
@@ -191,8 +237,20 @@ describe('scan-forbidden allowlist', () => {
 
   it('fails on a stale private row when the private rules apply, and skips it without them', () => {
     const root = fixture({ ...CLEAN, [ALLOW]: 'README.md\tacme-1\tA reason.\n' });
-    expect(scan([root], PATTERNS).status).toBe(1);
+    const result = scan([root], PATTERNS);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`${ALLOW} has a stale row for a private rule.`);
+    expect(result.out).not.toContain('acme-1');
     expect(scan(['--public-only', root]).status).toBe(0);
+  });
+
+  it('says nothing about a private row under --allow-stale, stale or not', () => {
+    const base = join(fixture({ 'allow.tsv': 'a.md\tacme-1\tA reason.\n' }), 'allow.tsv');
+    const args = ['--allow', base, '--allow-stale'];
+    const stale = scan([...args, fixture({ 'a.md': 'Nothing.\n' })], PATTERNS);
+    const matching = scan([...args, fixture({ 'a.md': PRIVATE_TERM })], PATTERNS);
+    expect(stale.status).toBe(0);
+    expect(matching).toEqual(stale);
   });
 
   it.each([
