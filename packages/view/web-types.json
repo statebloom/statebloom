@@ -504,7 +504,16 @@
                 "type": "string"
               }
             }
-          ]
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "placement",
+                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
+                "type": "Placement"
+              }
+            ]
+          }
         },
         {
           "name": "sb-menu",
@@ -517,7 +526,16 @@
                 "type": "string"
               }
             }
-          ]
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "placement",
+                "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected.",
+                "type": "Placement"
+              }
+            ]
+          }
         },
         {
           "name": "sb-menubar",
@@ -717,7 +735,7 @@
             "properties": [
               {
                 "name": "align",
-                "description": "Where, relative to the trigger, the content is aligned.",
+                "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected.",
                 "type": "'center' | 'end' | 'start'"
               }
             ]
@@ -915,6 +933,11 @@
           "js": {
             "properties": [
               {
+                "name": "duration",
+                "description": "How long a success toast without an action stays, in milliseconds, or `off`. 5000 for no value or one that is neither. Not reflected.",
+                "type": "number | 'off'"
+              },
+              {
                 "name": "messages",
                 "description": "Overrides the built-in text for this element.",
                 "type": "Partial<ToasterMessages> | undefined"
@@ -938,7 +961,7 @@
             "properties": [
               {
                 "name": "placement",
-                "description": "The preferred side, per floating-ui's `Placement` union.",
+                "description": "The preferred side of the trigger. `top` for no value or one that is no placement. A write moves an open popup. Not reflected.",
                 "type": "Placement"
               }
             ]
@@ -1165,6 +1188,16 @@
                 "name": "messages",
                 "description": "Overrides the built-in text for this element.",
                 "type": "Partial<ResizableMessages> | undefined"
+              },
+              {
+                "name": "decreaseLabel",
+                "description": "The name of the generated decrease button; the built-in text without one. Not reflected.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "increaseLabel",
+                "description": "The name of the generated increase button; the built-in text without one. Not reflected.",
+                "type": "string | undefined"
               },
               {
                 "name": "orientation",

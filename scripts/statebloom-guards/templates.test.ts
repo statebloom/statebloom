@@ -172,6 +172,17 @@ export class View {
     expect(rulesOf('<sb-input .value=${live(5)}></sb-input>')).toEqual(['wrong-type']);
   });
 
+  it('binds the property behind an attribute of an element without a declaration', () => {
+    const overlays = "import '@statebloom/view/overlays';\n";
+    expect(
+      rulesOf(
+        "<sb-menu .placement=${'top-end'}></sb-menu><sb-context-menu .placement=${'top'}></sb-context-menu><sb-tooltip .placement=${'left'}></sb-tooltip><sb-popover .align=${'end'}></sb-popover><sb-toaster .duration=${'off'}></sb-toaster><sb-resizable .decreaseLabel=${'Less'} .increaseLabel=${'More'}></sb-resizable>",
+        overlays
+      )
+    ).toEqual([]);
+    expect(rulesOf("<sb-menu .placement=${'up'}></sb-menu>", overlays)).toEqual(['wrong-type']);
+  });
+
   it('gives a handler the type of its event', () => {
     expect(
       rulesOf('<sb-pagination @page-change=${(event) => event.detail.pge}></sb-pagination>')

@@ -242,7 +242,7 @@ An element published by `@statebloom/view` or `@statebloom/ui` follows
 - has an attribute of its own, so that HTML can set it up;
 - declares every event it fires, and fires every event it declares;
 - has no `on…` property and no name of an `HTMLElement` member with another meaning;
-- has booleans that are false by default, each attribute with its property;
+- has a property for every attribute, and booleans that are false by default;
 - for a catalog element, gets a row in the ADR's tables first, then the same row in
   `scripts/component-contract.json`. The ADR is the source, and the check fails when the two differ.
   A compound primitive needs no row; it spells its names as the ADR does;

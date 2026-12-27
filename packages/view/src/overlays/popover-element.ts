@@ -72,7 +72,7 @@ const PLACEMENT_BY_ALIGN: Record<'center' | 'end' | 'start', Placement> = {
  * Consumers render the children declaratively; this element wires the behavior on connect.
  *
  * The `align` attribute (`center`, `end` or `start`) says where, relative to the trigger, the content is
- * aligned. It is read once, on connect.
+ * aligned. An absent or invalid value is `center`, and a change moves open content.
  */
 export class PopoverElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
@@ -93,13 +93,28 @@ export class PopoverElement extends HTMLElementBase {
   // Behind an accessor, which Svelte needs to write a property of a custom element.
   #align: 'center' | 'end' | 'start' = 'center';
 
-  /** Where, relative to the trigger, the content is aligned. */
+  /** Where, relative to the trigger, the content is aligned. `center` for no value or an invalid
+   * one. A write moves open content. Not reflected. */
   public get align(): 'center' | 'end' | 'start' {
     return this.#align;
   }
 
   public set align(next: 'center' | 'end' | 'start') {
-    this.#align = next;
+    this.#alignTo(next);
+  }
+
+  public static get observedAttributes(): readonly string[] {
+    return ['align'];
+  }
+
+  // The field, and no accessor: before the upgrade is done, an own `align` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#alignTo(value);
+  }
+
+  #alignTo(value: unknown): void {
+    this.#align = value === 'end' || value === 'start' ? value : 'center';
+    if (this.anchor.active) this.anchor.start();
   }
 
   public connectedCallback(): void {
@@ -109,10 +124,6 @@ export class PopoverElement extends HTMLElementBase {
     if (!this.trigger || !this.content) {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
-    }
-    const align = this.getAttribute('align');
-    if (align === 'center' || align === 'end' || align === 'start') {
-      this.align = align;
     }
     // `manual` so the browser does not light-dismiss behind our back; we own dismissal below. No
     // `data-state` seed on the content: this primitive writes it there on first open only.

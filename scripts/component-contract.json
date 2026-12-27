@@ -367,6 +367,10 @@
   },
   "additions": [
     {
+      "reason": "`defer-hydration` is the marker a server writes and the host removes (ADR-0041 §4). The element is inactive while it is there, so it is no option to set.",
+      "attributeOnly": ["defer-hydration"]
+    },
+    {
       "reason": "Every declared element has these (ADR-0041, above the tables), and reports its pending render.",
       "attributes": ["defer-hydration", "test-id", "root-class"],
       "properties": ["testId", "rootClass", "messages", "updateComplete"]
@@ -422,6 +426,24 @@
     "names": ["inputMode", "enterKeyHint", "inputmode", "enterkeyhint"]
   },
   "exceptions": [
+    {
+      "element": "sb-button",
+      "rule": "property",
+      "name": "form",
+      "reason": "HTML's `form` property is the form element and is read-only. The attribute takes its id and is written in HTML, as on a `<button>`."
+    },
+    {
+      "element": "sb-resizable",
+      "rule": "property",
+      "name": "aria-label",
+      "reason": "HTML's own `ariaLabel` property, which every element has, writes the attribute."
+    },
+    {
+      "element": "sb-resizable",
+      "rule": "property",
+      "name": "aria-labelledby",
+      "reason": "HTML has no string property for it: `ariaLabelledByElements` takes elements. A later write of the attribute takes effect."
+    },
     {
       "element": "sb-menubar",
       "rule": "attributes",

@@ -19,7 +19,7 @@
 //   on-property       no attribute or property starts with `on`
 //   html-member       no name of an `HTMLElement` member or global attribute is used with another meaning
 //   boolean-default   a boolean is false by default
-//   boolean-property  a boolean attribute has a property
+//   property          an attribute has a property
 //   vocabulary        an element of the ADR's tables has the names of its row and no others; any other
 //                     element spells its names as the ADR does and brings back none it retired
 // and, for the conformance page, a row and markup for every element, in both forms where the ADR gives
@@ -209,6 +209,9 @@ export function contractProblems({ contract, htmlMembers, modules }) {
   const propertyOf = (attribute) => contract.propertyNames.names[attribute] ?? camel(attribute);
   const sameMeaning = new Set(contract.htmlMembersWithTheSameMeaning.names);
   const retired = new Set(contract.retiredNames.names);
+  const attributeOnly = new Set(
+    contract.additions.flatMap((entry) => (entry.reason?.trim() ? (entry.attributeOnly ?? []) : []))
+  );
   const shipped = new Set();
 
   for (const { declarations, fired, path: modulePath } of modules) {
@@ -284,15 +287,14 @@ export function contractProblems({ contract, htmlMembers, modules }) {
         }
         if (
           kind === 'attribute' &&
-          type?.text === 'boolean' &&
-          !everywhere.has(name) &&
+          !attributeOnly.has(name) &&
           !memberNames.has(propertyOf(name))
         ) {
           report(
             tag,
-            'boolean-property',
+            'property',
             name,
-            `has the boolean attribute \`${name}\` and no property \`${propertyOf(name)}\`, so a template cannot bind it.`
+            `has the attribute \`${name}\` and no property \`${propertyOf(name)}\`, so code cannot set it as HTML can.`
           );
         }
         if (retired.has(name)) {

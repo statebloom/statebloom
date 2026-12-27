@@ -16,6 +16,7 @@ import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { parsePlacement } from './placement.js';
 import { initPopoverContent, setPopoverVisible } from './popover-visibility.js';
 
 /**
@@ -44,7 +45,7 @@ const HOVER_CLOSE_GRACE_MS = 200;
  *
  * `placement` (`top` default, any floating-ui placement) sets the preferred side; the owned anchor
  * engine flips/shifts it into view. The content is styled by the consumer off `[data-state='open']`.
- * The attribute is read once, on connect.
+ * The content is positioned again when `placement` changes while it is open.
  */
 export class TooltipElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
@@ -66,13 +67,28 @@ export class TooltipElement extends HTMLElementBase {
     reference: () => this.trigger,
   });
 
-  /** The preferred side, per floating-ui's `Placement` union. */
+  /** The preferred side of the trigger. `top` for no value or one that is no placement. A write
+   * moves an open popup. Not reflected. */
   public get placement(): Placement {
     return this.#placement;
   }
 
   public set placement(next: Placement) {
-    this.#placement = next;
+    this.#place(next);
+  }
+
+  public static get observedAttributes(): readonly string[] {
+    return ['placement'];
+  }
+
+  // The field, and no accessor: before the upgrade is done, an own `placement` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#place(value);
+  }
+
+  #place(value: unknown): void {
+    this.#placement = parsePlacement(value, 'top');
+    if (this.anchor.active) this.anchor.start();
   }
 
   public connectedCallback(): void {
@@ -82,10 +98,6 @@ export class TooltipElement extends HTMLElementBase {
     if (!this.trigger || !this.content) {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
-    }
-    const placement = this.getAttribute('placement');
-    if (placement) {
-      this.placement = placement as Placement;
     }
     const id = initPopoverContent(this.content, 'sb-tooltip', { role: 'tooltip' });
     // Reset `open` to match the closed DOM just re-initialized above. Otherwise a disconnect while

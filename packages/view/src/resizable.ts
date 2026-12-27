@@ -64,7 +64,6 @@ import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { upgradeProperties } from './upgrade-properties.js';
-import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** The separator's orientation, written verbatim into `aria-orientation`. `'vertical'` is a vertical
  * bar between side-by-side panes; `'horizontal'` is a horizontal bar between stacked panes. Read the
@@ -100,11 +99,6 @@ function numberAttribute(raw: string | null, fallback: number): number {
  * for the DOM contract, the SC 2.5.7 rationale, and the RTL model.
  */
 export class ResizableElement extends HTMLElementBase {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{
-    readonly 'decrease-label': string;
-    readonly 'increase-label': string;
-  }>;
-
   #primary: HTMLElement | null = null;
   #secondary: HTMLElement | null = null;
   #handle: HTMLElement | null = null;
@@ -122,6 +116,8 @@ export class ResizableElement extends HTMLElementBase {
   /** Step controls whose `aria-disabled` this element wrote. */
   readonly #boundSteps = new WeakSet<HTMLElement>();
   #value = DEFAULT_VALUE;
+  #decreaseLabel: string | undefined;
+  #increaseLabel: string | undefined;
   /** The position to restore on the next `Enter`, or `null` when not collapsed. */
   #collapsedFrom: number | null = null;
   /** The captured pointer's id while a drag is in progress, else `null`. */
@@ -170,6 +166,26 @@ export class ResizableElement extends HTMLElementBase {
 
   public set messages(messages: Partial<ResizableMessages> | undefined) {
     this.#messages.override = messages;
+  }
+
+  /** The name of the generated decrease button; the built-in text without one. Not reflected. */
+  public get decreaseLabel(): string | undefined {
+    return this.#decreaseLabel;
+  }
+
+  public set decreaseLabel(next: string | undefined) {
+    this.#decreaseLabel = next;
+    this.#labelGeneratedSteps();
+  }
+
+  /** The name of the generated increase button; the built-in text without one. Not reflected. */
+  public get increaseLabel(): string | undefined {
+    return this.#increaseLabel;
+  }
+
+  public set increaseLabel(next: string | undefined) {
+    this.#increaseLabel = next;
+    this.#labelGeneratedSteps();
   }
 
   /** The separator's orientation (see {@link ResizableOrientation}). Defaults to `'vertical'`. */
@@ -231,7 +247,16 @@ export class ResizableElement extends HTMLElementBase {
     // A `value` written before the tag was defined is re-applied while still disconnected, so it
     // lands as a pre-connect assignment: silent, clamped below, and outranking the attribute.
     if (!this.#initialised) {
-      upgradeProperties(this, ['messages', 'orientation', 'min', 'max', 'step', 'value']);
+      upgradeProperties(this, [
+        'decreaseLabel',
+        'increaseLabel',
+        'messages',
+        'orientation',
+        'min',
+        'max',
+        'step',
+        'value',
+      ]);
     }
     this.#connected = true;
     this.#messages.connect();
@@ -264,6 +289,9 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   public attributeChangedCallback(name: string, _old: string | null, value: string | null): void {
+    // The fields, and no accessor: before the upgrade is done, an own property still shadows it.
+    if (name === 'decrease-label') this.#decreaseLabel = value ?? undefined;
+    else if (name === 'increase-label') this.#increaseLabel = value ?? undefined;
     // Before the first connect the element has no light DOM to act on, so every pre-connect mutation
     // is a no-op here (the first `connectedCallback` reads the attributes authoritatively). After it,
     // a `value` written while detached still lands, silently, with no listener to tell.
@@ -401,7 +429,7 @@ export class ResizableElement extends HTMLElementBase {
     const controls = this.#steps.filter((c) => c.dataset.resizableGenerated !== undefined);
     for (const control of controls) {
       const decrease = control.dataset.resizableStep === 'decrease';
-      const label = this.getAttribute(decrease ? 'decrease-label' : 'increase-label');
+      const label = decrease ? this.#decreaseLabel : this.#increaseLabel;
       const { text } = this.#messages;
       control.setAttribute('aria-label', label ?? (decrease ? text.decrease : text.increase));
     }

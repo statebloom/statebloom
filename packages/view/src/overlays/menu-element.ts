@@ -29,18 +29,19 @@ import { stopWaitingForParts, whenPartsArrive } from '../late-parts.js';
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import { upgradeProperties } from '../upgrade-properties.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { nameCheck } from '../name-check-gate.js';
 import { checkNestedMenu } from '../nested-menu-check.js';
 import type { Dispose } from '../signals.js';
 import { MenuTree, setOpenerState } from './menu-tree.js';
+import { parsePlacement } from './placement.js';
 import {
   initPopoverContent,
   listenOutsidePointer,
   nameFromTrigger,
   setPopoverVisible,
 } from './popover-visibility.js';
-import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 /**
  * Headless menu element. Light-DOM contract (each item's own click listener runs when it is
@@ -70,14 +71,13 @@ import type { AttributesWithoutProperty, templateSurface } from '../template-che
  * builds warn about it (SB404).
  */
 export class MenuElement extends HTMLElementBase {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly placement: Placement }>;
-
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;
   private disposeOutside: Dispose | null = null;
   private tree: MenuTree | null = null;
-  private placement: Placement = 'bottom-start';
+  // Behind an accessor, which Svelte needs to write a property of a custom element.
+  #placement: Placement = 'bottom-start';
 
   private readonly anchor = new AnchorController(null, {
     floating: () => this.content,
@@ -85,7 +85,32 @@ export class MenuElement extends HTMLElementBase {
     reference: () => this.trigger,
   });
 
+  /** The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write
+   * moves an open popup. Not reflected. */
+  public get placement(): Placement {
+    return this.#placement;
+  }
+
+  public set placement(next: Placement) {
+    this.#place(next);
+  }
+
+  public static get observedAttributes(): readonly string[] {
+    return ['placement'];
+  }
+
+  // The field, and no accessor: before the upgrade is done, an own `placement` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#place(value);
+  }
+
+  #place(value: unknown): void {
+    this.#placement = parsePlacement(value, 'bottom-start');
+    if (this.anchor.active) this.anchor.start();
+  }
+
   public connectedCallback(): void {
+    upgradeProperties(this, ['placement']);
     // A bare `process.env.NODE_ENV` read in a `try`: only the bare expression folds in a production
     // bundle, and a page with no `process` (an import map) gets no warning (see `flush-trace.ts`).
     try {
@@ -100,10 +125,6 @@ export class MenuElement extends HTMLElementBase {
     if (!this.trigger || !this.content) {
       whenPartsArrive(this, () => this.connectedCallback());
       return;
-    }
-    const placement = this.getAttribute('placement');
-    if (placement) {
-      this.placement = placement as Placement;
     }
     const id = initPopoverContent(this.content, 'sb-menu', { role: 'menu' });
     nameFromTrigger(this.content, this.trigger);

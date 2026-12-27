@@ -72,7 +72,6 @@ import {
 import { upgradeProperties } from '../upgrade-properties.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
-import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 const toasterText: MessageSource<ToasterMessages> = /* @__PURE__ */ messageSource({
   toaster: { dismiss: 'Dismiss', region: 'Notifications' },
@@ -143,15 +142,11 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  * <sb-toaster duration="off"></sb-toaster>
  * ```
  *
- * `duration` is an attribute with no property: how long a success toast without an action stays, in
+ * `duration`, an attribute and a property, is how long a success toast without an action stays, in
  * milliseconds (a positive number, default 5000), or `off` to keep it until the user dismisses it. It
  * can change at any time, for example from a user setting. An explicit `duration` on a toast wins over it, and a toast that stays until dismissed ignores it.
  */
 export class ToasterElement extends HTMLElementBase {
-  declare readonly [templateSurface]?: AttributesWithoutProperty<{
-    readonly duration: number | 'off';
-  }>;
-
   public static get observedAttributes(): readonly string[] {
     return ['duration'];
   }
@@ -160,6 +155,7 @@ export class ToasterElement extends HTMLElementBase {
     if (this.isConnected) this.requestRender();
   });
   private toasts: ToastMessage[] = [];
+  #duration: number | 'off' = AUTO_DISMISS_MS;
   /** Running auto-dismiss timers, with the time each ends at (to keep the remainder while hidden). */
   private readonly timers = new Map<
     number,
@@ -198,6 +194,16 @@ export class ToasterElement extends HTMLElementBase {
    * sliding in). */
   private focusObserver: IntersectionObserver | null = null;
 
+  /** How long a success toast without an action stays, in milliseconds, or `off`. 5000 for no value
+   * or one that is neither. Not reflected. */
+  public get duration(): number | 'off' {
+    return this.#duration;
+  }
+
+  public set duration(next: number | 'off') {
+    this.#setDuration(next);
+  }
+
   /** Overrides the built-in text for this element. */
   public get messages(): Partial<ToasterMessages> | undefined {
     return this.instanceMessages.override;
@@ -209,7 +215,7 @@ export class ToasterElement extends HTMLElementBase {
 
   public connectedCallback(): void {
     if (this.relocating) return;
-    upgradeProperties(this, ['messages']);
+    upgradeProperties(this, ['duration', 'messages']);
     // Before the first toast's text, and before this element follows a modal (see the file header).
     mountAnnouncer();
     // `disconnectedCallback` clears every timer but keeps the queue, so a move by the app (disconnect
@@ -232,8 +238,20 @@ export class ToasterElement extends HTMLElementBase {
     this.followOpenModal();
   }
 
-  /** `duration` changed: the visible toasts that follow it start over with the new one. */
-  public attributeChangedCallback(): void {
+  // The field, and no accessor: before the upgrade is done, an own `duration` still shadows it.
+  public attributeChangedCallback(_name: string, _old: string | null, value: string | null): void {
+    this.#setDuration(value);
+  }
+
+  /** The visible toasts that follow `duration` start over with the new one. */
+  #setDuration(value: unknown): void {
+    const milliseconds = Number(value);
+    this.#duration =
+      value === 'off'
+        ? 'off'
+        : milliseconds > 0 && Number.isFinite(milliseconds)
+          ? milliseconds
+          : AUTO_DISMISS_MS;
     if (this.unsubscribe === null) return; // Not connected: connecting reads it.
     for (const toast of this.visibleToasts()) {
       if (toast.duration === undefined) this.resumeTimer(toast);
@@ -341,15 +359,11 @@ export class ToasterElement extends HTMLElementBase {
     }
   }
 
-  /** How long a toast stays, or `null` when it has no timer. An unusable `duration` attribute (not a
-   * positive, finite number) counts as absent. */
+  /** How long a toast stays, or `null` when it has no timer. */
   private autoDismissAfter(toast: ToastMessage): number | null {
     if (staysUntilDismissed(toast)) return null;
     if (toast.duration !== undefined) return toast.duration;
-    const attribute = this.getAttribute('duration');
-    if (attribute === 'off') return null;
-    const duration = Number(attribute);
-    return duration > 0 && Number.isFinite(duration) ? duration : AUTO_DISMISS_MS;
+    return this.#duration === 'off' ? null : this.#duration;
   }
 
   /**

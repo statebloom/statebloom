@@ -1465,8 +1465,8 @@ An application ships the English of the elements it imports and no other. In a p
 `toast.success()`, `toast.error()` and `toast.critical()` (from `@statebloom/view/overlays`) raise a
 notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
 
-- **Timing.** A success toast without an action closes after 5 seconds. Set the `duration` attribute
-  of `<sb-toaster>` to change that for the page, in milliseconds (`duration="10000"`), or to
+- **Timing.** A success toast without an action closes after 5 seconds. Set the `duration` attribute or
+  property of `<sb-toaster>` to change that for the page, in milliseconds (`duration="10000"`), or to
   `duration="off"` to keep such a toast until the user dismisses it. It can change at any time, so it
   can follow a user setting (WCAG 2.2.1). An `error` toast and a toast
   with an `action` stay until the user dismisses them. The `duration` option of a toast wins over all

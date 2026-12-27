@@ -804,7 +804,16 @@
               }
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "Placement"
+              },
+              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -843,7 +852,16 @@
               }
             }
           ],
-          "members": [],
+          "members": [
+            {
+              "kind": "field",
+              "name": "placement",
+              "type": {
+                "text": "Placement"
+              },
+              "description": "The preferred side of the trigger. `bottom-start` for no value or one that is no placement. A write moves an open popup. Not reflected."
+            }
+          ],
           "events": [],
           "slots": [],
           "cssParts": [],
@@ -1190,7 +1208,7 @@
               "type": {
                 "text": "'center' | 'end' | 'start'"
               },
-              "description": "Where, relative to the trigger, the content is aligned."
+              "description": "Where, relative to the trigger, the content is aligned. `center` for no value or an invalid one. A write moves open content. Not reflected."
             }
           ],
           "events": [],
@@ -1559,6 +1577,14 @@
           "members": [
             {
               "kind": "field",
+              "name": "duration",
+              "type": {
+                "text": "number | 'off'"
+              },
+              "description": "How long a success toast without an action stays, in milliseconds, or `off`. 5000 for no value or one that is neither. Not reflected."
+            },
+            {
+              "kind": "field",
               "name": "messages",
               "type": {
                 "text": "Partial<ToasterMessages> | undefined"
@@ -1611,7 +1637,7 @@
               "type": {
                 "text": "Placement"
               },
-              "description": "The preferred side, per floating-ui's `Placement` union."
+              "description": "The preferred side of the trigger. `top` for no value or one that is no placement. A write moves an open popup. Not reflected."
             }
           ],
           "events": [],
@@ -1941,6 +1967,22 @@
                 "text": "Partial<ResizableMessages> | undefined"
               },
               "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "decreaseLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the generated decrease button; the built-in text without one. Not reflected."
+            },
+            {
+              "kind": "field",
+              "name": "increaseLabel",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The name of the generated increase button; the built-in text without one. Not reflected."
             },
             {
               "kind": "field",

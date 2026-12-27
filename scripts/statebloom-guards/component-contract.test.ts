@@ -133,9 +133,9 @@ describe('component-contract rules', () => {
       /\[boolean-default\].*`closable`/,
     ],
     [
-      'a boolean attribute without a property',
-      { part: (e) => (e.members = [property('value')]) },
-      /\[boolean-property\].*`disabled`/,
+      'an attribute without a property',
+      { part: (e) => e.attributes.push(attribute('placement')) },
+      /\[property\].*`placement`/,
     ],
     [
       'a retired name',

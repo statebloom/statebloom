@@ -38,8 +38,8 @@ export interface TemplateSurface<Attributes, Events> {
  * each with the value it stands for.
  *
  * ```ts
- * class MenuElement extends HTMLElement {
- *   declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly placement: Placement }>;
+ * class TagsElement extends FormAssociatedElement {
+ *   declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly separator: string }>;
  * }
  * ```
  */
