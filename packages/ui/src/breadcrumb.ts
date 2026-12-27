@@ -158,12 +158,7 @@ function ancestorCrumb(
  * ```
  */
 export function breadcrumb(options: BreadcrumbOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    items,
-    testId,
-  }: { readonly items: readonly BreadcrumbItem[]; readonly testId?: string | undefined } = options;
+  const { items, testId } = options;
   const label = options.label ?? breadcrumbText.read(options.messages).label;
   const lastIndex = items.length - 1;
 

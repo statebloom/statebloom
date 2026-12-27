@@ -72,6 +72,7 @@ import {
   type Signal,
 } from './signals.js';
 import { resolveTextDirection } from './text-direction.js';
+import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** A registered toggle, as the Root sees it: its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation / tab-stop resolution). Supplied by `ToggleElement` on
@@ -130,6 +131,8 @@ export const TOGGLE_GROUP_CONTEXT: Context<ToggleGroupContext> = createContext<T
  * `aria-label` or `aria-labelledby`.
  */
 export class ToggleGroupElement extends CompoundHostElement {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
+
   // Reactive state (all mutations happen from user events or item registration, never from inside
   // an effect, so no `ReactiveCycleError` is possible).
   readonly #pressedSig: Signal<readonly string[]> = signal<readonly string[]>([]);
@@ -458,6 +461,8 @@ export class ToggleGroupElement extends CompoundHostElement {
  * `RadioElement` leaves Space/arrow handling to `RadioGroupElement`).
  */
 export class ToggleElement extends CompoundHostElement {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
+
   #groupContext: ToggleGroupContext | null = null;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;

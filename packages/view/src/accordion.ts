@@ -54,6 +54,7 @@ import {
   type ReadonlySignal,
   type Signal,
 } from './signals.js';
+import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** A registered trigger, as the Root sees it — its current value (read through its enclosing item), its
  * combined own+item disabled state, and the DOM node (for DOM-order sorting during arrow navigation).
@@ -112,6 +113,8 @@ export const ACCORDION_CONTEXT: Context<AccordionContext> = createContext<Accord
  * the view.
  */
 export class AccordionElement extends CompoundHostElement {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
+
   // Reactive state. Every mutation comes from a user event or trigger registration, never from
   // inside an effect, so no `ReactiveCycleError` is possible.
   readonly #expandedSig: Signal<readonly string[]> = signal<readonly string[]>([]);
@@ -620,6 +623,8 @@ function closestAccordionItem(el: HTMLElement): AccordionItemElement | null {
  * owns only ArrowDown/Up/Home/End) toggle the enclosing item.
  */
 export class AccordionTriggerElement extends AccordionPartElement {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
+
   // The enclosing item, as a signal: it can arrive after this trigger joined (see
   // `itemUpgradeListeners`), and `sync` must re-run when it does.
   readonly #itemSig: Signal<AccordionItemElement | null> = signal<AccordionItemElement | null>(

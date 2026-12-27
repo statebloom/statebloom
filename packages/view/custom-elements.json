@@ -1558,7 +1558,7 @@
               "type": {
                 "text": "Placement"
               },
-              "description": "The preferred side, per floating-ui's `Placement` union; see the `@attr` tag above."
+              "description": "The preferred side, per floating-ui's `Placement` union."
             }
           ],
           "events": [],

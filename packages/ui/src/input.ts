@@ -487,20 +487,18 @@ export class InputElement
   }
 
   protected override template(): TemplateResult {
-    const { invalid, labelledby, prefixAddon, required, size, suffixAddon } = this;
-    // The types are written out because lit-analyzer cannot read the ones derived from the declaration.
     const {
+      invalid,
+      labelledby,
+      prefixAddon,
+      required,
+      size,
+      suffixAddon,
       autocomplete,
       enterKeyHint,
       inputMode,
       maxLength,
       placeholder,
-    }: {
-      readonly autocomplete: string | undefined;
-      readonly enterKeyHint: InputEnterKeyHint | undefined;
-      readonly inputMode: InputMode | undefined;
-      readonly maxLength: number | undefined;
-      readonly placeholder: string | undefined;
     } = this;
     const disabled = this.isDisabled();
     const id = this.#inputId;

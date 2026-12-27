@@ -90,12 +90,7 @@ export function badgeClass(options: BadgeOptions = {}): string {
  * ```
  */
 export function badge(options: BadgeOptions = {}, ...children: unknown[]): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    label,
-    testId,
-  }: { readonly label?: string | undefined; readonly testId?: string | undefined } = options;
+  const { label, testId } = options;
   return html`<span
     class=${badgeClass(options)}
     role=${ifDefined(label === undefined ? undefined : 'img')}

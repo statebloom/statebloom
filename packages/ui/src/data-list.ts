@@ -97,12 +97,7 @@ export function dataListClass(options: Pick<DataListOptions, 'class'>): string {
  * ```
  */
 export function dataList(options: DataListOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    items,
-    testId,
-  }: { readonly items: readonly DataListItem[]; readonly testId?: string | undefined } = options;
+  const { items, testId } = options;
   return html`<div class=${wrapperClass}>
     <dl class=${dataListClass(options)} data-testid=${testId ?? nothing}>
       ${items.map(

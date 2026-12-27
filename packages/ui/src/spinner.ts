@@ -84,8 +84,7 @@ export function spinnerClass(options: SpinnerOptions = {}): string {
  * ```
  */
 export function spinner(options: SpinnerOptions = {}): TemplateResult {
-  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
-  const { testId }: { readonly testId?: string | undefined } = options;
+  const { testId } = options;
   const label = options.label ?? spinnerText.read(options.messages).label;
   return html`<div
     class=${spinnerClass(options)}

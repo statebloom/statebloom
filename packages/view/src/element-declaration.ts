@@ -25,6 +25,7 @@ import type {
   WidenPropLiteral,
 } from './define-view-types.js';
 import type { MessageSource } from './messages.js';
+import type { AttributeName, TemplateSurface } from './template-checks.js';
 
 /**
  * Rich content for an option: text, a DOM element the host built (which the host keeps updating
@@ -102,6 +103,7 @@ export interface ElementDeclaration<
   M extends object = object,
   F extends string = string,
   C extends boolean = boolean,
+  T extends string = string,
 > {
   /** `'content'` when the children are the element's content, as in a card. Otherwise children the
    * element cannot use are reported in development. */
@@ -127,7 +129,7 @@ export interface ElementDeclaration<
   /** Adds `rootClass` (`root-class`), for an element that renders a root of its own. */
   readonly rootClass?: C;
   /** Attributes of the tag that the template reads itself and that are no options, such as `form`. */
-  readonly tagAttributes?: readonly string[];
+  readonly tagAttributes?: readonly T[];
 }
 
 /** The option and event names of a declaration, whatever they are. */
@@ -197,6 +199,34 @@ type EventCallbacks<E, Value> = {
           : (event: DeclaredEvent<K, E[K]>) => void)
     | undefined;
 };
+
+type PairName<K, E> = K extends string
+  ? E extends { readonly pairAttributes: readonly (infer Name extends string)[] }
+    ? Name
+    : never
+  : never;
+type PropAttributes<P> = {
+  readonly [K in keyof P as AttributeName<K, P[K]> | PairName<K, P[K]>]: BaseValue<P[K]>;
+};
+/** What a template may write on the tag of a declaration. */
+export type DeclaredSurface<D> =
+  D extends ElementDeclaration<
+    infer P,
+    infer _R,
+    infer _E,
+    infer _Q,
+    infer _M,
+    infer _F,
+    infer C,
+    infer T
+  >
+    ? TemplateSurface<
+        PropAttributes<P> &
+          Readonly<Record<T | 'test-id', string>> &
+          ([C] extends [true] ? { readonly 'root-class': string } : unknown),
+        { readonly [K in keyof EventsOf<D>]: DeclaredEvent<K, EventsOf<D>[K]> }
+      >
+    : never;
 
 type Values<D> = Omit<ElementOptions<D>, 'rootClass'>;
 /** Required options that have no default a host could give instead. */
@@ -271,7 +301,10 @@ export function declareElement<
   M extends object = Record<never, never>,
   const F extends (keyof P & string) | (keyof R & string) = never,
   const C extends boolean = false,
->(declaration: ElementDeclaration<P, R, E, Q, M, F, C>): ElementDeclaration<P, R, E, Q, M, F, C> {
+  const T extends string = never,
+>(
+  declaration: ElementDeclaration<P, R, E, Q, M, F, C, T>
+): ElementDeclaration<P, R, E, Q, M, F, C, T> {
   return declaration;
 }
 

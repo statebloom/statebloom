@@ -258,18 +258,10 @@ const compactItemClass = '@sb-sm:hidden';
 export function pagination(options: PaginationOptions): TemplateResult {
   const { messages: own } = options;
   const text = paginationText.read(own);
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
   const {
     page,
     pageCount,
     testId,
-  }: {
-    readonly page: number;
-    readonly pageCount: number;
-    readonly testId?: string | undefined;
-  } = options;
-  const {
     class: extra,
     compactPageLabel = text.compactPage,
     onPageChange,

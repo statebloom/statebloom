@@ -18,11 +18,10 @@ import DocsLayout from '../layouts/DocsLayout.astro';
 // true ("every custom element the package registers") and sends the reader to the artifact for the
 // number.
 //
-// "Template diagnostics" describes the create-statebloom scaffold's lit-analyzer + ts-lit-plugin
-// setup (packages/create-statebloom/template: tsconfig.json's plugin entry, package.json's `lint`
-// script, .vscode/settings.json). Its claims about what each rule reports are proven outside this
-// workspace by `pnpm smoke:create-statebloom`'s `template-diagnostics` step (fixtures in
-// scripts/lib/template-diagnostics.mjs), not by anything on this page.
+// "Template diagnostics" describes the scaffold's `statebloom-templates` step
+// (packages/statebloom-lint-preset/templates; packages/create-statebloom/template/package.json's `lint`
+// script). Its claims about what is reported are proven by scripts/statebloom-guards/templates.test.ts,
+// and in a real install by `pnpm smoke:create-statebloom`'s `template-diagnostics` step.
 ---
 <DocsLayout
   title="Editor support"
@@ -160,50 +159,38 @@ import DocsLayout from '../layouts/DocsLayout.astro';
     TypeScript checks your <code>.ts</code> code but never looks inside an
     <code>html`…`</code> template, so a typo'd attribute, a misspelled event or a wrongly typed
     binding in markup compiles cleanly. A project created with <code>npm create statebloom</code>
-    comes with template diagnostics for that gap: the
-    <a href="https://github.com/runem/lit-analyzer"><code>lit-analyzer</code></a> CLI for the command
-    line and CI, and <code>ts-lit-plugin</code> for the editor. Both read one configuration, the
-    <code>ts-lit-plugin</code> entry in the project's <code>tsconfig.json</code>, so the editor and CI
-    report the same findings. The scaffold's own <code>README.md</code> walks through it in its
-    "Editor setup and template diagnostics" section.
+    comes with a check for that gap: <code>statebloom-templates</code>, from
+    <code>statebloom-lint-preset</code>. It copies the project to a temporary directory, writes every
+    tag and binding of a template there as a typed expression, and runs the project's own
+    <code>tsc</code> on the copy. A template is then judged by the same types as the rest of your code,
+    under the TypeScript version you install.
   </p>
 
   <ul>
     <li>
       <strong>CI and the command line:</strong> <code>npm run lint</code> runs <code>oxlint</code>, then
-      <code>lit-analyzer src</code>, and fails on any template error.
+      <code>statebloom-templates</code>, and fails on any template error.
     </li>
     <li>
-      <strong>VS Code:</strong> accept the prompt to use the workspace TypeScript version (or run
-      <em>TypeScript: Select TypeScript Version</em> → <em>Use Workspace Version</em>). The scaffold's
-      <code>.vscode/settings.json</code> points VS Code at <code>node_modules/typescript</code>; the
-      plugin loads only into the workspace TypeScript server. VS Code's bundled server will not load it.
+      <strong>VS Code:</strong> the scaffold's task <strong>Check templates</strong> puts the findings
+      into the Problems panel, each linked to its place in the template. They do not appear while you
+      type: TypeScript 7 has no plugin that can look into a template.
     </li>
     <li>
-      <strong>Other editors:</strong> any editor running the project's own TypeScript server loads the
-      plugin from <code>tsconfig.json</code> with no further setup.
+      <strong>Other editors:</strong> the output has the form <code>tsc</code> uses, so an editor that
+      reads <code>tsc</code> errors from a command can read these.
     </li>
   </ul>
-
-  <p>
-    <strong>The scaffold requires TypeScript 6.</strong> The TypeScript 7 package has no classic
-    compiler API and ships no <code>tsserver</code>, and both tools need them: the CLI loads
-    <code>typescript</code> when it starts, and the plugin runs inside the TypeScript server. The
-    scaffold moves to 7 once both tools support it.
-  </p>
 
   <h3>Declaring your own elements</h3>
 
   <p>
-    A <code>defineView</code> element has no class the tools can see, so each one needs a declaration
+    A template names an element by its tag, so each <code>defineView</code> element needs a declaration
     on <code>HTMLElementTagNameMap</code>, placed in the module that calls <code>defineView</code>.
     Without it, a template using the tag reports an unknown tag; with it, a template that uses the tag
     without importing that module reports a missing import, which is how an element never registered
     on that code path gets caught. Map the tag to the type <code>defineView</code> generates:
-    <code>ElementOf&lt;typeof View&gt;</code> carries the declared <code>props</code> and
-    <code>properties</code> as typed properties and types each declared event's <code>detail</code>
-    in <code>addEventListener</code>. Name it with an interface when the element has events, so it can
-    carry one <code>@fires</code> JSDoc tag per event for the template tools:
+    <code>ElementOf&lt;typeof View&gt;</code> carries the declared attributes, properties and events.
   </p>
 
   <CodeBlock lang="ts" code={`import { defineView, eventType, html, type ElementOf } from '@statebloom/view';
@@ -216,23 +203,17 @@ const ColorField = defineView({
   template: (_state, { value }) => html\`<label>Color <input .value=\${value()} /></label>\`,
 });
 
-/**
- * @fires {CustomEvent<{ value: string }>} value-change - The user committed a new value.
- */
-export interface ColorFieldElement extends ElementOf<typeof ColorField> {}
-
 declare global {
   interface HTMLElementTagNameMap {
-    'my-color-field': ColorFieldElement;
+    'my-color-field': ElementOf<typeof ColorField>;
   }
 }`} />
 
   <p>
     The element's members come from the definition, so there is no second copy of them to keep in
-    step. Elements you register from <code>@statebloom/view</code> or <code>@statebloom/ui</code>
-    need a declaration too: their factories take the tag as an argument (see "Recorded tags can be
-    overridden" above), so only your code knows which tags exist. Declare the ones you
-    register.
+    step. The elements of <code>@statebloom/view</code> and <code>@statebloom/ui</code> declare their
+    default <code>sb-*</code> tags themselves. If you register one under another tag or prefix, declare
+    that tag with the element's class: <code>'acme-button': ButtonElement</code>.
   </p>
 
   <h3>What each layer catches</h3>
@@ -251,20 +232,21 @@ declare global {
         <td>
           Your <code>.ts</code> code, including <code>defineView</code>'s <code>props</code>,
           <code>properties</code>, <code>events</code> and <code>state()</code> types, and
-          <code>host.emit()</code> details checked against the declared event.
+          <code>host.emit()</code> details checked against the declared event, and the options of a
+          factory such as <code>button()</code>.
         </td>
         <td>Anything inside an <code>html`…`</code> template.</td>
       </tr>
       <tr>
-        <td>Template diagnostics (<code>lit-analyzer</code>, <code>ts-lit-plugin</code>)</td>
+        <td>Template diagnostics (<code>statebloom-templates</code>)</td>
         <td>
           Inside templates: unknown tags, a tag whose declaring module the file does not import,
-          unknown attributes, properties and events, and values bound to a property of an
-          incompatible type.
+          unknown attributes, properties and events, a value or an attribute text of the wrong type,
+          and a listener for another event type.
         </td>
         <td>
-          Values that only exist at runtime, and the <code>detail</code> type of a custom event — the
-          event's name is checked, its payload is not.
+          Values that only exist at runtime, the text of a native element's attribute
+          (<code>&lt;button type="buton"&gt;</code>) and the attributes of SVG.
         </td>
       </tr>
       <tr>

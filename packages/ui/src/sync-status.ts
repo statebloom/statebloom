@@ -227,8 +227,7 @@ function track(phase: SyncStatusPhase, spoken: string): (element?: Element) => v
  * ```
  */
 export function syncStatus(options: SyncStatusOptions): TemplateResult {
-  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
-  const { testId }: { readonly testId?: string | undefined } = options;
+  const { testId } = options;
   const messages = syncStatusText.read(options.messages);
   const phase = syncStatusPhase(options);
   const text = statusText(phase, options, messages);

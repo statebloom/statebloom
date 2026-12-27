@@ -89,8 +89,8 @@ export type ButtonTone = NonNullable<ElementOptions<typeof buttonDeclaration>['t
 
 /**
  * The curated set of real DOM event names Button wires as static lit-html `@event` bindings.
- * Every member is a genuine `keyof HTMLElementEventMap`, and `lit-analyzer`'s `no-unknown-event` gate
- * accepts each binding. Extend by adding a member here and its one static binding line in `button()`.
+ * Every member is a genuine `keyof HTMLElementEventMap`, so `pnpm check:templates` accepts each
+ * binding. Extend by adding a member here and its one static binding line in `button()`.
  */
 export type ButtonEventName =
   | 'click'
@@ -387,12 +387,9 @@ export function button(options: ButtonOptions = {}, ...children: unknown[]): Tem
     attrs,
     form,
     id,
-  } = options;
-  // The types are written out because lit-analyzer cannot read the ones derived from the declaration.
-  const {
     name,
     value,
-  }: { readonly name?: string | undefined; readonly value?: string | undefined } = options;
+  } = options;
   const content = children.length > 0 ? children : label;
   // The two spans of a loading button have no white space between them: it would become a flex item
   // there, and `gap-2` would widen the button.

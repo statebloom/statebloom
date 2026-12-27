@@ -107,13 +107,7 @@ export function itemClass(options: Pick<ItemOptions, 'class'> = {}): string {
  * ```
  */
 export function item(options: ItemOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    heading,
-    testId,
-  }: { readonly heading: ElementContent; readonly testId?: string | undefined } = options;
-  const { media, description, actions } = options;
+  const { heading, testId, media, description, actions } = options;
   return html`<div class=${itemClass(options)} data-testid=${testId ?? nothing}>
     <div class=${itemRowClass}>
       <div class=${itemLeadingClass}>

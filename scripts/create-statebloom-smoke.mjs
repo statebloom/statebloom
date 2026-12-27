@@ -59,15 +59,10 @@ import {
 import { sweepPreservedScratchDirs } from './lib/scratch-dir-retention.mjs';
 import {
   buildFindingsFixture,
-  cleanPhaseFiles,
   compareFindings,
-  FIXTURE_CLEAN_PATH,
   FIXTURE_FINDINGS_PATH,
-  findingsPhaseFiles,
-  litAnalyzerCompleted,
-  parseLitAnalyzerCodeOutput,
-  parseTsserverFrames,
-  pluginFindingsFromDiagnostics,
+  parseTemplateFindings,
+  readmeFiles,
 } from './lib/template-diagnostics.mjs';
 
 const DEV_SERVER_READY_TIMEOUT_MS = 60_000;
@@ -393,173 +388,68 @@ async function verifyProductionBuildHasNoHmr(projectDir) {
   console.log(`\n[verify-no-hmr] ${distDir} — no HMR injection markers found`);
 }
 
-/** Run the scaffold's own lit-analyzer over `src/` exactly as its `pnpm run lint` does, capturing the
- * report. Never throws on a non-zero exit; the caller decides what the exit means. */
-function runLitAnalyzer(projectDir) {
-  const result = spawnSync('pnpm', ['exec', 'lit-analyzer', '--noColor', 'src'], {
+/** Run the scaffold's own template check as its `pnpm run lint` does. Exit 2 means it did not run. */
+function runTemplateCheck(projectDir) {
+  const result = spawnSync('pnpm', ['exec', 'statebloom-templates'], {
     cwd: projectDir,
     encoding: 'utf8',
   });
   if (result.error) throw result.error;
-  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;
-  process.stdout.write(output);
-  if (!litAnalyzerCompleted(output)) {
-    throw new Error(
-      `lit-analyzer exited ${result.status} without its "N problems in N files" summary — the tool ` +
-        'crashed rather than reported. If the output names ScriptTarget or a missing export, it ' +
-        "loaded a TypeScript 7 `typescript` package: check the template's typescript pin."
-    );
+  process.stdout.write(`${result.stdout}${result.stderr}`);
+  if (result.status !== 0 && result.status !== 1) {
+    throw new Error(`statebloom-templates exited ${result.status}: it could not check the project`);
   }
-  return { status: result.status, findings: parseLitAnalyzerCodeOutput(output) };
+  return { status: result.status, findings: parseTemplateFindings(result.stdout) };
 }
 
-/**
- * The editor half: start the scaffolded project's own TypeScript server (the process an editor
- * using the workspace TypeScript version starts), open each file, and collect the diagnostics
- * ts-lit-plugin contributes. tsserver loads tsconfig.json plugins only into a project it opens, so
- * this is the way to prove the plugin entry the scaffold ships loads and reports.
- */
-async function collectEditorPluginFindings(projectDir, relativePaths) {
-  const tsserverPath = join(projectDir, 'node_modules/typescript/lib/tsserver.js');
-  try {
-    await readFile(tsserverPath);
-  } catch {
-    throw new Error(
-      `${tsserverPath} does not exist — the installed typescript ships no tsserver (TypeScript 7 ` +
-        "does not), so ts-lit-plugin has no host. Check the template's typescript pin."
-    );
-  }
-  return new Promise((resolvePromise, reject) => {
-    const child = spawn(process.execPath, [tsserverPath, '--disableAutomaticTypingAcquisition'], {
-      cwd: projectDir,
-      stdio: ['pipe', 'pipe', 'pipe'],
-    });
-    child.stdout.setEncoding('utf8');
-    let buffered = '';
-    let stderr = '';
-    const pending = new Map();
-    const findings = [];
-    let seq = 0;
-    const timer = setTimeout(() => {
-      child.kill();
-      reject(new Error(`tsserver did not answer within 120s. stderr:\n${stderr}`));
-    }, 120_000);
-    const send = (command, args) => {
-      seq += 1;
-      child.stdin.write(`${JSON.stringify({ seq, type: 'request', command, arguments: args })}\n`);
-      return seq;
-    };
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk;
-    });
-    child.on('error', (error) => {
-      clearTimeout(timer);
-      reject(error);
-    });
-    child.stdout.on('data', (chunk) => {
-      const { messages, rest } = parseTsserverFrames(buffered + chunk);
-      buffered = rest;
-      for (const message of messages) {
-        if (message.type !== 'response' || !pending.has(message.request_seq)) continue;
-        const file = pending.get(message.request_seq);
-        pending.delete(message.request_seq);
-        if (!message.success) {
-          clearTimeout(timer);
-          child.kill();
-          reject(
-            new Error(`tsserver semanticDiagnosticsSync failed for ${file}: ${message.message}`)
-          );
-          return;
-        }
-        findings.push(...pluginFindingsFromDiagnostics(file, message.body));
-        if (pending.size === 0) {
-          clearTimeout(timer);
-          child.stdin.end(
-            `${JSON.stringify({ seq: seq + 1, type: 'request', command: 'exit' })}\n`
-          );
-          resolvePromise(findings);
-        }
-      }
-    });
-    for (const relativePath of relativePaths) {
-      const file = join(projectDir, relativePath);
-      send('open', { file, projectRootPath: projectDir });
-      pending.set(send('semanticDiagnosticsSync', { file }), relativePath);
-    }
-  });
-}
-
-function assertExactFindings(surface, actual, expected) {
+function assertExactFindings(actual, expected) {
   const { missing, unexpected } = compareFindings(actual, expected);
   if (missing.length === 0 && unexpected.length === 0) {
-    console.log(
-      `[template-diagnostics] ${surface}: all ${expected.length} expected finding(s), nothing else`
-    );
+    console.log(`[template-diagnostics] all ${expected.length} expected finding(s), nothing else`);
     return;
   }
   const describe = (findings) =>
     findings.map((f) => `  ${f.file}:${f.line} ${f.rule}`).join('\n') || '  (none)';
   throw new Error(
-    `${surface} did not report exactly the planted findings.\n` +
+    'statebloom-templates did not report exactly the planted findings.\n' +
       `missing (planted, not reported):\n${describe(missing)}\n` +
       `unexpected (reported, not planted):\n${describe(unexpected)}`
   );
 }
 
 /**
- * Prove the scaffold's template diagnostics work in a real install outside this workspace,
- * through both of its surfaces: the lit-analyzer CLI (`pnpm run lint`, CI) and ts-lit-plugin in
- * the project's TypeScript server (the editor). Fixtures and the reasoning behind their shape live
- * in scripts/lib/template-diagnostics.mjs. Every planted file is removed afterwards, pass or fail,
- * so the steps after this one see the scaffold exactly as shipped.
- *
- *   1. Clean phase: a custom element declared the way the scaffold README teaches, used from a
- *      template with a typed property binding and a declared event, alongside the scaffold's own
- *      <sb-hello-counter>: lit-analyzer must exit 0 with no findings. This covers "known custom
- *      elements produce no unknown-tag noise".
- *   2. Findings phase: one planted violation per line (unknown attribute, incompatible binding,
- *      unknown native and custom event, unregistered tag, missing import, unknown property):
- *      lit-analyzer must exit non-zero and report exactly those, and tsserver must report the same
- *      set through the plugin, with nothing from the clean template.
+ * Prove the scaffold's template diagnostics work in a real install outside this workspace
+ * (scripts/lib/template-diagnostics.mjs has the fixtures and why they are shaped this way):
+ *   1. The modules the scaffold's README shows are planted as they are printed there. They must pass
+ *      `tsc` and give no finding.
+ *   2. One mistake per line is planted beside them. Each must be reported, and nothing else.
+ * Every planted file is removed afterwards, pass or fail, so the steps after this one see the scaffold
+ * exactly as shipped.
  */
 async function templateDiagnosticsCheck(projectDir) {
   const planted = [];
-  const plant = async (files) => {
-    for (const [relativePath, source] of Object.entries(files)) {
-      await writeFile(join(projectDir, relativePath), source, 'utf8');
-      planted.push(relativePath);
-    }
+  const plant = async (path, source) => {
+    planted.push(path);
+    await writeFile(join(projectDir, path), source, 'utf8');
   };
   try {
-    await plant(cleanPhaseFiles());
-    console.log('\n[template-diagnostics] clean phase: lit-analyzer src');
-    const clean = runLitAnalyzer(projectDir);
-    if (clean.status !== 0 || clean.findings.length > 0) {
-      throw new Error(
-        `lit-analyzer reported ${clean.findings.length} finding(s) (exit ${clean.status}) on the ` +
-          'clean fixture — declared custom elements must produce no findings'
-      );
+    const readme = await readFile(join(projectDir, 'README.md'), 'utf8');
+    for (const [path, source] of Object.entries(readmeFiles(readme))) await plant(path, source);
+    console.log("\n[template-diagnostics] the README's own code");
+    runInherit('pnpm', ['run', 'typecheck'], projectDir);
+    const clean = runTemplateCheck(projectDir);
+    if (clean.status !== 0) {
+      throw new Error("statebloom-templates reported the README's own code");
     }
 
-    await plant(findingsPhaseFiles());
-    const { expected } = buildFindingsFixture();
-    console.log('\n[template-diagnostics] findings phase: lit-analyzer src');
-    const cli = runLitAnalyzer(projectDir);
-    if (cli.status === 0) {
-      throw new Error('lit-analyzer exited 0 with planted template errors present');
-    }
-    assertExactFindings('lit-analyzer CLI', cli.findings, expected);
-
-    console.log('\n[template-diagnostics] findings phase: ts-lit-plugin via the project tsserver');
-    const editor = await collectEditorPluginFindings(projectDir, [
-      FIXTURE_CLEAN_PATH,
-      FIXTURE_FINDINGS_PATH,
-    ]);
-    assertExactFindings('ts-lit-plugin (tsserver)', editor, expected);
+    const { source, expected } = buildFindingsFixture();
+    await plant(FIXTURE_FINDINGS_PATH, source);
+    console.log('\n[template-diagnostics] planted mistakes');
+    const { findings, status } = runTemplateCheck(projectDir);
+    if (status === 0) throw new Error('statebloom-templates passed planted template errors');
+    assertExactFindings(findings, expected);
   } finally {
-    for (const relativePath of planted) {
-      await rm(join(projectDir, relativePath), { force: true });
-    }
+    for (const path of planted) await rm(join(projectDir, path), { force: true });
   }
 }
 
@@ -577,7 +467,7 @@ const VERIFY_SEEDS = [
   {
     rung: 'template',
     seed: "import { html } from '@statebloom/view';\nexport const view = html`<sb-not-registered></sb-not-registered>`;\n",
-    expect: ['no-unknown-tag-name', 'register the element with defineView({ tag })'],
+    expect: ['unknown-tag', 'register the element with defineView({ tag })'],
   },
   {
     rung: 'lint',
@@ -740,7 +630,7 @@ async function main() {
     console.log('\n[lint] pnpm run lint');
     runInherit('pnpm', ['run', 'lint'], projectDir);
 
-    // After `lint` (which runs lit-analyzer over the shipped templates and finds nothing) and
+    // After `lint` (which checks the shipped templates and finds nothing) and
     // before `test`, which must see the scaffold without the planted fixtures;
     // templateDiagnosticsCheck removes them on the way out.
     failedStep = 'template-diagnostics';

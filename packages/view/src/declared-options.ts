@@ -19,6 +19,7 @@ import type { ViewEventDeclaration, ViewEventDetailArgs } from './define-view-ty
 import {
   resolveDeclaration,
   type AnyElementDeclaration,
+  type DeclaredSurface,
   type ElementOptions,
   type EventsOf,
   type ResolvedOption,
@@ -52,8 +53,10 @@ type AnyBase = abstract new (...args: any[]) => HTMLElement;
 
 /** The class {@link declaredOptions} returns: `Base` with the options of the declaration. */
 export type DeclaredOptionsClass<D extends AnyElementDeclaration, B extends AnyBase> = B &
-  // oxlint-disable-next-line typescript/no-explicit-any -- as above
-  (abstract new (...args: any[]) => DeclaredOptionsElement<D> & ElementOptions<D>) & {
+  (abstract new (
+    // oxlint-disable-next-line typescript/no-explicit-any -- as above
+    ...args: any[]
+  ) => DeclaredOptionsElement<D> & ElementOptions<D> & DeclaredSurface<D>) & {
     readonly declaration: D;
     readonly observedAttributes: readonly string[];
   };

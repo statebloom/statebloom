@@ -176,10 +176,7 @@ export { applyTableQuery } from './table-query.js';
 // interpolatable fragment inside a single shared `<svg>` wrapper.
 export { html, nothing, svg, type TemplateResult } from 'lit-html';
 // `ifDefined(x)` yields the attribute value when defined, else `nothing` (removes the attribute).
-// Same runtime behaviour as the bare `x ?? nothing` idiom, but its directive typing is what
-// lit-analyzer's `no-incompatible-type-binding` rule accepts when binding an optional value to a
-// typed string DOM attribute like `title`/`name`/`placeholder`; plain `?? nothing` widens the type to
-// include `nothing`'s Symbol and trips the rule. Re-exported through the owned boundary (app code
+// Same runtime behaviour as the bare `x ?? nothing` idiom, and the template check accepts both. Re-exported through the owned boundary (app code
 // never imports lit-html directives directly).
 export { ifDefined } from 'lit-html/directives/if-defined.js';
 // `live(x)` binds a property/attribute by comparing against the live DOM value instead of lit's

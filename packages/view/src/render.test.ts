@@ -174,11 +174,7 @@ describe('render (auto-batched @event handlers)', () => {
 
   it('passes through non-function values at an @event= position unwrapped (e.g. `nothing`)', () => {
     const container = document.createElement('div');
-    // The cast is test-only: it presents `nothing` as an EventListener to the type-checker so
-    // lit-analyzer's no-noncallable-event-binding rule doesn't fire, while the actual runtime value
-    // bound below is still the real `nothing` symbol this test exists to exercise.
-    const nonCallable = nothing as unknown as EventListener;
-    expect(() => render(html`<button @click=${nonCallable}>go</button>`, container)).not.toThrow();
+    expect(() => render(html`<button @click=${nothing}>go</button>`, container)).not.toThrow();
     // No listener was attached for `nothing` — clicking must not throw and must not be observable
     // as a call to any handler (there is none).
     expect(() => container.querySelector('button')?.click()).not.toThrow();

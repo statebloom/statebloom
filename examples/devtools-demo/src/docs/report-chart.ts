@@ -10,3 +10,9 @@ export function defineReportChart(): CustomElementConstructor {
     template: () => html`<figure><figcaption>Monthly report</figcaption></figure>`,
   });
 }
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'docs-report-chart': HTMLElement;
+  }
+}

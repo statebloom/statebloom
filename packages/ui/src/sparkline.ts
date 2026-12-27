@@ -54,19 +54,7 @@ export interface SparklineOptions extends FactoryOptions<typeof sparklineDeclara
  * ```
  */
 export function sparkline(options: SparklineOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    color,
-    data,
-    label,
-    testId,
-  }: {
-    readonly color: string;
-    readonly data: readonly number[];
-    readonly label?: string | undefined;
-    readonly testId?: string | undefined;
-  } = options;
+  const { color, data, label, testId } = options;
   const role = label === undefined ? undefined : 'img';
   // Non-finite samples (NaN/±Infinity) are dropped so one bad point cannot blank the line.
   const values = (data ?? []).filter(Number.isFinite);

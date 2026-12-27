@@ -7,7 +7,6 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -16,7 +15,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
@@ -1445,43 +1444,6 @@ describe('ui-styles-drift', () => {
     const result = guard('ui-styles-drift', ['--styles', drifted]);
     expect(result.status).toBe(1);
     expect(result.out).toContain('.planted-drift');
-  });
-});
-
-/** PATH with every workspace package's node_modules/.bin that holds lit-analyzer prepended. */
-function pathWithLitAnalyzer(): string {
-  const bins: string[] = [];
-  const visit = (dir: string, depth: number) => {
-    if (existsSync(join(dir, 'node_modules/.bin/lit-analyzer')))
-      bins.push(join(dir, 'node_modules/.bin'));
-    if (depth === 0) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== 'node_modules') {
-        visit(join(dir, entry.name), depth - 1);
-      }
-    }
-  };
-  visit(REPO_ROOT, 3);
-  return [...bins, process.env.PATH ?? ''].join(delimiter);
-}
-
-describe('lit-analyzer', () => {
-  const env = { ...process.env, PATH: pathWithLitAnalyzer() };
-  const tag = 'declare const html: (s: TemplateStringsArray, ...v: unknown[]) => unknown;\n';
-
-  it('passes a correct template and fails on a planted type error', () => {
-    const ok = {
-      // `one-time-code`, `enterkeyhint` and `@cancel` are valid; the analyzer learns them from its config.
-      'packages/ui/src/a.ts': `${tag}export const t = html\`<input autocomplete="one-time-code" enterkeyhint="go" @cancel=\${() => {}}>\`;\n`,
-    };
-    expect(guard('lit-analyzer', ['--root', fixture(ok)], env).status).toBe(0);
-    const bad = {
-      ...ok,
-      'packages/view/src/b.ts': `${tag}export const t = html\`<input .valueAsNumber=\${'text'}>\`;\n`,
-    };
-    const result = guard('lit-analyzer', ['--root', fixture(bad)], env);
-    expect(result.status).toBe(1);
-    expect(result.out).toContain('no-incompatible-type-binding');
   });
 });
 

@@ -589,25 +589,7 @@ export class ComboboxElement
         : nothing;
     const disabled = this.isDisabled();
     const text = this.text;
-    // The types are written out because lit-analyzer cannot read the ones derived from the
-    // declaration.
-    const {
-      describedby,
-      hideLabel,
-      label,
-      labelledby,
-      placeholder,
-      required,
-      testId,
-    }: {
-      readonly describedby?: string | undefined;
-      readonly hideLabel: boolean;
-      readonly label?: string | undefined;
-      readonly labelledby?: string | undefined;
-      readonly placeholder?: string | undefined;
-      readonly required: boolean;
-      readonly testId?: string | undefined;
-    } = this;
+    const { describedby, hideLabel, label, labelledby, placeholder, required, testId } = this;
     const outside =
       label === undefined && labelledby === undefined ? this.outsideLabel() : undefined;
     const nameIds = labelledby ?? outside?.ids;

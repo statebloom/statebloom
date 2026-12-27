@@ -23,8 +23,6 @@ import {
 import { setCheckedAttribute } from './script-sinks.js';
 
 const JS = 'javascript:alert(1)';
-// lit-analyzer reads the literal templates below; a value typed `never` is assignable everywhere.
-const js = JS as never;
 
 // The formatter rewrites the markup of an `html` template. These keep the spelling they test.
 const asWritten = html;
@@ -39,8 +37,8 @@ const settled = (): Promise<void> => new Promise((resolve) => setTimeout(resolve
 
 describe('refused bindings in development', () => {
   it.each([
-    ['a link', () => html`<a href=${js}></a>`, '<a href>'],
-    ['mixed case and spaces', () => asWritten`<A HREF = "${js}"></A>`, '<a HREF>'],
+    ['a link', () => html`<a href=${JS}></a>`, '<a href>'],
+    ['mixed case and spaces', () => asWritten`<A HREF = "${JS}"></A>`, '<a HREF>'],
     ['a static prefix', () => html`<a href="java${'script:x'}"></a>`, '<a href>'],
     [
       'an escaped static prefix',
@@ -58,29 +56,29 @@ describe('refused bindings in development', () => {
     ['a URL object', () => html`<a href=${new URL(JS) as never}></a>`, '<a href>'],
     ['an array', () => html`<a href=${[JS] as never}></a>`, '<a href>'],
     ['vbscript', () => html`<a href=${' VB\nScript:x'}></a>`, '<a href>'],
-    ['an SVG link', () => svg`<a href=${js}></a>`, '<a href>'],
-    ['xlink', () => svg`<a xlink:href=${js}></a>`, '<a xlink:href>'],
-    ['any MathML element', () => mathml`<mtext href=${js}></mtext>`, '<mtext href>'],
-    ['a MathML name with a dash', () => mathml`<x-y href=${js}></x-y>`, '<x-y href>'],
-    ['MathML inside HTML', () => html`<math><x-y href=${js}></x-y></math>`, '<x-y href>'],
+    ['an SVG link', () => svg`<a href=${JS}></a>`, '<a href>'],
+    ['xlink', () => svg`<a xlink:href=${JS}></a>`, '<a xlink:href>'],
+    ['any MathML element', () => mathml`<mtext href=${JS}></mtext>`, '<mtext href>'],
+    ['a MathML name with a dash', () => mathml`<x-y href=${JS}></x-y>`, '<x-y href>'],
+    ['MathML inside HTML', () => html`<math><x-y href=${JS}></x-y></math>`, '<x-y href>'],
     [
       'annotation-xml',
-      () => mathml`<annotation-xml href=${js}></annotation-xml>`,
+      () => mathml`<annotation-xml href=${JS}></annotation-xml>`,
       'annotation-xml',
     ],
-    ['a later value of an animation', () => svg`<animate values="#;${js}" />`, '<animate values>'],
-    ['animateTransform', () => svg`<animateTransform to=${js} />`, '<animatetransform to>'],
+    ['a later value of an animation', () => svg`<animate values="#;${JS}" />`, '<animate values>'],
+    ['animateTransform', () => svg`<animateTransform to=${JS} />`, '<animatetransform to>'],
     [
       'the protocol of a link',
       () => html`<a href="x:y" .protocol=${'javascript'}></a>`,
       '.protocol',
     ],
-    ['a frame', () => html`<iframe src=${js}></iframe>`, '<iframe src>'],
-    ['an object', () => html`<object data=${js}></object>`, '<object data>'],
+    ['a frame', () => html`<iframe src=${JS}></iframe>`, '<iframe src>'],
+    ['an object', () => html`<object data=${JS}></object>`, '<object data>'],
     ['an object property', () => html`<object .data=${JS}></object>`, '<object .data>'],
-    ['an embed', () => html`<embed src=${js} />`, '<embed src>'],
+    ['an embed', () => html`<embed src=${JS} />`, '<embed src>'],
     ['an embed property', () => html`<embed .src=${JS} />`, '<embed .src>'],
-    ['an SVG frame', () => svg`<frame src=${js}></frame>`, '<frame src>'],
+    ['an SVG frame', () => svg`<frame src=${JS}></frame>`, '<frame src>'],
     ['a script address', () => html`<script src=${'/x.js'}></script>`, '<script src>'],
     ['part of one', () => html`<script src="/x.js?v=${1}"></script>`, '<script src>'],
     ['a script address property', () => html`<script .src=${'/x.js'}></script>`, '<script .src>'],
@@ -93,8 +91,8 @@ describe('refused bindings in development', () => {
       () => html`<script src=${trustedHtml('/x.js') as never}></script>`,
       '<script src>',
     ],
-    ['the start of an animation', () => svg`<animate from=${js} to="#" />`, '<animate from>'],
-    ['the step of an animation', () => svg`<animate by=${js} />`, '<animate by>'],
+    ['the start of an animation', () => svg`<animate from=${JS} to="#" />`, '<animate from>'],
+    ['the step of an animation', () => svg`<animate by=${JS} />`, '<animate by>'],
     ['srcdoc', () => html`<iframe srcdoc="<p>${'x'}</p>"></iframe>`, '<iframe srcdoc>'],
     ['innerHTML', () => html`<p .innerHTML=${'x'}></p>`, '<p .innerHTML>'],
     ['innerHTML of a custom element', () => html`<x-y .innerHTML=${'x'}></x-y>`, '.innerHTML'],
@@ -117,12 +115,12 @@ describe('refused bindings in development', () => {
     ],
     [
       'a link after an element binding with no space before it',
-      () => asWritten`<p title="${1}"${nothing as never}></p><a href=${js}></a>`,
+      () => asWritten`<p title="${1}"${nothing as never}></p><a href=${JS}></a>`,
       '<a href>',
     ],
     [
       'the value of a binding lit-html skips, which the next one takes',
-      () => asWritten`<p${js}></p><a href=${'/x'}></a>`,
+      () => asWritten`<p${JS}></p><a href=${'/x'}></a>`,
       '<a href>',
     ],
     [
@@ -132,7 +130,7 @@ describe('refused bindings in development', () => {
     ],
     [
       'after a comment and raw text',
-      () => asWritten`<!-- <b ${1}> --><style>${''}</style><a href=${js}></a>`,
+      () => asWritten`<!-- <b ${1}> --><style>${''}</style><a href=${JS}></a>`,
       'href',
     ],
   ])('refuses %s', (_name, template, position) => {
@@ -271,16 +269,16 @@ describe('trustedHtml and trustedUrl', () => {
 
 describe('values a directive decides', () => {
   it.each([
-    ['live', () => html`<a href=${live(js)}></a>`],
-    ['guard', () => html`<a href=${guard([1], () => js)}></a>`],
-    ['until', () => html`<a href=${until(js)}></a>`],
-    ['a nested directive', () => html`<a href=${guard([1], () => until(js))}></a>`],
-    ['guard, in a template', () => html`${guard([1], () => html`<a href=${js}></a>`)}`],
-    ['a Set', () => html`${new Set([html`<a href=${js}></a>`])}`],
-    ['keyedRepeat', () => html`${keyedRepeat([1], String, () => html`<a href=${js}></a>`)}`],
+    ['live', () => html`<a href=${live(JS)}></a>`],
+    ['guard', () => html`<a href=${guard([1], () => JS)}></a>`],
+    ['until', () => html`<a href=${until(JS)}></a>`],
+    ['a nested directive', () => html`<a href=${guard([1], () => until(JS))}></a>`],
+    ['guard, in a template', () => html`${guard([1], () => html`<a href=${JS}></a>`)}`],
+    ['a Set', () => html`${new Set([html`<a href=${JS}></a>`])}`],
+    ['keyedRepeat', () => html`${keyedRepeat([1], String, () => html`<a href=${JS}></a>`)}`],
     [
       "the first render of lit-html's repeat",
-      () => html`${litRepeat([1], () => html`<a href=${js}></a>`)}`,
+      () => html`${litRepeat([1], () => html`<a href=${JS}></a>`)}`,
     ],
   ])('refuses the result of %s', (_name, template) => {
     expect(() => render(template(), c)).toThrow('SB209');

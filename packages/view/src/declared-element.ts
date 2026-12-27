@@ -34,6 +34,7 @@ import { AddedAttributes, type Additions } from './element-additions.js';
 import {
   resolveDeclaration,
   type AnyElementDeclaration,
+  type DeclaredSurface,
   type ElementOptions,
   type EventsOf,
   type ResolvedDeclaration,
@@ -715,7 +716,7 @@ export abstract class DeclaredElement<
 
 /** The class `declaredElement()` returns: a base whose instances have the declared options. */
 export type DeclaredElementClass<D extends AnyElementDeclaration> =
-  (abstract new () => DeclaredElement<D> & ElementOptions<D>) & {
+  (abstract new () => DeclaredElement<D> & ElementOptions<D> & DeclaredSurface<D>) & {
     readonly declaration: D;
     readonly observedAttributes: readonly string[];
   };

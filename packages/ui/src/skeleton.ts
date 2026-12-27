@@ -71,8 +71,7 @@ export function skeletonClass(options: SkeletonOptions = {}): string {
  * ```
  */
 export function skeleton(options: SkeletonOptions = {}): TemplateResult {
-  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
-  const { testId }: { readonly testId?: string | undefined } = options;
+  const { testId } = options;
   return html`<div
     class=${skeletonClass(options)}
     aria-hidden="true"

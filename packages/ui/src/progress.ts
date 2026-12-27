@@ -10,11 +10,8 @@
 // `aria-valuenow`/`aria-valuemin="0"`/`aria-valuemax` in determinate mode. In indeterminate mode
 // `aria-valuenow` (and its min/max siblings) are omitted entirely: a progressbar with no
 // `aria-valuenow` is itself the ARIA-correct signal that progress cannot be quantified, not a state
-// to layer an extra attribute on top of. Getting a truly absent attribute (not an empty string)
-// out of a single lit-html template requires each binding's type to stay a definite string in every
-// branch (lit-analyzer, run in the commit gate, rejects `nothing`/`undefined` on attributes it
-// expects typed), so the determinate and indeterminate cases are two separate `html` branches
-// below rather than one template threading `ifDefined`/`nothing` through the aria-value* trio.
+// to layer an extra attribute on top of. The determinate and indeterminate cases are two separate `html`
+// branches below, so neither threads `nothing` through the aria-value* trio.
 //
 // State (ADR-0008): `data-state="determinate"|"indeterminate"` on the track, a two-value state (not
 // a single flag), the same `data-state="on"|"off"` idiom `switch.ts`/`tabs.ts` use.
@@ -172,11 +169,7 @@ export function progressClass(
  * ```
  */
 export function progress(options: ProgressOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const { label, testId }: { readonly label: string; readonly testId?: string | undefined } =
-    options;
-  const { indeterminate = false, tone } = options;
+  const { label, testId, indeterminate = false, tone } = options;
   const fill = tone === undefined ? accentFill : toneFills[tone];
   // Non-finite / non-positive `max` falls back to 100 and a non-finite `value` to 0, so an empty
   // batch's `done / total` (NaN) never renders `aria-valuenow="NaN"` or a full-width fill.

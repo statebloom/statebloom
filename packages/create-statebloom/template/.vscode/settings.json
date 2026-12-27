@@ -1,9 +1,0 @@
-{
-  // The TypeScript server looks for tsconfig.json plugins (ts-lit-plugin) next to its own install,
-  // so VS Code has to run the project's TypeScript (node_modules/typescript), not the copy it
-  // bundles. These two settings point it there and make it offer the switch ("Use Workspace
-  // Version") when you open a TypeScript file; "TypeScript: Select TypeScript Version" in the
-  // command palette does the same.
-  "typescript.tsdk": "node_modules/typescript/lib",
-  "typescript.enablePromptUseWorkspaceTsdk": true
-}

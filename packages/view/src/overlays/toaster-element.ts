@@ -72,6 +72,7 @@ import {
 import { upgradeProperties } from '../upgrade-properties.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
+import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 const toasterText: MessageSource<ToasterMessages> = /* @__PURE__ */ messageSource({
   toaster: { dismiss: 'Dismiss', region: 'Notifications' },
@@ -142,13 +143,15 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  * <sb-toaster duration="off"></sb-toaster>
  * ```
  *
- * `duration` is an HTML attribute with no property, so it is declared with an `@attr` JSDoc tag for
- * `lit-analyzer` (see `TooltipElement`). It can change at any time, for example from a user setting.
- * An explicit `duration` on a toast wins over it, and a toast that stays until dismissed ignores it.
- *
- * @attr {string} duration - How long a success toast without an action stays, in milliseconds (a positive number, default 5000), or `off` to keep it until the user dismisses it.
+ * `duration` is an attribute with no property: how long a success toast without an action stays, in
+ * milliseconds (a positive number, default 5000), or `off` to keep it until the user dismisses it. It
+ * can change at any time, for example from a user setting. An explicit `duration` on a toast wins over it, and a toast that stays until dismissed ignores it.
  */
 export class ToasterElement extends HTMLElementBase {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{
+    readonly duration: number | 'off';
+  }>;
+
   public static get observedAttributes(): readonly string[] {
     return ['duration'];
   }

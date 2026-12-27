@@ -23,3 +23,9 @@ export function defineHeavyPanel(
     template: () => html`<p>Heavy panel loaded.</p>`,
   });
 }
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'sb-heavy-panel': HTMLElement;
+  }
+}

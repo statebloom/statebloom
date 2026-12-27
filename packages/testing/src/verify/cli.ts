@@ -2,7 +2,7 @@
 // rung, and stops at the first rung that finds a problem:
 //
 //   typecheck  tsc --noEmit
-//   template   lit-analyzer src (types inside html`...` templates, which tsc does not read)
+//   template   statebloom-templates (types inside html`...` templates, which tsc does not read)
 //   lint       oxlint ., then ast-grep scan src (statebloom-lint-preset's rules)
 //   boot       index.html's module scripts loaded into happy-dom (or jsdom) under the app's Vite
 //              config: anything thrown, any coded diagnostic (`[SB203] ...`), any console.error,
@@ -53,10 +53,9 @@ import {
   bootFindings,
   consoleFindings,
   formatReport,
-  litAnalyzerCompleted,
   parseAstGrepJson,
-  parseLitAnalyzerOutput,
   parseOxlintUnix,
+  parseTemplateOutput,
   parseTscOutput,
 } from './report.js';
 import type {
@@ -114,6 +113,7 @@ export function parseVerifyArgs(argv: readonly string[], cwd: string): VerifyOpt
 const TOOL_PACKAGES: Readonly<Record<string, string>> = {
   'ast-grep': '@ast-grep/cli',
   'statebloom-help': '@statebloom/view',
+  'statebloom-templates': 'statebloom-lint-preset',
   tsc: 'typescript',
 };
 
@@ -351,35 +351,25 @@ function typecheck(root: string): RungResult {
 }
 
 function template(root: string): RungResult {
-  const rerun = 'npx --no lit-analyzer src';
-  const analyzer = tool(root, 'lit-analyzer', ['--noColor', 'src']);
-  if (analyzer === undefined) {
+  const rerun = 'npx --no statebloom-templates';
+  const checker = tool(root, 'statebloom-templates', []);
+  if (checker === undefined) {
     return skipped(
       'template',
       '',
-      'lit-analyzer is not installed, so html`...` templates were not type-checked (npm install -D lit-analyzer ts-lit-plugin)'
+      'statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)'
     );
   }
-  if (!existsSync(join(root, 'src')))
-    return skipped('template', '', 'there is no src/ directory to analyze');
-  const result = run(root, analyzer);
-  if (!litAnalyzerCompleted(result.output)) {
-    return rung('template', rerun, [
-      rawFailure(
-        'lit-analyzer',
-        result.output,
-        'lit-analyzer crashed instead of reporting. If the output names ScriptTarget or a missing export, it loaded TypeScript 7, which has no classic compiler API: pin typescript to ^6.'
-      ),
-    ]);
-  }
+  const result = run(root, checker);
   if (result.status === 0) return rung('template', rerun, []);
-  const findings = parseLitAnalyzerOutput(result.output);
+  const findings = parseTemplateOutput(result.stdout);
   return rung(
     'template',
     rerun,
+    // Without a finding the check itself could not run, and says why.
     findings.length > 0
       ? findings
-      : [rawFailure('lit-analyzer', result.output, 'Read the output above.')]
+      : [rawFailure('statebloom-templates', result.output, 'Read the output above.')]
   );
 }
 

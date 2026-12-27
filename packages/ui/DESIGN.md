@@ -135,7 +135,7 @@ Each handler is `on` plus the DOM event's own name, so there is no guessing (`on
 `dblclick`, never `onDoubleClick`). lit-html event bindings are static (a dynamic `@${name}=` is not
 possible), so the handlers are a curated set of static bindings. A directive-based dynamic binder is
 not used: it adds a listener-lifecycle and re-render leak surface for no gain over the curated set, and
-the curated set keeps `lit-analyzer`'s `no-unknown-event` check automatic.
+the template check (`pnpm check:templates`) reads the name of a static binding.
 
 Only the activation events carry the loading guard. Keyboard activation (Enter, Space) reaches the
 button as a synthetic `click`, which is already guarded, so swallowing a raw `keydown` or `focus`

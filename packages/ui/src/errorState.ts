@@ -15,12 +15,7 @@
 //     keeps focus and its tab-order place, and `button()` blocks a second click.
 //   - `role="alert"` re-announcement: entering `pending` changes no text inside the alert, so it is
 //     not announced again. An action's label must therefore not change while it is pending.
-import {
-  declaredElement,
-  declareElement,
-  type ElementContent,
-  type FactoryOptions,
-} from '@statebloom/view/element';
+import { declaredElement, declareElement, type FactoryOptions } from '@statebloom/view/element';
 import {
   defineElement,
   eventType,
@@ -153,12 +148,7 @@ function errorStateActionButton(
  * ```
  */
 export function errorState(options: ErrorStateOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    message,
-    testId,
-  }: { readonly message: ElementContent; readonly testId?: string | undefined } = options;
+  const { message, testId } = options;
   const hasActions = Boolean(options.actionLabel) || Boolean(options.secondaryActionLabel);
   return html`<div class=${errorStateClass(options)} role="alert" data-testid=${testId ?? nothing}>
     ${message}

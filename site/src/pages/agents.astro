@@ -23,7 +23,6 @@ const GUIDE = publicSourceUrl('packages/view/AGENT_GUIDE.md');
 const HELP_CLI = publicSourceUrl('packages/view/src/help-cli.ts');
 const TEMPLATE = publicSourceUrl('packages/create-statebloom/template', { tree: true });
 const TEMPLATE_AGENTS = publicSourceUrl('packages/create-statebloom/template/AGENTS.md');
-const TEMPLATE_TSCONFIG = publicSourceUrl('packages/create-statebloom/template/tsconfig.json');
 const LINT_PRESET = publicSourceUrl('packages/statebloom-lint-preset/README.md');
 const VERIFY = publicSourceUrl('packages/testing/src/verify/cli.ts');
 const EXCHANGE_TEST = publicSourceUrl('packages/view/src/sb201-exchange.node.test.ts');
@@ -125,7 +124,7 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <strong>The lint preset.</strong> <code>npm run lint</code> runs <code>oxlint .</code>, then
-      <code>lit-analyzer src</code>, then <code>ast-grep scan src</code>. The oxlint config extends
+      <code>statebloom-templates</code>, then <code>ast-grep scan src</code>. The oxlint config extends
       <a href={LINT_PRESET}><code>statebloom-lint-preset</code></a>, and <code>sgconfig.yml</code> points
       ast-grep at the preset's rules. A rule's finding carries its <code>SBnnn</code> code and a link
       to its section of <a href="/diagnostics/">Diagnostics</a>. An error fails the scan; a warning is
@@ -133,11 +132,10 @@ const VIEW_AGENT_README = publicSourceUrl('packages/view/README.md', {
     </li>
     <li>
       <strong>Template diagnostics.</strong> <code>tsc</code> never reads inside an
-      <code>html</code> template, so the <code>ts-lit-plugin</code> entry in
-      <a href={TEMPLATE_TSCONFIG}><code>tsconfig.json</code></a> sets <code>strict</code> and makes an
-      unknown tag, attribute, property or event, a missing import and an incompatible binding type
-      errors. The editor and <code>lit-analyzer</code> read that one entry, so both report the same
-      findings. <a href="/editor-support/">Editor Support</a> says what each layer catches.
+      <code>html</code> template. <code>statebloom-templates</code>, from the same preset, hands every
+      tag and binding to the project's own <code>tsc</code> as a typed expression. An unknown tag,
+      attribute, property or event, a missing import and a value of the wrong type are errors.
+      <a href="/editor-support/">Editor Support</a> says what each layer catches.
     </li>
   </ul>
 

@@ -146,13 +146,7 @@ function emptyStateHeading(
  * ```
  */
 export function emptyState(options: EmptyStateOptions): TemplateResult {
-  // The types are written out because lit-analyzer cannot read the ones derived from the
-  // declaration.
-  const {
-    heading,
-    testId,
-  }: { readonly heading: ElementContent; readonly testId?: string | undefined } = options;
-  const { icon, description, action, size = 'lg', headingLevel = 3 } = options;
+  const { heading, testId, icon, description, action, size = 'lg', headingLevel = 3 } = options;
   return html`<div
     class=${emptyStateClass(options)}
     data-testid=${testId ?? nothing}

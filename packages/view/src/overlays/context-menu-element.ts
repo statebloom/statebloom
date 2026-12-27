@@ -73,6 +73,7 @@ import {
   nameFromOwner,
   setPopoverVisible,
 } from './popover-visibility.js';
+import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 /** How long a touch or pen contact must be held on the trigger to open the menu. */
 const LONG_PRESS_MS = 500;
@@ -134,6 +135,8 @@ function pointerReference(x: number, y: number, contextElement?: Element): Virtu
  * `[data-context-menu-trigger]`, never to whatever control called them.
  */
 export class ContextMenuElement extends HTMLElementBase {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly placement: Placement }>;
+
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;

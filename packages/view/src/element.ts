@@ -56,3 +56,9 @@ export {
 export { elementFactory } from './element-factory.js';
 // For an option that takes attribute names from the caller, which no template binding sees.
 export { setCheckedAttribute } from './script-sinks.js';
+// For `statebloom-templates`, which checks html`` templates with `tsc`.
+export type {
+  AttributesWithoutProperty,
+  TemplateChecks,
+  templateSurface,
+} from './template-checks.js';

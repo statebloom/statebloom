@@ -70,12 +70,8 @@ const PLACEMENT_BY_ALIGN: Record<'center' | 'end' | 'start', Placement> = {
  *
  * Consumers render the children declaratively; this element wires the behavior on connect.
  *
- * `align` is consumed as an HTML *attribute* (read via `getAttribute('align')` in
- * `connectedCallback`) and is not a reactive property, so it is declared with an `@attr` JSDoc tag: that
- * is what teaches `lit-analyzer`/`web-component-analyzer` the bare `align="…"` template binding is a
- * known attribute (a public class field is auto-detected only as a `.property`, never an attribute).
- *
- * @attr {center|end|start} align - Where, relative to the trigger, the content is aligned.
+ * The `align` attribute (`center`, `end` or `start`) says where, relative to the trigger, the content is
+ * aligned. It is read once, on connect.
  */
 export class PopoverElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;

@@ -2,8 +2,7 @@
 // Node only: these switch `NODE_ENV` at run time, which a browser bundle has fixed at build time.
 // A signal converted to a string throws a named error in development builds. The throw
 // fires on exactly the positions lit-html converts with `String()` (text child, attribute) and never
-// on property, event or boolean bindings. Every deliberately-wrong binding is written through a cast
-// so `lit-analyzer-check` (which scans this file) stays quiet.
+// on property, event or boolean bindings.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup } from '@statebloom/testing';
 

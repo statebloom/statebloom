@@ -98,8 +98,7 @@ export function cardClass(options: CardOptions = {}): string {
  * ```
  */
 export function card(options: CardOptions = {}, ...children: unknown[]): TemplateResult {
-  // The type is written out because lit-analyzer cannot read the one derived from the declaration.
-  const { testId }: { readonly testId?: string | undefined } = options;
+  const { testId } = options;
   return html`<div class=${cardClass(options)} data-testid=${testId ?? nothing}>${children}</div>`;
 }
 

@@ -39,6 +39,7 @@ import {
   nameFromTrigger,
   setPopoverVisible,
 } from './popover-visibility.js';
+import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 
 /**
  * Headless menu element. Light-DOM contract (each item's own click listener runs when it is
@@ -68,6 +69,8 @@ import {
  * builds warn about it (SB404).
  */
 export class MenuElement extends HTMLElementBase {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly placement: Placement }>;
+
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;

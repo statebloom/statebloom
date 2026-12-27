@@ -11,6 +11,7 @@ import type {
   ReactiveControllerHost,
   UpdateScheduler,
 } from './reactive-controller.js';
+import type { AttributeName, TemplateSurface } from './template-checks.js';
 
 /** The value types a `defineView` prop may default to: the web-platform attribute-coercion set. An
  * attribute is always a string; the default's runtime type selects the coercion (see `coerceDeclaredAttr`). */
@@ -36,9 +37,10 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
    * Override the observed attribute name (default: the auto camelCase→kebab-case conversion,
    * `camelToKebab`, as for the bare-default shape). Two props in one `defineView` call resolving to
    * the same attribute name (whether by custom `attribute` or by coincidence) is a definition-time
-   * error (never a silent last-write-wins).
+   * error (never a silent last-write-wins). Lower case, as HTML reads every attribute name; the type
+   * keeps the literal, so a template that writes the attribute can be checked.
    */
-  readonly attribute?: string;
+  readonly attribute?: Lowercase<string>;
   /** The prop's default value, and the type `T` every other field below is checked against. Also
    * what an attribute removal restores, verbatim and unvalidated: a `validate` that would itself
    * reject `default` is not a contradiction, because the default is always trusted as authored
@@ -123,7 +125,7 @@ type WidenBoolean<T> = T extends boolean ? boolean : T;
  * {@link ViewPropValue}: what `defineView` infers `T` from, so that each key's `default` fixes `T`
  * before an inline `validate`/`parse`/`stringify` is checked against it. Boolean literals widen. */
 interface InlinePropDeclaration<T> {
-  readonly attribute?: string;
+  readonly attribute?: Lowercase<string>;
   readonly default: T;
   parse?(raw: string): WidenBoolean<T>;
   readonly reflect?: boolean;
@@ -410,13 +412,25 @@ export interface ViewEventListeners<E extends ViewEvents = Record<never, never>>
   ): void;
 }
 
+/** The attributes of a definition's `props`. With a `parse` of its own an entry takes any text. */
+type ViewAttributes<P extends ViewProps> = {
+  readonly [K in keyof P as AttributeName<K, P[K]>]: P[K] extends {
+    readonly parse: unknown;
+  }
+    ? string
+    : ViewPropValueOf<P[K]>;
+};
+
 /** An element `defineView` generates: an `HTMLElement` carrying the definition's declared
  * inputs as typed properties and its declared events as typed listeners. */
 export type DefinedViewElement<
   P extends ViewProps = Record<never, never>,
   R extends ViewProperties = Record<never, never>,
   E extends ViewEvents = Record<never, never>,
-> = ViewEventListeners<E> & HTMLElement & ViewInputProperties<P, R>;
+> = ViewEventListeners<E> &
+  HTMLElement &
+  ViewInputProperties<P, R> &
+  TemplateSurface<ViewAttributes<P>, ViewEventMap<E>>;
 
 /** What `defineView` returns: the element class, constructing a {@link DefinedViewElement}.
  * Assignable to `CustomElementConstructor`, so an existing annotation with that type still accepts

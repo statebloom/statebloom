@@ -84,17 +84,7 @@ export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclara
   #failedSrc: string | null = null;
 
   protected override template(): TemplateResult {
-    // The types are written out because lit-analyzer cannot read the ones derived from the
-    // declaration.
-    const {
-      initials,
-      src,
-      testId,
-    }: {
-      readonly initials?: string | undefined;
-      readonly src?: string | undefined;
-      readonly testId?: string | undefined;
-    } = this;
+    const { initials, src, testId } = this;
     const size: AvatarSize = this.size;
     const alt: string = this.alt ?? '';
     const isMeaningful = alt.length > 0;

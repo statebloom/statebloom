@@ -231,19 +231,7 @@ export class TextareaElement
   }
 
   protected override template(): TemplateResult {
-    const { invalid, labelledby } = this;
-    // The types are written out because lit-analyzer cannot read the ones derived from the declaration.
-    const {
-      autocomplete,
-      maxLength,
-      placeholder,
-      rows,
-    }: {
-      readonly autocomplete: string | undefined;
-      readonly maxLength: number | undefined;
-      readonly placeholder: string | undefined;
-      readonly rows: number | undefined;
-    } = this;
+    const { invalid, labelledby, autocomplete, maxLength, placeholder, rows } = this;
     const id = this.#textareaId;
     const { ariaLabel, ariaLabelledby, label } = ownFieldLabel(
       id,

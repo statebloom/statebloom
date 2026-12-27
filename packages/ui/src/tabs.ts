@@ -136,9 +136,6 @@ function lastEnabledIndex(tabs: readonly TabSpec[]): number | null {
 
 let tabsSeq = 0;
 
-// No `@customElement` JSDoc tag here: this class is framework-neutral (the host supplies the tag
-// string at runtime via `defineTabs(tag)`, and a consumer can register it under any tag). A host
-// that wants lit-analyzer recognition annotates its own registration.
 /**
  * The tab strip custom element (`<sb-tabs>`): a `role="tablist"` of `role="tab"` buttons with a
  * roving `tabindex`. A tab is selected by a click or with the arrow, Home, End, Enter and Space
@@ -218,23 +215,7 @@ export class TabsElement extends /* @__PURE__ */ declaredElement(tabsDeclaration
 
   protected override template(): TemplateResult {
     const tabs = this.tabs!;
-    // The types are written out because lit-analyzer cannot read the ones derived from the
-    // declaration.
-    const {
-      label,
-      labelledby,
-      rootClass,
-      tabClass,
-      testId,
-      value,
-    }: {
-      readonly label?: string | undefined;
-      readonly labelledby?: string | undefined;
-      readonly rootClass?: string | undefined;
-      readonly tabClass?: string | undefined;
-      readonly testId?: string | undefined;
-      readonly value: string;
-    } = this;
+    const { label, labelledby, rootClass, tabClass, testId, value } = this;
     // The roving tab stop is distinct from the selection. When the selected tab is disabled or
     // absent, the first enabled tab is the Tab entry (focus only; nothing is selected).
     const selectedIndex = tabs.findIndex((t) => t.value === value && t.disabled !== true);

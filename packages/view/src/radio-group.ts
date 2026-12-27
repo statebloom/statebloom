@@ -62,6 +62,7 @@ import {
 } from './forms/form-control.js';
 import { reportChoice } from './forms/value-events.js';
 import { resolveTextDirection } from './text-direction.js';
+import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** A registered radio, as the Root sees it — its current value and disabled state, and the DOM node
  * (for DOM-order sorting during arrow navigation). Supplied by `RadioElement` on registration. */
@@ -406,6 +407,8 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
  * this radio's `tabindex`.
  */
 export class RadioElement extends CompoundHostElement {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly disabled: boolean }>;
+
   #groupContext: RadioGroupContext | null = null;
   #disposeEffect: Dispose | undefined = undefined;
   #unregister: (() => void) | undefined = undefined;

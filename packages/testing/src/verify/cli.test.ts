@@ -22,7 +22,14 @@ import { runVerify, spawnPlan } from './cli.js';
 const HOSTILE = 'Jane Doe & 100% ^(x)';
 
 /** The tools the ladder spawns, by bin name. */
-const LADDER_TOOLS = ['tsc', 'lit-analyzer', 'oxlint', 'ast-grep', 'vitest', 'statebloom-help'];
+const LADDER_TOOLS = [
+  'tsc',
+  'statebloom-templates',
+  'oxlint',
+  'ast-grep',
+  'vitest',
+  'statebloom-help',
+];
 
 const ELF = Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x02, 0x01]);
 
@@ -66,9 +73,12 @@ function installLadder(): void {
     { 'bin/tsc': NODE_SCRIPT, 'bin/tsserver': NODE_SCRIPT }
   );
   installPackage(
-    join(modules, 'lit-analyzer'),
-    { name: 'lit-analyzer', bin: { 'lit-analyzer': 'cli.js' } },
-    { 'cli.js': NODE_SCRIPT }
+    join(modules, 'statebloom-lint-preset'),
+    {
+      name: 'statebloom-lint-preset',
+      bin: { 'statebloom-templates': './bin/statebloom-templates.mjs' },
+    },
+    { 'bin/statebloom-templates.mjs': NODE_SCRIPT }
   );
   installPackage(
     join(modules, 'oxlint'),
@@ -145,11 +155,11 @@ describe('spawnPlan', () => {
 
   it('resolves a bin given as a string', () => {
     const dir = installPackage(
-      join(root, 'node_modules', 'lit-analyzer'),
-      { name: 'lit-analyzer', bin: 'cli.js' },
+      join(root, 'node_modules', 'some-linter'),
+      { name: 'some-linter', bin: 'cli.js' },
       { 'cli.js': NODE_SCRIPT }
     );
-    expect(spawnPlan(root, 'lit-analyzer', ['src'], 'linux')).toEqual({
+    expect(spawnPlan(root, 'some-linter', ['src'], 'linux')).toEqual({
       command: process.execPath,
       args: [join(dir, 'cli.js'), 'src'],
       shell: false,
@@ -268,7 +278,7 @@ describe('spawnPlan', () => {
       expect(out).toEqual(
         expect.arrayContaining([
           '  - typecheck: TypeScript is not installed (npm install -D typescript)',
-          '  - template: lit-analyzer is not installed, so html`...` templates were not type-checked (npm install -D lit-analyzer ts-lit-plugin)',
+          '  - template: statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)',
           '  - lint: neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)',
           '  - boot: the app was not started in a DOM: it needs vitest and happy-dom (npm install -D vitest happy-dom)',
         ])
@@ -513,7 +523,7 @@ describe('the commands the report prints', () => {
     const modules = join(root, 'node_modules');
     const scripts: Record<string, string> = {
       'typescript/bin/tsc': '',
-      'lit-analyzer/cli.js': "console.log('0 problems in 1 files');",
+      'statebloom-lint-preset/bin/statebloom-templates.mjs': '',
       'oxlint/bin/oxlint': '',
       '@ast-grep/cli/ast-grep': "console.log('[]');",
       // The boot run gets the report path in its environment; the a11y run does not and fails.
@@ -537,7 +547,7 @@ else { console.log(' FAIL  src/menu.a11y.test.ts'); process.exit(1); }`,
     installPassingApp();
     const output = await verifyOutput(root, false);
     expect(output).toContain('npx --no tsc --noEmit');
-    expect(output).toContain('npx --no lit-analyzer src');
+    expect(output).toContain('npx --no statebloom-templates');
     expect(output).toContain('npx --no oxlint . && npx --no ast-grep scan src');
     expect(output).toContain('npx --no vitest run src/menu.a11y.test.ts');
     expectNoBareNpx(output);

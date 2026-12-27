@@ -146,7 +146,7 @@ jobs:
       - run: pnpm run check:element-registration
       - run: pnpm run check:component-elements
       - run: pnpm run check:layout-animations
-      - run: pnpm run check:lit-analyzer
+      - run: pnpm run check:templates
       - run: pnpm run check:aria-styling
       - run: pnpm run check:built-in-text
       - run: pnpm run check:inline-style-attributes

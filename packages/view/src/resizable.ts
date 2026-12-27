@@ -64,6 +64,7 @@ import { resolveTextDirection } from './text-direction.js';
 import { stopWaitingForParts, whenPartsArrive } from './late-parts.js';
 import { reflectAttribute } from './reflect-attribute.js';
 import { upgradeProperties } from './upgrade-properties.js';
+import type { AttributesWithoutProperty, templateSurface } from './template-checks.js';
 
 /** The separator's orientation, written verbatim into `aria-orientation`. `'vertical'` is a vertical
  * bar between side-by-side panes; `'horizontal'` is a horizontal bar between stacked panes. Read the
@@ -99,6 +100,11 @@ function numberAttribute(raw: string | null, fallback: number): number {
  * for the DOM contract, the SC 2.5.7 rationale, and the RTL model.
  */
 export class ResizableElement extends HTMLElementBase {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{
+    readonly 'decrease-label': string;
+    readonly 'increase-label': string;
+  }>;
+
   #primary: HTMLElement | null = null;
   #secondary: HTMLElement | null = null;
   #handle: HTMLElement | null = null;

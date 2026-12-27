@@ -11,6 +11,7 @@ import { CustomStates } from '../custom-states.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
+import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
 import {
   InstanceMessages,
@@ -321,6 +322,8 @@ export abstract class FormAssociatedElement<
 >
   extends /* @__PURE__ */ formControl(HTMLElementBase)
 {
+  declare readonly [templateSurface]?: AttributesWithoutProperty<{ readonly required: boolean }>;
+
   /** Observed so that a `name` or `required` written later re-renders the control inside. */
   public static readonly observedAttributes: readonly string[] = ['name', 'required'];
 

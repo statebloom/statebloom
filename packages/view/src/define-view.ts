@@ -226,13 +226,14 @@ export function defineView<
     // first-seen tag falls through to the normal `defineElement` path below. `viewHotReload` is
     // `undefined` in a production build, which compiles this step out.
     const hotClass = viewHotReload?.define(options.tag, definition, DefinedView);
-    if (hotClass !== undefined) return hotClass as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
+    if (hotClass !== undefined)
+      return hotClass as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
     // Delegates to the shared registration authority (ADR-0006 §2): a different constructor already
     // holding `options.tag` throws a descriptive error in dev/test, and warns and keeps the first
     // registration in production.
     defineElement(options.tag, DefinedView);
   }
-  return DefinedView as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
+  return DefinedView as unknown as DefinedViewConstructor<P & ViewPropsOf<V>, R, E>;
 }
 
 /** What {@link defineView} returns without a DOM. */

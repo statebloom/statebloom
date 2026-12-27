@@ -103,8 +103,7 @@ export class FieldElement extends declaredElement(fieldDeclaration) {
 
   protected override template(): unknown {
     const outside = this.label === undefined ? this.outsideLabel() : undefined;
-    // Typed here because lit-analyzer cannot read the type derived from the declaration.
-    const maxLength: number | undefined = this.maxLength;
+    const maxLength = this.maxLength;
     return html`${this.label === undefined ? nothing : html`<b>${this.label}</b>`}<input
         aria-label=${this.label ?? (outside?.ids === undefined ? outside?.text : undefined) ?? nothing}
         aria-labelledby=${outside?.ids ?? nothing}

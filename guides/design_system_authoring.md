@@ -777,9 +777,9 @@ The app-side binding for each primitive lives in exactly one place, and that mod
 single import point for it, so a bare `import '../ui/tabs'` registers the element: for example, a
 `ui/<name>.ts` module for each `@statebloom/ui` primitive and a `register<Name>.ts` module for each
 `@statebloom/view` overlay.
-Note the consequence for the tag-map: because the app owns the tag choice, a `@customElement <tag>`
-annotation for `lit-analyzer` belongs on an app-side interface in that shim, never on the
-deliberately tag-agnostic element class in the package.
+Note the consequence for the tag map: because the app owns the tag choice, an app that registers
+another tag declares it on `HTMLElementTagNameMap` in that shim. The package declares the default tag
+only.
 
 **A `@statebloom/ui` primitive that composes an already-registered `@statebloom/view` element must take
 an explicit `tag`, never guess one.** `dialog()` (`packages/ui/src/dialog.ts`) is the worked
@@ -1813,7 +1813,7 @@ _web platform_; adopting StateBloom requires the changes mapped below.
 
 | React                           | StateBloom                                                          | Note                                                                                                                                                                                                                                                                               |
 | ------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `lit-analyzer`                                                                                                                                                                                                             |
+| JSX                             | `html\`\`` template + **typed factory calls** (`button({variant})`) | factories are fully type-checked; raw markup checked by `statebloom-templates`                                                                                                                                                                                                     |
 | `useState` + top-down re-render | **signals**: `count()` reads, `count.set(x)` writes                 | body runs **once**; updates are surgical; you _call_ state to read it                                                                                                                                                                                                              |
 | `useEffect(fn, deps)`           | `effect(fn)`                                                        | dependencies are **auto-tracked**; no deps array; "why isn't my ref updated yet" is the **two-clock scheduling model**: see [the authoring contract](./statebloom_runtime_authoring_contract.md#1-the-two-clock-model)                                                             |
 | `<Component/>` instances        | **function calls returning `TemplateResult`**                       | compose templates by calling functions                                                                                                                                                                                                                                             |
@@ -1829,8 +1829,8 @@ picker component, moved through `defineView` → `defineView` + a controller →
 ### The honest limits: and what addresses each
 
 - **TS safety inside markup** is weaker than TSX. _Mitigation:_ most authoring is **typed factory calls** (safe
-  as written) + **`lit-analyzer`/`ts-lit-plugin`** checking raw templates (`pnpm check:lit-analyzer`
-  in this repository).
+  as written) + **`statebloom-templates`** (`statebloom-lint-preset`), which checks raw templates with
+  `tsc` (`pnpm check:templates` in this repository).
 - **Motion** is not Framer Motion's API. _Mitigation:_ **Motion One** (framework-agnostic springs/gestures) +
   WAAPI behind an `AnimationController`, with an `AnimatePresence`-equivalent for enter/exit; the honest
   map of what maps and what doesn't is
