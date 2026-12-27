@@ -315,7 +315,7 @@ function addPagePatternEntries(importMapImports, html, specifier, manifest, urlP
       const resolved = resolveConditionalExportTarget(target);
       if (!resolved) continue;
       const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-      const file = resolved.replace('*', match).replace(/^\.\//, '');
+      const file = resolved.replaceAll('*', () => match).replace(/^\.\//, '');
       importMapImports[imported] = `${urlPrefix}${file}`;
       break;
     }

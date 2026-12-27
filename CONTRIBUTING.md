@@ -174,6 +174,26 @@ project. Once its expiry passes the check fails whether or not the advisory is s
 update the dependency and delete the row, or renew it with a current reason. The file's header
 comment has the format. `pnpm run test:guards` covers the script.
 
+## Code scanning alerts
+
+CodeQL (GitHub's default setup, for Actions and JavaScript/TypeScript) lists its alerts under the
+repository's Security tab, Code scanning. The `main` ruleset requires its results, so a pull request
+that adds a security alert of severity high or higher cannot be merged. Give every new alert a
+decision:
+
+- If it may be exploitable, do not discuss it in an issue or a pull request. Handle it as a private
+  advisory ([SECURITY.md](SECURITY.md)).
+- If the fix is trivial, fix the code. The alert closes once the fix is on `main`.
+- Otherwise dismiss it with its reason (false positive, won't fix or used in tests) and a comment
+  that says why the code is safe.
+
+The rule does not block a merge in two cases, so look at the Security tab after these merge:
+
+- a Dependabot pull request, which the rule does not apply to with default setup;
+- an alert whose lines are not all part of the pull request's diff.
+
+Alerts below high severity do not block a merge either.
+
 ## Disclosure checks
 
 The repository is public, so CI checks what it would publish. Three checks run in

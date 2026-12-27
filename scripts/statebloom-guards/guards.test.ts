@@ -775,6 +775,27 @@ describe('docs-site-build-output', () => {
     expect(edited.status).toBe(1);
   });
 
+  // A browser ends a script or style element at these too, so what they hold must be checked.
+  it.each(['</script >', '</SCRIPT\n>', '</script data-x>'])(
+    'fails an uncovered inline script closed by %j',
+    (end) => {
+      const result = guard('docs-site-build-output', [
+        '--root',
+        fixture(withPage(`<script>window.copy = 1;${end}`)),
+      ]);
+      expect(result.status).toBe(1);
+      expect(result.out).toContain('a/index.html: an inline script is not covered');
+    }
+  );
+
+  it('fails an uncovered inline <style> element closed with a space', () => {
+    const result = guard('docs-site-build-output', [
+      '--root',
+      fixture(withPage('<style>a{color:red}</style >')),
+    ]);
+    expect(result.status).toBe(1);
+  });
+
   it('fails an inline <style> element unless style-src allows it, and an event-handler attribute', () => {
     const style = '<style>a{color:red}</style>';
     expect(guard('docs-site-build-output', ['--root', fixture(withPage(style))]).status).toBe(1);

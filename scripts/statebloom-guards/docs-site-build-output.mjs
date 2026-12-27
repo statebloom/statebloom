@@ -710,7 +710,9 @@ function headerProblems(dist) {
   for (const file of htmlFiles(dist)) {
     const page = file.slice(dist.length + 1);
     const html = readFileSync(file, 'utf8');
-    for (const [, attributes, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
+    for (const [, attributes, body] of html.matchAll(
+      /<script\b([^>]*)>([\s\S]*?)<\/script(?:[\s/][^>]*)?>/gi
+    )) {
       if (/\ssrc\s*=/i.test(attributes)) continue;
       const type = /\stype\s*=\s*["']?([^"'\s>]+)/i.exec(attributes)?.[1]?.toLowerCase();
       if (type !== undefined && !EXECUTABLE_SCRIPT_TYPES.has(type)) continue;
@@ -719,7 +721,7 @@ function headerProblems(dist) {
           `${page}: an inline script is not covered by the policy; make it an external file or add 'sha256-${createHash('sha256').update(body).digest('base64')}' to script-src in _headers.`
         );
     }
-    for (const [, body] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    for (const [, body] of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style(?:[\s/][^>]*)?>/gi)) {
       if (!styleSources.includes("'unsafe-inline'") && !allowsHash(styleSources, body))
         problems.push(
           `${page}: an inline <style> element is not covered by the policy; make it an external file or add 'sha256-${createHash('sha256').update(body).digest('base64')}' to style-src in _headers.`

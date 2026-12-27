@@ -83,7 +83,7 @@ function entryOf(specifier) {
   const [, pkg, subpath] = match;
   const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, 'packages', pkg, 'package.json'), 'utf8'));
   const key = subpath === undefined ? '.' : `./${subpath}`;
-  const types = manifest.exports?.[key]?.types ?? manifest.exports?.['./*']?.types?.replace('*', subpath ?? '');
+  const types = manifest.exports?.[key]?.types ?? manifest.exports?.['./*']?.types?.replaceAll('*', () => subpath ?? '');
   const source = types?.replace(/^\.\/dist\//, 'src/').replace(/\.d\.ts$/, '.ts');
   if (source === undefined) fail(`COMPONENT_MAP lists the module "${specifier}", which packages/${pkg}/package.json does not export.`);
   return { pkg, source };

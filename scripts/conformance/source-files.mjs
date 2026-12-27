@@ -85,7 +85,7 @@ export function createSourceIndex(root) {
     const entries = manifest(name);
     const entry =
       entries[subpath === undefined ? '.' : `./${subpath}`]?.default ??
-      entries['./*']?.default.replace('*', subpath);
+      entries['./*']?.default.replaceAll('*', () => subpath);
     if (typeof entry !== 'string' || !entry.endsWith('.js')) return null;
     return join('packages', name, entry.replace('./dist/', 'src/').replace(/\.js$/, '.ts'));
   };

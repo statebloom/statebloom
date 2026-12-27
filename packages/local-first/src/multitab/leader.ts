@@ -215,7 +215,7 @@ export function createLeader(deps: LeaderDeps): Leader {
       return true;
     } catch (error) {
       // The thrown error stays in this worker's console; the tab gets fixed text.
-      console.error(`[multitab] the store core rejected a ${req.kind} request:`, error);
+      console.error('[multitab] the store core rejected a %s request:', req.kind, error);
       deliver(rejectionEvent(req, error));
       if (req.kind === 'sync' && req.syncId !== undefined) {
         deliver({ kind: 'synced', syncId: req.syncId, error: SYNC_REJECTED });

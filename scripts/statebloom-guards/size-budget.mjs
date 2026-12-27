@@ -105,7 +105,7 @@ export function resolveExport(exportsMap, subpath) {
     if (suffix === undefined || rest.length > 0) continue;
     if (!subpath.startsWith(prefix) || !subpath.endsWith(suffix)) continue;
     const match = subpath.slice(prefix.length, subpath.length - suffix.length);
-    return targetOf(value)?.replace('*', match);
+    return targetOf(value)?.replaceAll('*', () => match);
   }
   return undefined;
 }

@@ -501,6 +501,6 @@ CASES['reference-interruptions'] = () => {
 
 const name = new URLSearchParams(location.search).get('case') ?? '';
 const demo = document.querySelector<HTMLElement>('.gallery-demo');
-const build = CASES[name];
+const build = Object.hasOwn(CASES, name) ? CASES[name] : undefined;
 if (!demo || !build) throw new Error(`fixture: unknown case "${name}"`);
 render(build(), demo);
