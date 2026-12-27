@@ -1,7 +1,7 @@
 // The page of `data-dir.browser.test.ts` and `csp.browser.test.ts`: one tab's store handle, and a
 // scan of what the browser stores for the origin.
 import { asWorkspaceId } from '@statebloom/core';
-import { createStore, removeDataDir, type StoreHandle } from '../../index.js';
+import { createStore, listStores, removeDataDir, wipeUser, type StoreHandle } from '../../index.js';
 import type { StoreEntry } from '../../store-registry.js';
 import type { CommitReply, CommitRequest } from './commits.js';
 import workerUrl from './store.worker.ts?worker&url';
@@ -33,6 +33,7 @@ export interface OpenOptions {
   single?: true;
   takeOver?: true;
   userId?: string;
+  workspaceId?: string;
 }
 
 // As the README's "Several tabs on one data directory" shows it: the page enforces Trusted Types.
@@ -51,7 +52,8 @@ const startWorker = (name: string): Worker =>
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const latin1 = new TextDecoder('latin1');
-const containsMarker = (bytes: BufferSource): boolean => latin1.decode(bytes).includes(MARKER);
+const contains = (bytes: BufferSource, text: string): boolean =>
+  latin1.decode(bytes).includes(text);
 
 const REGISTRY = 'statebloom-registry';
 
@@ -76,13 +78,13 @@ function done<T>(request: IDBRequest<T>): Promise<T> {
   return promise;
 }
 
-async function databaseHasMarker(name: string): Promise<boolean> {
+async function databaseHas(name: string, text: string): Promise<boolean> {
   const db = await done(indexedDB.open(name));
   try {
     for (const table of db.objectStoreNames) {
       const rows = db.transaction(table).objectStore(table);
       for (const row of (await done(rows.getAll())) as { contents?: Uint8Array<ArrayBuffer> }[]) {
-        if (row.contents !== undefined && containsMarker(row.contents)) return true;
+        if (row.contents !== undefined && contains(row.contents, text)) return true;
       }
     }
     return false;
@@ -102,13 +104,13 @@ async function registryEntries(): Promise<StoreEntry[]> {
   }
 }
 
-async function directoryHasMarker(directory: FileSystemDirectoryHandle): Promise<boolean> {
+async function directoryHas(directory: FileSystemDirectoryHandle, text: string): Promise<boolean> {
   for await (const { kind, name } of directory.values()) {
     if (kind === 'directory') {
-      if (await directoryHasMarker(await directory.getDirectoryHandle(name))) return true;
+      if (await directoryHas(await directory.getDirectoryHandle(name), text)) return true;
     } else {
       const file = await (await directory.getFileHandle(name)).getFile();
-      if (containsMarker(await file.arrayBuffer())) return true;
+      if (contains(await file.arrayBuffer(), text)) return true;
     }
   }
   return false;
@@ -120,8 +122,38 @@ async function directoryAt(path: string): Promise<FileSystemDirectoryHandle> {
   return directory;
 }
 
+/** Every name script on the origin can list: databases, private files and held locks. */
+async function names(): Promise<string[]> {
+  const found = (await indexedDB.databases()).flatMap(({ name }) => name ?? []);
+  const { held = [], pending = [] } = await navigator.locks.query();
+  found.push(...[...held, ...pending].flatMap(({ name }) => name ?? []));
+  const root = await navigator.storage.getDirectory().catch(() => undefined);
+  if (root !== undefined) for await (const name of root.keys()) found.push(name);
+  return found;
+}
+
 const harness = {
   removeDataDir,
+  listStores,
+  wipeUser,
+  /** Whether any name, value or file of the origin's storage contains `text`, the registry included. */
+  async holds(text: string): Promise<boolean> {
+    if (JSON.stringify([await names(), await registryEntries()]).includes(text)) return true;
+    for (const { name } of await indexedDB.databases()) {
+      if (name !== undefined && name !== REGISTRY && (await databaseHas(name, text))) return true;
+    }
+    const root = await navigator.storage.getDirectory().catch(() => undefined);
+    return root !== undefined && directoryHas(root, text);
+  },
+  /** Makes the closed store in `database` one that Postgres 18 wrote, as PGlite 0.5 leaves it. */
+  async age(database: string): Promise<void> {
+    const db = await done(indexedDB.open(database));
+    const files = db.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
+    const path = `${database}/PG_VERSION`;
+    const file = (await done(files.get(path))) as object;
+    await done(files.put({ ...file, contents: new TextEncoder().encode('18\n') }, path));
+    db.close();
+  },
   /**
    * Sends `request` to a new worker that serves `commits.ts`, and terminates it as soon as it
    * answers. Returns what a read found.
@@ -147,7 +179,7 @@ const harness = {
       ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),
       userId: options.userId ?? 'user-a',
       worker,
-      workspaceId: WS,
+      workspaceId: options.workspaceId === undefined ? WS : asWorkspaceId(options.workspaceId),
       ...(options.bootTimeoutMs === undefined ? {} : { bootTimeoutMs: options.bootTimeoutMs }),
       ...(options.takeOver === undefined ? {} : { takeOver: options.takeOver }),
     });
@@ -250,15 +282,7 @@ const harness = {
     for (const entry of entries) await done(stores.put({ ...entry, state: 'wiping' }));
     db.close();
   },
-  /** Every name script on the origin can list: databases, private files and held locks. */
-  async names(): Promise<string[]> {
-    const names = (await indexedDB.databases()).flatMap(({ name }) => name ?? []);
-    const { held = [], pending = [] } = await navigator.locks.query();
-    names.push(...[...held, ...pending].flatMap(({ name }) => name ?? []));
-    const root = await navigator.storage.getDirectory().catch(() => undefined);
-    if (root !== undefined) for await (const name of root.keys()) names.push(name);
-    return names;
-  },
+  names,
   destroy: () => opened().destroy(),
   revoke: (erase: boolean) => opened().evict(WS, 'revoked', { erase }),
   wipe: () => opened().wipe(),
@@ -268,13 +292,13 @@ const harness = {
       .flatMap(({ name }) => (name === undefined || name === REGISTRY ? [] : [name]))
       .sort();
     let hasMarker = false;
-    for (const name of databases) hasMarker ||= await databaseHasMarker(name);
+    for (const name of databases) hasMarker ||= await databaseHas(name, MARKER);
     // Playwright's WebKit fails this call in a context without a profile on disk.
     const root = await navigator.storage.getDirectory().catch(() => undefined);
     const directories: string[] = [];
     if (root !== undefined) {
       for await (const name of root.keys()) directories.push(name);
-      hasMarker ||= await directoryHasMarker(root);
+      hasMarker ||= await directoryHas(root, MARKER);
     }
     const registered = (await registryEntries()).map((entry) => entry.dataDir);
     return { databases, directories: directories.sort(), hasMarker, registered };

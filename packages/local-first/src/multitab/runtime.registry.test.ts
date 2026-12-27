@@ -1,5 +1,6 @@
 // What the registry of stores tells a tab that was not looking: that its store was wiped, that a wipe
-// was cut short, and whose store a directory holds that cannot be opened. The election lock is granted
+// was cut short, and whose store a directory holds that cannot be opened. And `wipeUser`, which marks
+// every store of a user there, with and without tabs that have them open. The election lock is granted
 // by hand and one tab's messages can be held back, so a test decides which of the two arrives first.
 // The directory is a plain object behind a stubbed `indexedDB`, which is all `removeDataDir` uses.
 import { asWorkspaceId } from '@statebloom/core';
@@ -8,7 +9,9 @@ import type { StoreCore, StoreEvent, StoreRequest, TabBootRequest } from '../pro
 import { StoreRegistryError } from '../store-registry-error.js';
 import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
 import { OWNER_ERROR_EVENT } from '../store-owner.js';
-import { lockName, type LockManagerLike } from './protocol.js';
+import { WIPE_USER_TIMEOUT_MS, wipeStoresOf, WipeUserError } from '../user-stores.js';
+import { channelName, lockName } from './names.js';
+import type { ChannelLike, LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
 import { createChannelBus, makeFakeLockManager, makeFakeRegistry, waitFor } from './testing.js';
 
@@ -104,15 +107,23 @@ const coreOf =
 
 /** Opens tabs of one browser. With `byHand`, `lead` grants the election lock of {@link DIR}. */
 function browser(registry: StoreRegistry, byHand = false) {
-  const bus = createChannelBus();
+  const buses = new Map<string, { open(): ChannelLike }>();
+  const openChannel = (name: string): ChannelLike => {
+    const bus = buses.get(name) ?? createChannelBus();
+    buses.set(name, bus);
+    return bus.open();
+  };
   const locks = makeFakeLockManager();
   const candidates = new Map<string, () => Promise<void>>();
   return {
     lead: (name: string): void => void candidates.get(name)?.(),
     locks,
+    openChannel,
+    /** `wipeUser`, called in a page that has no store open. */
+    wipeUser: (userId: string) => wipeStoresOf(userId, { locks, openChannel, registry }),
     open(name: string, cannotOpen = false) {
       const events: StoreEvent[] = [];
-      const channel = bus.open();
+      let channel: ChannelLike | undefined;
       const held: { data: unknown }[] = [];
       let holding = false;
       const tabLocks: LockManagerLike = {
@@ -128,23 +139,27 @@ function browser(registry: StoreRegistry, byHand = false) {
         createCore: coreOf(name, cannotOpen),
         emitToTab: (event) => events.push(event),
         locks: tabLocks,
-        openChannel: () => ({
-          close: () => channel.close(),
-          get onmessage() {
-            return channel.onmessage;
-          },
-          set onmessage(handler) {
-            channel.onmessage = (e) => {
-              if (holding) held.push(e);
-              else handler?.(e);
-            };
-          },
-          postMessage: (msg) => channel.postMessage(msg),
-        }),
+        openChannel(channelOf) {
+          const own = openChannel(channelOf);
+          channel = own;
+          return {
+            close: () => own.close(),
+            get onmessage() {
+              return own.onmessage;
+            },
+            set onmessage(handler) {
+              own.onmessage = (e) => {
+                if (holding) held.push(e);
+                else handler?.(e);
+              };
+            },
+            postMessage: (msg) => own.postMessage(msg),
+          };
+        },
         registry,
       });
       return {
-        die: () => channel.close(),
+        die: () => channel?.close(),
         failures: () =>
           events.flatMap((e) => (e.kind === 'error' ? [e.context?.['failure'] ?? e.message] : [])),
         has: (kind: StoreEvent['kind']) => events.some((e) => e.kind === kind),
@@ -152,7 +167,7 @@ function browser(registry: StoreRegistry, byHand = false) {
         hold: () => (holding = true),
         release() {
           holding = false;
-          for (const e of held.splice(0)) channel.onmessage?.(e);
+          for (const e of held.splice(0)) channel?.onmessage?.(e);
         },
         runtime,
         send: (req: StoreRequest | TabBootRequest) => runtime.handleTabRequest(req),
@@ -277,8 +292,8 @@ describe('a wipe that was cut short', () => {
     'after the mark, before anything is deleted': (registry) => ({
       ...registry,
       async write(entry) {
-        await registry.write(entry);
-        if (entry.state === 'wiping') await never;
+        const isStored = await registry.write(entry);
+        return entry.state === 'wiping' ? never : isStored;
       },
     }),
     'after the directory is gone, before its entry is': (registry) => ({
@@ -342,6 +357,312 @@ describe('a wipe that was cut short', () => {
     expect(next.failures()).toEqual(['wipe']);
     expect(log).toEqual([]);
     expect(registry.entries.map((entry) => entry.state)).toEqual(['wiping']);
+  });
+});
+
+describe('wipeUser', () => {
+  const OTHER_WS = asWorkspaceId('00000000-0000-4000-8000-000000000001');
+  const THIRD_WS = asWorkspaceId('00000000-0000-4000-8000-000000000002');
+  /** A boot of a store whose directory the library names. */
+  const unnamed = (userId: string, workspaceId = OTHER_WS): TabBootRequest => ({
+    kind: 'boot',
+    userId,
+    workspaceId,
+  });
+
+  /** Stores of `user-a` in two directories, each with an unsent write and no tab. */
+  async function twoStores() {
+    const registry = makeFakeRegistry();
+    const tabs = browser(registry);
+    for (const boot of [bootAs('user-a'), unnamed('user-a')]) {
+      const tab = tabs.open(crypto.randomUUID());
+      tab.send(boot);
+      tab.send(write('secret'));
+      await waitFor(() => tab.has('emitted'));
+      await tab.runtime.dispose();
+    }
+    log = [];
+    return registry;
+  }
+
+  it('removes every store of the user, open, closed or impossible to open, and no other', async () => {
+    const registry = makeFakeRegistry();
+    const tabs = browser(registry);
+    const leader = tabs.open('leader');
+    leader.send(bootAs('user-a'));
+    await waitFor(() => leader.has('ready'));
+    const follower = tabs.open('follower');
+    follower.send(bootAs('user-a'));
+    const closed = tabs.open('closed');
+    closed.send(unnamed('user-a'));
+    await waitFor(() => follower.has('ready') && closed.has('ready'));
+    await closed.runtime.dispose();
+    const broken = tabs.open('broken', true);
+    broken.send(unnamed('user-a', THIRD_WS));
+    const other = tabs.open('other');
+    other.send(unnamed('user-b'));
+    await waitFor(() => other.has('ready') && broken.failures().length > 0);
+    expect(registry.entries).toHaveLength(4);
+
+    await tabs.wipeUser('user-a');
+    await settle();
+
+    expect([...stores.values()]).toEqual([{ owner: 'user-b', writes: [] }]);
+    expect(registry.entries).toEqual([
+      expect.objectContaining({ ownerKey: 'key of user-b', state: 'open' }),
+    ]);
+    expect(leader.failures()).toEqual(['store-wiped']);
+    expect(follower.failures()).toEqual(['store-wiped']);
+    expect(broken.failures()).toEqual(['disk I/O error', 'store-wiped']);
+    expect([leader, follower, broken].map((tab) => tab.has('closed'))).toEqual([true, true, true]);
+    other.send(write('kept'));
+    await waitFor(() => other.has('emitted'));
+    expect(other.failures()).toEqual([]);
+    expect([...stores.values()]).toEqual([{ owner: 'user-b', writes: ['kept'] }]);
+  });
+
+  it('leaves a directory the application named alone until a boot has said whose it is', async () => {
+    const registry = makeFakeRegistry();
+    await registry.open(bootAs('user-a')); // the boot was stopped before the store opened
+    stores.set(DIR, { owner: 'user-b', writes: ['b-write'] });
+    await browser(registry).wipeUser('user-a');
+    expect(log).toEqual([]);
+    expect(registry.entries).toEqual([expect.objectContaining({ ownerKey: '', state: 'open' })]);
+  });
+
+  // The page stops for good at the step: that call never settles.
+  const never = new Promise<never>(() => {});
+  const steps: Record<string, (registry: StoreRegistry) => StoreRegistry> = {
+    'the mark': (registry) => ({
+      ...registry,
+      async markUser(userId) {
+        await registry.markUser(userId);
+        return never;
+      },
+    }),
+    'the first directory': (registry) => ({ ...registry, remove: () => never }),
+    'the first store': (registry) => ({
+      ...registry,
+      async remove(dataDir) {
+        await registry.remove(dataDir);
+        await never;
+      },
+    }),
+    'the second directory': (registry) => {
+      let removed = 0;
+      return {
+        ...registry,
+        remove: (dataDir) => (removed++ === 0 ? registry.remove(dataDir) : never),
+      };
+    },
+  };
+
+  it.each(Object.keys(steps))('stopped after %s, is finished by the next call', async (step) => {
+    const registry = await twoStores();
+    void browser(steps[step]?.(registry) ?? registry).wipeUser('user-a');
+    await settle();
+    expect(registry.entries.length).toBeGreaterThan(0);
+    expect(new Set(registry.entries.map((entry) => entry.state))).toEqual(new Set(['wiping']));
+
+    await browser(registry).wipeUser('user-a'); // the stopped page's locks are free
+    expect(stores.size).toBe(0);
+    expect(registry.entries).toEqual([]);
+  });
+
+  it.each(Object.keys(steps))(
+    'stopped after %s, is finished by the next boot of each store',
+    async (step) => {
+      const registry = await twoStores();
+      void browser(steps[step]?.(registry) ?? registry).wipeUser('user-a');
+      await settle();
+
+      const tabs = browser(registry);
+      for (const boot of [bootAs('user-a'), unnamed('user-a')]) {
+        const tab = tabs.open(crypto.randomUUID());
+        tab.send(boot);
+        await waitFor(() => tab.has('ready'));
+        expect(tab.failures()).toEqual([]);
+      }
+      expect([...stores.values()]).toEqual([
+        { owner: 'user-a', writes: [] },
+        { owner: 'user-a', writes: [] },
+      ]);
+      expect(registry.entries.map((entry) => entry.state)).toEqual(['open', 'open']);
+    }
+  );
+
+  it('stopped before it asked an open tab, is finished by a boot, which closes that tab', async () => {
+    const registry = makeFakeRegistry();
+    const tabs = browser(registry);
+    const old = tabs.open('old');
+    old.send(bootAs('user-a'));
+    old.send(write('secret'));
+    await waitFor(() => old.has('emitted'));
+    await registry.markUser('user-a');
+
+    const next = tabs.open('next');
+    next.send(bootAs('user-a'));
+    await waitFor(() => next.has('ready'));
+    expect(old.failures()).toEqual(['store-wiped']);
+    expect(next.failures()).toEqual([]);
+    expect(stores.get(DIR)).toEqual({ owner: 'user-a', writes: [] });
+  });
+
+  it.each(['with a tab open', 'with none'])('called by two pages at once, %s', async (tabsOpen) => {
+    const registry = await twoStores();
+    const tabs = browser(registry);
+    const tab = tabs.open('a');
+    if (tabsOpen === 'with a tab open') {
+      tab.send(bootAs('user-a'));
+      await waitFor(() => tab.has('ready'));
+    }
+    await Promise.all([tabs.wipeUser('user-a'), tabs.wipeUser('user-a')]);
+    expect(stores.size).toBe(0);
+    expect(registry.entries).toEqual([]);
+  });
+
+  it.each(['before', 'after'])(
+    'lets the user sign in again, with a boot made %s it is done',
+    async (order) => {
+      const registry = await twoStores();
+      const tabs = browser(registry);
+      const wiped = tabs.wipeUser('user-a');
+      if (order === 'after') await wiped;
+      const next = tabs.open('next');
+      next.send(bootAs('user-a'));
+      await waitFor(() => next.has('ready'));
+      await wiped;
+      expect(next.failures()).toEqual([]);
+      expect([...stores.values()]).toEqual([{ owner: 'user-a', writes: [] }]);
+      expect(registry.entries).toEqual([expect.objectContaining({ state: 'open' })]);
+    }
+  );
+
+  it('says how many are left when a tab hangs, which removes its store once it wakes up', async () => {
+    const registry = await twoStores();
+    const tabs = browser(registry);
+    const hung = tabs.open('hung');
+    hung.send(bootAs('user-a'));
+    await waitFor(() => hung.has('ready'));
+    hung.hold();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const outcome = tabs.wipeUser('user-a').catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(WIPE_USER_TIMEOUT_MS);
+    vi.useRealTimers();
+    const error = await outcome;
+    expect(error).toBeInstanceOf(WipeUserError);
+    expect(error).toMatchObject({ failure: 'stores-left', left: 1 });
+    expect([...stores.keys()]).toEqual([DIR]);
+    expect(registry.entries).toEqual([expect.objectContaining({ dataDir: DIR, state: 'wiping' })]);
+
+    hung.release();
+    await waitFor(() => hung.has('closed'));
+    expect(hung.failures()).toEqual(['store-wiped']);
+    expect(stores.size).toBe(0);
+    expect(registry.entries).toEqual([]);
+  });
+
+  it.each(['with a tab open', 'with none'])(
+    'rejects when a directory cannot be removed, and the next call removes it: %s',
+    async (tabsOpen) => {
+      const registry = await twoStores();
+      const tabs = browser(registry);
+      const tab = tabs.open('a');
+      if (tabsOpen === 'with a tab open') {
+        tab.send(bootAs('user-a'));
+        await waitFor(() => tab.has('ready'));
+      }
+      removalFails = true;
+      await expect(tabs.wipeUser('user-a')).rejects.toMatchObject({ left: 2 });
+      expect(registry.entries.map((entry) => entry.state)).toEqual(['wiping', 'wiping']);
+      removalFails = false;
+      await tabs.wipeUser('user-a');
+      expect(stores.size).toBe(0);
+      expect(registry.entries).toEqual([]);
+    }
+  );
+
+  it('reaches a tab that is just getting the lead', async () => {
+    const registry = makeFakeRegistry();
+    let wiped: Promise<void> | undefined;
+    const tabs = browser(registry);
+    const tab = createMultiTabRuntime({
+      clientId: 'late',
+      createCore: coreOf('late', false),
+      emitToTab: (event) => events.push(event),
+      locks: tabs.locks,
+      openChannel: tabs.openChannel,
+      registry: {
+        ...registry,
+        async read(dataDir) {
+          const found = await registry.read(dataDir);
+          // The mark and the message come after the look, and before the tab goes on with it.
+          if (wiped === undefined) {
+            wiped = tabs.wipeUser('user-a');
+            await settle();
+          }
+          return found;
+        },
+      },
+    });
+    const events: StoreEvent[] = [];
+    tab.handleTabRequest(unnamed('user-a'));
+    await waitFor(() => events.some((event) => event.kind === 'closed'));
+    await wiped;
+    expect(events).toContainEqual(
+      expect.objectContaining({ context: { failure: 'store-wiped' }, kind: 'error' })
+    );
+    expect(stores.size).toBe(0);
+    expect(registry.entries).toEqual([]);
+  });
+
+  it('is not undone by another user who is taking the store over', async () => {
+    const registry = makeFakeRegistry();
+    const first = browser(registry).open('first');
+    first.send(bootAs('user-a'));
+    await waitFor(() => first.has('ready'));
+    await first.runtime.dispose();
+    const taking = browser({
+      ...registry,
+      async write(entry) {
+        await registry.markUser('user-a'); // the page of user A is stopped here
+        return registry.write(entry);
+      },
+    }).open('taking');
+    taking.send(bootAs('user-b', { takeOver: true }));
+    await waitFor(() => taking.has('closed'));
+
+    expect(taking.has('ready')).toBe(false);
+    expect(taking.failures()).toEqual(['store-wiped']);
+    expect(stores.size).toBe(0);
+    expect(registry.entries).toEqual([]);
+  });
+
+  it('deletes nothing in a store the registry does not mark, whoever posts the message', async () => {
+    const registry = makeFakeRegistry();
+    const tabs = browser(registry);
+    const tab = tabs.open('a');
+    tab.send(bootAs('user-a'));
+    await waitFor(() => tab.has('ready'));
+    const [entry] = registry.entries;
+    tabs
+      .openChannel(channelName(DIR))
+      .postMessage({ storeId: entry?.storeId ?? '', type: 'wiping' });
+    await settle();
+    expect(tab.failures()).toEqual([]);
+    expect(registry.entries).toEqual([entry]);
+  });
+
+  it('deletes nothing when the browser refuses the registry', async () => {
+    const registry = await twoStores();
+    const refusing = browser({
+      ...registry,
+      markUser: () => Promise.reject(new StoreRegistryError()),
+    });
+    await expect(refusing.wipeUser('user-a')).rejects.toBeInstanceOf(StoreRegistryError);
+    expect(log).toEqual([]);
+    expect(stores.size).toBe(2);
   });
 });
 

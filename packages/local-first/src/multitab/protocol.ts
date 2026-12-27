@@ -8,7 +8,6 @@
 // message never reaches the leader or a follower. That protects against malformed input, not
 // against a hostile script on the same origin, which can post well-formed messages.
 import * as z from 'zod/mini';
-import { canonicalDataDir } from '../data-dir.js';
 import {
   storeEventSchema,
   storeRequestSchema,
@@ -20,7 +19,7 @@ import {
 // so it crosses as a plain string.
 // Client liveness. A tab that dies (crash, kill, discard) never posts `gone`, so the leader cannot
 // learn of it from the channel. Instead a follower holds its own exclusive Web Lock,
-// `clientLockName(dataDir, clientId)`, for its lifetime and names it in `hello.livenessLock` once
+// `clientLockName(dataDir, clientId)` (`names.ts`), for its lifetime and names it in `hello.livenessLock` once
 // granted; the browser frees a lock only when its holder's document/worker is torn down. The leader
 // periodically `query()`s the held locks and drops a client whose advertised lock is no longer held
 // (`leader.ts` states the probe interval). A frozen or background tab keeps its lock, so it is never
@@ -75,6 +74,10 @@ export const channelMessageSchema = z.discriminatedUnion('type', [
     storeId: z.exactOptional(z.string()),
     type: z.literal('wiped'),
   }),
+  // to the leader, from a page or a booting worker that need not be one of its tabs: the registry marks
+  // the store `storeId` as `wiping`. The leader reads the mark itself before it wipes the store, so the
+  // message alone deletes nothing. It names no user.
+  z.object({ storeId: z.string(), type: z.literal('wiping') }),
 ]);
 
 export type ChannelMessage = z.infer<typeof channelMessageSchema>;
@@ -103,18 +106,6 @@ export interface LockManagerLike {
     options: { mode: 'exclusive' },
     callback: () => Promise<void>
   ): Promise<unknown>;
-}
-
-// Both name the storage rather than its spelling: tabs that open one data directory as `idb://notes`
-// and `idb://./notes` must share a leader.
-export const channelName = (dataDir: string): string => `statebloom:${canonicalDataDir(dataDir)}`;
-export const lockName = (dataDir: string): string => `statebloom:${canonicalDataDir(dataDir)}`;
-/** The lock a follower holds for its lifetime so the leader can tell it is alive. */
-export function clientLockName(
-  dataDir: string,
-  clientId: string // parse-once-exempt: transport id
-): string {
-  return `${lockName(dataDir)}:client:${clientId}`;
 }
 
 // A space separator cannot occur in a uuid clientId or a `sub-N`/`req-N` local id, so the split is

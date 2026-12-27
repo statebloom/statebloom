@@ -39,7 +39,8 @@ The store is booted for the signed-in user (`userId`). A store of another user r
 with `StoreOwnerError`, and a store a newer version of the app wrote refuses it with
 `SchemaDowngradeError`; the app turns both into a notice (`bootFailureNotice`). The worker's
 `onBootReport` says how many stored changes could not be restored and went to the kernel's intent
-quarantine (`unrestoredNotice`). `wipe()` clears the store on sign-out so the next user starts empty.
+quarantine (`unrestoredNotice`). `wipeUser(userId)` removes the user's stores on sign-out, of every
+workspace and in every tab.
 `evict` handles both reasons to leave a workspace: `'teardown'` keeps the unsent writes for the next
 boot, `'revoked'` deletes them with the workspace's bookmarks.
 

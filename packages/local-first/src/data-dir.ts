@@ -79,9 +79,9 @@ const POSTGRES_ENTRIES = [
  * engine without `createStore`, or to try again when `wipe()` rejected. Close the engine first, and
  * let no other tab open the directory meanwhile. It waits 5 s for a connection that is still open,
  * then rejects; the browser still deletes an `idb://` directory once its last connection closes, and
- * a boot of that `dataDir` waits until it has. A store the library named is removed by a boot of its
- * user and workspace instead, which finishes a wipe that failed. It rejects for a directory outside browser storage
- * (a file system path), which it cannot remove.
+ * a boot of that `dataDir` waits until it has. A store the library named is removed by `wipeUser`
+ * instead, or by a boot of its user and workspace, which finishes a wipe that failed. It rejects for a
+ * directory outside browser storage (a file system path), which it cannot remove.
  */
 export async function removeDataDir(dataDir: string): Promise<void> {
   if (dataDir === '' || dataDir.startsWith('memory://')) return;

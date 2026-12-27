@@ -719,8 +719,8 @@ entry.
   a new store. A `memory://` store has no id to compare. A tab that slept through its wipe for more
   than 5 s can still send the writes it held when it wakes up.
 - **A wipe that was cut short.** A wipe marks the entry before it deletes anything and removes it
-  last. A boot that finds the mark finishes the removal before it opens a store. If the removal fails
-  again, `createStore` rejects.
+  last. A boot that finds the mark finishes the removal before it opens a store. If a tab still has the
+  store open, it is closed first, as for `wipeUser`. If the removal fails again, `createStore` rejects.
 - **When the browser refuses the registry.** Where IndexedDB is blocked, or fails, `createStore`
   rejects with `StoreRegistryError` (`failure` `'store-registry'`) and opens nothing, also for a
   `dataDir` of your own in browser storage. The library does not go on without the registry, because
@@ -868,6 +868,53 @@ Zod goes on without `eval`. `zod/mini` does not make that test.
 
 ## Users and sign-out
 
+When a user signs out, remove every store of theirs. An application that boots a store for each
+workspace leaves one behind for each of them:
+
+```ts
+import { wipeUser } from '@statebloom/local-first';
+
+async function signOut() {
+  try {
+    await wipeUser(userId); // every workspace, in every tab
+  } finally {
+    await store.destroy(); // this page's own handle, if it has a store open
+  }
+}
+```
+
+`wipeUser(userId)` deletes the synced rows, the unsent writes and everything else in those stores, and
+their data directories. Send the unsent writes first if the user wants to keep them. It runs in the page
+and needs no worker and no open store: removing a directory takes no engine. So it also removes a store
+whose every boot fails, such as one that PGlite 0.5 wrote and 0.6 cannot open
+(`user-stores.browser.test.ts`, in Chromium, Firefox and WebKit).
+
+- **Open tabs.** Every tab of the user receives an `onWorkerError` with `context.failure`
+  `'store-wiped'` and its store closes, in this page too. The tab that leads a store removes it. Tabs
+  and stores of other users stay as they are.
+- **When it cannot finish.** It marks all stores of the user in one step before it deletes the first.
+  From then on no boot opens one of them. When some cannot be removed, for example because a tab hangs
+  for more than 30 s, it rejects with `WipeUserError`: `failure` is `'stores-left'` and `left` says how
+  many. Ask the user to close the other tabs, and call it again. The next boot of a marked store also
+  removes it first, and so does a tab that hung, once it wakes up. The same holds when the page is closed
+  half way (`multitab/runtime.registry.test.ts`, suite "wipeUser"). It rejects with `StoreRegistryError`,
+  and has deleted nothing, when the browser refuses the registry.
+- **Signing in again.** Start no boot for the user while it runs. Once it has resolved, any user can sign
+  in at once.
+- **A `dataDir` of your own.** The library knows whose store it holds once a boot of it has gone through.
+  Before that it may be another user's, so `wipeUser` leaves it alone and does not count it.
+  `listStores()` shows it with `hasOwner: false`. If it is the user's, close its tabs and call
+  `removeDataDir(dataDir)`. The registry keeps its entry until a later boot and wipe of that directory.
+- **What it does not know.** A `memory://` store is gone when its tab closes. A store of a worker without
+  `createMultiTabRuntime` has no entry in the registry: call `wipe()` on its handle. The runtime needs
+  its `locks` and `openChannel` options as shown below, since `wipeUser` uses the same locks and channels.
+
+`listStores()` resolves with the stores of the origin, of every user: `dataDir`, `workspaceId`, `state`
+(`'open'`, or `'wiping'` when a removal has begun) and `hasOwner`. It names no user. A `dataDir` of your
+own is listed as you wrote it, less any empty, `.` and `..` segments.
+
+`wipe()` on a store handle removes that one store. Use it to clear one workspace.
+
 A store belongs to one user. `createStore` and `bootCoordinator` take a required `userId`, and the
 first boot of a store writes it to `statebloom_meta` as the store's owner. A `dataDir` therefore
 holds one user's copy of one workspace. A directory the library names is found by both, so another
@@ -917,7 +964,7 @@ user never gets it (see "Where a store is kept"). What follows about another use
   not let another user in, and an interrupted upgrade leaves the owner as it was
   (`schema-loader.test.ts`, "a stale-schema discard keeps the owner stamp: a bumped version does
   not let another user in").
-- **Sign-out.** `wipe()` on the store handle deletes every table of the schema and of its earlier
+- **One store.** `wipe()` on the store handle deletes every table of the schema and of its earlier
   versions, the intent log with
   its unsent writes, the intent quarantine and the owner stamp, closes the store as `destroy()`
   does, then removes the data directory from browser storage (see "What stays on disk"); the next
@@ -1152,8 +1199,15 @@ read them.
 | A takeover (`takeOver`) with no tab of the previous user attached    | The data directory, now the new user's, with bytes of the previous user's rows.      |
 | `wipe()`, or a takeover while tabs of the previous user are attached | Nothing of the previous store: its data directory is removed.                        |
 | `wipe()` that rejected                                               | Possibly the whole data directory.                                                   |
+| `wipeUser(userId)`                                                   | Nothing of any store of the user that has an owner in the registry.                  |
+| `wipeUser(userId)` that rejected                                     | Possibly the whole data directories of the `left` stores, marked for removal.        |
 
-After the last store is wiped, the registry's database stays, with the origin's salt and no entry.
+After the last store is wiped, the registry's database stays, with the origin's salt and no entry. Neither
+says anything of a user.
+
+**Empty parent directories stay.** After the removal of `opfs-ahp://jane/notes`, the directory `jane` is
+still there, and any script on the origin can list its name. The library does not know who made it. So if
+you name a nested path, put no user id in any part of it. A directory the library names has no parent.
 
 To erase the bytes of a revoked workspace, call `evict(workspaceId, 'revoked', { erase: true })`. Once
 the workspace is revoked it does what `wipe()` does: it removes the data directory and closes the store
@@ -1177,16 +1231,15 @@ directory. `data-dir.browser.test.ts` writes a text to the store in Chromium, Fi
 checks that no IndexedDB value or private file of the origin holds it after `wipe()`.
 
 - **A failed removal.** `wipe()` waits 5 s for whatever still has the directory open, such as a tab
-  that opened it without `createMultiTabRuntime`, then rejects. To try again, boot the store of that
-  user and workspace: the boot finishes the removal first, or rejects. Then call `wipe()` on the empty
-  store. For a `dataDir` of your own, `removeDataDir(dataDir)` tries again too; the registry keeps its
+  that opened it without `createMultiTabRuntime`, then rejects. To try again, call `wipeUser(userId)`,
+  which removes the user's other stores as well, or boot the store of that user and workspace: the boot
+  finishes the removal first, or rejects. For a `dataDir` of your own, `removeDataDir(dataDir)` tries again too; the registry keeps its
   mark until the next boot. A browser cannot take back a requested IndexedDB deletion: it finishes it
   once the last connection closes, and a boot of the same `dataDir` waits for that.
 - **A host without `createStore`.** One that calls `wipeStore` on its own engine closes the engine
   and then calls `removeDataDir(dataDir)`, with no other tab on the directory.
 - **What it does not promise.** The removal takes the files out of reach of script. Whether and when
-  the browser and the disk overwrite the freed bytes is up to them. Empty parent directories of a
-  nested `opfs-ahp://` or `memfs2opfs://` path stay.
+  the browser and the disk overwrite the freed bytes is up to them.
 - **Stores inside another's directory.** `opfs-ahp://` and `memfs2opfs://` share one directory tree.
   Removing `memfs2opfs://notes` deletes the files Postgres keeps there and leaves everything else in
   `notes`, such as the store `memfs2opfs://notes/archive`. When a store sits among those files, under
@@ -1204,8 +1257,9 @@ The failed open leaves the directory as it was, and PGlite 0.5 still opens it. N
 it. `memory://` stores are not affected.
 
 A directory the library named keeps its name across the upgrade, so `createStore` would reject at
-every boot. Before the application ships 0.6, let `flush` send the unsent writes and call `wipe()`
-while it still runs 0.5. The store is then made anew and synced from the server.
+every boot. Before the application ships 0.6, let `flush` send the unsent writes and call
+`wipeUser(userId)` while it still runs 0.5. The store is then made anew and synced from the server.
+`wipeUser` removes the old store under 0.6 too, but its unsent writes are lost then.
 
 An application with a `dataDir` of its own ships the upgrade with a new one, for example
 `idb://notes-pg19` instead of `idb://notes`, and syncs the new store from the server. Unsent writes
@@ -1709,7 +1763,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   it is given and no other, so the rows of a table that a new schema version no longer defines stay.
   An application that retires a project-scoped table drops it in the same version, with
   `DROP TABLE IF EXISTS` on its engine after the boot.
-- Signing out (`wipe()`) deletes the store's tables and intents, including unsent writes, the
+- `wipe()`, and `wipeUser` for each store of a user, deletes the store's tables and intents, including unsent writes, the
   intent quarantine and its owner, and removes the data directory, so the next user starts empty
   (`schema-loader.test.ts`, suite "wipeStore"; `data-dir.browser.test.ts`).
 
@@ -1829,8 +1883,9 @@ stamps, owner and intent log, and all of the above applies to it again.
 
 - **`userId`.** `createStore` and `bootCoordinator` require it (see "Users and sign-out"). Pass the
   signed-in user's id. It becomes the owner stamp of an engine that lives as long as the page, so it
-  is the one value on this list with no effect other than being required. Call `wipe()` on sign-out
-  as for a durable store if the application wants the engine closed and its data deleted.
+  is the one value on this list with no effect other than being required. `wipeUser` does not reach a
+  `memory://` store: call `wipe()` on sign-out if the application wants the engine closed and its data
+  deleted.
 - **A schema `version`.** `ClientSchema` is `{ entities, sql, version }`. Any number works, and the
   same
   number can ship with every build: a `memory://` engine never carries a stamp from a previous build

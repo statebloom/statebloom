@@ -9,7 +9,8 @@ import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { OWNER_ERROR_EVENT } from '../store-owner.js';
 import { createLeader } from './leader.js';
-import { lockName, type ChannelMessage, type LockManagerLike } from './protocol.js';
+import { lockName } from './names.js';
+import type { ChannelMessage, LockManagerLike } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
 import { createChannelBus, makeFakeLockManager } from './testing.js';
 

@@ -199,6 +199,7 @@ describe.each([chromium, firefox, webkit])('two tabs of the reference consumer',
 
       // Signing out leaves nothing for the next user.
       await b.evaluate(() => app.signOut());
+      expect(await b.evaluate(() => app.stores())).toEqual([]);
       const c = await tab('token of c', 'user-b');
       expect(await c.evaluate(titles)).toEqual([]);
     },

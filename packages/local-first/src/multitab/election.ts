@@ -1,7 +1,7 @@
 // Per-dataDir leadership over an exclusive Web Lock. The lock holder is the leader; the browser
 // releases it on document/worker teardown, so a waiter's callback fires (promotion).
 import type { LockManagerLike } from './protocol.js';
-import { lockName } from './protocol.js';
+import { lockName } from './names.js';
 
 export interface Election {
   release(): void;

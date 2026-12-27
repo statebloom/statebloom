@@ -74,6 +74,8 @@ export {
 // Removes a data directory from browser storage: part of `StoreHandle.wipe`, and for a host that
 // calls `wipeStore` on an engine of its own.
 export { removeDataDir } from './data-dir.js';
+// Every store of the origin, across workspaces: what there is, and a user's removed at sign-out.
+export { listStores, wipeUser, WipeUserError, type ListedStore } from './user-stores.js';
 // A store written by a newer schema version than the booting code's is refused, not discarded.
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
 // The application's schema declares a table of the library, or names an entity table it lacks.

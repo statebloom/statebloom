@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { createLeader, LIVENESS_PROBE_MS, TABS_CLOSE_TIMEOUT_MS } from './leader.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
-import { clientLockName, prefixSub } from './protocol.js';
+import { clientLockName } from './names.js';
+import { prefixSub } from './protocol.js';
 import { createMultiTabRuntime } from './runtime.js';
 import { bootTabs, createChannelBus, makeFakeLockManager, readyAtBoot } from './testing.js';
 

@@ -189,8 +189,8 @@ export interface StoreOptions {
    * The signed-in user the store belongs to. The first boot of a `dataDir` stamps it; a boot by
    * another user rejects with {@link StoreOwnerError} before any of the stored writes is loaded or
    * sent, and deletes nothing. With several tabs on one `dataDir`, a tab whose user is not the
-   * store's is refused the same way. Call {@link StoreAdmin.wipe} on sign-out so the next user
-   * starts from an empty store.
+   * store's is refused the same way. Call `wipeUser` on sign-out: it removes the stores of every
+   * workspace of the user.
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** Liveness-watchdog tuning; omit for the defaults. */
@@ -302,7 +302,7 @@ export interface StoreAdmin {
    * deleted is the store core's choice, and the multi-tab leader skips it while another tab is
    * attached. Pass `'revoked'` only for a confirmed access withdrawal: it deletes the workspace's
    * intents, unsent writes included, and its synced rows, and overrides that skip, so a mistaken
-   * `'revoked'` deletes data other live tabs are using. Sign-out is {@link wipe}.
+   * `'revoked'` deletes data other live tabs are using. Sign-out is `wipeUser`.
    *
    * A `'revoked'` resolves once nothing of the workspace is left in storage, and rejects with
    * {@link EvictError} when that failed or the store closed first. A revocation under way is recorded
@@ -386,8 +386,9 @@ export interface StoreAdmin {
     workspaceId: string; // parse-once-exempt: postMessage wire boundary
   }): void;
   /**
-   * Sign-out: delete this store's data (its tables, its intents, unsent writes included, and its
-   * owner stamp), close it as {@link destroy} does, then remove the `dataDir` from browser storage
+   * Remove this one store; `wipeUser` removes those of all of a user's workspaces at sign-out. It deletes
+   * the store's data (its tables, its intents, unsent writes included, and its
+   * owner stamp), closes it as {@link destroy} does, then removes the `dataDir` from browser storage
    * (`removeDataDir`), so no deleted row stays readable in its files. The next boot of the
    * `dataDir`, by any user, starts empty. It is never skipped for another attached tab: every other
    * tab on the `dataDir` receives an `onWorkerError` with `context.failure` `'store-wiped'` and its

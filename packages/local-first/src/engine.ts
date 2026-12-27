@@ -1,6 +1,7 @@
 // The only module that imports PGlite. Everything else depends on this narrow interface, so the
 // engine stays swappable and no SQL-engine types leak upward.
 import { PGlite } from '@electric-sql/pglite';
+import { isBrowserStorage } from './data-dir.js';
 import { StorageFlushError } from './storage-flush-error.js';
 import { WasmBlockedError } from './wasm-blocked.js';
 
@@ -66,9 +67,24 @@ function assertWasmAllowed(): void {
   }
 }
 
+async function start(options: OpenEngineOptions): Promise<PGlite> {
+  // `create` keeps a PGlite that failed to start to itself, with its directory in browser storage still
+  // open. Nothing could then remove the directory for as long as the worker runs.
+  if (!isBrowserStorage(options.dataDir)) return PGlite.create(options);
+  const db = new PGlite(options);
+  try {
+    await db.waitReady;
+  } catch (error) {
+    await abandon(db);
+    throw error;
+  }
+  return db;
+}
+
 /**
  * Opens a PGlite engine on `dataDir`. Rejects with {@link WasmBlockedError} where the
- * Content-Security-Policy blocks WebAssembly, before anything is opened.
+ * Content-Security-Policy blocks WebAssembly, before anything is opened. A directory in browser storage
+ * that could not be opened is closed again, so it can be removed.
  */
 export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngine> {
   if (options.dataDir === undefined) {
@@ -78,23 +94,26 @@ export async function openEngine(options: OpenEngineOptions): Promise<PgliteEngi
     );
   }
   assertWasmAllowed(); // PGlite would never settle: it drops the browser's refusal to compile
-  const { dataDir, loadDataDir } = options;
-  return createEngine(
-    await (loadDataDir ? PGlite.create({ dataDir, loadDataDir }) : PGlite.create(dataDir)),
-    () => new PGlite(dataDir)
-  );
+  return createEngine(await start(options), () => new PGlite(options.dataDir));
 }
 
 /**
- * Close a PGlite that is ahead of its storage, and write nothing more: some of its filesystems flush
- * when they close, which would store what a caller was told is not stored.
+ * Close a PGlite that is ahead of its storage or did not start, and write nothing more: some of its
+ * filesystems flush when they close, which would store what a caller was told is not stored.
  */
 async function abandon(db: PGlite): Promise<void> {
   if (db.fs !== undefined) db.fs.syncToFs = async () => {};
   try {
     await db.close();
   } catch {
-    // It is not used again either way, and the open that follows reports a storage that is still held.
+    try {
+      // `close` refuses one that did not start. The OPFS file systems let go of their files in `closeFs`,
+      // the IndexedDB one of its connection when the module exits.
+      await db.fs?.closeFs();
+      db.Module._emscripten_force_exit(0);
+    } catch {
+      // It is not used again either way, and the open that follows reports a storage that is still held.
+    }
   }
 }
 

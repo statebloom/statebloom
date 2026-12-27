@@ -4,6 +4,8 @@
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import {
   createOptimisticStore,
+  listStores,
+  wipeUser,
   type ProjectionDelta,
   type ProjectionSource,
   type RowChange,
@@ -24,6 +26,7 @@ const FOLDER = '22222222-2222-4222-8222-222222222222';
 const API = `/api/v1/workspaces/${WORKSPACE}`;
 
 let store: StoreHandle<ReferenceTable> | undefined;
+let signedIn = '';
 let isLeader = false;
 const errors: string[] = [];
 /** Every state of the page, in order. */
@@ -61,6 +64,7 @@ function show<Params, Row>(
 
 const app = {
   async open(userId: string, token: string): Promise<void> {
+    signedIn = userId;
     store = await createOptimisticStore<ReferenceTable>({
       optimistic: [bookmarkRows],
       userId,
@@ -125,8 +129,16 @@ const app = {
   errors: () => errors,
   history: () => history,
   isLeader: () => isLeader,
-  signOut: () => opened().wipe(),
+  /** Removes the user's stores of every workspace, and closes them in every tab. */
+  async signOut(): Promise<void> {
+    try {
+      await wipeUser(signedIn);
+    } finally {
+      await opened().destroy();
+    }
+  },
   shown: () => shown,
+  stores: () => listStores(),
 };
 
 export type App = typeof app;

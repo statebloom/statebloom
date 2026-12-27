@@ -4,7 +4,13 @@
 import { asWorkspaceId } from '@statebloom/core';
 import { canonicalDataDir } from '../data-dir.js';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
-import { entryFor, type StoreEntry, type StoreRegistry } from '../store-registry.js';
+import {
+  entryFor,
+  markedOf,
+  mayReplace,
+  type StoreEntry,
+  type StoreRegistry,
+} from '../store-registry.js';
 import type { Leader } from './leader.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 
@@ -89,6 +95,12 @@ export function makeFakeRegistry(entries: StoreEntry[] = []): StoreRegistry & {
       if (!entries.includes(entry)) entries.push(entry);
       return { entry, ownerKey };
     },
+    list: async () => [...entries],
+    async markUser(userId) {
+      const marked = markedOf(entries, `key of ${userId}`);
+      for (const entry of marked) entries.splice(indexOf(entry.dataDir), 1, entry);
+      return marked;
+    },
     read: async (dataDir) => entries[indexOf(dataDir)],
     async remove(dataDir) {
       const at = indexOf(dataDir);
@@ -96,7 +108,9 @@ export function makeFakeRegistry(entries: StoreEntry[] = []): StoreRegistry & {
     },
     async write(entry) {
       const at = indexOf(entry.dataDir);
-      entries.splice(at < 0 ? entries.length : at, 1, entry);
+      if (!mayReplace(entries[at], entry)) return false;
+      entries.splice(at, 1, entry);
+      return true;
     },
   };
 }

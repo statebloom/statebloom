@@ -9,8 +9,8 @@
 // store was wiped while this tab was not looking. It then ends as if it had heard of the wipe, and
 // opens nothing. A tab whose `takeOver` boot is still unanswered goes on with a new entry, since its
 // user chose to replace whatever is there. An entry marked `wiping` belongs to a wipe that is running
-// or was cut short: a boot waits for the lock and finishes the removal before it asks for a store of
-// its own, and a tab that finds the mark once it has the lock finishes it too. When the registry cannot
+// or was cut short: a boot has it finished (`marked-store.ts`) before it asks for a store of its own,
+// and a tab that finds the mark once it has the lock finishes it too. When the registry cannot
 // be read or written, the tab opens nothing and reports a `StoreRegistryError`: without it, the tab
 // cannot tell whether its store was wiped.
 //
@@ -27,7 +27,7 @@
 // `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
 // `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
 // there.
-import { isBrowserStorage, removeDataDir } from '../data-dir.js';
+import { isBrowserStorage } from '../data-dir.js';
 import type {
   StoreCore,
   StoreEvent,
@@ -37,8 +37,10 @@ import type {
 } from '../protocol.js';
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
-import type { ChannelLike, LockManagerLike } from './protocol.js';
-import { channelMessageSchema, channelName, clientLockName } from './protocol.js';
+import { claimMarkedStore, removeMarkedStore } from './marked-store.js';
+import { channelName, clientLockName } from './names.js';
+import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
+import { channelMessageSchema } from './protocol.js';
 import { electLeader, type Election } from './election.js';
 import { createLeader, type Leader } from './leader.js';
 import { createFollower, type Follower } from './follower.js';
@@ -122,6 +124,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   let store: BootedStore | undefined; // none for a store without an entry, such as one in memory
   // Set while the tab holds the election lock and looks its store up again.
   let checking: Promise<void> | undefined;
+  // A `wiping` that arrived meanwhile: the look at the registry may have been just before the mark.
+  let toldWhileChecking: ChannelMessage | undefined;
 
   const end = (failure?: string): void => {
     ended = true;
@@ -157,34 +161,13 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
     end(failure);
   };
 
-  /** Finish a wipe that was cut short. The caller holds the store's election lock. */
-  const finishWipe = async (entry: StoreEntry): Promise<void> => {
-    await removeDataDir(entry.dataDir);
-    await registry.remove(entry.dataDir);
-  };
-
   /** The entry of the store `boot` asks for, once no wipe of that store is left to finish. */
   const openEntry = async (boot: TabBootRequest): Promise<BootedStore> => {
+    const { locks, openChannel } = deps;
     for (;;) {
       const opened = await registry.open(boot);
-      const { entry } = opened;
-      if (entry.state === 'open') return opened;
-      const isMarked = async (): Promise<boolean> => {
-        const now = await registry.read(entry.dataDir);
-        return now?.storeId === entry.storeId && now.state === 'wiping';
-      };
-      const { promise: granted, resolve } = Promise.withResolvers<void>();
-      const lock = electLeader(entry.dataDir, deps.locks, resolve);
-      try {
-        // Read again only once the lock is asked for: a tab that boots the directory after the
-        // wipe is then behind this one, which would otherwise wait for as long as that tab leads.
-        if (await isMarked()) {
-          await granted;
-          if (await isMarked()) await finishWipe(entry);
-        }
-      } finally {
-        lock.release();
-      }
+      if (opened.entry.state === 'open') return opened;
+      await claimMarkedStore(opened.entry, { locks, openChannel, registry }).finish();
     }
   };
 
@@ -240,7 +223,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   /** Whether the store this tab booted is still there, or a takeover may replace it. */
   const confirmStore = async (booted: BootedStore): Promise<boolean> => {
     const found = await registry.read(booted.entry.dataDir);
-    if (found?.state === 'wiping') await finishWipe(found);
+    if (found?.state === 'wiping') await removeMarkedStore(found, registry);
     else if (found?.storeId === booted.entry.storeId) {
       store = { ...booted, entry: found };
       return true;
@@ -260,8 +243,12 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       .then(
         (isThere) => {
           if (disposing) return;
-          if (isThere) becomeLeader();
-          else endWiped();
+          if (!isThere) {
+            endWiped();
+            return;
+          }
+          becomeLeader();
+          if (toldWhileChecking) leader?.onChannelMessage(toldWhileChecking);
         },
         (error: Error) => {
           if (disposing) return;
@@ -307,6 +294,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
         if (leader) leader.onChannelMessage(parsed.data);
         // With the lock held no other leader is left to hear from: the registry says the rest.
         else if (!checking) follower?.onChannelMessage(parsed.data);
+        else if (parsed.data.type === 'wiping') toldWhileChecking = parsed.data;
       };
     }
   };

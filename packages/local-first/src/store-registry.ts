@@ -8,7 +8,9 @@
 // store made later in the same directory has another one, so a tab that slept through a wipe notices
 // without a clock and without anything left behind. A wipe sets `state` to `'wiping'` before it
 // deletes anything, so a boot that finds the mark finishes the removal first (`multitab/runtime.ts`).
-// Only the holder of a store's election lock changes or removes its entry.
+// `wipeUser` marks the stores of its user without their election locks, so a tab may be booting or
+// using one. A mark is therefore never taken back: `write` refuses to. Everything else an entry goes
+// through is done by the holder of the store's election lock.
 //
 // No user id is stored: `ownerKey` is a SHA-256 of the user id and a random salt of this origin. The
 // salt lies beside it, so whoever can read the registry can check a user id they already know.
@@ -52,13 +54,31 @@ export interface StoreLookup {
 
 /** The registry's operations. Each rejects with `StoreRegistryError` when the browser refuses it. */
 export interface StoreRegistry {
+  list(): Promise<StoreEntry[]>;
+  /** Marks every store of the user as `wiping`, all or none, and returns their entries. */
+  markUser(
+    userId: string // parse-once-exempt: the application's opaque user id
+  ): Promise<StoreEntry[]>;
   /** The entry of the store a boot asks for, made if there is none, and the user's `ownerKey`. */
   open(boot: StoreLookup): Promise<{ entry: StoreEntry; ownerKey: string }>;
   read(dataDir: string): Promise<StoreEntry | undefined>;
   remove(dataDir: string): Promise<void>;
-  /** Stores `entry` in place of the one of its `dataDir`. */
-  write(entry: StoreEntry): Promise<void>;
+  /**
+   * Stores `entry` in place of the one of its `dataDir`. Resolves false, with nothing changed, when that
+   * one is of another store or marked as `wiping`, and `entry` does not mark it too.
+   */
+  write(entry: StoreEntry): Promise<boolean>;
 }
+
+/** Whether `entry` may take the place of `stored`; see {@link StoreRegistry.write}. */
+export const mayReplace = (stored: StoreEntry | undefined, entry: StoreEntry): boolean =>
+  stored?.storeId === entry.storeId && (stored.state === 'open' || entry.state === 'wiping');
+
+/** The entries among `entries` of the user of `ownerKey`, marked as `wiping`. */
+export const markedOf = (entries: readonly StoreEntry[], ownerKey: string): StoreEntry[] =>
+  entries.flatMap((entry) =>
+    entry.ownerKey === ownerKey ? [{ ...entry, state: 'wiping' as const }] : []
+  );
 
 /** The entry among `entries` that `boot` asks for, or a new one. */
 export function entryFor(
@@ -153,6 +173,17 @@ export const storeRegistry: StoreRegistry = {
     });
     return { entry, ownerKey };
   },
+  list: () =>
+    transact('readonly', (tx) => settled(tx.objectStore(STORES).getAll()) as Promise<StoreEntry[]>),
+  async markUser(userId) {
+    const ownerKey = await hashOwner(await originSalt(), userId);
+    return transact('readwrite', async (tx) => {
+      const stores = tx.objectStore(STORES);
+      const marked = markedOf((await settled(stores.getAll())) as StoreEntry[], ownerKey);
+      await Promise.all(marked.map((entry) => settled(stores.put(entry))));
+      return marked;
+    });
+  },
   read: (dataDir) =>
     transact(
       'readonly',
@@ -165,7 +196,12 @@ export const storeRegistry: StoreRegistry = {
     transact('readwrite', (tx) =>
       settled(tx.objectStore(STORES).delete(canonicalDataDir(dataDir)))
     ),
-  async write(entry) {
-    await transact('readwrite', (tx) => settled(tx.objectStore(STORES).put(entry)));
-  },
+  write: (entry) =>
+    transact('readwrite', async (tx) => {
+      const stores = tx.objectStore(STORES);
+      const stored = (await settled(stores.get(entry.dataDir))) as StoreEntry | undefined;
+      if (!mayReplace(stored, entry)) return false;
+      await settled(stores.put(entry));
+      return true;
+    }),
 };

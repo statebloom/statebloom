@@ -46,6 +46,12 @@
 // follower holds its for the next leader. A store the core could not open is removed with its
 // directory, without asking the core to delete anything first.
 //
+// `wipeUser` marks the stores of its user in the registry and then posts `wiping` (`marked-store.ts`).
+// The leader reads the mark and runs a wipe that no tab asked for, so its own tab closes like the others.
+// The mark says whose store it is, so nothing else is asked: not whether the core could open it, nor
+// whether the leader's tab is that user's, which may be taking the store over just then. A leader that
+// goes on to register its user finds the mark as well, since `write` does not take it back.
+//
 // A wipe also removes the data directory (`removeDataDir`), once the core has closed its engine and
 // while this tab still holds the election lock, so no other tab can have opened the directory
 // again. The core's `closed` is held back until then, and a removal that fails is reported as a
@@ -88,8 +94,9 @@ import {
   wipeFailedEvent,
 } from '../store-owner.js';
 import { WasmBlockedError } from '../wasm-blocked.js';
+import { clientLockName } from './names.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
-import { clientLockName, isRevocation, prefixSub, splitSub } from './protocol.js';
+import { isRevocation, prefixSub, splitSub } from './protocol.js';
 
 /** How often the leader probes advertised client locks; also the drop bound for a dead tab. */
 export const LIVENESS_PROBE_MS = 30_000;
@@ -134,6 +141,8 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
   const subscriptionId = splitSub(req.subscriptionId)?.localId ?? req.subscriptionId;
   return requestFailedEvent({ ...req, subscriptionId }, thrown);
 }
+/** The client a wipe that no tab asked for runs for. */
+const NOBODY = '';
 const SYNC_REJECTED = 'the store core failed to apply this batch';
 const NOT_OPENED =
   '[store] the store was not wiped: it could not be opened, so it may belong to another user';
@@ -209,6 +218,7 @@ export function createLeader(deps: LeaderDeps): Leader {
   // The core opened the store, or refused only its schema version, which it checks after the owner.
   let userIsOwner = false;
   let isRegistered = store?.isOwned ?? false; // the registry names this tab's user as the owner
+  let isMarked = false; // the registry marks the store as `wiping`, and not for a wipe of this leader
   let registering: Promise<void> | undefined;
   const waitingTabs = new Map<string, WaitingTab>();
   // Followers whose boot named the store's user: only their requests are served.
@@ -266,9 +276,10 @@ export function createLeader(deps: LeaderDeps): Leader {
     if (event.kind === 'ready' && ownBoot === 'pending' && store && !isRegistered) {
       // No tab uses the store before the registry says whose it is.
       registering = store.registry.write(store.entry).then(
-        () => {
-          isRegistered = true;
-          deliver(event);
+        (isStored) => {
+          isRegistered = isStored;
+          if (isStored) deliver(event);
+          else wipeMarked();
         },
         (error: unknown) => {
           console.error('[multitab] the store was not registered:', error);
@@ -528,8 +539,8 @@ export function createLeader(deps: LeaderDeps): Leader {
     const start = async (): Promise<void> => {
       if (ended) return; // the store is another user's: the core's `closed` answers the tab
       wiping = true;
-      let refusal = userIsOwner || isRegistered ? undefined : NOT_OPENED;
-      if (refusal === undefined && store) {
+      let refusal = userIsOwner || isRegistered || isMarked ? undefined : NOT_OPENED;
+      if (refusal === undefined && store && !isMarked) {
         try {
           await store.registry.write({ ...store.entry, state: 'wiping' });
         } catch (error) {
@@ -580,6 +591,24 @@ export function createLeader(deps: LeaderDeps): Leader {
       end();
     };
     lanes.add({ lane: 'both', run: start });
+  }
+
+  function wipeMarked(): void {
+    isMarked = true;
+    if (!closing) wipe(NOBODY, { kind: 'wipe' });
+  }
+
+  /** Answers a `wiping` for `storeId`, which anybody can post: the registry says whether it is true. */
+  async function checkMark(
+    storeId: string // parse-once-exempt: random token compared for equality only
+  ): Promise<void> {
+    if (store?.entry.storeId !== storeId) return;
+    try {
+      const found = await store.registry.read(store.entry.dataDir);
+      if (found?.storeId === storeId && found.state === 'wiping') wipeMarked();
+    } catch (error) {
+      console.error('[multitab] a store to be wiped was not looked up:', error);
+    }
   }
 
   /** Hands a request of this tab, or of a follower whose boot was accepted, to the core. */
@@ -657,7 +686,12 @@ export function createLeader(deps: LeaderDeps): Leader {
       else if (req.kind === 'wipe') ownWipeWaiting = true;
     },
     onChannelMessage(msg) {
-      if (closing || msg.type === 'leader-announce' || detached.has(msg.clientId)) return;
+      if (closing || msg.type === 'leader-announce') return;
+      if (msg.type === 'wiping') {
+        void checkMark(msg.storeId);
+        return;
+      }
+      if (detached.has(msg.clientId)) return;
       if (msg.type === 'hello') {
         clients.add(msg.clientId);
         watch(msg.clientId, msg.livenessLock);

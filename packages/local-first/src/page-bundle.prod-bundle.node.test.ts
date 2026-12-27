@@ -1,7 +1,7 @@
 // Node only: bundles the sources as a production build would and reads esbuild's metafile.
 //
-// A page that uses `createStore`, `createOptimisticStore` or `createLocalStore` ships no Zod. `protocol.ts` builds its
-// schemas when it loads, so one value imported from it brings all of Zod along.
+// A page that uses `createStore`, `createOptimisticStore`, `createLocalStore` or `wipeUser` ships no Zod.
+// `protocol.ts` builds its schemas when it loads, so one value imported from it brings all of Zod along.
 import { fileURLToPath } from 'node:url';
 import { build, type Metafile } from 'esbuild';
 import { describe, expect, it } from 'vitest';
@@ -53,7 +53,7 @@ async function bundle(name: string) {
 }
 
 describe('a page bundle of one store', () => {
-  it.each(['createStore', 'createOptimisticStore', 'createLocalStore'])(
+  it.each(['createStore', 'createOptimisticStore', 'createLocalStore', 'wipeUser'])(
     '%s brings no Zod',
     async (name) => {
       const { bundled, inputs } = await bundle(name);
@@ -62,6 +62,16 @@ describe('a page bundle of one store', () => {
       expect(zod, `Zod is in the bundle of ${name}:\n${zod}`).toBe('');
     }
   );
+
+  it('holds the removal of every store only when it asks for it', async () => {
+    const own = ['multitab/marked-store.ts', 'store-registry.ts', 'user-stores.ts'];
+    const partOf = async (name: string) => {
+      const { bundled } = await bundle(name);
+      return own.filter((path) => bundled.has(path));
+    };
+    expect(await partOf('wipeUser')).toEqual(own);
+    expect(await partOf('createStore')).toEqual([]);
+  });
 
   it('holds the optimistic rows only when it asks for them', async () => {
     const own = ['optimistic-store.ts', 'intent/json-change.ts'];
