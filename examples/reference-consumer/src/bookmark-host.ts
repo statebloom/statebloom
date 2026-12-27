@@ -25,7 +25,6 @@ import {
   type MutationSender,
   type ProjectionDefinition,
   type ProjectionResult,
-  type OverlayIntentsTable,
   type RowChange,
   type WritePathCoordinator,
 } from '@statebloom/local-first';
@@ -42,23 +41,13 @@ import {
   type BookmarkRow,
   type BookmarkValue,
 } from './bookmark-app';
-import { REFERENCE_SCHEMA } from './schema';
+import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
 
 export interface BookmarksParams {
   folderId: string;
   limit: number;
   start: number;
   workspaceId: string;
-}
-
-/**
- * The consumer's own client DB shape for its Kysely query builder. `createQueryBuilder<DB>()`
- * is generic over the caller's table map; the only table `optimisticEntity` needs typed access to is
- * the kernel's shared `intents` log (its `baseTable`, `bookmarks`, is reached purely through raw SQL),
- * so this app names just that. A real consumer would list its own domain tables here too.
- */
-interface ReferenceDB {
-  intents: OverlayIntentsTable;
 }
 
 /** The overlaid `bookmarks` subquery row shape (base columns + the `optimistic` flag). */
@@ -82,7 +71,9 @@ async function queryBookmarks(
   engine: PgliteEngine,
   params: BookmarksParams
 ): Promise<ProjectionResult<BookmarkRow>> {
-  const qb = createQueryBuilder<ReferenceDB>();
+  // The app's own tables would be typed here. It reads none but through the overlay, whose
+  // descriptor names its table and columns.
+  const qb = createQueryBuilder<object>();
   const overlaid = optimisticEntity(qb, bookmarkOverlay, BOOKMARK_OVERLAY_COLUMNS, [
     'sort_order',
   ]).$castTo<OverlaidBookmark>();
@@ -131,7 +122,7 @@ export interface ReferenceConsumer {
   /** Dispose the underlying engine. */
   close(): Promise<void>;
   /** The optimistic write-path machine (create/edit/conflict). */
-  readonly coordinator: WritePathCoordinator<BookmarkValue>;
+  readonly coordinator: WritePathCoordinator<BookmarkValue, ReferenceTable>;
   /**
    * Simulate the sync layer delivering one batch of `bookmarks` changes (upsert, delete, reset,
    * snapshot-end).
@@ -167,7 +158,7 @@ export interface ReferenceConsumerOptions {
    * so a test can boot one engine again as it would reopen one data directory after a reload.
    */
   engine?: PgliteEngine;
-  /** Told what the boot preserved and quarantined, for `unrestoredNotice`. */
+  /** Told what the boot discarded and quarantined, for `unrestoredNotice`. */
   onBootReport?: (report: BootReport) => void;
   send: MutationSender;
   /** Replace a store of another user, as the user chose after `StoreOwnerError`. */
@@ -189,7 +180,7 @@ export async function createReferenceConsumer(
   options: ReferenceConsumerOptions
 ): Promise<ReferenceConsumer> {
   const engine = options.engine ?? (await openEngine({ dataDir: 'memory://' }));
-  let coordinator: WritePathCoordinator<BookmarkValue>;
+  let coordinator: WritePathCoordinator<BookmarkValue, ReferenceTable>;
   try {
     coordinator = await bootBookmarkWritePath({
       engine,

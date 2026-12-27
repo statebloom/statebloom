@@ -9,6 +9,7 @@
 import { asEntityId, asIntentId } from '@statebloom/core';
 import {
   bootCoordinator,
+  ClientSchemaError,
   createBaseTableSink,
   createMultiTabRuntime,
   openEngine,
@@ -27,20 +28,8 @@ import {
 import { serveCommit } from './commits.js';
 
 const SCHEMA = {
-  sql: `CREATE TABLE intents (
-  id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-
-CREATE TABLE notes (
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
   revision integer NOT NULL,
   title text NOT NULL
@@ -54,12 +43,12 @@ const sent = options.includes('online') ? new BroadcastChannel('sent') : undefin
 
 function createStoreCore(emit: (event: StoreEvent) => void): StoreCore {
   let engine: PgliteEngine | undefined;
-  let coordinator: WritePathCoordinator<{ title: string }> | undefined;
+  let coordinator: WritePathCoordinator<{ title: string }, string> | undefined;
   let sink: SyncSink | undefined;
 
   const boot = async (req: Extract<StoreRequest, { kind: 'boot' }>): Promise<void> => {
     engine = await openEngine({ dataDir: req.dataDir });
-    coordinator = await bootCoordinator<{ title: string }>({
+    coordinator = await bootCoordinator<{ title: string }, string>({
       engine,
       schema: SCHEMA,
       submit: {
@@ -118,7 +107,8 @@ if (options.includes('commit')) {
     const known =
       error instanceof WasmBlockedError ||
       error instanceof StoreOwnerError ||
-      error instanceof SchemaDowngradeError;
+      error instanceof SchemaDowngradeError ||
+      error instanceof ClientSchemaError;
     emitToTab(
       known
         ? { kind: 'error', message: error.message, context: { failure: error.failure } }

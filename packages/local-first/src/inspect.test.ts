@@ -9,6 +9,7 @@ describe('buildInspectionSnapshot', () => {
   it('maps intents, redacting the change payload but keeping identifiers', () => {
     const log = createIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-1'),
+      entityTable: 'tasks',
       entityId: E,
       change: { title: 'Secret roadmap title' },
       expectedRevision: 0,
@@ -27,6 +28,7 @@ describe('buildInspectionSnapshot', () => {
   it('keeps no number or string from an intent change, but keeps numeric params', () => {
     const log = createIntent(createLog<Record<string, unknown>>(), {
       id: asIntentId('intent-2'),
+      entityTable: 'tasks',
       entityId: E,
       change: { salary: 185_000, phone: 4_155_550_142, dob: [1990, 4, 17], name: 'Ada' },
       expectedRevision: 0,
@@ -53,6 +55,7 @@ describe('buildInspectionSnapshot', () => {
       const change = { consent: flag, nested: { flags: [flag, { deep: flag }] }, note: null };
       const log = createIntent(createLog<Record<string, unknown>>(), {
         id: asIntentId('intent-3'),
+        entityTable: 'tasks',
         entityId: E,
         change,
         expectedRevision: 0,

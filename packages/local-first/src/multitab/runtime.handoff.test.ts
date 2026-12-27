@@ -157,6 +157,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       kind: 'emit',
       spec: {
         id: 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91',
+        entityTable: 'notes',
         entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
         change: { title: 'typed in tab B' },
         expectedRevision: 3,
@@ -182,6 +183,7 @@ describe('createMultiTabRuntime promotion while the old leader went silent', () 
       kind: 'emit',
       spec: {
         id,
+        entityTable: 'notes',
         entityId: '5e8a1b2c-3d4e-4f5a-8b6c-7d8e9f0a1b2c',
         change: { title: 'typed in tab B' },
         expectedRevision: 3,

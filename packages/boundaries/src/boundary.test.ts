@@ -93,6 +93,7 @@ describe('Intent + CommandDefinition', () => {
   it('an Intent carries branded ids and a lifecycle status', () => {
     const intent: Intent<{ status: string }> = {
       id: asIntentId('intent_1'),
+      entityTable: 'tasks',
       entityId: asEntityId('task_1'),
       change: { status: 'blocked' },
       expectedRevision: 3,
@@ -111,6 +112,7 @@ describe('Intent + CommandDefinition', () => {
       precondition: (ctx) => ctx.now >= 0,
       execute: (ctx) => ({
         id: asIntentId(`intent_${ctx.now}`),
+        entityTable: 'tasks',
         entityId: ctx.target.id,
         change: { status: 'blocked', reason: ctx.params.reason },
         expectedRevision: ctx.target.revision,

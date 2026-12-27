@@ -24,7 +24,15 @@ const bootAs = (userId: string, more: Partial<TabBootRequest> = {}): TabBootRequ
 });
 const write = (id: string): StoreRequest => ({
   kind: 'emit',
-  spec: { auditLabel: 'a.b', change: {}, entityId: 'e', expectedRevision: 0, id, ts: 1 },
+  spec: {
+    auditLabel: 'a.b',
+    change: {},
+    entityId: 'e',
+    entityTable: 't',
+    expectedRevision: 0,
+    id,
+    ts: 1,
+  },
 });
 const settle = () => waitFor(() => false, 15);
 

@@ -18,20 +18,7 @@ const WS = asWorkspaceId('abcdef00-2222-4222-8222-222222222222');
 const NOTE = '00000001-1111-4111-8111-111111111111';
 const NOTE_2 = '00000002-1111-4111-8111-111111111111';
 
-const CURRENT = `CREATE TABLE intents (
-  id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-
-CREATE TABLE notes (
+const CURRENT = `CREATE TABLE notes (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL,
   title text NOT NULL
@@ -47,7 +34,8 @@ CREATE TABLE settings (
 );
 `;
 /** Defines a table the next version retires. */
-const V1: ClientSchema = {
+const V1: ClientSchema<'notes'> = {
+  entities: { notes: 'id' },
   sql: `${CURRENT}
 CREATE TABLE tags (
   note_id uuid NOT NULL,
@@ -56,7 +44,7 @@ CREATE TABLE tags (
 `,
   version: 1,
 };
-const V2: ClientSchema = { sql: CURRENT, version: 2 };
+const V2: ClientSchema<'notes'> = { entities: { notes: 'id' }, sql: CURRENT, version: 2 };
 const SCOPED: EvictScopedTables = {
   Folders: 'workspace_id',
   notes: 'workspace_id',
@@ -67,13 +55,20 @@ const never: IntentSubmitPort<Note>['submit'] = () => new Promise<never>(() => {
 
 const boot = (
   engine: PgliteEngine,
-  schema: ClientSchema,
+  schema: ClientSchema<'notes'>,
   submit: IntentSubmitPort<Note>['submit'] = never
 ) =>
-  bootCoordinator<Note>({ engine, schema, submit: { submit }, userId: 'user-a', workspaceId: WS });
+  bootCoordinator<Note, 'notes'>({
+    engine,
+    schema,
+    submit: { submit },
+    userId: 'user-a',
+    workspaceId: WS,
+  });
 
 const write = (n: number, entityId = NOTE) => ({
   id: asIntentId(`b0000000-0000-4000-8000-00000000000${n}`),
+  entityTable: 'notes' as const,
   entityId: asEntityId(entityId),
   change: { title: 'secret' },
   expectedRevision: 1,
@@ -84,7 +79,7 @@ const write = (n: number, entityId = NOTE) => ({
 /** A store at V2 that was at V1: a row in every table, one unsent and one quarantined write. */
 async function seed(
   submit?: IntentSubmitPort<Note>['submit']
-): Promise<{ coordinator: WritePathCoordinator<Note>; engine: PgliteEngine }> {
+): Promise<{ coordinator: WritePathCoordinator<Note, 'notes'>; engine: PgliteEngine }> {
   const engine = await openEngine({ dataDir: 'memory://' });
   await boot(engine, V1);
   await engine.exec(`
@@ -158,7 +153,7 @@ describe('revokeWorkspace', () => {
     expect(await inventory(engine)).toEqual(
       expect.not.arrayContaining([expect.stringMatching('tags')])
     );
-    expect(await inventory(engine)).toHaveLength(4);
+    expect(await inventory(engine)).toHaveLength(3);
     expect(coordinator.snapshot()).toMatchObject({ conflicts: [], intents: [], rejects: [] });
     expect(coordinator.snapshot().base.size).toBe(0);
     expect((await boot(engine, V2)).snapshot().intents).toEqual([]);

@@ -72,6 +72,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
 
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -100,6 +101,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -117,6 +119,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -134,6 +137,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -157,6 +161,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -180,6 +185,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -188,6 +194,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
     });
     log = createIntent(log, {
       id: asIntentId('i2'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
       expectedRevision: 1,
@@ -210,6 +217,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       });
       log = createIntent(log, {
         id: asIntentId('iA'),
+        entityTable: 'tasks',
         entityId: A,
         change: { status: 'a1' },
         expectedRevision: 1,
@@ -218,6 +226,7 @@ describe('intent machine — ported invariants (I1–I6)', () => {
       });
       log = createIntent(log, {
         id: asIntentId('iB'),
+        entityTable: 'tasks',
         entityId: B,
         change: { status: 'b1' },
         expectedRevision: 1,
@@ -254,6 +263,7 @@ describe('intent machine — properties', () => {
         statuses.forEach((status, i) => {
           log = createIntent(log, {
             id: asIntentId(`i${i}`),
+            entityTable: 'tasks',
             entityId: A,
             change: { status },
             expectedRevision: 1,
@@ -285,6 +295,7 @@ describe('intent machine — properties', () => {
           let log = createLog<Task>({ A: { value: { status: 'base' }, revision: clientRev } });
           log = createIntent(log, {
             id: asIntentId('i1'),
+            entityTable: 'tasks',
             entityId: A,
             change: { status: 'mine' },
             expectedRevision: clientRev,
@@ -331,6 +342,7 @@ describe('intent machine — properties', () => {
             ids.forEach((id, i) => {
               log = createIntent(log, {
                 id: asIntentId(`i${i}`),
+                entityTable: 'tasks',
                 entityId: asEntityId(id),
                 change: { status: `v1-${i}` },
                 expectedRevision: 1,
@@ -369,6 +381,7 @@ describe('supersededBy', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -386,6 +399,7 @@ describe('supersededBy', () => {
     });
     log = createIntent(log, {
       id: asIntentId('iB'),
+      entityTable: 'tasks',
       entityId: B,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -399,6 +413,7 @@ describe('supersededBy', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -413,6 +428,7 @@ describe('supersededBy', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -421,6 +437,7 @@ describe('supersededBy', () => {
     });
     log = createIntent(log, {
       id: asIntentId('i2'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
       expectedRevision: 1,
@@ -446,6 +463,7 @@ describe('a queued intent that was sent before', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 3 } });
     log = createIntent(log, {
       id: I1,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 3,
@@ -457,6 +475,7 @@ describe('a queued intent that was sent before', () => {
   const edit = (log: IntentLog<Task>): IntentLog<Task> =>
     createIntent(log, {
       id: I2,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
       expectedRevision: 3,
@@ -513,6 +532,7 @@ describe('revisions start at 1', () => {
     expect(() =>
       createIntent(log, {
         id: asIntentId('e'),
+        entityTable: 'tasks',
         entityId: A,
         change: { status: 'done' },
         expectedRevision: 0,
@@ -530,6 +550,7 @@ describe('revisions start at 1', () => {
     ] as const) {
       log = createIntent(log, {
         id: asIntentId(id),
+        entityTable: 'tasks',
         entityId: A,
         change: { status: id },
         expectedRevision: 0,
@@ -552,6 +573,7 @@ describe('ack rebase of queued siblings', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: I1,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -561,6 +583,7 @@ describe('ack rebase of queued siblings', () => {
     log = submit(log, I1);
     return createIntent(log, {
       id: I2,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'in_progress' },
       expectedRevision: 1,
@@ -600,6 +623,7 @@ describe('ack rebase of queued siblings', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 2 } });
     const write = (id: IntentId, change: Partial<Task>, expectedRevision: number, ts: number) => ({
       id,
+      entityTable: 'tasks',
       entityId: A,
       change,
       expectedRevision,
@@ -620,6 +644,7 @@ describe('ack rebase of queued siblings', () => {
     let log = createLog<Task>();
     const write = (id: IntentId, status: string, expectedRevision: number, ts: number) => ({
       id,
+      entityTable: 'tasks',
       entityId: A,
       change: { status },
       expectedRevision,
@@ -662,6 +687,7 @@ describe('edit after the entity own acked write', () => {
   const I2 = asIntentId('i2');
   const edit = (id: IntentId, entityId: typeof A, expectedRevision: number, ts: number) => ({
     id,
+    entityTable: 'tasks',
     entityId,
     change: { status: `s${ts}` },
     expectedRevision,
@@ -798,6 +824,7 @@ describe('collectGarbage', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -806,6 +833,7 @@ describe('collectGarbage', () => {
     });
     log = createIntent(log, {
       id: asIntentId('i2'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'review' },
       expectedRevision: 1,
@@ -820,6 +848,7 @@ describe('collectGarbage', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -839,6 +868,7 @@ describe('collectGarbage', () => {
     let log = createLog<Task>({ A: { value: { status: 'blocked' }, revision: 2 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -861,6 +891,7 @@ describe('collectGarbage', () => {
       intents: [
         {
           id: asIntentId('i2'),
+          entityTable: 'tasks',
           entityId: A,
           change: { status: 'blocked' },
           expectedRevision: 1,
@@ -878,6 +909,7 @@ describe('collectGarbage', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('queued'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'x' },
       expectedRevision: 1,
@@ -902,6 +934,7 @@ describe('collectGarbage', () => {
     let rejectedLog = createLog<Task>({ B: { value: { status: 'todo' }, revision: 1 } });
     rejectedLog = createIntent(rejectedLog, {
       id: asIntentId('rej'),
+      entityTable: 'tasks',
       entityId: B,
       change: { status: 'x' },
       expectedRevision: 1,
@@ -930,6 +963,7 @@ describe('collectGarbage', () => {
     let log = createLog<Task>();
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'todo' },
       expectedRevision: 0,
@@ -1005,6 +1039,7 @@ describe('collectGarbage — handoff invariant (property)', () => {
           const id = asIntentId(`gen-${seq++}`);
           log = createIntent(log, {
             id,
+            entityTable: 'tasks',
             entityId,
             change: { status: action.status },
             expectedRevision: 1,
@@ -1102,6 +1137,7 @@ describe('rejects', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: I1,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -1118,6 +1154,7 @@ describe('rejects', () => {
     expect(log.rejects).toHaveLength(1);
     expect(log.rejects[0]).toEqual({
       intentId: I1,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       auditLabel: 'task.status.update',
@@ -1199,6 +1236,7 @@ describe('syncBaseBatch', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -1261,6 +1299,7 @@ describe('syncBaseBatch and rows that arrive out of revision order', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
       expectedRevision: 1,
@@ -1303,6 +1342,7 @@ describe('syncBaseBatch and a hard delete', () => {
     const write = (id: string, entityId: typeof A, expectedRevision: number, ts: number) => {
       next = createIntent(next, {
         id: asIntentId(id),
+        entityTable: 'tasks',
         entityId,
         change: { status: id },
         expectedRevision,
@@ -1369,6 +1409,7 @@ describe('writes behind an unacknowledged insert', () => {
   const insert = (log: IntentLog<Task>) =>
     createIntent(log, {
       id: INSERT,
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'todo' },
       expectedRevision: 0,
@@ -1378,6 +1419,7 @@ describe('writes behind an unacknowledged insert', () => {
   const update = (log: IntentLog<Task>, id: IntentId, status: string, ts: number) =>
     createIntent(log, {
       id,
+      entityTable: 'tasks',
       entityId: A,
       change: { status },
       expectedRevision: 1,
@@ -1442,6 +1484,7 @@ describe('writes behind an unacknowledged insert', () => {
     expect(statusOf(log, U1)).toBe('rejected');
     expect(log.rejects.map((r) => r.intentId)).toEqual([INSERT, U1]);
     expect(log.rejects[1]).toMatchObject({
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'in_progress' },
       auditLabel: 'task.status.update',
@@ -1476,6 +1519,7 @@ describe('a write behind another write to its entity still in flight', () => {
   const write = (log: IntentLog<Task>, id: string, entityId: typeof A, ts: number) =>
     createIntent(log, {
       id: asIntentId(id),
+      entityTable: 'tasks',
       entityId,
       change: { status: id },
       expectedRevision: 1,
@@ -1522,6 +1566,7 @@ describe('project for an entity whose insert is unacknowledged', () => {
   }
   const insertSpec = {
     id: asIntentId('insert'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'todo', title: 'New task' },
     expectedRevision: 0,
@@ -1530,6 +1575,7 @@ describe('project for an entity whose insert is unacknowledged', () => {
   };
   const updateSpec = (id: string, change: Partial<Row>, ts: number) => ({
     id: asIntentId(id),
+    entityTable: 'tasks',
     entityId: A,
     change,
     expectedRevision: 1,
@@ -1583,6 +1629,7 @@ describe('queued intents that write different fields', () => {
   const base: Row = { title: 'Old', status: 'backlog', assignee: 'ann', checkpoint: null };
   const spec = (id: string, change: Partial<Row>, ts: number, expectedRevision = 3) => ({
     id: asIntentId(id),
+    entityTable: 'tasks',
     entityId: A,
     change,
     expectedRevision,
@@ -1752,6 +1799,7 @@ describe('layered overlaying intents', () => {
   }
   const spec = (id: string, change: Partial<Row>, ts: number) => ({
     id: asIntentId(id),
+    entityTable: 'tasks',
     entityId: A,
     change,
     expectedRevision: 1,
@@ -1836,6 +1884,7 @@ describe('layered overlaying intents', () => {
 describe('createIntent keeps ts strictly increasing', () => {
   const spec = (id: string, ts: number, entityId = A) => ({
     id: asIntentId(id),
+    entityTable: 'tasks',
     entityId,
     change: { status: id },
     expectedRevision: 1,
@@ -1875,6 +1924,7 @@ describe('project with no base and no insert', () => {
   it('a base-less write that is not an insert projects nothing', () => {
     const log = createIntent(createLog<Task>(), {
       id: asIntentId('e'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
       expectedRevision: 1,
@@ -1887,6 +1937,7 @@ describe('project with no base and no insert', () => {
   it('a base-less insert projects its change whatever its label', () => {
     const log = createIntent(createLog<Task>(), {
       id: asIntentId('e'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'done' },
       expectedRevision: 0,

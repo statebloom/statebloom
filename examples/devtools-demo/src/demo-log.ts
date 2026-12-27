@@ -32,6 +32,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-1'),
+      entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'in-progress' },
       expectedRevision: 1,
@@ -44,6 +45,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-2'),
+      entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'in-progress' },
       expectedRevision: 1,
@@ -56,6 +58,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-3'),
+      entityTable: 'tasks',
       entityId: TASK_A,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -68,6 +71,7 @@ export function buildDemoLog(): IntentLog<DemoTask> {
   log = submit(
     createIntent(log, {
       id: asIntentId('intent-4'),
+      entityTable: 'tasks',
       entityId: TASK_B,
       change: { status: 'done' },
       expectedRevision: 1,

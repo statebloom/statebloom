@@ -64,6 +64,8 @@ export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './sto
 export { removeDataDir } from './data-dir.js';
 // A store written by a newer schema version than the booting code's is refused, not discarded.
 export { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
+// The application's schema declares a table of the library, or names an entity table it lacks.
+export { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 // A Content-Security-Policy without `'wasm-unsafe-eval'` keeps the engine from starting.
 export { WASM_BLOCKED_FAILURE, WasmBlockedError } from './wasm-blocked.js';
 // The browser refuses the database that lists the origin's stores, so none is opened.
@@ -87,7 +89,6 @@ export {
   optimisticEntity,
   type CastColumn,
   type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
   type PgCastType,
 } from './projection/entity-overlay.js';
 
@@ -132,7 +133,7 @@ export {
   type ConflictServerRow,
   type IntentPersistence,
 } from './intent/store.js';
-// Intent rows a schema discard or a boot could not restore into the log, kept for the application.
+// Intent rows a boot could not load into the log, kept for the application.
 export {
   countQuarantinedIntents,
   deleteQuarantinedIntents,
@@ -163,8 +164,10 @@ export {
   createSyncBackSink,
   createSyncBackSinks,
   wipeStore,
+  type BootBaseOptions,
   type BootCoordinatorOptions,
   type BootReport,
+  type BootSchemaOptions,
   type EntityMutationAdapter,
   type HttpSubmitPortOptions,
   type MutationResponse,
@@ -177,7 +180,6 @@ export { createBaseTableSink, type BaseTableSinkEntry } from './sync/base-table-
 
 // ── Schema loader ────────────────────────────────────────────────────────────
 export {
-  BOOT_CRITICAL_TABLES,
   buildTableBlocks,
   claimStoreOwner,
   discardStaleSchema,
@@ -193,6 +195,7 @@ export {
   upgradeSchema,
   wipeSchema,
   type ClientSchema,
+  type EntityTables,
   type SchemaDiscardReason,
   type StaleSchemaCheck,
 } from './schema-loader.js';

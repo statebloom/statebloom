@@ -13,20 +13,8 @@ import {
 import { bootSchema } from '../../schema-loader.js';
 
 const SCHEMA = {
-  sql: `CREATE TABLE intents (
-  id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-
-CREATE TABLE notes (
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
   workspace_id uuid NOT NULL,
   project_id uuid NOT NULL,
@@ -49,8 +37,8 @@ async function seeded(engine: PgliteEngine): Promise<void> {
   await boot(engine);
   await engine.exec(`
     INSERT INTO notes VALUES ('${NOTE}', '${WORKSPACE}', '${PROJECT}', 1, 'seeded');
-    INSERT INTO intents
-      VALUES ('${INTENT}', '${NOTE}', '${WORKSPACE}', '{}', 1, 'edit', 'queued', NULL, NULL, 1);
+    INSERT INTO intents (id, entity_table, entity_id, workspace_id, change, expected_revision, audit_label, status, ts)
+      VALUES ('${INTENT}', 'notes', '${NOTE}', '${WORKSPACE}', '{}', 1, 'edit', 'queued', 1);
   `);
 }
 
@@ -83,7 +71,8 @@ const COMMITS = {
     await seeded(engine);
     const workspaceId = asWorkspaceId(WORKSPACE);
     const coordinator = createWritePathCoordinator({
-      persistence: createPgliteIntentPersistence(engine, workspaceId),
+      entities: SCHEMA.entities,
+      persistence: createPgliteIntentPersistence(engine, workspaceId, SCHEMA.entities),
       submit: { submit: () => new Promise(() => {}) },
       workspaceId,
     });

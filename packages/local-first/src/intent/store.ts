@@ -1,30 +1,28 @@
 // PGlite persistence for the intent log: the imperative shell around the pure machine. The
-// optimistic mutation buffer survives reload by living in the client-only `intents` table. All
-// writes are parameterized (no string interpolation of values); reads cross the parse boundary once
-// via the kernel-owned `IntentRowSchema` Zod contract below, then become typed, branded Intent
-// values the rest of the store trusts.
+// optimistic mutation buffer survives reload by living in the library's `intents` table
+// (`table.ts`). All writes are parameterized (no string interpolation of values); reads cross the
+// parse boundary once via the kernel-owned `IntentRowSchema` Zod contract below, then become typed,
+// branded Intent values the rest of the store trusts.
 
 import * as z from 'zod/mini';
 import { asEntityId, asIntentId, type IntentId, type WorkspaceId } from '@statebloom/core';
 import type { Intent, IntentStatus } from '@statebloom/boundaries';
 import type { PgliteEngine } from '../engine.js';
+import { canonicalId } from '../id-key.js';
+import { quoteIdent, type EntityTables } from '../schema-loader.js';
 import type { IntentConflict, IntentReject } from './machine.js';
 import { describeRowFailure, moveLogRowsToQuarantine, type QuarantineEntry } from './quarantine.js';
 
 /**
- * Kernel-owned Zod contract for a durable `intents` row. The intent log is a kernel concept, so its
- * row contract lives here rather than being imported from the app schema package; the kernel's
- * write-path parse step does not depend on an application's generated client contract. An
- * application contract for this table should use the same required fields, `status` enum and
- * nullability, so both validate a row the same way.
- * `change`/`conflict_snapshot` are `unknown`: their inner shape is our own opaque jsonb overlay
- * and is not re-validated here.
+ * The contract of a durable `intents` row. `change`/`conflict_snapshot` are `unknown`: their inner
+ * shape is our own opaque jsonb overlay and is not re-validated here.
  */
-// Ids are opaque non-empty strings. The adopter's column type already enforces their id scheme
-// (ULID-as-uuid, nanoid, ...), and the kernel never relies on UUID-ness.
+// Ids are opaque non-empty strings. The id column of the entity's own table enforces the adopter's
+// id scheme when the row is written, and the kernel never relies on UUID-ness.
 const idSchema = z.string().check(z.minLength(1));
 const IntentRowSchema = z.object({
   id: idSchema,
+  entity_table: idSchema,
   entity_id: idSchema,
   workspace_id: idSchema,
   change: z.unknown(),
@@ -80,34 +78,46 @@ export interface IntentPersistence<V extends object> {
 
 /**
  * Build the PGlite-backed {@link IntentPersistence} that writes through every intent transition to
- * the client-only `intents` table (see file header): parameterized `insert`/`update`/`remove`, with
+ * the library's `intents` table (see file header): parameterized `insert`/`update`/`remove`, with
  * `insert`'s `superseded` argument marking the rows it replaces in the same statement, `update`'s
  * `conflict` argument persisting (or, when omitted, clearing) the row's `conflict_snapshot`
  * and its `rebased` and `refused` arguments writing those rows in the same statement.
+ *
+ * `entities` are those of the store's `ClientSchema`. An insert reads the entity id as the type of
+ * its table's id column does, so an id that type refuses rejects, and `08` or an upper-case UUID is
+ * stored as the column would print it.
  */
 export function createPgliteIntentPersistence<V extends object>(
   engine: PgliteEngine,
-  workspaceId: WorkspaceId
+  workspaceId: WorkspaceId,
+  entities: EntityTables
 ): IntentPersistence<V> {
   return {
     async insert(intent, superseded = []) {
+      const { entityTable } = intent;
+      const idColumn = Object.hasOwn(entities, entityTable) ? entities[entityTable] : undefined;
+      if (idColumn === undefined) throw unknownTable(entityTable);
       // A freshly appended intent is never conflicted, so conflict_snapshot starts null.
       // `workspace_id` comes from the persistence's own construction, never from the intent: the
       // store owns exactly one workspace for its whole lifetime, so stamping here means no intent
       // builder can leave the column out.
+      //
+      // `COALESCE` with an empty read of the id column gives `$2` that column's type.
       const insert = `INSERT INTO intents
-           (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts)
-         VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9)`;
+           (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, ts, entity_table)
+         VALUES ($1, COALESCE($2, (SELECT ${quoteIdent(idColumn)} FROM ${quoteIdent(entityTable)} LIMIT 0))::text,
+           $3, $4::jsonb, $5, $6, $7, $8, $9, $10)`;
       const params = [
         intent.id,
         intent.entityId,
-        workspaceId,
+        canonicalId(workspaceId),
         JSON.stringify(intent.change),
         intent.expectedRevision,
         intent.auditLabel,
         intent.status,
         intent.serverRevision ?? null,
         intent.ts,
+        entityTable,
       ];
       if (superseded.length === 0) {
         await engine.query(insert, params);
@@ -115,7 +125,7 @@ export function createPgliteIntentPersistence<V extends object>(
       }
       // One statement, so the replaced writes stay stored until the replacement is.
       await engine.query(
-        `WITH replaced AS (UPDATE intents SET status = 'superseded' WHERE id = ANY($10)) ${insert}`,
+        `WITH replaced AS (UPDATE intents SET status = 'superseded' WHERE id = ANY($11)) ${insert}`,
         [...params, superseded]
       );
     },
@@ -154,6 +164,14 @@ export function createPgliteIntentPersistence<V extends object>(
   };
 }
 
+/** The refusal of a write to a table the schema's `entities` do not name. */
+export function unknownTable(table: string): Error {
+  return new Error(
+    `intent names the table "${table}", which the schema's entities do not: name the entity's own ` +
+      'table, or add it to `entities`'
+  );
+}
+
 /**
  * Map one durable `intents` row to a branded, camelCase Intent. The row crosses the parse
  * boundary once (kernel-owned Zod contract) here; jsonb `change` is an opaque partial overlay we do
@@ -164,6 +182,7 @@ export function intentFromRow<V extends object>(raw: Record<string, unknown>): I
   const row = IntentRowSchema.parse(raw);
   const intent: Intent<Partial<V>> = {
     id: asIntentId(row.id),
+    entityTable: row.entity_table,
     entityId: asEntityId(row.entity_id),
     change: (row.change ?? {}) as Partial<V>,
     expectedRevision: row.expected_revision,
@@ -188,6 +207,7 @@ export function conflictFromRow<V extends object>(raw: Record<string, unknown>):
   const snapshot = (row.conflict_snapshot ?? {}) as ConflictServerRow;
   const conflict: IntentConflict<V> = {
     intentId: asIntentId(row.id),
+    entityTable: row.entity_table,
     entityId: asEntityId(row.entity_id),
     change: (row.change ?? {}) as Partial<V>,
     expectedRevision: row.expected_revision,
@@ -206,6 +226,7 @@ export function rejectFromRow<V extends object>(raw: Record<string, unknown>): I
   const row = IntentRowSchema.parse(raw);
   const reject: IntentReject<V> = {
     intentId: asIntentId(row.id),
+    entityTable: row.entity_table,
     entityId: asEntityId(row.entity_id),
     change: (row.change ?? {}) as Partial<V>,
     auditLabel: row.audit_label,
@@ -227,36 +248,6 @@ export function rejectFromRow<V extends object>(raw: Record<string, unknown>): I
  */
 const LOG_ORDER = 'ORDER BY ts, (expected_revision = 0) DESC, id';
 
-/** A row that failed the parse boundary, with the fixed-terms reason (`describeRowFailure`). */
-export interface UnparseableRow<R> {
-  readonly raw: R;
-  readonly reason: string;
-}
-
-/**
- * Map rehydrated rows, setting aside a row that fails the parse boundary instead of failing the
- * whole load: one malformed row must not make every other persisted intent unreachable. The caller
- * quarantines the rows set aside. A row is checked against the row contract only when `map` threw,
- * and an error `map` threw for a row that passes the contract is thrown on.
- */
-export function mapRows<R extends Record<string, unknown>, T>(
-  rows: ReadonlyArray<R>,
-  map: (raw: R) => T
-): { parsed: ReadonlyArray<T>; unparseable: ReadonlyArray<UnparseableRow<R>> } {
-  const parsed: Array<T> = [];
-  const unparseable: Array<UnparseableRow<R>> = [];
-  for (const raw of rows) {
-    try {
-      parsed.push(map(raw));
-    } catch (error) {
-      const check = IntentRowSchema.safeParse(raw);
-      if (check.success) throw error;
-      unparseable.push({ raw, reason: describeRowFailure(check.error) });
-    }
-  }
-  return { parsed, unparseable };
-}
-
 /** A load's parsed rows and how many rows it moved to the quarantine. */
 interface Loaded<T> {
   readonly parsed: ReadonlyArray<T>;
@@ -266,21 +257,27 @@ interface Loaded<T> {
 /**
  * Map the rows a load read and move the ones that fail the parse boundary from `intents` to the
  * quarantine (`quarantine.ts`), in one transaction, so the overlay stops showing a write that can
- * never be sent. Every load selects `id`, the key the move deletes by.
+ * never be sent, and one malformed row does not make every other intent unreachable. Every load
+ * selects `id`, the key the move deletes by. A row is checked against the row contract only when
+ * `map` threw, and an error `map` threw for a row that passes the contract is thrown on.
  */
 async function mapAndQuarantine<T>(
   engine: PgliteEngine,
   rows: ReadonlyArray<Record<string, unknown>>,
   map: (raw: Record<string, unknown>) => T
 ): Promise<Loaded<T>> {
-  const { parsed, unparseable } = mapRows(rows, map);
-  if (unparseable.length > 0) {
-    const entries: Array<QuarantineEntry<unknown>> = unparseable.map(({ raw, reason }) => ({
-      key: raw['id'],
-      reason,
-    }));
-    await moveLogRowsToQuarantine(engine, entries);
+  const parsed: Array<T> = [];
+  const unparseable: Array<QuarantineEntry> = [];
+  for (const raw of rows) {
+    try {
+      parsed.push(map(raw));
+    } catch (error) {
+      const check = IntentRowSchema.safeParse(raw);
+      if (check.success) throw error;
+      unparseable.push({ key: raw['id'], reason: describeRowFailure(check.error) });
+    }
   }
+  if (unparseable.length > 0) await moveLogRowsToQuarantine(engine, unparseable);
   return { parsed, quarantined: unparseable.length };
 }
 
@@ -313,18 +310,14 @@ async function loadIntentRows<V extends object>(
   workspaceId: WorkspaceId
 ): Promise<Loaded<Intent<Partial<V>>>> {
   const res = await engine.query<Record<string, unknown>>(
-    // conflict_snapshot is selected even though intentFromRow does not read it: the
-    // IntentRowSchema.parse it shares with conflictFromRow/rejectFromRow requires the key to be
-    // present (a required-nullable field), not just a value, so omitting it is a ZodError.
-    // `status IS NULL` keeps a row with no status in the read, so it is quarantined like any other
-    // row that fails the contract rather than left in the table unread.
-    `SELECT id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, conflict_snapshot, ts
-       FROM intents WHERE workspace_id = $1 AND (status IS NULL OR status NOT IN (${RECLAIMED_STATUSES}))
-       ${LOG_ORDER}`,
-    [workspaceId]
+    `SELECT ${ROW_COLUMNS} FROM intents WHERE workspace_id = $1 AND status NOT IN (${RECLAIMED_STATUSES}) ${LOG_ORDER}`,
+    [canonicalId(workspaceId)]
   );
   return mapAndQuarantine(engine, res.rows, (raw) => intentFromRow<V>(raw));
 }
+
+/** Every column {@link IntentRowSchema} requires; a load that leaves one out fails to parse. */
+const ROW_COLUMNS = Object.keys(IntentRowSchema.shape).join(', ');
 
 /**
  * The statuses of a row that is never sent and never overlays: a write a later write replaced, or a
@@ -350,9 +343,8 @@ async function loadConflictRows<V extends object>(
   workspaceId: WorkspaceId
 ): Promise<Loaded<IntentConflict<V>>> {
   const res = await engine.query<Record<string, unknown>>(
-    `SELECT id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, conflict_snapshot, ts
-       FROM intents WHERE workspace_id = $1 AND status = 'rejected' AND conflict_snapshot IS NOT NULL ${LOG_ORDER}`,
-    [workspaceId]
+    `SELECT ${ROW_COLUMNS} FROM intents WHERE workspace_id = $1 AND status = 'rejected' AND conflict_snapshot IS NOT NULL ${LOG_ORDER}`,
+    [canonicalId(workspaceId)]
   );
   return mapAndQuarantine(engine, res.rows, (raw) => conflictFromRow<V>(raw));
 }
@@ -376,9 +368,8 @@ async function loadRejectRows<V extends object>(
   workspaceId: WorkspaceId
 ): Promise<Loaded<IntentReject<V>>> {
   const res = await engine.query<Record<string, unknown>>(
-    `SELECT id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, conflict_snapshot, ts
-       FROM intents WHERE workspace_id = $1 AND status = 'rejected' AND conflict_snapshot IS NULL ${LOG_ORDER}`,
-    [workspaceId]
+    `SELECT ${ROW_COLUMNS} FROM intents WHERE workspace_id = $1 AND status = 'rejected' AND conflict_snapshot IS NULL ${LOG_ORDER}`,
+    [canonicalId(workspaceId)]
   );
   return mapAndQuarantine(engine, res.rows, (raw) => rejectFromRow<V>(raw));
 }
@@ -403,7 +394,7 @@ export async function rehydrateLog<V extends object>(
 ): Promise<RehydratedLog<V>> {
   await engine.query(
     `DELETE FROM intents WHERE workspace_id = $1 AND status IN (${RECLAIMED_STATUSES})`,
-    [workspaceId]
+    [canonicalId(workspaceId)]
   );
   const intents = await loadIntentRows<V>(engine, workspaceId);
   const conflicts = await loadConflictRows<V>(engine, workspaceId);

@@ -35,7 +35,7 @@ import {
   type NewIntent,
   type WritePathCoordinator,
 } from '@statebloom/local-first';
-import { REFERENCE_SCHEMA } from './schema';
+import { REFERENCE_SCHEMA, type ReferenceTable } from './schema';
 
 /** The app's audit labels. Both are semantic (dotted) so `coordinator.emit` accepts them. */
 export const BOOKMARK_CREATE_LABEL = 'bookmark.create';
@@ -71,7 +71,6 @@ export interface BookmarkRow {
  */
 export const bookmarkOverlay: EntityOverlayDescriptor<'sort_order'> = {
   baseTable: 'bookmarks',
-  createAuditLabel: BOOKMARK_CREATE_LABEL,
   scopeColumns: [
     { name: 'workspace_id', pgType: 'uuid' },
     { name: 'folder_id', pgType: 'uuid' },
@@ -164,9 +163,12 @@ export interface CreateBookmarkInput {
 }
 
 /** A create intent: its `change` carries the full row (identity + overlayable + passthrough). */
-export function createBookmarkIntent(input: CreateBookmarkInput): NewIntent<BookmarkValue> {
+export function createBookmarkIntent(
+  input: CreateBookmarkInput
+): NewIntent<BookmarkValue, ReferenceTable> {
   return {
     id: input.id,
+    entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_CREATE_LABEL,
     expectedRevision: 0,
@@ -191,9 +193,12 @@ export interface RenameBookmarkInput {
 }
 
 /** A rename intent: a partial `change` touching only `title`. */
-export function renameBookmarkIntent(input: RenameBookmarkInput): NewIntent<BookmarkValue> {
+export function renameBookmarkIntent(
+  input: RenameBookmarkInput
+): NewIntent<BookmarkValue, ReferenceTable> {
   return {
     id: input.id,
+    entityTable: 'bookmarks',
     entityId: input.bookmarkId,
     auditLabel: BOOKMARK_RENAME_LABEL,
     expectedRevision: input.expectedRevision,
@@ -209,7 +214,7 @@ export interface WritePathOptions {
   base?: Readonly<Record<string, BaseRow<BookmarkValue>>>;
   /** The engine the host opened for this store. */
   engine: BootCoordinatorOptions<BookmarkValue>['engine'];
-  /** Told what the boot preserved and quarantined; see {@link unrestoredNotice}. */
+  /** Told what the boot discarded and quarantined; see {@link unrestoredNotice}. */
   onBootReport?: (report: BootReport) => void;
   /** The HTTP transport to the app's bookmark API. */
   send: MutationSender;
@@ -224,24 +229,24 @@ export interface WritePathOptions {
 }
 
 /**
- * Boot the optimistic write path for bookmarks: the app's schema (a stale one is discarded with its
- * unsent writes kept, and those that cannot be restored quarantined), the generic HTTP submit port
- * bound to this app's `bookmarkAdapter`, and the generic write-path coordinator over the rehydrated
- * intent log. Every kernel symbol here comes from the public `.` barrel: this is the
- * create/edit/conflict machine a second consumer gets without writing its own. Rejects with
- * `StoreOwnerError` when the store belongs to another user, and with `SchemaDowngradeError` when a
- * newer version of the app wrote it; see {@link bootFailureNotice}.
+ * Boot the optimistic write path for bookmarks: the app's schema (a stale one is discarded, and the
+ * unsent writes stay), the generic HTTP submit port bound to this app's `bookmarkAdapter`, and the
+ * generic write-path coordinator over the rehydrated intent log. Every kernel symbol here comes
+ * from the public `.` barrel: this is the create/edit/conflict machine a second consumer gets
+ * without writing its own. Rejects with `StoreOwnerError` when the store belongs to another user,
+ * and with `SchemaDowngradeError` when a newer version of the app wrote it; see {@link
+ * bootFailureNotice}.
  */
 export function bootBookmarkWritePath(
   options: WritePathOptions
-): Promise<WritePathCoordinator<BookmarkValue>> {
+): Promise<WritePathCoordinator<BookmarkValue, ReferenceTable>> {
   const workspaceId: WorkspaceId = asWorkspaceId(options.workspaceId);
   const submit = createHttpIntentSubmitPort<BookmarkValue>({
     mutation: bookmarkAdapter,
     send: options.send,
     workspaceId,
   });
-  return bootCoordinator<BookmarkValue>({
+  return bootCoordinator({
     engine: options.engine,
     schema: REFERENCE_SCHEMA,
     submit,
@@ -273,13 +278,13 @@ export function bootFailureNotice(error: unknown): string | undefined {
 }
 
 /**
- * What the app tells the user after a boot that could not restore some stored changes into the
- * log, or `undefined` when every change was restored. The changes are in the kernel's intent
+ * What the app tells the user after a boot that could not load some stored changes into the log, or
+ * `undefined` when it loaded every one. The changes are in the kernel's intent
  * quarantine (`readQuarantinedIntents`), where the user can export them before dismissing them
  * (`deleteQuarantinedIntents`). None of them was sent.
  */
 export function unrestoredNotice(report: BootReport): string | undefined {
-  const count = (report.schema?.quarantined ?? 0) + report.quarantinedAtLoad;
+  const count = report.quarantinedAtLoad;
   if (count === 0) return undefined;
   return `${count} ${count === 1 ? 'change' : 'changes'} could not be restored and were not sent.`;
 }

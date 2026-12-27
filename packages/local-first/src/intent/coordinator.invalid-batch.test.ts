@@ -16,7 +16,8 @@ const invalid: SyncBaseEntry<Task> = { entityId: B, value: { status: 'bad' }, re
 
 async function setup() {
   const removed: string[] = [];
-  const c = createWritePathCoordinator<Task>({
+  const c = createWritePathCoordinator<Task, string>({
+    entities: { tasks: 'id' },
     workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),
     persistence: {
       async insert() {},
@@ -66,6 +67,7 @@ describe('a batch with an invalid row', () => {
       const id = asIntentId('i1');
       await c.emit({
         id,
+        entityTable: 'tasks',
         entityId: A,
         change: { status: 'done' },
         expectedRevision: 1,

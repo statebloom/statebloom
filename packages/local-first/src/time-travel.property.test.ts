@@ -85,6 +85,7 @@ function buildLog(actions: ReadonlyArray<Action>): IntentLog<Task> {
         const id = asIntentId(`gen-${seq++}`);
         log = createIntent(log, {
           id,
+          entityTable: 'tasks',
           entityId,
           change: { status: action.status },
           expectedRevision: 1,

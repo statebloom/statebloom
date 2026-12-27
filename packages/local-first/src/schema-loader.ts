@@ -1,14 +1,10 @@
 // Loads a caller-injected client DDL into the engine and stamps a schema version, so a stale local
 // database (one whose schema no longer matches the DDL) is detected and discarded on boot. The DDL
 // is a parameter: this loader carries no app-specific schema; the consumer supplies it.
-import type { Intent } from '@statebloom/boundaries';
+import { ClientSchemaError } from './client-schema-error.js';
 import type { PgliteEngine, PgliteTransaction } from './engine.js';
-import {
-  copyStaleRowsToQuarantine,
-  DROP_QUARANTINE_TABLE,
-  QUARANTINE_TABLE,
-} from './intent/quarantine.js';
-import { intentFromRow, mapRows } from './intent/store.js';
+import { DROP_QUARANTINE_TABLE, QUARANTINE_TABLE } from './intent/quarantine.js';
+import { ensureIntentsTable, INTENTS_TABLE, intentsVersion } from './intent/table.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import {
   CREATE_META_TABLE,
@@ -22,9 +18,28 @@ import {
 } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
 
+/** The tables the library creates and upgrades itself, which a `ClientSchema` must not declare. */
+const LIBRARY_TABLES = [INTENTS_TABLE, 'statebloom_meta', QUARANTINE_TABLE];
+
 /**
- * A client schema: the DDL a consumer injects plus the version that signals "this DDL changed
- * shape".
+ * Each table the application writes to through intents, with the column that holds the id of its
+ * rows. A write is stored with its table, and with its entity id in the form that column's type
+ * gives it, so the application's own column decides the id scheme: `uuid`, `integer`, or `text` for
+ * a ULID or a nanoid. An id the type does not accept is refused, and the write is not stored.
+ */
+export type EntityTables<Table extends string = string> = Readonly<Record<Table, string>>;
+
+/**
+ * A client schema: the DDL a consumer injects, the version that signals "this DDL changed shape",
+ * and the tables that take writes.
+ *
+ * The library creates its own tables: `intents` (the log of the writes made on this device),
+ * `statebloom_meta` and `statebloom_intent_quarantine`. A `sql` that declares one of them is
+ * refused with `ClientSchemaError`, and so is a name in `entities` that `sql` does not define.
+ *
+ * Write the schema with `satisfies ClientSchema`, so that the names in `entities` stay in its type.
+ * `Table` is then those names, and `emit` takes no other. The page needs only that type:
+ * `createStore<keyof typeof schema.entities>`.
  *
  * DDL contract: `sql` is a sequence of `CREATE TABLE`, `CREATE INDEX` and
  * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comment lines allowed.
@@ -39,7 +54,9 @@ import { StoreOwnerError } from './store-owner.js';
  * version is refused with `SchemaDowngradeError`. The kernel owns neither value. It also stamps a
  * hash of `sql` next to the version, so a DDL change under an unchanged version is detected too.
  */
-export interface ClientSchema {
+export interface ClientSchema<Table extends string = string> {
+  /** The tables that take writes, by the name Postgres stores; see {@link EntityTables}. */
+  readonly entities: EntityTables<Table>;
   readonly sql: string;
   readonly version: number;
 }
@@ -76,13 +93,14 @@ export function guardDdl(sql: string): string {
     );
 }
 
-/**
- * The only domain tables created synchronously on the cold-boot path. Everything else is
- * created on first reference by the lazy engine wrapper (see lazy-tables.ts). `intents` is the
- * write-path log the coordinator rehydrates via `loadIntents` before the `ready` event, so it must
- * exist by then; `statebloom_meta` (the version stamp) is created separately by `stampSchema`.
- */
-export const BOOT_CRITICAL_TABLES = ['intents'] as const;
+/** A `CREATE TABLE` up to and including the table's name, quoted (group 1) or not (group 2). */
+const CREATE_TABLE =
+  /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_$]*))/i;
+
+function tableName([, quoted, plain]: RegExpMatchArray): string | null {
+  if (quoted !== undefined) return quoted.replaceAll('""', '"');
+  return plain?.toLowerCase() ?? null;
+}
 
 /**
  * The table name a per-table DDL block declares, or null if the block has no `CREATE TABLE`. The
@@ -91,13 +109,8 @@ export const BOOT_CRITICAL_TABLES = ['intents'] as const;
  * wrapper keys on.
  */
 export function parseTableName(block: string): string | null {
-  const match =
-    /\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:"((?:[^"]|"")+)"|([A-Za-z_][A-Za-z0-9_$]*))/i.exec(
-      block
-    );
-  if (!match) return null;
-  if (match[1] !== undefined) return match[1].replaceAll('""', '"');
-  return match[2]?.toLowerCase() ?? null;
+  const match = CREATE_TABLE.exec(block);
+  return match === null ? null : tableName(match);
 }
 
 /** `name` as a double-quoted Postgres identifier. */
@@ -151,11 +164,35 @@ export function definedTables(schema: ClientSchema): string[] {
 }
 
 /**
+ * Throws `ClientSchemaError` for a schema that declares a table of the library or names an entity
+ * table it does not define. Every `CREATE TABLE` counts, also a second one in a block, which
+ * `definedTables` does not see.
+ */
+function checkSchema(schema: ClientSchema): void {
+  const statements = splitSchemaBlocks(schema.sql).join('\n');
+  const declared = [...statements.matchAll(new RegExp(CREATE_TABLE, 'gi'))].map(tableName);
+  const reserved = LIBRARY_TABLES.filter((table) => declared.includes(table));
+  if (reserved.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the schema declares ${reserved.join(', ')}, which the library creates: remove the ` +
+        'CREATE TABLE statement and its indexes from the schema'
+    );
+  }
+  const missing = Object.keys(schema.entities).filter((table) => !declared.includes(table));
+  if (missing.length > 0) {
+    throw new ClientSchemaError(
+      `[store] the schema's entities name ${missing.join(', ')}, which its sql does not define: add ` +
+        'the CREATE TABLE statement, or remove the name'
+    );
+  }
+}
+
+/**
  * A SQL condition: the store holds a table that is neither the library's nor one of `known`. Only
  * the current schema is searched, which is where the DDL's unqualified names are created.
  */
 function holdsUnknownTable(known: ReadonlyArray<string>): string {
-  const names = ['statebloom_meta', QUARANTINE_TABLE, ...known].map(quoteLiteral).join(', ');
+  const names = [...LIBRARY_TABLES, ...known].map(quoteLiteral).join(', ');
   return `EXISTS (SELECT 1 FROM pg_catalog.pg_tables
     WHERE schemaname = current_schema() AND tablename NOT IN (${names}))`;
 }
@@ -246,15 +283,18 @@ async function createBootTables(
 }
 
 /**
- * Load the boot-critical schema (tables + unique indexes + the version stamp) and return the
- * deferrable non-unique index statements for the caller to create off the cold-boot path.
+ * Load the boot-critical schema (the library's `intents`, the tables + unique indexes, then the
+ * version stamp) and return the deferrable non-unique index statements for the caller to create off
+ * the cold-boot path.
  * Tables are exec'd as per-table blocks, never one giant exec; see splitSchemaBlocks. `engine` may
  * be a `PgliteTransaction`.
  */
 export async function loadSchemaBoot(
-  engine: Pick<PgliteEngine, 'exec'>,
+  engine: Pick<PgliteEngine, 'exec' | 'query'>,
   schema: ClientSchema
 ): Promise<string[]> {
+  checkSchema(schema);
+  await ensureIntentsTable(engine);
   const deferred = await createBootTables(engine, schema);
   await stampSchema(engine, schema);
   return deferred;
@@ -296,46 +336,19 @@ export type SchemaDiscardReason = 'ddl-hash' | 'version';
 export interface StaleSchemaCheck {
   /** True when a version or DDL-hash mismatch was found and the local schema tables were dropped. */
   discarded: boolean;
-  /**
-   * Number of rows the stale `intents` log held before the drop, leaving out `superseded` and
-   * `abandoned` rows: the unsent, load-shed or rejected-awaiting-ack user writes the discard would
-   * otherwise lose silently. 0 when nothing was discarded or the log was empty/absent. It is
-   * `preservedIntents.length + quarantined`.
-   */
-  intentCount: number;
-  /**
-   * The stale log's rows that still parse as intents, in log order, without the `superseded` and
-   * `abandoned` ones, which are dropped with the table: enough to tell the user about them. An
-   * intent alone is less than its row, which also holds its workspace and the server's version of a
-   * conflict, so the log is not restored from these: `upgradeSchema` and `bootCoordinator`'s
-   * `schema` write the rows back whole.
-   */
-  preservedIntents: ReadonlyArray<Intent<Partial<Record<string, unknown>>>>;
   /** The schema version stamped in the local DB before the check, or null if it was never stamped. */
   priorVersion: number | null;
-  /**
-   * Number of stale log rows that did not parse as intents (a column missing from an old-shape
-   * table, a `status` this version does not know). Each was copied whole to the intent quarantine
-   * before the drop; see `readQuarantinedIntents`. 0 when nothing was discarded.
-   */
-  quarantined: number;
   /** Why the tables were dropped, or null when nothing was discarded. */
   reason: SchemaDiscardReason | null;
-}
-
-/** One row of a stale intent log, kept whole so `restoreIntentRow` can write it back unchanged. */
-interface PreservedIntentRow {
-  readonly conflictSnapshot: unknown;
-  readonly intent: Intent<Partial<Record<string, unknown>>>;
-  readonly workspaceId: string; // parse-once-exempt: raw DB column written back unchanged on restore
 }
 
 /**
  * Check the store's owner stamp against `userId` and adopt `userId` when there is none: a store
  * created before the stamp existed, or a fresh one. A stamp naming another user throws
  * `StoreOwnerError` and writes nothing, unless `takeOver` is given: then every table of that schema
- * and of the store's earlier schema versions, the intent quarantine and the stamp are dropped first,
- * the other user's unsent and quarantined writes with them, and `userId` adopts the emptied store.
+ * and of the store's earlier schema versions, the intent log, its quarantine and the stamp are
+ * dropped first, the other user's unsent and quarantined writes with them, and `userId` adopts the
+ * emptied store.
  * A takeover also throws `StoreOwnerError` and writes nothing when the store has no table inventory
  * (see `stampSchema`) and holds a table `takeOver` does not define: it may be the other user's.
  * `engine` may be a `PgliteTransaction`; run it in one with the schema load so an interrupted
@@ -354,7 +367,7 @@ export async function claimStoreOwner(
     if (takeOver === undefined) throw new StoreOwnerError();
     const { complete, tables } = await managedTables(engine, takeOver);
     if (!complete) throw new StoreOwnerError();
-    await dropTables(engine, tables);
+    await dropTables(engine, [...tables, INTENTS_TABLE]);
     await engine.exec(DROP_QUARANTINE_TABLE);
     await engine.exec('DROP TABLE statebloom_meta CASCADE;');
   }
@@ -452,56 +465,38 @@ async function staleReason(
   return priorHash !== null && priorHash !== hashDdl(schema.sql) ? 'ddl-hash' : null;
 }
 
-/** `discardStaleSchema`, also returning the preserved log rows with their workspace and conflict. */
-async function discardStale(
+/**
+ * Stale-cache reset. Read the local DB's stamped schema version and DDL hash; if the version is
+ * present and lower than `schema.version`, or equal with a stamped hash that differs from the hash
+ * of `schema.sql`, drop every table this schema defines and delete the version and hash stamp so
+ * the stale local DB is physically discarded before the boot path recreates it from the current
+ * DDL. The library's own tables are kept, the intent log with every unsent write among them, and so
+ * are the owner stamp (`claimStoreOwner`), the table inventory and a table of an earlier version
+ * that this schema no longer defines. The hash catches a DDL change whose version was not bumped. A
+ * database stamped before the hash existed has none to compare and is judged on its version alone.
+ * A stamped version higher than `schema.version`, or an `intents` table of a later version of this
+ * library, means a newer version of the application wrote the store: this throws
+ * `SchemaDowngradeError` and changes nothing.
+ *
+ * Why this is required: the client schema loads with `CREATE TABLE IF NOT EXISTS` (so warm re-runs
+ * are idempotent), which means a column added to an existing table is invisible to an engine whose
+ * local table predates it. The stale table survives, and the first query of that column fails. The
+ * version stamp is the "discard on shape change" signal, and this function is what acts on it.
+ *
+ * On an engine each statement commits on its own. `upgradeSchema`, and `bootCoordinator`'s
+ * `schema`, discard and load in one transaction.
+ *
+ * A fresh DB (no prior stamp) and a DB already at the current version and DDL are left untouched:
+ * there is nothing stale to drop, so cached rows survive (the warm-boot path). */
+export async function discardStaleSchema(
   engine: Pick<PgliteEngine, 'exec' | 'query'>,
   schema: ClientSchema
-): Promise<{ check: StaleSchemaCheck; rows: ReadonlyArray<PreservedIntentRow> }> {
+): Promise<StaleSchemaCheck> {
+  checkSchema(schema);
+  await intentsVersion(engine); // refuses a table of a later version
   const priorVersion = await storedSchemaVersion(engine);
   const reason = priorVersion === null ? null : await staleReason(engine, schema, priorVersion);
-  if (reason === null) {
-    return {
-      check: {
-        priorVersion,
-        discarded: false,
-        reason,
-        intentCount: 0,
-        preservedIntents: [],
-        quarantined: 0,
-      },
-      rows: [],
-    };
-  }
-  // Read the log before it is dropped. Each row is read whole as jsonb, so no statement names a
-  // column an old-shape table may lack; a row missing a column fails `intentFromRow` and is copied
-  // to the quarantine by its `ctid`, which every table has. The `ctid` is added to the row read
-  // (no column can be named `ctid`); the row contract ignores it. An absent `intents` table yields
-  // no rows.
-  const logRows = (await tableExists(engine, 'intents'))
-    ? (
-        await engine.query<{ ctid: string; intent: Record<string, unknown> }>(
-          "SELECT ctid::text AS ctid, to_jsonb(i) AS intent FROM intents i ORDER BY to_jsonb(i) -> 'ts'"
-        )
-      ).rows.map(({ ctid, intent }): Record<string, unknown> & { ctid: string } => ({
-        ...intent,
-        ctid,
-      }))
-    : [];
-  const { parsed, unparseable } = mapRows(logRows, (raw) => ({
-    intent: intentFromRow<Record<string, unknown>>(raw),
-    // Both are validated by `intentFromRow`'s parse.
-    workspaceId: raw['workspace_id'] as string,
-    conflictSnapshot: raw['conflict_snapshot'] ?? null,
-  }));
-  // A superseded or abandoned write is never sent and no longer overlays, so it goes with the table.
-  const rows = parsed.filter(
-    ({ intent }) => intent.status !== 'superseded' && intent.status !== 'abandoned'
-  );
-  await copyStaleRowsToQuarantine(
-    engine,
-    unparseable.map(({ raw, reason: failure }) => ({ key: raw.ctid, reason: failure })),
-    priorVersion
-  );
+  if (reason === null) return { discarded: false, priorVersion, reason };
   // A table this schema no longer defines stays, since it may hold data only this store has; the
   // inventory keeps its name for a takeover or a wipe.
   await dropTables(engine, definedTables(schema));
@@ -510,106 +505,25 @@ async function discardStale(
   await engine.exec(
     `DELETE FROM statebloom_meta WHERE key IN ('${SCHEMA_VERSION_KEY}', '${DDL_HASH_KEY}');`
   );
-  return {
-    check: {
-      priorVersion,
-      discarded: true,
-      reason,
-      intentCount: rows.length + unparseable.length,
-      preservedIntents: rows.map((row) => row.intent),
-      quarantined: unparseable.length,
-    },
-    rows,
-  };
+  return { discarded: true, priorVersion, reason };
 }
 
-/**
- * Stale-cache reset. Read the local DB's stamped schema version and DDL hash; if the version is
- * present and lower than `schema.version`, or equal with a stamped hash that differs from the hash
- * of `schema.sql`, drop every table this schema defines and delete the version and hash stamp so
- * the stale local DB is physically discarded before the boot path recreates it from the current
- * DDL. The owner stamp (`claimStoreOwner`), the table inventory and the intent quarantine are kept,
- * and so is a table of an earlier version that this schema no longer defines.
- * The hash catches a DDL change whose version was not bumped. A database stamped before the hash
- * existed has none to compare and is judged on its version alone. A stamped version higher than
- * `schema.version` means a newer version of the application wrote the store: this throws
- * `SchemaDowngradeError` and changes nothing.
- *
- * Why this is required: the client schema loads with `CREATE TABLE IF NOT EXISTS` (so warm re-runs
- * are idempotent), which means a column added to an existing table (e.g.
- * `intents.conflict_snapshot`) is invisible to an engine whose local table predates it. The stale
- * table survives and the boot-time `loadConflicts` query fails with `column "conflict_snapshot"
- * does not exist`. The version stamp is the "discard on shape change" signal, and this function is
- * what acts on it.
- *
- * The intent log is the only copy of user writes not yet on the server, and this drops it. To
- * upgrade a store, call `upgradeSchema`, or boot with `bootCoordinator`'s `schema`: both write every
- * row back as it was, in the transaction that drops it. This function is for a caller that means to
- * lose the log: it returns the intents (`preservedIntents`, `intentCount`) so the caller can report
- * them, without the server's version of a conflict, and on an engine each statement commits on its
- * own, so an interruption loses them too. A row that does not parse as an intent is copied whole to
- * the intent quarantine before the drop (`quarantined`; `readQuarantinedIntents`); a death between
- * the copy and the drop leaves it in `intents` too, to be copied again by the next discard.
- *
- * A fresh DB (no prior stamp) and a DB already at the current version and DDL are left untouched:
- * there is nothing stale to drop, so cached rows survive (the warm-boot path). */
-export async function discardStaleSchema(
-  engine: Pick<PgliteEngine, 'exec' | 'query'>,
-  schema: ClientSchema
-): Promise<StaleSchemaCheck> {
-  return (await discardStale(engine, schema)).check;
-}
-
-/**
- * Write a preserved log row back as it was: same workspace, status, server revision and
- * `conflict_snapshot`, so a surfaced conflict comes back as a conflict and not as a plain reject.
- */
-async function restoreIntentRow(
-  engine: Pick<PgliteEngine, 'query'>,
-  { intent, workspaceId, conflictSnapshot }: PreservedIntentRow
-): Promise<void> {
-  await engine.query(
-    `INSERT INTO intents
-       (id, entity_id, workspace_id, change, expected_revision, audit_label, status, server_revision, conflict_snapshot, ts)
-     VALUES ($1, $2, $3, $4::jsonb, $5, $6, $7, $8, $9::jsonb, $10)`,
-    [
-      intent.id,
-      intent.entityId,
-      workspaceId,
-      JSON.stringify(intent.change),
-      intent.expectedRevision,
-      intent.auditLabel,
-      intent.status,
-      intent.serverRevision ?? null,
-      conflictSnapshot === null ? null : JSON.stringify(conflictSnapshot),
-      intent.ts,
-    ]
-  );
-}
-
-/**
- * `discardStaleSchema`, then create the boot-critical tables, write the preserved intent log back
- * row by row and stamp the version last, all in `tx`.
- */
+/** `discardStaleSchema`, then `loadSchemaBoot`, whose stamp comes last, all in `tx`. */
 async function rebuildSchema(
   tx: PgliteTransaction,
   schema: ClientSchema
 ): Promise<{ check: StaleSchemaCheck; deferred: ReadonlyArray<string> }> {
-  const { check, rows } = await discardStale(tx, schema);
-  const deferred = await createBootTables(tx, schema);
-  for (const row of rows) await restoreIntentRow(tx, row);
-  await stampSchema(tx, schema);
-  return { check, deferred };
+  const check = await discardStaleSchema(tx, schema);
+  return { check, deferred: await loadSchemaBoot(tx, schema) };
 }
 
 /**
  * Bring a store to `schema` for a caller that boots without `bootCoordinator`'s `schema` option, in
  * place of `loadSchema`: a stale store is discarded and recreated as `discardStaleSchema` and
- * `loadSchema` do, and every row of its intent log is written back as it was (workspace, status,
- * revisions, and the server's version of a conflict still to be resolved). A fresh store is created
- * and a current one left alone. It is one transaction but for the deferred indexes: an interruption,
- * or a row the new DDL refuses, leaves the previous schema with its log. A store a newer version
- * wrote throws `SchemaDowngradeError`. Returns what was found; the log needs no restoring.
+ * `loadSchema` do, with its intent log untouched. A fresh store is created and a current one left
+ * alone. It is one transaction but for the deferred indexes: an interruption leaves the previous
+ * schema and its rows. A store a newer version wrote throws `SchemaDowngradeError`. Returns what
+ * was found.
  */
 export async function upgradeSchema(
   engine: PgliteEngine,
@@ -624,13 +538,12 @@ export async function upgradeSchema(
  * Boot the client schema in one transaction: `claimStoreOwner` (another user's stamp throws
  * `StoreOwnerError` before anything is dropped; with `takeOver`, that user's store is dropped and
  * `userId` adopts it), `discardStaleSchema` (a store of a newer schema version throws
- * `SchemaDowngradeError`; unparseable log rows go to the quarantine), create the boot-critical
- * tables, write the preserved intent log back, then stamp the new version last. An interruption or a
- * failed statement anywhere in that unit rolls all of it back, leaving the previous schema with its
- * intent log, quarantine and owner stamp for the next boot to retry; once it commits, the new schema
- * holds the preserved log. The deferred non-unique indexes are created after the commit: a boot that
- * stops before them leaves a current, stamped schema, and the next boot creates them. Returns the
- * stale-cache check.
+ * `SchemaDowngradeError`), create or upgrade the library's `intents`, create the boot-critical
+ * tables, then stamp the new version last. An interruption or a failed statement anywhere in that
+ * unit rolls all of it back, leaving the previous schema and owner stamp for the next boot to
+ * retry. No step but a takeover removes a row of the intent log. The deferred non-unique indexes
+ * are created after the commit: a boot that stops before them leaves a current, stamped schema, and
+ * the next boot creates them. Returns the stale-cache check.
  */
 export async function bootSchema(
   engine: PgliteEngine,
@@ -638,6 +551,7 @@ export async function bootSchema(
   userId: string, // parse-once-exempt: the application's opaque user id, compared for equality only
   takeOver = false
 ): Promise<StaleSchemaCheck> {
+  checkSchema(schema); // a mistake of the application's is told before any check of the store
   const { check, deferred } = await engine.transaction(async (tx) => {
     await claimStoreOwner(tx, userId, takeOver ? schema : undefined);
     return rebuildSchema(tx, schema);
@@ -648,9 +562,8 @@ export async function bootSchema(
 
 /**
  * Delete the store's data in one transaction: every table `schema` or an earlier schema version of
- * the store defines, the `intents` log among them, the intent quarantine, and `statebloom_meta` with
- * the owner stamp, so the next boot adopts its user. This is the stale-schema discard without the
- * preservation of the log. The tables are recreated by the next schema load.
+ * the store defines, the `intents` log, the intent quarantine, and `statebloom_meta` with the owner
+ * stamp, so the next boot adopts its user. The tables are recreated by the next schema load.
  *
  * A store without a table inventory (see `stampSchema`) that holds a table `schema` does not define
  * keeps that table and the owner stamp: the table may hold the owner's data, so no other user may
@@ -659,7 +572,7 @@ export async function bootSchema(
 export async function wipeSchema(engine: PgliteEngine, schema: ClientSchema): Promise<void> {
   await engine.transaction(async (tx) => {
     const { complete, tables } = await managedTables(tx, schema);
-    await dropTables(tx, tables);
+    await dropTables(tx, [...tables, INTENTS_TABLE]);
     await tx.exec(DROP_QUARANTINE_TABLE);
     if (complete) {
       await tx.exec('DROP TABLE IF EXISTS statebloom_meta CASCADE;');

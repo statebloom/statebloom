@@ -249,6 +249,7 @@ describe('createLeader emit acknowledgement', () => {
       kind: 'emit',
       spec: {
         id,
+        entityTable: 'notes',
         entityId: 'note-1',
         change: { title: id },
         expectedRevision: 1,
@@ -280,6 +281,7 @@ describe('createLeader with a core that rejects a request', () => {
     kind: 'emit',
     spec: {
       id,
+      entityTable: 'notes',
       entityId: 'note-1',
       change: { title: 'quota exceeded' },
       expectedRevision: 1,

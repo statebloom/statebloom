@@ -11,6 +11,7 @@ const ID1 = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 function validRow(over: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     id: ID1,
+    entity_table: 'tasks',
     entity_id: ENTITY,
     // Required by the row contract, so a row that lost its workspace attribution fails the parse
     // rather than rehydrating unattributed.
@@ -50,6 +51,7 @@ describe('intentFromRow', () => {
     const intent = intentFromRow(validRow());
     expect(intent).toMatchObject({
       id: ID1,
+      entityTable: 'tasks',
       entityId: ENTITY,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -101,6 +103,7 @@ describe('conflictFromRow', () => {
     const conflict = conflictFromRow(conflictRow());
     expect(conflict).toMatchObject({
       intentId: ID1,
+      entityTable: 'tasks',
       entityId: ENTITY,
       change: { status: 'blocked' },
       expectedRevision: 1,
@@ -144,6 +147,7 @@ describe('rejectFromRow', () => {
     const reject = rejectFromRow(validRow({ status: 'rejected' }));
     expect(reject).toEqual({
       intentId: ID1,
+      entityTable: 'tasks',
       entityId: ENTITY,
       change: { status: 'blocked' },
       auditLabel: 'task.status.update',

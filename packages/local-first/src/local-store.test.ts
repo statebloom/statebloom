@@ -252,6 +252,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
     const specs: ReadonlyArray<NewIntent<Doc>> = [
       {
         id: asIntentId('shared-1'),
+        entityTable: 'docs',
         entityId: DOC,
         change: { status: 'in-progress' },
         expectedRevision: 0,
@@ -260,6 +261,7 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
       },
       {
         id: asIntentId('shared-2'),
+        entityTable: 'docs',
         entityId: DOC,
         change: { status: 'blocked' },
         expectedRevision: 0,
@@ -276,7 +278,8 @@ describe('createLocalStore — additive 2→3 migration (AC3)', () => {
     // Tier 3, the same specs through the durable write-path coordinator (transport added). The
     // optimistic projection (before any server verdict) must match the local store's exactly:
     // identical intents give identical reconciliation, because both tiers call the same pure `project`.
-    const coordinator = createWritePathCoordinator<Doc>({
+    const coordinator = createWritePathCoordinator<Doc, string>({
+      entities: { docs: 'id' },
       workspaceId: asWorkspaceId('22222222-2222-4222-8222-222222222222'),
       persistence: inMemoryPersistence<Doc>(),
       submit: neverSettlingPort<Doc>(),
@@ -497,12 +500,16 @@ describe('growth path into the synced tier', () => {
   });
 
   it('a default-options intent is accepted by the coordinator with a UUID id', async () => {
-    const local = createLocalStore<Todo>({ signalFactory: plainSignalFactory });
+    const local = createLocalStore<Todo>({
+      entityTable: 'todos',
+      signalFactory: plainSignalFactory,
+    });
     local.update(asEntityId('todo-1'), { done: true });
     const [recorded] = local.log.intents;
     if (recorded === undefined) throw new Error('local store recorded nothing');
     expect(recorded.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-    const coordinator = createWritePathCoordinator<Todo>({
+    const coordinator = createWritePathCoordinator<Todo, string>({
+      entities: { todos: 'id' },
       persistence,
       submit: { submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }) },
       workspaceId: asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b'),

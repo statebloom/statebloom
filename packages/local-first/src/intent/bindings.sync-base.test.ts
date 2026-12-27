@@ -6,17 +6,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { createQueryBuilder } from '../client-db.js';
 import { openEngine, type PgliteEngine } from '../engine.js';
-import {
-  optimisticEntity,
-  type EntityOverlayDescriptor,
-  type OverlayIntentsTable,
-} from '../projection/entity-overlay.js';
+import { optimisticEntity, type EntityOverlayDescriptor } from '../projection/entity-overlay.js';
 import { createBaseTableSink } from '../sync/base-table-sink.js';
 import type { RowChange, SyncSink } from '../sync/sync-source.js';
 import { bootCoordinator, createSyncBackSink, createSyncBackSinks } from './bindings.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './coordinator.js';
 import type { BaseRow } from './machine.js';
 import { createPgliteIntentPersistence, type IntentPersistence } from './store.js';
+import { ensureIntentsTable } from './table.js';
 
 interface Item {
   title: string;
@@ -36,24 +33,13 @@ const table = (name: string): string => `CREATE TABLE ${name} (
   revision integer NOT NULL,
   deleted_at timestamptz
 );`;
-const DDL = `CREATE TABLE intents (
-  id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
-);
-${table('tasks')}
+const DDL = `${table('tasks')}
 ${table('comments')}`;
+
+const ENTITIES = { comments: 'id', tasks: 'id' };
 
 const taskOverlay: EntityOverlayDescriptor<never> = {
   baseTable: 'tasks',
-  createAuditLabel: 'task.create',
   passthroughTypes: {} as Record<never, never>,
   scopeColumns: [{ name: 'workspace_id', pgType: 'uuid' }],
 };
@@ -66,17 +52,19 @@ const upsert = (id: string, revision: number, title = 'synced'): RowChange => ({
   op: 'upsert',
   row: { id, workspace_id: WS, title, revision },
 });
-const create = (id: string, entityId: string, auditLabel = 'task.create') => ({
+const create = (id: string, entityId: string, entityTable = 'tasks') => ({
   id: asIntentId(id),
+  entityTable,
   entityId: asEntityId(entityId),
   change: { title: 'new', workspace_id: WS } as Partial<Item>,
   expectedRevision: 0,
-  auditLabel,
+  auditLabel: 'item.save',
   ts: 1,
 });
 
 async function openTables(): Promise<PgliteEngine> {
   const engine = await openEngine({ dataDir: 'memory://' });
+  await ensureIntentsTable(engine);
   await engine.exec(DDL);
   return engine;
 }
@@ -107,7 +95,7 @@ async function tableIds(engine: PgliteEngine, name: string): Promise<string[]> {
 
 /** The titles the SQL overlay shows for task `id`. */
 async function overlaid(engine: PgliteEngine, id: string): Promise<unknown[]> {
-  const query = createQueryBuilder<{ intents: OverlayIntentsTable }>()
+  const query = createQueryBuilder<object>()
     .selectFrom((qb) => optimisticEntity(qb as never, taskOverlay, ['title']).as('t'))
     .selectAll()
     .compile();
@@ -120,7 +108,7 @@ describe('createSyncBackSink when the create it collects cannot be deleted', () 
 
   async function setup() {
     const engine = await openTables();
-    const stored = createPgliteIntentPersistence<Item>(engine, WS);
+    const stored = createPgliteIntentPersistence<Item>(engine, WS, ENTITIES);
     const deletes: { before: (() => Promise<void>) | undefined } = { before: undefined };
     const persistence: IntentPersistence<Item> = {
       ...stored,
@@ -131,18 +119,19 @@ describe('createSyncBackSink when the create it collects cannot be deleted', () 
         await stored.remove(ids);
       },
     };
-    const coordinator = createWritePathCoordinator<Item>({
+    const coordinator = createWritePathCoordinator<Item, string>({
+      entities: ENTITIES,
       workspaceId: WS,
       persistence,
       submit: acks,
     });
     const base = baseTables(engine);
     const sink = createSyncBackSinks<Item>(base.sink, [
-      { coordinator, createAuditLabel: 'task.create', overlayTable: 'tasks' },
-      { coordinator, createAuditLabel: 'comment.create', overlayTable: 'comments' },
+      { coordinator, overlayTable: 'tasks' },
+      { coordinator, overlayTable: 'comments' },
     ]);
     await coordinator.emit(create(INTENT_A, A));
-    await coordinator.emit(create(INTENT_B, B, 'comment.create'));
+    await coordinator.emit(create(INTENT_B, B, 'comments'));
     await coordinator.flush();
     return { base, coordinator, deletes, engine, sink };
   }
@@ -156,7 +145,8 @@ describe('createSyncBackSink when the create it collects cannot be deleted', () 
     expect(coordinator.project(asEntityId(B))?.value.title).toBe('new');
     expect(await tableIds(engine, 'intents')).toEqual([INTENT_B]);
     expect(await overlaid(engine, A)).toEqual([]);
-    const reloaded = await bootCoordinator<Item>({
+    const reloaded = await bootCoordinator<Item, string>({
+      entities: ENTITIES,
       engine,
       submit: acks,
       userId: 'user-1',
@@ -221,7 +211,7 @@ describe('createSyncBackSink when the create it collects cannot be deleted', () 
     let emitted: Promise<void> | undefined;
     t.deletes.before = async () => {
       emitted = t.coordinator.emit({
-        ...create(during, B, 'comment.title.update'),
+        ...create(during, B, 'comments'),
         change: { title: 'edited' },
         expectedRevision: 1,
         ts: 2,
@@ -265,7 +255,8 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
     const engine = await openTables();
     await engine.exec(`INSERT INTO tasks VALUES ('${A}', '${WS}', 'seeded task', 8);
       INSERT INTO comments VALUES ('${B}', '${WS}', 'seeded comment', 4);`);
-    const coordinator = await bootCoordinator<Item>({
+    const coordinator = await bootCoordinator<Item, string>({
+      entities: ENTITIES,
       base: SEED,
       engine,
       submit: { submit: async () => ({ type: 'retry', retryAfterMs: 60_000 }) },
@@ -277,13 +268,11 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
     const sink = createSyncBackSinks<Item>(base.sink, [
       {
         coordinator,
-        createAuditLabel: 'task.create',
         overlayTable: 'tasks',
         ...(seededIds.tasks && { seededIds: seededIds.tasks }),
       },
       {
         coordinator,
-        createAuditLabel: 'comment.create',
         overlayTable: 'comments',
         ...(seededIds.comments && { seededIds: seededIds.comments }),
       },
@@ -323,7 +312,7 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
   it('drops them on the second delivery when the base table refused the first', async () => {
     const t = await setup(OWNED);
     await t.coordinator.emit({
-      ...create(INTENT_B, B, 'comment.title.update'),
+      ...create(INTENT_B, B, 'comments'),
       change: { title: 'edited' },
       expectedRevision: 4,
     });
@@ -365,7 +354,8 @@ describe('a reset on a coordinator seeded with the rows of several tables', () =
 
   it('needs no declaration when the coordinator serves one table', async () => {
     const engine = await openTables();
-    const coordinator = await bootCoordinator<Item>({
+    const coordinator = await bootCoordinator<Item, string>({
+      entities: ENTITIES,
       base: { [A]: SEED[A]! },
       engine,
       submit: acks,

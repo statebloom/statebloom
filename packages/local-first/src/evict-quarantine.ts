@@ -72,6 +72,7 @@ interface OwnerRow {
  */
 const BOOKKEEPING_COLUMNS: ReadonlySet<string> = new Set([
   'audit_label',
+  'entity_table',
   'expected_revision',
   'id',
   'server_revision',

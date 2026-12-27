@@ -161,8 +161,11 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
     intents in a local PGlite database in a worker, sends each write through a write-path
     coordinator (<code>createWritePathCoordinator</code>, or <code>bootCoordinator</code> at
     startup), and reads the server's rows from a feed. The intents from <code>store.log</code> have
-    the same shape the coordinator takes, so the writes do not change when a server arrives. Your
-    application supplies three things:
+    the same shape the coordinator takes, so the writes do not change when a server arrives. Each
+    names the table of its entity: pass that name to <code>createLocalStore</code> as
+    <code>entityTable</code>, and list the table in the <code>entities</code> of the synced store's
+    schema. The library creates the <code>intents</code> table itself. Your application supplies
+    three things:
   </p>
 
   <ul>
@@ -226,8 +229,7 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
       An application that is online-first can open the synced store's engine on
       <code>memory://</code>. The owner stamp, schema stamps, rehydration, quarantine and downgrade
       refusal then find nothing to act on, and the host still passes a <code>userId</code>, a schema
-      <code>version</code> and an <code>intents</code> table with a <code>conflict_snapshot</code>
-      column. The package README lists what stays inert and what still matters, in
+      <code>version</code> and the <code>entities</code> it writes to. The package README lists what stays inert and what still matters, in
       <a href={publicSourceUrl('packages/local-first/README.md', { suffix: '#online-first-hosts-on-memory' })}>Online-first hosts on <code>memory://</code></a>.
     </li>
     <li>

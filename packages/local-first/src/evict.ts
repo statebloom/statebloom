@@ -490,8 +490,8 @@ export interface RevokeWorkspaceOptions<V extends object> {
   /** The schema the store was booted with. */
   schema: ClientSchema;
   /**
-   * Every table `schema` defines, `intents` aside. One it does not define may be listed too: its rows
-   * are deleted as well, and it is skipped where the store does not have it.
+   * Every table `schema` defines. One it does not define may be listed too: its rows are deleted as
+   * well, and it is skipped where the store does not have it.
    */
   scopedTables: EvictScopedTables;
   /** The workspace the user lost access to, in any spelling Postgres reads when it is a UUID. */
@@ -524,9 +524,7 @@ export async function revokeWorkspace<V extends object>(
       '[store] the store does not hold the workspace to revoke'
     );
   }
-  const unlisted = definedTables(schema).filter(
-    (table) => table !== 'intents' && !Object.hasOwn(scopedTables, table)
-  );
+  const unlisted = definedTables(schema).filter((table) => !Object.hasOwn(scopedTables, table));
   if (unlisted.length > 0) {
     throw new RevokeWorkspaceError(
       'unlisted-table',

@@ -13,7 +13,7 @@ import {
 } from '@statebloom/observe';
 import { createStore, type StoreHandle, type WorkerLike } from './client.js';
 import { createWritePathCoordinator, type IntentSubmitPort } from './intent/coordinator.js';
-import { createPgliteIntentPersistence, intentFromRow, mapRows } from './intent/store.js';
+import { createPgliteIntentPersistence, intentFromRow } from './intent/store.js';
 import type { PgliteEngine } from './engine.js';
 import { createLeader } from './multitab/leader.js';
 import { channelMessageSchema } from './multitab/protocol.js';
@@ -530,7 +530,8 @@ describe('the write path', () => {
     const submit: IntentSubmitPort<{ title: string }> = {
       submit: async () => ({ type: 'ack', serverRevision: 1, rebaseSiblings: true }),
     };
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
         async insert(intent) {
           inserted.push(intent);
@@ -552,6 +553,7 @@ describe('the write path', () => {
 
     await coordinator.emit({
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -572,7 +574,8 @@ describe('the write path', () => {
     const buffer = createTraceBuffer();
     const settings: TraceSettings = { sink: buffer.sink, clock: () => now, now: () => now };
     let offline = true;
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
         async insert() {},
         async update() {},
@@ -592,6 +595,7 @@ describe('the write path', () => {
     now = 100;
     await coordinator.emit({
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -630,7 +634,8 @@ describe('the write path', () => {
   it('samples the queued intents as the intent/queued gauge, so an offline backlog reads nonzero before any submit runs (injected clock)', async () => {
     let now = 0;
     const buffer = createTraceBuffer();
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
         async insert() {},
         async update() {},
@@ -648,6 +653,7 @@ describe('the write path', () => {
     const emit = (n: number) =>
       coordinator.emit({
         id: asIntentId(`aaaaaaaa-aaaa-4aaa-8aaa-00000000000${n}`),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${n}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -705,7 +711,8 @@ describe('the write path', () => {
     const buffer = createTraceBuffer();
     const firstInsert = Promise.withResolvers<void>();
     let inserts = 0;
-    const coordinator = createWritePathCoordinator<{ title: string }>({
+    const coordinator = createWritePathCoordinator<{ title: string }, string>({
+      entities: { notes: 'id' },
       persistence: {
         async insert() {
           inserts += 1;
@@ -721,6 +728,7 @@ describe('the write path', () => {
     const emit = (id: string) =>
       coordinator.emit({
         id: asIntentId(id),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${id}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -749,6 +757,7 @@ describe('the write path', () => {
     const emit = (id: string, trace?: string) =>
       coordinator.emit({
         id: asIntentId(id),
+        entityTable: 'notes',
         entityId: asEntityId(`E-${id}`),
         change: { title: 'x' },
         expectedRevision: 0,
@@ -776,9 +785,12 @@ describe('the write path', () => {
         return { rows: [] };
       },
     } as unknown as PgliteEngine;
-    const persistence = createPgliteIntentPersistence<{ title: string }>(engine, WS);
+    const persistence = createPgliteIntentPersistence<{ title: string }>(engine, WS, {
+      notes: 'id',
+    });
     const intent: Intent<Partial<{ title: string }>> = {
       id: intentId,
+      entityTable: 'notes',
       entityId: ENTITY,
       change: { title: 'x' },
       expectedRevision: 0,
@@ -800,6 +812,7 @@ describe('the write path', () => {
     // The column set a row had before trace contexts: no `trace` key anywhere.
     const legacyRow = {
       id: intentId,
+      entity_table: 'notes',
       entity_id: 'A',
       workspace_id: WS,
       change: { title: 'x' },
@@ -811,13 +824,9 @@ describe('the write path', () => {
       ts: 1700,
     };
 
-    const {
-      parsed: [intent, ...rest],
-    } = mapRows([legacyRow], (raw) => intentFromRow<{ title: string }>(raw));
-
-    expect(rest).toEqual([]);
-    expect(intent).toEqual({
+    expect(intentFromRow<{ title: string }>(legacyRow)).toEqual({
       id: intentId,
+      entityTable: 'notes',
       entityId: 'A',
       change: { title: 'x' },
       expectedRevision: 3,

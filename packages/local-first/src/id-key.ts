@@ -11,3 +11,13 @@ export function idKey(id: string): string {
   const hex = id.toLowerCase().replaceAll(/[{}-]/g, '');
   return UUID_KEY.test(hex) ? hex : id;
 }
+
+/**
+ * An id as a text column of the library stores it: a UUID in any spelling Postgres reads as a uuid
+ * column prints it, any other id unchanged. Two spellings of one UUID are then one value.
+ */
+export function canonicalId(id: string): string {
+  const key = idKey(id);
+  if (!UUID_KEY.test(key)) return id;
+  return key.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}

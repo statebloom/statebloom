@@ -36,17 +36,21 @@ const wireNewIntentSchema = z.object({
   auditLabel: z.string(),
   change: record<Record<string, unknown>>(),
   entityId: z.string(), // postMessage wire boundary (re-branded in the worker)
+  entityTable: z.string(),
   expectedRevision: z.number(),
   id: z.string(),
   ts: z.number(),
 });
 
 /**
- * A new intent in postMessage-wire form: branded ids cross as plain strings and are
- * re-branded in the worker (parse-don't-validate). `change` is the partial column overlay the
- * coordinator applies via optimism-as-join.
+ * A new intent in postMessage-wire form: branded ids cross as plain strings and are re-branded in
+ * the worker (parse-don't-validate). `change` is the partial column overlay the coordinator applies
+ * via optimism-as-join. `Table` narrows `entityTable` on the page; what crosses is any string,
+ * which the coordinator checks against the schema.
  */
-export type WireNewIntent = z.infer<typeof wireNewIntentSchema>;
+export type WireNewIntent<Table extends string = string> = z.infer<typeof wireNewIntentSchema> & {
+  entityTable: Table;
+};
 
 const evictReasonSchema = z.enum(['teardown', 'revoked']);
 
@@ -236,13 +240,14 @@ export const storeEventSchema = z.discriminatedUnion('kind', [
   // worker error would bury among ordinary faults. Optional and generic: any handler may attribute
   // itself, and consumers that ignore it are unaffected. `context.failure` is `'store-owner'` for a
   // boot or `setAuth` refused because the store belongs to another user (a core reports a
-  // `StoreOwnerError` that way), `'store-wiped'` when another tab wiped the store and `'wipe'` for a
-  // failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer schema
-  // version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`), `'wasm-blocked'` for a
-  // boot whose engine the worker's Content-Security-Policy blocks (a `WasmBlockedError`,
-  // `wasm-blocked.ts`), `'store-registry'` when the registry of stores could not be read or written
-  // (`store-registry-error.ts`), and `'request'` when the store core rejected a request, whose kind is
-  // `context.request` (`StoreCore.handle`).
+  // `StoreOwnerError` that way), `'store-wiped'` when another tab wiped the store and `'wipe'` for
+  // a failed wipe (`store-owner.ts`), `'schema-downgrade'` for a boot refused because a newer
+  // schema version wrote the store (a `SchemaDowngradeError`, `schema-downgrade.ts`),
+  // `'wasm-blocked'` for a boot whose engine the worker's Content-Security-Policy blocks (a
+  // `WasmBlockedError`, `wasm-blocked.ts`), `'client-schema'` for a mistake in the application's
+  // schema (a `ClientSchemaError`, `client-schema-error.ts`), `'store-registry'` when the registry
+  // of stores could not be read or written (`store-registry-error.ts`), and `'request'` when the
+  // store core rejected a request, whose kind is `context.request` (`StoreCore.handle`).
   traced({
     context: z.exactOptional(record<Record<string, unknown>>()),
     kind: z.literal('error'),
@@ -307,16 +312,16 @@ export interface StoreCore {
    * with an `error` event of fixed text, never the rejection's own message: `context.failure` is
    * `'request'` and `context.request` the request's kind, with `context.intentId` for an `emit` and
    * `context.subscriptionId` for a `subscribe` or `subscribeSyncState`; the tab's `emit()`,
-   * `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands requests to a
-   * core without the multi-tab runtime reports a rejection to its tab the same way.
-   * A `boot` rejected with a `StoreOwnerError`, `SchemaDowngradeError` or `WasmBlockedError` is
-   * answered with that error's message and `failure`, and any other rejected `boot` with
-   * `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting on that
-   * boot, except that a leader refused for its user or its schema version steps down and the next
-   * leader answers them. A rejected `wipe` is answered with an `error` whose
-   * `context.failure` is `'wipe'`, followed by a `dispose`. A `sync` with a `syncId` gets a `synced`
-   * ack with `error` set, and a follower tab's `emit` is not acknowledged as handled, so that tab
-   * does not replay it to a later leader.
+   * `query()`, `syncState()` or `inspect()` waiting on it rejects. A worker that hands requests to
+   * a core without the multi-tab runtime reports a rejection to its tab the same way. A `boot`
+   * rejected with a `StoreOwnerError`, `SchemaDowngradeError`, `WasmBlockedError` or
+   * `ClientSchemaError` is answered with that error's message and `failure`, and any other rejected
+   * `boot` with `'[store] the store core failed to boot'`. The answer also reaches the tabs waiting
+   * on that boot, except that a leader refused for its user or its schema version steps down and
+   * the next leader answers them. A rejected `wipe` is answered with an `error` whose
+   * `context.failure` is `'wipe'`, followed by a `dispose`. A `sync` with a `syncId` gets a
+   * `synced` ack with `error` set, and a follower tab's `emit` is not acknowledged as handled, so
+   * that tab does not replay it to a later leader.
    */
   handle(req: StoreRequest): Promise<void>;
 }

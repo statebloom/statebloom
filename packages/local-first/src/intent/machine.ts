@@ -47,6 +47,7 @@ export interface IntentConflict<V> {
   /** The optimistic delta the rejected intent tried to apply (for field-level diffing). */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  readonly entityTable: string;
   readonly expectedRevision: number;
   readonly intentId: IntentId;
   readonly serverRevision: number;
@@ -66,6 +67,7 @@ export interface IntentReject<V> {
   /** The optimistic delta the rejected intent tried to apply. */
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  readonly entityTable: string;
   readonly intentId: IntentId;
 }
 
@@ -92,10 +94,12 @@ export interface ProjectedEntity<V> {
  * Fields needed to append a new intent. `id`/`ts` are caller-assigned; `createIntent` keeps `ts`
  * strictly increasing per log, so a `ts` at or before the newest one is stored bumped.
  */
-export interface NewIntent<V extends object> {
+export interface NewIntent<V extends object, Table extends string = string> {
   readonly auditLabel: string;
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  /** The table the entity's row belongs to, by the name Postgres stores. */
+  readonly entityTable: Table;
   readonly expectedRevision: number;
   readonly id: IntentId;
   /**
@@ -278,6 +282,7 @@ export function createIntent<V extends object>(
   const newestTs = log.intents.reduce((max, it) => Math.max(max, it.ts), Number.NEGATIVE_INFINITY);
   const created: Intent<Partial<V>> = Object.freeze({
     id: spec.id,
+    entityTable: spec.entityTable,
     entityId: spec.entityId,
     change: spec.change,
     expectedRevision: rebaseOnOwnConfirmed(log, spec.entityId, spec.expectedRevision),
@@ -405,6 +410,7 @@ export function applyServerResult<V extends object>(
           ...log.conflicts,
           Object.freeze({
             intentId,
+            entityTable: target.entityTable,
             entityId: target.entityId,
             change: target.change,
             expectedRevision: target.expectedRevision,
@@ -434,6 +440,7 @@ export function applyServerResult<V extends object>(
           ...refused.map((it) =>
             Object.freeze({
               intentId: it.id,
+              entityTable: it.entityTable,
               entityId: it.entityId,
               change: it.change,
               auditLabel: it.auditLabel,

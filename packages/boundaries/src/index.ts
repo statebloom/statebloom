@@ -81,6 +81,8 @@ export interface Intent<Change> {
   /** The optimistic delta. */
   change: Change;
   entityId: EntityId;
+  /** The table that holds, or will hold, the entity's row, e.g. 'tasks'. */
+  entityTable: string;
   /** Base revision it was computed against (causal). */
   expectedRevision: number;
   id: IntentId;

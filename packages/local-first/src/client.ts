@@ -42,6 +42,7 @@ import {
   type TraceSettings,
 } from './trace.js';
 import type { BootTiming } from './boot.js';
+import { CLIENT_SCHEMA_FAILURE, ClientSchemaError } from './client-schema-error.js';
 import { removeDataDir } from './data-dir.js';
 import { STORE_REGISTRY_FAILURE, StoreRegistryError } from './store-registry-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from './schema-downgrade.js';
@@ -191,8 +192,11 @@ export interface ProjectionReader {
   source<Params, Row>(name: string): ProjectionSource<Params, Row>;
 }
 
-/** Write role: drive the worker-hosted coordinator's optimistic write path. */
-export interface WritePath {
+/**
+ * Write role: drive the worker-hosted coordinator's optimistic write path. `Table` is the tables
+ * `emit` takes; without it, none.
+ */
+export interface WritePath<Table extends string = never> {
   /** Durably acknowledge a surfaced plain reject once its notice has shown. */
   acknowledgeReject(intentId: string): void; // parse-once-exempt: postMessage wire boundary
   /**
@@ -208,8 +212,11 @@ export interface WritePath {
    * reload; rejects with {@link EmitError} when it was not stored, or when the store closed or the
    * worker stopped answering first. With several tabs, a write held by this tab while the leader
    * changes is sent to the next leader, and the promise waits for that leader's answer.
+   *
+   * `spec.entityTable` is the table of the entity's row, one of the schema's `entities`. Any other
+   * is refused before anything is stored, as `'not-stored'`.
    */
-  emit(spec: WireNewIntent): Promise<void>;
+  emit(spec: WireNewIntent<Table>): Promise<void>;
   /**
    * Ask the worker's coordinator to submit every queued intent to the application's server. It
    * does not wait for `setAuth`: the core's submit port decides what a submit without credentials
@@ -349,10 +356,11 @@ export interface StoreDiagnostics {
 
 /**
  * The store handle: a SyncSink (ingress) that also mints typed projection sources. Composed from the
- * four role interfaces above so consumers can depend on the narrowest one.
+ * four role interfaces above so consumers can depend on the narrowest one. `Table` is the tables
+ * `emit` takes.
  */
-export interface StoreHandle
-  extends ProjectionReader, StoreAdmin, StoreDiagnostics, SyncSink, WritePath {}
+export interface StoreHandle<Table extends string = never>
+  extends ProjectionReader, StoreAdmin, StoreDiagnostics, SyncSink, WritePath<Table> {}
 
 // Per-subscription coalescing channel: the deltas since the last flush, delivered in order once per
 // scheduled frame, as one batch.
@@ -416,7 +424,14 @@ function traceSetup(
   return { buffer, settings: { ...rest, sink: buffer.sink } };
 }
 
-export function createStore(options: StoreOptions): Promise<StoreHandle> {
+/**
+ * Boot the store behind `options.worker` and return its handle. `Table` is the names in the
+ * `entities` of the schema the worker boots with, which the page takes as a type only:
+ * `createStore<keyof typeof schema.entities>(…)`. Without it `emit` accepts no table.
+ */
+export function createStore<Table extends string = never>(
+  options: StoreOptions
+): Promise<StoreHandle<Table>> {
   const { worker } = options;
   const schedule =
     options.schedule ??
@@ -720,7 +735,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
   // (`ready.timing`, from `createBootTimer`) become its children.
   const booted = tracing === null ? null : Promise.withResolvers<BootTiming>();
 
-  return new Promise<StoreHandle>((resolve, reject) => {
+  return new Promise<StoreHandle<Table>>((resolve, reject) => {
     let bootTimedOut = false;
     const bootTimer = setTimeout(() => {
       bootTimedOut = true;
@@ -788,6 +803,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
         else if (failure === SCHEMA_DOWNGRADE_FAILURE) error = new SchemaDowngradeError();
         else if (failure === WASM_BLOCKED_FAILURE) error = new WasmBlockedError();
+        else if (failure === CLIENT_SCHEMA_FAILURE) error = new ClientSchemaError(event.message);
         else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
         else error = new Error(event.message);
         booted?.reject(error);
@@ -818,7 +834,7 @@ export function createStore(options: StoreOptions): Promise<StoreHandle> {
     }
   });
 
-  function makeHandle(): StoreHandle {
+  function makeHandle(): StoreHandle<Table> {
     return {
       ...(tracing === null ? {} : { trace: tracing }),
       source<Params, Row>(name: string): ProjectionSource<Params, Row> {

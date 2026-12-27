@@ -71,6 +71,7 @@ import { removeDataDir } from '../data-dir.js';
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import type { StoreCore } from '../protocol.js';
+import { ClientSchemaError } from '../client-schema-error.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import type { StoreEntry, StoreRegistry } from '../store-registry.js';
@@ -99,14 +100,17 @@ const BOOT_THREW_EVENT: StoreEvent = {
   message: '[store] the store core failed to boot',
 };
 
-// What a rejected boot is reported as: one of this package's own boot errors by its `failure`. Each is
-// recognised by class, not by a `failure` property an application's error could carry too, and the
-// event is built from a new instance, so nothing of `thrown` is sent.
+// What a rejected boot is reported as: one of this package's own boot errors by its `failure`. Each
+// is recognised by class, not by a `failure` property an application's error could carry too, and
+// the event is built from a new instance, so nothing of `thrown` is sent. The exception is the
+// message of a `ClientSchemaError`, which names tables of the application's schema and no user
+// data.
 function bootRejectionEvent(thrown: unknown): StoreEvent {
-  let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError;
+  let own: StoreOwnerError | SchemaDowngradeError | WasmBlockedError | ClientSchemaError;
   if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
   else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
   else if (thrown instanceof WasmBlockedError) own = new WasmBlockedError();
+  else if (thrown instanceof ClientSchemaError) own = thrown;
   else return BOOT_THREW_EVENT;
   return { kind: 'error', message: own.message, context: { failure: own.failure } };
 }

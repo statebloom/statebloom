@@ -28,6 +28,7 @@ const write = (id: string): StoreRequest => ({
   kind: 'emit',
   spec: {
     id,
+    entityTable: 'notes',
     entityId: 'note-1',
     change: { title: id },
     expectedRevision: 1,

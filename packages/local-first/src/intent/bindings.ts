@@ -46,10 +46,12 @@ import {
   claimStoreOwner,
   wipeSchema,
   type ClientSchema,
+  type EntityTables,
   type StaleSchemaCheck,
 } from '../schema-loader.js';
 import type { TraceSettings } from '../trace.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
+import { ensureIntentsTable } from './table.js';
 
 /** A transport-agnostic HTTP response the submit port maps to a ServerResult. */
 export interface MutationResponse {
@@ -279,17 +281,12 @@ export function createDispatchingSubmitPort<V extends object>(
 }
 
 export interface SyncBackSinkOptions {
-  /**
-   * The audit label of the overlaid table's create intents; match
-   * `EntityOverlayDescriptor.createAuditLabel`. A completed snapshot (`snapshot-end`) collects only
-   * confirmed creates that carry it. Absent: it collects any confirmed create of the coordinator,
-   * unless the coordinator also serves another overlaid table through a sync-back sink, when it
-   * collects nothing and warns, since it cannot tell that table's creates apart.
-   */
-  createAuditLabel?: string;
   /** The overlaid table's entity key column; match `EntityOverlayDescriptor.idColumn`. Default `'id'`. */
   idColumn?: string;
-  /** The store table whose authoritative upserts drive the overlay handoff. */
+  /**
+   * The store table whose authoritative upserts drive the overlay handoff. A completed snapshot
+   * (`snapshot-end`) collects only confirmed creates whose `entityTable` it is.
+   */
   overlayTable: string;
   /** The overlaid table's monotonic version column; match `EntityOverlayDescriptor.revisionColumn`. Default `'revision'`. */
   revisionColumn?: string;
@@ -330,11 +327,10 @@ interface SnapshotTracking {
   /** The entities the snapshot has delivered so far. */
   readonly delivered: Set<EntityId>;
   /**
-   * The entities whose create was confirmed when the `reset` arrived: the creates the completed
-   * snapshot may collect. Undefined when the coordinator serves other overlaid tables and the sink
-   * has no `createAuditLabel` to tell their creates apart.
+   * The table's entities whose create was confirmed when the `reset` arrived: the creates the
+   * completed snapshot may collect.
    */
-  readonly eligible: ReadonlySet<EntityId> | undefined;
+  readonly eligible: ReadonlySet<EntityId>;
 }
 
 /**
@@ -387,7 +383,6 @@ export function createSyncBackSink<V extends object>(
   const overlayTable = options.overlayTable;
   const idColumn = options.idColumn ?? 'id';
   const revisionColumn = options.revisionColumn ?? 'revision';
-  const createAuditLabel = options.createAuditLabel;
   let served = servedTables.get(coordinator);
   if (served === undefined) {
     served = new Map();
@@ -416,27 +411,6 @@ export function createSyncBackSink<V extends object>(
     return [...tables.keys()].filter((name) => name !== overlayTable).join(', ');
   }
 
-  // Read when a `reset` arrives, by which time the application has built all its sinks.
-  function startSnapshot(): SnapshotTracking {
-    const scoped = createAuditLabel !== undefined || tables.size === 1;
-    return {
-      delivered: new Set(),
-      eligible: scoped ? confirmedCreateEntities(coordinator, createAuditLabel) : undefined,
-    };
-  }
-
-  // The eligible creates a completed snapshot did not deliver.
-  function omittedBy(completed: SnapshotTracking): ReadonlyArray<EntityId> {
-    if (completed.eligible === undefined) {
-      console.warn(
-        `[sync-back] a snapshot of "${overlayTable}" ended, but its coordinator also serves ${otherTables()}; set createAuditLabel so a snapshot collects the confirmed creates it omits`
-      );
-      return [];
-    }
-    const { delivered } = completed;
-    return [...completed.eligible].filter((id) => !delivered.has(id));
-  }
-
   return {
     async applyChanges(table, changes) {
       if (table !== overlayTable) {
@@ -453,12 +427,18 @@ export function createSyncBackSink<V extends object>(
         switch (change.op) {
           case 'reset':
             assertSeededRowsOwned();
-            tracking = startSnapshot();
+            tracking = {
+              delivered: new Set(),
+              eligible: confirmedCreateEntities(coordinator, overlayTable),
+            };
             deleted.clear();
             omitted.clear();
             break;
           case 'snapshot-end':
-            if (tracking !== undefined) for (const id of omittedBy(tracking)) omitted.add(id);
+            if (tracking !== undefined) {
+              const { delivered, eligible } = tracking;
+              for (const id of eligible) if (!delivered.has(id)) omitted.add(id);
+            }
             tracking = undefined;
             break;
           case 'upsert': {
@@ -479,7 +459,7 @@ export function createSyncBackSink<V extends object>(
         }
       }
       const gone = omitted.size === 0 ? deleted : new Set([...deleted, ...omitted]);
-      if (gone.size > 0) await collectConfirmedCreates(coordinator, gone);
+      if (gone.size > 0) await collectConfirmedCreates(coordinator, overlayTable, gone);
       // Write the authoritative base row to PGlite first, then GC the confirmed intent. The overlay
       // (intent log) and the base row are two separate PGlite writes a projection re-query can
       // interleave: GC first would open a window with neither overlay nor base, and the row would
@@ -536,8 +516,6 @@ export function createSyncBackSink<V extends object>(
  * `overlayTable` is required here: a list of N entities has no sensible "default" table. */
 export interface SyncBackSinkEntry<V extends object> {
   coordinator: Pick<WritePathCoordinator<V>, 'applySyncBatch'>;
-  /** Audit label of this table's create intents; see `SyncBackSinkOptions.createAuditLabel`. */
-  createAuditLabel?: string;
   /** Entity key column of this table; default `'id'`. */
   idColumn?: string;
   overlayTable: string;
@@ -569,7 +547,6 @@ export function createSyncBackSinks<V extends object>(
     (sink, entry) =>
       createSyncBackSink(sink, entry.coordinator, {
         overlayTable: entry.overlayTable,
-        ...(entry.createAuditLabel !== undefined && { createAuditLabel: entry.createAuditLabel }),
         ...(entry.idColumn !== undefined && { idColumn: entry.idColumn }),
         ...(entry.revisionColumn !== undefined && { revisionColumn: entry.revisionColumn }),
         ...(entry.seededIds !== undefined && { seededIds: entry.seededIds }),
@@ -579,10 +556,10 @@ export function createSyncBackSinks<V extends object>(
 }
 
 /**
- * What a boot did to the stored intent log, given to {@link BootCoordinatorOptions.onBootReport}.
- * The rows counted in `schema.quarantined` and `quarantinedAtLoad` were moved to the intent
- * quarantine and are not in the coordinator's log: `readQuarantinedIntents` reads them, so the
- * application can show "N changes could not be restored" and let the user export or dismiss them.
+ * What a boot found in the store, given to {@link BootBaseOptions.onBootReport}. The rows counted
+ * in `quarantinedAtLoad` were moved to the intent quarantine and are not in the coordinator's log:
+ * `readQuarantinedIntents` reads them, so the application can show "N changes could not be
+ * restored" and let the user export or dismiss them.
  */
 export interface BootReport {
   /**
@@ -592,13 +569,48 @@ export interface BootReport {
   readonly quarantinedAtLoad: number;
   /**
    * With `schema`: the stale-schema check, which says whether the local tables were discarded and
-   * why (`reason`), how many intents were preserved (`preservedIntents`) and how many went to the
-   * quarantine (`quarantined`). Null without `schema`.
+   * why (`reason`). Null without `schema`.
    */
   readonly schema: StaleSchemaCheck | null;
 }
 
-export interface BootCoordinatorOptions<V extends object> {
+/**
+ * What a boot reads the tables that take writes from: the `schema` it loads, or the `entities` of
+ * the one the caller has loaded.
+ */
+export type BootSchemaOptions<Table extends string> =
+  | {
+      entities?: never;
+      /**
+       * Boot the schema too. The engine's schema is not loaded yet, and boot runs in order: one
+       * transaction holding `discardStaleSchema` (a stamped version lower than this schema's, or
+       * the same version with a different DDL hash, drops the application's tables and keeps the
+       * intent log), the library's own tables, the schema load and the new version stamp; then the
+       * rehydrate, then a `flush` of the queued writes that is not awaited (a failure goes to
+       * `onFlushError` and leaves them queued for the next flush, as for the coordinator's own
+       * retry replay). A boot interrupted, or failing, inside the transaction leaves the previous
+       * schema, the intent log, the quarantine and the owner stamp for the next boot. A store
+       * stamped with a higher version than this schema's was written by a newer version of the
+       * application: the boot throws `SchemaDowngradeError` and nothing is dropped, loaded or sent.
+       * A schema that declares a table of the library throws `ClientSchemaError`.
+       */
+      schema: ClientSchema<Table>;
+    }
+  | {
+      /**
+       * The `entities` of the schema the caller has loaded (`upgradeSchema`, `loadSchema`), for a
+       * boot that only rehydrates the log.
+       */
+      entities: EntityTables<Table>;
+      schema?: never;
+    };
+
+export type BootCoordinatorOptions<
+  V extends object,
+  Table extends string = never,
+> = BootSchemaOptions<Table> & BootBaseOptions<V>;
+
+export interface BootBaseOptions<V extends object> {
   /**
    * Seed authoritative base rows (keyed by raw entity id) the rehydrated overlay sits over. When the
    * rows come from several tables, tell each table's sync-back sink which are its own
@@ -629,21 +641,6 @@ export interface BootCoordinatorOptions<V extends object> {
    * {@link CoordinatorOptions.scheduleRetry}. Absent: `setTimeout`.
    */
   scheduleRetry?: (fn: () => void, delayMs: number) => void;
-  /**
-   * Boot the schema too. Absent: the caller has already loaded the schema and `bootCoordinator`
-   * only rehydrates the log. Given, the engine's schema is not loaded yet, and boot runs in order:
-   * one transaction holding `discardStaleSchema` (a stamped version lower than this schema's, or
-   * the same version with a different DDL hash, drops the local tables; an unparseable intent row
-   * is copied to the quarantine first), the schema load, a re-insert of the intents the discard
-   * preserved and the new version stamp; then the rehydrate below, then a `flush` of the queued
-   * writes that is not awaited (a failure goes to `onFlushError` and leaves them queued for the
-   * next flush, as for the coordinator's own retry replay). A boot interrupted, or failing, inside
-   * the transaction leaves the previous schema, its intent log, the quarantine and the owner stamp
-   * for the next boot. A store stamped with a higher version than this schema's was written by a
-   * newer version of the application: the boot throws `SchemaDowngradeError` and nothing is
-   * dropped, loaded or sent.
-   */
-  schema?: ClientSchema;
   submit: IntentSubmitPort<V>;
   /**
    * Take over a store that belongs to another user: the application's explicit choice after a boot
@@ -682,13 +679,15 @@ export interface BootCoordinatorOptions<V extends object> {
  * a reload, before any new sync arrives. The rehydrate deletes the workspace's superseded and
  * abandoned rows, and the boot then runs the coordinator's `gc` once, so a confirmed write the seed
  * `base` has already caught up with is collected too. With `schema`, it also discards a stale local
- * schema, restores the intents that discard preserved and flushes at the end of the boot. Before any of
- * that it checks the store's owner (see {@link BootCoordinatorOptions.userId}). What the boot
- * preserved, discarded and quarantined goes to {@link BootCoordinatorOptions.onBootReport}.
+ * schema and flushes at the end of the boot. Before any of that it checks the store's owner (see
+ * {@link BootBaseOptions.userId}). What the boot discarded and quarantined goes to
+ * {@link BootBaseOptions.onBootReport}.
+ *
+ * `Table` is the tables the coordinator's `emit` takes: the names in `entities`, unless given.
  */
-export async function bootCoordinator<V extends object>(
-  options: BootCoordinatorOptions<V>
-): Promise<WritePathCoordinator<V>> {
+export async function bootCoordinator<V extends object, Table extends string = never>(
+  options: BootCoordinatorOptions<V, Table>
+): Promise<WritePathCoordinator<V, Table>> {
   const {
     engine,
     submit,
@@ -704,11 +703,17 @@ export async function bootCoordinator<V extends object>(
     userId,
     workspaceId,
   } = options;
-  const persistence = createPgliteIntentPersistence<V>(engine, workspaceId);
+  const entities = schema === undefined ? options.entities : schema.entities;
+  const persistence = createPgliteIntentPersistence<V>(engine, workspaceId, entities);
   let check: StaleSchemaCheck | null = null;
   if (schema) check = await bootSchema(engine, schema, userId, takeOver === true);
   else if (takeOver) throw new Error('[store] takeOver needs the schema whose tables it drops');
-  else await engine.transaction((tx) => claimStoreOwner(tx, userId));
+  else {
+    await engine.transaction(async (tx) => {
+      await claimStoreOwner(tx, userId);
+      await ensureIntentsTable(tx);
+    });
+  }
   const {
     intents: persisted,
     conflicts,
@@ -736,7 +741,8 @@ export async function bootCoordinator<V extends object>(
     log = requeue(log, it.id);
   }
   onBootReport?.({ schema: check, quarantinedAtLoad: quarantined });
-  const coordinator = createWritePathCoordinator<V>({
+  const coordinator = createWritePathCoordinator<V, Table>({
+    entities,
     persistence,
     submit,
     initial: log,

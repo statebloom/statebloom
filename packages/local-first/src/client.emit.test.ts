@@ -13,6 +13,7 @@ const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, w
 
 const spec = (id: string): WireNewIntent => ({
   id,
+  entityTable: 'notes',
   entityId: 'note-1',
   change: { title: 'typed' },
   expectedRevision: 1,
@@ -58,8 +59,8 @@ function makeWorker(): FakeWorker {
   return fake;
 }
 
-async function boot(fake: FakeWorker, tick?: { run: () => void }): Promise<StoreHandle> {
-  return createStore({
+async function boot(fake: FakeWorker, tick?: { run: () => void }): Promise<StoreHandle<string>> {
+  return createStore<string>({
     userId: 'user-1',
     dataDir: 'memory://',
     schedule: (fn) => fn(),

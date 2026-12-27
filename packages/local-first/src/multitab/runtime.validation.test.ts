@@ -140,6 +140,7 @@ const REQUESTS = {
     spec: {
       auditLabel: 'note.title.update',
       change: { title: 'renamed' },
+      entityTable: 'notes',
       entityId: 'n-1',
       expectedRevision: 3,
       id: 'i-1',
@@ -178,6 +179,7 @@ const EVENTS = {
         {
           auditLabel: 'note.title.update',
           change: { title: 'renamed' },
+          entityTable: 'notes',
           entityId: asEntityId('n-1'),
           intentId: asIntentId('i-1'),
           reason: 'unanswered',
@@ -188,6 +190,7 @@ const EVENTS = {
           attempt: 1,
           auditLabel: 'note.title.update',
           change: { title: 'again' },
+          entityTable: 'notes',
           entityId: asEntityId('n-2'),
           intentId: asIntentId('i-2'),
         },

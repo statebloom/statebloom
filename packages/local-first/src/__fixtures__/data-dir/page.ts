@@ -38,7 +38,7 @@ const containsMarker = (bytes: BufferSource): boolean => latin1.decode(bytes).in
 
 const REGISTRY = 'statebloom-registry';
 
-let store: StoreHandle | undefined;
+let store: StoreHandle<'notes'> | undefined;
 let storeWorker: Worker | undefined;
 const sent: string[] = [];
 new BroadcastChannel('sent').onmessage = (e: MessageEvent<string>) => sent.push(e.data);
@@ -46,7 +46,7 @@ let heldDatabase: IDBDatabase | undefined;
 let heldFile: FileSystemWritableFileStream | undefined;
 const failures: unknown[] = [];
 
-function opened(): StoreHandle {
+function opened(): StoreHandle<'notes'> {
   if (store === undefined) throw new Error('the page has no open store');
   return store;
 }
@@ -125,7 +125,7 @@ const harness = {
     const name = `${options.single ? 'single ' : ''}${options.online ? 'online' : ''}`;
     const worker = new Worker('/worker.js', { name, type: 'module' });
     storeWorker = worker;
-    store = await createStore({
+    store = await createStore<'notes'>({
       ...(options.dataDir === undefined ? {} : { dataDir: options.dataDir }),
       userId: options.userId ?? 'user-a',
       worker,
@@ -143,6 +143,7 @@ const harness = {
     ]);
     await opened().emit({
       id: crypto.randomUUID(),
+      entityTable: 'notes',
       entityId: id,
       change: { title: `${MARKER} edited` },
       expectedRevision: 1,
@@ -162,6 +163,7 @@ const harness = {
       void opened()
         .emit({
           id,
+          entityTable: 'notes',
           entityId: crypto.randomUUID(),
           change: { title: `note ${i}` },
           expectedRevision: 0,

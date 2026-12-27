@@ -25,6 +25,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i1'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'in-progress' },
     expectedRevision: 1,
@@ -42,6 +43,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i2'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'blocked' },
     expectedRevision: 1,
@@ -57,6 +59,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i3'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'in-review' },
     expectedRevision: 1,
@@ -72,6 +75,7 @@ function buildLog(): IntentLog<Task> {
 
   log = createIntent(log, {
     id: asIntentId('i4'),
+    entityTable: 'tasks',
     entityId: A,
     change: { status: 'done' },
     expectedRevision: 1,

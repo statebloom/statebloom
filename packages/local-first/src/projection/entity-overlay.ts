@@ -26,20 +26,11 @@ import { type Kysely, type RawBuilder, sql } from 'kysely';
 /** Intent statuses eligible to overlay a base row (the confirmed guard is applied in the fold). */
 export const OVERLAY_STATUSES = ['queued', 'pending', 'confirmed'] as const;
 
-/**
- * The minimal `intents` row shape `optimisticEntity` type-checks its typed Kysely queries against:
- * the only structural requirement this module places on the caller's DB type. Every other table it
- * touches (the descriptor's `baseTable`) is referenced through raw SQL (`sql.table`/`sql.ref`, see
- * the file header), bypassing Kysely's typed `selectFrom`, so no app table type is needed. Not the
- * app schema's client `IntentClient`: a kernel-native shape scoped to exactly the columns this file
- * reads, so the app-agnostic kernel never imports an app schema package. A consumer's DB `intents`
- * row need only be assignable to this (it may carry more columns).
- */
-export interface OverlayIntentsTable {
-  /** Read only for a descriptor with `sharedLog`. */
-  readonly audit_label?: string;
+/** The columns of the library's `intents` table that this file reads through Kysely's types. */
+interface OverlayIntentsTable {
   readonly change: unknown;
   readonly entity_id: string;
+  readonly entity_table: string;
   readonly expected_revision: number;
   readonly id: string;
   readonly server_revision: number | null;
@@ -63,14 +54,13 @@ export interface CastColumn {
  * (and constrained) at the `optimisticEntity` call instead.
  */
 export interface EntityOverlayDescriptor<Passthrough extends string> {
-  /** The base table whose rows are overlaid, e.g. a `tasks` table. */
-  readonly baseTable: string;
   /**
-   * Audit label of this entity's create intents. Metadata for the consumer (which entity an intent
-   * belongs to, which request it becomes); the overlay reads it only with `sharedLog`. A create is
-   * recognized by `expected_revision = 0`, the machine's `BASELESS_REVISION`.
+   * The base table whose rows are overlaid, e.g. a `tasks` table. Only the intents emitted with it
+   * as their `entityTable` overlay it, so one log can hold the writes of several tables. None of
+   * its columns may be of a domain type that is `NOT NULL`; use the constraint on the column
+   * instead.
    */
-  readonly createAuditLabel: string;
+  readonly baseTable: string;
   /**
    * Always-selected soft-delete column: base `<base>.<col>`, synthesized create row is `NULL::pgType`
    * (a fresh optimistic row is never deleted). Default { name: 'deleted_at', pgType: 'timestamptz' }.
@@ -112,15 +102,6 @@ export interface EntityOverlayDescriptor<Passthrough extends string> {
    */
   readonly scopeColumns: ReadonlyArray<CastColumn>;
   /**
-   * Set it when the `intents` log also holds the creates of another overlaid table. A create has no
-   * base row yet, in this table or any other, so nothing but its label says which table it is for.
-   * With `sharedLog`, only a create labelled `createAuditLabel` shows as a row of this table;
-   * without it every create in the log does. Every create of the entity must then carry that one
-   * label, as for `SyncBackSinkOptions.createAuditLabel`. Edits need no particular label: they join
-   * a row by its id.
-   */
-  readonly sharedLog?: true;
-  /**
    * Always-selected text-projected columns: base read as `<base>.<col>::text`, synthesized as
    * `change->>col`. DATE and text-typed identity columns the projection compares lexicographically
    * (Tasks: checkpoint_date). For a `timestamptz`, use `instantColumns` instead — see there.
@@ -150,11 +131,7 @@ const DEFAULT_DELETED_COLUMN: CastColumn = { name: 'deleted_at', pgType: 'timest
  * it reads a single row. Use as a subquery:
  * `selectFrom(optimisticEntity(qb, descriptor, [...]).as('t'))`.
  */
-export function optimisticEntity<
-  DB extends { intents: OverlayIntentsTable },
-  Overlayable extends string,
-  Passthrough extends string,
->(
+export function optimisticEntity<DB, Overlayable extends string, Passthrough extends string>(
   qb: Kysely<DB>,
   descriptor: EntityOverlayDescriptor<Passthrough>,
   columns: ReadonlyArray<Overlayable>,
@@ -166,13 +143,18 @@ export function optimisticEntity<
   const textColumns = descriptor.textColumns ?? [];
   const instantColumns = descriptor.instantColumns ?? [];
 
-  // The overlay is authored typed against only the shared `intents` log (the base table is reached
-  // purely through raw SQL; see the file header). Narrow the caller's `Kysely<DB>` to that single
-  // known table for the query body: `DB extends { intents: OverlayIntentsTable }` guarantees the
-  // read is sound, and it gives the returned query a stable, DB-independent type (without this, the
-  // generic `DB` propagates through Kysely's builder types and collapses the inferred return type,
-  // breaking `.$castTo` at every call site).
+  // The overlay is authored typed against only the library's `intents` log (the base table is
+  // reached purely through raw SQL; see the file header). The library creates that table, so it is
+  // there whatever the caller's `DB` lists. Narrowing to it also gives the returned query a stable,
+  // DB-independent type (without this, the generic `DB` propagates through Kysely's builder types
+  // and collapses the inferred return type, breaking `.$castTo` at every call site).
   const kb = qb as unknown as Kysely<{ intents: OverlayIntentsTable }>;
+
+  // An intent's `entity_id` (text) as the type of the base table's id column, so the comparison can
+  // use that table's index and the synthesized row's id has the type of a stored one. SQL cannot
+  // name the type of a column in a cast, but a row of the table has it.
+  const asBaseId = (entityId: RawBuilder<unknown>) =>
+    sql`(jsonb_populate_record(NULL::${sql.table(descriptor.baseTable)}, jsonb_build_object(${sql.lit(idColumn)}, ${entityId}))).${sql.ref(idColumn)}`;
 
   // Every overlaying intent, folded oldest-first into one jsonb `change` per entity
   // (`jsonb_object_agg … ORDER BY` keeps the last value per key, so the newest write wins), then
@@ -195,17 +177,19 @@ export function optimisticEntity<
   const layered = (entity: RawBuilder<unknown>) => sql<{ change: unknown }>`
     LATERAL (
       SELECT (
-        SELECT jsonb_object_agg(f.entity_id::text, coalesce(f.change, '{}'::jsonb))
+        SELECT jsonb_object_agg(f.entity_id, coalesce(f.change, '{}'::jsonb))
         FROM (
           SELECT i.entity_id,
             jsonb_object_agg(e.key, e.value ORDER BY i.ts, (i.expected_revision = 0) DESC, i.id)
               FILTER (WHERE e.key IS NOT NULL) AS change
           FROM intents AS i
-          LEFT JOIN ${sql.table(descriptor.baseTable)} AS b ON b.${sql.ref(idColumn)} = i.entity_id
+          LEFT JOIN ${sql.table(descriptor.baseTable)} AS b
+            ON b.${sql.ref(idColumn)} = ${asBaseId(sql`i.entity_id`)}
           LEFT JOIN LATERAL jsonb_each(
             CASE WHEN jsonb_typeof(i.change) = 'object' THEN i.change ELSE '{}'::jsonb END
           ) AS e ON TRUE
-          WHERE i.status IN (${overlayStatuses})
+          WHERE i.entity_table = ${sql.lit(descriptor.baseTable)}
+            AND i.status IN (${overlayStatuses})
             AND (i.status <> 'confirmed'
               OR b.${sql.ref(idColumn)} IS NULL
               OR b.${sql.ref(revisionColumn)} < i.server_revision)
@@ -248,20 +232,18 @@ export function optimisticEntity<
   // pre-sync edit's `change` lacks identity columns) whose `entity_id` has no base row yet; the
   // moment the authoritative row syncs this set drops the intent and branch A takes over. A create
   // is `expected_revision = 0`, the machine's `BASELESS_REVISION` and the revision the write path
-  // holds later writes behind. `audit_label` is caller-supplied text, so it never decides what a
-  // create is, which would let the two engines disagree; in a log other tables share, it decides
-  // whose create it is, before any of its values is cast to this table's types. "Most recent" is the
-  // last in replay order (ts, then id), the create the machine's `project` stands in for the base.
+  // holds later writes behind, never its `audit_label`, which is caller-supplied text. Its
+  // `entity_table` says whose create it is, before any of its values is cast to this table's types.
+  // "Most recent" is the last in replay order (ts, then id), the create the machine's `project`
+  // stands in for the base.
   const created = kb
     .selectFrom('intents as o')
     .select(['o.entity_id', 'o.change', 'o.ts'])
+    .where('o.entity_table', '=', descriptor.baseTable)
     .where('o.status', 'in', [...OVERLAY_STATUSES])
     .where('o.expected_revision', '=', 0)
-    .$if(descriptor.sharedLog === true, (qb) =>
-      qb.where('o.audit_label', '=', descriptor.createAuditLabel)
-    )
     .where(
-      sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(descriptor.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = o.entity_id)`
+      sql<boolean>`NOT EXISTS (SELECT 1 FROM ${sql.table(descriptor.baseTable)} AS b WHERE b.${sql.ref(idColumn)} = ${asBaseId(sql`o.entity_id`)})`
     )
     .distinctOn('o.entity_id')
     .orderBy('o.entity_id')
@@ -280,7 +262,7 @@ export function optimisticEntity<
     .selectFrom(created)
     .crossJoin(layered(sql`c.entity_id`).as('o'))
     .select([
-      sql`c.entity_id`.as(idColumn),
+      asBaseId(sql`c.entity_id`).as(idColumn),
       ...descriptor.scopeColumns.map((c) =>
         sql`(c.change->>${sql.lit(c.name)})::${sql.raw(c.pgType)}`.as(c.name)
       ),

@@ -29,6 +29,7 @@ function conflictFrom(
   let log = createLog<Task>({ A: { value: { status: 'todo', title: 'A' }, revision: 1 } });
   log = createIntent(log, {
     id: asIntentId('i1'),
+    entityTable: 'tasks',
     entityId: A,
     change,
     expectedRevision: 1,
@@ -100,6 +101,7 @@ describe('listConflicts / hasConflict', () => {
     let log = createLog<Task>({ A: { value: { status: 'todo', title: 'A' }, revision: 1 } });
     log = createIntent(log, {
       id: asIntentId('i1'),
+      entityTable: 'tasks',
       entityId: A,
       change: { status: 'blocked' },
       expectedRevision: 1,

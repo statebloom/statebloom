@@ -31,6 +31,7 @@ const emitOf = (id: string, title = id): StoreRequest => ({
   kind: 'emit',
   spec: {
     id,
+    entityTable: 'notes',
     entityId: NOTE,
     change: { title },
     expectedRevision: 1,
@@ -164,17 +165,10 @@ describe('an emit sent while the leader changes', () => {
   });
 
   const SCHEMA = {
-    sql: `CREATE TABLE intents (
+    entities: { notes: 'id' },
+    sql: `CREATE TABLE notes (
   id uuid PRIMARY KEY,
-  entity_id uuid NOT NULL,
-  workspace_id uuid NOT NULL,
-  change jsonb NOT NULL,
-  expected_revision integer NOT NULL,
-  audit_label text NOT NULL,
-  status text NOT NULL,
-  server_revision integer,
-  conflict_snapshot jsonb,
-  ts bigint NOT NULL
+  title text
 );`,
     version: 1,
   };
@@ -186,11 +180,11 @@ describe('an emit sent while the leader changes', () => {
     const coreOf =
       (name: string) =>
       (emit: (event: StoreEvent) => void): StoreCore => {
-        let coordinator: WritePathCoordinator<{ title: string }> | undefined;
+        let coordinator: WritePathCoordinator<{ title: string }, string> | undefined;
         return {
           async handle(req) {
             if (req.kind === 'boot') {
-              coordinator = await bootCoordinator<{ title: string }>({
+              coordinator = await bootCoordinator<{ title: string }, string>({
                 engine: shared,
                 schema: SCHEMA,
                 submit: {

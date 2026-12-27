@@ -64,8 +64,10 @@ which this package exports: it holds the log without tracking reads, so read the
 `subscribe(listener)`, which every store has. A `computed` over a `plainSignalFactory` store never
 re-runs. `createLocalStore` throws a `TypeError` when `signalFactory` is missing.
 
-Other options: `base` seeds authoritative rows, and `historyLimit` caps the time-travel history
-(`stepCount()`, `logAt()`, `projectionAt()`).
+Other options: `base` seeds authoritative rows, `historyLimit` caps the time-travel history
+(`stepCount()`, `logAt()`, `projectionAt()`), and `entityTable` is the table the store's intents
+name (default `'local'`). Set it to a table of your schema when the intents move on to the worker
+store, which refuses any other.
 
 ## Tracing across the worker boundary
 
@@ -275,6 +277,7 @@ fixed text, because its message may quote user data. Such a worker needs a `data
 ```ts
 // store.worker.ts, for a store that only one tab opens
 import {
+  ClientSchemaError,
   SchemaDowngradeError,
   StoreOwnerError,
   WasmBlockedError,
@@ -290,7 +293,8 @@ function reportBootFailure(error: unknown) {
   const known =
     error instanceof WasmBlockedError ||
     error instanceof StoreOwnerError ||
-    error instanceof SchemaDowngradeError;
+    error instanceof SchemaDowngradeError ||
+    error instanceof ClientSchemaError;
   emit(
     known
       ? { kind: 'error', message: error.message, context: { failure: error.failure } }
@@ -421,14 +425,14 @@ one data directory"):
   `onWorkerError` and closes: `emit()`, `query()`, `inspect()` and `applyChanges` reject, and
   `wipe()` resolves, since its user's store is gone. The store of the other user is untouched.
 - When the leader's own boot fails for another reason, every follower waiting for an answer, and
-  every later one, receives the same `error` and its `createStore` rejects; the leader stays
-  ("gives the waiting and the later followers the same error, and stays the leader"). When a core
-  throws on boot instead of reporting an `error`, the leader sends the `error` to its own tab and
-  the waiting followers: a `WasmBlockedError` by its `failure`, and an error that is not this
-  package's as `'[store] the store core failed to boot'` ("answers its own tab and the waiting
-  followers when the core throws on boot", "names a blocked WebAssembly to its own tab and the
-  waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated as
-  one that reports it: the leader steps down, as below. A leader that never answers is bounded by
+  every later one, receives the same `error` and its `createStore` rejects; the leader stays ("gives
+  the waiting and the later followers the same error, and stays the leader"). When a core throws on
+  boot instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
+  followers: a `WasmBlockedError` or a `ClientSchemaError` by its `failure`, and an error that is
+  not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
+  waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
+  the waiting followers"). A core that throws `StoreOwnerError` or `SchemaDowngradeError` is treated
+  as one that reports it: the leader steps down, as below. A leader that never answers is bounded by
   `createStore`'s `bootTimeoutMs` (default 60 s), after which the boot rejects
   (`client.owner.test.ts`, "rejects when no ready arrives in time, as for a follower whose leader
   never answers").
@@ -587,6 +591,55 @@ wrapped in `createSyncBackSink`, so a row delivered late does not regress the ta
 delete or `reset` removes rows from both the table and the coordinator ("reference consumer: the
 synced table follows the feed").
 
+### Your tables and the library's
+
+A `ClientSchema` holds your tables, a version, and `entities`: each table you write to through
+intents, with the column that holds the id of its rows.
+
+```ts
+// schema.ts
+import type { ClientSchema } from '@statebloom/local-first';
+
+export const schema = {
+  entities: { notes: 'id' },
+  sql: `CREATE TABLE notes (
+  id uuid PRIMARY KEY,
+  title text NOT NULL,
+  revision integer NOT NULL,
+  deleted_at timestamptz
+);`,
+  version: 1,
+} satisfies ClientSchema;
+
+export type AppTable = keyof typeof schema.entities;
+```
+
+The library creates its own tables in the same database: `intents`, the log of the writes made on
+this device, `statebloom_meta` and `statebloom_intent_quarantine`. Do not declare them. A schema
+that does is refused with `ClientSchemaError` (`failure` `'client-schema'`), whose message says what
+to remove, and so is a name in `entities` that the `sql` does not define. Nothing in the store
+changes (`intent/table.test.ts`).
+
+- **Every write names its table.** `emit` takes `entityTable`, and it is stored with the write. The
+  SQL overlay, the sync-back sinks and the coordinator use it to tell the writes of several tables
+  apart. A table that `entities` does not name is refused before anything is stored.
+- **TypeScript checks the name** where the store is given the names: `createStore<AppTable>(…)` on
+  the
+  page, which needs only the type, and `bootCoordinator`, which reads them from the `schema`. A page
+  store without the type argument accepts no write.
+- **Your id column decides the id scheme.** `intents` holds ids as text. An entity id is read as the
+  type of the id column of its table and stored as that column prints it, so `uuid`, `integer` and
+  `text` (a ULID, a nanoid) all work, and an id the type does not accept rejects the `emit`. A
+  workspace id is text of any form. Two spellings of one UUID are the same workspace. Do not change
+  the type of an id column while a store may hold unsent writes to it: the overlay query of that
+  table then fails on their old ids.
+- **The library upgrades its tables itself.** `intents` has a version of its own, apart from your
+  schema's. A release of the library that adds a column to it keeps your unsent writes and your
+  synced rows. An older bundle that meets the newer table is refused with `SchemaDowngradeError`
+  and changes nothing.
+
+`intents` can be read in a query of your own, but its columns may grow with a release.
+
 ## Sync and conflict policy
 
 This section states what the package does and does not do when a write meets a server. Each claim
@@ -710,20 +763,17 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   since the sink was created collects nothing. A feed that never sends `snapshot-end` gets no
   collection at a `reset` (`intent/bindings.test.ts`, suite "createSyncBackSink and the end of a
   snapshot"; `examples/reference-consumer`, "stops showing the row at snapshot-end, in the
-  overlay, in the log and after a reload"). When one coordinator serves several overlaid tables,
-  pass each sink's `createAuditLabel` so a snapshot collects only its own table's creates; without
-  it such a sink collects nothing at `snapshot-end` and warns.
-- When several overlaid tables share one intent log, set `sharedLog: true` on each table's
-  `EntityOverlayDescriptor`. A create has no base row yet, so without it `optimisticEntity` shows
-  every create in the log as a row of every table. With it a table shows only the creates labelled
-  with its `createAuditLabel`, so give every create of the entity that label
+  overlay, in the log and after a reload"). When one coordinator serves several overlaid tables, a
+  snapshot collects only the creates of its own table.
+- Several overlaid tables can share one intent log. A table shows only the writes emitted with it as
+  their `entityTable`, also when two tables have an entity with the same id
   (`projection/entity-overlay.shared-log.test.ts`).
 - When such a coordinator is also created with `base` rows, pass each sink the ids of its own table's
   rows as `seededIds`. A `reset` then drops the seeded rows the new snapshot omits. Without it the
   coordinator cannot tell whose rows they are: a `reset` is refused, before anything is written,
   while a seeded row is neither declared nor delivered by a sink
   (`intent/bindings.sync-base.test.ts`, suite "a reset on a coordinator seeded with the rows of
-  several tables"). A coordinator that serves one table needs neither option.
+  several tables"). A coordinator that serves one table does not need it.
 - `createSyncBackSink` writes a batch through its base sink first and hands it to the coordinator
   once that has resolved. The exception is the `confirmed` creates of the entities the batch leaves
   deleted or that a snapshot it completes did not deliver: they are removed from the log and from
@@ -780,18 +830,21 @@ The package ships no server, no wire format and no transport. The application su
 The client schema is a DDL string plus a version number, both owned by the application
 (`ClientSchema`, `schema-loader.ts`). The loader creates tables with `CREATE TABLE IF NOT EXISTS`,
 so it never alters an existing table. It stamps the version and a hash of the DDL in
-`statebloom_meta`.
+`statebloom_meta`. The library's own tables, the intent log among them, are not part of this: see
+"Your tables and the library's".
 
 - `discardStaleSchema` compares the stamped version and DDL hash with the current ones. When the
   stamped version is lower, or the same with a different hash, it drops every table the DDL defines
   and the version stamp, and the application reloads the schema and re-syncs from the server. It
-  does not migrate rows. The owner stamp (see "Users and sign-out") and the intent quarantine
-  (below) stay. A fresh database or one at the current version is left alone
-  (`schema-loader.test.ts`, "leaves a fresh DB and a same-version DB untouched"). A changed DDL
-  under an unchanged version is stale too (`schema-loader.test.ts`, "drops the tables and keeps the
-  intents when only the DDL changed"); comment and whitespace changes are not, and a database
-  stamped before the hash existed is judged on its version alone. The result says why it discarded
-  (`reason`: `'version'` or `'ddl-hash'`).
+  does not migrate rows. The intent log stays, with every unsent write and every conflict still to
+  be resolved, and so do the owner stamp (see "Users and sign-out") and the intent quarantine
+  (below) (`schema-loader.test.ts`, "drops the tables of the schema and leaves the intent log" and
+  "keeps every row of the log as it was across a version bump"). A fresh database or one at the
+  current version is left alone (`schema-loader.test.ts`, "leaves a fresh DB and a same-version DB
+  untouched"). A changed DDL under an unchanged version is stale too (`schema-loader.test.ts`,
+  "drops the tables when only the DDL changed"); comment and whitespace changes are not, and a
+  database stamped before the hash existed is judged on its version alone. The result says why it
+  discarded (`reason`: `'version'` or `'ddl-hash'`).
 - A schema version only goes up. A store stamped with a higher version than the booting schema's
   was written by a newer version of the application: `discardStaleSchema` and `bootCoordinator`
   throw `SchemaDowngradeError` before anything is dropped, loaded or sent, and the store stays as
@@ -801,52 +854,37 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   `SchemaDowngradeError`. The application asks the user to reload, so the newer bundle boots
   (`examples/reference-consumer`, "a store a newer version of the app wrote is refused with a
   notice and kept as it was").
-- Before the drop it reads the intent log, the only copy of writes the server has not seen, and
-  returns the rows that parse as intents on `preservedIntents`, with the number of rows kept or
-  quarantined on `intentCount` (`schema-loader.test.ts`, "returns the queued intents and their
-  count"). Those are for telling the user. They do not hold the server's version of a conflict or
-  the workspace of a write, so do not rebuild the log from them: `upgradeSchema` (or
-  `bootCoordinator`'s `schema`) writes every row back as it was. `superseded` and `abandoned` rows
-  are dropped with the table and counted nowhere (`schema-loader.test.ts`, "does not preserve
-  superseded or abandoned rows: they are dropped with the table").
-- A row that does not parse as an intent (a column missing from an old-shape table, or a `status`
-  that is not one of the six this version knows, which a newer build can write under an unchanged
-  version with a changed DDL) is not dropped with the table. It is copied whole, as jsonb, to the
-  intent quarantine, `statebloom_intent_quarantine`, a table the library creates as it does
-  `statebloom_meta`; the application's DDL does not declare it. Each entry holds the original row,
-  the columns that failed and how (never their values), the schema version stamped when the row was
-  in the log, and when it was quarantined. `quarantined` on the result counts them
-  (`schema-loader.test.ts`, "a discard keeps the good intents, quarantines an unparseable row whole
-  and reports both"). The same happens to a row that fails when the log is rehydrated on boot: it is
-  moved from `intents` to the quarantine in one transaction, so the SQL overlay stops showing a
-  write that can never be sent (`intent/bindings.test.ts`, "moves it from intents to the
-  quarantine: the overlay stops showing it and the boot reports it"). Nothing in the quarantine is
-  sent.
+- A write to a table that a new schema no longer defines, or no longer names in `entities`, stays in
+  the log and is still sent. No overlay shows it.
+- A row that does not parse as an intent when a boot loads the log, such as one with a `status` that
+  is not one of the six this version knows, is moved whole, as jsonb, to the intent quarantine,
+  `statebloom_intent_quarantine`, in one transaction. The SQL overlay then stops showing a write
+  that can never be sent. Each entry holds the original row, the columns that failed and how (never
+  their values), the schema version stamped when the row was in the log, and when it was quarantined
+  (`schema-loader.test.ts`, "a boot keeps the good intents, quarantines an unparseable row whole and
+  reports it"; `intent/bindings.test.ts`, "moves it from intents to the quarantine: the overlay
+  stops showing it and the boot reports it"). Nothing in the quarantine is sent.
 - `readQuarantinedIntents` returns the quarantine's entries, `countQuarantinedIntents` their number
   and `deleteQuarantinedIntents` removes entries by id, so an application can show "N changes could
   not be restored" and let the user export or dismiss them. A later discard keeps the quarantine;
   `wipe()` and a takeover delete it (`schema-loader.test.ts`, "survives a later discard; a takeover
   and a wipe remove it"), and so does revoking the workspace. Revoking a project deletes part of it
   (see "Offline behaviour").
-- `bootCoordinator` takes an optional `schema`. With it, boot checks the store's owner, discards a
-  stale schema, loads the schema, re-inserts the preserved intents and stamps the new version in one
-  transaction, then rehydrates the log and starts a `flush` of the queued writes without awaiting
-  it (`schema-loader.test.ts`, "discards a stale schema, replays the preserved intents and flushes
-  them", and the suite "bootCoordinator schema upgrade is one atomic unit"). A boot that stops or
-  fails inside the transaction leaves the previous schema, its intent log and the quarantine as
-  they were, and the next boot retries the upgrade (`schema-loader.test.ts`, "bootCoordinator keeps
-  the preserved intents when the boot dies after the drop" and "an interrupted discard leaves the
-  intents and the quarantine as they were"). A preserved conflict keeps its `conflict_snapshot`
-  (`schema-loader.test.ts`, "a preserved conflict keeps its conflict_snapshot across a
-  schema-upgrade boot"). An application that boots without `schema` calls
-  `upgradeSchema(engine, schema)` first, in place of `loadSchema`: it does the same discard, reload
-  and restore in one transaction, without the owner check, which the boot after it makes
-  (`schema-loader.test.ts`, suite "upgradeSchema, the upgrade of a caller that boots without
-  `schema`").
+- `bootCoordinator` takes the `schema`. The boot then checks the store's owner, discards a stale
+  schema, creates or upgrades the library's tables, loads the schema and stamps the new version in
+  one transaction, then rehydrates the log and starts a `flush` of the queued writes without
+  awaiting it (`schema-loader.test.ts`, "discards a stale schema and flushes the writes the log
+  kept", and the suite "bootCoordinator schema upgrade is one atomic unit"). A boot that stops or
+  fails inside the transaction leaves the previous schema, its rows and the log as they were, and
+  the next boot retries the upgrade. An application that loads its schema itself calls
+  `upgradeSchema(engine, schema)`, in place of `loadSchema`, and passes `bootCoordinator` the
+  schema's `entities` instead. `upgradeSchema` discards and loads in one transaction, without the
+  owner check, which the boot after it makes (`schema-loader.test.ts`, suite "upgradeSchema, the
+  upgrade of a caller that boots without `schema`").
 - `bootCoordinator`'s `onBootReport` receives what the boot did: the stale-schema check (whether it
-  discarded, why, the preserved intents and the rows quarantined at the discard) and the rows
-  quarantined when the log was rehydrated. It is called before the coordinator is built and before
-  anything is flushed. The library logs nothing about these rows.
+  discarded, and why) and the number of rows quarantined when the log was loaded. It is called
+  before the coordinator is built and before anything is flushed. The library logs nothing about
+  these rows.
 
 ### Offline behaviour
 
@@ -920,8 +958,9 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   version defined and `schema` does not. The coordinator drops the workspace from memory once that
   has committed (`revoke-workspace.test.ts`). It deletes logically, as `evictProject` below does: see
   "What stays on disk".
-  - `scopedTables` lists every table of the schema except `intents`: the column with the workspace id,
-    or `null` for a table that is not scoped to the workspace, whose rows stay.
+  - `scopedTables` lists every table of the schema: the column with the workspace id, or `null` for
+    a
+    table that is not scoped to the workspace, whose rows stay.
   - It rejects with `RevokeWorkspaceError`, whose `failure` says why. `'unlisted-table'` (the list
     leaves out a table the schema defines) and `'other-workspace'` (the id is not that of the store's
     workspace) delete nothing. `'unknown-table'` means that the store was written before the record
@@ -1086,8 +1125,7 @@ engine holds nothing from an earlier session, so each finds nothing to act on:
 - **The schema stamps and the stale-schema discard.** `discardStaleSchema` reads the stamped version
   and DDL hash through `storedSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
   then writes the stamps with `stampSchema` (`schema-loader.test.ts`, "leaves a fresh DB and a
-  same-version DB untouched"). Nothing is preserved, and no row is copied to the intent
-  quarantine.
+  same-version DB untouched").
 - **Downgrade refusal.** `SchemaDowngradeError` needs a stamped version higher than the booting
   schema's, and the stamp of a new engine is empty.
 - **Rehydration.** `bootCoordinator` still calls `rehydrateLog`, which deletes the workspace's
@@ -1110,15 +1148,13 @@ stamps, owner and intent log, and all of the above applies to it again.
   signed-in user's id. It becomes the owner stamp of an engine that lives as long as the page, so it
   is the one value on this list with no effect other than being required. Call `wipe()` on sign-out
   as for a durable store if the application wants the engine closed and its data deleted.
-- **A schema `version`.** `ClientSchema` is `{ sql, version }`. Any number works, and the same
+- **A schema `version`.** `ClientSchema` is `{ entities, sql, version }`. Any number works, and the
+  same
   number can ship with every build: a `memory://` engine never carries a stamp from a previous build
   to compare it with, so the version never needs bumping when the DDL changes. The loader stamps
   it next to the DDL hash all the same.
-- **The `intents` table, with `conflict_snapshot`.** The DDL must declare the `intents` table
-  (`BOOT_CRITICAL_TABLES` in `schema-loader.ts`), and that table needs the `conflict_snapshot jsonb`
-  column. The coordinator writes it with a surfaced conflict (`intent/store.ts`) and the boot-time `loadConflicts` selects it, so a table without it fails the boot with
-  `column "conflict_snapshot" does not exist` even when the engine is empty. Copy the table from
-  [`examples/reference-consumer/src/schema.ts`](../../examples/reference-consumer/src/schema.ts).
+- **The tables that take writes.** Name them in the schema's `entities` (see "Your tables and the
+  library's"). The library creates `intents` in the engine itself.
 - **Eviction.** `evict(workspaceId)` defaults to `'teardown'`. On a `memory://` engine a teardown
   drops the coordinator's log in memory and keeps the durable rows, and there is no next boot to send
   them: unsent writes are lost with the engine (`intent/coordinator.test.ts`, "teardown drops the log

@@ -11,6 +11,7 @@ import type { StoreEvent, TabRequest, WireNewIntent } from './protocol.js';
 
 const spec: WireNewIntent = {
   id: 'i1',
+  entityTable: 'notes',
   entityId: 'note-1',
   change: { title: 'typed' },
   expectedRevision: 1,
@@ -38,7 +39,7 @@ async function boot(traced: boolean) {
     terminate() {},
   };
   const answer = (data: StoreEvent): void => worker.onmessage?.({ data });
-  const store: StoreHandle = await createStore({
+  const store: StoreHandle<string> = await createStore<string>({
     dataDir: 'memory://',
     schedule: (flush) => flush(),
     userId: 'user-1',

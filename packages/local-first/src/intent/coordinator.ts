@@ -43,8 +43,9 @@ import {
   type ServerResult,
   type SyncBaseEntry,
 } from './machine.js';
+import type { EntityTables } from '../schema-loader.js';
 import { jsonChange } from './json-change.js';
-import type { IntentPersistence } from './store.js';
+import { unknownTable, type IntentPersistence } from './store.js';
 
 /** The API boundary: persist a submitted intent and report the server's verdict. */
 export interface IntentSubmitPort<V extends object> {
@@ -63,6 +64,7 @@ export interface IntentRetrying<V> {
   readonly auditLabel: string;
   readonly change: Partial<V>;
   readonly entityId: EntityId;
+  readonly entityTable: string;
   readonly intentId: IntentId;
 }
 
@@ -100,7 +102,8 @@ export interface SyncState<V> {
  */
 export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
 
-export interface WritePathCoordinator<V extends object> {
+/** The write path over one intent log. `Table` is the tables `emit` takes; without it, none. */
+export interface WritePathCoordinator<V extends object, Table extends string = never> {
   /**
    * Durably acknowledge a surfaced plain reject (`reason` `'refused'`) and GC its rejected intent.
    * Idempotent. A no-op for an `'unanswered'` write, which only `discardUnanswered` removes, so an
@@ -142,21 +145,22 @@ export interface WritePathCoordinator<V extends object> {
    */
   discardUnanswered(intentId: IntentId): Promise<void>;
   /**
-   * Command to intent: validate the audit label, append (queued), and persist. The append is
-   * immediate; overlapping emits persist one at a time, in call order, each writing exactly the
-   * intent it appended. The writes it supersedes are given up in the same atomic write that stores
-   * it (`IntentPersistence.insert`), so whenever the store stops, one or the other is there at the
-   * next boot. If persisting fails, the returned promise rejects and the append is undone:
-   * the intent leaves the log (never sent) and the writes it superseded are queued again. `flush`
-   * does not send an intent until its emit has persisted it. An intent whose id is already in the
-   * log is ignored; while the first emit of that id is still persisting, a second one settles as the
-   * first does, so a resolved `emit` always means the write is stored.
+   * Command to intent: validate the entity's table and the audit label, append (queued), and
+   * persist. A table that {@link CoordinatorOptions.entities} does not name rejects before anything
+   * changes. The append is immediate; overlapping emits persist one at a time, in call order, each
+   * writing exactly the intent it appended. The writes it supersedes are given up in the same
+   * atomic write that stores it (`IntentPersistence.insert`), so whenever the store stops, one or
+   * the other is there at the next boot. If persisting fails, the returned promise rejects and the
+   * append is undone: the intent leaves the log (never sent) and the writes it superseded are
+   * queued again. `flush` does not send an intent until its emit has persisted it. An intent whose
+   * id is already in the log is ignored; while the first emit of that id is still persisting, a
+   * second one settles as the first does, so a resolved `emit` always means the write is stored.
    *
    * The log and `intents` hold the same copy of `change`, the one JSON reads back: keys holding
    * `undefined` are dropped and `-0` is `0`, at any depth. A change holding a value JSON cannot
    * round-trip rejects before anything changes (see `jsonChange`).
    */
-  emit(spec: NewIntent<V>): Promise<void>;
+  emit(spec: NewIntent<V, Table>): Promise<void>;
   /**
    * Project eviction: drop everything this coordinator holds of what `evictProject` evicted: the
    * intents of its `entities`, with their surfaced conflicts and rejects, retry bookkeeping and
@@ -276,7 +280,9 @@ export interface WritePathCoordinator<V extends object> {
   syncState(): SyncState<V>;
 }
 
-export interface CoordinatorOptions<V extends object> {
+export interface CoordinatorOptions<V extends object, Table extends string = never> {
+  /** The tables that take writes: the `entities` of the store's `ClientSchema`. */
+  entities: EntityTables<Table>;
   /** Rehydrated log (e.g. from loadIntents) or empty. */
   initial?: IntentLog<V>;
   /**
@@ -361,17 +367,17 @@ const servedWorkspaces = new WeakMap<object, ServedWorkspace>();
  * `confirmedCreateEntities`, `collectConfirmedCreates` and `seededRowEntities` below.
  */
 interface SyncBackHooks {
-  collectCreates(entityIds: ReadonlySet<EntityId>): Promise<void>;
-  confirmedCreates(auditLabel: string | undefined): ReadonlySet<EntityId>;
+  collectCreates(entityTable: string, entityIds: ReadonlySet<EntityId>): Promise<void>;
+  confirmedCreates(entityTable: string): ReadonlySet<EntityId>;
   removeBaseRows(entityIds: ReadonlySet<EntityId> | undefined): void;
   seededRows(): ReadonlyArray<EntityId>;
 }
 const syncBackHooks = new WeakMap<object, SyncBackHooks>();
 
-export function createWritePathCoordinator<V extends object>(
-  options: CoordinatorOptions<V>
-): WritePathCoordinator<V> {
-  const { persistence, submit: submitPort, workspaceId } = options;
+export function createWritePathCoordinator<V extends object, Table extends string = never>(
+  options: CoordinatorOptions<V, Table>
+): WritePathCoordinator<V, Table> {
+  const { entities, persistence, submit: submitPort, workspaceId } = options;
   const retryAttemptCap = options.retryAttemptCap ?? DEFAULT_RETRY_ATTEMPT_CAP;
   const scheduleRetry =
     options.scheduleRetry ?? ((fn: () => void, delayMs: number) => setTimeout(fn, delayMs));
@@ -659,37 +665,35 @@ export function createWritePathCoordinator<V extends object>(
     log = { base: ownedBase, intents: log.intents, conflicts: log.conflicts, rejects: log.rejects };
   }
 
-  // The entities with a `confirmed` create, all of them or only those whose create carries
-  // `auditLabel`. `createSyncBackSink` reads it when a `reset` starts a snapshot.
-  function confirmedCreates(auditLabel: string | undefined): ReadonlySet<EntityId> {
-    const entities = new Set<EntityId>();
-    for (const it of log.intents) {
-      if (
-        it.status === 'confirmed' &&
-        it.expectedRevision === BASELESS_REVISION &&
-        (auditLabel === undefined || it.auditLabel === auditLabel)
-      ) {
-        entities.add(it.entityId);
-      }
-    }
-    return entities;
+  function isConfirmedCreate(it: Intent<Partial<V>>, entityTable: string): boolean {
+    return (
+      it.status === 'confirmed' &&
+      it.expectedRevision === BASELESS_REVISION &&
+      it.entityTable === entityTable
+    );
   }
 
-  // Collects the `confirmed` creates of `entityIds`, from `intents` and then in memory.
-  // `createSyncBackSink` runs it before its base sink writes a batch that leaves those entities
-  // deleted or completes a snapshot without them, so a crash after that write cannot leave the
-  // create showing a row the server does not have. If the delete fails the log still holds them, so
-  // the batch delivered again collects them. The log may change during the delete, so they are
-  // dropped from the log as it is then.
-  async function collectCreates(entityIds: ReadonlySet<EntityId>): Promise<void> {
+  // The entities of `entityTable` with a `confirmed` create. `createSyncBackSink` reads it when a
+  // `reset` starts a snapshot.
+  function confirmedCreates(entityTable: string): ReadonlySet<EntityId> {
+    return new Set(
+      log.intents.filter((it) => isConfirmedCreate(it, entityTable)).map((it) => it.entityId)
+    );
+  }
+
+  // Collects the `confirmed` creates of `entityIds` in `entityTable`, from `intents` and then in
+  // memory. `createSyncBackSink` runs it before its base sink writes a batch that leaves those
+  // entities deleted or completes a snapshot without them, so a crash after that write cannot leave
+  // the create showing a row the server does not have. If the delete fails the log still holds
+  // them, so the batch delivered again collects them. The log may change during the delete, so they
+  // are dropped from the log as it is then.
+  async function collectCreates(
+    entityTable: string,
+    entityIds: ReadonlySet<EntityId>
+  ): Promise<void> {
     await onPersistChain(async () => {
       const ids = log.intents
-        .filter(
-          (it) =>
-            it.status === 'confirmed' &&
-            it.expectedRevision === BASELESS_REVISION &&
-            entityIds.has(it.entityId)
-        )
+        .filter((it) => isConfirmedCreate(it, entityTable) && entityIds.has(it.entityId))
         .map((it) => it.id);
       if (ids.length === 0) return;
       await persistence.remove(ids);
@@ -806,6 +810,7 @@ export function createWritePathCoordinator<V extends object>(
     retryAttempts.set(it.id, attempt);
     const record = {
       intentId: it.id,
+      entityTable: it.entityTable,
       entityId: it.entityId,
       change: it.change,
       auditLabel: it.auditLabel,
@@ -972,7 +977,7 @@ export function createWritePathCoordinator<V extends object>(
     await gc();
   }
 
-  const coordinator: WritePathCoordinator<V> = {
+  const coordinator: WritePathCoordinator<V, Table> = {
     snapshot() {
       // The caller may keep this log, so the next sync must not write into its base map.
       ownedBase = undefined;
@@ -1077,6 +1082,7 @@ export function createWritePathCoordinator<V extends object>(
     },
 
     async emit(spec) {
+      if (!Object.hasOwn(entities, spec.entityTable)) throw unknownTable(spec.entityTable);
       if (!isSemanticAuditLabel(spec.auditLabel)) {
         throw new Error(
           `intent for ${spec.entityId} has a non-semantic auditLabel: "${spec.auditLabel}"`
@@ -1241,29 +1247,30 @@ export function removeSyncedRows(coordinator: object, entityIds?: ReadonlySet<En
 }
 
 /**
- * The entities with a `confirmed` create in the coordinator's log, only those whose create carries
- * `auditLabel` when it is given. Kernel-internal, for `createSyncBackSink` at a `reset`. Empty for
- * an object `createWritePathCoordinator` did not build.
+ * The entities of `entityTable` with a `confirmed` create in the coordinator's log.
+ * Kernel-internal, for `createSyncBackSink` at a `reset`. Empty for an object
+ * `createWritePathCoordinator` did not build.
  */
 export function confirmedCreateEntities(
   coordinator: object,
-  auditLabel: string | undefined
+  entityTable: string
 ): ReadonlySet<EntityId> {
-  return syncBackHooks.get(coordinator)?.confirmedCreates(auditLabel) ?? new Set();
+  return syncBackHooks.get(coordinator)?.confirmedCreates(entityTable) ?? new Set();
 }
 
 /**
- * Collect the `confirmed` creates of `entityIds`, from `intents` and then in memory; their other
- * intents are left to `applySyncBatch`. Rejects with the log as it was when the delete fails.
- * Kernel-internal, for `createSyncBackSink` before it writes a batch that leaves those entities
- * deleted or completes a snapshot without them. A no-op for an object `createWritePathCoordinator`
- * did not build.
+ * Collect the `confirmed` creates of `entityIds` in `entityTable`, from `intents` and then in
+ * memory; their other intents are left to `applySyncBatch`. Rejects with the log as it was when the
+ * delete fails. Kernel-internal, for `createSyncBackSink` before it writes a batch that leaves
+ * those entities deleted or completes a snapshot without them. A no-op for an object
+ * `createWritePathCoordinator` did not build.
  */
 export async function collectConfirmedCreates(
   coordinator: object,
+  entityTable: string,
   entityIds: ReadonlySet<EntityId>
 ): Promise<void> {
-  await syncBackHooks.get(coordinator)?.collectCreates(entityIds);
+  await syncBackHooks.get(coordinator)?.collectCreates(entityTable, entityIds);
 }
 
 /**
@@ -1315,6 +1322,7 @@ function rollbackEmit<V extends object>(
       rejects.push(
         Object.freeze({
           intentId: it.id,
+          entityTable: it.entityTable,
           entityId: it.entityId,
           change: it.change,
           auditLabel: it.auditLabel,

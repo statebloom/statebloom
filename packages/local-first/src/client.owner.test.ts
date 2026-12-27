@@ -8,6 +8,7 @@ import { createStore, type WorkerLike } from './client.js';
 import type { StoreEvent, TabRequest } from './protocol.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
 import { StoreOwnerError } from './store-owner.js';
+import { ClientSchemaError } from './client-schema-error.js';
 import { WasmBlockedError } from './wasm-blocked.js';
 
 const WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
@@ -81,6 +82,16 @@ describe('createStore and the user a store belongs to', () => {
       },
     ]);
     await expect(boot(blocked.worker)).rejects.toBeInstanceOf(WasmBlockedError);
+  });
+
+  it('rejects a boot whose schema has a mistake with ClientSchemaError, which says what to change', async () => {
+    const message = '[store] the schema declares intents, which the library creates: remove it';
+    const mistaken = makeWorker(() => [
+      { kind: 'error', message, context: { failure: 'client-schema' } },
+    ]);
+    const error: unknown = await boot(mistaken.worker).catch((e) => e);
+    expect(error).toBeInstanceOf(ClientSchemaError);
+    expect(error).toMatchObject({ failure: 'client-schema', message });
   });
 });
 
