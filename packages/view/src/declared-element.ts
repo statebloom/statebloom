@@ -43,6 +43,7 @@ import {
 import { valueEvent, type InputSource } from './forms/value-events.js';
 import { HTMLElementBase } from './html-element-base.js';
 import type { MessageSource } from './messages.js';
+import { OutsideLabelWatch, takeLabelClick, type OutsideLabel } from './outside-label.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import { render } from './render.js';
 import { untrack } from './signals.js';
@@ -54,14 +55,6 @@ export interface ControlAdditions extends Additions {
   readonly content?: unknown;
   /** Classes for the `<label>` around the control, if there is one inside the tag. */
   readonly labelClass?: string;
-}
-
-/** The `<label>` that names an element from outside it. A control refers to `ids` with
- * `aria-labelledby` when they are there, and takes `text` as its `aria-label` otherwise. */
-export interface OutsideLabel {
-  /** The ids of the labels, if every one has an id. */
-  readonly ids: string | undefined;
-  readonly text: string;
 }
 
 /** The attributes that are watched on a control and its label whatever `decorate()` returns. */
@@ -192,7 +185,7 @@ export abstract class DeclaredElement<
   #writingTag = false;
   #observer: MutationObserver | undefined;
   #watched: Element | null | undefined;
-  #labelObserver: MutationObserver | undefined;
+  #labels: OutsideLabelWatch | undefined;
   /** What the element rendered: the nodes from `#part.startNode` to `#end`, a comment of its own. */
   #part: RootPart | undefined;
   #end: Comment | undefined;
@@ -336,32 +329,8 @@ export abstract class DeclaredElement<
    * loads, and a change of its text, cause a render.
    */
   protected outsideLabel(): OutsideLabel | undefined {
-    const labels = [...(this.internals.labels as NodeListOf<HTMLElement>)];
-    this.#labelObserver?.disconnect();
-    if (labels.length === 0) {
-      if (this.#labelObserver !== undefined) return undefined;
-      this.#labelObserver = new MutationObserver(() => this.requestUpdate());
-      const again = (): void => this.requestUpdate();
-      queueMicrotask(again);
-      if (this.ownerDocument.readyState === 'loading') {
-        this.ownerDocument.addEventListener('DOMContentLoaded', again, { once: true });
-      }
-      return undefined;
-    }
-    this.#labelObserver ??= new MutationObserver(() => this.requestUpdate());
-    const text: string[] = [];
-    for (const label of labels) {
-      this.#labelObserver.observe(label, { characterData: true, childList: true, subtree: true });
-      const walker = this.ownerDocument.createTreeWalker(label, NodeFilter.SHOW_TEXT);
-      while (walker.nextNode()) {
-        // A label around the element holds the element's own text too.
-        if (!this.contains(walker.currentNode)) text.push(walker.currentNode.nodeValue ?? '');
-      }
-    }
-    return {
-      ids: labels.every(({ id }) => id !== '') ? labels.map(({ id }) => id).join(' ') : undefined,
-      text: text.join(' ').replaceAll(/\s+/g, ' ').trim(),
-    };
+    this.#labels ??= new OutsideLabelWatch(this, () => this.requestUpdate());
+    return this.#labels.read(this.internals.labels);
   }
 
   // ── Platform callbacks ─────────────────────────────────────────────────────
@@ -377,7 +346,7 @@ export abstract class DeclaredElement<
     this.#pending = false;
     this.#observer?.disconnect();
     this.#watched = undefined;
-    this.#labelObserver?.disconnect();
+    this.#labels?.disconnect();
     this.#unsubscribe?.();
     // A template's `ref` callbacks act on it: a removed `rejectNotice()` moves focus on.
     this.#part?.setConnected(false);
@@ -431,20 +400,11 @@ export abstract class DeclaredElement<
     else target.click();
   }
 
-  /**
-   * A click on a `<label>` arrives at the tag as a click of its own, which the platform sends to the
-   * labelled element. It becomes a focus and a click on the control, or a focus alone where the
-   * declaration says so. A click on the tag's own box,
-   * beside the control, is left alone: the label's click keeps the pointer's place, which is outside.
-   */
+  /** A click on a `<label>` becomes a focus and a click on the control, or a focus alone where the
+   * declaration says so. */
   static #forwardLabelClick(this: HTMLElement, event: MouseEvent): void {
     const host = this as DeclaredElement;
-    if (event.target !== host) return;
-    const { clientX: x, clientY: y } = event;
-    for (const box of host.getClientRects()) {
-      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return;
-    }
-    event.stopImmediatePropagation();
+    if (!takeLabelClick(host, event)) return;
     host.flushUpdate();
     const target = host.focusTarget;
     target?.focus();

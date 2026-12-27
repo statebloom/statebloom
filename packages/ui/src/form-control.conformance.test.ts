@@ -8,7 +8,7 @@
 // whose manifest declares `change` and has no row.
 import './test-setup.js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import viewManifest from '../../view/custom-elements.json' with { type: 'json' };
 import uiManifest from '../custom-elements.json' with { type: 'json' };
 import * as view from '@statebloom/view';
@@ -51,7 +51,11 @@ interface Row {
   readonly entries: (value: never) => Entries;
   /** What is inside the tag. */
   readonly html?: string;
+  /** `false` for a form of several fields, which a `<label>` cannot name. */
+  readonly labellable?: false;
   readonly name: string;
+  /** What a label outside the tag names, where that is not the control it focuses. */
+  readonly named?: string;
   readonly next: unknown;
   /** `checked` for a checkbox or a switch. */
   readonly property?: 'checked';
@@ -149,6 +153,7 @@ const rows: readonly Row[] = [
     empty: [],
     entries: (values: readonly string[]) => values.map((value) => ['field', value]),
     name: 'sb-checkbox-group',
+    named: 'fieldset',
     next: ['a', 'b'],
     tag: 'sb-checkbox-group',
   },
@@ -312,6 +317,7 @@ const rows: readonly Row[] = [
     entries: (value: string) => (value === '' ? [] : single(value)),
     html: '<sb-radio value="a">A</sb-radio><sb-radio value="b">B</sb-radio>',
     name: 'sb-radio-group',
+    named: ':scope',
     next: 'b',
     tag: 'sb-radio-group',
   },
@@ -329,6 +335,7 @@ const rows: readonly Row[] = [
     },
     default: '{"name":"Ada"}',
     entries: single,
+    labellable: false,
     name: 'sb-declarative-form',
     next: '{"name":"Grace"}',
     reportsEvents: false,
@@ -503,6 +510,30 @@ describe.each(rows)('$name', (row) => {
     label.htmlFor = el.id = 'labelled';
     form.prepend(label);
     expect([...el.labels]).toEqual([label]);
+  });
+
+  it('is named and focused by a label outside it', async () => {
+    // An authored control is inside the author's own label.
+    if (row.labellable === false || row.html?.startsWith('<label')) return;
+    const label = document.createElement('label');
+    label.textContent = 'Outside';
+    const { el } = mount((control) => {
+      withDefault(control);
+      // The names the row gives the element itself.
+      control.removeAttribute('label');
+      control.removeAttribute('aria-label');
+      if ('label' in control) Reflect.set(control, 'label', undefined);
+      label.htmlFor = control.id = 'labelled';
+      control.closest('form')!.prepend(label);
+    });
+    await el.updateComplete;
+    await userEvent.click(label);
+    const focused = document.activeElement as HTMLElement;
+    expect(el.contains(focused)).toBe(true);
+    const named = row.named === undefined ? focused : (el.querySelector(row.named) ?? el);
+    await expect.element(page.elementLocator(named)).toHaveAccessibleName(/Outside/);
+    // The label's click reaches the control; it chooses nothing.
+    if (row.property === undefined) expect(read(el)).toEqual(row.default);
   });
 
   it('submits the value it reads, in the same call as a write, without an event', () => {

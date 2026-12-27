@@ -35,6 +35,8 @@
 //   - The root owns keyboard and focus. DOM focus stays on the trigger and the active option is
 //     tracked with `aria-activedescendant`, not roving tabindex. Positioning goes through the owned
 //     `AnchorController` only.
+//   - A `<label>` of the root names the trigger and the list, unless they have `aria-label` or
+//     `aria-labelledby`, and a click on it focuses the trigger.
 //   - Form-associated: a single select submits its value under `name`; a multiple select appends one
 //     `FormData` entry per selected value (requires a non-empty `name`). Renaming or removing `name`,
 //     or toggling `multiple`, updates the submitted entries at once. As a native `<select>`, the form
@@ -56,6 +58,12 @@ import {
 } from '../forms/form-control.js';
 import { reportChoice } from '../forms/value-events.js';
 import { hasCommandModifier, isListAltArrow } from '../modifier-keys.js';
+import {
+  LabelName,
+  OutsideLabelWatch,
+  takeLabelClick,
+  type OutsideLabel,
+} from '../outside-label.js';
 import {
   batch,
   computed,
@@ -119,6 +127,8 @@ export interface SelectContext {
   /** The DOM id for a given option value (for `aria-activedescendant` + the option's own id): the
    * author's id on that option, else a generated one. */
   optionId(value: string): string;
+  /** What the `<label>`s of the root say, for the trigger and the content to take as their name. */
+  readonly outsideLabel: ReadonlySignal<OutsideLabel | undefined>;
   /** Register the content element (the anchored floating listbox); returns an unregister. */
   registerContent(element: HTMLElement): () => void;
   /** Register an item with the Root; returns an unregister to call on the item's disconnect. */
@@ -183,6 +193,10 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   readonly #triggerIdSig: Signal<string> = signal(`${this.#baseId}-trigger`);
   readonly #contentIdSig: Signal<string> = signal(`${this.#baseId}-content`);
   readonly #requiredSig: Signal<boolean> = signal(false);
+  readonly #outsideLabelSig: Signal<OutsideLabel | undefined> = signal<OutsideLabel | undefined>(
+    undefined
+  );
+  readonly #labels = new OutsideLabelWatch(this, () => this.#readOutsideLabel());
   // The authored default a native `form.reset()` restores: the `value` attribute, captured on first
   // connect (covers `.value`/`.values` set before connection) and refreshed whenever the attribute
   // changes. Later programmatic writes do not redefine it (native `defaultValue` semantics).
@@ -234,6 +248,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       },
       disabled: readonly(this.#disabledSig),
       required: readonly(this.#requiredSig),
+      outsideLabel: readonly(this.#outsideLabelSig),
       optionId: (value) => this.#optionId(value),
       isSelected: (value) => this.#selectedSet.peek().has(value),
       itemDisabledChanged: () => this.syncForm(),
@@ -331,13 +346,17 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     }
     this.addEventListener('keydown', this.#onKeydown);
     this.addEventListener('focusout', this.#onFocusout);
+    this.addEventListener('click', this.#onLabelClick, true);
     this.connectHost();
     this.syncForm();
+    this.#readOutsideLabel();
   }
 
   public disconnectedCallback(): void {
     this.removeEventListener('keydown', this.#onKeydown);
     this.removeEventListener('focusout', this.#onFocusout);
+    this.removeEventListener('click', this.#onLabelClick, true);
+    this.#labels.disconnect();
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
     // `#setOpen(true)` early-return without reinstalling the outside listener disposed below. Reset
     // directly rather than via `#setOpen(false)`, which would move focus to the trigger.
@@ -417,6 +436,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       ? null
       : this.missingValue();
   }
+
+  #readOutsideLabel(): void {
+    this.#outsideLabelSig.set(this.#labels.read(this.labels));
+  }
+
+  // Focus alone, as a label does for a native `<select>`.
+  readonly #onLabelClick = (event: MouseEvent): void => {
+    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) this.#trigger?.focus();
+  };
 
   #setMultiple(next: boolean): void {
     this.#multipleSig.set(next);
@@ -767,6 +795,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
  */
 abstract class SelectPartElement extends CompoundHostElement {
   #partContext: SelectContext | null = null;
+  readonly #labelName = new LabelName();
   #disposeEffect: Dispose | undefined = undefined;
   #cleanup: (() => void) | undefined = undefined;
 
@@ -806,6 +835,11 @@ abstract class SelectPartElement extends CompoundHostElement {
   /** The consumed context, or `null` when this part has no Select root ancestor. */
   protected get context(): SelectContext | null {
     return this.#partContext;
+  }
+
+  /** Take the name of the root's `<label>`s, unless the author named this part. */
+  protected nameFromLabel(label: OutsideLabel | undefined): void {
+    this.#labelName.write(this, label);
   }
 
   /** One-time wiring when the context resolves (registration, static aria). Return an optional
@@ -924,6 +958,7 @@ export class SelectTriggerElement extends SelectPartElement {
   protected override sync(context: SelectContext): void {
     const open = context.open();
     const highlighted = context.highlighted();
+    this.nameFromLabel(context.outsideLabel());
     // The content connects after the trigger and may bring its own id.
     this.setAttribute('aria-controls', context.contentId);
     this.ariaDefaults.set('aria-expanded', open ? 'true' : 'false');
@@ -983,6 +1018,7 @@ export class SelectContentElement extends SelectPartElement {
   protected override sync(context: SelectContext): void {
     const open = context.open();
     this.hidden = !open;
+    this.nameFromLabel(context.outsideLabel());
     // `:state(open)` instead of `data-state`. `hidden` stays the functional channel.
     this.customStates.set('open', open);
     if (context.multiple) this.setAttribute('aria-multiselectable', 'true');

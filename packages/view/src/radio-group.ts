@@ -39,6 +39,9 @@
 // it; `value` stays as written, and so does the state the platform restores. The members of a native
 // control (`form`, `validity`, `required`, …) come from `forms/form-control.ts`. It fires `input` and `change` when the user selects another radio.
 //
+// A `<label>` of the Root names the group, unless it has `aria-label` or `aria-labelledby`, and a click on
+// it focuses the radio that holds the tab stop.
+//
 // Imports only sibling `@statebloom/view` modules and ships no human text.
 // Rationale and trade-offs: packages/view/DESIGN.md, `radio-group.ts`.
 import { CompoundHostElement } from './compound-host-element.js';
@@ -47,6 +50,7 @@ import { ContextConsumer, ContextProvider, createContext, type Context } from '.
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { LabelName, OutsideLabelWatch, takeLabelClick } from './outside-label.js';
 import {
   effect,
   readonly,
@@ -130,6 +134,8 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
 
   readonly #items = new Set<RadioItemHandle>();
   #contextProvider: ContextProvider<RadioGroupContext> | null = null;
+  readonly #labelName = new LabelName();
+  readonly #labels = new OutsideLabelWatch(this, () => this.#nameFromLabel());
 
   readonly #context: RadioGroupContext = {
     disabled: readonly(this.#disabledSig),
@@ -214,13 +220,17 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
       );
     }
     this.addEventListener('keydown', this.#onKeydown);
+    this.addEventListener('click', this.#onLabelClick, true);
     this.connectHost();
     this.#recomputeTabStop();
     this.syncForm();
+    this.#nameFromLabel();
   }
 
   public disconnectedCallback(): void {
     this.removeEventListener('keydown', this.#onKeydown);
+    this.removeEventListener('click', this.#onLabelClick, true);
+    this.#labels.disconnect();
     this.disconnectHost();
   }
 
@@ -272,6 +282,15 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
   protected override formViolation(): ConstraintViolation | null {
     return this.formValue === null ? this.missingValue() : null;
   }
+
+  #nameFromLabel(): void {
+    this.#labelName.write(this, this.#labels.read(this.labels));
+  }
+
+  // Focus alone, on the radio that holds the tab stop: a label of the group chooses nothing.
+  readonly #onLabelClick = (event: MouseEvent): void => {
+    if (takeLabelClick(this, event) && !this.#disabledSig.peek()) this.formAnchor?.focus();
+  };
 
   #syncDisabled(): void {
     this.#disabledSig.set(this.isDisabled());

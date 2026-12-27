@@ -30,8 +30,8 @@ export {
   type ControlAdditions,
   type DeclaredElement,
   type DeclaredElementClass,
-  type OutsideLabel,
 } from './declared-element.js';
+export type { OutsideLabel } from './outside-label.js';
 export {
   declaredOptions,
   type DeclaredOptionsClass,
