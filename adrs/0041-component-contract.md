@@ -1,6 +1,6 @@
 # ADR-0041: One component contract for HTML, frameworks and TypeScript
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-26
 - Scope: the public interface of every element published by `@statebloom/ui`, and of `sb-combobox`,
   `sb-command`, `sb-overlay`, `sb-table` and `sb-virtual-list` in `@statebloom/view`: attributes,
