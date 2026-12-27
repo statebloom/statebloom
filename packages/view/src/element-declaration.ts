@@ -213,12 +213,33 @@ type FormValue<D> = D extends { readonly formValue?: infer F }
     : never
   : never;
 
+/** A required current value is given as itself or as its default, such as `value` or `defaultValue`.
+ * As parameters of a union of functions, the choices for several names are intersected. */
+type ValueOrDefault<D> =
+  D extends ElementDeclaration<infer P, infer _R, infer _E, infer Q>
+    ? {
+        [K in Q & keyof P]: P[K] extends { readonly defaultProperty: infer N extends string }
+          ? (
+              options:
+                | Record<K, NonNullable<OptionValue<P[K]>>>
+                | Record<N, NonNullable<OptionValue<P[K]>>>
+            ) => void
+          : never;
+      }[Q & keyof P] extends infer Choices
+      ? [Choices] extends [never]
+        ? unknown
+        : [Choices] extends [(options: infer All) => void]
+          ? All
+          : never
+      : never
+    : never;
+
 /**
  * The options object of a component's factory: its properties, with `rootClass` spelled `class`, and a
- * callback for each event (`onChange`, `onPageChange`). Required options are required here too, except
- * a current value, which its default can stand in for.
+ * callback for each event (`onChange`, `onPageChange`). Required options are required here too; a
+ * required current value can be given as its default instead.
  */
-export type FactoryOptions<D> = {
+export type FactoryOptions<D> = ValueOrDefault<D> & {
   [K in keyof Values<D> as K extends RequiredNames<D> ? never : K]?: Values<D>[K] | undefined;
 } & {
   [K in keyof Values<D> as K extends RequiredNames<D> ? K : never]: NonNullable<Values<D>[K]>;

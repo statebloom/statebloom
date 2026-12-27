@@ -78,7 +78,7 @@ export const section: GallerySection = {
         </div>
         <div class="gallery-stack">
           <h3 class="gallery-label">Disabled</h3>
-          <sb-combobox disabled label="Office city" value="lis" .options=${CITIES}></sb-combobox>
+          ${combobox({ disabled: true, label: 'Office city', options: CITIES, value: 'lis' })}
         </div>
       </div>
     </div>`;

@@ -1,11 +1,6 @@
 import { button } from '@statebloom/ui/button';
 import { dialog } from '@statebloom/ui/dialog';
-import {
-  command,
-  defineCommand,
-  type CommandItem,
-  type CommandItemActivateDetail,
-} from '@statebloom/view/overlays';
+import { command, defineCommand, type CommandItem } from '@statebloom/view/overlays';
 import { html, signal } from '@statebloom/view/view';
 import { readout } from '../readout.js';
 import type { GallerySection } from '../section.js';
@@ -67,14 +62,13 @@ export const section: GallerySection = {
       <div class="gallery-grid">
         <div class="gallery-stack">
           <h3 class="gallery-label">Inline, with a disabled command</h3>
-          <sb-command
-            empty-label="No matching commands"
-            label="Commands"
-            placeholder="Type a command, for example “project”"
-            .items=${COMMANDS}
-            @item-activate=${(event: CustomEvent<CommandItemActivateDetail>) =>
-              lastRun.set(event.detail.item.label)}
-          ></sb-command>
+          ${command({
+            emptyLabel: 'No matching commands',
+            items: COMMANDS,
+            label: 'Commands',
+            onItemActivate: ({ item }) => lastRun.set(item.label),
+            placeholder: 'Type a command, for example “project”',
+          })}
           ${readout('Last command', () => lastRun() || '(none)')}
         </div>
         <div class="gallery-stack">
