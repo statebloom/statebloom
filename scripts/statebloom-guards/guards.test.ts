@@ -161,6 +161,8 @@ describe('layout-animations', () => {
     // A composited keyframe object, and a layout one named only in a comment.
     'packages/ui/src/slide.ts':
       "// el.animate({ height: [0, 10] }) would re-run layout\nexport const run = (el: Element) =>\n  el.animate({ transform: ['none', 'scale(2)'] }, { duration: 200, easing: 'ease' });\n",
+    // One frame that is the first and the last: a state held for a time.
+    'packages/ui/hold.css': '@keyframes hide {\n  from,\n  to {\n    width: 1px;\n  }\n}\n',
     // Generated from the sources: not scanned.
     'packages/ui/styles.css': '.w { transition-property: width; }\n',
   };
@@ -184,6 +186,11 @@ describe('layout-animations', () => {
       'a keyframes block',
       'packages/view/src/x.css:1',
       '@keyframes grow {\n  0% { opacity: 0; }\n  100% { height: 10px; }\n}\n',
+    ],
+    [
+      'a single frame that is only the last',
+      'packages/view/src/x.css:1',
+      '@keyframes grow {\n  50%, to { height: 10px; }\n}\n',
     ],
     [
       'a Tailwind transition utility',
