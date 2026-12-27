@@ -49,12 +49,182 @@
         {
           "name": "sb-button",
           "description": "Default tag registered by `defineButton()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "label",
+              "description": "The text of the button.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "variant",
+              "description": "Visual weight.",
+              "default": "'primary'",
+              "value": {
+                "kind": "plain",
+                "type": "'primary' | 'outline' | 'ghost' | 'subtle'"
+              }
+            },
+            {
+              "name": "tone",
+              "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
+              "value": {
+                "kind": "plain",
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive'"
+              }
+            },
+            {
+              "name": "size",
+              "default": "'md'",
+              "value": {
+                "kind": "plain",
+                "type": "'sm' | 'md' | 'lg'"
+              }
+            },
+            {
+              "name": "type",
+              "description": "The native `type`.",
+              "default": "'button'",
+              "value": {
+                "kind": "plain",
+                "type": "'button' | 'submit' | 'reset'"
+              }
+            },
+            {
+              "name": "name",
+              "description": "The native `name`: with `type=\"submit\"` and `value`, part of what the form submits when this button is the submitter.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "description": "The native `value`; see `name`.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "disabled",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "loading",
+              "description": "Busy: shows a spinner over the content and stops activation. The button keeps its size, its colours and focus, so it is not natively disabled.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "form",
+              "description": "The id of the form the button belongs to, when it is outside of it.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
           "js": {
             "properties": [
               {
-                "name": "configuration",
-                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
-                "type": "ButtonConfiguration"
+                "name": "label",
+                "description": "The text of the button.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "variant",
+                "description": "Visual weight.",
+                "type": "'primary' | 'outline' | 'ghost' | 'subtle'"
+              },
+              {
+                "name": "tone",
+                "description": "Semantic intent. `accent` for the `primary` variant and `neutral` for the others when unset.",
+                "type": "'accent' | 'neutral' | 'info' | 'success' | 'warning' | 'destructive' | undefined"
+              },
+              {
+                "name": "size",
+                "type": "'sm' | 'md' | 'lg'"
+              },
+              {
+                "name": "type",
+                "description": "The native `type`.",
+                "type": "'button' | 'submit' | 'reset'"
+              },
+              {
+                "name": "name",
+                "description": "The native `name`: with `type=\"submit\"` and `value`, part of what the form submits when this button is the submitter.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "value",
+                "description": "The native `value`; see `name`.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "disabled",
+                "type": "boolean"
+              },
+              {
+                "name": "loading",
+                "description": "Busy: shows a spinner over the content and stops activation. The button keeps its size, its colours and focus, so it is not natively disabled.",
+                "type": "boolean"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "click",
+                "description": "The native event.",
+                "type": "PointerEvent"
               }
             ]
           }
@@ -353,12 +523,216 @@
         {
           "name": "sb-switch",
           "description": "Default tag registered by `defineSwitch()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "label",
+              "description": "The text beside the control, and its name.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "hide-label",
+              "description": "Hides `label` visually and keeps it as the accessible name.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "labelledby",
+              "description": "Ids of the elements that name the control, in place of `label`.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "describedby",
+              "description": "Ids of elements that describe the control.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "error-message",
+              "description": "Shown under the control while `invalid` is set, and announced when it appears.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "invalid",
+              "description": "Marks the control as invalid. The page decides when.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "name",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "value",
+              "description": "What the form submits while the switch is on.",
+              "default": "'on'",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "required",
+              "description": "The switch has to be on for its form to be valid.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "disabled",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "checked",
+              "description": "Whether the switch is on. The attribute sets `defaultChecked`, which a form reset restores.",
+              "default": "false",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            },
+            {
+              "name": "root-class",
+              "description": "Classes for the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
           "js": {
             "properties": [
               {
-                "name": "configuration",
-                "description": "The element's whole configuration. Set it as a property (`.configuration = {...}`); it is not an observed attribute.",
-                "type": "SwitchConfiguration"
+                "name": "label",
+                "description": "The text beside the control, and its name.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "hideLabel",
+                "description": "Hides `label` visually and keeps it as the accessible name.",
+                "type": "boolean"
+              },
+              {
+                "name": "labelledby",
+                "description": "Ids of the elements that name the control, in place of `label`.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "describedby",
+                "description": "Ids of elements that describe the control.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "errorMessage",
+                "description": "Shown under the control while `invalid` is set, and announced when it appears.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "invalid",
+                "description": "Marks the control as invalid. The page decides when.",
+                "type": "boolean"
+              },
+              {
+                "name": "name",
+                "type": "string | undefined"
+              },
+              {
+                "name": "value",
+                "description": "What the form submits while the switch is on.",
+                "type": "string"
+              },
+              {
+                "name": "required",
+                "description": "The switch has to be on for its form to be valid.",
+                "type": "boolean"
+              },
+              {
+                "name": "disabled",
+                "type": "boolean"
+              },
+              {
+                "name": "checked",
+                "description": "Whether the switch is on. The attribute sets `defaultChecked`, which a form reset restores.",
+                "type": "boolean"
+              },
+              {
+                "name": "defaultChecked",
+                "description": "The `checked` until it is changed, and after a form reset.",
+                "type": "boolean"
+              },
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<SwitchMessages> | undefined"
+              },
+              {
+                "name": "rootClass",
+                "description": "Classes for the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ],
+            "events": [
+              {
+                "name": "input",
+                "description": "The native event.",
+                "type": "Event"
+              },
+              {
+                "name": "change",
+                "description": "The native event.",
+                "type": "Event"
               }
             ]
           }

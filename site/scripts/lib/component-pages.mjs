@@ -68,7 +68,6 @@ export const COMPONENT_MAP = {
         'buttonClass',
         'defineButton',
         'ButtonOptions',
-        'ButtonConfiguration',
       ],
     },
   },
@@ -400,7 +399,7 @@ export const COMPONENT_MAP = {
   },
   switch: {
     elements: ['sb-switch'],
-    exports: { '@statebloom/ui/switch': ['defineSwitch', 'SwitchConfiguration'] },
+    exports: { '@statebloom/ui/switch': ['defineSwitch', 'switchControl'] },
     related: ['checkbox'],
   },
   'sync-status': {

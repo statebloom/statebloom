@@ -21,6 +21,7 @@ import { html, nothing, type TemplateResult } from 'lit-html';
 // The package's own batching `render()` wrapper (auto-batched template-bound `@event=` handlers),
 // not lit-html's raw export; the same `render` exported via `@statebloom/view`.
 import { CustomStates } from '../custom-states.js';
+import type { MessageSource } from '../element-declaration.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 
@@ -90,6 +91,20 @@ let defaultFormMessagesProvider: (() => FormMessages) | undefined;
 export function configureDefaultFormMessages(provider: (() => FormMessages) | undefined): void {
   defaultFormMessagesProvider = provider;
 }
+
+/**
+ * The form messages as the `messages` of an element declaration: what
+ * {@link configureDefaultFormMessages} provides, read again when {@link refreshMountedForms} says so.
+ */
+export const formMessageSource: MessageSource<FormMessages> = {
+  read: resolveDefaultFormMessages,
+  subscribe(listener) {
+    // A closure of its own, so that two elements sharing a listener both stay subscribed.
+    const refresh = (): void => listener();
+    mountedFormRenderers.add(refresh);
+    return () => void mountedFormRenderers.delete(refresh);
+  },
+};
 
 /** `aria-describedby` is a space-separated ID reference list, so it must be read and written as a
  * token list rather than a single string; the merge policy on `fieldErrorId` depends on telling this
@@ -258,7 +273,8 @@ function serializeJson(value: unknown): string {
 const mountedFormRenderers = new Set<() => void>();
 
 /**
- * Re-render every currently-mounted {@link FormAssociatedElement}. The application wires this to its own
+ * Re-render every currently-mounted {@link FormAssociatedElement} and every element whose text comes
+ * from {@link formMessageSource}. The application wires this to its own
  * locale-change signal (for example `i18n.on('languageChanged', refreshMountedForms)`) so a language
  * switch re-runs each mounted form's template, with no i18n dependency in this package. A form not
  * currently connected is not in the registry and is untouched.

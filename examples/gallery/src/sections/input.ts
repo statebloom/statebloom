@@ -101,7 +101,7 @@ function passwordField(): HTMLElement {
             suffixAddon: {
               content: button(
                 {
-                  on: { click: () => revealed.set(!revealed()) },
+                  onClick: () => revealed.set(!revealed()),
                   size: 'sm',
                   variant: 'ghost',
                 },
@@ -138,8 +138,8 @@ function controlledField(): HTMLElement {
   const actions = live(
     () =>
       html`<div class="gallery-row">
-        ${button({ on: { click: () => value.set('Maya Okafor') }, variant: 'outline' }, 'Reset')}
-        ${button({ on: { click: () => value.set('') }, variant: 'outline' }, 'Clear')}
+        ${button({ onClick: () => value.set('Maya Okafor'), variant: 'outline' }, 'Reset')}
+        ${button({ onClick: () => value.set(''), variant: 'outline' }, 'Clear')}
       </div>`
   );
   wrapper.append(

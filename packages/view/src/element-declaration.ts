@@ -1,0 +1,372 @@
+// `declareElement()`: the one declaration a published element is made from (ADR-0041 §1). It lists the
+// element's options, events and form behavior as plain data. The accessors and `observedAttributes`
+// (`declared-element.ts`), the option types (below), the factory (`element-factory.ts`) and the
+// manifests (`scripts/gen-element-manifests.mjs`) are all read from it.
+//
+// Rules:
+//   - An option with an attribute is an entry of `props`, written as in `defineView`; one without is an
+//     entry of `properties`. `ElementPropDeclaration` adds what `defineView` has no use for.
+//   - The manifest generator reads the call from the source text, so the entries have to be literals:
+//     a default, an object, or `enumProp([...], value)`. A list of choices may be a constant of the
+//     same module. The comment on an entry becomes its description in the manifest.
+//   - Write `/* @__PURE__ */` before the call, so a bundler can drop an element nobody uses.
+import type { TemplateResult } from 'lit-html';
+import {
+  builtinParseAttr,
+  camelToKebab,
+  type AttributeConversion,
+} from './define-view-attributes.js';
+import { duplicateAttributeError, twoChannelsError } from './define-view-definition.js';
+import type {
+  ViewEventDeclaration,
+  ViewProperties,
+  ViewPropDeclaration,
+  ViewPropValue,
+  WidenPropLiteral,
+} from './define-view-types.js';
+
+/**
+ * Rich content for an option: text, a DOM element the host built (which the host keeps updating
+ * itself), or a lit-html template. Pass an element instance in one place only: a DOM node has one
+ * parent, so using it twice moves it.
+ */
+export type ElementContent = Element | TemplateResult | string;
+
+/**
+ * One option with an attribute: a `defineView` prop declaration, plus what only a published element
+ * needs. Give it a `default`, a `type`, or both.
+ */
+export interface ElementPropDeclaration<T extends ViewPropValue = ViewPropValue> extends Partial<
+  ViewPropDeclaration<T>
+> {
+  /**
+   * Makes the option the current value of a control, and names the property that holds its default
+   * (`defaultValue`, `defaultChecked`). The attribute then sets that default, as on `<input>`.
+   */
+  readonly defaultProperty?: string;
+  /** Two attributes that set the default of a range, lower first. The value is then a pair. A pair
+   * with one attribute missing is ignored. */
+  readonly pairAttributes?: readonly [lower: string, upper: string];
+  /** The name is a member of `HTMLElement` with this same meaning (`inputMode`). Any other name
+   * that `HTMLElement` has is refused. */
+  readonly platform?: true;
+  /** The property also accepts {@link ElementContent}. The attribute takes text. */
+  readonly rich?: true;
+  /** What the option holds: text, a number, or one of a list of choices. Needed without a `default`;
+   * the option is then `undefined` until it is set. */
+  readonly type?: 'number' | 'string' | readonly [string, ...string[]];
+}
+
+/** The `props` of an element declaration: an option name mapped to its default or its declaration. */
+export type ElementProps = Record<string, ElementPropDeclaration | ViewPropValue>;
+
+/** One event: `'native'` for a platform event of that name (`input`, `change`, `click`), or
+ * `eventType<Detail>()` for a `CustomEvent`. */
+export type ElementEvents = Record<string, ViewEventDeclaration<unknown> | 'native'>;
+
+/** Built-in text an element shows or announces, and how to hear that it changed (a new locale). */
+export interface MessageSource<M extends object> {
+  /** The text now. */
+  read(): M;
+  /** Call `listener` after a change, until the returned function is called. */
+  subscribe(listener: () => void): () => void;
+}
+
+/** The control inside an element. */
+export interface ElementControl {
+  /** Selector of the native control an author may write inside the tag. Without it the element only
+   * has its attribute form. */
+  readonly authored?: string;
+  /** What an author writes inside the tag, for the message about children that cannot be used. `…`
+   * stands for the text that was found there. */
+  readonly markup?: string;
+  /** Options that belong to an authored control and are not read from the tag then. */
+  readonly native?: readonly string[];
+  /** Selector of the control the element renders itself. */
+  readonly rendered: string;
+}
+
+/** Everything public about one element. Create it with {@link declareElement}. */
+export interface ElementDeclaration<
+  P extends ElementProps = ElementProps,
+  R extends ViewProperties = ViewProperties,
+  E extends ElementEvents = ElementEvents,
+  Q extends string = string,
+  M extends object = object,
+  F extends string = string,
+  C extends boolean = boolean,
+> {
+  /** `'content'` when the children are the element's content, as in a card. Otherwise children the
+   * element cannot use are reported in development. */
+  readonly children?: 'content';
+  /** The control that takes focus, label clicks and, when an author wrote it, the element's styles. */
+  readonly control?: ElementControl;
+  /** The utility class that gives the tag its `display`. It is left out while the tag is `hidden`. */
+  readonly display?: string;
+  readonly events?: E;
+  /** The option a form submits. The factory's `onInput` and `onChange` receive it. */
+  readonly formValue?: F;
+  /** The built-in text. The element gets a `messages` property that overrides it for one instance. */
+  readonly messages?: MessageSource<M>;
+  /** Options without an attribute, mapped to their default, as in `defineView`. */
+  readonly properties?: R;
+  readonly props?: P;
+  /** Options without which the attribute form renders nothing. */
+  readonly required?: readonly Q[];
+  /** Adds `rootClass` (`root-class`), for an element that renders a root of its own. */
+  readonly rootClass?: C;
+  /** Attributes of the tag that the template reads itself and that are no options, such as `form`. */
+  readonly tagAttributes?: readonly string[];
+}
+
+/** The option and event names of a declaration, whatever they are. */
+export type AnyElementDeclaration = ElementDeclaration;
+
+type HasDefault<E> = E extends { readonly type: unknown }
+  ? E extends { readonly default: ViewPropValue }
+    ? true
+    : false
+  : true;
+type BaseValue<E> = E extends { readonly type: readonly (infer V)[] }
+  ? V
+  : E extends { readonly type: 'string' }
+    ? string
+    : E extends { readonly type: 'number' }
+      ? number
+      : E extends { readonly default: infer T }
+        ? WidenPropLiteral<T>
+        : WidenPropLiteral<E>;
+/** The value one `props` entry holds. */
+type OptionValue<E> =
+  | BaseValue<E>
+  | (E extends { readonly rich: true } ? ElementContent : never)
+  | (E extends { readonly pairAttributes: unknown } ? readonly [BaseValue<E>, BaseValue<E>] : never)
+  | (HasDefault<E> extends true ? never : undefined);
+
+type DefaultOptions<P> = {
+  -readonly [
+    K in keyof P as P[K] extends { readonly defaultProperty: infer N extends string } ? N : never
+  ]: OptionValue<P[K]>;
+};
+type MessageOptions<M> = keyof M extends never ? unknown : { messages: Partial<M> | undefined };
+type RootOptions<C> = [C] extends [true] ? { rootClass: string | undefined } : unknown;
+
+/** The properties a declaration gives its element. */
+export type ElementOptions<D> =
+  D extends ElementDeclaration<infer P, infer R, infer _E, infer _Q, infer M, infer _F, infer C>
+    ? { -readonly [K in keyof P]: OptionValue<P[K]> } & { -readonly [K in keyof R]: R[K] } & {
+        /** The `data-testid` of the element's root. */
+        testId: string | undefined; // parse-once-exempt: the text of a DOM attribute
+      } & DefaultOptions<P> &
+        MessageOptions<M> &
+        RootOptions<C>
+    : never;
+
+/** The events of a declaration. */
+export type EventsOf<D> = D extends { readonly events?: infer E } ? NonNullable<E> : never;
+
+type PascalCase<S extends string> = S extends `${infer Head}-${infer Tail}`
+  ? `${Capitalize<Head>}${PascalCase<Tail>}`
+  : Capitalize<S>;
+/** The type of the event a declaration entry describes. */
+export type DeclaredEvent<K, E> =
+  E extends ViewEventDeclaration<infer Detail>
+    ? CustomEvent<[Detail] extends [void] ? null : Detail>
+    : K extends keyof HTMLElementEventMap
+      ? HTMLElementEventMap[K]
+      : Event;
+type EventCallbacks<E, Value> = {
+  [K in keyof E & string as `on${PascalCase<K>}`]?:
+    | (K extends 'change' | 'input'
+        ? (value: Value, event: Event) => void
+        : E[K] extends ViewEventDeclaration<infer Detail>
+          ? (detail: Detail, event: DeclaredEvent<K, E[K]>) => void
+          : (event: DeclaredEvent<K, E[K]>) => void)
+    | undefined;
+};
+
+type Values<D> = Omit<ElementOptions<D>, 'rootClass'>;
+/** Required options that have no default a host could give instead. */
+type RequiredNames<D> =
+  D extends ElementDeclaration<infer P, infer _R, infer _E, infer Q>
+    ? Exclude<
+        Q,
+        { [K in keyof P]: P[K] extends { readonly defaultProperty: string } ? K : never }[keyof P]
+      >
+    : never;
+type FormValue<D> = D extends { readonly formValue?: infer F }
+  ? NonNullable<F> extends keyof ElementOptions<D>
+    ? ElementOptions<D>[NonNullable<F>]
+    : never
+  : never;
+
+/**
+ * The options object of a component's factory: its properties, with `rootClass` spelled `class`, and a
+ * callback for each event (`onChange`, `onPageChange`). Required options are required here too, except
+ * a current value, which its default can stand in for.
+ */
+export type FactoryOptions<D> = {
+  [K in keyof Values<D> as K extends RequiredNames<D> ? never : K]?: Values<D>[K] | undefined;
+} & {
+  [K in keyof Values<D> as K extends RequiredNames<D> ? K : never]: NonNullable<Values<D>[K]>;
+} & ('rootClass' extends keyof ElementOptions<D> ? { class?: string | undefined } : unknown) &
+  EventCallbacks<EventsOf<D>, FormValue<D>>;
+
+/**
+ * Declare an element's options, events and form behavior. `declaredElement()` builds its class from the
+ * result and `elementFactory()` its lit factory.
+ *
+ * ```ts
+ * export const meterDeclaration = declareElement({
+ *   display: 'contents',
+ *   props: {
+ *     label: { type: 'string' },
+ *     value: 0,
+ *     size: { type: ['sm', 'md'], default: 'md' },
+ *   },
+ *   required: ['label'],
+ *   rootClass: true,
+ * });
+ * ```
+ */
+export function declareElement<
+  const P extends ElementProps = Record<never, never>,
+  const R extends ViewProperties = Record<never, never>,
+  const E extends ElementEvents = Record<never, never>,
+  const Q extends (keyof P & string) | (keyof R & string) = never,
+  M extends object = Record<never, never>,
+  const F extends (keyof P & string) | (keyof R & string) = never,
+  const C extends boolean = false,
+>(declaration: ElementDeclaration<P, R, E, Q, M, F, C>): ElementDeclaration<P, R, E, Q, M, F, C> {
+  return declaration;
+}
+
+/** One option after {@link resolveDeclaration}: how its property and its attribute behave. */
+export interface ResolvedOption {
+  readonly attribute: string | undefined;
+  /** The choices, for the message about an invalid value. */
+  readonly choices: readonly string[] | undefined;
+  /** How text becomes a value; `undefined` for an option without an attribute. */
+  readonly conversion: AttributeConversion<ViewPropValue | undefined> | undefined;
+  /** The value when nothing was set. */
+  readonly default: unknown;
+  /** The option whose value shows until this one is written: the default of a current value. */
+  readonly fallback: string | undefined;
+  readonly kind: 'boolean' | 'number' | 'property' | 'string';
+  readonly name: string;
+  readonly pair: readonly [string, string] | undefined;
+  readonly reflect: boolean;
+  readonly rich: boolean;
+  /** Part of a control's value: read from and written to an authored control. */
+  readonly stateful: boolean;
+}
+
+/** A declaration, looked up by name. Built once per element class. */
+export interface ResolvedDeclaration {
+  readonly byAttribute: ReadonlyMap<string, ResolvedOption>;
+  readonly byName: ReadonlyMap<string, ResolvedOption>;
+  /** Factory callback name to event name. */
+  readonly callbacks: ReadonlyMap<string, string>;
+  readonly declaration: AnyElementDeclaration;
+  readonly observedAttributes: readonly string[];
+}
+
+const property = (name: string, initial: unknown): ResolvedOption => ({
+  attribute: undefined,
+  choices: undefined,
+  conversion: undefined,
+  default: initial,
+  fallback: undefined,
+  kind: 'property',
+  name,
+  pair: undefined,
+  reflect: false,
+  rich: false,
+  stateful: false,
+});
+
+/** The options one `props` entry stands for: itself, and the default it names if it is a value. */
+function resolveProp(
+  name: string,
+  entry: ElementPropDeclaration | ViewPropValue
+): readonly ResolvedOption[] {
+  const prop: ElementPropDeclaration = typeof entry === 'object' ? entry : { default: entry };
+  const { defaultProperty, type } = prop;
+  const choices = typeof type === 'object' ? type : undefined;
+  if (prop.default === undefined && type === undefined) {
+    throw new Error(`declareElement: "${name}" needs a \`default\` or a \`type\`.`);
+  }
+  const kind = (choices ? 'string' : (type ?? typeof prop.default)) as
+    | 'boolean'
+    | 'number'
+    | 'string';
+  const sample = kind === 'boolean' ? false : kind === 'number' ? 0 : '';
+  const validate = choices
+    ? (value: ViewPropValue) => choices.includes(value as string)
+    : prop.validate;
+  const option: ResolvedOption = {
+    attribute: prop.attribute ?? camelToKebab(name),
+    choices,
+    conversion: {
+      default: undefined,
+      parse: prop.parse ?? ((raw) => builtinParseAttr(raw, sample)),
+      ...(validate && { validate: validate as (value: ViewPropValue | undefined) => boolean }),
+    },
+    default: prop.default,
+    fallback: undefined,
+    kind,
+    name,
+    pair: prop.pairAttributes,
+    reflect: prop.reflect === true,
+    rich: prop.rich === true,
+    stateful: defaultProperty !== undefined,
+  };
+  return defaultProperty === undefined
+    ? [option]
+    : [
+        { ...option, name: defaultProperty },
+        { ...option, attribute: undefined, fallback: defaultProperty, pair: undefined },
+      ];
+}
+
+/** Check a declaration and index it. Throws for a mistake in it, once per element class. */
+export function resolveDeclaration(declaration: AnyElementDeclaration): ResolvedDeclaration {
+  const { events = {}, properties = {}, props = {} } = declaration;
+  const byName = new Map<string, ResolvedOption>();
+  const byAttribute = new Map<string, ResolvedOption>();
+  const add = (option: ResolvedOption): void => {
+    if (byName.has(option.name)) throw twoChannelsError('declareElement', option.name);
+    byName.set(option.name, option);
+    for (const attribute of [option.attribute, ...(option.pair ?? [])]) {
+      if (attribute === undefined) continue;
+      const other = byAttribute.get(attribute);
+      if (other !== undefined) {
+        throw duplicateAttributeError('declareElement', other.name, option.name, attribute);
+      }
+      byAttribute.set(attribute, option);
+    }
+  };
+  for (const [name, entry] of Object.entries(props)) resolveProp(name, entry).forEach(add);
+  for (const [name, initial] of Object.entries(properties)) add(property(name, initial));
+  if (declaration.messages !== undefined) add(property('messages', undefined));
+  if (declaration.rootClass === true) resolveProp('rootClass', { type: 'string' }).forEach(add);
+  resolveProp('testId', { type: 'string' }).forEach(add);
+  return {
+    byAttribute,
+    byName,
+    callbacks: new Map(
+      Object.keys(events).map((event) => [
+        `on-${event}`.replaceAll(/-([a-z])/g, (_, letter: string) => letter.toUpperCase()),
+        event,
+      ])
+    ),
+    declaration,
+    observedAttributes: [
+      ...byAttribute.keys(),
+      ...(declaration.tagAttributes ?? []),
+      'class',
+      'defer-hydration',
+      'hidden',
+    ],
+  };
+}

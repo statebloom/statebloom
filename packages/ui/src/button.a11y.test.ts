@@ -39,20 +39,20 @@ describe('button — semantics + focus', () => {
     expect(mount(button({ type: 'reset' }, 'Clear')).type).toBe('reset');
   });
 
-  it('fires on.click when clicked, and never when disabled', () => {
+  it('runs onClick when clicked, and never when disabled', () => {
     const onClick = vi.fn();
-    mount(button({ on: { click: onClick } }, 'Click')).click();
+    mount(button({ onClick: onClick }, 'Click')).click();
     expect(onClick).toHaveBeenCalledOnce();
 
     const disabledOnClick = vi.fn();
-    const disabled = mount(button({ disabled: true, on: { click: disabledOnClick } }, 'Nope'));
+    const disabled = mount(button({ disabled: true, onClick: disabledOnClick }, 'Nope'));
     expect(disabled.disabled).toBe(true);
     disabled.click();
     expect(disabledOnClick).not.toHaveBeenCalled();
   });
 
   it('applies aria-label (icon-only accessible name) and data-testid passthrough', () => {
-    const btn = mount(button({ ariaLabel: 'Delete', testId: 'button.delete' }, html`<svg></svg>`));
+    const btn = mount(button({ label: 'Delete', testId: 'button.delete' }, html`<svg></svg>`));
     expect(btn.getAttribute('aria-label')).toBe('Delete');
     expect(btn.getAttribute('data-testid')).toBe('button.delete');
   });
@@ -82,9 +82,9 @@ describe('button — loading state', () => {
     expect(btn.textContent?.trim()).toBe('Save');
   });
 
-  it('does not fire on.click while loading', () => {
+  it('does not run onClick while loading', () => {
     const onClick = vi.fn();
-    const btn = mount(button({ loading: true, on: { click: onClick } }, 'Save'));
+    const btn = mount(button({ loading: true, onClick: onClick }, 'Save'));
     btn.click();
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -97,13 +97,12 @@ describe('button — loading state', () => {
   });
 });
 
-// The real-DOM-event handler channel (`on: { click, keydown, … }`). Keyed by actual DOM event names
-// so the mapping to addEventListener is 1:1 (no React-style camelCase: it is `dblclick`, never
-// `onDoubleClick`). Activation events (`click`/`dblclick`) do not fire while loading or disabled.
-describe('button — real-DOM-event `on` channel', () => {
-  it('delivers a real MouseEvent through on.click and fires on .click()', () => {
+// The real-DOM-event handler channel (`onClick`, `onKeydown`, …). Named after the DOM events
+// (`onDblclick`, never `onDoubleClick`). Activation events (`click`/`dblclick`) do not fire while loading or disabled.
+describe('button — DOM event handlers', () => {
+  it('delivers a real MouseEvent through onClick and fires on .click()', () => {
     const onEvent = vi.fn();
-    const btn = mount(button({ on: { click: onEvent } }, 'Click'));
+    const btn = mount(button({ onClick: onEvent }, 'Click'));
     btn.click();
     expect(onEvent).toHaveBeenCalledOnce();
     const [event] = onEvent.mock.calls[0]!;
@@ -113,7 +112,7 @@ describe('button — real-DOM-event `on` channel', () => {
 
   it('delivers a real KeyboardEvent through on.keydown on a dispatched keydown', () => {
     const onEvent = vi.fn();
-    const btn = mount(button({ on: { keydown: onEvent } }, 'Type'));
+    const btn = mount(button({ onKeydown: onEvent }, 'Type'));
     btn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(onEvent).toHaveBeenCalledOnce();
     const [event] = onEvent.mock.calls[0]!;
@@ -122,17 +121,17 @@ describe('button — real-DOM-event `on` channel', () => {
     expect(event.key).toBe('Enter');
   });
 
-  it('does not fire on.click while disabled', () => {
+  it('does not run onClick while disabled', () => {
     const onEvent = vi.fn();
-    const btn = mount(button({ disabled: true, on: { click: onEvent } }, 'Nope'));
+    const btn = mount(button({ disabled: true, onClick: onEvent }, 'Nope'));
     expect(btn.disabled).toBe(true);
     btn.click();
     expect(onEvent).not.toHaveBeenCalled();
   });
 
-  it('does not fire on.click while loading', () => {
+  it('does not run onClick while loading', () => {
     const onEvent = vi.fn();
-    const btn = mount(button({ loading: true, on: { click: onEvent } }, 'Save'));
+    const btn = mount(button({ loading: true, onClick: onEvent }, 'Save'));
     btn.click();
     expect(onEvent).not.toHaveBeenCalled();
   });
@@ -302,9 +301,9 @@ describe('button — loading vs native form submission', () => {
     expect(submit).not.toHaveBeenCalled();
   });
 
-  it('on.click is not called while loading', () => {
+  it('onClick is not called while loading', () => {
     const click = vi.fn();
-    const { btn } = mountForm({ type: 'submit', loading: true, on: { click } });
+    const { btn } = mountForm({ type: 'submit', loading: true, onClick: click });
     btn.click();
     expect(click).not.toHaveBeenCalled();
   });

@@ -1,0 +1,29 @@
+// The `@statebloom/view/element` entry point: what a published element is made with (ADR-0041). The
+// elements of `@statebloom/ui` and the configurable ones of this package are declared through it, and a
+// design system built the same way can use it. An application component uses `defineView`.
+//
+// It is on no other entry point: `/view` and the root barrel stay as large as an application needs.
+export {
+  declaredElement,
+  type ControlAdditions,
+  type DeclaredElement,
+  type DeclaredElementClass,
+  type OutsideLabel,
+} from './declared-element.js';
+export type { Additions } from './element-additions.js';
+export {
+  declareElement,
+  type AnyElementDeclaration,
+  type DeclaredEvent,
+  type ElementContent,
+  type ElementControl,
+  type ElementDeclaration,
+  type ElementEvents,
+  type ElementOptions,
+  type ElementPropDeclaration,
+  type ElementProps,
+  type EventsOf,
+  type FactoryOptions,
+  type MessageSource,
+} from './element-declaration.js';
+export { elementFactory } from './element-factory.js';

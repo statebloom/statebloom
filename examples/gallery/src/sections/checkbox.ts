@@ -51,7 +51,7 @@ function acceptTerms(): TemplateResult {
           }
         ></sb-checkbox>`
     )}
-    <div>${button({ on: { click: () => submitted.set(true) } }, 'Continue')}</div>
+    <div>${button({ onClick: () => submitted.set(true) }, 'Continue')}</div>
   </div>`;
 }
 
@@ -102,7 +102,7 @@ export const section: GallerySection = {
         ${readout('State', () => value())}
         <div>
           ${button(
-            { on: { click: () => value.set('indeterminate') }, variant: 'outline' },
+            { onClick: () => value.set('indeterminate'), variant: 'outline' },
             'Set to mixed'
           )}
         </div>

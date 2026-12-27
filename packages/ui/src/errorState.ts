@@ -106,7 +106,7 @@ function errorStateActionButton(
   return button(
     {
       loading: pending,
-      on: { click: onActivate },
+      onClick: onActivate,
       size: 'sm',
       tone: 'neutral',
       variant,

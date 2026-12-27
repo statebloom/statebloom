@@ -95,7 +95,7 @@ export const section: GallerySection = {
         <h3 class="gallery-label">Command palette in a dialog</h3>
         <div class="gallery-row">
           ${button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: openPalette }, variant: 'outline' },
+            { attrs: { 'data-gallery-open': '' }, onClick: openPalette, variant: 'outline' },
             'Open command palette…'
           )}
         </div>

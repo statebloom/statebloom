@@ -82,23 +82,19 @@ export const section: GallerySection = {
         <div class="gallery-row">
           ${button(
             {
-              on: {
-                click: () => {
-                  verified.set(code() === CORRECT_CODE);
-                  failed.set(code() !== CORRECT_CODE);
-                },
+              onClick: () => {
+                verified.set(code() === CORRECT_CODE);
+                failed.set(code() !== CORRECT_CODE);
               },
             },
             'Verify'
           )}
           ${button(
             {
-              on: {
-                click: () => {
-                  code.set('');
-                  failed.set(false);
-                  verified.set(false);
-                },
+              onClick: () => {
+                code.set('');
+                failed.set(false);
+                verified.set(false);
               },
               variant: 'outline',
             },

@@ -61,7 +61,9 @@ says what it costs and when an override still loses.
 
 ### Components
 
-Kind: **element** = custom element, call the `define*` first, then set `.configuration`;
+Kind: **element** = custom element, call the `define*` first, then set `.configuration` (`button` and
+`switch` take attributes and properties instead, see
+[Attributes, properties and events](#attributes-properties-and-events));
 **template** = function returning a `TemplateResult`; **class** = function returning a Tailwind class
 string for your own markup; **handle** = imperative function returning a handle (mounts its own element).
 A module with two kinds has the same component in both forms; use the element where you do not write
@@ -76,7 +78,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `input`             | element           | `defineInput`                                                                                                                                                     | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`                                                                                                                                                  | `sb-input-otp`      |
 | `slider`            | element           | `defineSlider`                                                                                                                                                    | `sb-slider`         |
-| `switch`            | element           | `defineSwitch`                                                                                                                                                    | `sb-switch`         |
+| `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`                                                                                                                                                      | `sb-tabs`           |
 | `textarea`          | element           | `defineTextarea`                                                                                                                                                  | `sb-textarea`       |
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
@@ -206,7 +208,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-disabled` `data-dragging` `data-name` `data-thumb-index`                                                                                                                                                                                                                                           | `--surface-muted` `--accent-strong`                                                                                            | none           |
 | `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--surface-muted`                                                                                                              | none           |
 | `sb-spinner`          | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                           | `sm` `md` `lg` |
-| `sb-switch`           | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
+| `sb-switch`           | none                                                 | `data-invalid` `data-state` `data-disabled`                                                                                                                                                                                                                                                                                                                                                                                   | `--accent-strong`                                                                                                              | none           |
 | `sb-sync-status`      | none                                                 | `data-sb-sync-status` `data-phase`                                                                                                                                                                                                                                                                                                                                                                                            | none                                                                                                                           | none           |
 | `sb-tabs`             | none                                                 | `data-tab-value` `data-disabled` `data-selected`                                                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                           | none           |
 | `sb-textarea`         | `:state(loading)` `:state(readonly)` `:state(dirty)` | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                           | `sm` `md` `lg` |
@@ -1039,7 +1041,7 @@ endpoints already formatted for `locale`.
 
 Both elements are form-associated (`static formAssociated = true`): the host element submits the
 control's value through `ElementInternals`, so it reaches `new FormData(form)` and a native
-`<form method=post>` submission, like `switch`, `checkbox` and `input`. The value is the raw string
+`<form method=post>` submission, like `checkbox` and `input`. The value is the raw string
 the native counterpart submits (`<input type="date">`, `<input type="range">`), never JSON.
 
 - **The name.** A non-empty `name` attribute on the host (`<sb-slider name="volume">`) names the
@@ -1370,24 +1372,100 @@ still disable the controls natively.
 When a submit fails, focus moves to the first invalid field, or to the summary above the fields when
 no field is invalid (a failed save with no field issue from `onCommitError`).
 
+## Attributes, properties and events
+
+`<sb-button>` and `<sb-switch>` work from HTML alone. Define them once, then write them in one of two
+forms:
+
+```html
+<!-- You write the native control. The element gives it its look and what is missing around it. -->
+<sb-button tone="info"><button type="submit">Save</button></sb-button>
+<sb-switch
+  ><label>Alerts <input type="checkbox" name="alerts" checked /></label
+></sb-switch>
+
+<!-- You write attributes. The element renders the control. -->
+<sb-button tone="info" type="submit" label="Save"></sb-button>
+<sb-switch label="Alerts" name="alerts" checked></sb-switch>
+```
+
+**With your own control**, that control keeps its value, its events, its validation and its place in
+the form, and it works before the script loads. Options that belong to it (`name`, `value`, `type`,
+`disabled`, `required`, `checked`) go on the control. The element adds classes, ids in
+`aria-describedby` and the ARIA state it needs, puts them back when a framework rewrites an attribute,
+and never moves or changes your nodes. An `<sb-button>` also takes an `<a href>`, and an icon beside or
+in place of the text.
+
+**With attributes**, every option is an attribute and a property: `hide-label` and `hideLabel`. An
+invalid value gives the default, and development builds say so. `<sb-button>` needs a `label`. Loose
+text (`<sb-button>Save</sb-button>`) stays plain text, and development builds show both correct forms.
+
+```ts
+const alerts = document.querySelector('sb-switch');
+alerts.checked = true; // shown, submitted and valid at once; fires nothing
+alerts.addEventListener('change', () => save(alerts.checked));
+```
+
+- **Values.** `checked` is the state now. `defaultChecked`, which the `checked` attribute sets, is what
+  shows until something changes it and what a form reset restores. To give a switch its starting state
+  from a framework, bind `defaultChecked`; to drive it, bind `checked`.
+- **Events.** A switch fires `input` and then `change` from its tag, after `checked`, the form value and
+  the validity have changed. A button's native `click` bubbles from the button inside; it does not fire
+  while the button is disabled or `loading`. Elements have no `on…` properties.
+- **Rendering.** An option reads back at once. Several writes in one task cause one render, in a
+  microtask; await `updateComplete` before you measure or read the DOM. `focus()` renders first.
+- **Names.** `label` is visible and names the control; `hide-label` hides it from sight. `labelledby` and
+  `describedby` take ids. A `<label for>` outside a switch names it and toggles it.
+- **The tag.** `class` styles the tag, `root-class` the control inside it, and `test-id` sets the
+  `data-testid` of the control the element renders. `<sb-button>` is `display: contents`, so give a margin
+  to `root-class`. `hidden` hides the component.
+
+In a lit template, `button()` returns a bare `<button>` and `switchControl()` an `<sb-switch>`:
+
+```ts
+html`${button({ tone: 'info', onClick: save }, 'Save')}
+${switchControl({ label: 'Alerts', checked: alerts(), onChange: (on) => alerts.set(on) })}`;
+```
+
+**Server-rendered React.** Write `defer-hydration` on the tag until the component has hydrated. The
+element does nothing while the attribute is there, and a control you wrote works as plain HTML. Without
+it, an element that upgrades first adds nodes React does not expect, and React replaces them together
+with what the user has typed.
+
+```tsx
+function Alerts() {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
+  return (
+    <sb-switch defer-hydration={!hydrated}>
+      <label>
+        Alerts <input type="checkbox" name="alerts" />
+      </label>
+    </sb-switch>
+  );
+}
+```
+
+The other elements still take one `configuration` object, as the next section says.
+
 ## Elements for the template functions
 
-`button`, `card`, `spinner` and the other template functions, and the `checkboxGroup` handle, each
-have an element that renders them. It needs no lit in your code: define it once, then set its
+`card`, `spinner` and the other template functions, and the `checkboxGroup` handle, each
+have an element that renders them. (`<sb-button>` is described above.) It needs no lit in your code: define it once, then set its
 `configuration` property to the options the function takes.
 
 ```ts
-import { defineButton } from '@statebloom/ui/button';
+import { definePagination } from '@statebloom/ui/pagination';
 
-defineButton(); // registers <sb-button>
+definePagination(); // registers <sb-pagination>
 
-const save = document.createElement('sb-button');
-save.configuration = { content: 'Save plan', variant: 'primary' };
-save.addEventListener('click', () => savePlan());
-document.body.append(save);
+const pages = document.createElement('sb-pagination');
+pages.configuration = { page: 1, pageCount: 8 };
+pages.addEventListener('page-change', (event) => show(event.detail.page));
+document.body.append(pages);
 ```
 
-In React 19: `<sb-button configuration={{ content: 'Save plan' }} onClick={savePlan} />`. Set a new
+In React 19: `<sb-pagination configuration={{ page, pageCount: 8 }} onpage-change={show} />`. Set a new
 `configuration` object whenever something changes. The element updates its nodes in place, so focus
 stays where it was. `configuration` is a property and has no attribute; one assigned before the tag
 is defined is applied when it is.
@@ -1398,7 +1476,6 @@ so put nothing between its tags and pass the content in `configuration`:
 
 | Element             | Content fields                             | Events                                                                |
 | ------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
-| `sb-button`         | `content` (one, or several in order)       | the native `click`, `keydown` and so on, from the button inside       |
 | `sb-breadcrumb`     | none; `items` takes text                   | the native `click` of a crumb's `<a>`; `preventDefault()` to route it |
 | `sb-checkbox-group` | none; `items` takes text                   | `items-change`, detail `{ items }`                                    |
 | `sb-data-list`      | the `values` of an item                    | none                                                                  |
@@ -1411,7 +1488,7 @@ A content field takes a string, a DOM element you built, or a lit template. An e
 yours to update; in React, `createPortal` into it. Pass one instance in one place only, since a node
 has one parent.
 
-Callbacks (`onPageChange`, `onActivate`, `on.click`) go inside `configuration`, where a framework does
+Callbacks (`onPageChange`, `onActivate`) go inside `configuration`, where a framework does
 not mistake them for event listeners. Each has an event that fires at the same moment, so use whichever
 suits the host. The events bubble. `sb-reject-notice` has no events: `reapply` and the `store` calls do
 the work and are awaited, so they are always functions.
@@ -1423,9 +1500,8 @@ the work and are awaited, so they are always functions.
 - The element adds its class names to the tag beside yours, and puts them back when a framework
   rewrites the `class` attribute.
 - `hidden` on the tag hides the component.
-- The role and the name are on the component's own node, inside the tag for a rendering element. An
-  `aria-label` on `<sb-button>` names nothing: use `configuration.ariaLabel`. `focus()`, `blur()` and
-  `click()` on `<sb-button>` act on the native button, which submits and resets the form around it.
+- The role and the name are on the component's own node, inside the tag for a rendering element, so an
+  `aria-label` on the tag names nothing.
 - `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>` and an `<sb-empty-state>` with `announce`
   speak as their template functions do. Moving one in the page does not repeat what it said.
 - `<sb-checkbox-group>` can change its items, their order and every other option, which the handle's

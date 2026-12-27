@@ -139,9 +139,9 @@ Stateless visual primitives are **lit-html template functions**, options-first, 
 for every one, emitting `@theme`-bridged utilities:
 
 ```ts
-button({ variant: 'primary', size: 'sm', on: { click: save } }, 'Save plan');
+button({ variant: 'primary', size: 'sm', onClick: save }, 'Save plan');
 badge({ tone: 'info' }, '3 pending');
-button({ variant: 'primary', tone: 'destructive', on: { click: del } }, 'Delete project'); // generic layer HAS destructive
+button({ variant: 'primary', tone: 'destructive', onClick: del }, 'Delete project'); // generic layer HAS destructive
 card({ tone: 'neutral' }, html`<h3 class="text-lg">Frequency-selective pan</h3>`);
 ```
 
@@ -152,11 +152,52 @@ element only. Elements register via ADR-0006's guarded/prefixed path, never a ba
 `customElements.define`.
 
 Every template function also ships an element that renders it, in the same module, so that a page or
-framework without lit templates can use the component (`<sb-button>` for `button()`). Extend
-`TemplateElement`, or `ConfigurationElement` when the content is arbitrary children, from
-`packages/ui/src/configuration-element.ts`, and call the template function; write no markup in the
-element. `packages/ui/DESIGN.md`, "configuration-element.ts", has the rules for children, callbacks and
-events. In a lit template, keep using the function: it has no registration and no extra node.
+framework without lit templates can use the component (`<sb-button>` for `button()`). The element calls
+the template function and writes no markup of its own. In a lit template, keep using the function: it
+has no registration and no extra node.
+
+### An element is one declaration
+
+A new element is declared with `declareElement()` from `@statebloom/view/element`
+([ADR-0041](../adrs/0041-component-contract.md)). The declaration is the source of its attributes,
+properties, option types, factory and manifest entry:
+
+```ts
+import { declaredElement, declareElement, elementFactory } from '@statebloom/view/element';
+
+export const meterDeclaration = /* @__PURE__ */ declareElement({
+  display: 'contents',
+  props: {
+    /** The visible name. */
+    label: { type: 'string' },
+    size: { type: ['sm', 'md'], default: 'md' },
+    /** How full it is. The attribute sets `defaultValue`. */
+    value: { default: 0, defaultProperty: 'defaultValue' },
+  },
+  events: { change: 'native' },
+  formValue: 'value',
+  required: ['label'],
+  rootClass: true,
+});
+
+export class MeterElement extends /* @__PURE__ */ declaredElement(meterDeclaration) {
+  protected override template(): TemplateResult {
+    return html`<p class=${cn('text-sm', this.rootClass)}>${this.label}: ${this.value}</p>`;
+  }
+}
+
+export const meter = /* @__PURE__ */ elementFactory(MeterElement, 'meter');
+```
+
+- An option is a `props` entry as in `defineView` when it has an attribute, and a `properties` entry when
+  it does not. `type` declares one without a default. The comment on it is its description in the
+  manifest, so write it for the reader of an editor popup.
+- The manifest is read from the source text: write literals, a constant list of choices, or a spread of
+  a shared constant. `check:generated` fails when the manifests are behind.
+- `control` names the native control an author may write inside the tag; `decorate()` returns what the
+  element adds to it. `packages/ui/src/switch.ts` is the complete example.
+- An element that has not moved yet extends `TemplateElement` or `ConfigurationElement` from
+  `packages/ui/src/configuration-element.ts`. Do not add one.
 
 ### Adoption is a deletion
 
@@ -168,7 +209,7 @@ const BTN_PRIMARY = `${BTN_BASE} bg-[color:var(--accent-strong)] text-[color:var
 html`<button class=${BTN_PRIMARY} @click=${save}>Save</button>`;
 
 // after — the constants are gone; the primitive owns the tokens, utilities are @theme-bridged
-html`${button({ variant: 'primary', size: 'sm', on: { click: save } }, 'Save')}`;
+html`${button({ variant: 'primary', size: 'sm', onClick: save }, 'Save')}`;
 ```
 
 Net change per site: **the constants go, the tokens-in-template coupling goes, one legible call remains.**
@@ -1770,7 +1811,7 @@ card(
           : members().length === 0
             ? emptyState({
                 title: 'No members yet',
-                action: button({ on: { click: invite } }, 'Invite'),
+                action: button({ onClick: invite }, 'Invite'),
               })
             : html`<ul class="@container">
                 ${members().map(
@@ -1780,7 +1821,7 @@ card(
                       class="px-2 py-1 data-[selected]:bg-accent-soft"
                     >
                       ${m.name}
-                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', on: { click: () => remove(m) } }, 'Remove')}
+                      ${button({ variant: 'ghost', size: 'sm', tone: 'destructive', onClick: () => remove(m) }, 'Remove')}
                     </li>`
                 )}
               </ul>`

@@ -130,7 +130,7 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">A select and a menu inside a dialog</h3>
         <div class="gallery-row">
-          ${button({ attrs: { 'data-gallery-open': '' }, on: { click: openMove } }, 'Move task…')}
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openMove }, 'Move task…')}
           ${readout('Last action', () => lastMove())}
         </div>
       </div>

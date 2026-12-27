@@ -2,7 +2,6 @@
 // shares (`elements.test.ts`, `elements.a11y.test.ts`).
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
-import { defineButton } from './button.js';
 import { defineCard } from './card.js';
 import { defineCheckboxGroup } from './checkbox-group.js';
 import type { ConfigurationElement } from './configuration-element.js';
@@ -71,13 +70,6 @@ export const FIXTURES: readonly Fixture[] = [
     'nav',
     [{ items: crumbs, label: 'Location' }, 'Reports'],
     [{ items: [crumbs[0]!, { href: '#q', label: 'Quarterly' }], label: 'Location' }, 'Quarterly']
-  ),
-  fixture(
-    'sb-button',
-    defineButton,
-    'button',
-    [{ content: 'Save' }, 'Save'],
-    [{ content: 'Publish' }, 'Publish']
   ),
   fixture(
     'sb-card',

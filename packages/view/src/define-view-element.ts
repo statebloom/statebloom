@@ -42,6 +42,7 @@ import type {
 import { isProductionEnvironment } from './environment.js';
 import { flushTracer } from './flush-trace.js';
 import type { RunCommit } from './flush-trace-types.js';
+import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import type { ReactiveController } from './reactive-controller.js';
 // The package's own batching wrapper around `render()`, not lit-html's raw export, so this
 // element's own render effect gets the same auto-batched `@event=` handlers every consumer does.
@@ -482,85 +483,6 @@ function viewCssStates<
     el.cssStateWriter = new CustomStates(() => el.ariaDefaults.internals);
   }
   return el.cssStateWriter;
-}
-
-/**
- * Elements connected while the HTML parser was still building them, per document, waiting for
- * parsing to pass them. One observer per document watches for that (any node inserted after
- * the element in document order) and stops as soon as nothing is waiting; `DOMContentLoaded` is the
- * backstop for an element nothing follows.
- */
-interface ParserWait {
-  readonly observer: MutationObserver;
-  readonly onParsed: () => void;
-  readonly pending: Map<Element, () => void>;
-}
-
-const parserWaits = new WeakMap<Document, ParserWait>();
-
-/** True while the parser may still append children to `el`: the document is loading and nothing
- * follows `el` in document order (the parser inserts in order, so a following node means it has
- * moved past `el`'s end tag). */
-function isBeingParsed(el: Element): boolean {
-  if (el.ownerDocument.readyState !== 'loading') return false;
-  for (let node: Node | null = el; node !== null; node = node.parentNode) {
-    if (node.nextSibling !== null) return false;
-  }
-  return true;
-}
-
-function waitForParser(el: Element, resume: () => void): void {
-  const doc = el.ownerDocument;
-  let wait = parserWaits.get(doc);
-  if (wait === undefined) {
-    const onParsed = (): void => releaseParsedElements(doc);
-    const observer = new MutationObserver(onParsed);
-    observer.observe(doc, { childList: true, subtree: true });
-    doc.addEventListener('DOMContentLoaded', onParsed);
-    wait = { observer, onParsed, pending: new Map() };
-    parserWaits.set(doc, wait);
-  }
-  wait.pending.set(el, resume);
-}
-
-function stopWaitingForParser(doc: Document, wait: ParserWait): void {
-  wait.observer.disconnect();
-  doc.removeEventListener('DOMContentLoaded', wait.onParsed);
-  parserWaits.delete(doc);
-}
-
-/** Connect every waiting element parsing has passed. One element's throw does not strand the rest. */
-function releaseParsedElements(doc: Document): void {
-  const wait = parserWaits.get(doc);
-  if (wait === undefined) return;
-  const ready: Array<() => void> = [];
-  for (const [el, resume] of wait.pending) {
-    if (isBeingParsed(el)) continue;
-    wait.pending.delete(el);
-    ready.push(resume);
-  }
-  if (wait.pending.size === 0) stopWaitingForParser(doc, wait);
-  const errors: unknown[] = [];
-  for (const resume of ready) {
-    try {
-      resume();
-    } catch (error) {
-      errors.push(error);
-    }
-  }
-  if (errors.length === 1) throw errors[0];
-  if (errors.length > 1) {
-    throw new AggregateError(errors, `${errors.length} defineView element(s) failed to connect`);
-  }
-}
-
-/** Drop `el`'s wait (it disconnected first); returns whether it was waiting. */
-function cancelParserWait(el: Element): boolean {
-  const doc = el.ownerDocument;
-  const wait = parserWaits.get(doc);
-  if (wait === undefined || !wait.pending.delete(el)) return false;
-  if (wait.pending.size === 0) stopWaitingForParser(doc, wait);
-  return true;
 }
 
 /** `connectedCallback`'s body. */

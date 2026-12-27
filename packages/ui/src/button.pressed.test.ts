@@ -38,11 +38,9 @@ describe('toggle button', () => {
             {
               variant,
               attrs: { 'aria-pressed': pressed },
-              on: {
-                click: () => {
-                  pressed = !pressed;
-                  draw();
-                },
+              onClick: () => {
+                pressed = !pressed;
+                draw();
               },
             },
             'Offline'

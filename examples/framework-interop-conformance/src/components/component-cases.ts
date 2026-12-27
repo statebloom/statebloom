@@ -355,13 +355,19 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ items: [{ href: '#h', label: 'Home' }, { label: 'Users' }], label: 'Path' }, 'Users'],
     { focus: 'a' }
   ),
-  'sb-button': shown(
-    defineButton,
-    text(),
-    [{ content: 'Save' }, 'Save'],
-    [{ content: 'Publish' }, 'Publish'],
-    { focus: 'button', triggers: { click: click('button') } }
-  ),
+  // The host's own button, whose children the host changes too.
+  'sb-button': {
+    children: [node('button', { type: 'button' }, [each('span', {})])],
+    define: defineButton,
+    focus: 'button',
+    read: (element) =>
+      find(element, 'button').classList.contains('bg-info-strong') ? 'info' : 'warning',
+    states: () => [
+      { properties: { tone: 'info' }, shows: 'info' },
+      { properties: { tone: 'warning' }, shows: 'warning' },
+    ],
+    triggers: { click: click('button') },
+  },
   'sb-card': shown(
     defineCard,
     attribute('data-testid'),
@@ -703,14 +709,20 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ label: 'Loading mail' }, 'mail'],
     [{ label: 'Loading files' }, 'files']
   ),
-  'sb-switch': labelledControl(
-    defineSwitch,
-    { checked: false },
-    'onChange',
-    '[role="switch"]',
-    click('[role="switch"]'),
-    { change: click('[role="switch"]'), read: attribute('aria-checked', '[role="switch"]') }
-  ),
+  'sb-switch': {
+    define: defineSwitch,
+    focus: '[role="switch"]',
+    keeps: {
+      change: click('[role="switch"]'),
+      read: attribute('aria-checked', '[role="switch"]'),
+    },
+    read: text('label'),
+    states: () => [
+      { attributes: { name: 'alerts' }, properties: { label: 'First' }, shows: 'First' },
+      { attributes: { name: 'alerts' }, properties: { label: 'Second' }, shows: 'Second' },
+    ],
+    triggers: { change: click('[role="switch"]'), input: click('[role="switch"]') },
+  },
   'sb-sync-status': shown(
     defineSyncStatus,
     text('p'),

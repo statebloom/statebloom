@@ -69,6 +69,7 @@ describe('the heavy packages each subpath loads', () => {
   it.each([
     ['./signals', []],
     ['./view', []],
+    ['./element', []],
     ['./latency-budget', []],
     ['./forms', []],
     ['./virtual-list', []],

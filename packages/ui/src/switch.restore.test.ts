@@ -1,46 +1,34 @@
-// History/session restore hands a form-associated element back the string its `setFormValue`
-// stored: the configured value when checked, `null` when not.
+// History and session restore hand a form-associated element back the string its `setFormValue`
+// stored as the state.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { SwitchElement } from './switch.js';
+import { defineSwitch, type SwitchElement } from './switch.js';
 
-beforeAll(() => {
-  if (!customElements.get('sb-switch')) customElements.define('sb-switch', SwitchElement);
-});
+beforeAll(() => defineSwitch());
 afterEach(() => document.body.replaceChildren());
 
-function mount(checked: boolean): SwitchElement {
-  const el = document.createElement('sb-switch') as SwitchElement;
-  document.body.append(el);
-  el.configuration = { checked, label: 'Label', onChange: () => {} };
-  return el;
-}
-const control = (el: HTMLElement): HTMLElement =>
-  el.querySelector<HTMLElement>('[role="switch"]') as HTMLElement;
+const create = (checked: boolean): SwitchElement =>
+  Object.assign(document.createElement('sb-switch'), { defaultChecked: checked, label: 'Label' });
 
 describe('SwitchElement formStateRestoreCallback', () => {
-  it('restores checked from the stored value and isDirty follows', () => {
-    const el = mount(false);
-    el.formStateRestoreCallback('on', 'restore');
-    expect(control(el).getAttribute('aria-checked')).toBe('true');
-    expect(el.serializedFormValue).toBe('on');
-    expect(el.isDirty).toBe(true);
-  });
-
-  it('restores unchecked from a null state', () => {
-    const el = mount(true);
-    el.formStateRestoreCallback(null, 'restore');
-    expect(control(el).getAttribute('aria-checked')).toBe('false');
-    expect(el.serializedFormValue).toBeNull();
-    expect(el.isDirty).toBe(true);
-  });
-
-  it('keeps a state restored before the configuration is set', () => {
-    const el = document.createElement('sb-switch') as SwitchElement;
+  it.each([
+    [false, 'on', true],
+    [true, 'off', false],
+  ])('from default %s takes the state "%s"', async (initial, state, expected) => {
+    const el = create(initial);
     document.body.append(el);
-    el.formStateRestoreCallback('on', 'restore');
-    el.configuration = { checked: false, label: 'Label', onChange: () => {} };
-    expect(control(el).getAttribute('aria-checked')).toBe('true');
-    expect(el.isDirty).toBe(true);
+    el.formStateRestoreCallback(state);
+    expect(el.checked).toBe(expected);
+    await el.updateComplete;
+    expect(el.querySelector('button')!.getAttribute('aria-checked')).toBe(String(expected));
+    el.formResetCallback();
+    expect(el.checked).toBe(initial);
+  });
+
+  it('keeps a state restored before the element is in the document', () => {
+    const el = create(false);
+    el.formStateRestoreCallback('on');
+    document.body.append(el);
+    expect(el.querySelector('button')!.getAttribute('aria-checked')).toBe('true');
   });
 });

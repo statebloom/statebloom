@@ -78,12 +78,10 @@ export const section: GallerySection = {
         <div class="gallery-row">
           ${button(
             {
-              on: {
-                click: () => {
-                  const next = ITEMS.map((item) => ({ ...item, checked: item.value === 'push' }));
-                  handle.update(next);
-                  items.set(next);
-                },
+              onClick: () => {
+                const next = ITEMS.map((item) => ({ ...item, checked: item.value === 'push' }));
+                handle.update(next);
+                items.set(next);
               },
               variant: 'outline',
             },

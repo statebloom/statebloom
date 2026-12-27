@@ -168,15 +168,17 @@ that shows it, defined as described below.
 
 `src/sections/input.ts` is the complete example. Element primitives (the "element" kind in
 `packages/ui/README.md`) are inert until registered. Call the module's `define*()` with no
-argument as the first statement of `render()`, then use the default tag and set `.configuration`
-as a property binding:
+argument as the first statement of `render()`, then use the default tag. An element declared with
+`declareElement()` takes attributes and properties, and has a factory; the others take one
+`.configuration` object as a property binding:
 
 ```ts
-import { defineSwitch, type SwitchConfiguration } from '@statebloom/ui/switch';
+import { defineSwitch, switchControl } from '@statebloom/ui/switch';
 
 render: () => {
   defineSwitch(); // registers <sb-switch>
-  return html`<sb-switch .configuration=${configuration}></sb-switch>`;
+  return html`<sb-switch label="Off"></sb-switch>
+    ${switchControl({ label: 'Alerts', checked: on(), onChange: (next) => on.set(next) })}`;
 },
 ```
 
@@ -205,8 +207,8 @@ Why there:
 
 ### Accessible names
 
-Every interactive control has an accessible name: visible text, a `label` in the configuration of an
-element primitive, or `ariaLabel` (or the primitive's equivalent option) for an icon-only button.
+Every interactive control has an accessible name: visible text or the `label` of the primitive, which
+is also the name of an icon-only button.
 A demo field never omits its label to save space; use the primitive's `hideLabel` option if it has
 one. Element ids must be unique on the page: let the primitives generate theirs, and if you need an
 id of your own, prefix it with the section id (`switch-notifications`).
@@ -220,7 +222,7 @@ trigger's section and on every element the overlay added (wherever it is in the 
 presses Escape and expects it to close. For a button template, pass it through `attrs`:
 
 ```ts
-button({ attrs: { 'data-gallery-open': '' }, on: { click: () => open() } }, 'Delete project…');
+button({ attrs: { 'data-gallery-open': '' }, onClick: () => open() }, 'Delete project…');
 ```
 
 For markup you write yourself, put the attribute on the trigger element:
@@ -288,7 +290,7 @@ by `src/main.ts` before any section renders. A section uses one with `icon` from
 import { icon } from '@statebloom/view/view';
 
 button({}, icon('Download', { size: 'sm' }), 'Export'); // beside a visible label: decorative
-button({ ariaLabel: 'Add item' }, icon('Plus', { size: 'sm' })); // alone: the button carries the name
+button({ label: 'Add item' }, icon('Plus', { size: 'sm' })); // alone: the button carries the name
 ```
 
 To add a glyph, draw it on a 24 by 24 grid with `currentColor` strokes and add it to

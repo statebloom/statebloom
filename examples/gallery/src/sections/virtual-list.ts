@@ -48,7 +48,7 @@ function elementDemo(): TemplateResult {
   };
   return html`${element}
     <div class="gallery-row">
-      ${button({ on: { click: pick }, variant: 'outline' }, 'Select two from code')}
+      ${button({ onClick: pick, variant: 'outline' }, 'Select two from code')}
       ${readout('Selected', () => chosen().join(', ') || 'nothing')}
     </div>`;
 }

@@ -165,7 +165,8 @@ function createInputSignal(
   return readonly(sig);
 }
 
-function skipUpgradeAttributeReplay(el: HTMLElement, attrName: string): void {
+/** Keep the upgrade's replayed callback for `attrName` from overwriting a newer property write. */
+export function skipUpgradeAttributeReplay(el: HTMLElement, attrName: string): void {
   let names = upgradeAttributeReplaySkip.get(el);
   if (names === undefined) {
     names = new Set();
@@ -175,6 +176,12 @@ function skipUpgradeAttributeReplay(el: HTMLElement, attrName: string): void {
     queueMicrotask(() => upgradeAttributeReplaySkip.delete(el));
   }
   names.add(attrName);
+}
+
+/** Whether this callback is the replay {@link skipUpgradeAttributeReplay} asked to skip; asking
+ * uses the skip up. */
+export function isSkippedAttributeReplay(el: HTMLElement, attrName: string): boolean {
+  return upgradeAttributeReplaySkip.get(el)?.delete(attrName) === true;
 }
 
 /** `attributeChangedCallback`'s body: write an observed attribute's coerced value to its prop signal. */
@@ -190,7 +197,7 @@ export function applyAttributeChange<P extends ViewProps>(
   // so restoring the declared default here would revert the caller's own assignment.
   if (value === null && reflectingBooleanRemoval.get(el)?.has(name) === true) return;
   // The upgrade's replay of a markup attribute older than a pre-upgrade property write.
-  if (upgradeAttributeReplaySkip.get(el)?.delete(name) === true) return;
+  if (isSkippedAttributeReplay(el, name)) return;
   const defaultValue = def.defaultOf.get(key);
   if (defaultValue === undefined) return;
   // Writes the backing signal directly (never through the property setter/`reflect` path above),

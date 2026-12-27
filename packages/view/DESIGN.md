@@ -224,6 +224,60 @@ prove `:state()` matches; that needs a real engine. The view suites run in Vites
 `CustomStates` takes an accessor rather than a handle because `attachInternals()` may be called at
 most once per element: the host's single handle is owned by `AriaDefaults.internals`.
 
+## declared-element.ts
+
+The published elements share one base class because ADR-0041 gives them one contract: options as
+attributes and properties, one render per task, an authored control or a rendered one. `defineView` is
+not that base. Its `state()` and `template()` closures and its projected children serve an application
+component, while a published element is a class with methods, form callbacks and children that stay the
+author's. What the two have in common is shared as code: the attribute conversion
+(`define-view-attributes.ts`), the replay of writes from before the upgrade (`upgrade-properties.ts`,
+`define-view-inputs.ts`) and the wait for the parser (`parser-wait.ts`).
+
+**Options are plain values in one map per element**, and not a signal each as in `defineView`. A button
+has a dozen options and a page can have a thousand buttons; nothing outside the element subscribes to
+one of them. The accessors are on the prototype, so an instance pays only for the options that are set.
+
+**A write asks for a render, and the render reads everything.** `decorate()` and `template()` describe the
+whole result for the options as they are now. That makes the order of writes, a late control and a host
+that rewrites an attribute one case: render again. Records of the element's own DOM writes are dropped
+with `takeRecords()` after each render, so an observer callback always means that the host did something.
+
+**An invalid property value is treated like an invalid attribute.** Text goes through the same parser from
+both sides, so attributes, properties and the factory cannot disagree. A framework that clears a
+property with `null` or an empty string gets the default.
+
+**The additions to an authored control are recorded** (`element-additions.ts`). For `class` and
+`aria-describedby` the record is the set of names the element added. A host that rewrites the attribute
+drops at least one of them, and everything in it is then the host's. For other attributes the record is
+the value the element wrote: any other value is the author's, and a write of the same value, seen as a
+mutation record, makes it the author's too.
+
+**What the element renders ends at a comment of its own.** lit-html clears a part from its start to its
+end node. Without an end node that is the end of the tag, and with it every child the host appended
+later.
+
+**The checks run in a microtask after the render**, so children that Angular appends and properties that
+a framework sets one at a time are there. They are in `declared-element-checks.ts`, which a production
+bundle drops.
+
+**A label's click is told from a click on the tag by its place.** The platform sends the click of a
+`<label>` to the labelled element with the coordinates of the pointer, which are outside the element's
+box. The event carries nothing else that Chromium, Firefox and WebKit agree on.
+
+**The mount cost is counted**, in `packages/ui/src/declared-mount-cost.test.ts`. An element that can take
+an authored control has one `MutationObserver`, also in the rendered form, because the host may append
+the control later. Per element, before and after the two elements were declared this way:
+
+| Element              | Observers | Listeners | Attribute writes | Elements |
+| -------------------- | --------- | --------- | ---------------- | -------- |
+| `sb-button` before   | 0         | 2         | 2                | 2        |
+| `sb-button` rendered | 1         | 2         | 3                | 2        |
+| `sb-button` authored | 1         | 2         | 2                | 2        |
+| `sb-switch` before   | 1         | 5         | 11               | 4        |
+| `sb-switch` rendered | 1         | 3         | 11               | 4        |
+| `sb-switch` authored | 1         | 1         | 4                | 3        |
+
 ## define-element.ts
 
 `customElements` is one global browser registry, a platform constraint rather than a StateBloom

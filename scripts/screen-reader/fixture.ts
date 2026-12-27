@@ -37,8 +37,8 @@ const CASES: Record<string, () => TemplateResult> = {
         host
       );
     });
-    return html`${button({ on: { click: () => empty.set(true) } }, 'Filter members')}
-    ${button({ on: { click: () => renders.set(renders() + 1) } }, 'Render again')} ${host}`;
+    return html`${button({ onClick: () => empty.set(true) }, 'Filter members')}
+    ${button({ onClick: () => renders.set(renders() + 1) }, 'Render again')} ${host}`;
   },
   // One click shows a spinner and raises a toast; both are heard.
   'spinner-and-toast': () => {
@@ -50,11 +50,9 @@ const CASES: Record<string, () => TemplateResult> = {
     });
     return html`${button(
         {
-          on: {
-            click: () => {
-              loading.set(true);
-              toast.success('Changes saved.', { duration: 60_000 });
-            },
+          onClick: () => {
+            loading.set(true);
+            toast.success('Changes saved.', { duration: 60_000 });
           },
         },
         'Save and reload'
@@ -64,7 +62,7 @@ const CASES: Record<string, () => TemplateResult> = {
   // A success toast on a toaster whose timer is off stays, and is not said again.
   'toast-off': () => {
     defineToaster();
-    return html`${button({ on: { click: () => toast.success('Draft stored.') } }, 'Store draft')}
+    return html`${button({ onClick: () => toast.success('Draft stored.') }, 'Store draft')}
       <sb-toaster duration="off"></sb-toaster>`;
   },
   // A toast raised inside an open modal dialog is heard once and can be reached with F6.
@@ -82,7 +80,7 @@ const CASES: Record<string, () => TemplateResult> = {
         onClose: () => handle.destroy(),
       });
     };
-    return html`${button({ on: { click: open } }, 'Edit member…')}<sb-toaster></sb-toaster>`;
+    return html`${button({ onClick: open }, 'Edit member…')}<sb-toaster></sb-toaster>`;
   },
   // A card with a link keeps its link; a table row keeps its role.
   'context-menu': () => {

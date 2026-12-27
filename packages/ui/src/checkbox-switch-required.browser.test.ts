@@ -36,6 +36,7 @@ window.submits = 0;
 const form = document.getElementById('form');
 form.addEventListener('submit', (e) => { e.preventDefault(); window.submits += 1; });
 const base = { checked: false, required: true };
+Object.assign(document.getElementById('switch'), { label: 'Enable', name: 'enabled', required: true });
 const set = (id, config) => {
   const el = document.getElementById(id);
   const apply = (checked) => {
@@ -44,7 +45,6 @@ const set = (id, config) => {
   apply(config.checked);
 };
 set('box', { ...base, label: 'Accept terms', name: 'terms' });
-set('switch', { ...base, label: 'Enable', name: 'enabled' });
 set('optional', { checked: false, label: 'Newsletter', name: 'news' });
 window.ready = true;
 `;

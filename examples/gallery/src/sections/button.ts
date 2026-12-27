@@ -62,7 +62,7 @@ export const section: GallerySection = {
         <h3 class="gallery-label">With an icon</h3>
         <div class="gallery-row">
           ${button({}, icon('Download', { size: 'sm' }), 'Export')}
-          ${button({ ariaLabel: 'Add item', variant: 'outline' }, icon('Plus', { size: 'sm' }))}
+          ${button({ label: 'Add item', variant: 'outline' }, icon('Plus', { size: 'sm' }))}
         </div>
       </div>
       <div class="gallery-stack">
@@ -77,14 +77,12 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">As an element</h3>
         <div class="gallery-row">
-          <sb-button .configuration=${{ content: 'Save' }}></sb-button>
-          <sb-button
-            .configuration=${{
-              content: [icon('Download', { size: 'sm' }), 'Export'],
-              variant: 'outline',
-            }}
-          ></sb-button>
-          <sb-button .configuration=${{ content: 'Saving', loading: true }}></sb-button>
+          <sb-button label="Save"></sb-button>
+          <sb-button label="Saving" loading></sb-button>
+          <sb-button variant="outline">
+            <button type="button">${icon('Download', { size: 'sm' })} Export</button>
+          </sb-button>
+          <sb-button variant="ghost"><a href="#button">Permalink</a></sb-button>
         </div>
       </div>
     </div>`;

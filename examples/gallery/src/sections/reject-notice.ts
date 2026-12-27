@@ -115,8 +115,8 @@ export const section: GallerySection = {
         })
       )}
       <div class="gallery-row">
-        ${button({ on: { click: addReject }, variant: 'outline' }, 'Add a refused change')}
-        ${button({ on: { click: () => rejects.set(examples) }, variant: 'ghost' }, 'Reset')}
+        ${button({ onClick: addReject, variant: 'outline' }, 'Add a refused change')}
+        ${button({ onClick: () => rejects.set(examples), variant: 'ghost' }, 'Reset')}
       </div>
       ${readout('Last store calls', () => calls().join(', ') || 'none yet')}
       <h3 class="gallery-label">As an element</h3>

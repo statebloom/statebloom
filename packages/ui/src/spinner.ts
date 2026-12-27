@@ -6,7 +6,7 @@
 // label changes. It goes through the shared `announce()` regions, since a live region inserted with
 // its text is often silent; `aria-live="off"` keeps the node itself from speaking it a second time.
 //
-// Not i18n-aware (same convention as button.ts's `ariaLabel`/icon.ts's `ariaLabel`): the primitive
+// Not i18n-aware (same convention as button.ts's `label` and icon.ts's `ariaLabel`): the primitive
 // stays generic, so callers pass their own translated `label`; a plain "Loading" fallback covers
 // call sites that have nothing more specific to say.
 import {

@@ -30,8 +30,6 @@ import { render } from ${JSON.stringify(viewPath)};
 import { defineSwitch } from ${JSON.stringify(switchPath)};
 import { progress } from ${JSON.stringify(progressPath)};
 defineSwitch();
-document.getElementById('off').configuration = { checked: false, label: 'Off' };
-document.getElementById('on').configuration = { checked: true, label: 'On' };
 render(progress({ label: 'Upload', value: 40 }), document.getElementById('bar'));
 window.ready = true;
 `;
@@ -40,8 +38,10 @@ const fixture = `<!doctype html><meta charset="utf-8"><title>switch colours fixt
 <link rel="stylesheet" href="/styles.css">
 <body style="background:var(--app-bg);color:var(--app-fg)">
 <div style="padding:24px">
-<sb-switch id="off"></sb-switch>
-<sb-switch id="on"></sb-switch>
+<sb-switch id="off" label="Off"></sb-switch>
+<sb-switch id="on" label="On" checked></sb-switch>
+<sb-switch id="own-off"><input type="checkbox" aria-label="Off"></sb-switch>
+<sb-switch id="own-on"><input type="checkbox" aria-label="On" checked></sb-switch>
 <div id="bar" style="width:200px;margin-top:16px"></div>
 </div>
 <script type="module" src="/bundle.js"></script>`;
@@ -107,46 +107,57 @@ interface Painted {
 
 /** The computed colours of the fixture, plus probes for the named colours. Every colour is read back
  * through a canvas so oklch, system colors and `rgb()` all come out as one `rgb(r, g, b)` string. */
-const paint = (page: Page, probeNames: readonly string[]): Promise<Painted> =>
-  page.evaluate((names) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    const rgb = (value: string): string => {
-      context.clearRect(0, 0, 1, 1);
-      context.fillStyle = '#000';
-      context.fillStyle = value;
-      context.fillRect(0, 0, 1, 1);
-      const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
-      return `rgb(${r}, ${g}, ${b})`;
-    };
-    const style = (selector: string): CSSStyleDeclaration =>
-      getComputedStyle(document.querySelector(selector)!);
-    const probes: Record<string, string> = {};
-    for (const name of names) {
-      const probe = document.createElement('div');
-      probe.style.backgroundColor = name;
-      document.body.append(probe);
-      probes[name] = rgb(getComputedStyle(probe).backgroundColor);
-      probe.remove();
-    }
-    const track = (id: string): CSSStyleDeclaration => style(`#${id} [role=switch]`);
-    const thumb = (id: string): CSSStyleDeclaration => style(`#${id} [role=switch] > span`);
-    const bar = style('[role=progressbar]');
-    return {
-      barFill: rgb(style('[role=progressbar] > div').backgroundColor),
-      barOutlineColor: rgb(bar.outlineColor),
-      barOutlineWidth: bar.outlineStyle === 'none' ? 0 : Number.parseFloat(bar.outlineWidth),
-      barTrack: rgb(bar.backgroundColor),
-      offBorder: rgb(track('off').borderTopColor),
-      offBorderWidth: Number.parseFloat(track('off').borderTopWidth),
-      offThumb: rgb(thumb('off').backgroundColor),
-      offTrack: rgb(track('off').backgroundColor),
-      onThumb: rgb(thumb('on').backgroundColor),
-      onTrack: rgb(track('on').backgroundColor),
-      probes,
-    };
-  }, probeNames);
+const paint = (
+  page: Page,
+  probeNames: readonly string[],
+  ids: { readonly off: string; readonly on: string } = { off: 'off', on: 'on' }
+): Promise<Painted> =>
+  page.evaluate(
+    ([names, { off, on }]) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      const rgb = (value: string): string => {
+        context.clearRect(0, 0, 1, 1);
+        context.fillStyle = '#000';
+        context.fillStyle = value;
+        context.fillRect(0, 0, 1, 1);
+        const [r, g, b] = context.getImageData(0, 0, 1, 1).data;
+        return `rgb(${r}, ${g}, ${b})`;
+      };
+      const style = (selector: string, pseudo?: string): CSSStyleDeclaration =>
+        getComputedStyle(document.querySelector(selector)!, pseudo);
+      const probes: Record<string, string> = {};
+      for (const name of names) {
+        const probe = document.createElement('div');
+        probe.style.backgroundColor = name;
+        document.body.append(probe);
+        probes[name] = rgb(getComputedStyle(probe).backgroundColor);
+        probe.remove();
+      }
+      const track = (id: string): CSSStyleDeclaration => style(`#${id} [role=switch]`);
+      // The thumb of an authored checkbox is its `::before`.
+      const thumb = (id: string): CSSStyleDeclaration =>
+        document.querySelector(`#${id} input`) === null
+          ? style(`#${id} [role=switch] > span`)
+          : style(`#${id} input`, '::before');
+      const bar = style('[role=progressbar]');
+      return {
+        barFill: rgb(style('[role=progressbar] > div').backgroundColor),
+        barOutlineColor: rgb(bar.outlineColor),
+        barOutlineWidth: bar.outlineStyle === 'none' ? 0 : Number.parseFloat(bar.outlineWidth),
+        barTrack: rgb(bar.backgroundColor),
+        offBorder: rgb(track(off).borderTopColor),
+        offBorderWidth: Number.parseFloat(track(off).borderTopWidth),
+        offThumb: rgb(thumb(off).backgroundColor),
+        offTrack: rgb(track(off).backgroundColor),
+        onThumb: rgb(thumb(on).backgroundColor),
+        onTrack: rgb(track(on).backgroundColor),
+        probes,
+      };
+    },
+    [probeNames, ids] as const
+  );
 
 const luminance = (colour: string): number => {
   const [r = 0, g = 0, b = 0] = (colour.match(/\d+/g) ?? []).map(Number);
@@ -161,6 +172,17 @@ const contrast = (a: string, b: string): number => {
   const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
   return (light + 0.05) / (dark + 0.05);
 };
+
+/** The colour transitions have ended: of a theme change, and of the look an authored checkbox gets. */
+const settled = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => 'transitionProperty' in animation)
+        .map((animation) => animation.finished)
+    )
+  );
 
 async function open(
   browser: Browser,
@@ -177,6 +199,12 @@ async function open(
   return { context, page };
 }
 
+/** The rendered switch and the authored checkbox. */
+const IDS = [
+  { off: 'off', on: 'on' },
+  { off: 'own-off', on: 'own-on' },
+] as const;
+
 describe('switch and progress colours in chromium', () => {
   let browser: Browser | undefined;
 
@@ -188,15 +216,20 @@ describe('switch and progress colours in chromium', () => {
     await browser?.close().catch(() => undefined);
   }, scaled(30_000));
 
-  it.each(['light', 'dark', 'high-contrast', 'dark-high-contrast'])(
-    'the OFF track and its border reach 3:1 against the page in the %s theme',
-    async (theme) => {
+  it.each(
+    ['light', 'dark', 'high-contrast', 'dark-high-contrast'].flatMap((theme) =>
+      IDS.map(({ off, on }) => [theme, off, on] as const)
+    )
+  )(
+    'the OFF track and its border reach 3:1 against the page in the %s theme (#%s)',
+    async (theme, off, on) => {
       const { context, page } = await open(browser!, { viewport: { width: 600, height: 400 } });
       try {
         await page.evaluate((name) => {
           document.documentElement.dataset.theme = name;
         }, theme);
-        const painted = await paint(page, ['var(--app-bg)', 'var(--surface)']);
+        await settled(page);
+        const painted = await paint(page, ['var(--app-bg)', 'var(--surface)'], { off, on });
         const appBg = painted.probes['var(--app-bg)']!;
         const surface = painted.probes['var(--surface)']!;
         expect(painted.offBorderWidth).toBeGreaterThan(0);
@@ -213,16 +246,21 @@ describe('switch and progress colours in chromium', () => {
     scaled(30_000)
   );
 
-  it(
-    'shows the switch state and the progress fill in system colours under forced colors',
-    async () => {
+  it.each(IDS)(
+    'shows the switch state (#$off, #$on) and the progress fill in system colours under forced colors',
+    async (ids) => {
       const { context, page } = await open(browser!, {
         forcedColors: 'active',
         viewport: { width: 600, height: 400 },
       });
       try {
         expect(await page.evaluate(() => matchMedia('(forced-colors: active)').matches)).toBe(true);
-        const painted = await paint(page, ['Canvas', 'CanvasText', 'Highlight', 'HighlightText']);
+        await settled(page);
+        const painted = await paint(
+          page,
+          ['Canvas', 'CanvasText', 'Highlight', 'HighlightText'],
+          ids
+        );
         const { Canvas, CanvasText, Highlight, HighlightText } = painted.probes;
 
         expect(painted.onTrack).toBe(Highlight);

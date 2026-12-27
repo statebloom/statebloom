@@ -79,10 +79,7 @@ export const section: GallerySection = {
       <div class="gallery-stack">
         <h3 class="gallery-label">Dialog with a form control</h3>
         <div class="gallery-row">
-          ${button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: openRename } },
-            'Rename project…'
-          )}
+          ${button({ attrs: { 'data-gallery-open': '' }, onClick: openRename }, 'Rename project…')}
           ${live(() => html`<span>Current name: ${projectName()}</span>`)}
         </div>
       </div>
@@ -92,7 +89,7 @@ export const section: GallerySection = {
           ${button(
             {
               attrs: { 'data-gallery-open': '' },
-              on: { click: openDelete },
+              onClick: openDelete,
               tone: 'destructive',
               variant: 'outline',
             },

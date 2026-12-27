@@ -36,7 +36,7 @@ import {
   type OverlayElement,
   type OverlaySize,
 } from '@statebloom/view/overlays';
-import { button, type ButtonOptions } from './button.js';
+import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
 import { cn } from './cn.js';
 import { overlayFocusConfiguration } from './overlay-focus.js';
 
@@ -44,11 +44,12 @@ import { overlayFocusConfiguration } from './overlay-focus.js';
  * One footer action. Every `button()` option except its event channels is accepted verbatim
  * (`variant`/`size`/`tone`/`disabled`/`loading`/`testId`/`class`/…), so an action is styled with the
  * same vocabulary as any other button in the system; there is no parallel dialog-only enum.
- * `on` is replaced by {@link DialogAction.onSelect}, which the dialog owns. `type` defaults to
+ * The handlers are replaced by {@link DialogAction.onSelect}, which the dialog owns. An action that
+ * shows only an icon gets its name from `attrs: { 'aria-label': … }`. `type` defaults to
  * `'button'`; `type: 'submit'` with `form: '<form id>'` submits a form inside the dialog body natively
  * (constraint validation + `FormData`) even though the footer is a sibling of the body.
  */
-export interface DialogAction extends Omit<ButtonOptions, 'on'> {
+export interface DialogAction extends Omit<ButtonOptions, 'label' | keyof ButtonEventHandlers> {
   /** Visible content: a string, or any lit-renderable value (e.g. an icon plus a label). */
   readonly label: unknown;
   /**
@@ -205,14 +206,12 @@ function dialogActionButton(action: DialogAction): TemplateResult {
   return button(
     {
       ...buttonOptions,
-      on: {
-        click: () => {
-          try {
-            void Promise.resolve(onSelect()).catch(reportRejection);
-          } catch (error: unknown) {
-            reportRejection(error);
-          }
-        },
+      onClick: () => {
+        try {
+          void Promise.resolve(onSelect()).catch(reportRejection);
+        } catch (error: unknown) {
+          reportRejection(error);
+        }
       },
     },
     label

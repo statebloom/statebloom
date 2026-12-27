@@ -63,10 +63,7 @@ export const section: GallerySection = {
     return html`<div class="gallery-stack">
       <div class="gallery-row">
         ${PLACEMENTS.map(([placement, label]) =>
-          button(
-            { attrs: { 'data-gallery-open': '' }, on: { click: () => open(placement) } },
-            label
-          )
+          button({ attrs: { 'data-gallery-open': '' }, onClick: () => open(placement) }, label)
         )}
       </div>
       ${live(() => html`<p>${applied()}</p>`)}

@@ -289,7 +289,7 @@ function noticeItem<R extends RejectNoticeReject>(
       ${button(
         {
           attrs: { 'aria-describedby': textId },
-          on: { click: (event) => void resolveNotice(event, reject, retry) },
+          onClick: (event) => void resolveNotice(event, reject, retry),
           size: 'sm',
           tone: 'neutral',
           variant: 'primary',
@@ -299,7 +299,7 @@ function noticeItem<R extends RejectNoticeReject>(
       ${button(
         {
           attrs: { 'aria-describedby': textId },
-          on: { click: (event) => void resolveNotice(event, reject, discard) },
+          onClick: (event) => void resolveNotice(event, reject, discard),
           size: 'sm',
           tone: 'neutral',
           variant: 'outline',

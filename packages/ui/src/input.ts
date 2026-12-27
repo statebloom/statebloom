@@ -106,7 +106,7 @@ export type InputEnterKeyHint = 'done' | 'enter' | 'go' | 'next' | 'previous' | 
 //                  user who tabs straight to the `<input>` still hears it, not only one who reads the
 //                  page linearly.
 //   - `'action'` — a real interactive control (clear button, show/hide-password toggle) the caller
-//                  supplies fully formed (e.g. `button({ ariaLabel: 'Clear', on: { click }, variant:
+//                  supplies fully formed (e.g. `button({ label: 'Clear', onClick: clear, variant:
 //                  'ghost', size: 'sm' }, icon('X', { size: 'sm' }))`). This primitive does not
 //                  reimplement button semantics (accessible name, click handling, focus styling);
 //                  that would duplicate Button's wiring. Its only job is to place the caller's
@@ -149,7 +149,7 @@ export type InputAddon =
     }
   | {
       /** A real interactive control the caller fully wires (accessible name, click handling, its
-       * own focus styling, e.g. `button({ ariaLabel, on: { click }, variant: 'ghost', size: 'sm' },
+       * own focus styling, e.g. `button({ label, onClick: clear, variant: 'ghost', size: 'sm' },
        * icon('X', { size: 'sm' }))`). This primitive only places it outside the `<label>` and
        * leaves it exposed to assistive technology without `aria-hidden`. See the file header. */
       readonly content: TemplateResult;

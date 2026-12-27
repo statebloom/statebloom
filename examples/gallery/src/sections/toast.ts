@@ -45,7 +45,7 @@ export const section: GallerySection = {
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: { click: () => toast.success('Changes saved.', { duration: CHECKED_DURATION_MS }) },
+            onClick: () => toast.success('Changes saved.', { duration: CHECKED_DURATION_MS }),
           },
           'Show success'
         )}
@@ -53,12 +53,10 @@ export const section: GallerySection = {
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: {
-              click: () =>
-                toast.error('Could not save changes. Try again.', {
-                  duration: CHECKED_DURATION_MS,
-                }),
-            },
+            onClick: () =>
+              toast.error('Could not save changes. Try again.', {
+                duration: CHECKED_DURATION_MS,
+              }),
           },
           'Show error'
         )}
@@ -69,13 +67,11 @@ export const section: GallerySection = {
           {
             variant: 'outline',
             attrs: opens('Undo'),
-            on: {
-              click: () =>
-                toast.success('Message archived.', {
-                  action: { label: 'Undo', onClick: () => last.set('Undo') },
-                  duration: CHECKED_DURATION_MS,
-                }),
-            },
+            onClick: () =>
+              toast.success('Message archived.', {
+                action: { label: 'Undo', onClick: () => last.set('Undo') },
+                duration: CHECKED_DURATION_MS,
+              }),
           },
           'Archive message'
         )}
@@ -86,9 +82,7 @@ export const section: GallerySection = {
           {
             variant: 'outline',
             attrs: opens('Dismiss'),
-            on: {
-              click: () => toast.critical('Sync stopped. Your changes are kept on this device.'),
-            },
+            onClick: () => toast.critical('Sync stopped. Your changes are kept on this device.'),
           },
           'Show persistent error'
         )}
@@ -98,10 +92,7 @@ export const section: GallerySection = {
         ${
           // Not a check target (no `data-gallery-open`): this toast closes itself on its default
           // timer, and "Show success" above checks the same toast.
-          button(
-            { variant: 'outline', on: { click: () => toast.success('Note saved.') } },
-            'Save note'
-          )
+          button({ variant: 'outline', onClick: () => toast.success('Note saved.') }, 'Save note')
         }
       </div>
       ${readout('Last action', () => last())}

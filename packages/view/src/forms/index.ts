@@ -20,6 +20,7 @@ export {
   FormAssociatedElement,
   configureDefaultFormMessages,
   formClasses,
+  formMessageSource,
   refreshMountedForms,
   type ConstraintViolation,
   type FormMessages,

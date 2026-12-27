@@ -1,5 +1,6 @@
-// Base classes of the elements that wrap this package's template functions (`<sb-button>`,
-// `<sb-card>`, `<sb-spinner>`, …). Each element has one `configuration` property holding the
+// Base classes of the elements that wrap this package's template functions (`<sb-card>`,
+// `<sb-spinner>`, …) and are not yet declared with `declareElement()` (`@statebloom/view/element`),
+// which replaces them (ADR-0041 §6). Each element has one `configuration` property holding the
 // options of its template function, so a page that has no lit-html, or that renders through another
 // framework, gets the same markup and behavior. Design reasoning: packages/ui/DESIGN.md,
 // "configuration-element.ts".
@@ -27,14 +28,10 @@ import {
   type TemplateResult,
   upgradeProperties,
 } from '@statebloom/view/view';
+import type { ElementContent } from '@statebloom/view/element';
 import { HTMLElementBase } from './html-element-base.js';
 
-/**
- * Content a host passes to an element through `configuration`: text, a DOM element the host built
- * (which the host keeps updating itself), or a lit-html template. Pass an element instance in one
- * place only: a DOM node has one parent, so using it twice moves it.
- */
-export type ElementContent = Element | TemplateResult | string;
+export type { ElementContent } from '@statebloom/view/element';
 
 /** `content` as an option of a template function that treats a string specially. */
 export const contentOption = (content: ElementContent): TemplateResult | string =>

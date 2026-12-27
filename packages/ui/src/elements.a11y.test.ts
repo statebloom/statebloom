@@ -29,7 +29,6 @@ describe('accessibility of the elements', () => {
   });
 
   it.each<[Role, string, () => Element]>([
-    ['button', 'Close', () => mountElement('sb-button', { ariaLabel: 'Close', content: '×' })],
     ['img', '3 unread', () => mountElement('sb-badge', { ariaLabel: '3 unread' })],
     ['navigation', 'Trail', () => mountElement('sb-breadcrumb', { items: [], label: 'Trail' })],
     [

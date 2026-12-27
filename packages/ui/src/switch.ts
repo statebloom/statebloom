@@ -1,85 +1,93 @@
-// Switch primitive: an on/off control. A `FormAssociatedElement` (`formAssociated = true`) that
-// wraps one `<button type="button" role="switch">`, registered through
-// `defineElement('sb-switch', …)`. Design reasoning: packages/ui/DESIGN.md, "switch.ts".
+// Switch primitive: an on/off control, `<sb-switch>`. It gives an `<input type="checkbox">` the author
+// wrote the look and the role of a switch, or renders one `<button type="button" role="switch">` and
+// submits through `ElementInternals` (ADR-0041 §4). Design reasoning: packages/ui/DESIGN.md,
+// "switch.ts".
 //
 // Pattern: WAI-ARIA APG "Switch" (https://www.w3.org/WAI/ARIA/apg/patterns/switch/): `role="switch"`
 // with `aria-checked="true"|"false"`.
 //
 // Keyboard:
-//   Space / Enter   toggle
+//   Space / Enter   toggle (an authored checkbox: Space, as the browser does it)
 //
-// Rules:
-//   - The control is a native `<button>`, never a `tabindex` div, and always `type="button"` so it
+// Rules of the rendered control:
+//   - It is a native `<button>`, never a `tabindex` div, and always `type="button"` so it
 //     never submits a form.
 //   - Space/Enter are handled in an explicit `@keydown` that calls `preventDefault()`, which stops
 //     the button's native click so one key press toggles once. Pointer clicks reach `@click`.
-//   - Form value: `serializeFormValue` returns `value` (default `'on'`) when on and `null` when off,
-//     so an off switch is absent from `FormData`. Form participation is the host's alone, so `name`
-//     is set on the host element, not the inner button.
+//   - Form value: `value` (default `'on'`) when on and nothing when off, so an off switch is absent
+//     from `FormData`. `name` is on the tag, not on the inner button.
+//   - Events: `input`, then `change`, from the tag, after `checked`, the form value and the validity
+//     have changed. Writing `checked` fires nothing.
 //   - State: `data-state="on"|"off"`. `disabled` sets native `disabled` plus a `data-disabled`
 //     mirror.
 //   - `required`: `aria-required`, a visible ` *` after the label and `valueMissing` reported through
-//     `ElementInternals` while off (`constraintViolation`); `invalid`/`errorMessage` are
-//     consumer-owned, as on `input.ts`.
-//   - `label` is required and wired through `aria-labelledby` (a `<label for>` does not name a
-//     `<button>`); `for` stays for click-to-activate. The thumb is `aria-hidden`.
+//     `ElementInternals` while off; `invalid`/`errorMessage` are consumer-owned, as on `input.ts`.
+//   - Name: `label` wired through `aria-labelledby` (a `<label for>` does not name a `<button>`),
+//     else `labelledby`, else a `<label>` outside. The thumb is `aria-hidden`.
+//   - The other standard form members (`form`, `validity`, …) come with the mixin of #560.
 import {
+  type ControlAdditions,
+  declaredElement,
+  declareElement,
+  elementFactory,
+  type MessageSource,
+} from '@statebloom/view/element';
+import { type FormMessages, formMessageSource } from '@statebloom/view/forms';
+import {
+  defineElement,
   html,
   ifDefined,
   nothing,
-  setDefaultDisplay,
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
 } from '@statebloom/view/view';
+import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
 import { fieldErrorMessage, fieldLabel } from './field-label.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
-import { defineElement } from '@statebloom/view/view';
-import {
-  type ConstraintViolation,
-  FormAssociatedElement,
-  type FormSchemaResult,
-} from '@statebloom/view/forms';
 
-/** Configuration for `<sb-switch>`. */
-export interface SwitchConfiguration {
-  /** Controlled checked state. */
-  readonly checked: boolean;
-  /**
-   * Escape-hatch extra classes on the switch control: **the override contract** (§2/§9). Merged
-   * last through `cn`. Once `@statebloom/ui/merge` is loaded, a conflicting consumer utility
-   * deterministically beats the primitive's own default.
-   */
-  readonly class?: string;
-  readonly disabled?: boolean;
-  /** Shown under the control while `invalid` is set; announced when it appears and named by
-   * `aria-describedby`. Consumer-owned, like `sb-input`'s. */
-  readonly errorMessage?: string;
-  /** Visually hides the self-owned `label` (`sr-only`) while keeping it in the accessibility tree via
-   * `aria-labelledby`; see `combobox`/`slider`'s `hideLabel`. */
-  readonly hideLabel?: boolean;
-  /** Consumer-owned validity, like `sb-input`'s: sets `aria-invalid` on the control and the
-   * bare-presence `data-invalid` on the host (ADR-0008). */
-  readonly invalid?: boolean;
-  /** Required accessible name, rendered as an associated `<label>` (see file header). */
-  readonly label: string;
-  readonly name?: string;
-  /** Called with the new checked state on every toggle (keyboard or pointer). */
-  readonly onChange?: (checked: boolean) => void;
-  /** The switch must be on for the owning form to be valid: sets `aria-required`, shows a visible
-   * ` *` after the label (hidden from assistive tech), and fails `form.checkValidity()` with
-   * `valueMissing` while off (so a native submit is blocked and the control is focused). */
-  readonly required?: boolean;
-  readonly testId?: string;
-  /** The value contributed to the owning form when checked. Defaults to `'on'`, the same default a
-   * native `<input type="checkbox">` without an explicit `value` contributes. */
-  readonly value?: string;
-}
+/** The built-in text of `<sb-switch>`: what the browser shows when a required switch is off. */
+export type SwitchMessages = Pick<FormMessages, 'invalid' | 'validationSummary'>;
 
-interface SwitchDraft {
-  checked: boolean;
-}
+const switchMessages: MessageSource<SwitchMessages> = formMessageSource;
+
+/** What `<sb-switch>` and `switchControl()` take. */
+export const switchDeclaration = /* @__PURE__ */ declareElement({
+  display: 'inline-flex',
+  props: {
+    /** The text beside the control, and its name. */
+    label: { type: 'string' },
+    /** Hides `label` visually and keeps it as the accessible name. */
+    hideLabel: false,
+    /** Ids of the elements that name the control, in place of `label`. */
+    labelledby: { type: 'string' },
+    /** Ids of elements that describe the control. */
+    describedby: { type: 'string' },
+    /** Shown under the control while `invalid` is set, and announced when it appears. */
+    errorMessage: { type: 'string' },
+    /** Marks the control as invalid. The page decides when. */
+    invalid: false,
+    name: { type: 'string', reflect: true },
+    /** What the form submits while the switch is on. */
+    value: 'on',
+    /** The switch has to be on for its form to be valid. */
+    required: { default: false, reflect: true },
+    disabled: { default: false, reflect: true },
+    /** Whether the switch is on. The attribute sets `defaultChecked`, which a form reset restores. */
+    checked: { default: false, defaultProperty: 'defaultChecked' },
+  },
+  events: { input: 'native', change: 'native' },
+  formValue: 'checked',
+  messages: switchMessages,
+  rootClass: true,
+  control: {
+    authored: 'input[type="checkbox"]',
+    markup: '<label>… <input type="checkbox"></label>',
+    native: ['name', 'value', 'required', 'disabled', 'checked'],
+    rendered: '[role="switch"]',
+  },
+});
 
 // `group` + `group-data-[state=…]` lets the child thumb react to the track's own `data-state` without
 // a second attribute write (Tailwind's arbitrary-variant group-data selector, same primitive as any
@@ -152,7 +160,11 @@ const DENSITY_EXEMPT_CLASS = '[--spacing:0.25rem]';
 // explicit ones (a SystemColor the author names is left alone): ON is `Highlight` with a
 // `HighlightText` thumb, OFF is `Canvas` with a `CanvasText` border and thumb. The thumb position
 // still shows state without colour; the colours make the two states differ in contrast too.
-const trackBase = `group relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 transition-colors duration-fast ease-standard [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50 data-[state=off]:border-border-control data-[state=off]:bg-border-control data-[state=on]:border-transparent data-[state=on]:bg-[color:var(--accent-strong)] forced-colors:data-[state=off]:bg-[Canvas] forced-colors:data-[state=off]:[border-color:CanvasText] forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:[border-color:Highlight]`;
+const trackShape = `relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARGET_SIZE_MIN_BLOCK_CLASS} w-11 shrink-0 cursor-pointer items-center rounded-full border p-0 transition-colors duration-fast ease-standard [direction:ltr] [[dir=rtl]_&:not([dir=rtl]_[dir=ltr]_*)]:-scale-x-100 focus:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface disabled:cursor-not-allowed disabled:opacity-50`;
+const trackBase = `group ${trackShape} data-[state=off]:border-border-control data-[state=off]:bg-border-control data-[state=on]:border-transparent data-[state=on]:bg-[color:var(--accent-strong)] forced-colors:data-[state=off]:bg-[Canvas] forced-colors:data-[state=off]:[border-color:CanvasText] forced-colors:data-[state=on]:bg-[Highlight] forced-colors:data-[state=on]:[border-color:Highlight]`;
+// The same track on a checkbox the author wrote: `:checked` in place of `data-state`, and the thumb is
+// the `::before` box, which every engine draws on a checkbox without its native appearance.
+const authoredTrack = `appearance-none m-0 ${trackShape} border-border-control bg-border-control checked:border-transparent checked:bg-[color:var(--accent-strong)] forced-colors:bg-[Canvas] forced-colors:[border-color:CanvasText] forced-colors:checked:bg-[Highlight] forced-colors:checked:[border-color:Highlight]`;
 // RTL posture (design_system_authoring.md §5j): the thumb's `translate-x-*` travel is a justified
 // physical exception. CSS has no logical `translate`, and re-expressing the travel as an
 // `inset-inline-start` animation would give up `transition-transform`'s compositor-only animation.
@@ -177,128 +189,131 @@ const trackBase = `group relative inline-flex ${DENSITY_EXEMPT_CLASS} h-6 ${TARG
 // padding, which moves the thumb's static origin.
 const thumbBase =
   'pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-surface shadow ring-0 transition-transform duration-fast ease-standard motion-reduce:transition-none group-data-[state=on]:translate-x-5 forced-colors:bg-[CanvasText] forced-colors:group-data-[state=on]:bg-[HighlightText]';
+const authoredThumb =
+  'before:pointer-events-none before:inline-block before:h-5 before:w-5 before:translate-x-0.5 before:rounded-full before:bg-surface before:shadow before:transition-transform before:duration-fast before:ease-standard motion-reduce:before:transition-none checked:before:translate-x-5 forced-colors:before:bg-[CanvasText] forced-colors:checked:before:bg-[HighlightText]';
+const labelClass = 'text-sm font-semibold text-app-fg';
 
 const isToggleKey = (key: string): boolean => key === ' ' || key === 'Spacebar' || key === 'Enter';
 
 let switchSeq = 0;
 
-/** `<sb-switch>`: a form-associated on/off switch. */
-export class SwitchElement extends FormAssociatedElement<
-  SwitchConfiguration,
-  SwitchDraft,
-  boolean
-> {
+/**
+ * `<sb-switch>`: an on/off control for a form, in one of two forms.
+ *
+ * ```html
+ * <sb-switch><label>Alerts <input type="checkbox" name="alerts" checked></label></sb-switch>
+ * <sb-switch label="Alerts" name="alerts" checked></sb-switch>
+ * ```
+ *
+ * In the first the author writes a native checkbox, which owns its state, its events and its form
+ * value; the element gives it the look and the role of a switch. In the second the element renders the
+ * control, submits `value` under `name` while it is on, and fires `input` and `change` from the tag
+ * after the user toggled it. `checked` reads and writes the state in both.
+ */
+export class SwitchElement extends /* @__PURE__ */ declaredElement(switchDeclaration) {
+  public static readonly formAssociated = true;
   readonly #switchId = `sb-switch-${(switchSeq += 1)}`;
+  /** The control's name, for the validity message. */
+  #name = '';
 
-  public override connectedCallback(): void {
-    // Light-DOM custom elements are inline by default; an inline-flex host keeps the control and its
-    // label sitting alongside surrounding content (same imperative, no-shared-stylesheet idiom as
-    // `input.ts`/`slider.ts`).
-    setDefaultDisplay(this, 'inline-flex');
-    // The error message wraps onto its own line under the control.
-    this.style.flexWrap = 'wrap';
-    super.connectedCallback();
+  // The browser calls this when the `disabled` attribute or an ancestor `<fieldset>` changes whether
+  // the element is disabled. The argument is not used: when the attribute is removed while the
+  // element upgrades, WebKit reports `false` and then a stale `true`.
+  public formDisabledCallback(_disabled: boolean): void {
+    this.requestUpdate();
   }
 
-  // `required` is not a native attribute on the `<button role="switch">`, so the host reports a
-  // missing value through `ElementInternals` (the base re-reads this after every render).
-  protected override constraintViolation(draft: SwitchDraft): ConstraintViolation | null {
-    const config = this.currentConfiguration;
-    if (config.required !== true || config.disabled === true || draft.checked) return null;
+  public formResetCallback(): void {
+    this.resetValues();
+  }
+
+  public formStateRestoreCallback(state: File | FormData | string | null): void {
+    if (typeof state === 'string') this.checked = state === 'on';
+  }
+
+  protected override optionChanged(): void {
+    if (this.isActive) this.#syncForm();
+  }
+
+  protected override updated(): void {
+    this.toggleAttribute(
+      'data-invalid',
+      this.control === null ? this.invalid : this.control.hasAttribute('data-invalid')
+    );
+    this.#syncForm();
+  }
+
+  /** An authored checkbox submits and validates itself. */
+  #syncForm(): void {
+    const { checked, control, internals } = this;
+    if (control !== null) {
+      internals.setFormValue(null);
+      internals.setValidity({});
+      return;
+    }
+    internals.setFormValue(checked ? this.value : null, checked ? 'on' : 'off');
+    if (!this.required || checked) {
+      internals.setValidity({});
+      return;
+    }
+    const { invalid, validationSummary } = this.text;
+    internals.setValidity(
+      { valueMissing: true },
+      invalid(this.#name, { message: '', path: ['checked'] }) || validationSummary,
+      this.focusTarget ?? undefined
+    );
+  }
+
+  protected override decorateTag(): { readonly class: string } {
+    // The error message wraps onto its own line under the control.
+    return { class: 'flex-wrap' };
+  }
+
+  protected override decorate(): ControlAdditions {
+    const errorId = this.#errorId;
     return {
-      anchor: this.querySelector<HTMLElement>('[role="switch"]') ?? undefined,
-      flags: { valueMissing: true },
-      message: this.messages().invalid(config.label, { message: '', path: ['checked'] }),
+      attributes: { 'aria-invalid': this.invalid ? 'true' : undefined, role: 'switch' },
+      class: cn(authoredTrack, authoredThumb, this.rootClass),
+      content: this.#error(errorId),
+      describedBy: [this.describedby, errorId],
+      labelClass: cn('inline-flex items-center gap-2', labelClass),
     };
   }
 
-  protected createDraft(configuration: SwitchConfiguration): SwitchDraft {
-    return { checked: configuration.checked };
-  }
-
-  /**
-   * A switch is a state-shaped primitive, like `checkbox.ts`: its configuration identity is
-   * `checked`, the field `createDraft` reads, so a caller-pushed change rebuilds the draft and its
-   * reset baseline. Everything else keeps the draft, so the user's choice survives; the
-   * same-identity path still re-derives the submitted value, validity and rendering.
-   */
-  protected override configurationIdentity(configuration: SwitchConfiguration): unknown {
-    return configuration.checked;
-  }
-
-  protected fieldLabel(): string {
-    return this.currentConfiguration.label;
-  }
-
-  // A switch has no internal domain validation; the boolean is always well-formed.
-  protected parseDraft(draft: SwitchDraft): FormSchemaResult<boolean> {
-    return { data: draft.checked, success: true };
-  }
-
-  protected commitValue(): void {
-    // No submit affordance of its own; the value flows to any associated form via ElementInternals
-    // (the base's `syncFormValue`, driven by `serializeFormValue` below). Nothing to do here, the
-    // same no-op as `input.ts`.
-  }
-
-  // Checkbox-shaped form semantics: present (the configured value, default `'on'`) when checked,
-  // absent (`null`) when unchecked, never an empty string. See packages/ui/DESIGN.md for why this is the host's
-  // own value rather than a native descendant's.
-  protected override serializeFormValue(draft: SwitchDraft): string | null {
-    // A configuration-disabled control contributes nothing, like a native disabled control.
-    if (this.currentConfiguration.disabled === true || !draft.checked) return null;
-    return this.currentConfiguration.value ?? 'on';
-  }
-
-  // The stored form value is the configured value when on and absent when off (above), so a
-  // restored state is "on" iff it is present.
-  protected override restoreDraft(_draft: SwitchDraft, state: string | null): SwitchDraft {
-    return { checked: state !== null };
-  }
-
-  protected template(): TemplateResult {
-    const config = this.currentConfiguration;
-    const checked = this.draft.checked;
-    const disabled = this.isDisabled() || config.disabled === true;
-    const state = checked ? 'on' : 'off';
+  protected override template(): TemplateResult {
+    const { checked, label, labelledby } = this;
+    // The attribute too: a disabled `<fieldset>` does not set it.
+    const disabled = this.disabled || this.matches(':disabled');
     const labelId = `${this.#switchId}-label`;
-    const errorId = `${this.#switchId}-error`;
-    const invalid = config.invalid === true;
-    const showError = invalid && Boolean(config.errorMessage);
-    // ADR-0008: mirror validity onto the host as a bare-presence data attribute (absent when valid).
-    this.toggleAttribute('data-invalid', invalid);
-
-    // Form participation flows through this host element's own `name` content attribute (see file
-    // header); the inner `<button>` stays nameless/valueless (`type="button"`, no `name`).
-    if (config.name) {
-      this.setAttribute('name', config.name);
-    } else {
-      this.removeAttribute('name');
-    }
-
+    const errorId = this.#errorId;
+    const outside =
+      label === undefined && labelledby === undefined ? this.outsideLabel() : undefined;
+    this.#name = label ?? outside?.text ?? '';
     return html`
-      ${fieldLabel({
-        class: cn(
-          config.hideLabel
-            ? visuallyHiddenClass()
-            : 'me-2 self-center text-sm font-semibold text-app-fg'
-        ),
-        for: this.#switchId,
-        id: labelId,
-        label: config.label,
-        required: config.required,
-      })}
+      ${
+        label === undefined
+          ? nothing
+          : fieldLabel({
+              class: this.hideLabel ? visuallyHiddenClass() : cn('me-2 self-center', labelClass),
+              for: this.#switchId,
+              id: labelId,
+              label,
+              required: this.required,
+            })
+      }
       <button
         aria-checked=${checked ? 'true' : 'false'}
-        aria-describedby=${showError ? errorId : nothing}
-        aria-invalid=${ifDefined(invalid ? 'true' : undefined)}
-        aria-labelledby=${labelId}
-        aria-required=${ifDefined(config.required === true ? 'true' : undefined)}
-        class=${cn(trackBase, config.class)}
-        data-state=${state}
-        data-testid=${config.testId ?? nothing}
+        aria-describedby=${composeDescribedBy(this.describedby, errorId) ?? nothing}
+        aria-invalid=${ifDefined(this.invalid ? 'true' : undefined)}
+        aria-label=${outside !== undefined && outside.ids === undefined ? outside.text : nothing}
+        aria-labelledby=${labelledby ?? (label === undefined ? (outside?.ids ?? nothing) : labelId)}
+        aria-required=${ifDefined(this.required ? 'true' : undefined)}
+        class=${cn(trackBase, this.rootClass)}
+        data-state=${checked ? 'on' : 'off'}
+        data-testid=${this.testId ?? nothing}
+        ?autofocus=${this.autofocus}
         ?data-disabled=${disabled}
-        ?data-invalid=${invalid}
+        ?data-invalid=${this.invalid}
         ?disabled=${disabled}
         id=${this.#switchId}
         role="switch"
@@ -308,32 +323,43 @@ export class SwitchElement extends FormAssociatedElement<
       >
         <span aria-hidden="true" class=${thumbBase}></span>
       </button>
-      ${showError ? fieldErrorMessage(errorId, config.errorMessage!, 'basis-full') : nothing}
+      ${this.#error(errorId)}
     `;
   }
 
+  /** The id of the error text, while it shows. */
+  get #errorId(): string | undefined {
+    return this.invalid && this.errorMessage ? `${this.#switchId}-error` : undefined;
+  }
+
+  #error(id: string | undefined): TemplateResult | typeof nothing {
+    return id === undefined ? nothing : fieldErrorMessage(id, this.errorMessage!, 'basis-full');
+  }
+
   readonly #toggle = (): void => {
-    const config = this.currentConfiguration;
-    if (this.isDisabled() || config.disabled) return;
-    const next = !this.draft.checked;
-    this.updateDraft({ checked: next });
-    config.onChange?.(next);
+    if (this.disabled || this.matches(':disabled')) return;
+    this.checked = !this.checked;
+    this.emit('input');
+    this.emit('change');
   };
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
     if (!isToggleKey(event.key)) return;
-    // A held key repeats `keydown`; one physical press toggles once. Cancelling the repeat also
-    // stops the browser activating the inner button on it.
-    if (event.repeat) {
-      event.preventDefault();
-      return;
-    }
-    // Suppress the browser's own native Enter/Space activation (see file header) so exactly one
-    // toggle happens per key press, in both real browsers and this repo's jsdom unit tests.
+    // Stops the browser activating the button as well, also on the repeats of a held key, of which
+    // only the first press toggles.
     event.preventDefault();
-    this.#toggle();
+    if (!event.repeat) this.#toggle();
   };
 }
+
+/**
+ * `<sb-switch>` for a lit template. `onChange` and `onInput` receive the new state:
+ *
+ * ```ts
+ * switchControl({ checked: alerts(), label: 'Alerts', onChange: (on) => alerts.set(on) });
+ * ```
+ */
+export const switchControl = /* @__PURE__ */ elementFactory(SwitchElement, 'switch');
 
 /** StateBloom's default tag for the switch (the `sb-*` prefix, ADR-0006 §2). Pass an explicit tag
  * to {@link defineSwitch} to register under another. */

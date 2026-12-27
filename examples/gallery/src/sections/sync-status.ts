@@ -26,7 +26,7 @@ export const section: GallerySection = {
     };
     const pressed = (label: string, on: () => boolean, click: () => void): HTMLElement =>
       live(() =>
-        button({ attrs: { 'aria-pressed': on() }, on: { click }, variant: 'outline' }, label)
+        button({ attrs: { 'aria-pressed': on() }, onClick: click, variant: 'outline' }, label)
       );
     return html`<div class="gallery-stack">
       ${live(() =>
@@ -38,7 +38,7 @@ export const section: GallerySection = {
         })
       )}
       <div class="gallery-row">
-        ${button({ on: { click: () => pending.set(pending() + 1) }, variant: 'outline' }, 'Make a change')}
+        ${button({ onClick: () => pending.set(pending() + 1), variant: 'outline' }, 'Make a change')}
         ${pressed(
           'Offline',
           () => offline(),
@@ -56,12 +56,10 @@ export const section: GallerySection = {
         )}
         ${button(
           {
-            on: {
-              click: () => {
-                pending.set(0);
-                retrying.set(0);
-                unanswered.set(0);
-              },
+            onClick: () => {
+              pending.set(0);
+              retrying.set(0);
+              unanswered.set(0);
             },
             variant: 'ghost',
           },

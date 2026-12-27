@@ -21,7 +21,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-type Control = HTMLElement & { configuration: object; disabled: boolean };
+type Control = HTMLElement & {
+  configuration: object;
+  disabled: boolean;
+  readonly updateComplete?: Promise<void>;
+};
+
+/** A render of the host: the options again, through `configuration` or as properties. */
+const configure = (el: Control, options: object): void => {
+  if (el.localName === 'sb-switch') Object.assign(el, options);
+  else el.configuration = { ...options };
+};
 
 const toggle = { checked: true, label: 'Sync', name: 'field' };
 const text = { label: 'Note', name: 'field', value: '123' };
@@ -55,9 +65,10 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     fieldset.append(el);
     form.append(fieldset);
     document.body.append(form);
-    el.configuration = configuration;
+    configure(el, configuration);
 
-    const expectState = (disabled: boolean): void => {
+    const expectState = async (disabled: boolean): Promise<void> => {
+      await el.updateComplete;
       const controls = [...el.querySelectorAll('button, input, textarea')];
       expect(controls.length).toBeGreaterThan(0);
       expect(controls.map((control) => control.matches(':disabled'))).toEqual(
@@ -68,59 +79,60 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     return { el, expectState, fieldset };
   }
 
-  it('is the same through the property and the attribute', () => {
+  it('is the same through the property and the attribute', async () => {
     const { el, expectState } = mount();
-    expectState(false);
+    await expectState(false);
 
     el.disabled = true;
     expect(el.hasAttribute('disabled')).toBe(true);
-    expectState(true);
-    el.configuration = { ...configuration }; // a render with the property set
-    expectState(true);
+    await expectState(true);
+    configure(el, configuration); // a render with the property set
+    await expectState(true);
 
     el.disabled = false;
     expect(el.hasAttribute('disabled')).toBe(false);
-    expectState(false);
+    await expectState(false);
     el.disabled = true;
-    expectState(true);
+    await expectState(true);
 
     el.removeAttribute('disabled');
     expect(el.disabled).toBe(false);
-    expectState(false);
+    await expectState(false);
     el.setAttribute('disabled', '');
     expect(el.disabled).toBe(true);
-    expectState(true);
+    await expectState(true);
   });
 
-  it('stays disabled in a disabled fieldset, whatever its own attribute says', () => {
+  it('stays disabled in a disabled fieldset, whatever its own attribute says', async () => {
     const { el, expectState, fieldset } = mount();
     fieldset.disabled = true;
     expect(el.disabled).toBe(false);
-    expectState(true);
+    await expectState(true);
 
     el.disabled = true;
     el.disabled = false;
-    expectState(true);
+    await expectState(true);
     el.setAttribute('disabled', '');
     el.removeAttribute('disabled');
-    expectState(true);
-    el.configuration = { ...configuration };
-    expectState(true);
+    await expectState(true);
+    configure(el, configuration);
+    await expectState(true);
 
     fieldset.disabled = false;
-    expectState(false);
+    await expectState(false);
   });
 
   it.each([false, true])(
     'follows the property after markup with `disabled`, in a disabled fieldset: %s',
-    (inDisabledFieldset) => {
+    async (inDisabledFieldset) => {
       document.body.innerHTML = `<form><fieldset><${tag} name="field" disabled></${tag}></fieldset></form>`;
       const fieldset = document.querySelector('fieldset')!;
       fieldset.disabled = inDisabledFieldset;
       const el = document.querySelector(tag) as unknown as Control;
-      el.configuration = configuration;
+      configure(el, configuration);
 
       el.disabled = false;
+      await el.updateComplete;
       const controls = [...el.querySelectorAll('button, input, textarea')];
       expect(controls.map((control) => control.matches(':disabled'))).toEqual(
         controls.map(() => inDisabledFieldset)
@@ -128,7 +140,8 @@ describe.each(cases)('<%s> disabled', (tag, configuration) => {
     }
   );
 
-  it('leaves the property alone for `configuration.disabled`', () => {
+  // `sb-switch` has no `configuration`.
+  it.skipIf(tag === 'sb-switch')('leaves the property alone for `configuration.disabled`', () => {
     const { el } = mount();
     el.configuration = { ...configuration, disabled: true };
     expect(el.disabled).toBe(false);

@@ -234,7 +234,10 @@ export const INVALID_ATTRIBUTE_VALUE = {
   name: 'INVALID_ATTRIBUTE_FALLBACK',
   rewrite:
     'Pass a value the prop declaration accepts (its parse and validate), or remove the attribute to use the declared default.',
-  sources: ['packages/view/src/define-view-attributes.ts'],
+  sources: [
+    'packages/view/src/define-view-attributes.ts',
+    'packages/view/src/declared-element-checks.ts',
+  ],
   title: 'Invalid attribute value',
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-attribute-value',
 } as const satisfies DiagnosticEntry;
@@ -308,6 +311,41 @@ export const INVALID_CSS_STATE_NAME = {
   url: 'https://docs.statebloom.dev/diagnostics/#invalid-css-state-name',
 } as const satisfies DiagnosticEntry;
 
+/** SB309: a required option of a published element that nobody set. */
+export const MISSING_REQUIRED_OPTION = {
+  anchor: 'missing-required-option',
+  code: 'SB309',
+  name: 'MISSING_REQUIRED_OPTION',
+  rewrite:
+    'Set the options the message names, as attributes or as properties in the task that adds the element.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Required option not set',
+  url: 'https://docs.statebloom.dev/diagnostics/#missing-required-option',
+} as const satisfies DiagnosticEntry;
+
+/** SB310: children a published element has no use for. */
+export const UNUSABLE_CHILDREN = {
+  anchor: 'unusable-children',
+  code: 'SB310',
+  name: 'UNUSABLE_CHILDREN',
+  rewrite:
+    'Write the native control inside the tag, or leave the tag empty and set its label attribute, as the message shows.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Children the element cannot use',
+  url: 'https://docs.statebloom.dev/diagnostics/#unusable-children',
+} as const satisfies DiagnosticEntry;
+
+/** SB311: an option written on the tag that belongs to the native control inside it. */
+export const OPTION_OF_AUTHORED_CONTROL = {
+  anchor: 'option-of-authored-control',
+  code: 'SB311',
+  name: 'OPTION_OF_AUTHORED_CONTROL',
+  rewrite: 'Move the attribute from the tag to the native control you wrote inside it.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Option of the control written on the tag',
+  url: 'https://docs.statebloom.dev/diagnostics/#option-of-authored-control',
+} as const satisfies DiagnosticEntry;
+
 /** SB401: `createVirtualList` selection or edits keyed by rank because `rowId` is missing. */
 export const VLIST_RANK_IDENTITY = {
   anchor: 'virtual-list-row-identity',
@@ -365,6 +403,17 @@ export const UNNAMED_SEPARATOR = {
   url: 'https://docs.statebloom.dev/diagnostics/#unnamed-separator',
 } as const satisfies DiagnosticEntry;
 
+/** SB406: an authored control with a role its element cannot work with. */
+export const CONTROL_ROLE_CONFLICT = {
+  anchor: 'control-role-conflict',
+  code: 'SB406',
+  name: 'CONTROL_ROLE_CONFLICT',
+  rewrite: 'Remove the role attribute from the native control; the element sets the one it needs.',
+  sources: ['packages/view/src/declared-element-checks.ts'],
+  title: 'Authored control with another role',
+  url: 'https://docs.statebloom.dev/diagnostics/#control-role-conflict',
+} as const satisfies DiagnosticEntry;
+
 /** SB501: `as any` or `: any` on data read from a local-first store. Lint only. */
 export const STORE_DATA_ANY_CAST = {
   anchor: 'store-data-any-cast',
@@ -416,11 +465,15 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   RESERVED_CONTENT_INPUT,
   EMPTY_EVENT_NAME,
   INVALID_CSS_STATE_NAME,
+  MISSING_REQUIRED_OPTION,
+  UNUSABLE_CHILDREN,
+  OPTION_OF_AUTHORED_CONTROL,
   VLIST_RANK_IDENTITY,
   UNREGISTERED_ICON,
   HAND_BUILT_OVERLAY,
   NESTED_MENU,
   UNNAMED_SEPARATOR,
+  CONTROL_ROLE_CONFLICT,
   STORE_DATA_ANY_CAST,
   LATENCY_BUDGET_EXCEEDED,
 ];

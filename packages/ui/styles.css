@@ -617,6 +617,9 @@
   .list-none {
     list-style-type: none;
   }
+  .appearance-none {
+    appearance: none;
+  }
   .grid-cols-1 {
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }
@@ -1240,6 +1243,9 @@
   .line-through {
     text-decoration-line: line-through;
   }
+  .no-underline {
+    text-decoration-line: none;
+  }
   .underline {
     text-decoration-line: underline;
   }
@@ -1410,6 +1416,9 @@
   .\[--spacing\:0\.25rem\] {
     --spacing: 0.25rem;
   }
+  .\[-webkit-text-fill-color\:transparent\] {
+    -webkit-text-fill-color: transparent;
+  }
   .\[direction\:ltr\] {
     direction: ltr;
   }
@@ -1472,6 +1481,10 @@
     content: var(--tw-content);
     display: block;
   }
+  .before\:inline-block::before {
+    content: var(--tw-content);
+    display: inline-block;
+  }
   .before\:size-2::before {
     content: var(--tw-content);
     width: calc(var(--spacing) * 2);
@@ -1481,13 +1494,26 @@
     content: var(--tw-content);
     height: calc(var(--spacing) * 2.5);
   }
+  .before\:h-5::before {
+    content: var(--tw-content);
+    height: calc(var(--spacing) * 5);
+  }
   .before\:w-1\.5::before {
     content: var(--tw-content);
     width: calc(var(--spacing) * 1.5);
   }
+  .before\:w-5::before {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 5);
+  }
   .before\:shrink-0::before {
     content: var(--tw-content);
     flex-shrink: 0;
+  }
+  .before\:translate-x-0\.5::before {
+    content: var(--tw-content);
+    --tw-translate-x: calc(var(--spacing) * 0.5);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .before\:-translate-y-0\.5::before {
     content: var(--tw-content);
@@ -1497,6 +1523,10 @@
   .before\:rotate-45::before {
     content: var(--tw-content);
     rotate: 45deg;
+  }
+  .before\:rounded-full::before {
+    content: var(--tw-content);
+    border-radius: calc(infinity * 1px);
   }
   .before\:border-r-2::before {
     content: var(--tw-content);
@@ -1516,9 +1546,50 @@
     content: var(--tw-content);
     border-color: currentcolor;
   }
+  .before\:bg-surface::before {
+    content: var(--tw-content);
+    background-color: var(--surface);
+  }
+  .before\:shadow::before {
+    content: var(--tw-content);
+    --tw-shadow:
+      0 1px 3px 0 var(--tw-shadow-color, rgb(0 0 0 / 0.1)),
+      0 1px 2px -1px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .before\:transition-transform::before {
+    content: var(--tw-content);
+    transition-property: transform, translate, scale, rotate;
+    transition-timing-function: var(--tw-ease, var(--default-transition-timing-function));
+    transition-duration: var(--tw-duration, var(--default-transition-duration));
+  }
+  .before\:duration-fast::before {
+    content: var(--tw-content);
+    --tw-duration: var(--transition-duration-fast);
+    transition-duration: var(--transition-duration-fast);
+  }
+  .before\:ease-standard::before {
+    content: var(--tw-content);
+    --tw-ease: var(--ease-standard);
+    transition-timing-function: var(--ease-standard);
+  }
   .before\:content-\[\'\'\]::before {
     --tw-content: '';
     content: var(--tw-content);
+  }
+  .after\:absolute::after {
+    content: var(--tw-content);
+    position: absolute;
+  }
+  .after\:inset-0::after {
+    content: var(--tw-content);
+    inset: 0px;
+  }
+  .after\:m-auto::after {
+    content: var(--tw-content);
+    margin: auto;
   }
   .after\:block::after {
     content: var(--tw-content);
@@ -1533,6 +1604,14 @@
     width: calc(var(--spacing) * 2);
     height: calc(var(--spacing) * 2);
   }
+  .after\:h-4::after {
+    content: var(--tw-content);
+    height: calc(var(--spacing) * 4);
+  }
+  .after\:w-4::after {
+    content: var(--tw-content);
+    width: calc(var(--spacing) * 4);
+  }
   .after\:shrink-0::after {
     content: var(--tw-content);
     flex-shrink: 0;
@@ -1545,6 +1624,19 @@
   .after\:rotate-45::after {
     content: var(--tw-content);
     rotate: 45deg;
+  }
+  .after\:animate-spin::after {
+    content: var(--tw-content);
+    animation: var(--animate-spin);
+  }
+  .after\:rounded-full::after {
+    content: var(--tw-content);
+    border-radius: calc(infinity * 1px);
+  }
+  .after\:border-2::after {
+    content: var(--tw-content);
+    border-style: var(--tw-border-style);
+    border-width: 2px;
   }
   .after\:border-r-2::after {
     content: var(--tw-content);
@@ -1559,6 +1651,10 @@
   .after\:border-current::after {
     content: var(--tw-content);
     border-color: currentcolor;
+  }
+  .after\:border-t-transparent::after {
+    content: var(--tw-content);
+    border-top-color: transparent;
   }
   .after\:transition-\[rotate\,translate\]::after {
     content: var(--tw-content);
@@ -1589,6 +1685,17 @@
   }
   .open\:flex-col:is([open], :popover-open, :open) {
     flex-direction: column;
+  }
+  .checked\:border-transparent:checked {
+    border-color: transparent;
+  }
+  .checked\:bg-\[color\:var\(--accent-strong\)\]:checked {
+    background-color: var(--accent-strong);
+  }
+  .checked\:before\:translate-x-5:checked::before {
+    content: var(--tw-content);
+    --tw-translate-x: calc(var(--spacing) * 5);
+    translate: var(--tw-translate-x) var(--tw-translate-y);
   }
   .user-invalid\:border-\[color\:var\(--danger-strong\)\]:user-invalid {
     border-color: var(--danger-strong);
@@ -2280,6 +2387,10 @@
     .motion-reduce\:transition-none {
       transition-property: none;
     }
+    .motion-reduce\:before\:transition-none::before {
+      content: var(--tw-content);
+      transition-property: none;
+    }
     .motion-reduce\:after\:transition-none::after {
       content: var(--tw-content);
       transition-property: none;
@@ -2377,6 +2488,9 @@
       --tw-border-style: solid;
       border-style: solid;
     }
+    .forced-colors\:\[border-color\:CanvasText\] {
+      border-color: CanvasText;
+    }
     .forced-colors\:\[border-color\:GrayText\] {
       border-color: GrayText;
     }
@@ -2459,6 +2573,24 @@
     .forced-colors\:before\:\[border-color\:ButtonText\]::before {
       content: var(--tw-content);
       border-color: ButtonText;
+    }
+    .forced-colors\:before\:bg-\[CanvasText\]::before {
+      content: var(--tw-content);
+      background-color: CanvasText;
+    }
+    .forced-colors\:after\:border-t-\[Canvas\]::after {
+      content: var(--tw-content);
+      border-top-color: Canvas;
+    }
+    .forced-colors\:checked\:\[border-color\:Highlight\]:checked {
+      border-color: Highlight;
+    }
+    .forced-colors\:checked\:bg-\[Highlight\]:checked {
+      background-color: Highlight;
+    }
+    .forced-colors\:checked\:before\:bg-\[HighlightText\]:checked::before {
+      content: var(--tw-content);
+      background-color: HighlightText;
     }
     .forced-colors\:focus\:\[outline-color\:Highlight\]:focus {
       outline-color: Highlight;
@@ -2719,6 +2851,9 @@
     .forced-colors\:state-disabled\:line-through:state(disabled) {
       text-decoration-line: line-through;
     }
+  }
+  .\[\&\>\*\]\:opacity-0 > * {
+    opacity: 0%;
   }
   :state(horizontal) > .\[\:state\(horizontal\)\>\&\]\:grid-cols-\[minmax\(0\,1fr\)_auto_auto\] {
     grid-template-columns: minmax(0, 1fr) auto auto;

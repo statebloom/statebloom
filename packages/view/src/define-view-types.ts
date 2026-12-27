@@ -166,7 +166,7 @@ type ViewPropValueOf<E> = WidenPropLiteral<
  * holds only when `T` is the sole member. A string or number is a true literal exactly when
  * `Record<T, 1>` has a required key for it: the empty object extends it for `string`, `number`,
  * a brand and a template literal (they key an index signature) and fails for a literal. */
-type WidenPropLiteral<T, U = T> = [T] extends [never]
+export type WidenPropLiteral<T, U = T> = [T] extends [never]
   ? never
   : [T] extends [boolean]
     ? boolean

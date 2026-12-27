@@ -15,7 +15,7 @@ function mount(options: ButtonOptions = {}): {
   const click = vi.fn();
   const host = document.createElement('div');
   document.body.append(host);
-  render(button({ ...options, on: { click } }, 'Save'), host);
+  render(button({ ...options, onClick: click }, 'Save'), host);
   return {
     element: host.querySelector('button')!,
     clicked: () => click.mock.calls.length,

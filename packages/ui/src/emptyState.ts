@@ -119,7 +119,7 @@ function emptyStateHeading(
  * emptyState({
  *   announce: true, // the user filtered the list down to nothing
  *   title: i18n.t('members.noMatch'),
- *   action: button({ on: { click: clearFilters } }, i18n.t('filters.clear')),
+ *   action: button({ onClick: clearFilters }, i18n.t('filters.clear')),
  * });
  * ```
  */

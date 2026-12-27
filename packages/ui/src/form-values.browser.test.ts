@@ -79,8 +79,6 @@ const namingCases: readonly NamingCase[] = [
 const toggleCases = [
   { initial: false, role: 'checkbox', tag: 'sb-checkbox' },
   { initial: true, role: 'checkbox', tag: 'sb-checkbox' },
-  { initial: false, role: 'switch', tag: 'sb-switch' },
-  { initial: true, role: 'switch', tag: 'sb-switch' },
 ] as const;
 
 /** What a toggle shows, reports and contributes to its form. */
@@ -193,6 +191,12 @@ ${toggleCases
   .map(
     (c) =>
       `<form id="form-toggle-${c.tag}-${c.initial}"><${c.tag} id="toggle-${c.tag}-${c.initial}"></${c.tag}></form>`
+  )
+  .join('\n')}
+${[false, true]
+  .map(
+    (initial) =>
+      `<form id="form-switch-${initial}"><sb-switch id="switch-${initial}" name="choice" label="Switch" required${initial ? ' checked' : ''}></sb-switch></form>`
   )
   .join('\n')}
 <form id="form-toggle-mixed"><sb-checkbox id="toggle-mixed"></sb-checkbox></form>
@@ -363,6 +367,57 @@ describe.each(engines)('form element FormData in %s', (_name, type) => {
       expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
       await page.evaluate(`window.reset(${JSON.stringify(id)})`);
       expect(await read(id)).toEqual(reading(chosen, { dirty: false }));
+    }
+  );
+
+  it.each([false, true])(
+    'sb-switch keeps the choice made from checked=%s until it is written or reset',
+    async (initial) => {
+      const id = `switch-${initial}`;
+      const chosen = !initial;
+      const control = page.locator(`#${id} [role=switch]`);
+      const set = (options: object): Promise<void> =>
+        page.evaluate(
+          ([target, values]) => void Object.assign(document.getElementById(target)!, values),
+          [id, options] as const
+        );
+      const reset = (): Promise<unknown> => page.evaluate(`window.reset(${JSON.stringify(id)})`);
+      /** What is submitted and whether the form is valid, then what the control shows. */
+      const expectState = async (
+        checked: boolean,
+        token = 'on',
+        disabled = false
+      ): Promise<void> => {
+        const submitted = checked && !disabled ? [['choice', token]] : [];
+        expect(await entries(`form-${id}`)).toEqual(submitted);
+        expect(
+          await page.evaluate(
+            (form) => (document.getElementById(form) as HTMLFormElement).checkValidity(),
+            `form-${id}`
+          )
+        ).toBe(checked || disabled);
+        expect(await control.getAttribute('aria-checked')).toBe(String(checked));
+      };
+
+      await expectState(initial);
+      await control.click();
+      await expectState(chosen);
+      await set({ disabled: true });
+      await expectState(chosen, 'on', true);
+      await set({ disabled: false });
+      await expectState(chosen);
+      await control.focus();
+      await set({ value: 'yes' });
+      await expectState(chosen, 'yes');
+      expect(await control.evaluate((el) => el === el.ownerDocument.activeElement)).toBe(true);
+      await reset();
+      await expectState(initial, 'yes');
+      await set({ checked: chosen });
+      await expectState(chosen, 'yes');
+      await reset();
+      await expectState(initial, 'yes');
+      await set({ defaultChecked: chosen });
+      await expectState(chosen, 'yes');
     }
   );
 

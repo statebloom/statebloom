@@ -706,6 +706,7 @@ describe('docs-site-build-output', () => {
           'api/view/anchor',
           'api/view/announcer',
           'api/view/context',
+          'api/view/element',
           'api/view/forms',
           'api/view/latency-budget',
           'api/view/overlays',

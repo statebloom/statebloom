@@ -88,8 +88,9 @@ describe('scanElements', () => {
   });
 
   it('reads observedAttributes from a getter, a static field and a same-file base', () => {
-    expect(byTag['sb-box'].attributes).toEqual(['disabled']);
-    expect(byTag['sb-box-item'].attributes).toEqual(['name']);
+    const names = (tag: string) => byTag[tag].attributes.map((a: { name: string }) => a.name);
+    expect(names('sb-box')).toEqual(['disabled']);
+    expect(names('sb-box-item')).toEqual(['name']);
     expect(byTag['sb-field'].attributes).toEqual([]);
   });
 
@@ -175,6 +176,142 @@ describe('scanElements', () => {
       export function defineA(tag = resolveTag('a')): void { defineElement(tag, A); }
     `;
     expect(() => scan(odd)).toThrow(/observedAttributes` is not an array of string literals/);
+  });
+});
+
+describe('an element declared with declareElement()', () => {
+  const declared = (declaration: string, more = '') =>
+    scan(`
+      const SIZES = ['sm', 'md'] as const;
+      const text: MessageSource<MeterMessages> = source;
+      const shared = {
+        /** The accessible name. */
+        label: { type: 'string' },
+      } as const satisfies ElementProps;
+      ${more}
+      export const meterDeclaration = /* @__PURE__ */ declareElement(${declaration});
+      export class MeterElement extends /* @__PURE__ */ declaredElement(meterDeclaration) {
+        /** Whether it is full. */
+        get full(): boolean { return true; }
+      }
+      export function defineMeter(tag = resolveTag('meter')): void { defineElement(tag, MeterElement); }
+    `)[0].elements[0];
+  const element = declared(`{
+    props: {
+      ...shared,
+      size: { type: SIZES, default: 'md' },
+      tone: enumProp(['info', 'danger'], 'info'),
+      align: { type: ['start', 'end'] },
+      maxLength: { type: 'number', attribute: 'maxlength' },
+      hint: { type: 'string', rich: true },
+      disabled: { default: false, reflect: true },
+      value: { default: -1, defaultProperty: 'defaultValue', pairAttributes: ['value-lower', 'value-upper'] },
+    },
+    properties: {
+      /** The marks. */
+      marks: [] as readonly number[],
+    },
+    events: { change: 'native', 'mark-pick': eventType<{ mark: number }>({ cancelable: true }) },
+    messages: text,
+    rootClass: true,
+    tagAttributes: ['form'],
+  }`);
+  const find = (list: Array<{ name: string }>, name: string) =>
+    list.find((entry) => entry.name === name);
+
+  it('lists the attributes with their type, default, description and property', () => {
+    expect(element.superclass).toBe('DeclaredElement');
+    expect(element.attributes.map((a: { name: string }) => a.name)).toEqual([
+      'label',
+      'size',
+      'tone',
+      'align',
+      'maxlength',
+      'hint',
+      'disabled',
+      'value',
+      'value-lower',
+      'value-upper',
+      'root-class',
+      'test-id',
+      'form',
+      'defer-hydration',
+    ]);
+    expect(find(element.attributes, 'label')).toEqual({
+      name: 'label',
+      type: { text: 'string' },
+      description: 'The accessible name.',
+      fieldName: 'label',
+    });
+    expect(find(element.attributes, 'size')).toEqual({
+      name: 'size',
+      type: { text: "'sm' | 'md'" },
+      default: "'md'",
+      fieldName: 'size',
+    });
+    expect(find(element.attributes, 'value-lower')).toMatchObject({
+      type: { text: 'number' },
+      fieldName: 'defaultValue',
+    });
+    expect(element.sizes).toEqual(['sm', 'md']);
+  });
+
+  it('lists the options as properties beside the members of the class', () => {
+    const types = Object.fromEntries(
+      element.members.map((m: { name: string; type?: { text: string } }) => [m.name, m.type?.text])
+    );
+    expect(types).toEqual({
+      label: 'string | undefined',
+      size: "'sm' | 'md'",
+      tone: "'info' | 'danger'",
+      align: "'start' | 'end' | undefined",
+      maxLength: 'number | undefined',
+      hint: 'string | ElementContent | undefined',
+      disabled: 'boolean',
+      value: 'number | readonly [number, number]',
+      defaultValue: 'number | readonly [number, number]',
+      marks: 'readonly number[]',
+      messages: 'Partial<MeterMessages> | undefined',
+      rootClass: 'string | undefined',
+      testId: 'string | undefined',
+      updateComplete: 'Promise<void>',
+      full: 'boolean',
+    });
+    expect(find(element.members, 'disabled')).toMatchObject({ default: 'false', reflects: true });
+    expect(find(element.members, 'marks')).toMatchObject({ description: 'The marks.' });
+  });
+
+  it('lists the events it declares', () => {
+    expect(element.events).toEqual([
+      { name: 'change', type: { text: 'Event' }, description: 'The native event.' },
+      {
+        name: 'mark-pick',
+        type: { text: 'CustomEvent<{ mark: number }>' },
+        description: 'bubbles: true, cancelable: true, composed: true',
+      },
+    ]);
+  });
+
+  it('writes a boolean attribute as one without a value in web-types', () => {
+    const manifest = buildManifest([{ path: 'src/x.ts', elements: [element] }]);
+    const [meter] = buildWebTypes(manifest, { name: '@x/y', version: '1.0.0' }).contributions.html
+      .elements;
+    expect(find(meter.attributes, 'disabled')).toEqual({
+      name: 'disabled',
+      default: 'false',
+      value: { kind: 'no-value', type: 'boolean' },
+    });
+  });
+
+  it.each([
+    ['{ props: { a: computeDefault() } }', 'the option "a"'],
+    ['{ props: { a: { type: choices() } } }', 'the choices of "a"'],
+    ['{ props: { ...elsewhere } }', 'a spread'],
+    ['{ properties: { a: [] } }', 'the type of "a"'],
+    ["{ events: { paste: 'native' } }", 'the type of the native event "paste"'],
+    ['{ messages: other }', 'the messages'],
+  ])('fails on %s instead of leaving it out', (declaration, what) => {
+    expect(() => declared(declaration)).toThrow(`cannot read ${what}`);
   });
 });
 

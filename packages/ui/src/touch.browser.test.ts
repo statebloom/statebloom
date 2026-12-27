@@ -40,7 +40,7 @@ for (const define of [defineAccordion, defineCommand, defineContextMenu, defineI
   defineMenubar, defineRadioGroup, defineResizable, defineSelect, defineTabs, defineTextarea, defineToggleGroup]) define();
 window.log = [];
 const record = (name) => () => window.log.push(name);
-render(button({ on: { click: record('button') } }, 'Save'), document.getElementById('button'));
+render(button({ onClick: record('button') }, 'Save'), document.getElementById('button'));
 document.getElementById('checkboxes').append(
   checkboxGroup({ label: 'Notify', items: [{ label: 'Email', value: 'email', checked: false }], onChange: () => {} }).element);
 const tabs = document.querySelector('sb-tabs');

@@ -79,8 +79,8 @@ export const section: GallerySection = {
                 <div class="text-text-muted">Anyone with the link can view it.</div>
               </div>
               <div class="gallery-row">
-                ${button({ size: 'sm', on: { click: () => last.set('Copy link') } }, 'Copy link')}
-                ${button({ size: 'sm', variant: 'outline', on: { click: closeFrom } }, 'Done')}
+                ${button({ size: 'sm', onClick: () => last.set('Copy link') }, 'Copy link')}
+                ${button({ size: 'sm', variant: 'outline', onClick: closeFrom }, 'Done')}
               </div>
             </div>
           </div>

@@ -100,8 +100,7 @@ that is wider than its frame at 320 CSS px in the light theme.
 
 Button is a template function (D2 in `guides/design_system_authoring.md` §3): stateless
 primitives tree-shake cleanly, carry no registration lifecycle or tag-prefix surface, and move
-between hosts without rework. `<sb-button>` wraps it for hosts that do not render lit templates (see
-"configuration-element.ts"). It belongs to
+between hosts without rework. `<sb-button>` renders it for hosts that do not render lit templates. It belongs to
 the generic layer, so it carries only the industry-standard `variant`/`size`/`tone` axes and no
 domain concept.
 
@@ -132,22 +131,27 @@ The island stylesheet has no reset, so a native control keeps the browser's own 
 string that styles one with text therefore sets `font-[family-name:inherit]`. A new native control is
 listed in `native-control-font.node.test.ts`, as covered or as an exception with a reason.
 
-The `on` channel is keyed by real DOM event names so there is no camelCase guessing (`dblclick`, not
-`onDblClick` or `onDoubleClick`), and `lit-analyzer`'s `no-unknown-event` check rejects any key that
-is not a real event. lit-html event bindings are static (a dynamic `@${name}=` is not possible), so
-`on` is a curated set of static bindings. A directive-based dynamic binder is not used: it adds a
-listener-lifecycle and re-render leak surface for no gain over the curated set, and the curated set
-keeps the `no-unknown-event` alignment automatic.
+Each handler is `on` plus the DOM event's own name, so there is no guessing (`onDblclick` for
+`dblclick`, never `onDoubleClick`). lit-html event bindings are static (a dynamic `@${name}=` is not
+possible), so the handlers are a curated set of static bindings. A directive-based dynamic binder is
+not used: it adds a listener-lifecycle and re-render leak surface for no gain over the curated set, and
+the curated set keeps `lit-analyzer`'s `no-unknown-event` check automatic.
 
 Only the activation events carry the loading guard. Keyboard activation (Enter, Space) reaches the
 button as a synthetic `click`, which is already guarded, so swallowing a raw `keydown` or `focus`
 while busy would hide legitimate observation without blocking any action. `pointerdown` and
 `pointerup` need no guard because `pointer-events-none` stops the platform from dispatching them.
 
-Value callbacks on sibling factories (`input`'s `onInput`, `checkbox`'s `onChange`,
-`pagination`'s `onPageChange`) deliver the extracted value rather than the DOM event. Routing them
-through an `on: { input: (e) => … }` channel would make every consumer extract `.value` or
-`.checked` by hand, so they stay a separate pattern.
+Callbacks of value controls (`onInput`, `onChange`) receive the value first and the event second. A
+button has no value, so its handlers receive only the event.
+
+`<sb-button>` takes a button the author wrote or renders one (ADR-0041 §4). An authored button keeps
+its children where they are, so the loading look cannot wrap them as `button()` does. Its text is
+painted with a transparent `-webkit-text-fill-color`, which leaves `color` alone, so the `::after`
+spinner can still draw itself in `currentColor`; child elements get `opacity-0`. `::after` is also the
+pressed frame, so a button that is pressed and loading shows the frame. The element stops the click of
+a loading button in the capture phase on the tag, before any listener of the page. An `<a href>` gets
+the same classes and `no-underline`.
 
 Icons are ordinary children rather than `leadingIcon`/`trailingIcon` options: one extra child does
 not justify a wider options surface. `buttonBase`'s `gap-2` spaces any icon and label in either order,
@@ -232,6 +236,9 @@ height and is `w-full`/`min-w-0`, so it reflows in whatever wrapping layout the 
 
 ## configuration-element.ts
 
+`<sb-button>` and `<sb-switch>` are declared with `declareElement()`; packages/view/DESIGN.md,
+"declared-element.ts", has the reasoning. This section is about the elements that have not moved yet.
+
 The template functions suit code that writes lit templates. A React, Vue or plain DOM host cannot use
 them, so each also has an element, built on one of the two base classes in this file. The element
 calls the template function and adds no markup of its own, so the two forms cannot drift.
@@ -259,8 +266,8 @@ so an update never removes one that the host had put there.
 
 Callbacks stay inside `configuration`, because a framework turns a top-level `on*` property into an
 event listener. Notifications (`onPageChange`, `onActivate`, a group's `onChange`) are paired with a
-`CustomEvent`. The handlers of `button()`'s `on` and a crumb's `onClick` receive the native event,
-which already bubbles through the tag, so a second event would only repeat it. `rejectNotice()`'s
+`CustomEvent`. A crumb's `onClick` receives the native event, which already bubbles through the tag,
+so a second event would only repeat it. `rejectNotice()`'s
 `reapply` and `store` are awaited and `describe` returns text; an event cannot replace either.
 
 An element renders only while it is connected. A state announced by a render that happens outside the
@@ -894,8 +901,17 @@ treat ticks as hit targets.
 ## switch.ts
 
 The switch is a custom element because it holds state and takes part in native form submission like
-a checkbox (D2). It is a simple configuration primitive with one boolean and no compound parts, so it
-exposes no sub-part selectors.
+a checkbox (D2). It has one boolean and no compound parts, so it exposes no sub-part selectors.
+
+A checkbox the author wrote becomes a switch through CSS and `role="switch"` alone. It has no children,
+so the thumb is its `::before`, which Chromium, Firefox and WebKit draw once `appearance` is `none`. The
+track takes the rendered control's classes with `:checked` in place of `data-state`, because the browser
+changes a checkbox without telling the element. Enter does not toggle it: the browser owns its keys.
+The first time the element styles it, the colours fade in from the browser's own, as any class change
+does under `transition-colors`.
+
+The rendered control stores `'on'` or `'off'` as its restorable state and not the submitted value, so a
+switch that is on by default and was turned off comes back off.
 
 The OFF track uses `border-control` for its fill and border. The earlier `surface-muted` fill
 was 1.04:1 to 1.15:1 against the page, so the control's boundary failed SC 1.4.11; `border-control` is
@@ -930,8 +946,8 @@ consumer from mixing `disabled:` and `data-[…]` variants. This is `slider.ts`'
 reasoning, applied to `disabled` because a `<button>` gets its disabled ARIA semantics from the
 native attribute.
 
-`label` is required, unlike `slider`'s, because a switch has no visible text of its own to name it;
-the thumb is decorative. `<label for>` does not reliably name anything but a native `<input>`,
+A switch has no visible text of its own; the thumb is decorative. `label` names it, or `labelledby`, or
+a `<label>` outside the element. A missing name does not stop it from rendering. `<label for>` does not reliably name anything but a native `<input>`,
 `<select>` or `<textarea>` (HTML-AAM names a `<button>` from its own subtree), so `aria-labelledby` is
 the authoritative channel and `for` is kept only for click-to-activate.
 
