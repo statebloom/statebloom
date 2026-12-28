@@ -9,7 +9,12 @@ import { taskEnd } from './declared.test.support.js';
 import { pressKeys, tabFrom } from './user-input.test.support.js';
 
 beforeAll(() => defineDatePicker());
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  // Firefox closes the message of a refused submit when its field loses the focus, and not when the field
+  // is removed: left open, it takes the next test's click.
+  (document.activeElement as HTMLElement | null)?.blur();
+  document.body.replaceChildren();
+});
 
 function mount(options: PickerOptions) {
   const form = document.createElement('form');
