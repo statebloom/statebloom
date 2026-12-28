@@ -374,6 +374,39 @@ describe('defineView — declarative content projection', () => {
     });
   });
 
+  it('leaves the children and the focus in place when state() throws, and projects them on a retry (#749)', () => {
+    const tag = freshTag();
+    const el = document.createElement(tag);
+    el.innerHTML = 'Text <button>Go</button><p>Server-rendered</p>';
+    const nodes = [...el.childNodes];
+    mountElement(el, { parent: document.body });
+    const button = el.querySelector('button')!;
+    button.focus();
+    let fail = true;
+    expect(() =>
+      surfaceReactionErrors(() =>
+        defineView({
+          tag,
+          state: (inputs) => {
+            const { content } = inputs;
+            if (fail) throw new Error('storage is blocked');
+            return { content };
+          },
+          template: ({ content }) => html`<section>${content}</section>`,
+        })
+      )
+    ).toThrow('storage is blocked');
+    expect([...el.childNodes]).toEqual(nodes);
+    expect(document.activeElement).toBe(button);
+
+    fail = false;
+    el.remove();
+    document.body.append(el);
+    const section = el.querySelector('section')!;
+    expect(el.querySelectorAll('section, button, p')).toHaveLength(3);
+    expect(nodes.every((node) => node.parentNode === section)).toBe(true);
+  });
+
   // A definition registered before the parser reaches the element (a classic/async script in
   // <head>, a cached bundle): the parser fires `connectedCallback` at the start tag, before any child
   // exists, and appends the children afterwards. A test cannot pause the parser, so this

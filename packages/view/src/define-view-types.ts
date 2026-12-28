@@ -339,9 +339,9 @@ export type Renderable =
 // The mechanism reuses the existing `Renderable`/`Node` child-binding path (rich `properties`
 // already pass `Node` values straight through to lit-html) rather than adding template-binding
 // machinery: on the element's first connect, before `deriveState()`/the first render, its current
-// `childNodes` are moved (not cloned: detached and kept as live nodes, so
-// listeners/ARIA/ids/already-upgraded custom elements survive intact) into a private array of those
-// nodes, exposed as the fixed `content` field below. See `DefinedView`'s `capturedContent` field
+// `childNodes` are taken into a private array, exposed as the fixed `content` field below, and detached
+// once `state()` has returned (not cloned: they stay live nodes, so listeners/ARIA/ids/already-upgraded
+// custom elements survive intact). See `DefinedView`'s `capturedContent` field
 // and its `connectedCallback` capture block for the ownership/reconnect/HMR semantics.
 
 /** What `state()`/`template()` receive: the reflected-attribute prop accessors and the rich

@@ -177,7 +177,7 @@ interface ViewElement<
   ariaDefaultsWriter: AriaDefaults | undefined;
   /**
    * The one-time captured light-DOM children backing `inputAccessors.content`. `undefined` means
-   * "not yet captured"; set exactly once, on the element's first connect, with the same "set once,
+   * "not yet captured"; set once, on the first connect whose `state()` returns, with the same "set once,
    * survives disconnect/reconnect" guard shape as `viewState`. See the capture block in
    * `connectView` for the rationale. An array of the nodes is used instead of a `DocumentFragment`: lit-html
    * re-inserts live `Node` values on every commit, whereas a fragment is emptied by its first
@@ -557,10 +557,10 @@ function connectView<
   try {
     if (captures) {
       // The nodes themselves, not a one-shot `DocumentFragment`, which its first commit empties, so
-      // every commit of `inputs.content` re-inserts them.
+      // every commit of `inputs.content` re-inserts them. They leave the element after `state()`: when
+      // that throws, they are still on the page, with the focus.
       el.capturedContent = [...el.childNodes];
       (el.inputAccessors as { content: Renderable }).content = el.capturedContent;
-      detachContent(el);
     }
     // Every connect opens a new ownership interval for `addDisposer` registrations. A terminal
     // teardown that ran while the element was detached ended the previous one; a disposer registered
@@ -581,6 +581,7 @@ function connectView<
     // the render below never pairs the new template with the previous generation's state.
     if (!stateDerived.has(el)) el.viewState = el.deriveState();
     else viewHotReload?.refresh(el, def);
+    if (captures) detachContent(el, el.capturedContent!);
     // Unless its own `state()` removed it.
     if (el.isConnected) {
       el.connected = true;
@@ -590,6 +591,12 @@ function connectView<
     }
   } finally {
     connecting.delete(el);
+    // `state()` threw: the next connect captures the children again. The development check of the
+    // children may have made `content` a getter, which that could not assign.
+    if (captures && !stateDerived.has(el)) {
+      el.capturedContent = undefined;
+      delete (el.inputAccessors as { content?: Renderable }).content;
+    }
     if (!el.isConnected) disconnectView(el, def);
   }
   if (el.connected) {
@@ -615,7 +622,7 @@ function connectView<
 
 /**
  * Take the captured children out of the element, for the template to put back, and remember the one that
- * held document focus, if any.
+ * held document focus, if any. A child that `state()` has put somewhere else stays there.
  *
  * A child that held the focus at this moment (the pre-upgrade case: a user or assistive technology
  * focused it before the defining module loaded) is blurred: it leaves the document until the first
@@ -624,7 +631,7 @@ function connectView<
  * {@link restoreFocus} gives it back once that commit has placed this same node. The node is never
  * cloned, so focus returns to the element the user or assistive technology had focused.
  */
-function detachContent(el: HTMLElement): void {
+function detachContent(el: HTMLElement, nodes: readonly Node[]): void {
   const activeElement = document.activeElement as HTMLElement;
   // Duck-typed rather than `instanceof HTMLElement` (the repo's `@nkzw/no-instanceof` rule, same
   // rationale as `define-unregistered-element-check.ts`'s `asElementNode`): a plain `Element` has
@@ -633,7 +640,7 @@ function detachContent(el: HTMLElement): void {
   if (el.contains(activeElement) && typeof activeElement.focus === 'function') {
     focusedContent.set(el, activeElement);
   }
-  el.replaceChildren();
+  for (const node of nodes) if (node.parentNode === el) el.removeChild(node);
 }
 
 /** Focus the captured child that lost the focus to the capture, now that a commit has put it back. Only
