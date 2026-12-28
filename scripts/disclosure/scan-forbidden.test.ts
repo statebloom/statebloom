@@ -81,7 +81,10 @@ describe('scan-forbidden built-in rules', () => {
 
   it.each([
     ['the documented home', 'cd /home/me/project'],
-    ['the documented home at the end of a sentence', 'Write it under /home/me.'],
+    [
+      'the documented home at the end of a sentence',
+      `Write it under ${['/home', 'me.'].join('/')}`,
+    ],
     ['a reserved .example host', `Open ${['https://user:secret', 'evil.example/x'].join('@')}`],
     ['an image at a pixel density', `<img src="${['icon', '2x.png'].join('@')}">`],
     ['a reserved example address', 'Mail jane@example.com, jo@example.org or x@example.test.'],
