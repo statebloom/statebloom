@@ -363,7 +363,11 @@ export function createLeader(deps: LeaderDeps): Leader {
     return true;
   };
 
-  const enqueue = (from: string, req: StoreRequest, reqId?: string): void => {
+  const enqueue = (
+    from: string,
+    req: StoreRequest,
+    reqId?: string // parse-once-exempt: worker-protocol request id, compared for equality only
+  ): void => {
     if (req.kind === 'setWindow') {
       const waiting = queuedWindows.get(req.subscriptionId);
       if (waiting !== undefined) {
@@ -634,7 +638,11 @@ export function createLeader(deps: LeaderDeps): Leader {
   }
 
   /** Hands a request of this tab, or of a follower whose boot was accepted, to the core. */
-  function serve(from: string, req: StoreRequest, reqId?: string): void {
+  function serve(
+    from: string,
+    req: StoreRequest,
+    reqId?: string // parse-once-exempt: worker-protocol request id, compared for equality only
+  ): void {
     // The runtime answers its own tab's `dispose`, and a follower its own: one on the channel must
     // not close the core under the other tabs.
     if (req.kind === 'dispose') return;

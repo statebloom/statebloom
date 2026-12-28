@@ -817,7 +817,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     const {
       placement,
       testId,
-    }: { readonly placement: OverlayPlacement; readonly testId?: string | undefined } = this;
+    }: { readonly placement: OverlayPlacement; readonly testId?: string | undefined } = this; // parse-once-exempt: a test id (data-testid)
     // The true branch is the centered surface, which is the default; the false
     // branch is reached only for the three edge values. Its width leaves a 1rem gutter on each side:
     // the size's `max-w-*` replaces the browser's own `max-width` gutter for a `<dialog>`.

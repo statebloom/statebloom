@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // scripts/statebloom-guards/parse-once.mjs — parse once, then carry the parsed type: an id field or
-// parameter is a branded type, not a raw `string` (`fooId: string`, `FOO_ID: string`).
+// parameter is a branded type, not a raw `string` (`fooId: string`, `fooIds?: readonly string[]`,
+// `FOO_ID: string`).
 //
 // Usage: node scripts/statebloom-guards/parse-once.mjs [--root <dir>]   (pnpm run check:parse-once)
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no StateBloom package sources found).
@@ -17,7 +18,9 @@ import { join } from 'node:path';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { isTestFile, listFiles, parseOptions, rootFrom, runGuard } from './lib.mjs';
 
-const RAW_ID = /(?:[a-z]+Id|[A-Z]+_ID): string/;
+// A name ending in `Id`/`Ids` (or `_ID`/`_IDS`), optional or not, typed as a string or a list of them.
+const RAW_ID =
+  /(?:[a-z]+Ids?|[A-Z]+_IDS?)\??\s*:\s*(?:(?:readonly\s+)?string\b|(?:Readonly)?(?:Array|Set)<string>)/;
 const EXEMPT = 'parse-once-exempt';
 
 /** The src/ directories of the StateBloom packages under `<root>/packages`. */

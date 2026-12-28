@@ -5,13 +5,13 @@
 /** An event of the core, as far as every kind has it. */
 export interface StoreCoreEvent {
   readonly kind: string;
-  readonly requestId?: string;
+  readonly requestId?: string; // parse-once-exempt: worker-protocol request id, compared for equality only
 }
 
 /** A request to the core, as far as every kind has it. */
 export interface StoreCoreRequest {
   readonly kind: string;
-  readonly requestId?: string;
+  readonly requestId?: string; // parse-once-exempt: worker-protocol request id, compared for equality only
 }
 
 /** The part of `StoreCore` the check uses. */

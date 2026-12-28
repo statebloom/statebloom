@@ -104,7 +104,7 @@ interface CommandViewOptions {
   readonly items: ReadonlyArray<CommandItem>;
   readonly label: string;
   readonly placeholder?: string | undefined;
-  readonly testId?: string | undefined;
+  readonly testId?: string | undefined; // parse-once-exempt: a test id (data-testid)
 }
 
 /** Options for {@link mountCommand}. */
@@ -138,7 +138,7 @@ export interface CommandOptions {
   readonly onQueryChange?: (detail: CommandQueryChangeDetail) => void;
   readonly placeholder?: string;
   /** `data-testid` on the query input. */
-  readonly testId?: string;
+  readonly testId?: string; // parse-once-exempt: a test id (data-testid)
 }
 
 /** The imperative surface {@link mountCommand} returns to its host. */
