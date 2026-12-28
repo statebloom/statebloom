@@ -455,18 +455,19 @@ function build(argv, { cwd, err, out }) {
 
   const target = options.out ?? DEFAULT_OUT;
   const path = resolve(cwd, target);
-  if (
-    options.out === undefined &&
-    existsSync(path) &&
-    !readFileSync(path, 'utf8').startsWith(BANNER)
-  ) {
-    throw new ThemeInputError(
-      `${target} is there already, and this command did not write it. Name a file with --out.`
-    );
-  }
   try {
+    if (
+      options.out === undefined &&
+      existsSync(path) &&
+      !readFileSync(path, 'utf8').startsWith(BANNER)
+    ) {
+      throw new ThemeInputError(
+        `${target} is there already, and this command did not write it. Name a file with --out.`
+      );
+    }
     writeFileSync(path, renderCss(modes, fixed, tokens));
   } catch (error) {
+    if (error instanceof ThemeInputError) throw error;
     throw new ThemeInputError(`${target} cannot be written: ${error.message}`);
   }
   out(`Wrote ${target}. Load it after @statebloom/ui/styles.css or tokens.css.`);
