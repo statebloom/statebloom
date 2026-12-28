@@ -475,6 +475,9 @@ describe('Table — a mouse press opens its row only on release over it', () => 
     const row = (rank: number): Element => container.querySelector(`[data-rowindex="${rank}"]`)!;
 
     await userEvent.dragAndDrop(row(0), row(2));
+    // The drag selected text. On macOS, WebKit makes a press that is held on selected text for a moment, as on a
+    // slow machine, a drag of that text, and sends no `pointerdown` for the click after it (#614).
+    getSelection()!.removeAllRanges();
     await userEvent.dragAndDrop(row(1), headerRow());
     expect(activates).toEqual([]);
     expect(table.list.selectedRank).toBe(0);
