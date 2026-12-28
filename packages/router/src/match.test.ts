@@ -169,3 +169,36 @@ describe('matchRoutes compiles a route table once', () => {
     expect(matchRoutes(b, '/section-3/q')?.at(-1)?.route).toBe(b[3]);
   });
 });
+
+describe('pathnameBase has no trailing slash', () => {
+  const mount = () => {};
+  const table = [
+    {
+      path: 'ws/:w',
+      layout: () => ({ outlet: document.body }),
+      children: [
+        { index: true, mount },
+        { path: 'tasks/:t', mount },
+        { path: '*', mount },
+      ],
+    },
+    { path: '*', mount },
+  ] as unknown as RouteObject[];
+
+  it.each([
+    ['a nested index route', '/ws/a'],
+    ['a nested index route on a URL with a trailing slash', '/ws/a/'],
+    ['a nested splat route', '/ws/a/x/y'],
+  ])('for %s', (_name, pathname) => {
+    expect(matchRoutes(table, pathname)?.at(-1)?.pathnameBase).toBe('/ws/a');
+  });
+
+  it('for a matched URL that ends in a slash', () => {
+    expect(matchPath('u/:id', true, '/u/x/')?.pathnameBase).toBe('/u/x');
+  });
+
+  it('keeps the root as "/"', () => {
+    const root = [{ path: '/', children: [{ index: true, mount }] }] as unknown as RouteObject[];
+    expect(matchRoutes(root, '/')?.at(-1)?.pathnameBase).toBe('/');
+  });
+});

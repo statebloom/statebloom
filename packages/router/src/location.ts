@@ -53,9 +53,11 @@ export function joinPaths(paths: string[]): string {
 /** Removes a case-insensitive `basename` prefix from `pathname` when it ends at a segment boundary
  * (`'/'` when nothing remains); otherwise returns `pathname` unchanged. */
 export function stripBasename(pathname: string, basename: string): string {
-  if (basename === '/' || basename === '') return pathname;
-  if (!pathname.toLowerCase().startsWith(basename.toLowerCase())) return pathname;
-  const next = pathname.slice(basename.length);
+  // `<base href>` and Vite's `BASE_URL` end in a slash, which is not part of the prefix.
+  const prefix = basename.endsWith('/') ? basename.slice(0, -1) : basename;
+  if (prefix === '') return pathname;
+  if (!pathname.toLowerCase().startsWith(prefix.toLowerCase())) return pathname;
+  const next = pathname.slice(prefix.length);
   if (next !== '' && !next.startsWith('/')) return pathname; // not a segment boundary
   return next === '' ? '/' : next;
 }

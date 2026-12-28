@@ -39,6 +39,12 @@ describe('stripBasename', () => {
   it('does not strip when basename is a prefix of a different segment', () => {
     expect(stripBasename('/workspaces/abcxyz', '/workspaces/abc')).toBe('/workspaces/abcxyz');
   });
+  it('strips a basename written with a trailing slash, as `<base href>` is', () => {
+    expect(stripBasename('/app/x', '/app/')).toBe('/x');
+    expect(stripBasename('/app/', '/app/')).toBe('/');
+    expect(stripBasename('/app', '/app/')).toBe('/');
+    expect(stripBasename('/appx/y', '/app/')).toBe('/appx/y');
+  });
 });
 
 describe('resolveTo', () => {
