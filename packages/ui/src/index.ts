@@ -23,6 +23,8 @@ export { composeDescribedBy } from './aria.js';
 export type { ElementContent } from '@statebloom/view/element';
 // The text of this package's elements in the message catalog of `@statebloom/view/messages`.
 export type * from './messages.js';
+// The text of the components of `@statebloom/view` and `@statebloom/ui`, by group.
+export type { MessageCatalog } from './messages.js';
 export * from './badge.js';
 // The frame of an application: `sb-app-shell` lays out the author's `<header>`, `<nav>` and `<main>`, and
 // `sb-side-nav` styles the author's list of links.
