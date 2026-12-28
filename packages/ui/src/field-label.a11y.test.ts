@@ -1,16 +1,18 @@
 // The visible required marker rendered by the shared `fieldLabel()` template into `sb-input`,
-// `sb-textarea`, `sb-input-otp` and `sb-file-input`, and the same markup `field()` renders in `@statebloom/view/forms`.
+// `sb-textarea`, `sb-input-otp`, `sb-file-input` and `sb-number-input`, and the same markup `field()` renders in `@statebloom/view/forms`.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { defineFileInput } from './file-input.js';
 import { defineInput } from './input.js';
 import { defineInputOtp } from './input-otp.js';
+import { defineNumberInput } from './number-input.js';
 import { defineTextarea } from './textarea.js';
 
 beforeAll(() => {
   defineFileInput();
   defineInput();
   defineInputOtp();
+  defineNumberInput();
   defineTextarea();
 });
 
@@ -22,6 +24,7 @@ const control = {
   'sb-file-input': 'input',
   'sb-input': 'input',
   'sb-input-otp': 'input',
+  'sb-number-input': 'input',
   'sb-textarea': 'textarea',
 } as const;
 
@@ -40,8 +43,10 @@ describe.each(Object.keys(control) as Array<keyof typeof control>)('%s required 
     expect(marker.getAttribute('aria-hidden')).toBe('true');
     expect(marker.textContent).toBe(' *');
     expect(label.textContent).toBe('Email *');
-    // The control still carries the native attribute that assistive tech announces.
-    expect(el.querySelector(control[tag])!.hasAttribute('required')).toBe(true);
+    // The control still says it to assistive tech, natively where the browser validates it.
+    expect(el.querySelector(control[tag])!.matches('[required], [aria-required="true"]')).toBe(
+      true
+    );
     expect(label.getAttribute('for')).toBe(el.querySelector(control[tag])!.id);
   });
 

@@ -163,6 +163,15 @@ const rows: readonly Row[] = [
     tag: 'sb-file-input',
   },
   {
+    options: { label: 'Seats' },
+    english: 'Increase Seats',
+    german: 'Seats erhöhen',
+    own: { increase: (name: string) => `More ${name}` },
+    ownText: 'More Seats',
+    read: label('[data-number-step="1"]'),
+    tag: 'sb-number-input',
+  },
+  {
     options: { page: 2, pageCount: 3 },
     english: 'Next',
     german: 'Weiter',

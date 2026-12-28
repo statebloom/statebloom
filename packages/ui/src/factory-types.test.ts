@@ -26,6 +26,7 @@ const {
   input,
   inputOtp,
   item,
+  numberInput,
   pagination,
   progress,
   rejectNotice,
@@ -186,6 +187,13 @@ const callbacks: {
     },
     onInput: (files) => exactly<readonly File[]>()(files),
   },
+  numberInput: {
+    onChange: (value, event) => {
+      exactly<number | null>()(value);
+      exactly<Event>()(event);
+    },
+    onInput: (value) => exactly<number | null>()(value),
+  },
   input: {
     onChange: (value, event) => {
       exactly<string>()(value);
@@ -344,6 +352,12 @@ const rejected: { [F in Factory]: () => void } = {
     fileInput({ value: 'a.txt' });
     // @ts-expect-error -- not a state
     fileInput({ fileStates: new Map([[new File([], 'a.txt'), { status: 'waiting' }]]) });
+  },
+  numberInput: () => {
+    // @ts-expect-error -- the value is a number
+    numberInput({ value: '5' });
+    // @ts-expect-error -- not a style of `Intl.NumberFormat`
+    numberInput({ formatOptions: { style: 'money' } });
   },
   input: () => {
     // @ts-expect-error -- no such option

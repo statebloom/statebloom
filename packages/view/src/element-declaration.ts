@@ -46,6 +46,9 @@ export interface ElementPropDeclaration<T extends ViewPropValue = ViewPropValue>
    * (`defaultValue`, `defaultChecked`). The attribute then sets that default, as on `<input>`.
    */
   readonly defaultProperty?: string;
+  /** The option is `null` while it is empty, as the value of a number field is. Without a `default` it
+   * is `null` until it is set, and writing `null` empties it where the default would show otherwise. */
+  readonly nullable?: true;
   /** Two attributes that set the default of a range, lower first. The value is then a pair. A pair
    * with one attribute missing is ignored. */
   readonly pairAttributes?: readonly [lower: string, upper: string];
@@ -162,7 +165,7 @@ type OptionValue<E> =
   | BaseValue<E>
   | (E extends { readonly rich: true } ? ElementContent : never)
   | (E extends { readonly pairAttributes: unknown } ? readonly [BaseValue<E>, BaseValue<E>] : never)
-  | (HasDefault<E> extends true ? never : undefined);
+  | (E extends { readonly nullable: true } ? null : HasDefault<E> extends true ? never : undefined);
 
 type DefaultOptions<P> = {
   -readonly [
@@ -329,6 +332,8 @@ export interface ResolvedOption {
   readonly name: string;
   /** Belongs to an authored control: read from and written to it when it has a member of this name. */
   readonly native: boolean;
+  /** `null` is a value of its own, the empty one. */
+  readonly nullable: boolean;
   readonly pair: readonly [string, string] | undefined;
   readonly reflect: boolean;
   readonly rich: boolean;
@@ -355,6 +360,7 @@ const property = (name: string, initial: unknown, native = false): ResolvedOptio
   kind: 'property',
   name,
   native,
+  nullable: false,
   pair: undefined,
   reflect: false,
   rich: false,
@@ -368,7 +374,7 @@ function resolveProp(
   native = false
 ): readonly ResolvedOption[] {
   const prop: ElementPropDeclaration = typeof entry === 'object' ? entry : { default: entry };
-  const { defaultProperty, type } = prop;
+  const { defaultProperty, nullable = false, type } = prop;
   const choices = typeof type === 'object' ? type : undefined;
   if (prop.default === undefined && type === undefined) {
     throw new Error(`declareElement: "${name}" needs a \`default\` or a \`type\`.`);
@@ -387,14 +393,17 @@ function resolveProp(
     choices,
     conversion: {
       default: undefined,
-      parse: prop.parse ?? ((raw) => builtinParseAttr(raw, sample)),
+      parse:
+        prop.parse ??
+        ((raw) => (nullable && raw.trim() === '' ? undefined : builtinParseAttr(raw, sample))),
       ...(validate && { validate: validate as (value: ViewPropValue | undefined) => boolean }),
     },
-    default: prop.default,
+    default: prop.default ?? (nullable ? null : undefined),
     fallback: undefined,
     kind,
     name,
     native: native || defaultProperty !== undefined,
+    nullable,
     pair: prop.pairAttributes,
     reflect: prop.reflect === true,
     rich: prop.rich === true,

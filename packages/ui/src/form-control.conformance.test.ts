@@ -245,6 +245,23 @@ const rows: readonly Row[] = [
     tag: 'sb-input-otp',
     type: 'text',
   },
+  ...[
+    { act: press('input', '{ArrowUp}'), name: 'sb-number-input, stepped', next: 21 },
+    {
+      act: fill('input', '1,234.5'),
+      commit: () => userEvent.tab(),
+      name: 'sb-number-input, typed',
+      next: 1234.5,
+    },
+  ].map((change): Row => ({
+    ...change,
+    configure: configured({ locale: 'en' }),
+    default: 20,
+    empty: null,
+    entries: (value: number | null) => single(String(value ?? '')),
+    tag: 'sb-number-input',
+    type: 'number',
+  })),
   {
     act: press('[role="slider"]', '{ArrowUp}'),
     configure: configured(),

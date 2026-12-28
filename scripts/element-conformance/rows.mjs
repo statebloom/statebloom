@@ -100,6 +100,14 @@ export const ROWS = [
       ['menuitem', 'Undo', hidden],
     ],
   }),
+  row('sb-number-input', {
+    roles: [
+      ['spinbutton', 'Weight'],
+      ['button', 'Decrease Weight'],
+      ['button', 'Increase Weight'],
+    ],
+    entries: { weight: ['1234.5'] },
+  }),
   row('sb-overlay', {
     roles: [
       ['dialog', 'Delete project'],

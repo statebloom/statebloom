@@ -56,7 +56,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-declarative-form': {
     entry: './forms/index.js',
     // The fields it renders.
-    holds: ['DeclarativeFormElement', 'InputElement', 'TextareaElement'],
+    holds: ['DeclarativeFormElement', 'InputElement', 'NumberInputElement', 'TextareaElement'],
     name: 'declarativeForm',
   },
   'sb-empty-state': ui('emptyState'),
@@ -65,6 +65,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-input': ui('input', 'InputElement'),
   'sb-input-otp': ui('inputOtp', 'InputOtpElement'),
   'sb-item': ui('item'),
+  'sb-number-input': ui('numberInput', 'NumberInputElement'),
   'sb-pagination': ui('pagination'),
   'sb-progress': ui('progress'),
   'sb-reject-notice': ui('rejectNotice'),

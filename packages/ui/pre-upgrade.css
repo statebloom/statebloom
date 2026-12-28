@@ -15,6 +15,7 @@
       sb-file-input:not(:defined),
       sb-input-otp:not(:defined),
       sb-input:not(:defined),
+      sb-number-input:not(:defined),
       sb-progress:not(:defined),
       sb-skeleton:not(:defined),
       sb-slider:not(:defined),
@@ -273,6 +274,39 @@
     :where(sb-input:has(> input):not(:has(> label)):not(:defined):not([hidden])) {
       display: block;
       min-height: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-number-input:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-label: max(1lh, calc(var(--sb-unit) * 5));
+      --sb-control: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+      --sb-hint: 0px;
+      --sb-error: 0px;
+      display: block;
+      min-height: calc(var(--sb-label) + var(--sb-control) + var(--sb-hint) + var(--sb-error));
+    }
+
+    :where(sb-number-input[size='sm']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-control: max(var(--sb-control-sm, calc(var(--sb-unit) * 8)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-number-input[size='lg']:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-control: max(var(--sb-control-lg, calc(var(--sb-unit) * 12)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-number-input[hide-label]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-label: 0px;
+    }
+
+    :where(sb-number-input[hint]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-hint: calc(1rem + var(--sb-unit) * 1);
+    }
+
+    :where(sb-number-input[invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-error: calc(1rem + var(--sb-unit) * 1);
+    }
+
+    :where(sb-number-input[hint][invalid][error-message]:is(:not(:has(> *)), :has(> label)):not(:defined):not([hidden])) {
+      --sb-error: calc(1rem + var(--sb-unit) * 3);
     }
 
     :where(sb-progress:not([root-class]):not(:defined):not([hidden])) {

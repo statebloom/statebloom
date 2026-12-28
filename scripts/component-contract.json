@@ -199,6 +199,31 @@
       "attributes": ["heading", "description"],
       "properties": ["media", "actions"]
     },
+    "sb-number-input": {
+      "attributes": [
+        "label",
+        "hide-label",
+        "hint",
+        "error-message",
+        "invalid",
+        "name",
+        "value",
+        "required",
+        "disabled",
+        "labelledby",
+        "describedby",
+        "min",
+        "max",
+        "step",
+        "large-step",
+        "locale",
+        "size",
+        "placeholder",
+        "autocomplete"
+      ],
+      "properties": ["formatOptions"],
+      "events": ["input", "change"]
+    },
     "sb-pagination": {
       "attributes": ["page", "page-count", "sibling-count", "label"],
       "properties": ["pageLabel", "compactPageLabel"],

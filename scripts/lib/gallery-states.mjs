@@ -107,6 +107,16 @@ export const STATES = [
     change: { like: 'sb-file-input [aria-invalid="false"]', within: 'section' },
   },
   {
+    state: 'the invalid state',
+    on: 'sb-number-input [aria-invalid="true"]',
+    change: { like: 'sb-number-input [aria-invalid="false"]', within: 'section' },
+  },
+  {
+    state: 'the disabled state',
+    on: 'sb-number-input button[aria-disabled="true"]',
+    change: { attribute: 'aria-disabled', to: null },
+  },
+  {
     state: "today's mark",
     on: '[data-dp-day][data-today]',
     change: { attribute: 'data-today', to: null },

@@ -525,7 +525,7 @@ function readDeclaration(object, constants, path) {
       attributeType,
       ...(fields.has('rich') ? ['ElementContent'] : []),
       ...(pair.length > 0 ? [`readonly [${attributeType}, ${attributeType}]`] : []),
-      ...(initial === undefined ? ['undefined'] : []),
+      ...(fields.has('nullable') ? ['null'] : initial === undefined ? ['undefined'] : []),
     ].join(' | ');
     const shared = {
       ...(description !== '' && { description }),

@@ -13,6 +13,7 @@ const setFiltering = (_: boolean) => {};
 const setCode = (_: string) => {};
 const setEmail = (_: string) => {};
 const setFiles = (_: readonly File[]) => {};
+const setSeats = (_: number | null) => {};
 const setPage = (_: number) => {};
 const setSection = (_: string) => {};
 
@@ -209,6 +210,19 @@ export const FileInput = () => (
     onchange={(event) => setFiles(event.currentTarget.files)}
   />
   // docgen-example:end file-input
+);
+
+export const NumberInput = () => (
+  // docgen-example:start number-input
+  <sb-number-input
+    defaultValue={4}
+    label="Seats"
+    max={12}
+    min={1}
+    name="seats"
+    onchange={(event) => setSeats(event.currentTarget.value)}
+  />
+  // docgen-example:end number-input
 );
 
 export const Input = () => (

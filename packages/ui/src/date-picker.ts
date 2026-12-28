@@ -66,12 +66,7 @@ import {
   formMessageSource,
   type FormSubmission,
 } from '@statebloom/view/forms';
-import {
-  type ControlMessages,
-  messageLocale,
-  messageSource,
-  type MessageSource,
-} from '@statebloom/view/messages';
+import { type ControlMessages, messageSource, type MessageSource } from '@statebloom/view/messages';
 import {
   defineElement,
   html,
@@ -88,6 +83,7 @@ import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
+import { controlLocale } from './locale.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -366,15 +362,6 @@ function firstDayOfWeek(locale: string): number {
   const firstDay = resolveFirstDayOfWeek(locale);
   firstDayByLocale.set(locale, firstDay);
   return firstDay;
-}
-
-let runtimeLocale: string | undefined;
-
-/** The runtime's default locale, resolved once. The one fallback for names, week start and typed
- * entry when neither the picker nor the message catalog has a locale, so they cannot disagree. */
-function defaultLocale(): string {
-  runtimeLocale ??= new Intl.DateTimeFormat().resolvedOptions().locale;
-  return runtimeLocale;
 }
 
 function resolveFirstDayOfWeek(locale: string): number {
@@ -914,7 +901,7 @@ export class DatePickerElement
   }
 
   #locale(): string {
-    return this.locale ?? messageLocale.peek() ?? defaultLocale();
+    return controlLocale(this.locale);
   }
 
   /** A typed date's meaning: the `parse` hook's answer when there is one (its `Date` read in the

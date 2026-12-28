@@ -65,6 +65,20 @@ describe('options', () => {
     expect(early.label).toBe('Later');
   });
 
+  it('keeps an empty number apart from one that was never set', () => {
+    const element = mount('<zz-field amount="5"></zz-field>');
+    expect([element.amount, element.defaultAmount]).toEqual([5, 5]);
+    element.amount = null;
+    expect([element.amount, element.defaultAmount]).toEqual([null, 5]);
+    element.amount = undefined as never;
+    expect(element.amount).toBe(5);
+    Object.assign(element, { amount: '' });
+    expect(element.amount).toBeNull();
+    element.formResetCallback();
+    expect(element.amount).toBe(5);
+    expect(mount('<zz-field amount=""></zz-field>').amount).toBeNull();
+  });
+
   it('is typed from the declaration', () => {
     type Equals<A, B> =
       (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -74,8 +88,9 @@ describe('options', () => {
       Equals<Options['align'], 'end' | 'start' | undefined>,
       Equals<Options['maxLength'], number | undefined>,
       Equals<Options['defaultValue'], string>,
+      Equals<Options['amount'], number | null>,
       Equals<FieldElement['items'], readonly string[]>,
-    ] = [true, true, true, true, true];
+    ] = [true, true, true, true, true, true];
     const options: FactoryOptions<typeof fieldDeclaration> = {
       class: 'mine',
       onInput: (value) => value.toUpperCase(),

@@ -12,6 +12,7 @@ import { defineDatePicker } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
+import { defineNumberInput } from './number-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from './menu.js';
@@ -32,6 +33,7 @@ beforeAll(async () => {
   document.head.append(sheet);
   await promise;
   defineFileInput();
+  defineNumberInput();
   defineInput();
   defineTextarea();
   defineInputOtp();
@@ -105,7 +107,7 @@ describe('native controls take the parent font', () => {
     expectParentFont(host, 'button');
   });
 
-  it('input, with and without an addon, textarea, one-time code and file field', () => {
+  it('input, with and without an addon, textarea, one-time code, file and number field', () => {
     const host = mount(html``);
     configured(host, 'sb-input', { label: 'Name' });
     configured(host, 'sb-input', {
@@ -115,13 +117,16 @@ describe('native controls take the parent font', () => {
     configured(host, 'sb-textarea', { label: 'Note' });
     configured(host, 'sb-input-otp', { label: 'Code' });
     configured(host, 'sb-file-input', { label: 'Files' });
+    configured(host, 'sb-number-input', { label: 'Seats' });
     expectParentFont(
       host,
       'sb-input:first-of-type input',
       'sb-input:nth-of-type(2) input',
       'textarea',
       'sb-input-otp input',
-      'sb-file-input input'
+      'sb-file-input input',
+      'sb-number-input input',
+      'sb-number-input button'
     );
   });
 
@@ -173,8 +178,8 @@ describe('native controls take the parent font', () => {
       host,
       'button[type="button"]',
       'button[type="submit"]',
-      'input[type="text"]',
-      'input[type="number"]',
+      'sb-input input',
+      'sb-number-input input',
       'textarea',
       'select'
     );

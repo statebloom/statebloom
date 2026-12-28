@@ -44,6 +44,7 @@ import { composeDescribedBy } from './aria.js';
 import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
+import { fieldBase, fieldBorderClass, fieldSizes } from './field-classes.js';
 import { fieldNotes, ownFieldLabel } from './field-label.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TypedCommit } from './typed-commit.js';
@@ -56,7 +57,7 @@ import { TypedCommit } from './typed-commit.js';
 //
 //   (A) Overlay: the input keeps its own border/focus ring; an addon is absolutely positioned inside
 //       the field's padding box, and the input gets extra `pl-*`/`pr-*` to make room. This works for
-//       a fixed-width search icon and leaves `inputBase` untouched, but it does not generalize: a
+//       a fixed-width search icon and leaves `fieldBase` untouched, but it does not generalize: a
 //       variable-width text addon (`https://`, `USD`) has no fixed width to reserve padding for, and
 //       an interactive addon (a clear/show-password button) sits visually on top of the input,
 //       shrinking its real click target instead of sitting beside it.
@@ -80,7 +81,7 @@ import { TypedCommit } from './typed-commit.js';
 // at least one of `prefixAddon`/`suffixAddon` is configured. `template()` below renders one
 // template for both shapes, so the `<input>` node survives an addon appearing or disappearing
 // (focus and caret stay). Without an addon the wrapper is a plain block `<div>` with no classes
-// and the `<input>` keeps `inputBase`, so the rendered look is what the `input-*.png` visual
+// and the `<input>` keeps `fieldBase`, so the rendered look is what the `input-*.png` visual
 // baselines pin.
 //
 // Addon kinds: a discriminated union (prefer a union over a
@@ -202,7 +203,7 @@ export const inputDeclaration = /* @__PURE__ */ declareElement({
   formValue: 'value',
   rootClass: true,
   control: {
-    // Any text-like field, also a date or a number. A control beside it is not the field.
+    // Any text-like field, also a date or a number (which `sb-number-input` reads in the locale). A control beside it is not the field.
     authored:
       'input:not([type="button"], [type="checkbox"], [type="color"], [type="file"], [type="hidden"], [type="image"], [type="radio"], [type="range"], [type="reset"], [type="submit"])',
     markup: '<label>… <input></label>',
@@ -234,21 +235,6 @@ export type InputEnterKeyHint = NonNullable<InputOptions['enterKeyHint']>;
  * up. */
 export type InputSize = InputOptions['size'];
 
-// The height is a minimum (`control-size.ts`), so a value is never cut when its line is taller than the
-// room: 16px type at compact density, or the text spacing of SC 1.4.12.
-const inputBase =
-  'font-[family-name:inherit] flex w-full rounded-control border bg-surface text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
-
-// size → padding and type size. Shared by the bare `<input>` and the `<input>` inside an addon wrapper.
-// Every size is 16px below `md` (`text-base`): iOS Safari zooms the page when a focused field computes
-// under 16px. `sm` and `md` step down to `text-sm` from `md` up; `lg` stays `text-base`. The browser
-// centers the one line of an `<input>`, so the block padding only has to leave it room.
-const inputSizes: Record<InputSize, string> = {
-  sm: 'px-3 py-0.5 text-base md:text-sm',
-  md: 'px-3 py-0.5 text-base md:text-sm',
-  lg: 'px-4 py-0.5 text-base',
-};
-
 // A `kind: 'text'` addon's type size per control size.
 const textAddonSizes: Record<InputSize, string> = {
   sm: 'text-sm',
@@ -257,8 +243,8 @@ const textAddonSizes: Record<InputSize, string> = {
 };
 
 // The segmented-wrapper classes, used only on the addon path (see the safety property note above
-// `InputAddon`). Not derived from `inputBase` above: the wrapper owns the border/background/ring
-// that `inputBase` puts directly on the `<input>`, so sharing the constant would risk the two
+// `InputAddon`). Not derived from `fieldBase` above: the wrapper owns the border/background/ring
+// that `fieldBase` puts directly on the `<input>`, so sharing the constant would risk the two
 // drifting into each other instead of staying two separate, independently audited strings.
 //
 // The wrapper has the minimum height of the size, border included, so it is as high as a field without
@@ -272,13 +258,13 @@ const textAddonSizes: Record<InputSize, string> = {
 //     group's `<input>` in that case (no automated check in this repository reads it). The ring is
 //     on the input itself instead (see `inputGroupControlBase`), so the element that
 //     takes focus is the element that shows it, the most robust reading of SC 2.4.7, and the one the
-//     no-addon path satisfies via `inputBase`.
+//     no-addon path satisfies via `fieldBase`.
 //   - `overflow-hidden` would only clip addon backgrounds to this radius. The addons have no
 //     background of their own, so it would clip nothing, but it would clip the input's ring.
 const inputGroupWrapperBase = 'flex w-full items-center rounded-control border bg-surface';
 
 // The `<input>` inside a segmented wrapper: no border and no background of its own (the wrapper's
-// `border`/`bg-surface` show around and through it instead), but it keeps `inputBase`'s
+// `border`/`bg-surface` show around and through it instead), but it keeps `fieldBase`'s
 // `focus:ring-focus focus:ring-focus-ring` and its `disabled:` treatment. See `inputGroupWrapperBase`'s
 // note for the focus ring, and this one for `disabled:`:
 //
@@ -292,14 +278,6 @@ const inputGroupWrapperBase = 'flex w-full items-center rounded-control border b
 // so they stay legible while the input itself dims.
 const inputGroupControlBase =
   'font-[family-name:inherit] flex min-w-0 flex-1 self-stretch border-0 bg-transparent text-app-fg placeholder:text-text-soft focus:outline-hidden focus:ring-focus focus:ring-focus-ring disabled:cursor-not-allowed disabled:opacity-50';
-
-// `forced-colors:border-dashed`: `border-destructive` vs. `border-border-control` is a color-only
-// distinction, and both resolve to the same forced-colors border color once the author's palette is
-// replaced. `border-style` is not color-adjusted, so a dashed border stays the invalid signal even when
-// the color channel collapses (`aria-invalid` carries it for the accessibility tree). The border sits
-// on the `<input>` without an addon and on the wrapper with one.
-const borderClass = (invalid: boolean): string =>
-  invalid ? 'border-2 border-destructive forced-colors:border-dashed' : 'border-border-control';
 
 /**
  * Id used for a `kind: 'text'` addon's `aria-describedby` entry (see the ordering note above
@@ -474,11 +452,11 @@ export class InputElement
       attributes: { 'aria-invalid': this.invalid ? 'true' : undefined },
       // `font-normal`: a CSS reset lets a control inherit the weight of the `<label>` around it.
       class: cn(
-        inputBase,
+        fieldBase,
         'font-normal',
         CONTROL_MIN_BLOCK_CLASS[this.size],
-        inputSizes[this.size],
-        borderClass(this.invalid),
+        fieldSizes[this.size],
+        fieldBorderClass(this.invalid),
         this.rootClass
       ),
       content,
@@ -541,7 +519,7 @@ export class InputElement
             ? cn(
                 inputGroupWrapperBase,
                 CONTROL_MIN_BLOCK_CLASS[size],
-                borderClass(invalid),
+                fieldBorderClass(invalid),
                 // Cursor only, never `opacity-50` here. See `inputGroupControlBase`'s note: a
                 // wrapper-level opacity fades the addon spans (which are not disabled) and fails
                 // the axe contrast sweep at 2.26:1. The dimming lives on the natively disabled
@@ -560,12 +538,12 @@ export class InputElement
           autocomplete=${ifDefined(autocomplete)}
           class=${
             hasAddon
-              ? cn(inputGroupControlBase, inputSizes[size], this.rootClass)
+              ? cn(inputGroupControlBase, fieldSizes[size], this.rootClass)
               : cn(
-                  inputBase,
+                  fieldBase,
                   CONTROL_MIN_BLOCK_CLASS[size],
-                  inputSizes[size],
-                  borderClass(invalid),
+                  fieldSizes[size],
+                  fieldBorderClass(invalid),
                   this.rootClass
                 )
           }

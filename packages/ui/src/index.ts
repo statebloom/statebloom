@@ -110,6 +110,8 @@ export * from './tabs.js';
 // `InputOptions` (see `textarea.ts`'s file header for why).
 export * from './textarea.js';
 export * from './file-input.js';
+// A number in the user's locale: a text field with `role="spinbutton"` and two buttons.
+export * from './number-input.js';
 // The multi-box one-time-code input: one real `<input>` (label, autocomplete="one-time-code",
 // inputmode=numeric) plus `aria-hidden` presentational boxes, never N separate real inputs. See
 // packages/ui/DESIGN.md, "input-otp.ts", for the autofill/screen-reader/auto-advance argument against N

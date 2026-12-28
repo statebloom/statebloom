@@ -163,6 +163,7 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     },
   ],
   item: [],
+  'number-input': field(row(5), controlOf),
   // Its rows wrap with the number of pages and with the width of the page.
   pagination: [],
   progress: [

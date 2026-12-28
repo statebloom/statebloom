@@ -36,7 +36,6 @@ import {
   html,
   ifDefined,
   keyedRepeat,
-  live,
   nothing,
   tag as resolveTag,
   type TemplateResult,
@@ -60,7 +59,9 @@ import { type FormMessages, messageSource, type MessageSource } from '@statebloo
 import type { AutocompleteToken } from '../autocomplete.js';
 import { fieldLabel, requiredMarker } from '../field-label.js';
 import { input, type InputElement } from '../input.js';
-import type { DeclarativeFormMessages } from '../messages.js';
+import type { DeclarativeFormMessages, NumberInputMessages } from '../messages.js';
+import { numberInput, type NumberInputElement } from '../number-input.js';
+import { readPlainNumber } from '../number-text.js';
 import { isSecretAutocomplete } from '../secret-autocomplete.js';
 import { textarea, type TextareaElement } from '../textarea.js';
 
@@ -151,6 +152,9 @@ export type DeclarativeField =
       type?: 'email' | 'text' | 'url';
     })
   | (AutofillFieldBase & {
+      /** How the number is written: the options of `Intl.NumberFormat`. The draft holds the number as
+       * plain text (`1234.5`) whatever they say. Give a year `{ useGrouping: false }`. */
+      formatOptions?: Intl.NumberFormatOptions;
       kind: 'number';
       min?: number;
       placeholder?: string;
@@ -273,16 +277,15 @@ function assertFieldNames(fields: readonly DeclarativeField[]): void {
   }
 }
 
+const isNumberInput = (element: HTMLElement): element is NumberInputElement =>
+  'formatOptions' in element;
+
 /** Whether one of a select's options holds the value `draft` has for it. */
 function holdsOption(
   field: Extract<DeclarativeField, { kind: 'select' }>,
   draft: DeclarativeDraft
 ): boolean {
   return field.options.some((option) => option.value === draft[field.name]);
-}
-
-function inputValue(event: Event): string {
-  return (event.currentTarget as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
 }
 
 /**
@@ -440,30 +443,42 @@ export class DeclarativeFormElement
     super.resetDraft();
   }
 
-  /** The declared number fields' inputs holding text that is not a number yet (`1e`, `-`). Their `value` is `''`, and
-   * so is the draft's, so neither shows that text is there. */
-  #partialNumbers(): HTMLInputElement[] {
+  /** The declared number fields holding text that is not a number (`1e`, `-`). Their `value` is `null`, and
+   * the draft's is `''`, so neither shows that text is there. */
+  #partialNumbers(): NumberInputElement[] {
     // Nothing is rendered, and no configuration readable, before the first configuration.
     if (this.#initialValues === undefined) {
       return [];
     }
-    return this.currentConfiguration.fields.flatMap((field) => {
-      if (field.kind !== 'number') {
-        return [];
-      }
-      const input = this.querySelector<HTMLInputElement>(
-        `[id="${this.fieldControlId(field.name)}"]`
-      );
-      return input?.validity.badInput === true ? [input] : [];
-    });
+    const declared = new Set(
+      this.currentConfiguration.fields
+        .filter((field) => field.kind === 'number')
+        .map(({ name }) => name)
+    );
+    return [...this.querySelectorAll<HTMLElement>('form [name]')].filter(
+      (field): field is NumberInputElement =>
+        isNumberInput(field) && field.validity.badInput && declared.has(field.name)
+    );
   }
 
-  /** Empty the partial number inputs before the draft is replaced: a render would leave one alone
+  /** Empty the partial number fields before the draft is replaced: a render would leave one alone
    * whose new value is `''` too. */
   #clearPartialNumbers(): void {
-    for (const input of this.#partialNumbers()) {
-      input.value = '';
+    for (const field of this.#partialNumbers()) {
+      field.formResetCallback();
     }
+  }
+
+  #numberMessages: Partial<NumberInputMessages> | undefined;
+
+  /** The text of the number fields: they say the same of a text that is no number as a submit does. */
+  get #numberText(): Partial<NumberInputMessages> {
+    const { enterNumber } = this.text;
+    // The same object while the text is the same, so that a render writes nothing.
+    if (this.#numberMessages?.notANumber?.('') !== enterNumber) {
+      this.#numberMessages = { notANumber: () => enterNumber };
+    }
+    return this.#numberMessages!;
   }
 
   /**
@@ -680,7 +695,7 @@ export class DeclarativeFormElement
    * refused by `handleSubmit`.
    * `disabled` (the element's own, or a disabled ancestor `<fieldset>`) still disables natively.
    *
-   * The nested `input`/`textarea` primitives have no option for this, so their native control is marked
+   * The nested `input`/`numberInput`/`textarea` primitives have no option for this, so their native control is marked
    * here, after the render that created it; the primitives bind neither attribute, so their own renders
    * leave the marks alone.
    */
@@ -756,7 +771,10 @@ export class DeclarativeFormElement
     for (const control of controls) {
       const name = control.getAttribute('name')!;
       const hintId = this.#fieldHintId(name);
-      const field = 'describedby' in control ? (control as InputElement | TextareaElement) : null;
+      const field =
+        'describedby' in control
+          ? (control as InputElement | NumberInputElement | TextareaElement)
+          : null;
       const described =
         field === null ? control.getAttribute('aria-describedby') : field.describedby;
       const tokens = (described ?? '').split(/\s+/u).filter(Boolean);
@@ -913,7 +931,7 @@ export class DeclarativeFormElement
    * the control.
    *
    * §5k Rule 3 (one announcer) makes this the sole error-text renderer for the delegated
-   * `input`/`textarea` kinds too: `errorMessage` is not passed into the nested primitive, which would
+   * `input`/`number`/`textarea` kinds too: `errorMessage` is not passed into the nested primitive, which would
    * render a second `<p role="alert">` (`input.ts`'s error slot) for the same failure. The nested
    * primitive is given `invalid` only.
    */
@@ -931,7 +949,7 @@ export class DeclarativeFormElement
     </p>`;
   }
 
-  // §5k Rules 2–4: how the two delegated kinds (`input`, `textarea`) are wired, since the failure
+  // §5k Rules 2–4: how the three delegated kinds (`input`, `number`, `textarea`) are wired, since the failure
   // modes here are silent and only show up in assistive tech:
   //
   //   Rule 2 (draft ownership). This composer keeps the single authoritative draft, and the primitive is
@@ -946,16 +964,16 @@ export class DeclarativeFormElement
   //     `<label>`/control pair from `label`. `name` is on the primitive's tag, and `data-testid` on the
   //     native control inside.
   //
-  // The `checkbox`/`checkboxes`/`select`/`number` branches render raw markup: there is no
+  // The `checkbox`/`checkboxes`/`select` branches render raw markup: there is no
   // `@statebloom/ui` primitive in this catalog with a matching contract for them.
   //
-  // The select/number branches carry `formClasses.userInvalid` (`user-invalid:border-…`)
+  // The select branch carries `formClasses.userInvalid` (`user-invalid:border-…`)
   // unconditionally: `aria-invalid` below is computed from `invalid` (`isFieldInvalid`, the a11y
   // channel), while the border paint follows the browser's own `:user-invalid` match. That is sound
   // because `applyValidityFromIssues` (`form-associated-element.ts`) mirrors the same
   // `validationIssuesByField` entry onto each control's native `setCustomValidity`: the two channels
   // (`invalid` here, native constraint validity there) are driven by one map, so they cannot
-  // disagree, and `:user-invalid` is not a second, independently computed source of truth. The two
+  // disagree, and `:user-invalid` is not a second, independently computed source of truth. The
   // delegated kinds do not use this: the primitives own their invalid border treatment, driven by the
   // `invalid` flag they are handed, which is read from that same map. `formClasses.invalid` is still
   // used by custom form elements.
@@ -1045,30 +1063,47 @@ export class DeclarativeFormElement
       `;
     }
 
-    if (field.kind === 'input' || field.kind === 'textarea') {
+    if (field.kind === 'input' || field.kind === 'number' || field.kind === 'textarea') {
       const shared = {
         autocomplete: field.autocomplete,
         disabled,
         invalid,
         label: field.label,
         name: field.name,
-        onInput: (next: string) => this.updateDraft({ [field.name]: next }),
         placeholder: field.placeholder,
         required: field.required,
         testId: field.testId,
+      };
+      if (field.kind === 'number') {
+        return html`<div class="space-y-2">
+          ${numberInput({
+            ...shared,
+            formatOptions: field.formatOptions,
+            messages: this.#numberText,
+            min: field.min,
+            onInput: (next) =>
+              this.updateDraft({ [field.name]: next === null ? '' : String(next) }),
+            step: field.step,
+            value: typeof value === 'string' ? readPlainNumber(value) : null,
+          })}${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
+        </div>`;
+      }
+      const text = {
+        ...shared,
+        onInput: (next: string) => this.updateDraft({ [field.name]: next }),
         value: typeof value === 'string' ? value : '',
       };
       return html`<div class="space-y-2">
         ${
           field.kind === 'input'
             ? input({
-                ...shared,
+                ...text,
                 inputMode: field.inputmode,
                 maxLength: field.maxLength,
                 type: field.type,
               })
             : // The browser default is 2 rows.
-              textarea({ ...shared, rows: field.rows ?? 3 })
+              textarea({ ...text, rows: field.rows ?? 3 })
         }${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
       </div>`;
     }
@@ -1080,73 +1115,43 @@ export class DeclarativeFormElement
       label: field.label,
       required: field.required,
     });
-    if (field.kind === 'select') {
-      return html`
-        <div class="space-y-2">
-          ${label}
-          <select
-            aria-disabled=${ifDefined(busy)}
-            aria-invalid=${invalid ? 'true' : 'false'}
-            aria-readonly=${ifDefined(readOnly)}
-            aria-required=${ifDefined(required)}
-            autocomplete=${ifDefined(field.autocomplete)}
-            class=${`${formClasses.select} ${formClasses.userInvalid}`}
-            data-testid=${field.testId ?? nothing}
-            ?disabled=${disabled}
-            id=${id}
-            name=${field.name}
-            .value=${typeof value === 'string' ? value : ''}
-            @change=${(event: Event) => {
-              const select = event.currentTarget as HTMLSelectElement;
-              if (this.#locked) {
-                // A select has no `readonly`: put back the value the form holds.
-                select.value = typeof value === 'string' ? value : '';
-                return;
-              }
-              this.updateDraft({ [field.name]: select.value });
-            }}
-          >
-            ${field.options.map(
-              (option) => html`
-                <option
-                  ?disabled=${option.disabled ?? false}
-                  ?selected=${option.value === (typeof value === 'string' ? value : '')}
-                  value=${option.value}
-                >
-                  ${option.label}
-                </option>
-              `
-            )}
-          </select>
-          ${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
-        </div>
-      `;
-    }
-    // `kind: 'number'`: the only remaining raw `<input>` branch. `inputmode`/`maxlength` apply only
-    // to `kind: 'input'`, which returns above, so they are not bound here.
-    // `live`: the input reports `''` for partial text such as `1e`, and writing that `''` back would
-    // erase it. Comparing with the input's own value writes only a draft changed from outside it.
     return html`
       <div class="space-y-2">
         ${label}
-        <input
+        <select
           aria-disabled=${ifDefined(busy)}
           aria-invalid=${invalid ? 'true' : 'false'}
+          aria-readonly=${ifDefined(readOnly)}
           aria-required=${ifDefined(required)}
           autocomplete=${ifDefined(field.autocomplete)}
-          class=${`${formClasses.input} ${formClasses.userInvalid}`}
+          class=${`${formClasses.select} ${formClasses.userInvalid}`}
           data-testid=${field.testId ?? nothing}
           ?disabled=${disabled}
           id=${id}
-          min=${ifDefined(field.min)}
           name=${field.name}
-          placeholder=${field.placeholder ?? ''}
-          ?readonly=${this.#locked}
-          step=${ifDefined(field.step)}
-          type="number"
-          .value=${live(typeof value === 'string' ? value : '')}
-          @input=${(event: Event) => this.updateDraft({ [field.name]: inputValue(event) })}
-        />
+          .value=${typeof value === 'string' ? value : ''}
+          @change=${(event: Event) => {
+            const select = event.currentTarget as HTMLSelectElement;
+            if (this.#locked) {
+              // A select has no `readonly`: put back the value the form holds.
+              select.value = typeof value === 'string' ? value : '';
+              return;
+            }
+            this.updateDraft({ [field.name]: select.value });
+          }}
+        >
+          ${field.options.map(
+            (option) => html`
+              <option
+                ?disabled=${option.disabled ?? false}
+                ?selected=${option.value === (typeof value === 'string' ? value : '')}
+                value=${option.value}
+              >
+                ${option.label}
+              </option>
+            `
+          )}
+        </select>
         ${this.fieldHintTemplate(field)}${this.fieldErrorTemplate(field)}
       </div>
     `;
@@ -1176,7 +1181,7 @@ export const DECLARATIVE_FORM_DEFAULT_TAG = 'sb-declarative-form';
 
 /**
  * Register {@link DeclarativeFormElement} under `tag` (default {@link DECLARATIVE_FORM_DEFAULT_TAG}).
- * The `<sb-input>` and `<sb-textarea>` it renders register themselves when it first renders one, or keep
+ * The `<sb-input>`, `<sb-number-input>` and `<sb-textarea>` it renders register themselves when it first renders one, or keep
  * the tag they have.
  *
  * Registration is caller-invoked rather than a module-load side effect, so the module stays

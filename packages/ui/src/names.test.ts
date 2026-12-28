@@ -104,6 +104,12 @@ const rows: readonly Row[] = [
     named: labelled('<sb-file-input data-it></sb-file-input>'),
   },
   {
+    element: 'sb-number-input',
+    fix: 'set label on <sb-number-input>',
+    markup: '<sb-number-input data-it></sb-number-input>',
+    named: labelled('<sb-number-input data-it></sb-number-input>'),
+  },
+  {
     element: 'sb-input-otp',
     fix: 'set label on <sb-input-otp>',
     markup: '<sb-input-otp data-it></sb-input-otp>',

@@ -316,6 +316,9 @@
   .-ms-10 {
     margin-inline-start: calc(var(--spacing) * -10);
   }
+  .ms-auto {
+    margin-inline-start: auto;
+  }
   .me-2 {
     margin-inline-end: calc(var(--spacing) * 2);
   }
@@ -628,6 +631,9 @@
   }
   .grow {
     flex-grow: 1;
+  }
+  .basis-32 {
+    flex-basis: calc(var(--spacing) * 32);
   }
   .basis-40 {
     flex-basis: calc(var(--spacing) * 40);
@@ -2252,6 +2258,9 @@
   .aria-disabled\:text-text-muted[aria-disabled='true'] {
     color: var(--sb-text-muted);
   }
+  .aria-disabled\:opacity-50[aria-disabled='true'] {
+    opacity: 50%;
+  }
   @media (hover: hover) {
     .aria-disabled\:hover\:bg-transparent[aria-disabled='true']:hover {
       background-color: transparent;
@@ -3322,11 +3331,20 @@
     scale: var(--tw-scale-x) var(--tw-scale-y);
   }
   [dir='rtl']
+    .\[\[dir\=rtl\]_\&\:not\(\[dir\=rtl\]_\[dir\=ltr\]_\*\)\]\:text-right:not(
+      [dir='rtl'] [dir='ltr'] *
+    ) {
+    text-align: right;
+  }
+  [dir='rtl']
     .\[\[dir\=rtl\]_\&\:not\(\[dir\=rtl\]_\[dir\=ltr\]_\*\)\]\:data-\[submenu\]\:after\:rotate-\[135deg\]:not(
       [dir='rtl'] [dir='ltr'] *
     )[data-submenu]::after {
     content: var(--tw-content);
     rotate: 135deg;
+  }
+  [readonly] ~ .\[\[readonly\]\~\&\]\:invisible {
+    visibility: hidden;
   }
 }
 @layer theme {

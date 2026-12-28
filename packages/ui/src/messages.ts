@@ -95,6 +95,24 @@ export interface FileInputMessages {
   readonly wrongType: (name: string, types: readonly string[]) => string;
 }
 
+/** Text of `<sb-number-input>`. Numbers arrive as text in the format of the field. */
+export interface NumberInputMessages {
+  /** Accessible name of the button that makes the number smaller. `label` is the label of the field, or
+   * `''` when it has none of its own. */
+  readonly decrease: (label: string) => string;
+  /** Accessible name of the button that makes the number larger. */
+  readonly increase: (label: string) => string;
+  /** Shown when the text is not a number. `example` is one in the format of the field. */
+  readonly notANumber: (example: string) => string;
+  /** The number is between two steps. `nearest` has the valid numbers next to it, one or two. */
+  readonly offStep: (nearest: readonly string[]) => string;
+  /** The number is outside of the limits, of which one can be `null`. */
+  readonly outOfRange: (limits: {
+    readonly max: string | null;
+    readonly min: string | null;
+  }) => string;
+}
+
 /** Text of `pagination()` and `<sb-pagination>`. */
 export interface PaginationMessages {
   /** Shown in place of the page buttons where there is little room. */
@@ -164,6 +182,7 @@ declare module '@statebloom/view/messages' {
     readonly datePicker: DatePickerMessages;
     readonly declarativeForm: DeclarativeFormMessages;
     readonly fileInput: FileInputMessages;
+    readonly numberInput: NumberInputMessages;
     readonly pagination: PaginationMessages;
     readonly rejectNotice: RejectNoticeMessages;
     readonly slider: SliderMessages;

@@ -22,6 +22,7 @@
   "sb-input": { "events": ["change", "input"] },
   "sb-input-otp": { "events": ["change", "input"] },
   "sb-item": {},
+  "sb-number-input": { "events": ["change", "input"] },
   "sb-menu": {},
   "sb-menubar": {},
   "sb-overlay": { "events": ["overlay-close"] },

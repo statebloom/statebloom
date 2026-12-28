@@ -79,6 +79,18 @@ export const de: MessageCatalog = {
     selectAll: 'Alle Zeilen auswählen',
     selectRow: (name) => `${name} auswählen`,
   },
+  numberInput: {
+    decrease: (label) => (label === '' ? 'Verringern' : `${label} verringern`),
+    increase: (label) => (label === '' ? 'Erhöhen' : `${label} erhöhen`),
+    notANumber: (example) => `Geben Sie eine Zahl ein, zum Beispiel ${example}.`,
+    offStep: (nearest) => `Geben Sie ${nearest.join(' oder ')} ein.`,
+    outOfRange: ({ max, min }) => {
+      if (min === null) return `Geben Sie höchstens ${max} ein.`;
+      return max === null
+        ? `Geben Sie mindestens ${min} ein.`
+        : `Geben Sie eine Zahl von ${min} bis ${max} ein.`;
+    },
+  },
   overlay: { close: 'Dialog schließen' },
   pagination: {
     compactPage: (page, pageCount) => `Seite ${page} von ${pageCount}`,

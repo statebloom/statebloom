@@ -41,6 +41,7 @@ export const fieldDeclaration = declareElement({
     name: { type: 'string', reflect: true },
     disabled: { default: false, reflect: true },
     invalid: false,
+    amount: { type: 'number', nullable: true, defaultProperty: 'defaultAmount' },
     value: { default: '', defaultProperty: 'defaultValue' },
   },
   properties: {

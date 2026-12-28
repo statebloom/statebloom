@@ -64,6 +64,7 @@ const rendered = [
     `<sb-textarea name="${secret(`area-${index}`)}" label="Area" autocomplete="${token}"></sb-textarea>`,
     `<sb-date-picker name="${secret(`date-${index}`, date())}" label="Date" text-entry autocomplete="${token}"></sb-date-picker>`,
   ]),
+  `<sb-number-input name="${secret('number', '7309154830')}" label="Number" autocomplete="cc-csc"></sb-number-input>`,
   `<sb-date-picker name="${secret('range', `${date()}|${date()}`)}" label="Range" mode="range" text-entry autocomplete="cc-number"></sb-date-picker>`,
 ].join('');
 
@@ -83,6 +84,7 @@ const declaredFields = (prefix: string, digits: string) => [
   },
   {
     autocomplete: 'cc-csc',
+    formatOptions: { useGrouping: false },
     kind: 'number',
     label: 'Number',
     name: secret(`${prefix}-number`, digits),
@@ -129,6 +131,7 @@ import { defineDatePicker } from ${local('date-picker.ts')};
 import { defineDeclarativeForm } from ${local('forms/declarative-form-element.ts')};
 import { defineInput } from ${local('input.ts')};
 import { defineInputOtp } from ${local('input-otp.ts')};
+import { defineNumberInput } from ${local('number-input.ts')};
 import { defineTextarea } from ${local('textarea.ts')};
 registerIcons({ Calendar: html\`<svg viewBox="0 0 16 16"></svg>\` });
 const declared = ${JSON.stringify(declared)};
@@ -136,7 +139,9 @@ defineDatePicker();
 defineDeclarativeForm();
 defineInput();
 defineInputOtp();
+defineNumberInput();
 defineTextarea();
+for (const field of document.querySelectorAll('sb-number-input')) field.formatOptions = { useGrouping: false };
 for (const [id, fields] of Object.entries(declared)) {
   const form = document.getElementById(id);
   if (form === null) continue;

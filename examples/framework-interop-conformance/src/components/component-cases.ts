@@ -40,6 +40,7 @@ import {
   defineFileInput,
   defineInputOtp,
   defineItem,
+  defineNumberInput,
   definePagination,
   defineProgress,
   defineRejectNotice,
@@ -559,6 +560,12 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     change: type('12'),
     read: property('value', 'input'),
   }),
+  'sb-number-input': field(
+    defineNumberInput,
+    'input',
+    valueTriggers(click('[data-number-step="1"]'), commit('7')),
+    { change: type('8'), read: property('value', 'input') }
+  ),
   'sb-item': shown(
     defineItem,
     text(),

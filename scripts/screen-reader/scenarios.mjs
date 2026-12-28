@@ -682,6 +682,25 @@ export const SCENARIOS = {
       { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
     ),
   ],
+  'number-input': [
+    operation('Tab reads each field by name, with its value, and no step button', [tour()], {
+      stops: [
+        ['Seats', say.spinbutton, '4', 'From 1 to 12'],
+        ['Budget', say.spinbutton, '1,234.50'],
+        ['Weight', say.spinbutton],
+        ['Quantity', say.spinbutton, say.invalid, say.required, 'Enter how many you need'],
+      ],
+    }),
+    operation('Arrow Up says the new number', [focus('input|Seats'), press('ArrowUp')], {
+      dom: `document.activeElement.value === '5'`,
+      hear: ['5'],
+    }),
+    announcement(
+      'a text that is no number is announced when the field is left',
+      [focus('input|Seats'), type('1,5'), press('Tab', LIVE)],
+      { hear: ['Enter a number'] }
+    ),
+  ],
   'input-otp': [
     operation('Tab reads each code field by its label', [tour()], {
       stops: [

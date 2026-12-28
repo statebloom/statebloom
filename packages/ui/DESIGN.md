@@ -687,6 +687,48 @@ The elements have no checkbox or radio items of their own, so the module has no 
 A submenu needs none of its own: its popup takes `menuContentClass()` and its owner
 `menuItemClass()`.
 
+## number-input.ts
+
+**A text field and not `type="number"`.** Typed into a page in German, with Playwright's builds:
+
+| Typed                                 | Chromium      | Firefox    | WebKit                                     |
+| ------------------------------------- | ------------- | ---------- | ------------------------------------------ |
+| `1,5`                                 | 15, valid     | 1.5        | 15, valid (1.5 with the browser in German) |
+| `1.234,5`                             | 1.2345, valid | refused    | 1.2345, valid                              |
+| `١٫٥`                                 | nothing       | 1.5        | nothing                                    |
+| the wheel over the focused field at 5 | 4, no scroll  | 5, scrolls | 5, scrolls                                 |
+
+The language of the page plays no part, and the field cannot show a format. So there is no authored form.
+`sb-input` takes an author's own `<input type="number">`, and its docs warn.
+
+**A wrong number is worse than a refusal.** The parser compares the separators with where `Intl.NumberFormat`
+puts them, and refuses the rest. That also refuses texts most people would read alike, such as `1.234` in
+Spanish: the locale writes `1234`, so the point can be the decimal point of someone used to English. The
+message shows a number in the right writing. A second refusal guards the digits: `9007199254740993` would
+become another number.
+
+**A format never hides the number.** `format()` reads its own text back. If that gives another number, because
+of rounding, a short form or a hidden sign, the field shows the full number. The user sees what is submitted.
+
+**While a text is not a number `value` is `null`,** as `value` is empty in a native field. Keeping the last number
+would submit one that is nowhere on the screen when the form has `novalidate`.
+
+**The message waits for a press to end.** Leaving the field shows it, and that moves the submit button below. A
+press on that button takes the focus first, so its click would miss. `FormAssociatedElement` waits in the same
+way for its own errors.
+
+**Home and End edit the text.** The APG's spinbutton pattern gives them to the minimum and the maximum, and also
+says not to take keys that edit text. Native fields leave them alone.
+
+**The step buttons** are out of the Tab order, as in the APG's example, and `aria-disabled` at a limit: a screen
+reader can put its focus on one, and a native `disabled` would drop it. They are `<button>`s with
+`buttonClass()`, because `button()` takes neither `tabindex` nor `aria-disabled`. Their signs are text, so no
+icon has to be registered.
+
+**Direction.** The field has `dir="ltr"`, since digits run from left to right in every script, and a rule for
+right-to-left pages puts the text at their start. `Intl` adds direction marks to Arabic and Persian numbers,
+which would move the minus sign to the end there, so they are left out.
+
 ## pagination.ts
 
 Pagination is a template function: its render is a pure function of `page`, `pageCount` and

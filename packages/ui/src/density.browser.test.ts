@@ -37,6 +37,7 @@ import { button } from ${source('button.ts')};
 import { checkbox, defineCheckbox } from ${source('checkbox.ts')};
 import { datePicker, defineDatePicker } from ${source('date-picker.ts')};
 import { declarativeForm } from ${source('forms/declarative-form-element.ts')};
+import { defineNumberInput, numberInput } from ${source('number-input.ts')};
 import { defineInputOtp, inputOtp } from ${source('input-otp.ts')};
 import { defineInput, input } from ${source('input.ts')};
 import { menubarTriggerClass, menuItemClass, menuTriggerClass } from ${source('menu.ts')};
@@ -49,7 +50,7 @@ import { defineSwitch, switchControl } from ${source('switch.ts')};
 import { defineTabs } from ${source('tabs.ts')};
 import { defineTextarea, textarea } from ${source('textarea.ts')};
 for (const define of [defineBreadcrumb, defineCheckbox, defineCombobox, defineCommand, defineDatePicker,
-  defineInput, defineInputOtp, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
+  defineInput, defineInputOtp, defineNumberInput, defineSlider, defineSwitch, defineTable, defineTabs, defineTextarea]) define();
 registerIcons({ Calendar: svg\`<path d="M0 0h24v24H0z" />\` });
 const items = [{ id: 'apple', label: 'Apple', value: 'apple' }];
 const sizes = ['sm', 'md', 'lg'];
@@ -61,6 +62,7 @@ const region = () => html\`
     \${at('input-' + size, input({ hideLabel: true, label: 'Name', size, value: 'Ågjpq' }))}
     \${at('addon-' + size, input({ hideLabel: true, label: 'Price', size, value: '12', prefixAddon: { kind: 'text', content: 'EUR' } }))}
     \${at('trigger-' + size, html\`<div role="button" class=\${selectTriggerClass({ size })}>Ågjpq</div>\`)}
+    \${at('number-' + size, numberInput({ label: 'Seats', hideLabel: true, size, value: 5 }))}
     \${at('date-' + size, datePicker({ label: 'Date', hideLabel: true, size }))}
     \${at('entry-' + size, datePicker({ label: 'Date', hideLabel: true, size, textEntry: true, value: '2026-01-15' }))}
     \${at('textarea-' + size, textarea({ hideLabel: true, label: 'Note', size, value: 'Ågjpq' }))}
@@ -259,7 +261,7 @@ describe.each(engines)('density and target size in %s', (_name, type) => {
     const page = await open(1280);
     const inRow = (all: Heights, size: string): Set<number | undefined> =>
       new Set(
-        ['button', 'outline', 'input', 'addon', 'trigger', 'date', 'entry']
+        ['button', 'outline', 'input', 'addon', 'trigger', 'number', 'date', 'entry']
           .map((kind) => `${kind}-${size}`)
           .concat(size === 'md' ? ['combobox-md', 'select-md', 'form', 'command'] : [])
           .map((name) => all[name])

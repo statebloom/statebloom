@@ -108,6 +108,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `file-input`        | element           | `defineFileInput`, `fileInput`                                                                                                                                    | `sb-file-input`     |
 | `input`             | element           | `defineInput`, `input`                                                                                                                                            | `sb-input`          |
 | `input-otp`         | element           | `defineInputOtp`, `inputOtp`                                                                                                                                      | `sb-input-otp`      |
+| `number-input`      | element           | `defineNumberInput`, `numberInput`                                                                                                                                | `sb-number-input`   |
 | `slider`            | element           | `defineSlider`, `slider`                                                                                                                                          | `sb-slider`         |
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`           |
@@ -233,6 +234,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-input`            | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-input-otp`        | none                                                 | `data-invalid` `data-otp-active` `data-otp-index`                                                                                                                                                                                                                                                                                                                                                                             | `--spacing` `--sb-target-min`                                                                                                                       | none           |
 | `sb-item`             | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
+| `sb-number-input`     | none                                                 | `data-invalid` `data-number-step`                                                                                                                                                                                                                                                                                                                                                                                             | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                                                | none           |
@@ -757,7 +759,7 @@ JavaScript, such as a `<link>` in the page.
 
 - It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
   `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
-  `sb-input-otp`, `sb-progress`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
+  `sb-input-otp`, `sb-number-input`, `sb-progress`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
   `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
   skeleton. A button or a badge gets its height; its width depends on its text.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
@@ -1224,7 +1226,7 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
 ## The members every form control has
 
 `sb-checkbox`, `sb-checkbox-group`, `sb-switch`, `sb-input`, `sb-textarea`, `sb-input-otp`,
-`sb-file-input`, `sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
+`sb-file-input`, `sb-number-input`, `sb-slider`, `sb-date-picker`, `sb-declarative-form`, and `sb-combobox`, `sb-select` and
 `sb-radio-group` of `@statebloom/view`, have the members of a native form control:
 
 | Member                                                                                                               | Meaning                                                                            |
@@ -1241,12 +1243,12 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
 - **The default shows until something changes the value.** Set `defaultValue` or `defaultChecked` for
   a starting value that a reset returns to.
 - **`value` has the control's own type.** It is a number for `sb-slider`, or `[lower, upper]` for a
-  range; `YYYY-MM-DD` for `sb-date-picker`, or `[start, end]` for a range; the array of the
+  range; a number or `null` for `sb-number-input`; `YYYY-MM-DD` for `sb-date-picker`, or `[start, end]` for a range; the array of the
   checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
 - **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
   has one. In a `sb-declarative-form`, `parse` decides.
-- **A slider moves a value into `min` and `max`**, and a date picker keeps a date outside them and
-  reports `rangeUnderflow` or `rangeOverflow`, as the native controls do.
+- **A slider moves a value into `min` and `max`**, and a date picker and a number field keep a value outside
+  them and report `rangeUnderflow` or `rangeOverflow`, as the native controls do.
 - **With a native control you wrote inside the tag**, such as an `<input>` in `<sb-input>`, these members read and write that control. It submits and validates itself, and the
   element submits nothing.
 - **Back and a restored session.** The element takes back the value it held. Firefox can give an element
@@ -1282,6 +1284,7 @@ enabled item carries it, as native options and radios do; `value` and `values` k
 | `select` (`@statebloom/view/overlays`) | `multiple`     | one `name` entry per selected value; none when `name` is empty    |
 | `radio-group` (`@statebloom/view`)     | (none)         | `name` = the checked radio's value; none while nothing is checked |
 | `input`, `textarea`, `input-otp`       | (any)          | `name` = the typed string, `''` when empty (see below)            |
+| `number-input`                         | (any)          | `name` = the number as plain text (`1234.5`), `''` without one    |
 | `file-input`                           | (any)          | one `name` entry per file, with its own name; none without a file |
 
 - **A `multiple` select needs a name.** It submits nothing when its `name` is absent or empty, as the
@@ -1307,7 +1310,7 @@ enabled item carries it, as native options and radios do; `value` and `values` k
 
 ## `autocomplete`: the purpose of a field
 
-`input`, `textarea`, the typed field(s) of `date-picker` and the `input`, `number`, `select` and
+`input`, `number-input`, `textarea`, the typed field(s) of `date-picker` and the `input`, `number`, `select` and
 `textarea` fields of `DeclarativeFormElement` take `autocomplete`, forwarded to the native
 attribute. Set it on every field that asks for information about the user, so the browser can fill
 it and assistive technology can identify it (WCAG 2.2 SC 1.3.5). The type, `AutocompleteToken`, is
@@ -1319,7 +1322,7 @@ the whole WHATWG autofill grammar:
 <sb-input label="Phone" type="tel" autocomplete="section-gift billing work tel"></sb-input>
 ```
 
-`date-picker` defaults to `'off'`; the others omit the attribute.
+`date-picker` and `number-input` default to `'off'`; the others omit the attribute.
 
 ## `input`: max length, focus, and ids
 
@@ -1443,6 +1446,48 @@ fileInput({
 - **After Back** the list shows what the form would submit. All three browsers choose the files of your own
   `<input>` again. Only Chromium does it for the attribute form.
 
+## `number-input`: reading and writing a number
+
+```ts
+numberInput({
+  formatOptions: { currency: 'EUR', style: 'currency' },
+  label: 'Budget',
+  min: 0,
+  onChange: (budget) => save(budget),
+});
+```
+
+- **`value`** is a number, or `null` for an empty field. The `value` attribute and the form use plain text
+  (`1234.5`) in every locale. The field shows the number in the locale's format once it is committed.
+- **Locale.** `locale`, else `messageLocale` of the message catalog, else the browser's, as for the date picker.
+- **Reading is strict.** The field refuses a text that is not clearly one number. In English `1,234` is
+  1234 and `1,5` is refused; in German `1,5` is one and a half and `1.5` is refused. A group separator is
+  read only where the locale writes one, and it can always be left out. Spanish and Italian write 1234 without
+  a separator, so `1.234` is refused there. `1e3`, `5.` and more digits than a number holds are refused too.
+- **Refused text** stays in the field. `value` is `null`, `validity.badInput` is true, and leaving the field
+  shows the `notANumber` message. Once the page calls `setCustomValidity()`, showing a message is up to the page.
+- **`step`** makes numbers between two steps invalid. Without it any number is valid, and the arrow keys and
+  buttons change the number by 1. Page Up and Page Down use `large-step`, by default ten steps. The steps are
+  counted from `min`, or from 0.
+- **Limits** do not change the number. One outside `min`, `max` or `step` is kept, and `validity` has the
+  message. State the limits in `hint`.
+- **`formatOptions`** are those of `Intl.NumberFormat`. A currency, a unit or a percent sign can be typed or
+  left out. With `style: 'percent'` a typed `25` is 0.25. A format that would round a number, shorten it or
+  hide its sign is not used for that number: the field shows it in full.
+- **Keys.** Home, End and Shift with an arrow key edit the text, as in any text field. The wheel scrolls the page.
+- **The buttons** are not in the Tab order, since the arrow keys do the same. Their names contain the label of
+  the field, so a test that looks for a label finds three elements: ask for the role `spinbutton`.
+- **For amounts only.** A number loses zeros in front and digits after about the 15th. Use `sb-input` with
+  `inputmode="numeric"` for a card number, a code or a year.
+- **Not tested with a screen reader yet**, on a computer or on a phone. The role `spinbutton` is on a text field,
+  as in the pattern of the ARIA Authoring Practices Guide. What NVDA, VoiceOver and TalkBack say was not tried.
+- **On-screen keyboard.** A phone shows its keyboard for decimals only with a `min` of 0 or more, because that
+  keyboard may have no minus sign. This was not tried on a phone.
+
+`<input type="number">` inside `sb-input` stays possible. The browser then decides what it reads: in Chromium and
+WebKit a typed `1,5` becomes 15 without an error, and in Chromium the wheel can change the value of the
+focused field.
+
 ## `input`, `input-otp` and `textarea`: what a form submits
 
 These elements put the raw string in `new FormData(form)`, like a native text control: the typed text
@@ -1458,7 +1503,7 @@ When the user goes Back, the browser fills in the form fields of the page again.
 instead, in Chromium, Firefox and WebKit:
 
 - `input` with `type="password"`;
-- `input`, `textarea` and `date-picker` with an `autocomplete` value that contains
+- `input`, `number-input`, `textarea` and `date-picker` with an `autocomplete` value that contains
   `current-password`, `new-password`, `one-time-code`, `cc-number` or `cc-csc`, alone or in a longer
   value such as `section-login current-password`;
 - `input-otp`, always;
@@ -1564,7 +1609,7 @@ html`${checkboxGroup({
 Every value control fires the two events a native control does, from its tag, after the value, the form
 value and the validity have changed. Read the value from `event.target`: `value`, or `checked` on a
 checkbox and a switch, `files` on a file input, `pressed` on a toggle. This covers `sb-switch`,
-`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
+`sb-checkbox`, `sb-checkbox-group`, `sb-file-input`, `sb-input`, `sb-number-input`, `sb-textarea`, `sb-input-otp`, `sb-slider`, `sb-date-picker` and
 `sb-tabs`, and in `@statebloom/view` `sb-combobox`, `sb-select`, `sb-radio-group`, `sb-toggle`,
 `sb-toggle-group`, `sb-accordion` and `sb-resizable`.
 
@@ -1577,7 +1622,8 @@ form.addEventListener('change', (event) => autosave(event.target));
   fires both together.
 - `input` is an `InputEvent`. Typing gives it the `data`, `inputType` and `isComposing` of the field.
 - Writing a value from code, a form reset and a restore of the page fire nothing.
-- Text that only filters a combobox or a command list, and a date that is not finished, fire nothing.
+- Text that only filters a combobox or a command list, and a date that is not finished, fire nothing. A
+  number field also fires `input` when its text stops or starts being a number.
 - The field inside a tag does not fire `input` or `change` of its own past the tag. `beforeinput`,
   composition, keyboard and focus events pass as the browser sends them.
 - A control you wrote inside the tag fires its own events, and the element adds none.
@@ -1636,7 +1682,7 @@ and percent-encoded into one id token.
 
 The element renders ids that embed a number unique to the instance, so two forms on one page never
 share an id: the error slot of a field is `declarative-form-<n>-<field>-error` (read it from
-`fieldErrorId(field)`), and a select or number control has the id
+`fieldErrorId(field)`), and a select has the id
 `declarative-form-control-<n>-<field>`. A field name can never make a control id equal an error-slot
 id. The text of the form-level summary has the id `form-validation-error-<n>` (`validationSummaryId`). Do not
 hard-code these ids; query a control by `name` or `data-testid`.
@@ -1682,8 +1728,12 @@ the fields. A schema library's own messages are usually written for developers, 
 shows "{label} is not valid.". The `invalid(label, issue)` message of the `form` group translates or
 replaces the text ([message catalog](#text-the-elements-bring-themselves)).
 
-A `number` field holding text that is not a number yet, such as `1e`, is `''` in the draft. Submitting
-it marks the field invalid, whatever `parse` says about `''`.
+A `number` field is an [`sb-number-input`](#number-input-reading-and-writing-a-number). It shows the draft in
+the writing of the user's locale, and the draft has the number as plain text: a typed `1.234,50` in German is
+`'1234.5'`. `formatOptions` on the field sets the format, such as `{ useGrouping: false }` for a year. Text
+that is not a number, such as `1e`, is `''` in the draft. The field says so when the user leaves it, and
+submitting it marks the field invalid, whatever `parse` says about `''`. The draft does not keep zeros in
+front, so use `kind: 'input'` with `inputmode: 'numeric'` for a security code or a postal code.
 
 When a mouse press on Submit or Cancel takes focus from such a field, its error and the summary above
 the fields appear only when the press ends. The buttons therefore stay where they

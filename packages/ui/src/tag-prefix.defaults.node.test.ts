@@ -31,6 +31,7 @@ import { dialog } from './dialog.js';
 import { drawer } from './drawer.js';
 import { defineDeclarativeForm } from './forms/declarative-form-element.js';
 import { defineFileInput } from './file-input.js';
+import { defineNumberInput } from './number-input.js';
 import { defineInputOtp } from './input-otp.js';
 import { defineInput } from './input.js';
 import { defineSlider } from './slider.js';
@@ -64,6 +65,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [defineDeclarativeForm, ['declarative-form']],
   [defineInput, ['input']],
   [defineFileInput, ['file-input']],
+  [defineNumberInput, ['number-input']],
   [defineInputOtp, ['input-otp']],
   [defineSlider, ['slider']],
   [defineSwitch, ['switch']],

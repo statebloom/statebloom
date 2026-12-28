@@ -53,8 +53,9 @@ Object.assign(form, {
   fields: [
     { type: 'email', kind: 'input', label: 'Email', name: 'email' },
     { kind: 'input', label: 'Name', name: 'name' },
+    { kind: 'number', label: 'Amount', name: 'amount' },
   ],
-  initialValues: { email: '', name: '' },
+  initialValues: { amount: '', email: '', name: '' },
   commit: () => {
     window.calls.push('commit');
     if (!window.holdCommit) return;
@@ -255,6 +256,16 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     expect(await page.getAttribute('[name="email"] input', 'aria-invalid')).toBe('true');
   });
 
+  it('the first click on Submit after typing text that is no number submits the form', async () => {
+    await page.click('[name="amount"] input');
+    await page.keyboard.type('1,5');
+
+    await clickWhereItWas(page, '[data-testid="submit"]');
+
+    expect(await calls(page), await trail(page)).toEqual(['submit']);
+    expect(await page.getAttribute('[name="amount"] input', 'aria-invalid')).toBe('true');
+  });
+
   it('a blur from the keyboard still shows the error at once', async () => {
     await page.click('[name="email"] input');
     await page.keyboard.type('jane');
@@ -406,7 +417,7 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     for (const selector of [
       '[name="title"] input',
       '[name="mail"] input',
-      'input[name="count"]',
+      '[name="count"] input',
       '[name="notes"] textarea',
     ]) {
       await press(`#locked ${selector}`);
@@ -415,6 +426,7 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
       await page.keyboard.press('Delete');
       await page.keyboard.press('ArrowUp');
       await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('PageUp');
     }
     for (const name of ['size', 'missing']) {
       await page.selectOption(`#locked select[name="${name}"]`, 'b');
@@ -487,7 +499,7 @@ describe.each(engines)('sb-declarative-form pointer and focus in %s', (_name, ty
     await page.click('#locked input[name="agree"]');
     await page.fill('#locked [name="title"] input', 'Bo');
     await page.fill('#locked [name="notes"] textarea', 'Yo');
-    await page.fill('#locked input[name="count"]', '4');
+    await page.fill('#locked [name="count"] input', '4');
     await page.selectOption('#locked select[name="size"]', 'b');
 
     expect((await lockedState()).submitted).toEqual({

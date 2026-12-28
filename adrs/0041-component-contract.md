@@ -137,6 +137,9 @@ not exist. Names of the types and the helper are left to #559.
 - A file field has `files` in place of `value`: an array of `File` objects. It has no attribute and no
   default, so a form reset empties it. Writing it replaces the files of the native input inside, whoever
   wrote that input.
+- A number field has a number or `null` as its `value`, and `null` is what an empty field holds. While the
+  text in it is not a number, `value` is `null` too, `validity.badInput` is true and the text stays. It
+  submits the number as plain text, `1234.5` in every locale.
 - Writing the `value` or `checked` **property** always replaces what is shown, typing included. It does
   not change the default.
 - So a host has two correct bindings. To give a field its starting value, bind `defaultValue`: it
@@ -230,10 +233,12 @@ second otherwise. While the document is loading it waits for its end tag before 
   forms. In production that text stays visible and is not a button.
 - A button whose content is an icon, or an icon and text, uses the authored form or the factory.
 
-The one-time code, range slider, date picker, combobox and checkbox group take the second form only.
-The code field draws its boxes over an input in one positioned wrapper, and the others have no single
-native control that holds the same value. An authored date input, for example, submits an ISO date, and
-turning it into a text field would change what the author wrote.
+The one-time code, range slider, date picker, number field, combobox and checkbox group take the second
+form only. The code field draws its boxes over an input in one positioned wrapper, and the others have no
+single native control that holds the same value. An authored date input, for example, submits an ISO date,
+and turning it into a text field would change what the author wrote. The number field shows and reads the
+locale's writing. An `<input type="number">` cannot show it, and in Chromium and WebKit it turns a typed
+`1,5` into 15 without an error. An `<input type="text">` would submit `1.234,5` in place of the number.
 
 **With a framework that hydrates server markup, write `defer-hydration` on the tag** and remove it
 once that part of the page has hydrated. While the attribute is there the element does nothing, and an
@@ -258,6 +263,7 @@ additions in place; it does not make a captured copy of the children follow the 
 - The `input` and `change` events of a control that the element rendered are stopped. The element fires
   its own when its value has changed, so a listener hears each change once and `event.target.value` is the element's value.
   Typing that only filters a combobox or a command list, or leaves an unfinished date, fires no `input`.
+  A number field also fires `input` when its text stops or starts being a number, since its validity changes.
   The new `input` event is an `InputEvent` with the original `data`, `inputType` and `isComposing`; it
   cannot be `isTrusted`. No other event is touched: `beforeinput`, composition, keyboard and focus
   events reach the host from the inner control as the browser sends them.
@@ -354,6 +360,7 @@ tag's own attributes.
 | `sb-input`            | field attributes; `type`, `size`, `placeholder`, `autocomplete`, `inputmode`, `enterkeyhint`, `maxlength`                                                           | `prefixAddon`, `suffixAddon`                                                                   | `input`, `change`             | `<input>`                                        | `input()`           |
 | `sb-input-otp`        | field attributes without `hide-label`; `length`                                                                                                                     |                                                                                                | `input`, `change`             |                                                  | `inputOtp()`        |
 | `sb-item`             | **`heading`**, `description`                                                                                                                                        | `media`, `actions`; rich `heading` and `description`                                           |                               |                                                  | `item()`            |
+| `sb-number-input`     | field attributes; `min`, `max`, `step`, `large-step`, `locale`, `size`, `placeholder`, `autocomplete`                                                               | `formatOptions`                                                                                | `input`, `change`             |                                                  | `numberInput()`     |
 | `sb-pagination`       | **`page`**, **`page-count`**, `sibling-count`, `label`                                                                                                              | `pageLabel`, `compactPageLabel`                                                                | `page-change`                 |                                                  | `pagination()`      |
 | `sb-progress`         | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                                                                            |                                                                                                |                               |                                                  | `progress()`        |
 | `sb-reject-notice`    |                                                                                                                                                                     | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus`                           |                               |                                                  | `rejectNotice()`    |

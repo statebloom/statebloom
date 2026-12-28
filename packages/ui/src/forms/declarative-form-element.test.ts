@@ -256,13 +256,13 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
   //     `setCustomValidity`, so the two channels cannot disagree. The native-constraint-validity
   //     suite above proves that half on the delegated path; the assertion below adds the primitive's
   //     `data-invalid` seam.
-  it('leaves the raw-rendered kinds’ user-invalid utility static — the paint decision stays in CSS', () => {
+  it('leaves the raw-rendered kind’s user-invalid utility static — the paint decision stays in CSS', () => {
     const element = document.createElement(
       'sb-declarative-form-label-test'
     ) as DeclarativeFormElement;
     configure(element, {
       cancelLabel: 'Cancel',
-      fields: [{ kind: 'number', label: 'Count', name: 'count' }],
+      fields: [{ kind: 'select', label: 'Count', name: 'count', options: [] }],
       initialValues: { count: '' },
       onFormCancel: vi.fn(),
       commit: vi.fn(),
@@ -273,7 +273,7 @@ describe('DeclarativeFormElement — native constraint validity mirrors aria-inv
       submitLabel: 'Save',
     });
     document.body.append(element);
-    const input = element.querySelector<HTMLInputElement>('input[name="count"]')!;
+    const input = element.querySelector<HTMLSelectElement>('select[name="count"]')!;
 
     // Present before any interaction (pristine) …
     expect(input.className).toContain('user-invalid:');
@@ -365,8 +365,8 @@ describe('DeclarativeFormElement — browser-assistance metadata', () => {
       element.querySelector(selector)!.getAttribute('autocomplete');
     expect(token('[name="address"] textarea')).toBe('street-address');
     expect(token('select[name="country"]')).toBe('country');
-    expect(token('input[name="year"]')).toBe('bday-year');
-    expect(token('input[name="csc"]')).toBe('cc-csc');
+    expect(token('[name="year"] input')).toBe('bday-year');
+    expect(token('[name="csc"] input')).toBe('cc-csc');
 
     element.formStateRestoreCallback(
       JSON.stringify({ address: 'x', country: 'JP', csc: '123', year: '1990' }),
@@ -840,7 +840,10 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
   }
 
   const controls = (element: HTMLElement): HTMLElement[] => [
-    ...element.querySelectorAll<HTMLElement>('input, select, textarea, button'),
+    // The step buttons of a number field are hidden while its input is `readonly`.
+    ...element.querySelectorAll<HTMLElement>(
+      'input, select, textarea, button:not([data-number-step])'
+    ),
   ];
 
   it('marks every control aria-disabled instead of disabling it, and unmarks it afterwards', async () => {
@@ -855,7 +858,7 @@ describe('DeclarativeFormElement — controls while submitting and focus after a
     }
     expect(element.querySelector('[name="name"] input')!.hasAttribute('readonly')).toBe(true);
     expect(element.querySelector('[name="notes"] textarea')!.hasAttribute('readonly')).toBe(true);
-    expect(element.querySelector('input[name="count"]')!.hasAttribute('readonly')).toBe(true);
+    expect(element.querySelector('[name="count"] input')!.hasAttribute('readonly')).toBe(true);
 
     resolve();
     await flush();
@@ -1542,7 +1545,7 @@ describe('DeclarativeFormElement — field names', () => {
 
   it('renders names with spaces, percent signs and astral characters with distinct control ids', () => {
     const element = push('first name', '100%', '100%25', '\u{1F600}');
-    const ids = [...element.querySelectorAll('input[type="number"]')].map((input) => input.id);
+    const ids = [...element.querySelectorAll('sb-number-input input')].map((input) => input.id);
     expect(ids).toHaveLength(4);
     expect(new Set(ids).size).toBe(4);
     for (const id of ids) expect(id).not.toMatch(/\s/);

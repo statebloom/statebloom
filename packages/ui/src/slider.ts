@@ -53,6 +53,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
+import { decimalPlaces, denoise } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
@@ -136,12 +137,6 @@ const sameValue = (a: SliderValue, b: SliderValue): boolean => String(a) === Str
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
 
-const decimalPlaces = (n: number): number => {
-  const [mantissa = '', exponent = '0'] = String(n).split('e');
-  const fraction = mantissa.split('.')[1]?.length ?? 0;
-  return Math.max(0, fraction - Number(exponent));
-};
-
 /** Snap to the step grid anchored at `min` (the grid keyboard stepping walks), clamp to the
  * bounds, then round away binary noise to the precision `min`/`step` configure (0.1 steps give
  * `0.3`, not `0.30000000000000004`). */
@@ -150,14 +145,6 @@ const quantize = (raw: number, min: number, max: number, step: number): number =
   const snapped = min + Math.round((raw - min) / step) * step;
   const places = Math.min(100, Math.max(decimalPlaces(step), decimalPlaces(min)));
   return clamp(Number(snapped.toFixed(places)), min, max);
-};
-
-/** Keyboard stepping adds `step`/`largeStep` to the current value, so round the sum to the
- * finest precision any operand carries (0.2 + 0.1 → `0.3`, not `0.30000000000000004`). Unlike
- * `quantize` this does not re-snap to the grid, so off-grid values keep their offset. */
-const denoise = (raw: number, ...operands: readonly number[]): number => {
-  const places = Math.min(100, Math.max(...operands.map(decimalPlaces)));
-  return Number(raw.toFixed(places));
 };
 
 const percentOf = (value: number, min: number, max: number): number =>

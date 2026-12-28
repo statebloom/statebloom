@@ -216,6 +216,11 @@ export const COMPONENT_MAP = {
     exports: { '@statebloom/ui/file-input': ['defineFileInput', 'fileInput', 'FileState'] },
     related: ['input', 'progress'],
   },
+  'number-input': {
+    elements: ['sb-number-input'],
+    exports: { '@statebloom/ui/number-input': ['defineNumberInput', 'numberInput'] },
+    related: ['input', 'slider', 'declarative-form'],
+  },
   'input-otp': {
     elements: ['sb-input-otp'],
     exports: { '@statebloom/ui/input-otp': ['defineInputOtp', 'inputOtp'] },
@@ -223,7 +228,7 @@ export const COMPONENT_MAP = {
   input: {
     elements: ['sb-input'],
     exports: { '@statebloom/ui/input': ['defineInput', 'input'] },
-    related: ['textarea', 'declarative-form'],
+    related: ['number-input', 'textarea', 'declarative-form'],
   },
   item: {
     elements: ['sb-item'],

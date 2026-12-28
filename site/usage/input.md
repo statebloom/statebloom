@@ -19,6 +19,10 @@ import { defineInput } from '@statebloom/ui/input';
 defineInput(); // registers <sb-input>
 ```
 
+**For a number, use [`sb-number-input`](/components/number-input/).** You can write `<input type="number">` inside
+`sb-input`, and the browser then decides how it reads. In Chromium and WebKit a typed `1,5` becomes 15, without
+an error, and in Chromium the wheel can change the value.
+
 ## Framework
 
 `defaultValue` starts the field and survives a render. React cannot reject an edit through `value` on the tag; write the `<input>` inside the tag for that.

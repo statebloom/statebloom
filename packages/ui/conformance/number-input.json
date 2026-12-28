@@ -1,0 +1,770 @@
+{
+  "section": "number-input",
+  "entries": [
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "check-gallery",
+      "method": "agent-review",
+      "tool": {
+        "name": "check:gallery with axe-core",
+        "version": "4.14.1"
+      },
+      "browser": {
+        "name": "Chromium, Firefox and WebKit",
+        "version": "Playwright 1.65.2"
+      },
+      "result": "not-tested",
+      "notes": "The section is new, and no CI run has covered it yet."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-reading",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-operation",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-overlay",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Chrome",
+        "version": "159.0.8154.59"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "Windows",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "NVDA",
+        "version": "2026.3.2"
+      },
+      "browser": {
+        "name": "Firefox",
+        "version": "162.0"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "sr-announcements",
+      "method": "human",
+      "tool": {
+        "name": "VoiceOver",
+        "version": "26.7.3"
+      },
+      "browser": {
+        "name": "Safari",
+        "version": "27.2"
+      },
+      "result": "not-tested",
+      "notes": "This section has not been driven with a screen reader yet. The versions are those the other sections were driven with. #667 collects the results."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The demo has no non-text content. The signs on the buttons are text, hidden from the accessibility tree beside their names."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Every field is a native input with the role spinbutton, tied to its label. The hint and the error are its description."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The order in the document is the order on screen: label, field, the two buttons, then the hint or the error."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component gives no instructions that rely on a place or a shape."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.3.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No field in the demo collects information about the user. The option autocomplete takes a token for one that does."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.4.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "An invalid field has aria-invalid and a message beside the red border, which is dashed with forced colors."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.4.5",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no images of text."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Measured in eight themes against what is behind them: the edge of each field has at least 3:1. The border of a step button is lighter (1.41:1 at the lowest), and its sign, which is text, says what it is."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "1.4.13",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing appears on hover or focus alone."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.1.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Arrow and Page keys do what the buttons do, which are outside of the Tab order. Tested in Chromium, Firefox and WebKit (number-input.test.ts)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.1.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Typing every letter, digit, slash and question mark with nothing focused changed nothing."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component sets no time limit."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing in the demo moves, blinks or updates by itself."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "Nothing flashes: the demo has no running animation."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.4.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Tab goes from field to field in reading order: Seats, Budget, Weight, Quantity. A press on a step button leaves the focus in the field."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.4.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component has no links."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.4.6",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Labels say what each number is for, and each button names its field."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.4.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Each Tab stop is a field and shows the focus ring of the other text fields, also with forced colors (seen in Chromium)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.4.11",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "No focused control was covered by other content at 1280 px."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.5.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No function needs a path or more than one pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.5.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The step buttons are native buttons and act on the release of the pointer."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.5.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "A field is named by its visible label. A step button shows a sign and no word."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "2.5.7",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "No function needs a drag."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.2.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Focusing each control in turn opened no page and changed no address."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.2.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Typing and stepping change the number and the text that shows it. Leaving a field writes its number in the format of the field."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.2.4",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Controls with the same function carry the same name throughout the demo."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.3.1",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "A text that is no number has a message under the field, which is its description and an alert, and the field has aria-invalid. A number outside the limits is reported through the validity of the field, which the browser shows on submit."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.3.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Every field has a label, and the hints of the demo state the limits."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.3.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The message about a text that is no number shows one in the format of the field. Those about a limit give the limit or the nearest valid numbers."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "3.3.8",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "not-applicable",
+      "notes": "The component is not part of an authentication step."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "4.1.2",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "Read in the accessibility tree: the role spinbutton with its label as name, the number, the limits and the invalid and disabled states. The attributes follow each change (number-input.test.ts)."
+    },
+    {
+      "os": "macOS 27.3.1",
+      "date": "2026-12-27",
+      "sourceHash": "sha256-a7254070f8e5dc22804a66e2e487c228b5f8bdf59dae745920d1f9bfd40e97c1",
+      "check": "4.1.3",
+      "method": "agent-review",
+      "tool": {
+        "name": "Source review with a Playwright probe",
+        "version": "1.65.2"
+      },
+      "browser": {
+        "name": "Chromium",
+        "version": "159.0.8154.6"
+      },
+      "result": "pass",
+      "notes": "The message about a text that is no number is an alert that appears when the field is left (number-input.test.ts)."
+    }
+  ]
+}

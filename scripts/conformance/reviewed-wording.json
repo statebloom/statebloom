@@ -90,6 +90,11 @@
     "reason": "Says which automated tests exist: every primitive has its `*.a11y.test.ts`. The sentence is there to limit what they prove."
   },
   {
+    "file": "packages/ui/README.md",
+    "text": "- **Not tested with a screen reader yet**, on a computer or on a phone.",
+    "reason": "Says that a component was not tested."
+  },
+  {
     "file": "packages/ui/src/emptyState.ts",
     "text": "Announce the title and description to screen readers, politely, when the empty state appears and when a render changes their text.",
     "reason": "Says what an option writes to the live region."
@@ -243,5 +248,10 @@
     "file": "site/src/pages/theming.astro",
     "text": "The colors are Catppuccin's published palette, with lightness adjusted where a token pair would miss WCAG 2 AA; Latte's accents are darkened the most, since they are published too light for text on its light surfaces.",
     "reason": "Says why palette colours were changed; the ratios are tested per token pair."
+  },
+  {
+    "file": "site/usage/number-input.md",
+    "text": "**Not tested with a screen reader yet.** The role is on a text field.",
+    "reason": "Says that a component was not tested."
   }
 ]

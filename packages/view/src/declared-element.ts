@@ -99,12 +99,12 @@ export function parseOption(
  * attribute's parser, so a host that writes `'3'` or a misspelled choice gets the same result. */
 export function acceptOption(host: HTMLElement, option: ResolvedOption, value: unknown): unknown {
   if (option.kind === 'property' || value === undefined) return value;
-  if (value === null) return undefined;
+  if (value === null) return option.nullable ? null : undefined;
   if (option.kind === 'boolean') return Boolean(value);
   if (typeof value === 'object') {
     if (option.rich || option.fallback !== undefined || option.pair !== undefined) return value;
   } else if (value === '' && (option.kind === 'number' || option.choices !== undefined)) {
-    return undefined; // how a framework clears a property
+    return option.nullable ? null : undefined; // how a framework clears a property
   }
   return parseOption(host, option, option.attribute ?? option.name, String(value));
 }

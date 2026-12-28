@@ -433,7 +433,7 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
     expect(selectB.labels).toHaveLength(1);
     expect(selectB.labels![0]!.closest('sb-declarative-form-field-error-id-test')).toBe(b);
     expect(a.querySelector<HTMLSelectElement>('select')!.labels).toHaveLength(1);
-    const numberB = b.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const numberB = b.querySelector<HTMLInputElement>('sb-number-input input')!;
     expect(numberB.labels).toHaveLength(1);
     expect(numberB.labels![0]!.closest('sb-declarative-form-field-error-id-test')).toBe(b);
   });
@@ -475,19 +475,20 @@ describe('DeclarativeFormElement — instance-unique ids', () => {
     expect(select.labels).toHaveLength(1);
   });
 
-  it('preserves a consumer describedby token alongside the instance-scoped error id', () => {
+  it('preserves a consumer describedby token alongside the instance-scoped error id', async () => {
     const a = mountPair();
     const b = mountPair();
-    control(b, 'qty').setAttribute('aria-describedby', 'consumer-help');
+    const host = b.querySelector('sb-number-input')!;
+    host.describedby = 'consumer-help';
     submit(a);
-    submit(b);
+    await submit(b);
 
     expect(control(b, 'qty').getAttribute('aria-describedby')).toBe(
       `${errorId(b, 'qty')} consumer-help`
     );
     // Another instance's token is foreign to this form and is kept, never treated as its own.
-    control(b, 'qty').setAttribute('aria-describedby', `${errorId(a, 'qty')} consumer-help`);
-    submit(b);
+    host.describedby = `${errorId(a, 'qty')} consumer-help`;
+    await submit(b);
     expect(control(b, 'qty').getAttribute('aria-describedby')).toBe(
       `${errorId(b, 'qty')} ${errorId(a, 'qty')} consumer-help`
     );

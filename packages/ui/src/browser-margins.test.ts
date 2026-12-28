@@ -56,6 +56,7 @@ import { defineEmptyState, emptyState } from './emptyState.js';
 import { defineErrorState, errorState } from './errorState.js';
 import { declarativeForm, defineDeclarativeForm } from './forms/index.js';
 import { defineFileInput, fileInput } from './file-input.js';
+import { defineNumberInput, numberInput } from './number-input.js';
 import { defineInputOtp, inputOtp } from './input-otp.js';
 import { defineInput, input } from './input.js';
 import { defineItem, item } from './item.js';
@@ -468,6 +469,10 @@ const scenes: Record<string, Scene> = {
         ></sb-file-input>`,
       host
     );
+  },
+  'number-input': (host) => {
+    defineNumberInput();
+    render(numberInput({ label: 'Seats', required: true, value: 1234.5, ...note }), host);
   },
   'input-otp': (host) => {
     defineInputOtp();

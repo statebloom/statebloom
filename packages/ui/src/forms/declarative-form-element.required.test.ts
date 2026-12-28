@@ -46,7 +46,7 @@ describe('DeclarativeFormElement required fields', () => {
     { kind: 'textarea', label: 'Topic', name: 'topic' },
   ];
 
-  it.each(single)('$kind shows the marker and exposes the state on its control', (field) => {
+  it.each(single)('$kind shows the marker and exposes the state on its control', async (field) => {
     const element = mount({ ...field, required: true });
     expect(markers(element)).toHaveLength(1);
     expect(markers(element)[0]).toHaveAttribute('aria-hidden', 'true');
@@ -58,7 +58,9 @@ describe('DeclarativeFormElement required fields', () => {
     expect(exposed).toHaveLength(1);
     expect(exposed[0]!.closest('[name]')).toHaveAttribute('name', 'topic');
     // The accessible name is the label alone, so the state is not read out twice.
-    expect(page.getByLabelText('Topic', { exact: false }).element()).toBe(exposed[0]);
+    await expect
+      .element(page.elementLocator(exposed[0] as HTMLElement))
+      .toHaveAccessibleName('Topic');
   });
 
   it('checkboxes: the group name carries the state, since a group takes no aria-required', () => {
