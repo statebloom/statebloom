@@ -57,7 +57,7 @@ const rowId = `createVirtualList({
   // ...
   multiselectable: true,
   rowId: (row) => row.id, // selection and edits follow the row, not its rank
-  onSelectionChange: (selection) => {},
+  onSelectionChange: (ranks, rows, ids, all, pending) => {},
 });`;
 const iconRegistry = `import { registerIcons, svg } from '@statebloom/view';
 

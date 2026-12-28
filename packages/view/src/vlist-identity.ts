@@ -7,7 +7,7 @@
 // `onSelectionChange`); the `vlist-*` shell reads current state, calls these, and applies the results.
 
 import { clamp } from './vlist-layout.js';
-import { countRanks, hasRank, type RankRanges } from './vlist-ranks.js';
+import { countRanks, hasRank, ranksBefore, type RankRanges, takeRanks } from './vlist-ranks.js';
 
 /** The id of the row at a rank: what is read of a map from ranks to ids, without building one. */
 type IdByRank = Pick<ReadonlyMap<number, string>, 'get' | 'has'>;
@@ -216,21 +216,12 @@ export function resolveRanks(
   w: WindowIdentity,
   ids: Map<string, number | null>
 ): RankRanges {
-  const left: number[] = [];
-  for (let i = 0; i < ranks.length; i += 2) {
-    let from = ranks[i]!;
-    const to = Math.min(ranks[i + 1]!, w.count);
-    const end = Math.min(to, w.start + w.length);
-    for (let rank = Math.max(from, w.start); rank < end; rank++) {
-      const id = w.idByRank.get(rank);
-      if (id === undefined) continue;
-      if (!ids.has(id)) ids.set(id, rank);
-      if (from < rank) left.push(from, rank);
-      from = rank + 1;
-    }
-    if (from < to) left.push(from, to);
-  }
-  return left;
+  return takeRanks(ranksBefore(ranks, w.count), w.start, w.start + w.length, (rank) => {
+    const id = w.idByRank.get(rank);
+    if (id === undefined) return false;
+    if (!ids.has(id)) ids.set(id, rank);
+    return true;
+  });
 }
 
 /** {@link trackSelection}'s result; `selection` is the input object when nothing changed. */
@@ -275,9 +266,7 @@ export function trackSelection(
   }
   const ranks = resolveRanks(sel.ranks, next, ids);
   if (countRanks(ranks) !== countRanks(sel.ranks)) changed = true;
-  return changed
-    ? { changed, selection: { all: sel.all, ids, ranks } }
-    : { changed, selection: sel };
+  return { changed, selection: changed ? { ...sel, ids, ranks } : sel };
 }
 
 /**

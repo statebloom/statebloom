@@ -90,9 +90,16 @@ export interface VirtualListKeymap<Row> {
 
 /**
  * A multi-selection by row id: the selected ids, or every row of the result except the ids in
- * `except`. The shape `onSelectionChange` reports as `all ?? ids`.
+ * `except`. The shape `onSelectionChange` reports as `all ?? ids`; ranks that have no row yet are not in
+ * it, see `pending` there.
  */
 export type VirtualListSelection = readonly string[] | { readonly except: readonly string[] };
+
+/** Selected ranks next to each other: from `start` up to, and not including, `end`. */
+export interface SelectedRange {
+  readonly end: number;
+  readonly start: number;
+}
 
 /**
  * The cursor, active cell, selection and scroll position of a list, taken with `VirtualList.snapshot()` for the
@@ -158,16 +165,21 @@ export interface VirtualListOptions<Row> {
   onSelect?: (rank: number, row: Row | null) => void;
   /**
    * Fired when the multi-selection changes (toggle/range/select-all/clear, or a delta that moves,
-   * removes or reveals a selected row). `ranks` are sorted ascending; `rows` are the matching row
-   * data where in the current window (null otherwise). This is the seam a bulk-action overlay
-   * consumes.
+   * removes or reveals a selected row). This is the seam a bulk-action overlay consumes. The
+   * rows the list knows are reported one by one, and the selected ranks it has no row for as ranges in
+   * `pending`, sorted ascending: a range over a million rows that are not loaded is one entry. `rows`
+   * holds the data of the selected rows in the current window, and never null. `ranks` are sorted
+   * ascending.
    *
-   * With `rowId`, `ids` is the selection: the ids of every selected row, in rank order
-   * where the rank is known, then the rest. `ranks` covers only the selected rows whose position is
-   * known (the rank their row holds in the current window, or the rank it was last observed at
-   * while no delta since has shown rows shifting or another row at that rank), plus ranks picked
-   * before their row was delivered (that rank's first delivered row then joins `ids`). So a
-   * selected row out of view stays in `ids` even when `ranks` can no longer place it.
+   * With `rowId`, the selection is `ids` and `pending`: `ids` names every selected row whose
+   * id is known, because it was loaded or `setSelection()` named it, in rank order where the rank is
+   * known, then the rest.
+   * `ranks[i]` is the rank of `ids[i]`, for the rows whose position is known (the rank their row holds
+   * in the current window, or the rank it was last observed at while no delta since has shown rows
+   * shifting or another row at that rank). So a selected row out of view stays in `ids` even when
+   * `ranks` can no longer place it. `pending` holds the ranks picked before their row was delivered.
+   * A delta that delivers the row moves its rank from `pending` to `ids`, `ranks` and `rows`, and the
+   * callback fires. `ids.length` plus the length of each range is the number of selected rows.
    *
    * After `selectAll()` with `rowId`, every row of the result is selected, including
    * rows that join it later, until the next selection gesture; the user's deselections are the
@@ -179,16 +191,22 @@ export interface VirtualListOptions<Row> {
    * loaded. The callback fires when that selection changes (select-all, a deselection or
    * reselection, an excepted row leaving the result), and stays silent when the window moves. A rank deselected
    * before its row was delivered has no id yet; it joins `except` once its row is delivered.
-   * `all` is undefined outside select-all.
+   * `pending` is empty, since `all` covers the rows that are not loaded. `all` is undefined outside
+   * select-all.
    *
-   * `ids` and `all` are omitted (undefined) when `rowId` is not provided: `ranks` is then the
-   * whole selection (every rank of the result after `selectAll()`).
+   * `ids` and `all` are undefined when `rowId` is not provided: the selection is then `ranks` and
+   * `pending`, also after `selectAll()`. `ranks[i]` is the rank of `rows[i]`, a selected row of the
+   * current window, and `pending` holds every other selected rank, also of a row that was loaded
+   * before. The callback fires for a gesture, and for a delta that makes the result too short for a
+   * selected rank. It stays silent when a delta only loads rows or moves the window, so `ranks` and
+   * `pending` are split as they were when it fired.
    */
   onSelectionChange?: (
     ranks: number[],
-    rows: Array<Row | null>,
-    ids?: string[],
-    all?: { readonly except: readonly string[] }
+    rows: Row[],
+    ids: string[] | undefined,
+    all: { readonly except: readonly string[] } | undefined,
+    pending: SelectedRange[]
   ) => void;
   /**
    * Fired when the visible window changes (scroll, cursor move, or a container resize) so a source
@@ -325,8 +343,10 @@ export interface VirtualList<Row> {
   readonly selectedRank: number;
   /**
    * The multi-selection as ranks, sorted ascending: with `rowId`, the selected rows whose position
-   * is known (see `onSelectionChange`). After `selectAll()`, every rank of the result except the
-   * deselected rows' known ranks, materialised on each read.
+   * is known and the ranks that have no row yet. After `selectAll()`, every rank of the result except
+   * the deselected rows' known ranks. Each read builds an array with an entry for every one of them: a
+   * million after a select-all of a million rows, loaded or not. `onSelectionChange` reports the same
+   * selection at the cost of the loaded rows.
    */
   readonly selectedRanks: number[];
   selectIndex(rank: number): void;

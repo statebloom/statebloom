@@ -500,6 +500,7 @@ export const COMPONENT_MAP = {
         'Column',
         'GridKeymap',
         'SelectionChangeDetail',
+        'SelectedRange',
         'EditCommitDetail',
         'RowActivateDetail',
         'WindowChangeDetail',

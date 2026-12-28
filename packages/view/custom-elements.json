@@ -2342,7 +2342,7 @@
               "type": {
                 "text": "VirtualListSelection | undefined"
               },
-              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event. A selected row that was not loaded yet has no id here: `selection-change` reports its rank in `pending`."
             },
             {
               "kind": "field",
@@ -2899,7 +2899,7 @@
               "type": {
                 "text": "VirtualListSelection | undefined"
               },
-              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event."
+              "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event. A selected row that was not loaded yet has no id here: `selection-change` reports its rank in `pending`."
             },
             {
               "kind": "field",
