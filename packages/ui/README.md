@@ -1203,6 +1203,8 @@ typed entry rejects an out-of-window date inline, and out-of-window calendar day
 `aria-disabled="true"` + `data-disabled` and refuse to commit. They are absent by default: this
 primitive imposes no window of its own. They apply in **range mode too** (decision 5, below):
 both endpoints must be in the window.
+When `min` or `max` changes, a typed date that was refused for them is read again: one that fits now is
+committed and reported with `input` and `change`.
 
 **Opt-in.** Without `text-entry` only the calendar trigger renders. With it, `focus()` and a click on
 the label go to the `<input>` and not to the trigger, and `aria-invalid` is set on the field.

@@ -105,3 +105,53 @@ describe('a range with one empty field', () => {
     ]);
   });
 });
+
+describe('a date refused for `min` or `max`', () => {
+  it('is committed once the limits allow it', async () => {
+    const { el, onChange, posted, send } = mount({ min: '2026-06-10' });
+    const input = el.querySelector('input')!;
+    await userEvent.fill(input, '2026-06-05');
+    await tabFrom(input);
+    expect(el.checkValidity()).toBe(false);
+
+    el.min = '2026-06-08';
+    await taskEnd();
+    expect(el.checkValidity()).toBe(false);
+    expect(errors(el)).toEqual(['Enter a date on or after Jun 8, 2026.']);
+    expect(onChange).not.toHaveBeenCalled();
+
+    el.min = '2026-06-01';
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-05');
+    expect(el.checkValidity()).toBe(true);
+    expect(errors(el)).toEqual([]);
+    await userEvent.click(send);
+    expect(posted).toEqual([[['stay', '2026-06-05']]]);
+  });
+
+  it('is committed in a range, together with the other end', async () => {
+    const { el, onChange } = mount({ max: '2026-06-20', mode: 'range' });
+    await userEvent.fill(field(el, 'start'), '2026-06-10');
+    await userEvent.fill(field(el, 'end'), '2026-06-25');
+    await tabFrom(field(el, 'end'));
+    expect(errors(el)).toEqual(['Enter a date on or before Jun 20, 2026.']);
+    el.max = undefined;
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-10', '2026-06-25']);
+    expect(el.checkValidity()).toBe(true);
+    expect(errors(el)).toEqual([]);
+  });
+
+  it('waits while the picker is disabled', async () => {
+    const { el, onChange } = mount({ min: '2026-06-10' });
+    const input = el.querySelector('input')!;
+    await userEvent.fill(input, '2026-06-05');
+    await tabFrom(input);
+    Object.assign(el, { disabled: true, min: '2026-06-01' });
+    await taskEnd();
+    expect(onChange).not.toHaveBeenCalled();
+    el.disabled = false;
+    await taskEnd();
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-05');
+  });
+});
