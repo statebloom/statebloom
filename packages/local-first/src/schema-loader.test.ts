@@ -1136,6 +1136,45 @@ describe('schema-loader DDL shapes', () => {
     expect(splitSchemaBlocks(boot).length).toBe(1);
   });
 
+  /** The tables and indexes of the application that a boot of `sql` leaves. */
+  async function relations(sql: string): Promise<string[]> {
+    const engine = await openEngine({ dataDir: 'memory://' });
+    await loadSchema(engine, { entities: {}, sql, version: 1 });
+    const { rows } = await engine.query<{ name: string }>(
+      `SELECT relname::text AS name FROM pg_class
+       WHERE relnamespace = 'public'::regnamespace AND relname ~ '^[ab](_|$)' ORDER BY relname`
+    );
+    await engine.close();
+    return rows.map((row) => row.name).filter((name) => !name.endsWith('_pkey'));
+  }
+
+  const TABLE_A = 'CREATE TABLE a (id text PRIMARY KEY, name text);\n';
+
+  it.each([
+    [
+      'the table after an index with a trailing comment',
+      `CREATE INDEX a_name ON a (name); -- search\n\nCREATE TABLE b (id text PRIMARY KEY);`,
+      ['a', 'a_name', 'b'],
+    ],
+    [
+      'the index after one with a trailing comment',
+      'CREATE INDEX a_name ON a (name); -- search\nCREATE INDEX a_id ON a (id);',
+      ['a', 'a_id', 'a_name'],
+    ],
+    [
+      'an index with comments between its lines',
+      'CREATE INDEX a_name -- search\n  -- by name;\n  ON a (name);\nCREATE INDEX a_id ON a (id);',
+      ['a', 'a_id', 'a_name'],
+    ],
+    [
+      'an index with two hyphens in quotes',
+      `CREATE INDEX a_name ON a (name) WHERE name <> '--';\nCREATE INDEX "a_--" ON a (id); -- "x\nCREATE INDEX a_id ON a (id);`,
+      ['a', 'a_--', 'a_id', 'a_name'],
+    ],
+  ])('creates %s', async (_name, sql, expected) => {
+    expect(await relations(TABLE_A + sql)).toEqual(expected);
+  });
+
   it('drops a quoted-name table on a stale schema', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     const v1 = { entities: {}, sql: 'CREATE TABLE "Tasks" (id text);\n', version: 1 };

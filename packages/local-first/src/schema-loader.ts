@@ -73,7 +73,8 @@ export function entityIdColumn(entities: EntityTables, table: string): string | 
  * `createStore<keyof typeof schema.entities>`.
  *
  * DDL contract: `sql` is a sequence of `CREATE TABLE`, `CREATE INDEX` and
- * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comment lines allowed.
+ * `CREATE UNIQUE INDEX` statements, each terminated by `;`, with `--` comments allowed, on a line of
+ * their own or at the end of one.
  * Statement keywords are matched case-insensitively. A table name may be unquoted (folded to lower
  * case, as Postgres does) or double-quoted (case preserved); schema-qualified names are not
  * supported. Each table's statement plus its indexes form one block, and blocks are separated by a
@@ -247,6 +248,11 @@ export async function stampSchema(
   );
 }
 
+/** `line` without the `--` comment at its end; two hyphens inside quotes are none. */
+function withoutComment(line: string): string {
+  return line.replace(/^((?:[^'"-]|-(?!-)|'[^']*'|"[^"]*")*)--.*$/, '$1').trim();
+}
+
 /**
  * Partition the guarded DDL into boot-critical statements and deferrable ones.
  *
@@ -260,7 +266,7 @@ export async function stampSchema(
  * would break the first sync batch.
  *
  * A `CREATE INDEX` statement may span lines: it runs from its `CREATE INDEX` line to the
- * line that ends in `;`, so each deferred entry is a self-contained statement and removing it from
+ * line that ends in `;` once its comment is left out, so each deferred entry is a self-contained statement and removing it from
  * its table block leaves the block valid.
  */
 export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred: string[] } {
@@ -277,12 +283,12 @@ export function partitionSchemaDdl(guardedSql: string): { boot: string; deferred
       continue;
     }
     pending.push(trimmed);
-    if (trimmed.endsWith(';')) {
-      deferred.push(pending.join(' '));
+    if (withoutComment(trimmed).endsWith(';')) {
+      deferred.push(pending.join('\n')); // on one line, a comment would hide what follows it
       pending = null;
     }
   }
-  if (pending !== null) deferred.push(pending.join(' '));
+  if (pending !== null) deferred.push(pending.join('\n'));
   return { boot: bootLines.join('\n'), deferred };
 }
 
