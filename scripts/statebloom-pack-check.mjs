@@ -494,8 +494,8 @@ function verifyPayloadPolicy(tarballPaths) {
   const FORBIDDEN = [
     {
       label: 'compiled tests',
-      // create-statebloom's template/ ships its own scaffolded tests by design.
-      test: (e) => /\.(test|spec)\./.test(e) && !e.startsWith('package/template/'),
+      // create-statebloom's two templates ship their own scaffolded tests by design.
+      test: (e) => /\.(test|spec)\./.test(e) && !/^package\/template(?:-app)?\//.test(e),
     },
     {
       label: 'declaration maps (they would dangle — src/ is not shipped)',
