@@ -60,6 +60,14 @@ const CHECK_OPTIONS = {
   tsBuildInfoFile: null,
 };
 
+// An import or re-export whose names all carry `type`, without a default or a namespace beside them.
+// TypeScript erases it unless the project sets `verbatimModuleSyntax`. In `type as x`, `type` is the
+// name itself.
+const SPECIFIERS = 'any: [{ kind: import_specifier }, { kind: export_specifier }]';
+const VALUE_NAME = String.raw`{ all: [{ any: [{ kind: import_specifier }, { kind: export_specifier }] }, { any: [{ not: { regex: "^type\\s" } }, { regex: "^type\\s+as\\s+[\\w$]+$" }] }] }`;
+const TYPES_ONLY = `{ has: { stopBy: end, ${SPECIFIERS} }, not: { has: { stopBy: end, any: [${VALUE_NAME}, { kind: namespace_import }, { kind: identifier, inside: { kind: import_clause } }] } } }`;
+const IMPORTS = String.raw`{ any: [{ kind: import_statement }, { kind: export_statement, has: { field: source, kind: string } }], not: { regex: "^(?:import|export)\\s+type\\b" } }`;
+
 // Each rule only finds; `ast-grep` ships the parser.
 const RULES = [
   ['template', 'kind: call_expression, has: { field: function, regex: "^html$" }'],
@@ -70,10 +78,8 @@ const RULES = [
     'live',
     'kind: identifier, regex: "^live$", inside: { kind: call_expression, field: function, inside: { kind: template_substitution } }',
   ],
-  [
-    'import',
-    String.raw`any: [{ kind: import_statement, not: { regex: "^import\\s+type\\b" } }, { kind: export_statement, has: { field: source, kind: string } }]`,
-  ],
+  ['import', `all: [${IMPORTS}, { not: ${TYPES_ONLY} }]`],
+  ['type-names-import', `all: [${IMPORTS}, ${TYPES_ONLY}]`],
   ['dynamic', 'kind: call_expression, has: { field: function, kind: import }'],
   [
     'declared',
@@ -226,7 +232,12 @@ function readProject(tsc, config, scratch) {
       (file) =>
         !file.split(sep).includes('node_modules') && dirname(file) !== scratch && existsSync(file)
     );
-  return { files: [...new Set([...roots, ...listed])], paths: compilerOptions.paths, roots };
+  return {
+    files: [...new Set([...roots, ...listed])],
+    paths: compilerOptions.paths,
+    roots,
+    verbatim: compilerOptions.verbatimModuleSyntax === true,
+  };
 }
 
 /** The paths a specifier can stand for. The entries are relative to the file of `configs` that has them,
@@ -273,7 +284,7 @@ function mirrorPackages(root, files) {
  * declares them. `aliases` gives the paths a specifier can stand for by `compilerOptions.paths`. A file
  * that reaches an alias whose module was not found is not judged: it could lead anywhere.
  */
-function missingImports(rewritten, scanned, aliases) {
+function missingImports(rewritten, scanned, aliases, verbatim) {
   const declaredIn = new Map();
   const imports = new Map();
   const moduleAt = (path) => {
@@ -287,7 +298,9 @@ function missingImports(rewritten, scanned, aliases) {
         const tag = /^(?:readonly\s+)?['"]([^'"]+)/.exec(text)?.[1];
         if (tag !== undefined) declaredIn.set(tag, [...(declaredIn.get(tag) ?? []), file]);
       }
-      if (kind !== 'import' && kind !== 'dynamic') continue;
+      const loads =
+        kind === 'import' || kind === 'dynamic' || (verbatim && kind === 'type-names-import');
+      if (!loads) continue;
       const specifier = /(['"])([^'"]+)\1[^'"]*$/.exec(text)?.[2];
       if (specifier === undefined) continue;
       if (/^\.\.?(?:\/|$)/.test(specifier)) {
@@ -523,7 +536,7 @@ function checkInCopy(config, copy) {
   const findings = [];
   for (const { file, at, code, message, rule } of [
     ...own,
-    ...missingImports(rewritten, scanned, aliasesOf(project.paths, configs)),
+    ...missingImports(rewritten, scanned, aliasesOf(project.paths, configs), project.verbatim),
   ]) {
     const source = sources.get(file);
     const lines = source.split(LINE_END);

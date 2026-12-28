@@ -38,7 +38,8 @@ afterEach(() => {
 /** The findings in a project of `files`, as `line rule` per file, or with their message. */
 function check(
   files: Readonly<Record<string, string>>,
-  paths?: Readonly<Record<string, string[]>>
+  paths?: Readonly<Record<string, string[]>>,
+  options: Readonly<Record<string, unknown>> = {}
 ) {
   for (const [path, source] of Object.entries(files)) {
     mkdirSync(dirname(join(project, path)), { recursive: true });
@@ -47,7 +48,7 @@ function check(
   writeFileSync(
     join(project, 'tsconfig.json'),
     JSON.stringify({
-      compilerOptions: paths === undefined ? {} : { paths },
+      compilerOptions: paths === undefined ? options : { ...options, paths },
       exclude: [],
       extends: relative(
         project,
@@ -416,6 +417,20 @@ describe('a module that is not imported', () => {
   it.each([
     ['nothing', '', ['missing-import']],
     ['only its types', "import type { card } from './card.js';", ['missing-import']],
+    [
+      'only a type, by name',
+      "import { type card } from './card.js';\nexport type C = typeof card;",
+      ['missing-import'],
+    ],
+    ['a type and a value', "import { type card, card as c } from './card.js';\nvoid c;", []],
+    ['a value named type', "import { type as t } from './card.js';", []],
+    ['a re-export of its types', "export type { card } from './card.js';", ['missing-import']],
+    [
+      'a re-export of a type, by name',
+      "export { type card } from './card.js';",
+      ['missing-import'],
+    ],
+    ['a re-export', "export { card } from './card.js';", []],
     ['the module', "import './card.js';", []],
     ['a module that exports it', "import './index';", []],
     ['the module, later', "export const load = () => import('./card.js');", []],
@@ -430,6 +445,17 @@ describe('a module that is not imported', () => {
     expect(check(use(line), { ...paths, '@app/*': ['./src/*'] }).map(({ rule }) => rule)).toEqual(
       rules
     );
+  });
+
+  it.each([
+    ["import { type card } from './card.js';\nexport type C = typeof card;"],
+    ["export { type card } from './card.js';"],
+  ])('keeps %s as an import under verbatimModuleSyntax', (line) => {
+    const packages = JSON.parse(CONFIG).compilerOptions.paths as Record<string, string[]>;
+    const paths = Object.fromEntries(
+      Object.entries(packages).map(([name, [target]]) => [name, [join(CONFIG_DIR, target!)]])
+    );
+    expect(check(use(line), paths, { verbatimModuleSyntax: true })).toEqual([]);
   });
 });
 

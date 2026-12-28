@@ -36,7 +36,9 @@ npx --no statebloom-templates -p app  # reads app/tsconfig.json
 ```
 
 It reports an unknown tag, attribute, property or event, a value or an attribute text of the wrong type,
-a listener for another event type, and a tag whose declaring module the file does not import. A finding
+a listener for another event type, and a tag whose declaring module the file does not import. An import
+that TypeScript erases does not count: `import type`, `export type … from` and, without
+`verbatimModuleSyntax`, an import or re-export whose names all carry `type`. A finding
 has the form `file(line,column): error <rule>: <message>`. The exit status is 0 without a finding, 1 with
 one, and 2 when the check could not run. It needs `typescript` 6 or later, `@ast-grep/cli` and
 `@statebloom/view` in the project. A comment with `statebloom-templates-ignore` on the line above a
