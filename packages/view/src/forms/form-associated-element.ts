@@ -967,6 +967,20 @@ export abstract class FormAssociatedElement<
     this.requestRender();
   }
 
+  /** Drop the errors of `fields` and what is remembered of the user's visit to them, for a form whose
+   * fields come and go: nothing on the page could show or clear the error of a field that is gone. The
+   * errors of the other fields stay, and the summary is recomputed from them. */
+  protected dropFieldErrors(fields: Iterable<string>): void {
+    let dropped = false;
+    for (const field of fields) {
+      this.touchedFields.delete(field);
+      if (this.validationIssuesByField.delete(field)) dropped = true;
+    }
+    if (!dropped) return;
+    this.applyValidityFromIssues();
+    this.requestRender();
+  }
+
   protected setDraft(value: Draft): void {
     this.draftValue = value;
     this.valueChanged = true;
