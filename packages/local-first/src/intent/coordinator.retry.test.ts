@@ -189,6 +189,86 @@ describe('the attempts that count towards the cap', () => {
   });
 });
 
+describe('a write that is listed as retrying', () => {
+  const reset = (): never => {
+    throw new TypeError('Failed to fetch');
+  };
+
+  it('is sent again without a flush of the application after its request died in transit', async () => {
+    const { c, edit, sent } = setup(['a', 'b'], (id, attempt) =>
+      id === 'a' && attempt === 1 ? reset() : ACK
+    );
+    await edit('a', 'b');
+    await c.flush();
+    expect(c.listRetrying().map((it) => it.intentId)).toEqual(['a']);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toEqual([
+      { at: 0, id: 'a' },
+      { at: 0, id: 'b' },
+      { at: 2000, id: 'a' },
+    ]);
+    expect(statuses(c)).toEqual(['confirmed', 'confirmed']);
+    expect(c.syncState()).toEqual({ pending: 0, rejects: [], retrying: [] });
+  });
+
+  it('is not listed once every submit of a flush throws, when only the application sends it', async () => {
+    let online = true;
+    const { c, edit } = setup(['a', 'b'], (id) => (id === 'a' || !online ? reset() : ACK));
+    await edit('a', 'b');
+    await c.flush();
+    expect(c.hasRetrying()).toBe(true);
+    online = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(c.syncState()).toEqual({ pending: 1, rejects: [], retrying: [] });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('has a flush scheduled also after the store failed to take one', async () => {
+    let full = false;
+    const errors: unknown[] = [];
+    const { c, edit } = setup(['a'], (_id, attempt) => (attempt === 1 ? shed(1000) : ACK), {
+      onFlushError: (error) => errors.push(error),
+      persistence: {
+        async write() {
+          if (full) throw new Error('QuotaExceededError');
+        },
+      },
+    });
+    await edit('a');
+    await c.flush();
+    full = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(errors).toHaveLength(1);
+    expect(c.hasRetrying()).toBe(true);
+    full = false;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(statuses(c)).toEqual(['confirmed']);
+    expect(c.hasRetrying()).toBe(false);
+  });
+
+  it('waits for the application while the store is locked', async () => {
+    let locked = false;
+    const { c, edit, sentNow } = setup(
+      ['a'],
+      (_id, attempt) => (attempt === 1 ? shed(1000) : ACK),
+      {
+        isLocked: () => locked,
+      }
+    );
+    await edit('a');
+    await c.flush();
+    locked = true;
+    sentNow();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(sentNow()).toEqual([]);
+    locked = false;
+    await c.flush();
+    expect(statuses(c)).toEqual(['confirmed']);
+  });
+});
+
 describe('a rate limit', () => {
   const limited: Answer = { type: 'retry', retryAfterMs: 60_000, rateLimited: true };
 

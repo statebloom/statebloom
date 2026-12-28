@@ -1698,7 +1698,7 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   changes is stored by the next leader, and its `emit` waits for that answer (`client.emit.test.ts`;
   `multitab/runtime.owner.test.ts`, suite "StoreHandle.emit across tabs"). A `query()` or
   `inspect()` whose request the store core rejected rejects too.
-- A flush nobody awaits, the coordinator's own after a `retry` verdict and `bootCoordinator`'s at
+- A flush nobody awaits, the coordinator's own after a failed attempt and `bootCoordinator`'s at
   boot, reports its failure (a store that cannot write an intent's status) to `onFlushError`; the
   writes stay queued (`intent/coordinator.test.ts`, suite "flush failures reach the application";
   `intent/bindings.test.ts`, "hands a failure of its boot flush to onFlushError, and the write stays
@@ -1707,7 +1707,11 @@ so it never alters an existing table. It stamps the version and a hash of the DD
   flush goes on with other entities' writes; later writes to the same entity wait behind it. The
   next `flush` replays it (`intent/coordinator.test.ts`, "requeues a pending intent when the
   transport fails, then replays it on the next flush" and "sends the other entity in the same flush
-  and holds the later write to its own entity"). Its row in `intents` stays `pending`, the status
+  and holds the later write to its own entity"). The coordinator runs that flush itself, 2 s later,
+  when the server accepted or refused another write in the same flush. When every submit throws, the
+  device looks offline: the application calls `flush` on reconnect
+  (`intent/coordinator.retry.test.ts`, suite "a write that is listed as retrying"). Its row in
+  `intents` stays `pending`, the status
   the next boot reads as "sent before", as it does after a retryable status. A throw counts toward
   the retry cap by the same rule as a retryable status (see "Conflict policy"), so a write is not
   listed as unanswered for having been made offline ("does not count a throw while every submit of

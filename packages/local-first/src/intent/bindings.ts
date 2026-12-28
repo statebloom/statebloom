@@ -40,6 +40,7 @@ import {
 } from './machine.js';
 import {
   createWritePathCoordinator,
+  DEFAULT_RETRY_AFTER_MS,
   findInternals,
   internalsOf,
   type IntentSubmitPort,
@@ -77,11 +78,6 @@ export interface MutationResponse {
   retryAfterMs?: number;
   status: number;
 }
-
-/** Fallback when a retryable response (a 503 shed, or a 408/429/502/503/504) carries no parsed
- * `Retry-After`: a client-side default keeps the retry loop bounded and legible rather than
- * defaulting to "no delay". */
-const DEFAULT_RETRY_AFTER_MS = 2000;
 
 /** Statuses that mean "the server did not evaluate this write": a timeout, a rate limit,
  * a gateway failure, or an unavailable service. The write is replayed, never reverted. */

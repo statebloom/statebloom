@@ -106,6 +106,12 @@ export interface SyncState<V> {
  */
 export const DEFAULT_RETRY_ATTEMPT_CAP = 3;
 
+/**
+ * How long a failed attempt waits when the server named no delay: a retryable response without a parsed
+ * `Retry-After`, and a submit that threw while the server decided other writes.
+ */
+export const DEFAULT_RETRY_AFTER_MS = 2000;
+
 /** The write path over one intent log. `Table` is the tables `emit` takes; without it, none. */
 export interface WritePathCoordinator<V extends object, Table extends string = never> {
   /**
@@ -204,7 +210,9 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    * `retry` verdict the intent waits out the verdict's delay, counted from the end of the flush, then
    * the coordinator flushes it again; a flush that runs before then does not send it. A `rateLimited`
    * verdict (a 429) ends the flush instead, and no flush sends anything until its delay is over. At
-   * the retry cap an intent is surfaced on `listRejects`.
+   * the retry cap an intent is surfaced on `listRejects`. A write whose submit threw is flushed again
+   * after 2 s when the server decided another write in the same flush. When every submit throws, the
+   * device looks offline, and the application calls `flush` once the connection returns.
    *
    * A write is sent, and shows as `pending`, once its row says so.
    *
@@ -246,7 +254,8 @@ export interface WritePathCoordinator<V extends object, Table extends string = n
    */
   listRejects(): ReadonlyArray<SurfacedReject<V>>;
   /** Intents currently being retried after a failed attempt, for a calm "queued, retrying"
-   * notice; distinct from `listRejects`, since these are still being sent. */
+   * notice; distinct from `listRejects`, since these are still being sent: the coordinator has a flush
+   * scheduled for them. A write made or sent while the device is offline is on neither list. */
   listRetrying(): ReadonlyArray<IntentRetrying<V>>;
   /** Project an entity through the current optimistic log (base overlaid by active intent). */
   project(entityTable: string, entityId: EntityId): ProjectedEntity<V> | undefined;
@@ -284,8 +293,8 @@ export interface CoordinatorOptions<V extends object, Table extends string = nev
    */
   isLocked?: () => boolean;
   /**
-   * Told when a flush nobody awaits rejects: the coordinator's own delayed flush after a `retry`
-   * verdict, and `bootCoordinator`'s flush at boot. Such a flush rejects when the store could not
+   * Told when a flush nobody awaits rejects: the coordinator's own delayed flush after a failed
+   * attempt, and `bootCoordinator`'s flush at boot. Such a flush rejects when the store could not
    * write an intent's status (a full or failing store), and the writes stay queued for the next
    * flush. A flush the application calls rejects to its caller instead. Absent: the error is
    * dropped.
@@ -1030,7 +1039,12 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     at: number
   ): void {
     if (state.get(it.id)?.status !== 'queued' || claimed.has(it.id)) return;
-    if (!counts && retryAfterMs === undefined) return;
+    if (!counts && retryAfterMs === undefined) {
+      if (!retrying.delete(it.id)) return;
+      listedRetrying = undefined;
+      syncStateChanged();
+      return;
+    }
     const countedBefore = retryAttempts.get(it.id) ?? 0;
     const attempt = (retrying.get(it.id)?.attempt ?? countedBefore) + 1;
     const counted = countedBefore + (counts ? 1 : 0);
@@ -1055,13 +1069,22 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     if (retryAfterMs !== undefined) dueAt.set(it.id, at + retryAfterMs);
   }
 
-  // Schedules one flush for the end of the pause, or else for the earliest delay still running at
-  // `at`, unless one is scheduled for then or sooner. That flush schedules the next, so the queue has
-  // one timer however many of its writes wait.
+  // Schedules one flush for when the next listed retry is due, or for the end of the pause, unless one
+  // is scheduled for then or sooner. That flush schedules the next, so the queue has one timer however
+  // many of its writes wait. A listed write that waits out no delay, since its submit threw or a flush
+  // failed before it was sent, gets the default one; any flush before then sends it. While the store is
+  // locked it gets none: whoever unlocks it flushes.
   function scheduleFlush(at: number): void {
     let next = Number.POSITIVE_INFINITY;
     if (pausedUntil > at) next = pausedUntil;
-    else for (const due of dueAt.values()) if (due > at && due < next) next = due;
+    else {
+      for (const id of retrying.keys()) {
+        if (state.get(id)?.status !== 'queued' || claimed.has(id)) continue; // on its way
+        const due = dueAt.get(id) ?? 0;
+        if (due > at) next = Math.min(next, due);
+        else if (!isLocked()) next = Math.min(next, at + DEFAULT_RETRY_AFTER_MS);
+      }
+    }
     if (next === Number.POSITIVE_INFINITY || (armedFor !== undefined && armedFor <= next)) return;
     armedFor = next;
     scheduleRetry(() => {
@@ -1086,8 +1109,10 @@ export function createWritePathCoordinator<V extends object, Table extends strin
   //     write. Without one it cannot tell a write that never works from a server or a connection that
   //     is down, and an outage must not stop writes. At the cap the write is surfaced and not sent.
   //  5. Schedule. After a `retry` verdict the write waits out its delay. Delays count from the end of
-  //     the flush, which is also when attempts are counted, and share one timer. A throw starts none:
-  //     the application flushes when the connection returns.
+  //     the flush, which is also when attempts are counted, and share one timer. A throw that counts is
+  //     tried again after a default delay, or by any flush before that. So every write on
+  //     `listRetrying` has a flush coming. A throw that does not count takes its write off that list
+  //     and starts no timer: the application flushes when the connection returns.
   async function flush(): Promise<void> {
     // Let every emit already under way finish persisting first, so `void emit(); flush()`
     // still sends the write, and one whose persistence fails has been rolled back, not sent.
