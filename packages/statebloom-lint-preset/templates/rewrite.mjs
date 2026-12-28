@@ -24,6 +24,9 @@ const KINDS = new Map([
   [undefined, 'attribute'],
 ]);
 const RAW_TEXT = /^(?:script|style|textarea|title)$/;
+// The browser ends a comment at `--!>` too, and an empty one at `<!-->` or `<!--->`.
+const COMMENT_END = /--!?>/y;
+const EMPTY_COMMENT = /<!---?>/y;
 const TAG_NAME = /[a-zA-Z][^\s/>]*/y;
 const ATTRIBUTE_NAME = /[^\s"'>=/]+/y;
 
@@ -55,22 +58,20 @@ export function readTags(source, { start, end }, values, svg) {
     while (next < values.length && values[next].start < at) next++;
     return values[next]?.start === at ? values[next] : undefined;
   };
-  /** Move past the next `text`, or to the end of the markup. */
-  const skipPast = (text) => {
-    while (at < end) {
-      const value = valueHere();
-      if (value !== undefined) at = value.end;
-      else if (source.startsWith(text, at)) {
-        at += text.length;
-        return;
-      } else at++;
-    }
-  };
   const match = (pattern) => {
     pattern.lastIndex = at;
     const found = pattern.exec(source)?.[0];
     if (found !== undefined) at += found.length;
     return found;
+  };
+  /** Move past the next match of `pattern`, or to the end of the markup. */
+  const skipPast = (pattern) => {
+    while (at < end) {
+      const value = valueHere();
+      if (value !== undefined) at = value.end;
+      else if (match(pattern) !== undefined) return;
+      else at++;
+    }
   };
   const skipSpace = () => {
     while (at < end && /\s/.test(source[at])) at++;
@@ -106,8 +107,9 @@ export function readTags(source, { start, end }, values, svg) {
       continue;
     }
     if (source.startsWith('<!--', at)) {
+      if (match(EMPTY_COMMENT) !== undefined) continue;
       at += 4;
-      skipPast('-->');
+      skipPast(COMMENT_END);
       continue;
     }
     at++;
@@ -144,7 +146,7 @@ export function readTags(source, { start, end }, values, svg) {
     at++;
     if (closes) continue;
     tags.push(tag);
-    if (RAW_TEXT.test(name)) skipPast(`</${name}`);
+    if (RAW_TEXT.test(name)) skipPast(new RegExp(`</${name}(?=[\\s/>])`, 'iy'));
   }
   return tags;
 }

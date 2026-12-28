@@ -240,7 +240,7 @@ function aliasesOf(paths, configs) {
       if (!whole) return [];
       const rest = specifier.slice(start.length, specifier.length - (end?.length ?? 0));
       return configs.flatMap((config) =>
-        targets.map((target) => resolve(dirname(config), target.replace('*', rest)))
+        targets.map((target) => resolve(dirname(config), target.split('*').join(rest)))
       );
     });
 }

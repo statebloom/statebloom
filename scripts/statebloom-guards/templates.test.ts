@@ -329,6 +329,13 @@ describe('markup', () => {
     ).toEqual(['unknown-attribute']);
   });
 
+  it.each(['<!-- a --!>', '<!-->', '<!--->', '<style></STYLE>'])(
+    'goes on where HTML ends %s',
+    (text) => {
+      expect(rulesOf(`${text}<p foo></p>`)).toEqual(['unknown-attribute']);
+    }
+  );
+
   it('can be exempt from a finding', () => {
     expect(
       check({
@@ -345,6 +352,7 @@ export const b = html\`<host-widget></host-widget>\`;
 describe('a module that is not imported', () => {
   const card = `declare global { interface HTMLElementTagNameMap { 'my-card': HTMLElement } }\nexport const card = 1;\n`;
   const use = (line: string) => ({
+    'src/$$other.ts': 'export const other = 1;\n',
     'src/card.ts': card,
     'src/index.ts': "export { card } from './card.js';\n",
     'src/other.ts': 'export const other = 1;\n',
@@ -359,6 +367,7 @@ describe('a module that is not imported', () => {
     ['the module, later', "export const load = () => import('./card.js');", []],
     ['it through an alias', "import '@app/card';", []],
     ['another module through an alias', "import '@app/other';", ['missing-import']],
+    ['one with a $ in its name through an alias', "import '@app/$$other';", ['missing-import']],
   ])('is judged when a file imports %s', (_what, line, rules) => {
     const packages = JSON.parse(CONFIG).compilerOptions.paths as Record<string, string[]>;
     const paths = Object.fromEntries(
