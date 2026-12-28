@@ -11,10 +11,10 @@ import {
   CREATE_META_TABLE,
   DDL_HASH_KEY,
   OWNER_KEY,
+  readSchemaVersion,
   readStamp,
   SCHEMA_TABLES_KEY,
   SCHEMA_VERSION_KEY,
-  storedSchemaVersion,
   tableExists,
 } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
@@ -363,13 +363,6 @@ export async function loadSchema(engine: PgliteEngine, schema: ClientSchema): Pr
   await loadDeferredIndexes(engine, deferred);
 }
 
-export async function readSchemaVersion(
-  engine: Pick<PgliteEngine, 'query'>
-): Promise<number | null> {
-  const value = await readStamp(engine, SCHEMA_VERSION_KEY);
-  return value === null ? null : Number(value);
-}
-
 /**
  * Why a stale-schema check discarded the local tables: `'version'` when the stamped version is
  * lower than the schema's, `'ddl-hash'` when it is the same and the stamped DDL hash differs.
@@ -485,7 +478,7 @@ async function discardStale(
 ): Promise<{ check: StaleSchemaCheck; finished: FinishedRevocations }> {
   checkSchema(schema);
   await intentsVersion(engine); // refuses a table of a later version
-  const priorVersion = await storedSchemaVersion(engine);
+  const priorVersion = await readSchemaVersion(engine);
   const reason = priorVersion === null ? null : await staleReason(engine, schema, priorVersion);
   const finished = await ('transaction' in engine
     ? engine.transaction(finishRevocations)

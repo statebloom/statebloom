@@ -11,7 +11,7 @@ import type { WritePathCoordinator } from '../intent/coordinator.js';
 import { loadIntents } from '../intent/store.js';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
-import { readSchemaVersion } from '../schema-loader.js';
+import { readSchemaVersion } from '../store-meta.js';
 import { StoreOwnerError } from '../store-owner.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { WasmBlockedError } from '../wasm-blocked.js';

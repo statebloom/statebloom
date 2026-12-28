@@ -1995,7 +1995,7 @@ engine holds nothing from an earlier session, so each finds nothing to act on:
   there is none, writes the booting `userId` (`schema-loader.ts`). The engine is new, so there is no
   other owner: `StoreOwnerError` and `takeOver` never apply.
 - **The schema stamps and the stale-schema discard.** `discardStaleSchema` reads the stamped version
-  and DDL hash through `storedSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
+  and DDL hash through `readSchemaVersion`; with no stamp it discards nothing, and `bootSchema`
   then writes the stamps with `stampSchema` (`schema-loader.test.ts`, "leaves a fresh DB and a
   same-version DB untouched").
 - **Downgrade refusal.** `SchemaDowngradeError` needs a stamped version higher than the booting

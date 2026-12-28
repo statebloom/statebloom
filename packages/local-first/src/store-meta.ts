@@ -45,7 +45,7 @@ export async function readStamp(
 }
 
 /** The stamped schema version, or null when the store has no stamp or no `statebloom_meta`. */
-export async function storedSchemaVersion(
+export async function readSchemaVersion(
   engine: Pick<PgliteEngine, 'query'>
 ): Promise<number | null> {
   if (!(await tableExists(engine, 'statebloom_meta'))) return null;

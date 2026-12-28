@@ -227,7 +227,6 @@ export {
   loadSchemaBoot,
   parseTableName,
   partitionSchemaDdl,
-  readSchemaVersion,
   splitSchemaBlocks,
   stampSchema,
   upgradeSchema,
@@ -238,6 +237,7 @@ export {
   type SchemaDiscardReason,
   type StaleSchemaCheck,
 } from './schema-loader.js';
+export { readSchemaVersion } from './store-meta.js';
 
 // ── Dev inspection surface + trace types ─────────────────────────────────────
 export type {

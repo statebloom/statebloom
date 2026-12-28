@@ -27,13 +27,13 @@ import {
   hashDdl,
   parseTableName,
   partitionSchemaDdl,
-  readSchemaVersion,
   splitSchemaBlocks,
   upgradeSchema,
   wipeSchema,
   type ClientSchema,
 } from './schema-loader.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
+import { readSchemaVersion } from './store-meta.js';
 import { StoreOwnerError } from './store-owner.js';
 import { scaledTimeout } from './test/timeout-scale.js';
 
@@ -170,6 +170,7 @@ describe('discardStaleSchema', () => {
 
   it('leaves a fresh DB and a same-version DB untouched', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
+    expect(await readSchemaVersion(engine)).toBeNull();
     expect(await discardStaleSchema(engine, schemaAt(1))).toEqual({
       discarded: false,
       reason: null,
@@ -455,7 +456,7 @@ describe('bootCoordinator schema upgrade is one atomic unit', () => {
     expect((await engine.query('SELECT * FROM intents')).rows).toEqual([
       { id: INTENT_ID, payload: {} },
     ]);
-    expect(await readSchemaVersion(engine).catch(() => null)).toBeNull();
+    expect(await readSchemaVersion(engine)).toBeNull();
     await engine.close();
   });
 });
