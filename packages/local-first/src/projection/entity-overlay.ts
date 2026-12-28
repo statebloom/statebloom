@@ -76,7 +76,7 @@ export interface EntityOverlayDescriptor<Passthrough extends string> {
    *
    * Correctness requires keeping this separate from `textColumns`. A `timestamptz` put in `textColumns` is
    * projected `::text`, which is wrong twice over: Postgres's timestamptz text output depends on the
-   * session time zone (measured against PGlite 0.5.2, one instant reads '2026-01-01 00:00:00+00'
+   * session time zone (one instant reads '2026-01-01 00:00:00+00'
    * under UTC and '2025-12-31 17:00:00-07' under `Etc/GMT+7`), and it does not match what the create
    * branch emits (`change->>col` passes the client's ISO string through verbatim), so one column
    * would carry two formats. Because ordering on these columns is lexicographic, format rather than

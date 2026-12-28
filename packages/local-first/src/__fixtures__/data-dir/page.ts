@@ -145,7 +145,7 @@ const harness = {
     const root = await navigator.storage.getDirectory().catch(() => undefined);
     return root !== undefined && directoryHas(root, text);
   },
-  /** Makes the closed store in `database` one that Postgres 18 wrote, as PGlite 0.5 leaves it. */
+  /** Makes the closed store in `database` one that an earlier Postgres wrote, which cannot be opened. */
   async age(database: string): Promise<void> {
     const db = await done(indexedDB.open(database));
     const files = db.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
@@ -295,6 +295,28 @@ const harness = {
     const writable = await file.createWritable();
     await writable.write('not a store');
     await writable.close();
+  },
+  /**
+   * Removes `dataDir` with a call of `removeDataDir` that stops for good after it has deleted one
+   * entry, as in a killed worker, then with another, until one gets to its end. Gives how many stopped.
+   */
+  async removeInSteps(dataDir: string): Promise<number> {
+    const { prototype } = FileSystemDirectoryHandle;
+    const { removeEntry } = prototype;
+    try {
+      for (let stops = 0; ; stops += 1) {
+        const stopped = Promise.withResolvers<boolean>();
+        prototype.removeEntry = async function (...args) {
+          await removeEntry.apply(this, args);
+          stopped.resolve(false);
+          await new Promise(() => {});
+        };
+        const removed = removeDataDir(dataDir).then(() => true);
+        if (await Promise.race([removed, stopped.promise])) return stops;
+      }
+    } finally {
+      prototype.removeEntry = removeEntry;
+    }
   },
   /** Opens a connection to `database`, outside any store, until {@link release}. */
   async holdDatabase(database: string): Promise<void> {

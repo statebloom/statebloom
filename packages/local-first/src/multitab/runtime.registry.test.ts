@@ -48,16 +48,20 @@ interface Store {
 let stores: Map<string, Store>;
 let log: string[];
 let removalFails: boolean;
+/** Where the worker stops for good, as a killed one does: what it called there never settles. */
+let stopsIn: 'core wipe' | 'core wipe, dropped' | 'removal' | undefined;
 
 beforeEach(() => {
   stores = new Map();
   log = [];
   removalFails = false;
+  stopsIn = undefined;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('indexedDB', {
     deleteDatabase(name: string) {
       const request = { error: new Error('refused'), onerror() {}, onsuccess() {} };
       queueMicrotask(() => {
+        if (stopsIn === 'removal') return;
         if (removalFails) {
           request.onerror();
           return;
@@ -97,7 +101,9 @@ const coreOf =
           stores.get(dir)?.writes.push(req.spec.id);
           emit({ kind: 'emitted', intentId: req.spec.id });
         } else if (req.kind === 'wipe') {
+          if (stopsIn === 'core wipe') await new Promise(() => {});
           stores.set(dir, { writes: [] });
+          if (stopsIn === 'core wipe, dropped') await new Promise(() => {});
           emit({ kind: 'closed' });
         } else if (req.kind === 'dispose') emit({ kind: 'closed' });
       },
@@ -286,8 +292,11 @@ describe('signing in after a wipe', () => {
 });
 
 describe('a wipe that was cut short', () => {
-  // The worker stops for good at the step, as a killed one does: that call never settles.
   const never = new Promise<never>(() => {});
+  const stopping = (at: typeof stopsIn) => (registry: StoreRegistry) => {
+    stopsIn = at;
+    return registry;
+  };
   const steps: Record<string, (registry: StoreRegistry) => StoreRegistry> = {
     'after the mark, before anything is deleted': (registry) => ({
       ...registry,
@@ -296,6 +305,9 @@ describe('a wipe that was cut short', () => {
         return entry.state === 'wiping' ? never : isStored;
       },
     }),
+    "during the core's wipe, before its transaction": stopping('core wipe'),
+    "during the core's wipe, with the tables dropped": stopping('core wipe, dropped'),
+    'during the removal of the directory': stopping('removal'),
     'after the directory is gone, before its entry is': (registry) => ({
       ...registry,
       remove: () => never,
@@ -312,6 +324,7 @@ describe('a wipe that was cut short', () => {
     const [marked] = registry.entries;
     expect(marked?.state).toBe('wiping');
     log = [];
+    stopsIn = undefined;
 
     const next = browser(registry).open('next'); // the killed worker's locks are free
     next.send(bootAs('user-a'));

@@ -417,6 +417,9 @@ export function cancel<V extends object>(log: IntentLog<V>, intentId: IntentId):
  * other entities have some (`insertDependents`), or when it has already stored the verdict, since the
  * entity's row may have synced or gone since. Without it they are read from the log: the later writes
  * to the entity of an unacknowledged insert.
+ *
+ * `isWaiting` says which writes an ack may rebase (see `rebaseOnAck`): the queued ones, and for the
+ * coordinator also those it may have to queue again.
  */
 export function applyServerResult<V extends object>(
   log: IntentLog<V>,
@@ -426,7 +429,8 @@ export function applyServerResult<V extends object>(
     log: IntentLog<V>,
     refused: Intent<Partial<V>>
   ) => ReadonlyArray<Intent<Partial<V>>> = (all, refused) =>
-    isUnackedInsert(all, refused) ? writesAfter(all, refused) : []
+    isUnackedInsert(all, refused) ? writesAfter(all, refused) : [],
+  isWaiting: (it: Intent<Partial<V>>) => boolean = (it) => it.status === 'queued'
 ): IntentLog<V> {
   const target = log.intents.find((it) => it.id === intentId);
   if (!target || target.status !== 'pending') return log;
@@ -476,7 +480,7 @@ export function applyServerResult<V extends object>(
 
   const intents = log.intents.map((it) => {
     if (stranded.has(it)) return Object.freeze({ ...it, status: 'rejected' as const });
-    if (it.id !== intentId) return rebaseOnAck(it, target, result);
+    if (it.id !== intentId) return isWaiting(it) ? rebaseOnAck(it, target, result) : it;
     if (result.type !== 'ack') return Object.freeze({ ...it, status: 'rejected' as const });
     const confirmed = Object.freeze({
       ...it,
@@ -802,9 +806,9 @@ function acrossOwnWrite(expectedRevision: number, from: number, to: number): num
  * Any other ack leaves the siblings at their revision, so their own submits surface any foreign
  * write as a conflict, and a conflict with the client's own earlier write too.
  *
- * Scoped to `queued` for the same reason `supersededBy` is: a `pending` sibling has already been
- * submitted with its `expectedRevision`, so rebasing it would change the client's record of a
- * question already asked while leaving the submitted question unchanged. A revision is never
+ * Scoped to `queued` (`isWaiting` of `applyServerResult`) for the same reason `supersededBy` is: a
+ * `pending` sibling has already been submitted with its `expectedRevision`, so rebasing it would change
+ * the client's record of a question already asked while leaving the submitted question unchanged. A revision is never
  * lowered, so a late/out-of-order ack is a no-op rather than a regression of the watermark.
  *
  * The coordinator persists the rebased `expectedRevision` together with the ack (`rebasedIds`), in
@@ -817,7 +821,7 @@ function rebaseOnAck<V extends object>(
   result: ServerResult<V>
 ): Intent<Partial<V>> {
   if (result.type !== 'ack' || !result.rebaseSiblings) return it;
-  if (it.status !== 'queued' || entityKey(it) !== entityKey(target)) return it;
+  if (entityKey(it) !== entityKey(target)) return it;
   const expectedRevision = acrossOwnWrite(
     it.expectedRevision,
     target.expectedRevision,

@@ -50,7 +50,12 @@ export {
 export type { ProjectRule, StoreTable, StoreTables } from './core-tables.js';
 
 // Inspection snapshot builder + subscription info (the snapshot type is public via ./index).
-export { buildInspectionSnapshot, type SubscriptionInfo } from './inspect.js';
+export {
+  buildInspectionSnapshot,
+  createIdTags,
+  type IdTags,
+  type SubscriptionInfo,
+} from './inspect.js';
 
 // Worker wire protocol + store-core contract (WireNewIntent and EvictReason are public via ./index).
 export type {

@@ -5,7 +5,7 @@
 // (the taxonomy) — nothing is swallowed; thrown rejections are summarized and re-thrown.
 
 import type { ProjectionSource } from '@statebloom/boundaries';
-import { type ErrorSummary, isDomainError, summarizeError } from '@statebloom/core';
+import { type ErrorSummary, isDomainError } from '@statebloom/core';
 import { type Redacted, redact } from './redact.js';
 
 /** Fields common to every {@link TraceEvent}, regardless of `ok`/`err` outcome. */
@@ -54,22 +54,38 @@ export type TraceEvent = TraceOk | TraceErr;
  * — e.g. `createTraceBuffer().sink` from `./buffer.js`, or a dev-inspector's own handler. */
 export type TraceSink = (event: TraceEvent) => void;
 
-// A domain error's message is fixed text by the taxonomy's contract and `summarizeError` drops its
-// `cause`. Any other error's message can carry user input, quoted or not (`user bob@example.com
-// not found`), and the trace reaches inspection snapshots, so none of it is kept: the summary is
-// the error's name and, when it has one, its string `code` (`ECONNREFUSED`, a SQLSTATE such as
-// `22P02`). The caller still receives the thrown value itself.
-function toErrorSummary(thrown: unknown): ErrorSummary {
-  if (isDomainError(thrown)) return summarizeError(thrown);
-  if (!(thrown instanceof Error)) return { kind: 'query', message: 'Thrown' };
-  const name = IDENTIFIER.test(thrown.name) ? thrown.name : 'Error';
-  const code = 'code' in thrown ? thrown.code : undefined;
-  const message = typeof code === 'string' && IDENTIFIER.test(code) ? `${name} (${code})` : name;
-  return { kind: 'query', message };
+/**
+ * An error whose `message` a trace event keeps, to throw in a traced function or give to
+ * {@link Span.fail}. The message must be fixed text that names no user data. Text of an exception or
+ * a server, which can quote the user, goes in `cause`, which the event leaves out.
+ */
+export class SpanError extends Error {
+  readonly kind: ErrorSummary['kind'];
+
+  constructor(kind: ErrorSummary['kind'], message: string, cause?: unknown) {
+    super(message, { cause });
+    this.name = 'SpanError';
+    this.kind = kind;
+  }
 }
 
-// A name or code set by code, not text: at most 64 word characters.
-const IDENTIFIER = /^\w{1,64}$/;
+// The trace reaches inspection snapshots, and the text of an error can carry user input, quoted or not
+// (`user bob@example.com not found`). Only a `SpanError` keeps its text, and it is known by its class:
+// a record such as a domain error looks like any other object with its fields. Of everything else the
+// summary has the `kind`, when it is one of the taxonomy's, and the name of an error's class, which code
+// sets. The caller still receives the thrown value itself.
+function toErrorSummary(thrown: unknown): ErrorSummary {
+  if (thrown instanceof SpanError) return { kind: thrown.kind, message: thrown.message };
+  const kind = isDomainError(thrown) ? thrown.kind : 'query';
+  return { kind, message: thrown instanceof Error ? className(thrown) : 'Thrown' };
+}
+
+function className(error: Error): string {
+  // One class for many errors. The platform gives a `code` to the names it defines itself.
+  if (error instanceof DOMException && error.code > 0) return error.name;
+  const { constructor } = Object.getPrototypeOf(error) as { constructor: { name: string } };
+  return constructor.name || 'Error';
+}
 
 // This package's one NODE_ENV probe. `@statebloom/view` has the same check in its internal
 // `environment.ts`; this package does not depend on view, so it keeps its own copy rather than

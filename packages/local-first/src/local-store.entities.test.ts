@@ -92,6 +92,35 @@ describe('the work of a write', () => {
   });
 });
 
+describe('the work of clearing a notice', () => {
+  /** What dismissing one refused and one conflicting write visits, behind `count` other steps. */
+  function dismissals(count: number): { acknowledge: number; clear: number } {
+    const store = createLocalStore<Doc>({ signalFactory: plainSignalFactory });
+    for (let i = 0; i < count; i++) store.update(asEntityId(`doc-${i}`), { title: 'created' });
+    const refused = store.update(asEntityId('refused'), { title: 'x' });
+    const conflicting = store.update(asEntityId('conflicting'), { title: 'x' });
+    store.resolve(refused, { type: 'reject' });
+    store.resolve(conflicting, {
+      type: 'conflict',
+      currentRevision: 2,
+      currentValue: { title: 'theirs' },
+    });
+    const visits = {
+      acknowledge: countVisits(() => store.acknowledgeReject(refused)),
+      clear: countVisits(() => store.clearConflict(conflicting)),
+    };
+    expect(store.stepCount()).toBe(count);
+    return visits;
+  }
+
+  it('does not grow with the length of the history', () => {
+    const few = dismissals(100);
+    expect(dismissals(5000)).toEqual(few);
+    expect(few.acknowledge).toBeLessThan(50);
+    expect(few.clear).toBeLessThan(50);
+  });
+});
+
 describe('the readers a write wakes', () => {
   it('are those of its entity, and those of the log and its history', () => {
     const { effect, factory } = trackingSignals();

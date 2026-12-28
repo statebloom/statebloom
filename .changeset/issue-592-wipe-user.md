@@ -7,7 +7,7 @@
 
 - Call it in the page, with or without an open store, then `destroy()` the page's own handle. Every open
   tab of the user gets `'store-wiped'` and closes. Tabs and stores of other users stay as they are.
-- It also removes a store whose every boot fails, such as one that PGlite 0.5 wrote and 0.6 cannot open.
+- It also removes a store whose every boot fails, such as one that another major version of Postgres wrote.
 - When a store could not be removed, it rejects with `WipeUserError`: `failure` is `'stores-left'` and
   `left` says how many. The next call finishes the removal, and so does the next boot of that store.
 - It leaves a `dataDir` you named alone until a boot of it has gone through, because the store may be

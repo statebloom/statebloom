@@ -835,6 +835,93 @@ describe('createStoreCore', () => {
   });
 });
 
+describe('an address used as an id', () => {
+  const EMAIL = ['ada', 'example.com'].join('@');
+  const PEOPLE = {
+    entities: { people: 'id' },
+    sql: `CREATE TABLE people (
+  id text PRIMARY KEY,
+  title text,
+  revision integer NOT NULL
+);
+`,
+    version: 1,
+  };
+
+  /** What `inspect` answers after a refused write and one whose submit throws the address. */
+  async function inspected(more: { showRawIds?: true }) {
+    const events: StoreEvent[] = [];
+    const answers = [
+      () => ({ type: 'conflict', currentRevision: 2, currentValue: { title: EMAIL } }) as const,
+      () => {
+        const error = Object.assign(new Error(EMAIL), { code: EMAIL, kind: EMAIL, name: EMAIL });
+        throw error;
+      },
+    ];
+    const core = createStoreCore<Note, 'people'>({
+      projections: [
+        {
+          name: 'people',
+          query: async () => ({ count: 0, rows: [], start: 0 }),
+          rowEq: () => true,
+        },
+      ],
+      schema: PEOPLE,
+      scheduleRetry: () => {},
+      submit: () => ({
+        submit: async () => (answers.shift() ?? (() => new Promise<never>(() => {})))(),
+      }),
+      tables: { people: { columns: ['title'], project: null, workspace: null } },
+      trace: { enabled: true },
+      ...more,
+    })((event) => events.push(event));
+    await core.handle(BOOT);
+    await core.handle({
+      kind: 'subscribe',
+      params: { [EMAIL]: EMAIL, owner: EMAIL },
+      projection: 'people',
+      subscriptionId: EMAIL,
+    });
+    const spec = {
+      auditLabel: 'person.edit',
+      change: { title: EMAIL },
+      entityTable: 'people',
+      expectedRevision: 1,
+      ts: 1,
+    };
+    await core.handle({ kind: 'emit', spec: { ...spec, entityId: EMAIL, id: 'i1' } });
+    await core.handle({ kind: 'emit', spec: { ...spec, entityId: `2-${EMAIL}`, id: EMAIL } });
+    await core.handle({ kind: 'flush', requestId: 'flush' });
+    await vi.waitFor(() =>
+      expect(events.some((it) => it.kind === 'answered' && it.requestId === 'flush')).toBe(true)
+    );
+    await core.handle({ kind: 'inspect' });
+    const last = events.at(-1);
+    await core.dispose();
+    if (last?.kind !== 'inspection') throw new Error('no inspection');
+    return last.snapshot;
+  }
+
+  it('reaches neither the snapshot nor a trace', async () => {
+    const snapshot = await inspected({});
+    expect(snapshot.intents).toHaveLength(2);
+    expect(snapshot.conflicts).toMatchObject([{ entityId: snapshot.intents[0]?.entityId }]);
+    expect(snapshot.subscriptions).toMatchObject([{ projection: 'people' }]);
+    const failed = snapshot.traces.flatMap((it) => (it.ok ? [] : [it.error]));
+    expect(failed).toEqual([{ kind: 'query', message: 'Error' }]);
+    expect(JSON.stringify(snapshot)).not.toContain(EMAIL);
+  });
+
+  it('shows in the ids alone with the development switch', async () => {
+    const { conflicts, intents, subscriptions, traces } = await inspected({ showRawIds: true });
+    expect(intents[0]).toMatchObject({ auditLabel: 'person.edit', entityId: EMAIL, id: 'i1' });
+    expect(conflicts[0]?.entityId).toBe(EMAIL);
+    expect(subscriptions[0]?.subscriptionId).toBe(EMAIL);
+    const rest = [intents.map((it) => it.change), subscriptions.map((it) => it.params), traces];
+    expect(JSON.stringify(rest)).not.toContain(EMAIL);
+  });
+});
+
 describe('the table map of a store core', () => {
   const schema = {
     entities: { projects: 'id', tasks: 'key' },

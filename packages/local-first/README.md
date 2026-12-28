@@ -31,9 +31,8 @@ from your server. Which unsent writes survive:
 - A new version of your own schema keeps all of them: it drops your tables and keeps the `intents`
   log (see "Schema changes discard the local database").
 - A release of this package that only adds a column to `intents` keeps them too.
-- A release that discards the store, or cannot open it, keeps none. A new major version of PGlite is
-  one such case (see "Moving a stored database to PGlite 0.6"). Do not count on a write until your
-  server has it.
+- A release that discards the store, or cannot open it, keeps none. A PGlite with another major version
+  of Postgres is one such case. Do not count on a write until your server has it.
 
 This notice goes after one release that does not change the store on disk.
 
@@ -57,11 +56,9 @@ Compatibility and deprecation expectations for this entry-point table are define
 The kernel's external runtime dependencies match `package.json`:
 
 - **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/local-first/internal`).
-  An **optional peer dependency** (`^0.5.12 || ^0.6.0`): only `@statebloom/local-first/internal`'s `openEngine` loads it, so
+  An **optional peer dependency** (`^0.6.0`): only `@statebloom/local-first/internal`'s `openEngine` loads it, so
   install it yourself (`npm i @electric-sql/pglite`) if you import `/internal`; the root entry (`createLocalStore`,
   the intent machine) never does and `npm i @statebloom/local-first` does not install it.
-  PGlite 0.6 runs Postgres 19 and 0.5 runs Postgres 18, and neither opens a data directory the other wrote: see
-  "Moving a stored database to PGlite 0.6".
 - **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/local-first/internal`).
 - **Zod** (`zod`) — parses stored intents (`intent/store.ts`) and the messages between tabs
   (`channelMessageSchema` in `multitab/protocol.ts`, built on the schemas in `protocol.ts`). A
@@ -121,7 +118,10 @@ the other requests it posts. Each span's context rides on the request as its opt
 call site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
 
 A worker joins the trace with `createStoreCore`'s `trace` option, whose spans the snapshot of
-`inspect()` holds beside the page's. A core of your own is wrapped at its factory:
+`inspect()` holds beside the page's. That snapshot shows entity ids, audit labels, intent ids and
+subscription ids as tags such as `‹entity 1›`, which stay the same until the store is opened again,
+since an id can be personal data. Projection names and statuses stay readable. `createStoreCore`'s
+`showRawIds: true` shows the ids: set it in development only. A core of your own is wrapped at its factory:
 `withTracing((emit, begin) => createCore(emit, begin), { sink })` (from
 `@statebloom/local-first/internal`) opens a `worker/<kind>` span for each request as a child of the
 request's `trace`, hands the core that span's context as the request's `trace`, and stamps the
@@ -943,7 +943,7 @@ async function signOut() {
 `wipeUser(userId)` deletes the synced rows, the unsent writes and everything else in those stores, and
 their data directories. Send the unsent writes first if the user wants to keep them. It runs in the page
 and needs no worker and no open store: removing a directory takes no engine. So it also removes a store
-whose every boot fails, such as one that PGlite 0.5 wrote and 0.6 cannot open
+whose every boot fails, such as one that another major version of Postgres wrote
 (`user-stores.browser.test.ts`, in Chromium, Firefox and WebKit).
 
 - **Open tabs.** Every tab of the user receives an `onWorkerError` with `context.failure`
@@ -1285,8 +1285,7 @@ To erase the previous user's bytes when no tab of theirs is attached, close ever
 
 `wipe()` needs no code of the application's for this. It covers PGlite's browser backends:
 `idb://` (an IndexedDB database), `opfs-ahp://` and `memfs2opfs://` (a directory in the origin private
-file system). `memfs2opfs://` exists from PGlite 0.5.13 on, one version above the lowest this package
-accepts. `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
+file system). `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
 example, `wipe()` deletes the tables and then rejects, because the application has to remove the
 directory. `data-dir.browser.test.ts` writes a text to the store in Chromium, Firefox and WebKit, and
 checks that no IndexedDB value or private file of the origin holds it after `wipe()`.
@@ -1346,24 +1345,6 @@ with `created` on its `ready` event, or the handle reports `false`.
 
 `syncStatus` of `@statebloom/ui` takes the answer as `durability` and says so while the user is offline
 (see "Showing it to the user").
-
-### Moving a stored database to PGlite 0.6
-
-PGlite 0.6 cannot open a persistent `dataDir` that 0.5 wrote, because the Postgres major version
-differs. `openEngine` rejects ("PGlite failed to initialize properly"), so the store does not boot.
-The failed open leaves the directory as it was, and PGlite 0.5 still opens it. Nothing here converts
-it. `memory://` stores are not affected.
-
-A directory the library named keeps its name across the upgrade, so `createStore` would reject at
-every boot. Before the application ships 0.6, let `flush` send the unsent writes and call
-`wipeUser(userId)` while it still runs 0.5. The store is then made anew and synced from the server.
-`wipeUser` removes the old store under 0.6 too, but its unsent writes are lost then.
-
-An application with a `dataDir` of its own ships the upgrade with a new one, for example
-`idb://notes-pg19` instead of `idb://notes`, and syncs the new store from the server. Unsent writes
-stay behind in the old directory, so let `flush` send them while the application still runs 0.5.
-Then call `removeDataDir` with the old `dataDir`: it needs no engine, and it deletes any write still
-unsent there.
 
 ## Bring your own entity
 
@@ -1527,7 +1508,10 @@ docs site as [Sync and conflict policy](https://docs.statebloom.dev/local-first-
   `intents`, by itself: a replaced write (`superseded`) and a cancelled one (`abandoned`) at the
   end of every `flush` and `applySyncBatch`, and at boot, where `bootCoordinator` deletes those rows
   before it reads the log and then collects a `confirmed` write that the seed `base` already
-  holds. A write replaced by an emit that is still being stored stays until that emit succeeds. A
+  holds. After a reload the coordinator has no base row of an entity until the feed sends it, so for a
+  `confirmed` write of such an entity it compares the revision of the stored row
+  (`intent/bindings.collect-synced.test.ts`). Name the revision columns that are not `revision` in the
+  `revisionColumns` of `bootCoordinator`; `createStoreCore` takes them from its tables. A write replaced by an emit that is still being stored stays until that emit succeeds. A
   queued or in-flight write, one that was sent and not answered, and a listed conflict or reject are
   never collected. `gc()` runs the same collection; an application does not need to call it
   (`intent/coordinator.test.ts`, suite "automatic garbage collection"; `intent/bindings.test.ts`,
@@ -1917,7 +1901,9 @@ Both render from one read, the coordinator's `syncState()`: `pending`, the numbe
 server has not confirmed (queued or sent, unanswered ones included), `rejects` (`listRejects()`)
 and `retrying` (`listRetrying()`). The coordinator's `subscribeSyncState(listener)` calls the
 listener with the new state after each change, once per turn of the event loop, and not again for
-an equal state.
+an equal state. Each state holds the whole `retrying` list. So while more than 16 writes are on it, a
+flush that gets them accepted reports after every 16th part of those left, and when it ends
+(`intent/coordinator.retry.test.ts`, suite "the work of a retry round").
 
 On the worker tier the page holds the store handle and never the coordinator. The handle's
 `subscribeSyncState(listener)` delivers the same state: once the store core answers, then after
