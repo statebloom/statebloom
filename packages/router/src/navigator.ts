@@ -43,6 +43,10 @@ export interface RouterNavigator {
    */
   dispose(): void;
   getLocation(): Location;
+  /**
+   * Move `delta` entries back (negative) or forward. A fraction is dropped, and `0`, `NaN` and
+   * infinity do nothing.
+   */
   go(delta: number): void;
   /**
    * Navigate to `to`, resolved against the current entry by the URL standard: a path, a relative
@@ -50,7 +54,8 @@ export interface RouterNavigator {
    *
    * Throws a `TypeError`, before any history entry changes, when `to` resolves to another origin: a
    * network-path reference such as `//host/x` or `/\host/x`, an absolute URL on another origin, or a
-   * scheme such as `javascript:` or `data:`. The router navigates within the app only; leave the
+   * scheme such as `javascript:`, `data:` or `blob:`. A URL with a username or password throws too.
+   * The router navigates within the app only; leave the
    * site with `location.assign()` or a plain link.
    */
   navigate(to: string, opts?: NavigateOptions): void;
@@ -229,6 +234,14 @@ function createEmitter(): {
   };
 }
 
+/**
+ * The entries `go(delta)` moves by: `history.go()` drops a fraction and reads `NaN` and infinity as
+ * 0, and its 0 reloads the document, so the navigators do nothing for 0.
+ */
+function wholeSteps(delta: number): number {
+  return Number.isFinite(delta) ? Math.trunc(delta) : 0;
+}
+
 let keySeq = 0;
 function nextKey(): string {
   keySeq += 1;
@@ -283,7 +296,7 @@ export function createMemoryNavigator(
       emit();
     },
     go(delta) {
-      const target = Math.min(Math.max(index + delta, 0), entries.length - 1);
+      const target = Math.min(Math.max(index + wholeSteps(delta), 0), entries.length - 1);
       if (target !== index) {
         index = target;
         emit();
@@ -467,7 +480,8 @@ export function createHistoryNavigator(): RouterNavigator {
       emitThenScroll(() => scrollToFragment(fragment, sameDocument));
     },
     go(delta) {
-      window.history.go(delta);
+      const steps = wholeSteps(delta);
+      if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
       assertWindowSameOrigin(to);
@@ -505,6 +519,43 @@ function readPreserveScroll(info: unknown): PreserveScroll | null {
   return preserve?.[PRESERVE_SCROLL] === true ? (preserve as PreserveScroll) : null;
 }
 
+let hasWarnedMissingNavigation = false;
+
+function warnMissingNavigationApi(): void {
+  if (hasWarnedMissingNavigation) return;
+  try {
+    // The bare expression is what a bundler replaces, so a production bundle drops the warning.
+    if (process.env.NODE_ENV === 'production') return;
+  } catch {
+    // No `process`: an unbundled page, which is development.
+  }
+  hasWarnedMissingNavigation = true;
+  console.warn(
+    '@statebloom/router: this browser has no Navigation API, so createNavigationApiNavigator() ' +
+      'returned createHistoryNavigator(). It does not intercept link clicks: without a click ' +
+      'handler that calls navigate(), a link loads a document.'
+  );
+}
+
+/** The History navigator as {@link createNavigationApiNavigator} returns it without the API: a
+ * destination `isDocumentNavigation` names still loads as a document. */
+function createFallbackNavigator({
+  isDocumentNavigation,
+}: NavigationApiNavigatorOptions): RouterNavigator {
+  warnMissingNavigationApi();
+  const history = createHistoryNavigator();
+  if (isDocumentNavigation === undefined) return history;
+  return {
+    ...history,
+    navigate(to, opts) {
+      assertWindowSameOrigin(to);
+      if (!isDocumentNavigation(new URL(to, document.baseURI))) history.navigate(to, opts);
+      else if (opts?.replace) window.location.replace(to);
+      else window.location.assign(to);
+    },
+  };
+}
+
 /** Options of {@link createNavigationApiNavigator}. */
 export interface NavigationApiNavigatorOptions {
   /**
@@ -522,11 +573,17 @@ export interface NavigationApiNavigatorOptions {
  * promises subscribers returned have settled. A reload, and a destination for which
  * `options.isDocumentNavigation` returns `true`, load as a document. `dispose()` removes its
  * `currententrychange` and `navigate` listeners.
+ *
+ * In a browser without the Navigation API it returns {@link createHistoryNavigator}'s navigator,
+ * which intercepts no link clicks, and says so once in development. `isDocumentNavigation` then
+ * applies to `navigate()`.
  */
 export function createNavigationApiNavigator(
   nav: Navigation = window.navigation,
   options: NavigationApiNavigatorOptions = {}
 ): RouterNavigator {
+  // `Navigation` is typed as always there; it is Baseline `newly`.
+  if ((nav as Navigation | undefined) === undefined) return createFallbackNavigator(options);
   const { subscribe, emit } = createEmitter();
 
   const readCurrent = (): Location => {
@@ -638,8 +695,8 @@ export function createNavigationApiNavigator(
       });
     },
     go(delta) {
-      if (delta === 0) return;
-      window.history.go(delta);
+      const steps = wholeSteps(delta);
+      if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
       assertWindowSameOrigin(to);

@@ -204,3 +204,42 @@ describe('installStatebloomDevtools signal graph', () => {
     off();
   });
 });
+
+describe('SignalGraphPanelElement node picker', () => {
+  const picker = (el: HTMLElement): HTMLSelectElement =>
+    byId(el, 'dev.signalGraph.picker') as HTMLSelectElement;
+  const picked = (el: HTMLElement): string =>
+    (picker(el).selectedOptions[0]?.textContent ?? '').trim();
+  const choose = (el: HTMLElement, label: string): void => {
+    const select = picker(el);
+    select.value = [...select.options].find((o) => o.textContent?.includes(label))!.value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const follow = (el: HTMLElement, list: 'sources' | 'dependents'): void => {
+    byId(el, `dev.signalGraph.${list}`)!.querySelector('button')!.click();
+  };
+
+  it('stays on the shown node after a choice, list navigation and select()', () => {
+    const { count } = smallGraph('g20');
+    const el = mountPanel();
+    expect(picked(el)).toBe('Select a node…');
+    choose(el, 'g20.doubled');
+    follow(el, 'sources');
+    expect(picked(el)).toBe('g20.count (signal)');
+    follow(el, 'dependents');
+    expect(picked(el)).toBe('g20.doubled (computed)');
+    el.select(count);
+    expect(picked(el)).toBe('g20.count (signal)');
+  });
+
+  it('stays on the shown node when a node listed before it is disposed', () => {
+    const stopFirst = effect(() => {}, { name: 'g21.first' });
+    disposers.push(stopFirst);
+    const { doubled } = smallGraph('g21');
+    const el = mountPanel();
+    choose(el, 'g21.doubled');
+    stopFirst();
+    el.select(doubled);
+    expect(picked(el)).toBe('g21.doubled (computed)');
+  });
+});

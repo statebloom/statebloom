@@ -200,6 +200,18 @@ describe('observeMainThread', () => {
     expect(blocked[0]).toMatchObject({ traceId: 'A', parentId: 'long', queuedMs: 60 });
   });
 
+  it('passes over a zero-duration span inside the task for one that overlapped it', () => {
+    const { ctor, emit } = fakeObserver();
+    const events: TraceEvent[] = [];
+    const main = observeMainThread((e) => events.push(e), { observer: ctor, timeOrigin: 0 });
+    main.sink(span('A', 'instant', 1040, 0, 'root'));
+    main.sink(span('A', 'root', 1000, 80));
+    emit(longtask(1000, 80));
+    const blocked = events.filter((e) => e.op === 'blocked:longtask');
+    expect(blocked).toHaveLength(1);
+    expect(blocked[0]).toMatchObject({ traceId: 'A', parentId: 'root', queuedMs: 80 });
+  });
+
   it('emits each longtask once as main-thread run time in its own trace', () => {
     const { ctor, emit } = fakeObserver();
     const events: TraceEvent[] = [];

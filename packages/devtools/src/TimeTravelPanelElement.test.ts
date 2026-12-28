@@ -255,3 +255,62 @@ describe('TimeTravelPanelElement — following the log tail', () => {
     expect(el.step).toBe(0);
   });
 });
+
+describe('TimeTravelPanelElement — a closed panel', () => {
+  afterEach(() => vi.useRealTimers());
+
+  const mountClosed = (source: IntentLogSource): TimeTravelPanelElement => {
+    const el = document.createElement(TIME_TRAVEL_TAG) as TimeTravelPanelElement;
+    el.source = source;
+    document.body.append(el);
+    return el;
+  };
+
+  it('reads no log while the store is written to', () => {
+    const store = createLocalStore<Todo>({
+      signalFactory: plainSignalFactory,
+      base: { [TASK_A]: { value: { title: 'A', status: 'todo' }, revision: 1 } },
+    });
+    const logAt = vi.spyOn(store, 'logAt');
+    const el = mountClosed(localStoreIntentLogSource(store));
+    store.update(TASK_A, { status: 'in-progress' });
+    expect(logAt).not.toHaveBeenCalled();
+    el.open();
+    el.close();
+    logAt.mockClear();
+    store.update(TASK_A, { status: 'blocked' });
+    expect(logAt).not.toHaveBeenCalled();
+  });
+
+  it('does not poll a synced store, before it opens, after it closes or after a move', async () => {
+    vi.useFakeTimers();
+    const inspect = vi.fn(async (): Promise<InspectionSnapshot> => SNAPSHOT);
+    const el = mountClosed(
+      syncedStoreIntentLogSourceFromHandle({ inspect } as unknown as StoreHandle)
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(inspect).not.toHaveBeenCalled();
+
+    el.open();
+    el.remove();
+    document.body.append(el);
+    await vi.advanceTimersByTimeAsync(0);
+    inspect.mockClear();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(inspect).toHaveBeenCalledTimes(1);
+
+    el.close();
+    inspect.mockClear();
+    el.remove();
+    document.body.append(el);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(inspect).not.toHaveBeenCalled();
+  });
+});
+
+const SNAPSHOT: InspectionSnapshot = {
+  intents: [],
+  conflicts: [],
+  subscriptions: [],
+  traces: [],
+};

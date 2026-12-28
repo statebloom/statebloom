@@ -203,6 +203,18 @@ export interface Span {
 
 const noop = (): void => {};
 
+/** Hand `event` to `sink`. A sink that throws must not fail the traced operation, or replace its
+ * error, so its error is reported as an uncaught one. */
+function emitSafely(sink: TraceSink, event: TraceEvent): void {
+  try {
+    sink(event);
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+}
+
 /**
  * Open a span synchronously, for ops that are not a single awaited function ({@link traced}) or a
  * ProjectionSource ({@link instrument}). Returns `undefined` when tracing is fully off (disabled
@@ -252,7 +264,7 @@ export function startSpan(
     end: (count) => {
       if (!open) return;
       open = false;
-      sink({
+      emitSafely(sink, {
         ...base,
         durationMs: clock() - t0,
         ok: true,
@@ -262,7 +274,12 @@ export function startSpan(
     fail: (thrown) => {
       if (!open) return;
       open = false;
-      sink({ ...base, durationMs: clock() - t0, ok: false, error: toErrorSummary(thrown) });
+      emitSafely(sink, {
+        ...base,
+        durationMs: clock() - t0,
+        ok: false,
+        error: toErrorSummary(thrown),
+      });
     },
   };
 }
@@ -352,7 +369,7 @@ export function recordGauge(
   const newId = options.newId ?? defaultNewId;
   const traceId = newId();
   if (!enabled && !sampleTrace(traceId, sampleRate)) return;
-  sink({
+  emitSafely(sink, {
     t: (options.now ?? Date.now)(),
     boundary,
     op,

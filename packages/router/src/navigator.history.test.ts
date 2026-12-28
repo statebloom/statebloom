@@ -49,6 +49,8 @@ describe('createHistoryNavigator — targets on another origin', () => {
     String.raw`\\evil.example/x`,
     'javascript:alert(1)',
     'data:text/html,x',
+    `blob:${window.location.origin}/0b6d7c0e`,
+    `${window.location.protocol}//u:p@${window.location.host}/x`,
   ];
 
   for (const target of rejected) {
@@ -56,6 +58,7 @@ describe('createHistoryNavigator — targets on another origin', () => {
       it(`${replace ? 'replace' : 'push'} ${JSON.stringify(target)} throws before touching history`, () => {
         window.history.replaceState(null, '', '/a');
         const nav = createHistoryNavigator();
+        const stateBefore: unknown = window.history.state;
         const push = vi.spyOn(window.history, 'pushState');
         const replaceState = vi.spyOn(window.history, 'replaceState');
         const listener = vi.fn();
@@ -64,6 +67,7 @@ describe('createHistoryNavigator — targets on another origin', () => {
         expect(() => nav.createHref(target)).toThrow(TypeError);
         expect(push).not.toHaveBeenCalled();
         expect(replaceState).not.toHaveBeenCalled();
+        expect(window.history.state).toBe(stateBefore);
         expect(listener).not.toHaveBeenCalled();
         expect(window.location.pathname).toBe('/a');
         expect(nav.getLocation().pathname).toBe('/a');
@@ -106,5 +110,23 @@ describe('createHistoryNavigator dispose', () => {
     expect(removed.map(([, handler]) => handler)).toEqual([added[0]![1]]);
     window.dispatchEvent(new PopStateEvent('popstate'));
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+// `history.go()` converts its argument to an integer, and a delta of 0 reloads the document.
+describe('createHistoryNavigator go', () => {
+  it.each([0, 0.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'go(%s) leaves history alone',
+    (delta) => {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+      createHistoryNavigator().go(delta);
+      expect(go).not.toHaveBeenCalled();
+    }
+  );
+
+  it('passes on the whole steps of a delta', () => {
+    const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+    createHistoryNavigator().go(-1.5);
+    expect(go).toHaveBeenCalledExactlyOnceWith(-1);
   });
 });

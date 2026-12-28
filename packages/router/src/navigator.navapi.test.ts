@@ -144,6 +144,8 @@ describe('createNavigationApiNavigator — targets on another origin', () => {
     String.raw`\\evil.example/x`,
     'javascript:alert(1)',
     'data:text/html,x',
+    `blob:${window.location.origin}/0b6d7c0e`,
+    `${window.location.protocol}//u:p@${window.location.host}/x`,
   ];
 
   for (const target of rejected) {
@@ -199,4 +201,17 @@ describe('createNavigationApiNavigator dispose', () => {
     target.dispatchEvent(new Event('currententrychange'));
     expect(listener).not.toHaveBeenCalled();
   });
+});
+
+describe('createNavigationApiNavigator go', () => {
+  it.each([0, 0.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'go(%s) leaves history alone',
+    (delta) => {
+      const go = vi.spyOn(window.history, 'go').mockImplementation(() => undefined);
+      const fake = makeFakeNavigation(`${window.location.origin}/a`);
+      createNavigationApiNavigator(fake as unknown as Navigation).go(delta);
+      expect(go).not.toHaveBeenCalled();
+      go.mockRestore();
+    }
+  );
 });

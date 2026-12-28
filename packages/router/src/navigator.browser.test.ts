@@ -781,3 +781,82 @@ describe('focus across a navigation, in a real browser', () => {
     }
   );
 });
+
+/** The part of the bundled router these tests drive. */
+interface RouterUnderTest {
+  bindUrlCodec: typeof import('./urlCodec.js').bindUrlCodec;
+  createHistoryNavigator: typeof import('./navigator.js').createHistoryNavigator;
+  createNavigationApiNavigator: typeof import('./navigator.js').createNavigationApiNavigator;
+  urlCodec: typeof import('./urlCodec.js').urlCodec;
+}
+
+describe('bindUrlCodec on a path that starts with two slashes, in a real browser', () => {
+  it.each(['createHistoryNavigator', 'createNavigationApiNavigator'] as const)(
+    '%s: update() changes the query and keeps the path',
+    async (create) => {
+      await page.goto(`${origin}//x?page=3`, { timeout: scaled(30_000) });
+      await page.waitForFunction(() => 'routerUnderTest' in globalThis);
+      const location = await page.evaluate(async (create) => {
+        const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest })
+          .routerUnderTest;
+        const codec = under.urlCodec({
+          page: {
+            key: 'page',
+            schema: { safeParse: (data: unknown) => ({ success: true, data }) } as never,
+            encode: (value: string) => value,
+            samples: ['1'],
+          },
+        });
+        under.bindUrlCodec(codec, under[create]()).update({ page: '4' });
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        return { pathname: window.location.pathname, search: window.location.search };
+      }, create);
+      expect(location).toEqual({ pathname: '//x', search: '?page=4' });
+    }
+  );
+});
+
+// Both have the page's origin and are still no in-app target: the platform refuses them in
+// `pushState`, after the current entry was rewritten, and `navigation.navigate()` loads them.
+describe('a blob: URL or a URL with credentials on the page origin, in a real browser', () => {
+  it.each(['createHistoryNavigator', 'createNavigationApiNavigator'] as const)(
+    '%s throws and leaves history.state as it was',
+    async (create) => {
+      const result = await page.evaluate((create) => {
+        const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest })
+          .routerUnderTest;
+        const nav = under[create]();
+        const state = () => JSON.stringify(window.history.state);
+        const before = state();
+        const targets = [
+          URL.createObjectURL(new Blob(['<h1>blob</h1>'], { type: 'text/html' })),
+          `${window.location.protocol}//u:p@${window.location.host}/x`,
+        ];
+        const thrown = targets.flatMap((target) =>
+          [() => nav.navigate(target), () => nav.createHref(target)].map((call) => {
+            try {
+              call();
+              return 'nothing';
+            } catch (error) {
+              return (error as Error).name;
+            }
+          })
+        );
+        return { thrown, isUnchanged: state() === before };
+      }, create);
+      expect(result).toEqual({ thrown: Array(4).fill('TypeError'), isUnchanged: true });
+    }
+  );
+});
+
+describe('createHistoryNavigator — a fragment naming an <a name> anchor, in a real browser', () => {
+  it('moves focus to the anchor', async () => {
+    const focused = await page.evaluate(async () => {
+      const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest }).routerUnderTest;
+      under.createHistoryNavigator().navigate('#legacy');
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return document.activeElement?.getAttribute('name') ?? document.activeElement?.tagName;
+    });
+    expect(focused).toBe('legacy');
+  });
+});

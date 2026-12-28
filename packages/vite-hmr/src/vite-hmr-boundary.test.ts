@@ -75,13 +75,17 @@ function makeApp(): string {
   return app;
 }
 
+/** Stands for the edit that removes the file. */
+const DELETED = Symbol('deleted');
+
 /** The HMR payload types sent when `edited` changes, after `/src/<module>` for each of `loaded` was
- * served. `extra` adds source files to the scaffold's; `nextSource` is what the edit writes. */
+ * served. `extra` adds source files to the scaffold's; `nextSource` is what the edit writes, or
+ * `DELETED`. */
 async function editAndCollect(
   edited: string,
   loaded: readonly string[] = ['app.ts', edited],
   extra: Readonly<Record<string, string>> = {},
-  nextSource?: string
+  nextSource?: string | typeof DELETED
 ): Promise<string[]> {
   const app = makeApp();
   for (const [name, source] of Object.entries(extra)) {
@@ -108,8 +112,10 @@ async function editAndCollect(
   }) as typeof hot.send;
   try {
     for (const module of loaded) await server.transformRequest(`/src/${module}`);
-    if (nextSource !== undefined) writeFileSync(path.join(app, 'src', edited), nextSource);
-    server.watcher.emit('change', path.join(app, 'src', edited));
+    const file = path.join(app, 'src', edited);
+    if (nextSource === DELETED) rmSync(file);
+    else if (nextSource !== undefined) writeFileSync(file, nextSource);
+    server.watcher.emit(nextSource === DELETED ? 'unlink' : 'change', file);
     await new Promise((r) => setTimeout(r, 400));
   } finally {
     await server.close();
@@ -122,6 +128,17 @@ describe('statebloomDefineViewHmr() against the scaffold, real Vite HMR', () => 
     const sent = await editAndCollect('hello-counter.ts');
     expect(sent).toContain('update');
     expect(sent).not.toContain('full-reload');
+  });
+
+  it('deleting a loaded component module sends no error payload', async () => {
+    const sent = await editAndCollect(
+      'hello-counter.ts',
+      ['app.ts', 'hello-counter.ts'],
+      {},
+      DELETED
+    );
+    expect(sent).not.toContain('error');
+    expect(sent.some((type) => type === 'full-reload' || type === 'update')).toBe(true);
   });
 
   // A re-evaluated module has new instances of its module-scope state, and an importer that is not
@@ -181,6 +198,11 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
         next
       );
       expect(sent).toEqual(['update']);
+    });
+
+    it('reloads the page when the module is deleted', async () => {
+      const loaded = ['main.ts', 'counter.ts', 'panel.ts', 'label.ts'];
+      expect(await editAndCollect('counter.ts', loaded, extra, DELETED)).toEqual(['full-reload']);
     });
 
     it('keeps updating a component that only imports the state', async () => {

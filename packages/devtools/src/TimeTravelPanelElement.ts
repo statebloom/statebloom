@@ -14,7 +14,7 @@
 //
 // Fidelity (see intent-log-source.ts): the panel renders per `source.fidelity`.
 //   • 'full'     — a real main-thread `IntentLog<V>` (createLocalStore / seed log): the slider ranges
-//                  over `stepCount(log)`, and each entity's actual value is reconstructed at the
+//                  over `source.stepCount()`, and each entity's actual value is reconstructed at the
 //                  current step via `project(logAtStep(log, step), table, id)`, with a diff vs the
 //                  previous step. True projection-at-step.
 //   • 'redacted' — the synced worker store: only the redacted `InspectedIntent` metadata list crosses
@@ -24,13 +24,7 @@
 //                  fabricates a projected value it was not sent.
 import { HTMLElementBase } from './html-element-base.js';
 import { html, nothing, render, styleProperties } from '@statebloom/view';
-import {
-  logAtStep,
-  project,
-  stepCount,
-  type IntentLog,
-  type ProjectedEntity,
-} from '@statebloom/local-first';
+import { logAtStep, project, type IntentLog, type ProjectedEntity } from '@statebloom/local-first';
 import {
   entitiesInLog,
   type FullIntentLogSource,
@@ -67,8 +61,8 @@ function diffValues(prev: object | undefined, next: object | undefined): readonl
 
 /**
  * Owned time-travel scrubber element (registered under `tag('time-travel-panel')`,
- * `sb-time-travel-panel` by default). Reads its own {@link IntentLogSource} on connect, owns
- * `currentStep`, and re-renders on source change. Exposes `setStep`/`step` for tests; the ARIA slider
+ * `sb-time-travel-panel` by default). Subscribes to its {@link IntentLogSource} while open,
+ * owns `currentStep`, and re-renders on source change. Exposes `setStep`/`step` for tests; the ARIA slider
  * drives `setStep` from the keyboard.
  */
 export class TimeTravelPanelElement extends HTMLElementBase {
@@ -101,8 +95,25 @@ export class TimeTravelPanelElement extends HTMLElementBase {
   public connectedCallback(): void {
     ensureTimeTravelStyles();
     // `this.source` is read here, not assigned — the caller sets it before append.
-    // Start at the end of history: "what things look like now".
-    this.currentStep = this.knownTotal = this.total();
+    window.addEventListener('keydown', this.onGlobalKeyDown);
+    // An open panel resumes its feed and Escape handling when its host is moved; a closed one
+    // holds no subscription, so the source does no work for it.
+    if (this.isOpen) {
+      this.watchSource();
+      pushOpenPanel(this);
+    }
+    this.requestRender();
+  }
+
+  public disconnectedCallback(): void {
+    window.removeEventListener('keydown', this.onGlobalKeyDown);
+    this.unwatchSource();
+    removeOpenPanel(this);
+  }
+
+  /** Subscribe to the source and start at the end of history: "what things look like now". */
+  private watchSource(): void {
+    this.unwatchSource();
     this.sourceUnsub =
       this.source?.subscribe(() => {
         // A new intent may have grown/shrunk the log. A viewer parked at "now" follows the tail;
@@ -113,17 +124,13 @@ export class TimeTravelPanelElement extends HTMLElementBase {
         this.knownTotal = total;
         this.requestRender();
       }) ?? null;
-    window.addEventListener('keydown', this.onGlobalKeyDown);
-    // An open panel resumes Escape handling when its host is moved.
-    if (this.isOpen) pushOpenPanel(this);
-    this.requestRender();
+    // Read after subscribing: a synced source drops its old list then.
+    this.currentStep = this.knownTotal = this.total();
   }
 
-  public disconnectedCallback(): void {
-    window.removeEventListener('keydown', this.onGlobalKeyDown);
+  private unwatchSource(): void {
     this.sourceUnsub?.();
     this.sourceUnsub = null;
-    removeOpenPanel(this);
   }
 
   /** ⌥⇧T toggles the panel — the time-travel analogue of the inspector's ⌥⇧I and the HUD's ⌥⇧P. */
@@ -150,10 +157,9 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     this.isOpen = true;
     this.previousFocus = document.activeElement as HTMLElement | null;
     pushOpenPanel(this);
-    // Re-sync to the end of history each time it opens (the connect-time default), then focus the
-    // slider so a keyboard user lands on the operable control.
-    this.currentStep = this.knownTotal = this.total();
+    this.watchSource();
     this.requestRender();
+    // A keyboard user lands on the operable control.
     this.querySelector<HTMLElement>('[data-testid="dev.timeTravel.slider"]')?.focus();
   }
 
@@ -161,6 +167,7 @@ export class TimeTravelPanelElement extends HTMLElementBase {
     if (!this.isOpen) return;
     this.isOpen = false;
     removeOpenPanel(this);
+    this.unwatchSource();
     this.requestRender();
     this.previousFocus?.focus?.();
   }
@@ -181,7 +188,7 @@ export class TimeTravelPanelElement extends HTMLElementBase {
   private total(): number {
     if (!this.source) return 0;
     return this.source.fidelity === 'full'
-      ? stepCount(this.source.getLog())
+      ? this.source.stepCount()
       : this.source.getIntents().length;
   }
 

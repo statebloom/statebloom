@@ -3,23 +3,14 @@
 // sequential-focus starting point the same way.
 
 /** Elements that are already keyboard-focusable, so injecting `tabindex="-1"` would remove them from
- * the tab order rather than add programmatic focusability. */
-const NATIVELY_FOCUSABLE = new Set([
-  'A',
-  'AREA',
-  'AUDIO',
-  'BUTTON',
-  'DETAILS',
-  'IFRAME',
-  'INPUT',
-  'SELECT',
-  'SUMMARY',
-  'TEXTAREA',
-  'VIDEO',
-]);
+ * the tab order rather than add programmatic focusability. A link or a media element is one only
+ * with `href` or `controls`: without, as in `<a name>`, `focus()` does nothing. */
+const ALREADY_FOCUSABLE =
+  '[tabindex], a[href], area[href], audio[controls], video[controls], button, details, iframe, ' +
+  'input, select, summary, textarea';
 
 function isAlreadyFocusable(el: HTMLElement): boolean {
-  return el.hasAttribute('tabindex') || NATIVELY_FOCUSABLE.has(el.tagName) || el.isContentEditable;
+  return el.matches(ALREADY_FOCUSABLE) || el.isContentEditable;
 }
 
 /**

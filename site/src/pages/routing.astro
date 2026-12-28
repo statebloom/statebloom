@@ -113,7 +113,8 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
     <li>
       Call <code>startRouter</code> once at startup with a navigator and the element the routes
       render into. A page uses <code>createHistoryNavigator()</code> (the History API) or
-      <code>createNavigationApiNavigator()</code>; a test uses <code>createMemoryNavigator(['/'])</code>,
+      <code>createNavigationApiNavigator()</code>, which returns the History navigator in a browser
+      without the Navigation API; a test uses <code>createMemoryNavigator(['/'])</code>,
       which never touches <code>window</code>. All three have the same methods:
       <code>getLocation</code>, <code>navigate</code>, <code>go</code>, <code>subscribe</code>,
       <code>createHref</code> and <code>dispose</code>.

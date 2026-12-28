@@ -175,6 +175,7 @@ describe('createMemoryNavigator — targets on another origin', () => {
     [String.raw`\\evil.example/x`, 'http://evil.example'],
     ['javascript:alert(1)', 'a javascript: URL'],
     ['data:text/html,x', 'a data: URL'],
+    ['blob:http://memory.invalid/0b6d7c0e', 'a blob: URL'],
   ];
 
   for (const [target, destination] of rejected) {
@@ -203,6 +204,20 @@ describe('createMemoryNavigator — targets on another origin', () => {
     });
   }
 
+  // Credentials are not part of the origin, so these have the navigator's own.
+  for (const target of ['http://u:p@memory.invalid/z', 'http://u@memory.invalid/z']) {
+    it(`rejects ${JSON.stringify(target)} and changes nothing`, () => {
+      const nav = createMemoryNavigator(['/a']);
+      const before = nav._entries().slice();
+      for (const replace of [false, true]) {
+        expect(() => nav.navigate(target, { replace })).toThrow(TypeError);
+      }
+      expect(() => nav.createHref(target)).toThrow(TypeError);
+      expect(() => createMemoryNavigator([target])).toThrow(TypeError);
+      expect(nav._entries()).toEqual(before);
+    });
+  }
+
   it('names the origin without the credentials in the target', () => {
     const nav = createMemoryNavigator(['/a']);
     expect(() => nav.navigate('https://user:secret@evil.example/x')).toThrow(
@@ -219,5 +234,25 @@ describe('createMemoryNavigator — targets on another origin', () => {
       expect(() => nav.navigate(target)).not.toThrow();
     }
     expect(nav.createHref('/x?y#z')).toBe('/x?y#z');
+  });
+});
+
+describe('createMemoryNavigator go', () => {
+  it.each([0, 0.5, -0.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'go(%s) stays on the current entry',
+    (delta) => {
+      const nav = createMemoryNavigator(['/a', '/b', '/c'], 1);
+      const listener = vi.fn();
+      nav.subscribe(listener);
+      nav.go(delta);
+      expect(nav.getLocation().pathname).toBe('/b');
+      expect(listener).not.toHaveBeenCalled();
+    }
+  );
+
+  it('moves by the whole steps of a delta', () => {
+    const nav = createMemoryNavigator(['/a', '/b', '/c'], 1);
+    nav.go(-1.5);
+    expect(nav.getLocation().pathname).toBe('/a');
   });
 });

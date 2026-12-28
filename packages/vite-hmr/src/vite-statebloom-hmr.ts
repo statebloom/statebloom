@@ -21,12 +21,14 @@ import { assertRuntimeCompatibility } from './runtime-compatibility.js';
 // Two named runtime helpers the injected code references — imported under reserved `__statebloom*` aliases
 // so they never collide with anything the authored module already imports from `@statebloom/view`.
 const INSTALL_MARKER = '__statebloomInstallHmr';
+// It is one line without a newline, so every line of the module keeps its number in stack traces and
+// breakpoints.
 const HEADER =
   `import { installDefineViewHotReload as ${INSTALL_MARKER}, ` +
-  `acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev';\n` +
+  `acceptDefineViewHotReload as __statebloomAcceptHmr } from '@statebloom/view/dev'; ` +
   // Runs before the module body's `defineView(...)` calls (ESM imports hoist above it), so the runtime
   // hook is installed in time for the first definition to register and its instances to track.
-  `${INSTALL_MARKER}();\n`;
+  `${INSTALL_MARKER}(); `;
 const FOOTER =
   // Self-accepting handler: Vite re-evaluates this module on edit (re-running `defineView`, which
   // applies the in-place swap through the installed hook); `__statebloomAcceptHmr` then triggers the
@@ -133,17 +135,18 @@ export function statebloomDefineViewHmr(): Plugin {
       if (wrapped !== null && wrapped.state.length > 0) stateful.set(id, wrapped.state);
       else stateful.delete(id);
       if (wrapped === null) return null;
-      // A dev-only line-shift of two prepended lines; Vite regenerates a fallback map for the served
-      // module. Precise mapping is unnecessary for this dev-convenience transform.
+      // `null` keeps the source map so far, which holds because no line moved; only the columns of the
+      // first line do.
       return { code: wrapped.code, map: null };
     },
     // Leaving the accept footer out is not enough: when every importer accepts its own updates, Vite
     // would re-evaluate them and never reload, and whatever they handed on keeps the old instances.
-    async hotUpdate({ file, modules, read }) {
+    async hotUpdate({ file, modules, read, type }) {
       if (this.environment.name !== 'client' || modules.length === 0) return;
       // `stateful` describes the source last served. Judge the edit too, or the one that adds state
-      // would still be accepted by the module it replaces.
-      if (isTransformableModule(file)) {
+      // would still be accepted by the module it replaces. A deleted file has no edit to judge; the
+      // modules served from it are still checked below.
+      if (type !== 'delete' && isTransformableModule(file)) {
         // Types are removed first, as `transform` sees it. A syntax error is Vite's to report.
         const next = await transformWithOxc(await read(), file).catch(() => null);
         const state = next === null ? [] : (wrapModule(next.code, file)?.state ?? []);
