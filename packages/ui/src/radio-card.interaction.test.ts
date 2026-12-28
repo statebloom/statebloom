@@ -51,6 +51,16 @@ describe('radio card with real input', () => {
     expect(ask.getBoundingClientRect()).toMatchObject({ height, width });
   });
 
+  it('draws a dashed border on a disabled card alone, without resizing it', () => {
+    const { ask, local } = mount();
+    const line = (card: HTMLElement): string => {
+      const { borderTopStyle, borderTopWidth } = getComputedStyle(card);
+      return `${borderTopWidth} ${borderTopStyle}`;
+    };
+    expect(line(local)).toBe('1px dashed');
+    expect(line(ask)).toBe('1px solid');
+  });
+
   it('a click selects a card and a disabled card ignores it', async () => {
     const { ask, local } = mount();
     await userEvent.click(ask);

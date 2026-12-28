@@ -344,10 +344,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The active row has aria-selected and an outline, also under forced colors. A disabled command has fainter text and another cursor, is exposed as disabled, and is struck through with colours forced. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-98396e585f6953f3742738da69e349adec15c7cf2ebfdc3d31a115270601a36d"
+      "notes": "The active row has aria-selected and an outline, also under forced colors. A disabled command is struck through in every theme, has fainter text and another cursor, and is exposed as disabled. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-1b8186f2af74a15d5cb426e60986698fb4aaeb0d5ebbbecf3f9a15eca262f7a9"
     },
     {
       "check": "1.4.5",
