@@ -1251,6 +1251,14 @@ export abstract class FormAssociatedElement<
       this.summaryMessage = first === undefined ? '' : this.fieldText(first)!;
     }
 
+    this.markControls();
+    if (this.summaryAnchor !== undefined) noValidateCheck?.(this, this.summaryAnchor);
+    this.reflectSummary();
+  }
+
+  /** Write the issues on the controls, and take them off those without one. After a render too, which may
+   * have added a control to an invalid field. */
+  private markControls(): void {
     let anchor: HTMLElement | undefined;
     for (const element of this.querySelectorAll<HTMLElement>('[name]')) {
       const name = element.getAttribute('name');
@@ -1279,9 +1287,7 @@ export abstract class FormAssociatedElement<
       }
     }
 
-    if (anchor !== undefined) noValidateCheck?.(this, anchor);
     this.summaryAnchor = anchor;
-    this.reflectSummary();
   }
 
   /** Report the summary to the browser and assistive technology, or that there is none. */
@@ -1386,6 +1392,7 @@ export abstract class FormAssociatedElement<
     this.customStates.set('dirty', this.isDirty);
     render(this.template(), this);
     nameCheck?.(this, { targets: 'button, input:not([type="hidden"]), select, textarea' });
+    if (this.validationIssuesByField.size > 0) this.markControls();
     // After the render: a violation's anchor is a rendered element.
     this.syncValidity();
   }
