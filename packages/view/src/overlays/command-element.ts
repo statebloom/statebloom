@@ -318,22 +318,24 @@ class CommandView {
     const count = this.#renderedCount();
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      this.#activeIndex = clampedStep(this.#activeIndex, 1, count);
-      this.#navigated = true;
-      this.#host.render();
-      this.#scrollActiveIntoView();
+      this.#step(1, count);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      this.#activeIndex = clampedStep(this.#activeIndex, -1, count);
-      this.#navigated = true;
-      this.#host.render();
-      this.#scrollActiveIntoView();
+      this.#step(-1, count);
     } else if (event.key === 'Enter') {
       event.preventDefault();
       const item = this.#activeIndex < count ? this.#filtered()[this.#activeIndex] : undefined;
       if (item) this.#activate(item);
     }
   };
+
+  #step(delta: number, count: number): void {
+    // Never below 0: on an empty list the first row stays the active one for the rows to come.
+    this.#activeIndex = Math.max(clampedStep(this.#activeIndex, delta, count), 0);
+    this.#navigated = true;
+    this.#host.render();
+    this.#scrollActiveIntoView();
+  }
 
   readonly #onBlur = (): void => {
     if (!this.#navigated) return;
