@@ -156,7 +156,7 @@ export function mountVirtualListScaffold<Row>(
   live.style.width = '1px';
   live.style.height = '1px';
   live.style.overflow = 'hidden';
-  live.style.clip = 'rect(0 0 0 0)';
+  live.style.clipPath = 'inset(50%)';
   container.append(header, spacer, layer);
   // The visually-hidden announcer is mounted as a sibling of the grid, never a child. Its
   // aria-live attribute makes axe treat it as an owned content element, and aria-required-children
