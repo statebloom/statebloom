@@ -193,8 +193,9 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
     valid.". The <code>invalid(label, issue)</code> message of the <code>form</code> group
     <a href="/translation/">translates or replaces the text</a>. Each field's error is
     reported separately through <code>fieldError</code> rather than collected in one error object, and
-    <code>isDirty</code>, read-only and submitting states are set as <code>data-*</code> attributes
-    for your styles. A form schema needs no Zod dependency: any function that returns that shape works.
+    the dirty, read-only and submitting states of the form are custom states for your styles:
+    <code>:state(dirty)</code>, <code>:state(readonly)</code> and <code>:state(loading)</code>. A form
+    schema needs no Zod dependency: any function that returns that shape works.
   </p>
 
   <p>
