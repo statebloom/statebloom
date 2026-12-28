@@ -153,7 +153,11 @@ describe.each([
         ['dark', 'more', 'dark-high-contrast'],
       ] as const) {
         await page.emulateMedia({ colorScheme, contrast });
-        expect(await differences(page, 'html', name), name).toEqual([]);
+        // Waited for: the call can return before the page has every feature of the mode. Firefox
+        // on a CI machine had the color scheme and not yet the contrast.
+        await expect
+          .poll(() => differences(page, 'html', name), { message: name, timeout: scaled(10_000) })
+          .toEqual([]);
       }
       await page.close();
     });
@@ -161,7 +165,9 @@ describe.each([
     it('prints light, whatever the mode', async () => {
       const page = await open(sheet, 'data-theme="dark"');
       await page.emulateMedia({ colorScheme: 'dark', contrast: 'more', media: 'print' });
-      expect(await differences(page, 'html', 'light')).toEqual([]);
+      await expect
+        .poll(() => differences(page, 'html', 'light'), { timeout: scaled(10_000) })
+        .toEqual([]);
       expect(await differences(page, '#dark-high-contrast', 'light')).toEqual([]);
       await page.close();
     });
