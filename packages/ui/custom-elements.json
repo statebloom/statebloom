@@ -3330,7 +3330,7 @@
               "type": {
                 "text": "readonly DeclarativeField[] | undefined"
               },
-              "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws."
+              "description": "The fields, in order. Each has a `name` of its own; writing one that is empty or used twice throws, or is passed to `reportError` when written before the tag is defined."
             },
             {
               "kind": "field",

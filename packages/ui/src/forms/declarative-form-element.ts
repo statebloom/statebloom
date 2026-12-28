@@ -197,7 +197,7 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
   },
   properties: {
     /** The fields, in order. Each has a `name` of its own; writing one that is empty or used twice
-     * throws. */
+     * throws, or is passed to `reportError` when written before the tag is defined. */
     fields: undefined as readonly DeclarativeField[] | undefined,
     /** The value of each field at the start, by name. Other `initialValues` later become what a reset
      * restores, and the fields the user has not edited take them. */
