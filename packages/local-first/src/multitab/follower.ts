@@ -33,10 +33,10 @@
 // from the event's `context.intentId`, and emitting it again is the application's choice.
 //
 // Boot: the tab's `boot` is sent to each leader this follower sees, which answers it with `ready`
-// or, when the tab's user is not the store's, the owner error; the tab's boot settles on the first
+// or, when the tab's user or workspace is not the store's, the error for that; the tab's boot settles on the first
 // answer. It carries `takeOver` only until that answer: the choice was made for the store as it was
 // then, not for one that a later leader serves to someone else. A refused tab stops (`onEnd`), which
-// also answers a `wipe` it holds: its user's store is gone. So does every tab once a leader reports a
+// also answers a `wipe` it holds: there is no store of its user and workspace here. So does every tab once a leader reports a
 // wipe, after dropping what it held for replay: nothing of the wiped store is sent to a later leader.
 // The one exception is a tab whose `takeOver` boot caused the wipe: it waits for the next leader.
 import type { StoreEvent, StoreRequest } from '../protocol.js';
@@ -45,6 +45,7 @@ import { STORE_LOCKED_FAILURE } from '../store-locked.js';
 import {
   OWNER_ERROR_EVENT,
   STORE_OWNER_FAILURE,
+  STORE_WORKSPACE_FAILURE,
   WIPED_ERROR_EVENT,
   wipeFailedEvent,
 } from '../store-owner.js';
@@ -68,7 +69,7 @@ export interface FollowerDeps {
   /** The lock this tab holds while alive, advertised to the leader in `hello`. */
   liveness?: { lockName: string; locks: LockManagerLike } | undefined;
   /**
-   * Called when this tab stops: the leader refused its user, or the store was wiped, with
+   * Called when this tab stops: the leader refused its user or workspace, or the store was wiped, with
    * `wipeFailure` when that wipe failed.
    */
   onEnd?: (wipeFailure?: string) => void;
@@ -373,7 +374,7 @@ export function createFollower(deps: FollowerDeps): Follower {
         // `wiped` says how a wipe went and closes this tab; `closed` alone would confirm it first.
         if (event.kind === 'closed' && wipe !== undefined) return;
         emitToTab(event);
-        if (failure === STORE_OWNER_FAILURE) deps.onEnd?.();
+        if (failure === STORE_OWNER_FAILURE || failure === STORE_WORKSPACE_FAILURE) deps.onEnd?.();
       }
     },
     failInFlightSyncs,

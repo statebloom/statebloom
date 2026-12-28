@@ -721,7 +721,7 @@ export type BootSchemaOptions<Table extends string> =
        * rehydrate, then a `flush` of the queued writes that is not awaited (a failure goes to
        * `onFlushError` and leaves them queued for the next flush, as for the coordinator's own
        * retry replay). A boot interrupted, or failing, inside the transaction leaves the previous
-       * schema, the intent log, the quarantine and the owner stamp for the next boot. A store
+       * schema, the intent log, the quarantine and the stamps for the next boot. A store
        * stamped with a higher version than this schema's was written by a newer version of the
        * application: the boot throws `SchemaDowngradeError` and nothing is dropped, loaded or sent.
        * A schema that declares a table of the library throws `ClientSchemaError`.
@@ -788,10 +788,10 @@ export interface BootBaseOptions<V extends object> {
   /**
    * Take over a store that belongs to another user: the application's explicit choice after a boot
    * failed with `StoreOwnerError`. In the schema transaction, every table of `schema` and of the
-   * store's earlier schema versions, the intent quarantine and the owner stamp are dropped, that
+   * store's earlier schema versions, the intent quarantine and the stamps are dropped, that
    * user's unsent writes with them, before `userId` adopts the empty store; nothing of theirs is
-   * loaded or sent. A store of `userId`, or one without an owner, boots as without it. Needs
-   * `schema`. It is refused with `StoreOwnerError` too, and deletes nothing, when the store predates
+   * loaded or sent. A store of `userId`, or one without an owner, boots as without it, so one that
+   * holds another workspace of theirs is still refused with `StoreWorkspaceError`. Needs `schema`. It is refused with `StoreOwnerError` too, and deletes nothing, when the store predates
    * the table inventory and holds a table `schema` does not define: open another `dataDir`, or
    * remove this one with `removeDataDir`.
    */
@@ -806,8 +806,13 @@ export interface BootBaseOptions<V extends object> {
    * stamp table is created if the caller's schema load did not create it.
    */
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
-  /** The workspace this store was booted for. Scopes the rehydrate, stamps every insert,
-   * and is what an eviction matches. See {@link CoordinatorOptions.workspaceId}. */
+  /**
+   * The workspace this store was booted for. Scopes the rehydrate, stamps every insert, and is what an
+   * eviction matches. See {@link CoordinatorOptions.workspaceId}. A boot stamps it in
+   * `statebloom_meta` beside the user, in the same transaction, when the store has none yet. A boot
+   * of the store's user whose workspace differs from the stamp throws `StoreWorkspaceError` before any
+   * intent is loaded or flushed, and deletes nothing.
+   */
   workspaceId: WorkspaceId;
 }
 
@@ -822,8 +827,8 @@ export interface BootBaseOptions<V extends object> {
  * a reload, before any new sync arrives. The rehydrate deletes the workspace's superseded and
  * abandoned rows, and the boot then runs the coordinator's `gc` once, so a confirmed write the seed
  * `base`, or the entity's stored row, has already caught up with is collected too. With `schema`, it also discards a stale local
- * schema and flushes at the end of the boot. Before any of that it checks the store's owner (see
- * {@link BootBaseOptions.userId}), then finishes every revocation the store has a record of, so no row
+ * schema and flushes at the end of the boot. Before any of that it checks the store's owner and
+ * workspace (see {@link BootBaseOptions.userId}), then finishes every revocation the store has a record of, so no row
  * or write of a revoked workspace or project is read or sent. If that fails the boot rejects. What the
  * boot finished, discarded and quarantined goes to {@link BootBaseOptions.onBootReport}.
  *
@@ -859,11 +864,18 @@ export async function bootCoordinator<V extends object, Table extends string = n
   );
   let check: StaleSchemaCheck | null = null;
   let finished: FinishedRevocations;
-  if (schema) ({ check, finished } = await bootSchema(engine, schema, userId, takeOver === true));
+  if (schema)
+    ({ check, finished } = await bootSchema(
+      engine,
+      schema,
+      userId,
+      workspaceId,
+      takeOver === true
+    ));
   else if (takeOver) throw new Error('[store] takeOver needs the schema whose tables it drops');
   else {
     finished = await engine.transaction(async (tx) => {
-      await claimStoreOwner(tx, userId);
+      await claimStoreOwner(tx, userId, workspaceId);
       const found = await finishRevocations(tx);
       await ensureIntentsTable(tx);
       await tx.exec(DROP_STAGED_ROWS);
@@ -935,8 +947,8 @@ export interface WipeStoreOptions<V extends object> {
 /**
  * Delete a store's data, for sign-out: what a store core runs for a `wipe` request. One transaction
  * drops every table of `schema` and of the store's earlier schema versions, `intents` among them, the
- * intent quarantine and the owner stamp, so the next boot adopts its user (`wipeSchema` has the one
- * case where the owner stays). It runs behind every durable write already under way, and no write is
+ * intent quarantine and the owner and workspace stamps, so the store belongs to whoever boots it next
+ * (`wipeSchema` has the one case where the stamps stay). It runs behind every durable write already under way, and no write is
  * sent or stored while it does. The coordinator then drops its log, and a flush parked on a submit
  * abandons its batch when the submit settles. A write already on the wire may still reach the server;
  * its result is dropped. If the transaction fails nothing is deleted, in the store or in memory.

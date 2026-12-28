@@ -15,10 +15,11 @@
 // stays silent; a client that advertised no lock (an older build) is never probed. The rule and the
 // lock are described in `protocol.ts`.
 //
-// One user per store: the leader's own tab's `boot` names the store's user, and the core refuses it
-// (an `error` with `context.failure` `'store-owner'`) when the store belongs to someone else. A
-// follower forwards its own `boot`, and the leader answers it once its own boot has gone through:
-// `ready` when the users match, the owner error when they do not. The leader serves a tab only once
+// One user and one workspace per store: the leader's own tab's `boot` names both, and the core refuses it
+// when the store belongs to someone else (an `error` with `context.failure` `'store-owner'`) or holds
+// another workspace of that user (`'store-workspace'`). A follower forwards its own `boot`, and the leader answers it once its own boot has gone through:
+// `ready` when both match, the owner error when the users do not, whatever the workspace, and the
+// workspace error when only the workspaces do not. The leader serves a tab only once
 // it has accepted that boot. What the tab sent before the answer is kept, in order: it runs when the
 // tab is accepted, even if the tab has closed meanwhile, and is dropped when the tab is refused. A
 // refused tab leaves the client set and none of its requests reach the core. A follower always sends
@@ -27,6 +28,7 @@
 // next tab, and the followers' boots are answered by that leader instead. A follower boot of another
 // user with `takeOver` is answered with a wipe instead of a refusal: the leader wipes the store, every
 // other tab closes, and the lock passes on, so the taking-over tab boots the emptied store when it leads.
+// A tab of another workspace is refused with `takeOver` too: the store holds its own user's writes.
 //
 // A rejected request: the core's `handle` may reject. The leader hands every request to the core
 // through its two lanes (`lanes.ts`), and a rejection never stops one: the tab that sent the request
@@ -40,8 +42,8 @@
 // A wipe runs only in a store that is known to be its user's: the core opened it for that user, or the
 // registry names that user as its owner, which it does without the store being opened. A follower's
 // waits until the leader has accepted the tab. The leader's own may be queued behind its boot, when a promoted tab held it: if
-// the store turns out to be another user's, it is not run and the tab's `closed` answers it, since
-// its user's store is gone. If the leader's boot failed without telling whose store it is, and the
+// the store turns out to be another user's or of another workspace, it is not run and the tab's `closed`
+// answers it, since there is no store of its user and workspace here. If the leader's boot failed without telling whose store it is, and the
 // registry does not say either, no wipe is run and the leader stops serving: its own wipe fails, and a
 // follower holds its for the next leader. A store the core could not open is removed with its
 // directory, without asking the core to delete anything first.
@@ -81,6 +83,7 @@ import { answering, requestFailedEvent } from '../answer.js';
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import type { StoreCore } from '../protocol.js';
 import { ClientSchemaError } from '../client-schema-error.js';
+import { idKey } from '../id-key.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import { createLanes, laneOf, type Step } from './lanes.js';
@@ -88,10 +91,13 @@ import type { StoreEntry, StoreRegistry } from '../store-registry.js';
 import {
   OWNER_ERROR_EVENT,
   STORE_OWNER_FAILURE,
+  STORE_WORKSPACE_FAILURE,
   StoreOwnerError,
+  StoreWorkspaceError,
   WIPE_FAILURE,
   WIPED_ERROR_EVENT,
   wipeFailedEvent,
+  WORKSPACE_ERROR_EVENT,
 } from '../store-owner.js';
 import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { clientLockName } from './names.js';
@@ -119,11 +125,13 @@ const BOOT_THREW_EVENT: StoreEvent = {
 export function bootRejectionEvent(thrown: unknown): StoreEvent {
   let own:
     | StoreOwnerError
+    | StoreWorkspaceError
     | SchemaDowngradeError
     | WasmBlockedError
     | WasmDownloadError
     | ClientSchemaError;
   if (thrown instanceof StoreOwnerError) own = new StoreOwnerError();
+  else if (thrown instanceof StoreWorkspaceError) own = new StoreWorkspaceError();
   else if (thrown instanceof SchemaDowngradeError) own = new SchemaDowngradeError();
   else if (thrown instanceof WasmBlockedError) own = new WasmBlockedError();
   else if (thrown instanceof WasmDownloadError) own = new WasmDownloadError();
@@ -151,7 +159,7 @@ function rejectionEvent(req: StoreRequest, thrown: unknown): StoreEvent {
 const NOBODY = '';
 const SYNC_REJECTED = 'the store core failed to apply this batch';
 const NOT_OPENED =
-  '[store] the store was not wiped: it could not be opened, so it may belong to another user';
+  '[store] the store was not wiped: it could not be opened, so it may belong to another user or workspace';
 
 const NOT_MARKED =
   '[store] the store was not wiped: the registry of local stores could not be written';
@@ -165,16 +173,16 @@ type AccessEvent = Extract<StoreEvent, { kind: 'access' }>;
 /** A follower whose boot waits for the leader's own, with what it sent since. */
 interface WaitingTab {
   readonly boot: BootRequest;
-  /** It closed while waiting; what it handed over still runs if its user is the store's. */
+  /** It closed while waiting; what it handed over still runs if the store is its own. */
   gone: boolean;
   readonly kept: Extract<ChannelMessage, { type: 'req' }>[];
 }
 
 /** The registry's side of the store a leader serves. */
 export interface RegisteredStore {
-  /** The entry as it reads once the store belongs to the user of the leader's own tab. */
+  /** The entry as it reads once the store is that of the leader's own tab, by user and workspace. */
   readonly entry: StoreEntry;
-  /** Whether the registry already names that user. */
+  /** Whether the registry already names both. */
   readonly isOwned: boolean;
   readonly registry: StoreRegistry;
 }
@@ -189,7 +197,8 @@ export interface LeaderDeps {
   locks?: LockManagerLike | undefined;
   /**
    * Called once the leader has stopped serving and its core has closed: its own boot was refused
-   * because the store belongs to another user or was written by a newer schema version, or a `wipe`
+   * because the store belongs to another user, holds another workspace or was written by a newer schema
+   * version, or a `wipe`
    * was handled (whether the core handled or rejected it), with `wipeFailure` when it failed. The
    * runtime gives up the election lock.
    */
@@ -222,21 +231,23 @@ export function createLeader(deps: LeaderDeps): Leader {
   const livenessLocks = new Map<string, string>(); // clientId to the lock its hello advertised
   let probeTimer: ReturnType<typeof setInterval> | undefined;
 
-  // The user of this tab's own boot, and how the core's boot for it went. Followers wait in
+  // The user and the workspace of this tab's own boot, and how the core's boot for it went. Followers wait in
   // `waitingTabs`, by clientId, until it has gone through.
   let ownUser: string | undefined; // parse-once-exempt: the application's opaque user id
+  let ownWorkspace: string | undefined; // its `idKey`
   let dataDir: string | undefined; // the directory the core opened for that boot
   let ownBoot: 'none' | 'pending' | 'ready' | 'failed' = 'none';
   let bootFailure: StoreError | undefined;
-  // The core opened the store, or refused only its schema version, which it checks after the owner.
-  let userIsOwner = false;
-  let isRegistered = store?.isOwned ?? false; // the registry names this tab's user as the owner
+  // The core opened the store, or refused only its schema version, which it checks after the owner and
+  // the workspace: the store is this tab's.
+  let isOwnStore = false;
+  let isRegistered = store?.isOwned ?? false; // the registry names this tab's user and workspace
   let isMarked = false; // the registry marks the store as `wiping`, and not for a wipe of this leader
   let registering: Promise<void> | undefined;
   const waitingTabs = new Map<string, WaitingTab>();
-  // Followers whose boot named the store's user: only their requests are served.
+  // Followers whose boot named the store's user and workspace: only their requests are served.
   const accepted = new Set<string>();
-  // Tabs that said `gone` or whose user is not the store's: nothing they send from then on is taken.
+  // Tabs that said `gone` or that were refused: nothing they send from then on is taken.
   const detached = new Set<string>();
   // `closing`: a wipe was routed, the own boot was refused or the leader is being disposed of, so
   // no later request is taken.
@@ -475,10 +486,10 @@ export function createLeader(deps: LeaderDeps): Leader {
     sendToClient(from, answer);
   };
 
-  // Answer a follower's boot: `ready` when its user is the store's, the owner error when not (or,
-  // for a takeover boot, a wipe of the store, after which the next leader boots it for that tab),
-  // the leader's own boot failure when that failed: whose store it is stays unknown then, so only
-  // the tabs of the leader's user are served. Before the leader's own boot has gone through, the
+  // Answer a follower's boot: `ready` when the store is its own, the owner error when its user is another
+  // (or, for a takeover boot, a wipe of the store, after which the next leader boots it for that tab),
+  // the workspace error when only its workspace is, the leader's own boot failure when that failed:
+  // whose store it is stays unknown then, so only the tabs that ask for the leader's are served. Before the leader's own boot has gone through, the
   // follower waits. What an accepted tab sent meanwhile runs now.
   const judge = (from: string, tab: WaitingTab): void => {
     if (ownBoot === 'none' || ownBoot === 'pending') {
@@ -486,7 +497,8 @@ export function createLeader(deps: LeaderDeps): Leader {
       return;
     }
     const { boot, gone, kept } = tab;
-    if (boot.userId === ownUser) {
+    const isSameUser = boot.userId === ownUser;
+    if (isSameUser && idKey(boot.workspaceId) === ownWorkspace) {
       accepted.add(from);
       if (access !== undefined) sendToClient(from, access);
       const answer = bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true };
@@ -498,22 +510,28 @@ export function createLeader(deps: LeaderDeps): Leader {
       if (gone) dropClient(from); // ends the subscriptions among them
     } else if (gone) {
       return; // its takeover would delete the store for nobody
-    } else if (boot.takeOver && bootFailure === undefined) {
+    } else if (!isSameUser && boot.takeOver && bootFailure === undefined) {
       if (!closing) wipe(from, { kind: 'wipe' }, true); // else the next leader runs it
     } else {
-      refuse(from, { ...(bootFailure ?? OWNER_ERROR_EVENT), ...answering(boot) });
+      // Another user is told of the owner alone, and nothing of the workspace.
+      const refusal = isSameUser ? WORKSPACE_ERROR_EVENT : OWNER_ERROR_EVENT;
+      refuse(from, { ...(bootFailure ?? refusal), ...answering(boot) });
     }
   };
 
   function settleOwnBoot(outcome: 'ready' | 'failed', failure: StoreError | undefined): void {
     const refusal = failure?.context?.['failure'];
-    if (refusal === STORE_OWNER_FAILURE || refusal === SCHEMA_DOWNGRADE_FAILURE) {
-      // The store belongs to another user, or a newer bundle wrote it: stop serving, so a tab of
-      // that user, or on that bundle, can lead it. The waiting followers send their boot again to
+    if (
+      refusal === STORE_OWNER_FAILURE ||
+      refusal === STORE_WORKSPACE_FAILURE ||
+      refusal === SCHEMA_DOWNGRADE_FAILURE
+    ) {
+      // The store is not this tab's, or a newer bundle wrote it: stop serving, so a tab of its user and
+      // workspace, or on that bundle, can lead it. The waiting followers send their boot again to
       // the next leader.
       ownBoot = 'failed';
-      userIsOwner = refusal === SCHEMA_DOWNGRADE_FAILURE;
-      if (userIsOwner && wipeQueued) return; // the wipe still runs, and then stops the leader
+      isOwnStore = refusal === SCHEMA_DOWNGRADE_FAILURE;
+      if (isOwnStore && wipeQueued) return; // the wipe still runs, and then stops the leader
       stopServing();
       // Not before the core has closed: the next tab to lead opens the same directory.
       const afterEnd = closeCore().then(end);
@@ -521,7 +539,7 @@ export function createLeader(deps: LeaderDeps): Leader {
       return;
     }
     ownBoot = outcome;
-    userIsOwner = outcome === 'ready';
+    isOwnStore = outcome === 'ready';
     if (failure !== undefined) {
       const { requestId: _own, ...told } = failure;
       bootFailure = told;
@@ -555,14 +573,14 @@ export function createLeader(deps: LeaderDeps): Leader {
   // then the data directory and the registry's entry are removed, every other tab is told the store is
   // gone and the leader stops serving. A wipe the core rejected may have left the engine open, so the core then disposes
   // of it; the directory is removed all the same, since the tab asked for the data to go. A store
-  // that may be another user's is closed and left as it is, for the next leader to judge.
+  // that may be another user's, or of another workspace, is closed and left as it is, for the next leader to judge.
   function wipe(from: string, req: StoreRequest, takeover = false): void {
     closing = true;
     wipeQueued = true;
     const start = async (): Promise<void> => {
-      if (ended) return; // the store is another user's: the core's `closed` answers the tab
+      if (ended) return; // the store is not this tab's: the core's `closed` answers the tab
       wiping = true;
-      let refusal = userIsOwner || isRegistered || isMarked ? undefined : NOT_OPENED;
+      let refusal = isOwnStore || isRegistered || isMarked ? undefined : NOT_OPENED;
       if (refusal === undefined && store && !isMarked) {
         try {
           await store.registry.write({ ...store.entry, state: 'wiping' });
@@ -584,7 +602,7 @@ export function createLeader(deps: LeaderDeps): Leader {
       // Namespaced as in `serve`, so that a failure finds its way back to the tab that asked.
       const asked =
         req.requestId === undefined ? req : { ...req, requestId: prefixSub(from, req.requestId) };
-      if (!userIsOwner || !(await run(from, asked))) await run(from, { kind: 'dispose' });
+      if (!isOwnStore || !(await run(from, asked))) await run(from, { kind: 'dispose' });
       if (dataDir !== undefined) {
         try {
           await removeDataDir(dataDir);
@@ -706,6 +724,7 @@ export function createLeader(deps: LeaderDeps): Leader {
       if (req.kind === 'boot') {
         if (closing) return;
         ownUser = req.userId;
+        ownWorkspace = idKey(req.workspaceId);
         dataDir = req.dataDir;
         ownBoot = 'pending';
         enqueue(ownId, req); // the leader's own tab boot drives the real engine boot, then `ready`

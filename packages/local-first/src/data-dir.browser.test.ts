@@ -300,6 +300,55 @@ describe('wipe() and what has the data directory open', () => {
   });
 });
 
+describe.concurrent.each([{ type: chromium }, { type: firefox }, { type: webkit }])(
+  'a directory of one workspace, asked for another',
+  ({ type }) => {
+    const suite = browserSuite(type, served);
+
+    it(
+      `refuses it, to a second tab and later, and keeps its unsent write in ${type.name()}`,
+      async () => {
+        const first = await suite.tab();
+        const second = await suite.tab();
+        const bootTimeoutMs = BOOT_LIMIT;
+        const outcome = (page: Page) =>
+          page.evaluate(
+            (options) =>
+              harness.open(options).then(
+                () => 'opened',
+                (error: { failure?: string }) => error.failure
+              ),
+            {
+              bootTimeoutMs,
+              dataDir: 'idb://notes',
+              workspaceId: '22222222-2222-4222-8222-222222222222',
+            }
+          );
+        await first.evaluate(
+          async (options) => {
+            await harness.open(options);
+            await harness.write();
+          },
+          { bootTimeoutMs, dataDir: 'idb://notes' }
+        );
+        expect(await outcome(second)).toBe('store-workspace'); // by the leader
+        await first.evaluate(() => harness.destroy());
+        expect(await outcome(second)).toBe('store-workspace'); // by the store
+
+        await first.evaluate((options) => harness.open(options), {
+          bootTimeoutMs,
+          dataDir: 'idb://notes',
+          online: true,
+        } as const);
+        await expect
+          .poll(() => first.evaluate(() => harness.sent().length), { timeout: scaled(30_000) })
+          .toBe(1);
+      },
+      3 * BOOT_LIMIT + scaled(30_000)
+    );
+  }
+);
+
 // `idb://` is not among them: the browser deletes a database whole.
 describe.concurrent.each([{ type: chromium }, { type: firefox }])(
   'a removal that was cut short',

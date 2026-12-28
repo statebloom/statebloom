@@ -7,7 +7,7 @@ import { asWorkspaceId } from '@statebloom/core';
 import { createStore, type WorkerLike } from './client.js';
 import type { StoreEvent, TabRequest } from './protocol.js';
 import { SchemaDowngradeError } from './schema-downgrade.js';
-import { StoreOwnerError } from './store-owner.js';
+import { StoreOwnerError, StoreWorkspaceError } from './store-owner.js';
 import { ClientSchemaError } from './client-schema-error.js';
 import { WasmBlockedError, WasmDownloadError } from './wasm-blocked.js';
 
@@ -60,6 +60,13 @@ describe('createStore and the user a store belongs to', () => {
     const error: unknown = await boot(failed.worker).catch((e) => e);
     expect(error).not.toBeInstanceOf(StoreOwnerError);
     expect(error).toMatchObject({ message: 'engine failed to open' });
+  });
+
+  it('rejects a boot of another workspace with StoreWorkspaceError', async () => {
+    const { failure, message } = new StoreWorkspaceError();
+    expect(failure).toBe('store-workspace');
+    const refused = makeWorker(() => [{ kind: 'error', message, context: { failure } }]);
+    await expect(boot(refused.worker)).rejects.toBeInstanceOf(StoreWorkspaceError);
   });
 
   it('rejects a boot refused for a newer schema version with SchemaDowngradeError', async () => {

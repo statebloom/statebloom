@@ -61,10 +61,16 @@ export {
 export { createOptimisticStore, type OptimisticStoreOptions } from './optimistic-store.js';
 export type { OptimisticProjection, OptimisticRows } from './projection/optimistic.js';
 export type { EvictReason, WireNewIntent } from './protocol.js';
-// One store belongs to one user: the error a boot by another user fails with, and the
-// `context.failure` values an `error` event carries for it, for a wipe made in another tab, and
-// for a request the store core rejected.
-export { STORE_OWNER_FAILURE, STORE_WIPED_FAILURE, StoreOwnerError } from './store-owner.js';
+// One store belongs to one user and one workspace of theirs: the errors a boot by another user, or of
+// another workspace, fails with, and the `context.failure` values an `error` event carries for them and
+// for a wipe made in another tab.
+export {
+  STORE_OWNER_FAILURE,
+  STORE_WIPED_FAILURE,
+  STORE_WORKSPACE_FAILURE,
+  StoreOwnerError,
+  StoreWorkspaceError,
+} from './store-owner.js';
 // A store used for longer than its `offlineLimitMs` without `confirmAccess()` refuses reads and writes.
 export { STORE_LOCKED_FAILURE, StoreLockedError } from './store-locked.js';
 export {

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoreCore, StoreEvent, StoreRequest, TabBootRequest } from '../protocol.js';
 import { StoreRegistryError } from '../store-registry-error.js';
 import { storeRegistry, type StoreEntry, type StoreRegistry } from '../store-registry.js';
-import { OWNER_ERROR_EVENT } from '../store-owner.js';
+import { OWNER_ERROR_EVENT, WORKSPACE_ERROR_EVENT } from '../store-owner.js';
 import { WIPE_USER_TIMEOUT_MS, wipeStoresOf, WipeUserError } from '../user-stores.js';
 import { channelName, lockName } from './names.js';
 import type { ChannelLike, LockManagerLike } from './protocol.js';
@@ -17,6 +17,7 @@ import { createChannelBus, makeFakeLockManager, makeFakeRegistry, waitFor } from
 
 const DIR = 'idb://notes';
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
+const OTHER_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
 const bootAs = (userId: string, more: Partial<TabBootRequest> = {}): TabBootRequest => ({
   kind: 'boot',
@@ -41,6 +42,8 @@ const settle = () => waitFor(() => false, 15);
 
 interface Store {
   owner?: string;
+  /** The one workspace whose boot the store takes; absent where a test does not ask. */
+  workspaceId?: string;
   writes: string[];
 }
 
@@ -93,6 +96,8 @@ const coreOf =
           if (cannotOpen) emit({ kind: 'error', message: 'disk I/O error' });
           else if (store.owner !== undefined && store.owner !== req.userId && !req.takeOver) {
             emit(OWNER_ERROR_EVENT);
+          } else if (store.workspaceId !== undefined && store.workspaceId !== req.workspaceId) {
+            emit(WORKSPACE_ERROR_EVENT);
           } else {
             stores.set(dir, store.owner === req.userId ? store : { owner: req.userId, writes: [] });
             emit(READY);
@@ -680,9 +685,9 @@ describe('wipeUser', () => {
 });
 
 describe('the owner the registry names', () => {
-  async function signOutOfUnopenable(owner: string) {
+  async function signOutOfUnopenable(owner: string, workspaceId = WS) {
     const registry = makeFakeRegistry();
-    const { entry } = await registry.open(bootAs(owner));
+    const { entry } = await registry.open(bootAs(owner, { workspaceId }));
     await registry.write({ ...entry, ownerKey: `key of ${owner}` });
     stores.set(DIR, { owner, writes: ['stored'] });
     const tab = browser(registry).open('a', true);
@@ -700,8 +705,11 @@ describe('the owner the registry names', () => {
     expect(registry.entries).toEqual([]);
   });
 
-  it('keeps such a store when it is another user’s', async () => {
-    const { registry, tab } = await signOutOfUnopenable('user-b');
+  it.each([
+    ['another user’s', 'user-b', WS],
+    ['of another workspace', 'user-a', OTHER_WS],
+  ])('keeps such a store when it is %s', async (_whose, owner, workspaceId) => {
+    const { registry, tab } = await signOutOfUnopenable(owner, workspaceId);
     expect(tab.failures()).toEqual(['disk I/O error', 'wipe']);
     expect(stores.get(DIR)?.writes).toEqual(['stored']);
     expect(registry.entries.map((entry) => entry.state)).toEqual(['open']);
@@ -715,6 +723,24 @@ describe('the owner the registry names', () => {
     await waitFor(() => b.has('closed'));
     expect(b.failures()).toEqual(['store-owner']);
     expect(registry.entries.map((entry) => entry.ownerKey)).toEqual(['']);
+  });
+
+  it('keeps the workspace of the store when it refuses a boot of another', async () => {
+    const registry = makeFakeRegistry();
+    stores.set(DIR, { owner: 'user-a', workspaceId: WS, writes: ['stored'] });
+    const first = browser(registry).open('first');
+    first.send(bootAs('user-a'));
+    await waitFor(() => first.has('ready'));
+    await first.runtime.dispose();
+    const [entry] = registry.entries;
+
+    const second = browser(registry).open('second');
+    second.send(bootAs('user-a', { workspaceId: OTHER_WS }));
+    await waitFor(() => second.has('closed'));
+    expect(second.failures()).toEqual(['store-workspace']);
+    expect(registry.entries).toEqual([entry]);
+    expect(entry).toMatchObject({ ownerKey: 'key of user-a', workspaceId: WS });
+    expect(stores.get(DIR)?.writes).toEqual(['stored']);
   });
 });
 
@@ -775,6 +801,22 @@ describe('the directory the registry names', () => {
       await named({ dataDir: DIR }),
     ];
     expect(new Set([first, ...others]).size).toBe(4);
+  });
+
+  it('opens for each workspace of a user, in tabs that lead side by side', async () => {
+    const registry = makeFakeRegistry();
+    const tabs = browser(registry);
+    const { dataDir: _dir, ...boot } = bootAs('user-a');
+    const opened = [WS, OTHER_WS].map((workspaceId, i) => {
+      const tab = tabs.open(`tab-${i}`);
+      tab.send({ ...boot, workspaceId });
+      return tab;
+    });
+    await waitFor(() => opened.every((tab) => tab.has('ready')));
+    expect(opened.map((tab) => tab.failures())).toEqual([[], []]);
+    expect(log.toSorted()).toEqual(['tab-0:boot', 'tab-1:boot']);
+    expect(stores.size).toBe(2);
+    for (const { runtime } of opened) await runtime.dispose();
   });
 
   it('is not needed in memory, where a store has no entry', async () => {

@@ -20,7 +20,7 @@
 // election lock is then released, so a waiting tab leads. A request made after that is answered as
 // in an ended tab, but not before the core has closed: the tab terminates the worker on `closed`.
 //
-// A tab ends when its user is refused (as a follower, or as a leader whose own boot the core
+// A tab ends when its user or workspace is refused (as a follower, or as a leader whose own boot the core
 // refused, once that core has closed), when `createCore` throws or when the store is wiped: it gives
 // up the election lock, so it never leads this dataDir again, closes its channel, and from then on
 // answers only what a handle waits on: `ping` with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`,
@@ -28,6 +28,7 @@
 // `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
 // there.
 import { isBrowserStorage } from '../data-dir.js';
+import { idKey } from '../id-key.js';
 import type {
   StoreCore,
   StoreEvent,
@@ -42,7 +43,7 @@ import { channelName, clientLockName, lockScope } from './names.js';
 import type { ChannelLike, ChannelMessage, LockManagerLike } from './protocol.js';
 import { channelMessageSchema } from './protocol.js';
 import { electLeader, type Election } from './election.js';
-import { bootRejectionEvent, createLeader, type Leader } from './leader.js';
+import { bootRejectionEvent, createLeader, type Leader, type RegisteredStore } from './leader.js';
 import { createFollower, type Follower } from './follower.js';
 import { WIPED_ERROR_EVENT, wipeFailedEvent } from '../store-owner.js';
 
@@ -175,6 +176,15 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
     }
   };
 
+  const registered = ({ entry, ownerKey }: BootedStore): RegisteredStore => {
+    const workspaceId = bootRequest?.workspaceId ?? entry.workspaceId;
+    return {
+      entry: { ...entry, ownerKey, workspaceId },
+      isOwned: entry.ownerKey === ownerKey && idKey(entry.workspaceId) === idKey(workspaceId),
+      registry,
+    };
+  };
+
   const becomeLeader = (): void => {
     if (disposing) return; // the lock can be granted to a tab that already tore down; ignore it
     const prior = follower;
@@ -191,15 +201,7 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
           ending = afterEnd;
         },
         scope,
-        store: store && {
-          entry: {
-            ...store.entry,
-            ownerKey: store.ownerKey,
-            workspaceId: bootRequest?.workspaceId ?? store.entry.workspaceId,
-          },
-          isOwned: store.entry.ownerKey === store.ownerKey,
-          registry,
-        },
+        store: store && registered(store),
       });
     } catch (error) {
       // `createCore` threw. The page hears of it as of a boot that throws, and another tab may lead.

@@ -390,7 +390,7 @@ const CASES: Readonly<Record<Transition, ReadonlyArray<Case>>> = {
 /** The steps of a boot, which run before there is a coordinator. */
 const BOOTS: ReadonlyArray<Case> = [
   {
-    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
+    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER, WS),
     arrange: (store) => store.coordinator.emit(edit('i1', 'mine')),
     name: 'a new schema version discards the synced rows',
     schema: NEXT_SCHEMA,
@@ -404,7 +404,7 @@ const BOOTS: ReadonlyArray<Case> = [
     name: 'a boot deletes a replaced write',
   },
   {
-    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
+    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER, WS),
     async arrange({ coordinator, engine }) {
       await coordinator.emit(edit('i1', 'mine'));
       await coordinator.emit(edit('i2', 'a note', { entityTable: 'notes' }));
@@ -418,7 +418,7 @@ const BOOTS: ReadonlyArray<Case> = [
     schema: NEXT_SCHEMA,
   },
   {
-    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER),
+    act: ({ engine }) => bootSchema(engine, NEXT_SCHEMA, USER, WS),
     async arrange({ coordinator, engine }) {
       await coordinator.emit(edit('i1', 'mine'));
       await recordRevocation(engine, {
@@ -492,7 +492,7 @@ const statuses = async (engine: PgliteEngine) =>
 /** What the next worker finds on `files`, and what it sends. */
 async function booted(files: Files, schema: typeof SCHEMA) {
   const engine = await new Disk(files).open();
-  await bootSchema(engine, schema, USER);
+  await bootSchema(engine, schema, USER, WS);
   expect(await tableExists(engine, STAGED_ROWS_TABLE)).toBe(false);
   const stored = await statuses(engine);
   const sent: unknown[] = [];
@@ -536,7 +536,7 @@ let seeded: Files = new Map();
 beforeAll(async () => {
   const disk = new Disk();
   const engine = await disk.open();
-  await bootSchema(engine, SCHEMA, USER);
+  await bootSchema(engine, SCHEMA, USER, WS);
   await engine.exec(
     TABLES.map(
       (name) => `INSERT INTO ${name} (id, workspace_id, project_id, revision, title) VALUES
@@ -818,7 +818,7 @@ describe('a batch of several chunks', () => {
     await engine.close();
     if (staged === undefined) throw new Error('the batch had one chunk');
     for (const boot of [
-      (next: PgliteEngine) => bootSchema(next, SCHEMA, 'user-2', true),
+      (next: PgliteEngine) => bootSchema(next, SCHEMA, 'user-2', WS, true),
       (next: PgliteEngine) => openStore(next),
     ]) {
       const next = await new Disk(staged).open();

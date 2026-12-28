@@ -501,7 +501,7 @@ describe('every order the lanes allow', () => {
   it('leaves the store as the order of arrival does', async () => {
     const engine = await openEngine({ dataDir: 'memory://' });
     engines.push(engine);
-    await bootSchema(engine, SCHEMA, 'user-1');
+    await bootSchema(engine, SCHEMA, 'user-1', WS);
     let orders = 0;
     await fc.assert(
       fc.asyncProperty(programArb, async (generated) => {

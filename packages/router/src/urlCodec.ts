@@ -54,8 +54,9 @@ export interface UrlParam<T> {
    * Opt in to a repeated key (`?status=open&status=closed`). The schema then receives every
    * raw value as a `string[]` (`[]` when the key is absent) instead of one `string | null`, and
    * `encode` returns the values to write back, in order. Without it a field is single-valued: it
-   * reads the first occurrence, and a URL that repeats its key is left exactly as it is by
-   * `canonicalize()`, so extra values are never silently dropped.
+   * reads the first occurrence. `canonicalize()`, and a `patch()` or `update()` that does not name
+   * the field, leave a URL that repeats its key exactly as it is, so extra values are never silently
+   * dropped. A patch that names the field, and `unparse()` and `href()`, replace all of its values.
    */
   readonly multiple?: boolean;
   /**
@@ -94,7 +95,10 @@ export interface UrlCodec<State> {
    * sitemap snapshot; the order is stable (field declaration order, samples in listed order).
    */
   enumerate(): State[];
-  /** Build an href for `pathname` carrying `state`, so callers never concatenate `?` by hand. */
+  /**
+   * Build an href for `pathname` carrying `state`, so callers never concatenate `?` by hand. Every key
+   * of this codec in `base` is replaced, as by {@link unparse}.
+   */
   href(pathname: string, state: State, base?: URLSearchParams | string): string;
   /** The search-param keys this codec owns. */
   readonly keys: readonly string[];
@@ -102,9 +106,16 @@ export interface UrlCodec<State> {
   normalize(state: State): State;
   /** Decode a query string. Total: never throws, whatever the URL holds. */
   parse(search: URLSearchParams | string): ParsedUrlState<State>;
-  /** Apply a partial update to the state decoded from `base`, preserving foreign params. */
+  /**
+   * `base` with the fields `patch` names replaced, every value of a repeated key included. The other
+   * keys of this codec are canonicalized as by {@link parse}, which leaves a repeated single-valued
+   * key alone; foreign params are preserved.
+   */
   patch(patch: Partial<State>, base?: URLSearchParams | string): URLSearchParams;
-  /** Encode `state` into `base` (default: empty), preserving foreign params. */
+  /**
+   * Encode `state` into `base` (default: empty), preserving foreign params. A whole state names every
+   * field, so all values of each of this codec's keys are replaced.
+   */
   unparse(state: State, base?: URLSearchParams | string): URLSearchParams;
 }
 
@@ -175,8 +186,12 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
     return absent.success ? absent.data : param.samples[0];
   };
 
-  const writeInto = (params: URLSearchParams, state: State): void => {
-    for (const [field, param] of entries) {
+  const writeInto = (
+    params: URLSearchParams,
+    state: Partial<State>,
+    named: typeof entries = entries
+  ): void => {
+    for (const [field, param] of named) {
       // Encode → decode → encode, so writing normalizes through the same schema reading does. A
       // value the schema would rewrite (an untrimmed string, a stale enum member) is written in
       // the form it will read back as; without this, `unparse` could emit a URL that is not a
@@ -222,9 +237,10 @@ export function urlCodec<State extends object>(fields: UrlParamsFor<State>): Url
     unparse,
     normalize: (state) => parse(unparse(state)).state,
     patch: (patch, base) => {
-      const params = toSearchParams(base);
-      const current = parse(params).state;
-      return unparse({ ...current, ...patch }, params);
+      const { canonicalSearchParams: params } = parse(base ?? '');
+      const named = entries.filter(([field]) => Object.hasOwn(patch, field));
+      writeInto(params, patch, named);
+      return params;
     },
     href: (pathname, state, base) =>
       createPath({ pathname, search: unparse(state, base).toString() }),
@@ -257,7 +273,8 @@ export interface BoundUrlState<State> {
   /** Decode the current location's query string. */
   read(): State;
   /**
-   * Navigate to the current path with `patch` applied to the current state. With `replace: true`
+   * Navigate to the current path with `patch` applied to the current query, as by
+   * {@link UrlCodec.patch}: a repeated key it does not name keeps its values. With `replace: true`
    * the history entry keeps its `state`; a push (the default) makes a new entry whose `state` is
    * `null`.
    *

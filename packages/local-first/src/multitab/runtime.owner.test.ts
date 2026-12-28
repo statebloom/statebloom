@@ -1,7 +1,8 @@
 // One store belongs to one user, across tabs too. The leader answers a follower's boot only once its
 // own boot has gone through, and refuses a tab of another user; a refused tab never leads. A leader
 // whose own boot the store refuses steps down so a tab of the store's user can lead. A wipe is never
-// skipped and closes every tab. The runtime tests drive a store core over one shared PGlite engine,
+// skipped and closes every tab. It belongs to one workspace of that user too, and refuses a tab of
+// another in the same way. The runtime tests drive a store core over one shared PGlite engine,
 // which stands in for one `dataDir` opened by several tabs.
 import { asEntityId, asIntentId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,10 +10,15 @@ import { openEngine, type PgliteEngine } from '../engine.js';
 import { bootCoordinator, wipeStore } from '../intent/bindings.js';
 import type { WritePathCoordinator } from '../intent/coordinator.js';
 import { loadIntents } from '../intent/store.js';
-import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
+import type { StoreCore, StoreEvent, StoreRequest, TabBootRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { readSchemaVersion } from '../store-meta.js';
-import { OWNER_ERROR_EVENT, StoreOwnerError } from '../store-owner.js';
+import {
+  OWNER_ERROR_EVENT,
+  StoreOwnerError,
+  StoreWorkspaceError,
+  WORKSPACE_ERROR_EVENT,
+} from '../store-owner.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { createFollower } from './follower.js';
@@ -23,12 +29,17 @@ import { createStore, EmitError, type WorkerLike } from '../client.js';
 import { createChannelBus, makeFakeLockManager, waitFor } from './testing.js';
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
+const OTHER_WS = asWorkspaceId('22222222-2222-4222-8222-222222222222');
 const READY: StoreEvent = { kind: 'ready', timing: { phases: {}, totalMs: 0 }, warm: false };
-const bootAs = (userId: string): Extract<StoreRequest, { kind: 'boot' }> => ({
+const bootAs = (
+  userId: string,
+  more: Partial<TabBootRequest> = {}
+): Extract<StoreRequest, { kind: 'boot' }> => ({
   kind: 'boot',
   dataDir: 'memory://notes',
   userId,
   workspaceId: WS,
+  ...more,
 });
 const isOwnerError = (event: StoreEvent): boolean =>
   event.kind === 'error' && event.context?.['failure'] === 'store-owner';
@@ -82,6 +93,32 @@ describe('createLeader and the users of its tabs', () => {
         context: { failure: 'store-owner' },
       },
     ]);
+  });
+
+  it('refuses a tab of another workspace of its user, and tells one of another user of the owner alone', async () => {
+    const { handled, lead, eventsFor, ready } = leader();
+    lead.handleTabRequest(bootAs('user-a'));
+    await waitFor(() => handled.length === 1);
+    ready();
+    const elsewhere = { workspaceId: OTHER_WS };
+    const boots: Record<string, StoreRequest> = {
+      'tab-b': bootAs('user-a', elsewhere),
+      // A takeover is for the store of another user: this one holds the user's own writes.
+      'tab-c': bootAs('user-a', { ...elsewhere, takeOver: true }),
+      'tab-d': bootAs('user-b', elsewhere),
+      'tab-e': bootAs('user-a', { workspaceId: asWorkspaceId(WS.toUpperCase()) }),
+    };
+    for (const [clientId, req] of Object.entries(boots)) {
+      lead.onChannelMessage({ clientId, req, type: 'req' });
+      lead.onChannelMessage({ clientId, req: { kind: 'wipe', userId: 'user-c' }, type: 'req' });
+    }
+    await waitFor(() => false, 3);
+    expect(eventsFor('tab-b')).toEqual([WORKSPACE_ERROR_EVENT]);
+    expect(eventsFor('tab-c')).toEqual([WORKSPACE_ERROR_EVENT]);
+    expect(eventsFor('tab-d')).toEqual([OWNER_ERROR_EVENT]);
+    // Served: its wipe is judged, by the user it names.
+    expect(eventsFor('tab-e').map((e) => e.kind)).toEqual(['ready', 'error']);
+    expect(handled.map((r) => r.kind)).toEqual(['boot']);
   });
 
   it('routes none of a refused tab’s later requests to the core, and does not count it as attached', async () => {
@@ -162,6 +199,25 @@ describe('createLeader when its own boot fails for another reason', () => {
     expect(onEnd).not.toHaveBeenCalled();
   });
 
+  it('gives a tab of another workspace that error too, and runs no wipe of it', async () => {
+    const failure: StoreEvent = { kind: 'error', message: 'engine failed to open' };
+    const handled: string[] = [];
+    const { eventsFor, lead, onEnd } = failingLeader(async (req, emit) => {
+      handled.push(req.kind);
+      if (req.kind === 'boot') emit(failure);
+    });
+    lead.handleTabRequest(bootAs('user-a'));
+    const req = bootAs('user-a', { workspaceId: OTHER_WS });
+    lead.onChannelMessage({ clientId: 'tab-b', req, type: 'req' });
+    await waitFor(() => eventsFor('tab-b').length === 1);
+    lead.onChannelMessage({ clientId: 'tab-b', req: { kind: 'wipe' }, type: 'req' });
+    await waitFor(() => false, 5);
+
+    expect(eventsFor('tab-b')).toEqual([failure]);
+    expect(handled).toEqual(['boot']);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+
   it('answers its own tab and the waiting followers when the core throws on boot', async () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const handled: string[] = [];
@@ -206,7 +262,7 @@ describe('createLeader when its own boot fails for another reason', () => {
     errors.mockRestore();
   });
 
-  it.each([StoreOwnerError, SchemaDowngradeError])(
+  it.each([StoreOwnerError, StoreWorkspaceError, SchemaDowngradeError])(
     'steps down when the core throws %o on boot, as when it reports it',
     async (Refusal) => {
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -389,9 +445,11 @@ function storeCore(engine: PgliteEngine, handled: string[], sent: string[], sche
             });
             emit(READY);
           } catch (error) {
-            if (!(error instanceof StoreOwnerError || error instanceof SchemaDowngradeError)) {
-              throw error;
-            }
+            const isRefusal =
+              error instanceof StoreOwnerError ||
+              error instanceof StoreWorkspaceError ||
+              error instanceof SchemaDowngradeError;
+            if (!isRefusal) throw error;
             emit({ kind: 'error', message: error.message, context: { failure: error.failure } });
           }
         } else if (req.kind === 'emit' && coordinator) {
@@ -419,6 +477,7 @@ describe('a leader whose own boot is refused', () => {
   const SCHEMA_ERROR = new SchemaDowngradeError();
   const refusals: [string, StoreEvent][] = [
     ['another user', OWNER_ERROR_EVENT],
+    ['another workspace', WORKSPACE_ERROR_EVENT],
     [
       'an older schema version',
       {
@@ -953,6 +1012,118 @@ describe('createMultiTabRuntime with tabs of different users', () => {
       expect.objectContaining({ context: { failure: 'wipe', request: 'wipe' } }),
     ]);
     expect(b.handled).toEqual([]);
+  });
+
+  describe('or of one user in two workspaces, on one directory in browser storage', () => {
+    const INTENT = 'c0a8012e-7f3d-4b21-9e55-0d6f2a4b8c91';
+    const dataDir = 'idb://notes';
+    const boot = (more: Partial<TabBootRequest> = {}) => bootAs('user-a', { dataDir, ...more });
+    const elsewhere = (more: Partial<TabBootRequest> = {}) =>
+      boot({ workspaceId: OTHER_WS, ...more });
+    const errorsOf = ({ events }: { events: StoreEvent[] }) =>
+      events.filter((e) => e.kind === 'error');
+    const isReady = ({ events }: { events: StoreEvent[] }) =>
+      events.some((e) => e.kind === 'ready');
+    type Tabs = Awaited<ReturnType<typeof tabs>>;
+    const unsent = async (t: Tabs) => (await loadIntents(t.engine, WS)).map((it) => it.id);
+
+    /** A tab of the first workspace, which leads and has stored a write that is not sent. */
+    async function leading(t: Tabs) {
+      const a = t.open('tab-a');
+      a.runtime.handleTabRequest(boot());
+      a.runtime.handleTabRequest(emitNote(INTENT));
+      await waitFor(() => a.events.some((e) => e.kind === 'emitted'));
+      return a;
+    }
+
+    it.each([[{}], [{ takeOver: true as const }]])(
+      'a second tab in another workspace, with %o, is refused and never leads; one in the same shares the core',
+      async (more) => {
+        const t = await tabs(dataDir);
+        const a = await leading(t);
+        const b = t.open('tab-b');
+        b.runtime.handleTabRequest(elsewhere(more));
+        await waitFor(() => errorsOf(b).length > 0);
+        b.runtime.handleTabRequest(emitNote('d1b9023f-8a4e-4c32-af66-1e7a3b5c9da2'));
+        const a2 = t.open('tab-a2');
+        a2.runtime.handleTabRequest(boot({ workspaceId: asWorkspaceId(WS.toUpperCase()) }));
+        await waitFor(() => isReady(a2));
+
+        expect(errorsOf(b)).toEqual([WORKSPACE_ERROR_EVENT]);
+        expect(b.events.at(-1)).toEqual({ kind: 'closed' }); // its write rejects
+        expect(a2.isLeader()).toBe(false);
+        expect(a2.handled).toEqual([]);
+        expect(a.handled).toEqual(['boot', 'emit']);
+        expect(await unsent(t)).toEqual([INTENT]);
+
+        await a.runtime.dispose();
+        await waitFor(() => a2.isLeader());
+        await waitFor(() => t.sent.length > 0);
+        expect(b.handled).toEqual([]);
+        expect(t.sent).toEqual([INTENT]);
+        await a2.runtime.dispose();
+      }
+    );
+
+    it.each([[{}], [{ takeOver: true as const }]])(
+      'a later boot of another workspace, with %o, is refused, and the first still has its unsent write',
+      async (more) => {
+        const t = await tabs(dataDir);
+        await (await leading(t)).runtime.dispose();
+        const b = t.open('tab-b');
+        b.runtime.handleTabRequest(elsewhere(more));
+        await waitFor(() => b.handled.includes('dispose'));
+        expect(errorsOf(b)).toEqual([WORKSPACE_ERROR_EVENT]);
+        expect(isReady(b)).toBe(false);
+        expect(b.handled).toEqual(['boot', 'dispose']);
+        expect(t.sent).toEqual([]);
+        expect(await unsent(t)).toEqual([INTENT]);
+
+        const a = t.open('tab-a2');
+        a.runtime.handleTabRequest(boot());
+        await waitFor(() => t.sent.length > 0);
+        expect(errorsOf(a)).toEqual([]);
+        expect(a.isLeader()).toBe(true);
+        expect(t.sent).toEqual([INTENT]);
+        await a.runtime.dispose();
+      }
+    );
+
+    it('a tab that leads before any leader judged it is refused, runs no wipe it held, and steps down', async () => {
+      const t = await tabs(dataDir);
+      const a = await leading(t);
+      a.channel.close(); // it goes silent before the boot of tab B reaches it
+      const b = t.open('tab-b');
+      b.runtime.handleTabRequest(elsewhere());
+      b.runtime.handleTabRequest({ kind: 'wipe' });
+      const a2 = t.open('tab-a2');
+      a2.runtime.handleTabRequest(boot());
+      await waitFor(() => false, 3);
+
+      await a.runtime.dispose(); // frees the lock: B is next in line, then A2
+      await waitFor(() => isReady(a2));
+
+      expect(errorsOf(b)).toEqual([WORKSPACE_ERROR_EVENT]);
+      expect(b.events.at(-1)).toEqual({ kind: 'closed' });
+      expect(b.handled).toEqual(['boot', 'dispose']);
+      expect(errorsOf(a2)).toEqual([]);
+      expect(a2.isLeader()).toBe(true);
+      expect(await unsent(t)).toEqual([INTENT]);
+      await a2.runtime.dispose();
+    });
+
+    it('another user in another workspace is told of the owner alone, by a leader and by the store', async () => {
+      const t = await tabs(dataDir);
+      const a = await leading(t);
+      const b = t.open('tab-b');
+      b.runtime.handleTabRequest(elsewhere({ userId: 'user-b' }));
+      await waitFor(() => errorsOf(b).length > 0);
+      await a.runtime.dispose();
+      const later = t.open('tab-c');
+      later.runtime.handleTabRequest(elsewhere({ userId: 'user-b' }));
+      await waitFor(() => errorsOf(later).length > 0);
+      for (const tab of [b, later]) expect(errorsOf(tab)).toEqual([OWNER_ERROR_EVENT]);
+    });
   });
 });
 

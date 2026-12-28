@@ -11,6 +11,7 @@ import {
   createStoreCore,
   SchemaDowngradeError,
   StoreOwnerError,
+  StoreWorkspaceError,
   WasmBlockedError,
   WasmDownloadError,
   type StoreEvent,
@@ -73,6 +74,7 @@ if (options.includes('commit')) {
       error instanceof WasmBlockedError ||
       error instanceof WasmDownloadError ||
       error instanceof StoreOwnerError ||
+      error instanceof StoreWorkspaceError ||
       error instanceof SchemaDowngradeError ||
       error instanceof ClientSchemaError;
     emitToTab(
