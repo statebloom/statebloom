@@ -1,12 +1,12 @@
 // Which exports of a component module count as module-scope state. The dev server's reaction (a full
 // reload) is covered against real Vite in vite-hmr-boundary.test.ts.
-import { parseSync } from 'vite';
+import { parseSync, type ESTree } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { exportedState } from './exported-state.js';
 
 const VIEW = `const X = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
-const stateOf = (code: string): string[] =>
-  exportedState(parseSync('module.js', `${code}\n${VIEW}`).program);
+const stateOf = (code: string, file = 'module.js'): string[] =>
+  exportedState(parseSync(file, `${code}\n${VIEW}`).program);
 
 describe('exportedState', () => {
   it.each([
@@ -46,5 +46,63 @@ describe('exportedState', () => {
     ['private state', 'const count = signal(0);'],
   ])('ignores %s', (_what, code) => {
     expect(stateOf(code)).toEqual([]);
+  });
+
+  it.each([
+    ['an interface', 'export interface Props { n: number }'],
+    ['a type alias', 'export type Props = { n: number };'],
+    ['a default interface', 'export default interface Props { n: number }'],
+    ['an ambient constant', 'export declare const x: number;'],
+    [
+      'a function that uses an ambient constant',
+      'declare const DEV: boolean; export const f = () => DEV;',
+    ],
+    [
+      'the overloads of a function',
+      'export function f(a: string): void; export function f(a: any) {}',
+    ],
+  ])('ignores %s in TypeScript', (_what, code) => {
+    expect(stateOf(code, 'module.ts')).toEqual([]);
+  });
+
+  it('names state beside a type, and an enum, in TypeScript', () => {
+    const code =
+      'export interface Props { n: number } export const n = signal(0); export enum E { A }';
+    expect(stateOf(code, 'module.ts')).toEqual(['n', 'E']);
+  });
+
+  // Each helper calls the next `degree` ones, so the paths through the call graph are too many to walk.
+  it.each([
+    ['24 helpers that each call the next two', 24, 2],
+    ['30 helpers that all call each other', 30, 29],
+  ])('reads each function once in a module of %s', (_what, count, degree) => {
+    const helpers = Array.from({ length: count }, (_, i) => {
+      const calls = Array.from({ length: degree }, (_, k) => `parse${(i + k + 1) % count}(t)`);
+      return `export function parse${i}(t) { return ${calls.join(' || ')}; }`;
+    });
+    const { program } = parseSync('module.js', `${helpers.join('\n')}\n${VIEW}`);
+    let reads = 0;
+    for (const statement of program.body) {
+      if (statement.type !== 'ExportNamedDeclaration') continue;
+      const helper = statement.declaration as ESTree.Function;
+      const { body } = helper;
+      Object.defineProperty(helper, 'body', {
+        enumerable: true,
+        get() {
+          reads += 1;
+          if (reads > count) throw new Error('read a function again');
+          return body;
+        },
+      });
+    }
+    expect(exportedState(program)).toEqual([]);
+    expect(reads).toBe(count);
+  });
+
+  it('names every function of a cycle that reaches state', () => {
+    const cycle =
+      'const n = signal(0); export function a() { b(); } export function b() { c(); a(); } ' +
+      'export function c() { a(); n(); } export function d() {}';
+    expect(stateOf(cycle)).toEqual(['a', 'b', 'c']);
   });
 });

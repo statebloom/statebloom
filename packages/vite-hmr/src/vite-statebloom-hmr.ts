@@ -14,6 +14,8 @@
 // own tree-shaking guarantee for the hook it installs). The proof is twofold: this file's `apply`
 // field (asserted directly in `vite-statebloom-hmr.test.ts`) and a production-build grep for the marker
 // string in `scripts/create-statebloom-smoke.mjs`'s scaffolded-project build step.
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { parseSync, transformWithOxc, type EnvironmentModuleNode, type Plugin } from 'vite';
 import { definesView, exportedState } from './exported-state.js';
 import { assertRuntimeCompatibility } from './runtime-compatibility.js';
@@ -41,21 +43,39 @@ const FOOTER =
 // A `defineView(` call, with or without explicit type arguments (`defineView<State>(…)`).
 const DEFINE_VIEW_CALL = /\bdefineView\s*[<(]/;
 
+const withForwardSlashes = (file: string): string => file.replaceAll('\\', '/');
+
 /** A JS/TS module id (query stripped) that Vite would run through this transform: a source module
- * under a `src/` directory, never `node_modules` or a workspace package's built `dist/`. */
-function isTransformableModule(id: string): boolean {
-  const withoutQuery = (id.split('?')[0] ?? id).replaceAll('\\', '/');
+ * under a `src/` directory, never `node_modules` or a workspace package's built `dist/`. A `src`
+ * directory above `projectDir`, as in `~/src/my-app`, does not count. */
+function isTransformableModule(id: string, projectDir: string | undefined): boolean {
+  const file = withForwardSlashes(id.split('?')[0] ?? id);
+  const inProject =
+    projectDir === undefined ? file : path.posix.relative(withForwardSlashes(projectDir), file);
   return (
-    /\.[cm]?[jt]sx?$/.test(withoutQuery) &&
-    withoutQuery.includes('/src/') &&
-    !withoutQuery.includes('/node_modules/')
+    /\.[cm]?[jt]sx?$/.test(file) &&
+    /(?:^|\/)src\//.test(inProject) &&
+    !file.includes('/node_modules/')
   );
+}
+
+/** The directory of the nearest `package.json` at or above the Vite root, which may be the project's
+ * `src/` or a directory in it. Without one, the root. */
+function findProjectDir(root: string): string {
+  for (let dir = root; ; dir = path.dirname(dir)) {
+    if (existsSync(path.join(dir, 'package.json'))) return dir;
+    if (dir === path.dirname(dir)) return root;
+  }
 }
 
 /** `injectDefineViewHmr` plus the names of the module-scope state that keeps the module from being its
  * own HMR boundary (empty when none does). */
-function wrapModule(code: string, id: string): { code: string; state: string[] } | null {
-  if (!isTransformableModule(id)) return null;
+function wrapModule(
+  code: string,
+  id: string,
+  projectDir: string | undefined
+): { code: string; state: string[] } | null {
+  if (!isTransformableModule(id, projectDir)) return null;
   if (!DEFINE_VIEW_CALL.test(code)) return null;
   if (code.includes(INSTALL_MARKER)) return null; // already injected — do not double-wrap
   // A `defineView(` call at top level runs when the module is evaluated, so re-evaluating the module is
@@ -79,9 +99,12 @@ function wrapModule(code: string, id: string): { code: string; state: string[] }
  * no module-scope state (see `exportedState`): its importers would keep the old instances. Stateless per call — safe to
  * invoke repeatedly across many distinct modules within the same plugin instance/build (see the
  * "multiple component modules" coverage in `vite-statebloom-hmr.test.ts`).
+ *
+ * Pass the absolute path of the project's directory as `projectDir`, so that a `src` directory above it
+ * does not count, as in `~/src/my-app/dist/x.js`. Without it, a `src/` anywhere in `id` does.
  */
-export function injectDefineViewHmr(code: string, id: string): string | null {
-  return wrapModule(code, id)?.code ?? null;
+export function injectDefineViewHmr(code: string, id: string, projectDir?: string): string | null {
+  return wrapModule(code, id, projectDir)?.code ?? null;
 }
 
 /**
@@ -100,6 +123,7 @@ export function injectDefineViewHmr(code: string, id: string): string | null {
 export function statebloomDefineViewHmr(): Plugin {
   /** Component modules that export module-scope state, by module id, with the exported names. */
   const stateful = new Map<string, readonly string[]>();
+  let projectDir: string | undefined;
 
   /** The stateful module an update to `module` would re-evaluate: itself, or one of the importers the
    * update passes through on its way to the modules that accept it. */
@@ -129,9 +153,10 @@ export function statebloomDefineViewHmr(): Plugin {
     config: () => ({ optimizeDeps: { include: ['@statebloom/view/dev'] } }),
     configResolved(config) {
       assertRuntimeCompatibility(config.root);
+      projectDir = findProjectDir(config.root);
     },
     transform(code, id) {
-      const wrapped = wrapModule(code, id);
+      const wrapped = wrapModule(code, id, projectDir);
       if (wrapped !== null && wrapped.state.length > 0) stateful.set(id, wrapped.state);
       else stateful.delete(id);
       if (wrapped === null) return null;
@@ -146,10 +171,10 @@ export function statebloomDefineViewHmr(): Plugin {
       // `stateful` describes the source last served. Judge the edit too, or the one that adds state
       // would still be accepted by the module it replaces. A deleted file has no edit to judge; the
       // modules served from it are still checked below.
-      if (type !== 'delete' && isTransformableModule(file)) {
+      if (type !== 'delete' && isTransformableModule(file, projectDir)) {
         // Types are removed first, as `transform` sees it. A syntax error is Vite's to report.
         const next = await transformWithOxc(await read(), file).catch(() => null);
-        const state = next === null ? [] : (wrapModule(next.code, file)?.state ?? []);
+        const state = next === null ? [] : (wrapModule(next.code, file, projectDir)?.state ?? []);
         if (state.length > 0)
           for (const { id } of modules) if (id !== null) stateful.set(id, state);
       }

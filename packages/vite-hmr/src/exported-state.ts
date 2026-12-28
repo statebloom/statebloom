@@ -32,10 +32,10 @@ function patternNames(pattern: ESTree.Node): string[] {
   }
 }
 
-/** Names `node` mentions anywhere inside, without property names (`count` in `x.count`). Scopes are
- * not resolved: a local that shadows a module binding counts as that binding, which at worst
- * reloads the page where a swap would have done. */
-function mentionedNames(node: ESTree.Node, names = new Set<string>()): Set<string> {
+/** Adds to `names` those `node` mentions anywhere inside, without property names (`count` in
+ * `x.count`). Scopes are not resolved: a local that shadows a module binding counts as that binding,
+ * which at worst reloads the page where a swap would have done. */
+function mentionedNames(node: ESTree.Node, names: Set<string>): void {
   if (node.type === 'Identifier') names.add(node.name);
   for (const [field, value] of Object.entries(node)) {
     if (field === 'property' && node.type === 'MemberExpression' && !node.computed) continue;
@@ -44,8 +44,14 @@ function mentionedNames(node: ESTree.Node, names = new Set<string>()): Set<strin
       if (isNode(child)) mentionedNames(child, names);
     }
   }
-  return names;
 }
+
+/** Whether a declaration is TypeScript that leaves nothing at run time. */
+const isErased = (node: ESTree.Node): boolean =>
+  node.type === 'TSInterfaceDeclaration' ||
+  node.type === 'TSTypeAliasDeclaration' ||
+  node.type === 'TSDeclareFunction' ||
+  ('declare' in node && node.declare === true);
 
 function moduleBindings(program: ESTree.Program): Map<string, Binding> {
   const bindings = new Map<string, Binding>();
@@ -58,6 +64,7 @@ function moduleBindings(program: ESTree.Program): Map<string, Binding> {
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
         ? statement.declaration
         : statement;
+    if (declaration && isErased(declaration)) continue;
     if (declaration?.type === 'VariableDeclaration') {
       const kind = declaration.kind === 'const' ? 'const' : 'reassignable';
       for (const { id, init } of declaration.declarations) {
@@ -92,74 +99,106 @@ export function definesView(program: ESTree.Program): boolean {
   });
 }
 
+/** What a node says about state without following the bindings it uses. */
+interface Reading {
+  /** It is state, whatever `names` are. */
+  readonly isState: boolean;
+  /** The names it uses: it is state too when one of them is. */
+  readonly names: ReadonlySet<string>;
+}
+const STATE: Reading = { isState: true, names: new Set() };
+const STATELESS: Reading = { isState: false, names: new Set() };
+
+/** Whether `node` is state by itself. Adds the names that would make it state to `names`. */
+function isStateByItself(node: ESTree.Node, names: Set<string>): boolean {
+  switch (node.type) {
+    case 'Literal':
+    case 'TemplateLiteral':
+    case 'BinaryExpression':
+    case 'UnaryExpression':
+      return false;
+    case 'Identifier':
+      names.add(node.name);
+      return false;
+    case 'MemberExpression':
+      return isStateByItself(node.object, names);
+    case 'LogicalExpression':
+      return isStateByItself(node.left, names) || isStateByItself(node.right, names);
+    case 'ConditionalExpression':
+      return isStateByItself(node.consequent, names) || isStateByItself(node.alternate, names);
+    case 'ParenthesizedExpression':
+      return isStateByItself(node.expression, names);
+    case 'ClassDeclaration':
+    case 'ClassExpression':
+      mentionedNames(node, names);
+      return node.body.body.some(
+        (member) =>
+          member.type === 'StaticBlock' ||
+          (member.type === 'PropertyDefinition' &&
+            member.static &&
+            member.value !== null &&
+            isStateByItself(member.value, names))
+      );
+    case 'FunctionDeclaration':
+    case 'FunctionExpression':
+    case 'ArrowFunctionExpression':
+      mentionedNames(node, names);
+      return false;
+    default:
+      return !isComponent(node);
+  }
+}
+
 /**
  * The names under which `program`, a module, exports its own module-scope state: a binding
  * whose value is created when the module runs (`signal(0)`, `new Map()`, `{ … }`), a `let`, or a
  * function or class that uses one. The class `defineView` returns, primitive constants, other
- * functions and classes, and anything imported from another module are not state. Unknown expressions
- * count as state, because a needless reload is safer than a stale instance.
+ * functions and classes, types, and anything imported from another module are not state. Unknown
+ * expressions count as state, because a needless reload is safer than a stale instance.
  */
 export function exportedState(program: ESTree.Program): string[] {
   const bindings = moduleBindings(program);
-  // A binding that is being resolved already adds nothing to the answer (mutual recursion).
-  const visited = new Set<string>();
+  // One reading per node, so the work does not grow with the number of paths between the bindings.
+  const readings = new Map<ESTree.Node, Reading>();
+  const read = (node: ESTree.Node): Reading => {
+    let reading = readings.get(node);
+    if (reading === undefined) {
+      const names = new Set<string>();
+      reading = { isState: isStateByItself(node, names), names };
+      readings.set(node, reading);
+    }
+    return reading;
+  };
 
-  const isStateBinding = (name: string): boolean => {
+  const readBinding = (name: string): Reading => {
     const binding = bindings.get(name);
-    if (binding === undefined || binding.kind === 'imported' || visited.has(name)) return false;
-    visited.add(name);
-    try {
-      if (binding.kind === 'hoisted') return isState(binding.node);
-      if (binding.init !== null && isComponent(binding.init)) return false;
-      return binding.kind === 'reassignable' || binding.init === null || isState(binding.init);
-    } finally {
-      visited.delete(name);
-    }
+    if (binding === undefined || binding.kind === 'imported') return STATELESS;
+    if (binding.kind === 'hoisted') return read(binding.node);
+    if (binding.init !== null && isComponent(binding.init)) return STATELESS;
+    return binding.kind === 'reassignable' || binding.init === null ? STATE : read(binding.init);
   };
 
-  const isState = (node: ESTree.Node): boolean => {
-    switch (node.type) {
-      case 'Literal':
-      case 'TemplateLiteral':
-      case 'BinaryExpression':
-      case 'UnaryExpression':
-        return false;
-      case 'Identifier':
-        return isStateBinding(node.name);
-      case 'MemberExpression':
-        return isState(node.object);
-      case 'LogicalExpression':
-        return isState(node.left) || isState(node.right);
-      case 'ConditionalExpression':
-        return isState(node.consequent) || isState(node.alternate);
-      case 'ParenthesizedExpression':
-        return isState(node.expression);
-      case 'ClassDeclaration':
-      case 'ClassExpression':
-        return (
-          node.body.body.some(
-            (member) =>
-              member.type === 'StaticBlock' ||
-              (member.type === 'PropertyDefinition' &&
-                member.static &&
-                member.value !== null &&
-                isState(member.value))
-          ) || [...mentionedNames(node)].some(isStateBinding)
-        );
-      case 'FunctionDeclaration':
-      case 'FunctionExpression':
-      case 'ArrowFunctionExpression':
-        return [...mentionedNames(node)].some(isStateBinding);
-      default:
-        return !isComponent(node);
+  /** Whether `reading` is state or uses, over any number of bindings, one that is. */
+  const reachesState = (reading: Reading): boolean => {
+    if (reading.isState) return true;
+    const reached = new Set(reading.names);
+    // The loop also visits the names added while it runs.
+    for (const name of reached) {
+      const next = readBinding(name);
+      if (next.isState) return true;
+      for (const used of next.names) reached.add(used);
     }
+    return false;
   };
+  const isState = (node: ESTree.Node): boolean => reachesState(read(node));
+  const isStateBinding = (name: string): boolean => reachesState(readBinding(name));
 
   return program.body.flatMap((statement) => {
     if (statement.type === 'ExportDefaultDeclaration')
-      return isState(statement.declaration) ? ['default'] : [];
+      return !isErased(statement.declaration) && isState(statement.declaration) ? ['default'] : [];
     if (statement.type !== 'ExportNamedDeclaration' || statement.source !== null) return [];
     const { declaration } = statement;
+    if (declaration !== null && isErased(declaration)) return [];
     if (declaration?.type === 'VariableDeclaration')
       return declaration.declarations.flatMap(({ id }) => patternNames(id)).filter(isStateBinding);
     if (declaration !== null) return isState(declaration) ? patternNames(declaration.id!) : [];

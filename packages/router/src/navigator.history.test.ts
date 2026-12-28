@@ -26,6 +26,23 @@ describe('createHistoryNavigator', () => {
     expect(listener).toHaveBeenCalled();
   });
 
+  it.each([
+    ['', '/p?q=1'],
+    ['#y', '/p?q=1#y'],
+    ['?z', '/p?z'],
+    ['../s', '/s'],
+  ])('navigate(%j) from /p?q=1#x goes to %s, pushed or replaced', (target, expected) => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    for (const replace of [false, true]) {
+      window.history.replaceState(null, '', '/p?q=1#x');
+      const nav = createHistoryNavigator();
+      nav.navigate(target, { replace });
+      const { hash, pathname, search } = nav.getLocation();
+      expect(pathname + search + hash).toBe(expected);
+      expect(window.location.href).toBe(window.location.origin + expected);
+    }
+  });
+
   it('reacts to popstate (back/forward) by notifying with the new location', () => {
     window.history.replaceState(null, '', '/');
     const nav = createHistoryNavigator();

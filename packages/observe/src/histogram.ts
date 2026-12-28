@@ -108,7 +108,7 @@ export interface OpStats {
   readonly op: string;
   /** `queuedMs` of the events that carried one. */
   readonly queue: HistogramSnapshot;
-  /** `durationMs` (run time) of every event. */
+  /** `durationMs` (run time) of every op. */
   readonly run: HistogramSnapshot;
 }
 
@@ -125,7 +125,8 @@ export interface TraceAggregatorOptions {
   maxKeys?: number;
 }
 
-/** An aggregating sink: latency histograms per boundary + op and a batched export seam. */
+/** An aggregating sink: latency histograms per boundary + op and a batched export seam. A gauge
+ * sample ({@link recordGauge}) is exported but is in no histogram, since it is not an op. */
 export interface TraceAggregator {
   /** Drop every histogram and any unexported events. */
   clear: () => void;
@@ -194,10 +195,13 @@ export function createTraceAggregator(options: TraceAggregatorOptions = {}): Tra
 
   return {
     sink: (event) => {
-      const entry = entryFor(event.boundary, event.op);
-      entry.run.record(event.durationMs);
-      if (event.queuedMs !== undefined) entry.queue.record(event.queuedMs);
-      if (!event.ok) entry.errors += 1;
+      // A gauge sample is not an op: its 0 ms is not a latency.
+      if (!event.ok || event.gauge === undefined) {
+        const entry = entryFor(event.boundary, event.op);
+        entry.run.record(event.durationMs);
+        if (event.queuedMs !== undefined) entry.queue.record(event.queuedMs);
+        if (!event.ok) entry.errors += 1;
+      }
       if (exportBatch === undefined) return;
       pending.push(event);
       if (pending.length >= batchSize) flush();

@@ -21,6 +21,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GLOSSARY, seeHref } from './glossary.mjs';
 import { exampleUrl, HOW_DO_I, siteUrl } from './how-do-i.mjs';
+import { markdownHeadings } from './markdown-headings.mjs';
 import { withHeadingIds } from './page-contents.mjs';
 import { PUBLIC_REPO } from './public-repo.mjs';
 import { SITE_URL } from './site-url.mjs';
@@ -30,31 +31,10 @@ const siteRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 /** Generated pages whose source is committed: the guide the generator copies. */
 const COMMITTED_SOURCES = { '/tutorial/': 'guides/one_spectrum_tutorial.md' };
 
-/** The id GitHub-style Markdown rendering gives a heading, before a `-1` suffix for a repeat. */
-export function markdownSlug(text) {
-  return text
-    .toLowerCase()
-    .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '')
-    .replaceAll(' ', '-');
-}
-
-/** The anchors of Markdown `text`: heading slugs (repeats suffixed `-1`, `-2`) and explicit `id="…"`s. */
+/** The anchors of Markdown `text`: the ids of its headings and explicit `id="…"`s. */
 export function markdownAnchors(text) {
   const anchors = new Set([...text.matchAll(/\sid="([^"]*)"/g)].map((match) => match[1]));
-  const seen = new Map();
-  let fenced = false;
-  for (const line of text.split('\n')) {
-    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced;
-    const heading = fenced ? null : /^#{1,6}\s+(.*?)\s*#*\s*$/.exec(line);
-    if (!heading) continue;
-    const plain = heading[1]
-      .replaceAll(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replaceAll(/[`*_]/g, '');
-    const base = markdownSlug(plain);
-    const count = seen.get(base) ?? 0;
-    seen.set(base, count + 1);
-    anchors.add(count === 0 ? base : `${base}-${count}`);
-  }
+  for (const { id } of markdownHeadings(text)) anchors.add(id);
   return anchors;
 }
 

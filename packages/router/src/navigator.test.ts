@@ -205,7 +205,8 @@ describe('createMemoryNavigator — targets on another origin', () => {
   }
 
   // Credentials are not part of the origin, so these have the navigator's own.
-  for (const target of ['http://u:p@memory.invalid/z', 'http://u@memory.invalid/z']) {
+  for (const credentials of ['u:p', 'u']) {
+    const target = `http://${credentials}@memory.invalid/z`;
     it(`rejects ${JSON.stringify(target)} and changes nothing`, () => {
       const nav = createMemoryNavigator(['/a']);
       const before = nav._entries().slice();

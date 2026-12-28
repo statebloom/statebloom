@@ -1123,9 +1123,9 @@ one data directory"):
     `retryUnanswered` or `discardUnanswered` that reaches it finds nothing to do; a write that
     fails again is listed again, and the user can discard it then.
 - A tab promoted to leader boots the store itself. If the store refuses its user, that tab gets the
-  error, stops leading and gives up the lock, so a tab of the store's user takes over and answers
-  the waiting tabs ("B promoted before any leader judged it: its boot is refused, it steps down and
-  A leads").
+  error, stops leading and, once its store core has closed, gives up the lock, so a tab of the store's
+  user takes over and answers the waiting tabs ("B promoted before any leader judged it: its boot is
+  refused, it steps down and A leads").
 - A promoted tab on an older bundle than the one that wrote the store is refused the same way: its
   boot fails with `SchemaDowngradeError` and drops nothing, its `createStore` rejects with it, and
   it stops leading, so a tab on the newer bundle leads and answers the waiting tabs ("an old-bundle

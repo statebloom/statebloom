@@ -216,6 +216,18 @@ describe('createHistoryNavigator — fragment target takes the focus starting po
     expect(target.hasAttribute('tabindex')).toBe(false);
   });
 
+  it('leaves no tabindex on a target that refuses focus', async () => {
+    document.body.innerHTML = '<div id="hid" hidden>Panel</div>';
+    const target = document.getElementById('hid')!;
+    vi.spyOn(target, 'scrollIntoView').mockImplementation(() => undefined);
+    // happy-dom focuses a hidden element; an engine does nothing.
+    const focus = vi.spyOn(target, 'focus').mockImplementation(() => undefined);
+    createHistoryNavigator().navigate('#hid');
+    await Promise.resolve();
+    expect(focus).toHaveBeenCalled();
+    expect(target.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('leaves the tabindex of an already focusable target alone', async () => {
     document.body.innerHTML = '<a name="anchor" id="anchor" tabindex="0">Anchor</a>';
     const target = document.getElementById('anchor')!;

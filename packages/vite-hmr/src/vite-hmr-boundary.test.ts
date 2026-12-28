@@ -36,10 +36,11 @@ afterEach(() => {
   scratch = null;
 });
 
-function makeApp(): string {
+/** An app in a new scratch directory, or in `parents` below it. */
+function makeApp(parents = ''): string {
   scratch = realpathSync(mkdtempSync(path.join(tmpdir(), 'sb-hmr-')));
-  const app = scratch;
-  mkdirSync(path.join(app, 'src'));
+  const app = path.join(scratch, parents);
+  mkdirSync(path.join(app, 'src'), { recursive: true });
   for (const f of ['app', 'hello-counter', 'rename-title', 'todo-store']) {
     cpSync(path.join(templateSrc, `${f}.ts`), path.join(app, 'src', `${f}.ts`));
   }
@@ -250,6 +251,42 @@ export const Panel = defineView({ tag: 'x-panel', state: () => ({}), template: (
       await server.close();
     }
   });
+
+  it.each([
+    ['the project', ''],
+    ['its src directory', 'src'],
+  ])(
+    'wraps only what is under src/ of a project below another src/, with %s as the Vite root',
+    async (_what, root) => {
+      const app = makeApp('src/proj');
+      const component = `import { defineView, html } from '@statebloom/view';
+export const X = defineView({ tag: 'x-c', state: () => ({}), template: () => html\`c\` });
+`;
+      const files = ['src/c.ts', 'packages/ui/dist/c.js', 'beside.ts'].map((f) =>
+        path.join(app, f)
+      );
+      const server = await createServer({
+        root: path.join(app, root),
+        configFile: false,
+        logLevel: 'silent',
+        server: { middlewareMode: true, hmr: false, fs: { allow: [app] } },
+        optimizeDeps: { noDiscovery: true },
+        plugins: [statebloomDefineViewHmr()],
+      });
+      try {
+        const wrapped: boolean[] = [];
+        for (const file of files) {
+          mkdirSync(path.dirname(file), { recursive: true });
+          writeFileSync(file, component);
+          const served = await server.transformRequest(`/@fs${file}`);
+          wrapped.push(served!.code.includes('__statebloomInstallHmr'));
+        }
+        expect(wrapped).toEqual([true, false, false]);
+      } finally {
+        await server.close();
+      }
+    }
+  );
 
   it('a top-level defineView module is itself an HMR boundary', async () => {
     const app = makeApp();

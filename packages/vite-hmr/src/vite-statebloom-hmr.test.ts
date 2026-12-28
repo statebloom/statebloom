@@ -153,8 +153,31 @@ describe('injectDefineViewHmr — type arguments and scope', () => {
     expect(injectDefineViewHmr(code, '/proj/src/v.ts')).toContain('import.meta.hot.accept()');
   });
 
+  it.each(['interface Props { n: number }', 'type Props = { n: number };'])(
+    'accepts a TypeScript module that also exports %s',
+    (type) => {
+      const code = `export ${type}\nexport const C = defineView({ tag: 'x-c' });`;
+      expect(injectDefineViewHmr(code, '/proj/src/c.ts')).toContain('import.meta.hot.accept()');
+    }
+  );
+
   it('does not wrap a workspace dependency outside src/', () => {
     const code = `export const v = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
     expect(injectDefineViewHmr(code, '/proj/packages/ui/dist/v.js')).toBeNull();
+  });
+
+  // A checkout under a directory named `src`, such as `~/src/proj`.
+  it.each([
+    ['/work/src/proj', '/work/src/proj/src/c.ts', true],
+    ['/work/src/proj', '/work/src/proj/src/c.ts?v=1', true],
+    ['/work/src/proj', '/work/src/proj/packages/ui/dist/c.js', false],
+    ['/work/src/proj', '/work/src/proj/vite.config.ts', false],
+    ['/work/src/proj/app', '/work/src/proj/packages/ui/dist/c.js', false],
+    ['/work/src/proj/app', '/work/src/proj/packages/ui/src/c.ts', true],
+    [String.raw`C:\src\proj`, String.raw`C:\src\proj\dist\c.js`, false],
+    [String.raw`C:\src\proj`, 'C:/src/proj/src/c.ts', true],
+  ])('in the project %s, wraps %s: %s', (projectDir, id, isWrapped) => {
+    const code = `export const v = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
+    expect(injectDefineViewHmr(code, id, projectDir) !== null).toBe(isWrapped);
   });
 });
