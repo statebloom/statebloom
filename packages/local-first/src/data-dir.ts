@@ -3,7 +3,7 @@
 // can read; only removing the directory takes them away.
 //
 // PGlite exports neither a delete nor the names it stores under, so they are repeated here, as
-// PGlite 0.5.17 and 0.6.3 have them (`parseDataDir`, `IdbFs`, `OpfsAhpFS` and `Memfs2OpfsFS`):
+// PGlite 0.6.3 has them (`parseDataDir`, `IdbFs`, `OpfsAhpFS` and `Memfs2OpfsFS`):
 //   - `idb://<path>`: the IndexedDB database named after the mount point, `/pglite/<path>` with
 //     empty, `.` and `..` segments resolved by Emscripten's `FS.lookupPath` (`..` can leave
 //     `/pglite`). The OPFS calls refuse a `.` or `..` segment, so nothing is stored under one.

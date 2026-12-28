@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectionSource } from '@statebloom/boundaries';
 import { queryError, safeParse, type ParseResult } from '@statebloom/core';
-import { instrument, sampleTrace, traced, type TraceEvent } from './trace.js';
+import { instrument, sampleTrace, SpanError, traced, type TraceEvent } from './trace.js';
 import { createTraceBuffer } from './buffer.js';
 import { redact } from './redact.js';
 
@@ -201,21 +201,54 @@ describe('traced error messages', () => {
     expect(error).toEqual({ kind: 'query', message: 'Error' });
   });
 
-  it('keeps the name and an identifier code of a non-domain error, not a free-text one', async () => {
-    const sqlState = Object.assign(new Error('value "carol@example.com" too long'), {
-      name: 'DatabaseError',
-      code: '22001',
-    });
-    const freeText = Object.assign(new TypeError('x'), { code: 'carol@example.com' });
-    expect(await tracedError(sqlState)).toEqual({
+  it('names an error by its class, not by the name and code the object carries', async () => {
+    class DatabaseError extends Error {}
+    const named = Object.assign(new DatabaseError('x'), { code: '4155550142', name: 'carol' });
+    expect(await tracedError(named)).toEqual({ kind: 'query', message: 'DatabaseError' });
+    expect(await tracedError(Object.assign(new Error('x'), { name: 'carol' }))).toEqual({
       kind: 'query',
-      message: 'DatabaseError (22001)',
+      message: 'Error',
     });
-    expect(await tracedError(freeText)).toEqual({ kind: 'query', message: 'TypeError' });
+    const disguised = Object.assign(new TypeError('x'), { constructor: { name: 'carol' } });
+    expect(await tracedError(disguised)).toEqual({ kind: 'query', message: 'TypeError' });
     expect(await tracedError('token=s3cr3t')).toEqual({ kind: 'query', message: 'Thrown' });
   });
 
-  it('keeps the kind and fixed message of a domain error wrapping a thrown message', async () => {
+  it("keeps the browser's own name of a DOMException, not one its thrower made up", async () => {
+    const summary = async (name: string) => tracedError(new DOMException('x', name));
+    expect(await summary('QuotaExceededError')).toEqual({
+      kind: 'query',
+      message: 'QuotaExceededError',
+    });
+    expect(await summary('carol')).toEqual({ kind: 'query', message: 'DOMException' });
+  });
+
+  it('keeps the text of a SpanError, without its cause', async () => {
+    const error = new SpanError('sync', 'stream dropped', 'for carol@example.com');
+    expect(error.cause).toBe('for carol@example.com');
+    expect(await tracedError(error)).toEqual({ kind: 'sync', message: 'stream dropped' });
+  });
+
+  it('keeps the kind alone of a thrown object that looks like a domain error', async () => {
+    const text = 'no access for carol@example.com';
+    for (const thrown of [
+      { kind: 'permission', message: text },
+      { ...new SpanError('permission', text), message: text, name: 'SpanError' },
+    ]) {
+      expect(await tracedError(thrown)).toEqual({ kind: 'permission', message: 'Thrown' });
+    }
+    expect(await tracedError(Object.assign(new Error(text), { kind: 'permission' }))).toEqual({
+      kind: 'permission',
+      message: 'Error',
+    });
+    // Nor a `kind` of its own: only those of the taxonomy are kept.
+    expect(await tracedError({ kind: 'carol@example.com', message: text })).toEqual({
+      kind: 'query',
+      message: 'Thrown',
+    });
+  });
+
+  it('keeps no text of a domain error wrapping a thrown message', async () => {
     const parsed = safeParse(
       {
         parse: (): ParseResult<number> => {
@@ -226,7 +259,7 @@ describe('traced error messages', () => {
     );
     const error = await tracedError(parsed.ok ? undefined : parsed.error);
     expect(JSON.stringify(error)).not.toContain('example.com');
-    expect(error).toEqual({ kind: 'parse', message: 'parser threw' });
+    expect(error).toEqual({ kind: 'parse', message: 'Thrown' });
   });
 });
 
@@ -332,7 +365,7 @@ describe('instrument', () => {
     await expect(src.query({ minUrgency: 0, ownerName: 'x' })).rejects.toBeTruthy();
     const errs = buf.errors();
     expect(errs).toHaveLength(1);
-    expect(errs[0]?.error).toEqual({ kind: 'query', message: 'boom' });
+    expect(errs[0]?.error).toEqual({ kind: 'query', message: 'Thrown' });
   });
 
   it('summarizes non-domain thrown values without leaking them', async () => {
@@ -417,7 +450,7 @@ describe('traced', () => {
         { enabled: true }
       )
     ).rejects.toBeTruthy();
-    expect(buf.errors()[0]?.error).toEqual({ kind: 'query', message: 'boom' });
+    expect(buf.errors()[0]?.error).toEqual({ kind: 'query', message: 'Thrown' });
   });
 
   it('is dev-gated: runs fn but emits nothing when disabled', async () => {

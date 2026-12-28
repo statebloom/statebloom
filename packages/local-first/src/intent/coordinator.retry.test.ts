@@ -430,4 +430,30 @@ describe('the work of a retry round', () => {
     const large = await visits(400);
     expect(large).toBeLessThan(small * 4.5);
   });
+
+  /** The same for a round in which the server accepts them all, with what the listener was told. */
+  async function acked(count: number) {
+    const ids = Array.from({ length: count }, (_, i) => `t${i}`);
+    const { c, edit } = setup(ids, (_id, attempt) => (attempt === 1 ? shed(1000) : ACK));
+    await edit(...ids);
+    await c.flush();
+    const states: Array<{ pending: number; retrying: number }> = [];
+    c.subscribeSyncState(({ pending, retrying }) =>
+      states.push({ pending, retrying: retrying.length })
+    );
+    const visited = await countVisitsUntil(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const listed = states.reduce((sum, it) => sum + it.retrying, 0);
+    return { listed, states, visited };
+  }
+
+  it('grows no faster when the writes are all accepted', async () => {
+    const small = await acked(200);
+    const large = await acked(800);
+    expect(large.visited).toBeLessThan(small.visited * 4.5);
+    // A store core posts each state it is told, with the whole list, to every tab.
+    expect(large.listed).toBeLessThan(small.listed * 4.5);
+    expect(large.states.at(-1)).toEqual({ pending: 0, retrying: 0 });
+  });
 });

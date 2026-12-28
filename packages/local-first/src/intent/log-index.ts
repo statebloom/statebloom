@@ -1,5 +1,5 @@
-// The coordinator's log, indexed by intent id and by entity. A flush changes one intent of one entity
-// at a time, so it looks that entity's writes up instead of walking the log for each write it sends.
+// The coordinator's log, indexed by intent id and by entity. A write, and each step of a flush, changes
+// the intents of one entity, so it looks these up instead of walking the log.
 // The transitions stay those of `machine.ts`: they take the part of the log that is one entity's.
 
 import type { IntentId } from '@statebloom/core';
@@ -18,6 +18,8 @@ export interface LogIndex<V extends object> {
    * does the next `get`, `of` or `update` after it was set.
    */
   log: IntentLog<V>;
+  /** The highest `ts` in the log, `-Infinity` when it is empty: a new write's is above it. */
+  newestTs(): number;
   /** The log with the intents of the entity `key` (its `rowKey`) alone, in log order. */
   of(key: string): IntentLog<V>;
   readonly rejects: IntentLog<V>['rejects'];
@@ -25,7 +27,8 @@ export interface LogIndex<V extends object> {
   unanswered(): Readonly<Counts>;
   /**
    * Replaces the intents of the entity `key`, and the notices, with what `step` makes of `of(key)`. It
-   * neither adds nor removes an intent and leaves `base` alone.
+   * may append intents, which are then the last of the whole log. It removes none and leaves `base`
+   * alone.
    */
   update(key: string, step: (log: IntentLog<V>) => IntentLog<V>): void;
 }
@@ -40,6 +43,7 @@ interface Indexes<V> {
   /** In log order: replacing the value of a key keeps its place. */
   readonly byId: Map<IntentId, Intent<Partial<V>>>;
   readonly counts: Counts;
+  newestTs: number;
 }
 
 function count(counts: Counts, it: Intent<unknown>, by: 1 | -1): void {
@@ -58,6 +62,7 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
     const byEntity = new Map<string, Array<Intent<Partial<V>>>>();
     const byId: Indexes<V>['byId'] = new Map();
     const counts: Counts = { pending: 0, queued: 0 };
+    let newestTs = Number.NEGATIVE_INFINITY;
     for (const it of intents ?? []) {
       const key = entityKey(it);
       const own = byEntity.get(key);
@@ -65,8 +70,9 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       else own.push(it);
       byId.set(it.id, it);
       count(counts, it, 1);
+      newestTs = Math.max(newestTs, it.ts);
     }
-    built = { byEntity, byId, counts };
+    built = { byEntity, byId, counts, newestTs };
     return built;
   }
 
@@ -95,6 +101,7 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       built = undefined;
     },
     get: (id) => indexes().byId.get(id),
+    newestTs: () => indexes().newestTs,
     of,
     unanswered() {
       if (built !== undefined) return built.counts;
@@ -106,12 +113,14 @@ export function createLogIndex<V extends object>(initial: IntentLog<V>): LogInde
       const before = of(key);
       const after = step(before);
       if (after === before) return;
-      const { byEntity, byId, counts } = indexes();
+      const index = indexes();
+      const { byEntity, byId, counts } = index;
       byEntity.set(key, after.intents);
       for (const it of after.intents) {
         const held = byId.get(it.id);
-        if (held === undefined || held === it) continue;
-        count(counts, held, -1);
+        if (held === it) continue;
+        if (held === undefined) index.newestTs = Math.max(index.newestTs, it.ts);
+        else count(counts, held, -1);
         count(counts, it, 1);
         byId.set(it.id, it);
       }

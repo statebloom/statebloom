@@ -91,6 +91,14 @@ A closed time-travel panel does not subscribe to its `IntentLogSource`, so it co
 nothing. A source you write yourself for a local log (`fidelity: 'full'`) provides `getLog()`,
 `stepCount()` and `subscribe()`.
 
+## Ids of the synced store
+
+For a store synced in a worker, the inspector and the time-travel panel show each entity id, audit
+label, intent id and subscription id as a tag, such as `‹entity 1›`, because an application may use an
+email address as one. A tag stays the same until the store is opened again, so two steps on one entity
+show the same one. Statuses and projection names are shown as they are. To see the ids themselves while
+you develop, pass `showRawIds: import.meta.env.DEV` to `createStoreCore` in the store worker.
+
 ## Keyboard
 
 The inspector (⌥⇧I), the signal graph (⌥⇧G) and the time-travel panel (⌥⇧T) move focus into

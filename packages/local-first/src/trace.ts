@@ -6,12 +6,12 @@
 // Off costs a null check: every call site holds an optional `TraceSettings` and does nothing when it
 // is absent or `enabled: false`. With `enabled` omitted, `traced()`'s own gate applies (on outside
 // production, off in production).
-import { syncError } from '@statebloom/core';
 import {
   createTraceBuffer,
   decodeTraceContext,
   encodeTraceContext,
   recordGauge,
+  SpanError,
   startSpan,
   traced,
   type InstrumentOptions,
@@ -359,7 +359,7 @@ export function traceNetwork(settings: TraceSettings): NetworkTrace {
       waitingSince ??= spanClock(settings);
     },
     dropped(reason) {
-      stream?.fail(syncError('stream dropped', reason));
+      stream?.fail(new SpanError('sync', 'stream dropped', reason));
       stream = undefined;
       waitingSince ??= spanClock(settings);
     },
@@ -370,17 +370,17 @@ export function traceNetwork(settings: TraceSettings): NetworkTrace {
         now: () => timing.t,
       });
       if (failure === undefined) span?.end();
-      else span?.fail(syncError('request failed', failure));
+      else span?.fail(new SpanError('sync', 'request failed', failure));
     },
     refused(reason) {
-      attempt()?.fail(syncError('connect refused', reason));
+      attempt()?.fail(new SpanError('sync', 'connect refused', reason));
       waitingSince = spanClock(settings);
     },
     request(op) {
       const span = open(op);
       return {
         end: () => span?.end(),
-        fail: (reason) => span?.fail(syncError('request failed', reason)),
+        fail: (reason) => span?.fail(new SpanError('sync', 'request failed', reason)),
       };
     },
     stopped() {

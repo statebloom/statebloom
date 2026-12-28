@@ -300,6 +300,37 @@ describe('wipe() and what has the data directory open', () => {
   });
 });
 
+// `idb://` is not among them: the browser deletes a database whole.
+describe.concurrent.each([{ type: chromium }, { type: firefox }])(
+  'a removal that was cut short',
+  ({ type }) => {
+    const suite = browserSuite(type, served);
+
+    it(
+      `is finished by the next one, wherever it stopped, in ${type.name()}`,
+      async () => {
+        const page = await suite.tab();
+        const stops: number[] = [];
+        for (const dataDir of ['opfs-ahp://notes', 'memfs2opfs://notes']) {
+          const options = { bootTimeoutMs: BOOT_LIMIT, dataDir, single: true } as const;
+          await page.evaluate(async (options) => {
+            await harness.open(options);
+            await harness.write();
+            await harness.destroy();
+          }, options);
+          expect((await page.evaluate(() => harness.stored())).hasMarker).toBe(true);
+          stops.push(await page.evaluate((dir) => harness.removeInSteps(dir), dataDir));
+          expect(await page.evaluate(() => harness.stored())).toEqual(EMPTY);
+        }
+        // The pool's two entries and its directory; all that Postgres keeps, and its directory.
+        expect(stops[0]).toBe(3);
+        expect(stops[1]).toBeGreaterThan(15);
+      },
+      2 * BOOT_LIMIT + scaled(30_000)
+    );
+  }
+);
+
 describe('removeDataDir', () => {
   const suite = browserSuite(chromium, served);
 

@@ -11,7 +11,7 @@ import type { PgliteEngine, PgliteTransaction } from '../engine.js';
 import { canonicalId } from '../id-key.js';
 import { entityIdColumn, type EntityTables } from '../schema-loader.js';
 import { StorageFlushError } from '../storage-flush-error.js';
-import { quoteIdent } from '../store-tables.js';
+import { quoteIdent, quoteLiteral } from '../store-tables.js';
 import type { IntentConflict, IntentReject } from './machine.js';
 import { describeRowFailure, moveLogRowsToQuarantine, type QuarantineEntry } from './quarantine.js';
 
@@ -64,6 +64,12 @@ export type IntentChange<V extends object> =
 
 /** Write side of the intent log: the coordinator stores every durable step through it. */
 export interface IntentPersistence<V extends object> {
+  /**
+   * The ids of those of `confirmed`, writes the server has confirmed, whose entity's stored row is at
+   * their `serverRevision` or later: that row carries the write. The coordinator asks for the entities
+   * the sync feed has sent it no row of since the boot. Absent: such a write stays until it does.
+   */
+  handedOff?(confirmed: ReadonlyArray<Intent<Partial<V>>>): Promise<ReadonlyArray<IntentId>>;
   /**
    * Store `changes`, all of them or none: an interruption leaves the stored intents as they were or
    * as the whole list makes them, and a rejection means nothing was changed. Resolves once they
@@ -125,6 +131,21 @@ function changeStatement<V extends object>(
 }
 
 /**
+ * The SQL that lists the intents of `$1` that a row of `table` has caught up with. The entity id is
+ * read as the type of the id column, as the overlay reads it (`entity-overlay.ts`), so the lookup can
+ * use its index. The revision is read by name from the row, so that a table without such a column has
+ * none, and no write of it is listed.
+ */
+function handedOffStatement(table: string, idColumn: string, revisionColumn: string): string {
+  const name = quoteIdent(table);
+  const id = quoteIdent(idColumn);
+  return `SELECT i.id FROM intents AS i JOIN ${name} AS b
+      ON b.${id} = (jsonb_populate_record(NULL::${name}, jsonb_build_object(${quoteLiteral(idColumn)}, i.entity_id))).${id}
+    WHERE i.id = ANY($1) AND i.entity_table = ${quoteLiteral(table)}
+      AND i.server_revision <= (to_jsonb(b) ->> ${quoteLiteral(revisionColumn)})::bigint`;
+}
+
+/**
  * Build the PGlite-backed {@link IntentPersistence} that writes through to the library's `intents`
  * table (see file header): each list is one parameterized statement, so it is atomic and flushed once
  * without a transaction of its own.
@@ -132,13 +153,30 @@ function changeStatement<V extends object>(
  * `entities` are those of the store's `ClientSchema`. An insert reads the entity id as the type of
  * its table's id column does, so an id that type refuses rejects, and `08` or an upper-case UUID is
  * stored as the column would print it.
+ *
+ * `revisionColumns` names the revision column of each of those tables where it is not `'revision'`, for
+ * `handedOff`.
  */
 export function createPgliteIntentPersistence<V extends object>(
   engine: PgliteEngine,
   workspaceId: WorkspaceId,
-  entities: EntityTables
+  entities: EntityTables,
+  revisionColumns: Readonly<Record<string, string>> = {}
 ): IntentPersistence<V> {
   return {
+    async handedOff(confirmed) {
+      const statements = [...new Set(confirmed.map((it) => it.entityTable))].flatMap((table) => {
+        const idColumn = entityIdColumn(entities, table);
+        if (idColumn === undefined) return []; // a table of an earlier schema
+        const revision = Object.hasOwn(revisionColumns, table) ? revisionColumns[table] : undefined;
+        return [handedOffStatement(table, idColumn, revision ?? 'revision')];
+      });
+      if (statements.length === 0) return [];
+      const { rows } = await engine.read<{ id: string }>(statements.join(' UNION ALL '), [
+        confirmed.map((it) => it.id),
+      ]);
+      return rows.map((row) => asIntentId(row.id));
+    },
     async write(changes, tx) {
       if (changes.length === 0) return;
       const params: unknown[] = [];
