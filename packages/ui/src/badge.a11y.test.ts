@@ -5,7 +5,8 @@
 import './merge.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '@statebloom/view';
-import { badge, badgeClass } from './badge.js';
+import { page } from 'vitest/browser';
+import { badge, badgeClass, defineBadge } from './badge.js';
 
 let container: HTMLDivElement;
 
@@ -130,5 +131,25 @@ describe('badge — a named badge carries a role that permits naming', () => {
     expect(named.getAttribute('role')).toBe('img');
     expect(named.getAttribute('aria-label')).toBe('outbox-worker state: closed');
     expect(mount(badge({}, 'x')).hasAttribute('role')).toBe(false);
+  });
+});
+
+describe('a badge with an empty label', () => {
+  it.each([
+    ['badge()', () => mount(badge({ label: '' }, '3 pending'))],
+    [
+      '<sb-badge>',
+      () => {
+        defineBadge();
+        document.body.innerHTML = '<sb-badge label="">3 pending</sb-badge>';
+        return document.querySelector('sb-badge')!;
+      },
+    ],
+  ])('from %s is text, and no image without a name', (_form, make) => {
+    const el = make();
+    expect(el.hasAttribute('role')).toBe(false);
+    expect(el.hasAttribute('aria-label')).toBe(false);
+    expect(page.getByRole('img').elements()).toEqual([]);
+    expect(page.getByText('3 pending').element()).toBe(el);
   });
 });
