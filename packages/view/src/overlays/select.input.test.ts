@@ -128,3 +128,22 @@ describe('Select: the highlighted option is removed', () => {
     expect(highlighted(trigger)).toBe('b');
   });
 });
+
+describe('Select: option order', () => {
+  it('is not sorted again while the options stay the same', async () => {
+    const { content, trigger } = mount(LETTERS);
+    await userEvent.click(trigger);
+    const compare = vi.spyOn(Node.prototype, 'compareDocumentPosition');
+    try {
+      await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowUp}{End}{Home}{PageDown}b');
+      expect(highlighted(trigger)).toBe('b');
+      expect(compare).not.toHaveBeenCalled();
+    } finally {
+      compare.mockRestore();
+    }
+    // An option added at the top is the first one from then on.
+    content.insertAdjacentHTML('afterbegin', item('z', 'Zulu'));
+    await userEvent.keyboard('{Home}');
+    expect(highlighted(trigger)).toBe('z');
+  });
+});

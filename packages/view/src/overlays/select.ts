@@ -210,6 +210,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   // value.
   readonly #itemsByValue = new Map<string, SelectItemHandle[]>();
   readonly #optionIds = new Map<string, string>();
+  /** The registered items in DOM order, until one registers or leaves; a moved item does both. */
+  #ordered: readonly SelectItemHandle[] | null = null;
   #reconcilePending = false;
   #trigger: HTMLElement | null = null;
   #content: HTMLElement | null = null;
@@ -481,17 +483,18 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   }
 
   /** Registered items in DOM order (robust to registration order via `compareDocumentPosition`). */
-  #orderedItems(): SelectItemHandle[] {
-    return [...this.#items].sort((a, b) =>
+  #orderedItems(): readonly SelectItemHandle[] {
+    return (this.#ordered ??= [...this.#items].sort((a, b) =>
       // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
       (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
         ? -1
         : 1
-    );
+    ));
   }
 
   #registerItem(handle: SelectItemHandle): () => void {
     this.#items.add(handle);
+    this.#ordered = null;
     // An item re-registers when its value changes, so the key it was added under is fixed here.
     const value = handle.value();
     const sameValue = this.#itemsByValue.get(value);
@@ -504,6 +507,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     if (this.#selectedSet.peek().has(value)) this.syncForm();
     return () => {
       this.#items.delete(handle);
+      this.#ordered = null;
       const remaining = this.#itemsByValue.get(value)?.filter((item) => item !== handle) ?? [];
       if (remaining.length > 0) this.#itemsByValue.set(value, remaining);
       else this.#itemsByValue.delete(value);
