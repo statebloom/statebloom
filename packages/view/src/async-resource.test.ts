@@ -268,3 +268,56 @@ describe('createAsyncResource', () => {
     dispose();
   });
 });
+
+describe('createAsyncResource with an observer that throws (#744)', () => {
+  /** What reaches the global error handler while `act` and the microtasks after it run. */
+  async function reported(act: () => Promise<void>): Promise<unknown[]> {
+    const errors: unknown[] = [];
+    const onUncaught = (event: ErrorEvent): void => {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      errors.push((event.error as Error).message);
+    };
+    window.addEventListener('error', onUncaught, true);
+    try {
+      await act();
+      await new Promise((resolve) => setTimeout(resolve));
+    } finally {
+      window.removeEventListener('error', onUncaught, true);
+    }
+    return errors;
+  }
+
+  it('still fetches when an effect throws as loading starts, and reports that error', async () => {
+    const resource = createAsyncResource<number>();
+    const states: boolean[] = [];
+    const dispose = effect(() => {
+      states.push(resource.loading());
+      if (resource.loading()) throw new Error('reader boom');
+    });
+    const fetcher = vi.fn(async () => 1);
+    const errors = await reported(() => resource.run(fetcher));
+    dispose();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(states).toEqual([false, true, false]);
+    expect(resource.data()).toBe(1);
+    expect(errors).toEqual(['reader boom']);
+  });
+
+  it('never rejects when onChange or onError throws, and runs every step', async () => {
+    let changes = 0;
+    const resource = createAsyncResource<number>({
+      onChange: () => {
+        throw new Error(`onChange ${++changes}`);
+      },
+    });
+    const fetcher = vi.fn(() => Promise.reject(new Error('fetch')));
+    const onError = (): never => {
+      throw new Error('onError');
+    };
+    const errors = await reported(() => resource.run(fetcher, { onError }));
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(resource.loading()).toBe(false);
+    expect(errors).toEqual(['onChange 1', 'onError', 'onChange 2']);
+  });
+});

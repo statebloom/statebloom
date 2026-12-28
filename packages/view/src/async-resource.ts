@@ -73,7 +73,8 @@ export interface AsyncResource<T> {
    * `options.onError`) on a genuine failure. A run superseded by a newer `run()` or by
    * {@link AsyncResource.dispose} commits nothing and does not clear `loading`, because the newer
    * run owns it. Never rejects: a fetch failure lands on the `error` signal / `onError`, so callers
-   * can `await` it without a `try`.
+   * can `await` it without a `try`. What an effect on these signals, `onChange` or `onError` throws
+   * does not stop the run either; the global error handler gets it.
    */
   run(fetcher: (signal: AbortSignal) => Promise<T>, options?: AsyncRun): Promise<void>;
 }
@@ -82,6 +83,19 @@ function isAbortError(error: unknown): boolean {
   // A duck-typed name check (`error.name === 'AbortError'`) rather than `instanceof DOMException`,
   // so it holds across fetch/AbortController implementations.
   return error instanceof Error && error.name === 'AbortError';
+}
+
+/** Run one step that calls the caller's code: a write its effects read, `onChange` or `onError`.
+ * What that throws is not the request's and does not stop the run, so the global error handler gets
+ * it. */
+function publish(step: () => void): void {
+  try {
+    untrack(step);
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
 }
 
 /**
@@ -114,47 +128,39 @@ export function createAsyncResource<T>(options?: AsyncResourceOptions): AsyncRes
     // unrelated caller's tracked scope. Each transition is one `batch()`: a reader of `data` +
     // `loading` must never observe the new `data` while `loading` is still true, and each
     // transition costs a reader one run rather than one per write.
-    untrack(() => {
+    publish(() =>
       batch(() => {
         loading.set(true);
         error.set(undefined);
-      });
-      onChange?.();
-    });
+      })
+    );
+    if (onChange) publish(onChange);
     // What the settle commits alongside `loading = false`; filled in by the outcome below.
     let settle: (() => void) | undefined;
     let failure: { readonly caught: unknown } | undefined;
     try {
       const result = await fetcher(token);
-      // Superseded mid-flight (a newer run() or dispose() aborted us): drop the stale result.
-      if (token.aborted) return;
       settle = () => data.set(result);
     } catch (caught) {
-      // Aborted/superseded: no state mutation; the newer run (or teardown) owns state now.
-      if (isAbortError(caught) || token.aborted) return;
-      settle = () => error.set(caught);
-      failure = { caught };
-    } finally {
-      // The newer run owns `loading` once it has aborted this token; don't let a stale run clear it.
-      if (!token.aborted) {
-        untrack(() => {
-          // Each step runs even when an earlier one throws (a notified effect failing must not
-          // swallow `onError` or the final `onChange`).
-          try {
-            try {
-              batch(() => {
-                settle?.();
-                loading.set(false);
-              });
-            } finally {
-              if (failure !== undefined) runOptions?.onError?.(failure.caught);
-            }
-          } finally {
-            onChange?.();
-          }
-        });
+      if (!isAbortError(caught)) {
+        settle = () => error.set(caught);
+        failure = { caught };
       }
     }
+    // Superseded mid-flight (a newer run() or dispose() aborted this token): the newer run or the
+    // teardown owns the state now, so this result or failure is dropped.
+    if (token.aborted) return;
+    publish(() =>
+      batch(() => {
+        settle?.();
+        loading.set(false);
+      })
+    );
+    if (failure !== undefined) {
+      const { caught } = failure;
+      publish(() => runOptions?.onError?.(caught));
+    }
+    if (onChange) publish(onChange);
   }
 
   return {
