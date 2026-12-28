@@ -1134,6 +1134,9 @@ picker. `outOfRange` is a function `({ max, min }) => string` that receives the 
 for `locale` (`null` for a bound that is not set), for a sentence that names the dates. In range mode
 `rangeSelected(start, end)` does the same for the committed-range announcement.
 
+**A refusal does not take a click.** The message moves what is below the field. When a mouse press took the
+focus, on a Send button for example, the message appears after its click. The form is invalid at once.
+
 **Rejection is calm and never lossy.** Unparseable, incomplete, ambiguous, impossible
 (`2026-02-30`, checked against the real days-in-month, never rolled forward to March 2), and
 out-of-`min`/`max` input all raise an inline `role="alert"` message (`[data-dp-error]`), set

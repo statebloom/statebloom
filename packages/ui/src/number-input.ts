@@ -54,6 +54,7 @@ import type { NumberInputMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { denoise, stepFrom, stepsAround } from './number-steps.js';
 import { caretInEdit, numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
+import { PressGuard } from './press-guard.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { TARGET_SIZE_MIN_INLINE_CLASS } from './target-size.js';
 import { TypedCommit } from './typed-commit.js';
@@ -181,8 +182,7 @@ export class NumberInputElement
   #placing = false;
   /** Whether the user has left such a text, which shows the message. */
   #refused = false;
-  /** The pointer press that is under way while the field has the focus. Settles after its click. */
-  #press: Promise<void> | null = null;
+  readonly #press = new PressGuard(this);
   /** Whether the element itself writes `value`. */
   #writing = false;
   /** What the host set with `setCustomValidity()`. */
@@ -217,7 +217,7 @@ export class NumberInputElement
 
   public override disconnectedCallback(): void {
     // Not every browser fires `blur` for a field that is removed with the focus.
-    this.ownerDocument.removeEventListener('pointerdown', this.#onPress, true);
+    this.#press.unwatch();
     this.#editing = false;
     super.disconnectedCallback();
   }
@@ -467,17 +467,14 @@ export class NumberInputElement
     if (this.#typed.take(this)) this.emit('change');
   }
 
-  /** Show the message about the text. It moves what is below, and a press on a submit button there takes
-   * the focus before its click: the message waits for that, or the click would miss the button. */
+  /** Show the message about the text, after a press that took the focus: see `press-guard.ts`. */
   #refuse(): void {
     const draft = this.#draft;
-    const show = (): void => {
+    this.#press.afterPress(() => {
       if (!this.#unread || this.#draft !== draft) return;
       this.#refused = true;
       this.requestUpdate();
-    };
-    if (this.#press === null) show();
-    else void this.#press.then(show);
+    });
   }
 
   readonly #onInput = (event: InputEvent): void => {
@@ -506,7 +503,7 @@ export class NumberInputElement
   };
 
   readonly #onFocus = (): void => {
-    this.ownerDocument.addEventListener('pointerdown', this.#onPress, true);
+    this.#press.watch();
     if (!this.#placing) this.#startEditing();
   };
 
@@ -533,7 +530,7 @@ export class NumberInputElement
   }
 
   readonly #onBlur = (): void => {
-    this.ownerDocument.removeEventListener('pointerdown', this.#onPress, true);
+    this.#press.unwatch();
     // When the user goes to another window the field keeps the focus of its page, and the browser would
     // put the caret back into a text that is another one now.
     const input = this.#input;
@@ -545,24 +542,6 @@ export class NumberInputElement
     this.#syncInput();
     this.requestUpdate();
     this.#commit();
-  };
-
-  readonly #onPress = (event: PointerEvent): void => {
-    const document = event.currentTarget as Document;
-    const { promise, resolve } = Promise.withResolvers<void>();
-    this.#press = promise;
-    const listening = new AbortController();
-    const end = (): void => {
-      listening.abort();
-      // The browser fires `click` in the task of `pointerup`.
-      setTimeout(() => {
-        if (this.#press === promise) this.#press = null;
-        resolve();
-      }, 0);
-    };
-    for (const type of ['pointerup', 'pointercancel']) {
-      document.addEventListener(type, end, { capture: true, signal: listening.signal });
-    }
   };
 
   readonly #onKeydown = (event: KeyboardEvent): void => {

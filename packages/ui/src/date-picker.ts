@@ -88,6 +88,7 @@ import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
+import { PressGuard } from './press-guard.js';
 import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-size.js';
 
 // The dialog's Tab stops, in order: its native buttons (month navigation, presets, Clear) and the one
@@ -793,6 +794,9 @@ export class DatePickerElement
   #rangeEndDraft: string | null = null;
   /** The refusal state of the last typed-range commit attempt, or `null` when there is none. */
   #rangeEntryError: RangeEntryError | null = null;
+  readonly #press = new PressGuard(this);
+  /** Whether the message of a new error waits for a press to end. The validity has it at once. */
+  #hushed = false;
   /** The range announcement that waits for focus to be back on the trigger. */
   #rangeAnnouncement: ReturnType<typeof setTimeout> | undefined;
 
@@ -886,6 +890,7 @@ export class DatePickerElement
     // A move/reconnect ends the gesture (as for menu/popover): close without focus restore, so the
     // reconnect renders closed rather than open with no outside-click listener or anchor.
     this.#closeDialog(false);
+    this.#press.unwatch();
     super.disconnectedCallback();
   }
 
@@ -1049,10 +1054,23 @@ export class DatePickerElement
       return true;
     }
     this.#entryError = parsed ? 'range' : 'format';
-    if (this.isActive) this.syncForm();
-    this.requestUpdate();
+    this.#refuse();
     return false;
   }
+
+  /** Report typed text that was refused: to the form now, and on screen after a press that took the focus,
+   * see `press-guard.ts`. */
+  #refuse(): void {
+    if (this.isActive) this.syncForm();
+    this.#hushed = this.#press.pressed;
+    this.#press.afterPress(() => {
+      this.#hushed = false;
+      this.requestUpdate();
+    });
+  }
+
+  readonly #onEntryFocus = (): void => this.#press.watch();
+  readonly #onEntryBlur = (): void => this.#press.unwatch();
 
   /** The page's own message, shown while the picker has no verdict of its own. */
   #pageMessage(): string | null {
@@ -1216,8 +1234,7 @@ export class DatePickerElement
     const bounds = this.#bounds;
     const refuse = (error: RangeEntryError | null): false => {
       this.#rangeEntryError = error;
-      this.syncForm();
-      this.requestUpdate();
+      this.#refuse();
       return false;
     };
     const evaluate = (raw: string): { date: CalendarDate | null; kind: EntryErrorKind | null } => {
@@ -1614,7 +1631,7 @@ export class DatePickerElement
     const inputId = `${this.#baseId}-input`;
     const formatId = `${this.#baseId}-format`;
     const errorId = `${this.#baseId}-error`;
-    const message = this.#rejectionMessage() ?? this.#pageMessage();
+    const message = (this.#hushed ? null : this.#rejectionMessage()) ?? this.#pageMessage();
     const invalid = message !== null || this.invalid;
     this.#syncHostInvalid(invalid);
     const describedBy = this.#describedBy(formatId, message !== null ? errorId : undefined);
@@ -1640,7 +1657,9 @@ export class DatePickerElement
           spellcheck="false"
           type="text"
           .value=${this.#entryValue()}
+          @blur=${this.#onEntryBlur}
           @change=${this.#onEntryChange}
+          @focus=${this.#onEntryFocus}
           @input=${this.#onEntryInput}
           @keydown=${this.#onEntryKeydown}
         />
@@ -1679,7 +1698,7 @@ export class DatePickerElement
     const endErrorId = `${this.#baseId}-error-end`;
     const pairErrorId = `${this.#baseId}-error-range`;
     const disabled = this.isDisabled();
-    const error = this.#rangeEntryError;
+    const error = this.#hushed ? null : this.#rangeEntryError;
     const startMessage = this.#errorMessage(error?.start ?? null);
     const endMessage = this.#errorMessage(error?.end ?? null);
     // A reversed order belongs to the pair; the page's message shows when the picker has none for it.
@@ -1718,7 +1737,9 @@ export class DatePickerElement
           spellcheck="false"
           type="text"
           .value=${this.#rangeEntryValue(endpoint)}
+          @blur=${this.#onEntryBlur}
           @change=${this.#onRangeEntryChange}
+          @focus=${this.#onEntryFocus}
           @input=${onInput}
           @keydown=${this.#onRangeEntryKeydown}
         />

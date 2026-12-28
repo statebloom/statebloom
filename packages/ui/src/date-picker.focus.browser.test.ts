@@ -320,3 +320,55 @@ describe.each([...engines, ['webkit', webkit] as const])(
     });
   }
 );
+
+describe.each([...engines, ['webkit', webkit] as const])(
+  'sb-date-picker typed entry, left with the mouse, in %s',
+  (_name, type) => {
+    let browser: Browser | undefined;
+
+    beforeAll(async () => {
+      browser = await type.launch();
+    }, scaled(60_000));
+
+    afterAll(async () => {
+      await browser?.close().catch(() => undefined);
+    }, scaled(30_000));
+
+    it.each(['single', 'range'])(
+      'a button below gets its click, and the message comes after it (%s)',
+      async (mode) => {
+        const page = await browser!.newPage();
+        await page.goto(server.url);
+        await page.waitForFunction(() => (globalThis as { ready?: boolean }).ready === true);
+        await page.evaluate((kind) => {
+          Object.assign(document.getElementById('picker')!, { mode: kind, textEntry: true });
+          document.getElementById('after')!.addEventListener('click', (event) => {
+            (event.currentTarget as HTMLElement).textContent = 'Clicked';
+          });
+        }, mode);
+        await page.locator('[data-dp-input]').first().click();
+        await page.keyboard.type('nonsense');
+        const after = page.locator('#after');
+        const box = (await after.boundingBox())!;
+        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+        await page.mouse.down();
+        // The form knows at once.
+        await expect
+          .poll(() =>
+            page.$eval(
+              '#picker',
+              (el) => (el as HTMLElement & { validity: ValidityState }).validity.valid
+            )
+          )
+          .toBe(false);
+        expect(await page.locator('[data-dp-error]').count()).toBe(0);
+        expect((await after.boundingBox())!.y).toBe(box.y);
+        await page.mouse.up();
+        await page.waitForSelector('[data-dp-error]');
+        expect(await after.textContent()).toBe('Clicked');
+        expect((await after.boundingBox())!.y).toBeGreaterThan(box.y);
+        await page.close();
+      }
+    );
+  }
+);
