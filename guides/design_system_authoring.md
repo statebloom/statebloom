@@ -585,8 +585,9 @@ the user dismisses it, or its information is no longer valid" (Persistent). So f
 keep the tooltip open: a pointer passing over a focused trigger does not close it, and a `blur` while
 the pointer is over the trigger or the content does not either. It closes once neither holds. A
 `blur` with no pointer on it closes at once, with no grace period, because there is no spatial gap
-for a keyboard user to traverse, and `Escape` always closes at once. The tooltip still never receives
-or traps focus; only visibility is affected.
+for a keyboard user to traverse, and `Escape` closes at once, unless a popover or menu opened after
+the tooltip: the layer that opened last answers first. The tooltip still never receives or traps
+focus; only visibility is affected.
 
 ---
 
@@ -926,7 +927,8 @@ only once it becomes the front toast, never while still queued. One exception: a
 stays until dismissed (persistent, an `error`, or one with an action, unless it has an explicit
 `duration`) never expires, so the first queued transient toast shows alongside it (at most one such
 toast + one transient) rather than starving behind it. With `duration="off"` on the toaster a plain
-success toast does not expire either, and still shows beside such a toast.
+success toast does not expire either, and still shows beside such a toast. A toast equal to a queued
+one joins it, and at most 20 that are not persistent wait.
 
 **What to test, and the vacuity trap.** `toaster-element.obscured.test.ts` tabs through a page of small
 buttons in both directions at 320 by 256 CSS px and samples each focused one. An application needs the

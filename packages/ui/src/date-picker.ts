@@ -87,7 +87,7 @@ import type { AutocompleteToken } from './autocomplete.js';
 import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
-import { controlLocale } from './locale.js';
+import { controlLocale, isLocale } from './locale.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -100,6 +100,20 @@ import { TARGET_SIZE_MIN_BLOCK_CLASS, TARGET_SIZE_MIN_CLASS } from './target-siz
 // `tabindex`, no radio group), so a fixed selector in document order is exact;
 // the overlay modules' `tabbable.ts` handles arbitrary slotted content and is not exported.
 const DIALOG_TAB_STOPS = 'button:not(:disabled), [tabindex="0"]';
+
+/** Whether `outer` is around `node`, across the shadow roots between them. */
+function surrounds(outer: Node, node: Node): boolean {
+  if (outer.contains(node)) return true;
+  const root = node.getRootNode();
+  return 'host' in root && surrounds(outer, (root as ShadowRoot).host);
+}
+
+/** The focused element as `node` sees it: in its own tree, or in the nearest one around it. The document
+ * alone would name the outermost shadow host for anything inside. */
+function focusedAround(node: Node): Element | null {
+  const root = node.getRootNode() as Document | ShadowRoot;
+  return root.activeElement ?? ('host' in root ? focusedAround(root.host) : null);
+}
 
 /** The pause between closing the dialog and announcing the chosen range, in which the trigger that focus
  * returned to is read out. VoiceOver dropped the message at 0 ms and said it at 500 ms. */
@@ -700,7 +714,7 @@ export const datePickerDeclaration = /* @__PURE__ */ declareElement({
     max: { type: 'string' },
     /** The language of month and day names, the first day of the week and the order typed dates are read
      * in. Default: `messageLocale` of the message catalog, else the browser's. */
-    locale: { type: 'string' },
+    locale: { type: 'string', validate: isLocale },
     /** Height, padding and type size of the trigger and the fields: 32, 40 or 48 pixels high. */
     size: { type: ['sm', 'md', 'lg'], default: 'md' },
     /** Shown in an empty text field. Default: the `placeholder` message. The accepted format is always in
@@ -806,6 +820,8 @@ export class DatePickerElement
   #rangeEndDraft: string | null = null;
   /** The refusal state of the last typed-range commit attempt, or `null` when there is none. */
   #rangeEntryError: RangeEntryError | null = null;
+  /** Whether `min` or `max` changed, so that a date refused for them has to be read again. */
+  #limitsChanged = false;
   readonly #press = new PressGuard(this);
   /** Whether the message of a new error waits for a press to end. The validity has it at once. */
   #hushed = false;
@@ -871,6 +887,7 @@ export class DatePickerElement
       this.#dropEntry();
       this.#closeDialog(false);
     }
+    if (name === 'min' || name === 'max') this.#limitsChanged = true;
     if (this.isActive) this.syncForm();
   }
 
@@ -892,6 +909,19 @@ export class DatePickerElement
         day.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       }
     }
+    // After the render and not in the write of `min`: the page may be in the middle of its own render, and
+    // a commit fires events. Until then the refusal stands, so nothing older is submitted.
+    if (this.#limitsChanged && !this.isDisabled()) {
+      this.#limitsChanged = false;
+      this.#retryRefusedDate();
+    }
+  }
+
+  /** Commit the typed text again when it was refused for limits that have changed. */
+  #retryRefusedDate(): void {
+    const { end, start } = this.#rangeEntryError ?? {};
+    const kinds = [this.#entryError, start, end];
+    if (kinds.includes('range')) this.#commitTyped(kinds.includes('missing'));
   }
 
   /** Forget what the user has not finished: typed text and its errors, and a first pick of a range. */
@@ -915,12 +945,14 @@ export class DatePickerElement
   /**
    * Enter in a text entry: the field has already committed in place, so the keypress is not
    * allowed to reach implicit submission with unparsed text. Once the commit was accepted the
-   * owning form is submitted here instead (`requestSubmit()`, so validation runs), which is what
-   * Enter does in every other text field; a rejected entry keeps the form from submitting and
+   * calendar closes and the owning form is submitted here instead (`requestSubmit()`, so validation runs),
+   * which is what Enter does in every other text field; a rejected entry keeps the form from submitting and
    * shows its inline error.
    */
   #submitAfterCommit(accepted: boolean): void {
-    if (accepted) this.form?.requestSubmit();
+    if (!accepted) return;
+    this.#closeDialog(false);
+    this.form?.requestSubmit();
   }
 
   #locale(): string {
@@ -978,11 +1010,13 @@ export class DatePickerElement
   }
 
   /**
-   * The one path of every choice: a picked day, a preset, typed text and Clear. It closes the calendar
-   * and gives focus back first, so that a listener finds the picker settled, and reports `input` and
-   * `change` unless this is the value already held. A consumer cannot tell which route a value took.
+   * The one path of every choice: a picked day, a preset, typed text and Clear. It reports `input` and
+   * `change` unless this is the value already held. A choice made in the calendar closes it and gives focus
+   * back first, so that a listener finds the picker settled. `typed` text leaves both alone: the user may
+   * be on the way to another control or into the calendar, and {@link #onFocusout} closes it when they leave
+   * the picker.
    */
-  #commit(next: DatePickerValue): void {
+  #commit(next: DatePickerValue, typed = false): void {
     const changed = String(next) !== this.#held;
     const wasOpen = this.#open;
     // Before the write, which would take it for the host's.
@@ -990,7 +1024,7 @@ export class DatePickerElement
     this.#dropEntry();
     this.value = next;
     this.requestUpdate();
-    this.#closeDialog(true);
+    if (!typed) this.#closeDialog(true);
     if (changed) {
       this.emit('input');
       this.emit('change');
@@ -1027,10 +1061,16 @@ export class DatePickerElement
     }
   };
 
+  /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
   readonly #onEntryChange = (event: Event): void => {
     event.stopPropagation();
-    this.#commitEntry();
+    this.#commitTyped(false);
   };
+
+  /** Commit what the fields of this mode show; see {@link #commitRangeEntry} for `explicit`. */
+  #commitTyped(explicit: boolean): boolean {
+    return this.#isRange ? this.#commitRangeEntry(explicit) : this.#commitEntry();
+  }
 
   readonly #onEntryKeydown = (event: KeyboardEvent): void => {
     // Enter confirming an IME candidate is not a commit: the text is still being composed. WebKit sends
@@ -1040,21 +1080,23 @@ export class DatePickerElement
       // Commit in place rather than letting the keypress reach an enclosing form's implicit submit
       // with text that may not have been parsed yet.
       event.preventDefault();
-      this.#submitAfterCommit(this.#commitEntry());
+      this.#submitAfterCommit(this.#commitTyped(true));
       return;
     }
     // Alt+ArrowDown opens the calendar from the field (the WAI-ARIA combobox convention). A plain
     // ArrowDown is left alone: inside a text field it moves the caret, and taking it would break
-    // ordinary editing.
+    // ordinary editing. The text is committed first: the calendar opens on it, and the `change` the field
+    // fires when focus moves into the calendar finds nothing left to do.
     if (event.key === 'ArrowDown' && event.altKey) {
       event.preventDefault();
+      this.#commitTyped(false);
       this.#openDialog();
     }
   };
 
   /**
-   * Parse and commit the typed draft. Called on Enter and on the field's native `change`
-   * (i.e. leaving the field after editing). A no-op when nothing has been typed since the last
+   * Parse and commit the typed draft. Called on Enter, on Alt+ArrowDown and on the field's native
+   * `change` (i.e. leaving the field after editing). A no-op when nothing has been typed since the last
    * commit. Returns whether the field now holds an accepted value (or none): `false` when the typed
    * text was rejected.
    */
@@ -1063,12 +1105,12 @@ export class DatePickerElement
     if (draft === null) return this.#entryError === null;
     const raw = draft.trim();
     if (raw === '') {
-      this.#commit('');
+      this.#commit('', true);
       return true;
     }
     const parsed = this.#parseEntry(raw);
     if (parsed && !outOfBounds(parsed, this.#bounds)) {
-      this.#commit(toISO(parsed));
+      this.#commit(toISO(parsed), true);
       return true;
     }
     this.#entryError = parsed ? 'range' : 'format';
@@ -1191,9 +1233,10 @@ export class DatePickerElement
     // moment the user resumes typing, in either field, since a pair-level fault belongs to both.
     if (this.#rangeEntryError !== null) {
       this.#rangeEntryError = null;
-      this.syncForm();
       this.requestUpdate();
     }
+    // Not only for the error: emptying or filling one field changes whether the pair is complete.
+    this.syncValidity();
   }
 
   readonly #onRangeStartInput = (event: Event): void => {
@@ -1204,31 +1247,19 @@ export class DatePickerElement
     this.#onRangeEntryInput('end', event);
   };
 
-  /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
-  readonly #onRangeEntryChange = (event: Event): void => {
-    event.stopPropagation();
-    this.#commitRangeEntry(false);
-  };
-
-  readonly #onRangeEntryKeydown = (event: KeyboardEvent): void => {
-    // As in `#onEntryKeydown`: an Enter that confirms an IME candidate is not a commit.
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === 'Enter') {
-      // Commit in place rather than letting the keypress reach an enclosing form's implicit submit
-      // with text that may not have been parsed yet. Enter is the explicit commit.
-      event.preventDefault();
-      this.#submitAfterCommit(this.#commitRangeEntry(true));
-      return;
-    }
-    if (event.key === 'ArrowDown' && event.altKey) {
-      event.preventDefault();
-      this.#openDialog();
-    }
-  };
+  /** The empty field of a pair that was typed in and has one date only. The form cannot be submitted
+   * meanwhile: the picker still holds what it held before. */
+  #missingField(): HTMLElement | null {
+    if (this.#rangeStartDraft === null && this.#rangeEndDraft === null) return null;
+    const noStart = this.#rangeEntryValue('start').trim() === '';
+    const noEnd = this.#rangeEntryValue('end').trim() === '';
+    if (noStart === noEnd) return null;
+    return this.querySelector(noStart ? '[data-dp-input-start]' : '[data-dp-input-end]');
+  }
 
   /**
    * Parse and commit the typed range. `explicit` is true for Enter and false for a field's native
-   * `change`; it changes one thing, whether a missing endpoint is named, because a user moving
+   * `change` and Alt+ArrowDown; it changes one thing, whether a missing endpoint is named, because a user moving
    * between the two fields of a half-entered range has not finished, and flagging them would be
    * keystroke-by-keystroke feedback. Everything else (unparseable text, an out-of-bounds endpoint, a
    * reversed pair) is reported either way, since those are wrong regardless of what the other field
@@ -1245,7 +1276,7 @@ export class DatePickerElement
     if (rawStart === '' && rawEnd === '') {
       // Both fields emptied is a clear. One field emptied is not; that is a half-entered range,
       // handled below.
-      this.#commit(NO_RANGE);
+      this.#commit(NO_RANGE, true);
       return true;
     }
 
@@ -1273,7 +1304,7 @@ export class DatePickerElement
     if (compareDate(start.date, end.date) > 0) {
       return refuse({ end: null, reversed: true, start: null });
     }
-    this.#commit([toISO(start.date), toISO(end.date)]);
+    this.#commit([toISO(start.date), toISO(end.date)], true);
     return true;
   }
 
@@ -1311,7 +1342,8 @@ export class DatePickerElement
   }
 
   readonly #onOutsidePointer = (event: Event): void => {
-    if (!this.contains(event.target as Node)) this.#closeDialog(false);
+    // The path, because a listener on the document gets a shadow host as the target.
+    if (!event.composedPath().includes(this)) this.#closeDialog(false);
   };
 
   readonly #onTriggerKeydown = (event: KeyboardEvent): void => {
@@ -1331,7 +1363,7 @@ export class DatePickerElement
    * nearest focusable ancestor, such as a `<main tabindex="-1">`. Tab never lands on an ancestor. */
   readonly #onFocusout = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
-    if (!this.#open || next === null || next.contains(this) || this.contains(next)) return;
+    if (!this.#open || next === null || surrounds(next, this) || this.contains(next)) return;
     this.#closeDialog(false);
   };
 
@@ -1346,8 +1378,8 @@ export class DatePickerElement
    */
   readonly #onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
-    const active = document.activeElement;
-    const unfocused = active === null || active.contains(this);
+    const active = focusedAround(this);
+    const unfocused = active === null || surrounds(active, this);
     if (event.key === 'Escape') {
       if (!unfocused && !this.contains(active)) return;
       event.preventDefault();
@@ -1376,7 +1408,7 @@ export class DatePickerElement
     if (stops.length === 0) return;
     event.preventDefault();
     const backward = event.shiftKey;
-    const active = document.activeElement;
+    const active = focusedAround(this);
     const index =
       active !== null && dialog.contains(active) ? stops.indexOf(active as HTMLElement) : -2;
     let target: HTMLElement | undefined;
@@ -1501,12 +1533,17 @@ export class DatePickerElement
     return this.#secret;
   }
 
-  /** A rejected typed entry makes the field invalid, so a form cannot be submitted silently while the
-   * field visibly disagrees with the value it would post. A committed date outside `min` and `max` is
+  /** Typed text that cannot be committed, a rejected one or half a range, makes the field invalid, so a
+   * form cannot be submitted silently while the field visibly disagrees with the value it would post.
+   * Half a range is reported before it shows a message (D3 in the file header). A committed date outside `min` and `max` is
    * reported as a native date field does. */
   protected override formViolation(): ConstraintViolation | null {
     const message = this.#rejectionMessage();
     if (message !== null) return { flags: { customError: true }, message };
+    const anchor = this.#missingField();
+    if (anchor !== null) {
+      return { anchor, flags: { customError: true }, message: this.text.incompleteRange };
+    }
     const date = this.#date;
     const range = this.#range;
     const dates = range ? [range.start, range.end] : date ? [date] : [];
@@ -1756,10 +1793,10 @@ export class DatePickerElement
           type="text"
           .value=${this.#rangeEntryValue(endpoint)}
           @blur=${this.#onEntryBlur}
-          @change=${this.#onRangeEntryChange}
+          @change=${this.#onEntryChange}
           @focus=${this.#onEntryFocus}
           @input=${onInput}
-          @keydown=${this.#onRangeEntryKeydown}
+          @keydown=${this.#onEntryKeydown}
         />
       </div>
     `;

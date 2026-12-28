@@ -17,7 +17,7 @@ import type { WindowIdentity } from './vlist-identity.js';
 import { carryOffset, constantRows } from './vlist-layout.js';
 import { finishReorderAnimations, followViewport, placeHosts, syncCount } from './vlist-rows.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
-import { gridTag, type PoolEntry, type VListState } from './vlist-state.js';
+import { gridTag, isAtStart, type PoolEntry, stickHeader, type VListState } from './vlist-state.js';
 
 /** What a list calls on the code that measures its rows, `mountRowGrowth` in growing-rows.ts. */
 export interface RowGrowth {
@@ -167,11 +167,17 @@ function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | 
   return measureHeader(s);
 }
 
-function applyHeight<Row>(s: VListState<Row>, height: number): void {
-  s.layout = constantRows(height);
+/** The header is `height` pixels high now. */
+export function setHeaderHeight<Row>(s: VListState<Row>, height: number): void {
   s.headerHeight = height;
   // The rows' offsets start below the header.
   s.layer.style.top = `${height}px`;
+  stickHeader(s);
+}
+
+function applyHeight<Row>(s: VListState<Row>, height: number): void {
+  s.layout = constantRows(height);
+  setHeaderHeight(s, height);
 }
 
 /** Give a list that has no rows yet its row height. */
@@ -180,16 +186,19 @@ export function mountRowHeight<Row>(s: VListState<Row>): void {
   if (!growRows(s, rowHeight)) applyHeight(s, sizeHeader(s, rowHeight) ?? UNMEASURED_ROW_HEIGHT);
 }
 
+/** Whether the browser can scroll no further down. */
+const isAtEnd = ({ clientHeight, scrollHeight, scrollTop }: HTMLElement): boolean =>
+  scrollTop + clientHeight >= scrollHeight - 1;
+
 /**
  * The scroll position from before the height changed. The browser has laid the page out with the new font
  * by now, but with the old rows: near the end, a header that shrank or a viewport that grew has pushed the
  * position back. The one seen last is then the user's.
  */
 function positionBefore<Row>(s: VListState<Row>): number {
-  const { clientHeight, scrollHeight, scrollTop } = s.container;
   const seen = s.scroll.offset;
   const now = s.scroll.now();
-  return s.rowsMeasured && scrollTop + clientHeight >= scrollHeight - 1 ? Math.max(now, seen) : now;
+  return s.rowsMeasured && isAtEnd(s.container) ? Math.max(now, seen) : now;
 }
 
 /** Go on rendering as many rows as now while a cell has focus or an open editor: see
@@ -205,12 +214,13 @@ export function keepRows<Row>(s: VListState<Row>): void {
 /** Lay the rendered rows out again in place, with `height` for every row. */
 function layoutAgain<Row>(s: VListState<Row>, height: number, offset: number): void {
   const before = s.layout;
+  const start = isAtStart(s, offset);
   finishReorderAnimations(s); // a slide moves between offsets of the old height
   keepRows(s);
   applyHeight(s, height);
   placeHosts(s);
   syncCount(s);
-  s.scroll.to(carryOffset(before, s.layout, offset));
+  s.scroll.to(start ? -s.headerHeight : carryOffset(before, s.layout, offset));
   followViewport(s);
 }
 
@@ -244,11 +254,8 @@ export function followGrowth<Row>(
   else s.growth?.follow(prev, next);
 }
 
-/**
- * After a scroll or a report of the observer: whether the measured height changed, in which case the list
- * has followed it. A scroll asks too, because the event of a position the browser pushed back can come
- * before the observer's report.
- */
+/** After a report of the observer: whether the measured height changed, in which case the list has followed
+ * it. */
 export function followRowHeight<Row>(s: VListState<Row>): boolean {
   if (!s.rowsMeasured) return false;
   const height = measureHeader(s);
@@ -256,6 +263,14 @@ export function followRowHeight<Row>(s: VListState<Row>): boolean {
   layoutAgain(s, height, positionBefore(s));
   return true;
 }
+
+/**
+ * {@link followRowHeight} after a scroll, whose event can come before the observer's report when the browser
+ * pushed the position back for the new height. It does so only at the end of the range, so no other scroll
+ * measures.
+ */
+export const followPushedPosition = <Row>(s: VListState<Row>): boolean =>
+  s.rowsMeasured && isAtEnd(s.container) && followRowHeight(s);
 
 /**
  * A web font loaded. Firefox leaves a length in `lh` as it was when the font is inherited, until the

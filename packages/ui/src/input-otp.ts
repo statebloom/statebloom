@@ -64,7 +64,8 @@ export const inputOtpDeclaration = /* @__PURE__ */ declareElement({
     /** The form needs a code here. Shows a ` *` after the label. */
     required: { default: false, reflect: true },
     disabled: { default: false, reflect: true },
-    /** How many digits the code has, and how many boxes are drawn. Six is common for a login code. */
+    /** How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code
+     * with fewer is invalid. */
     length: 6,
   },
   events: { input: 'native', change: 'native' },
@@ -85,6 +86,10 @@ export const inputOtpDeclaration = /* @__PURE__ */ declareElement({
 function sanitizeCode(raw: string, length: number): string {
   return normalizeDigits(raw).replaceAll(/\D+/gu, '').slice(0, length);
 }
+
+/** The `pattern` of a whole code. Unlike `minlength`, which only judges what the user typed last, it also
+ * holds for text a script wrote, and `sanitizeCode` writes some. */
+const codePattern = (length: number): string => `[0-9]{${length}}`;
 
 /** The digits the caret (`start === end`) or selection of the real input spans, as box indices. */
 interface OtpSelection {
@@ -237,6 +242,8 @@ export class InputOtpElement
     if (input !== null) {
       const { required, value } = this;
       const disabled = this.isDisabled();
+      const pattern = codePattern(this.length);
+      if (input.pattern !== pattern) input.pattern = pattern;
       if (input.required !== required) input.required = required;
       if (input.disabled !== disabled) input.disabled = disabled;
       if (input.value !== value && this.#composing === undefined) input.value = value;
@@ -277,7 +284,7 @@ export class InputOtpElement
           ?disabled=${disabled}
           id=${id}
           inputmode="numeric"
-          pattern="[0-9]*"
+          pattern=${codePattern(length)}
           ?required=${this.required}
           type="text"
           .value=${value}

@@ -143,7 +143,8 @@ export interface CommandOptions {
 
 /** The imperative surface {@link mountCommand} returns to its host. */
 export interface CommandHandle {
-  /** Replace the options and render again. The active row is clamped into the new result range.
+  /** Replace the options and render again. The highlight stays on the item with the same `id`, else
+   * goes to the first row.
    * Call it after a change of language too: a handle has no end, so it does not listen for one. */
   configure: (options: CommandOptions) => void;
   /** Move keyboard focus into the query input, if it is rendered. */
@@ -163,9 +164,22 @@ const MAX_RENDERED_ROWS = 100;
 
 const normalize = (value: string): string => value.trim().toLowerCase();
 
+/** The text the default matcher searches, built once per item: a `CommandItem` is read-only. */
+const haystacks = new WeakMap<CommandItem, string>();
+
+function haystack(item: CommandItem): string {
+  let text = haystacks.get(item);
+  if (text === undefined) {
+    text = normalize([item.label, ...(item.keywords ?? [])].join(' '));
+    haystacks.set(item, text);
+  }
+  return text;
+}
+
 /**
  * The default matcher: case-insensitive substring over `label` + `keywords` joined into one
- * haystack. An empty query matches everything. Pure, and returns the same item references.
+ * haystack. An empty query matches everything. Pure, and returns the same item references. The
+ * haystack is kept per item object, so give a changed item a new object.
  */
 export function filterCommandItems(
   items: ReadonlyArray<CommandItem>,
@@ -173,9 +187,7 @@ export function filterCommandItems(
 ): ReadonlyArray<CommandItem> {
   const needle = normalize(query);
   if (!needle) return items;
-  return items.filter((item) =>
-    normalize([item.label, ...(item.keywords ?? [])].join(' ')).includes(needle)
-  );
+  return items.filter((item) => haystack(item).includes(needle));
 }
 
 // Per-instance id fallback, so two commands on one page never collide on `aria-activedescendant`
@@ -229,8 +241,12 @@ class CommandView {
 
   /** The host has other rows or another filter. It renders afterwards. */
   public optionsChanged(): void {
-    // Keep the active index valid against the (possibly changed) filtered length.
-    if (this.#activeIndex >= this.#renderedCount()) this.#activeIndex = 0;
+    // The highlight follows its row, not its position, so Enter never runs a neighbour. The memo
+    // still holds the rows shown so far. A row that is gone, or past the cap, leaves the first one.
+    const active = this.#memoResult[this.#activeIndex]?.id;
+    const count = this.#renderedCount();
+    const index = this.#filtered().findIndex((item) => item.id === active);
+    this.#activeIndex = index < count ? Math.max(index, 0) : 0;
     this.#scheduleStatus();
   }
 
@@ -318,22 +334,26 @@ class CommandView {
     const count = this.#renderedCount();
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      this.#activeIndex = clampedStep(this.#activeIndex, 1, count);
-      this.#navigated = true;
-      this.#host.render();
-      this.#scrollActiveIntoView();
+      this.#step(1, count);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      this.#activeIndex = clampedStep(this.#activeIndex, -1, count);
-      this.#navigated = true;
-      this.#host.render();
-      this.#scrollActiveIntoView();
+      this.#step(-1, count);
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      // One press acts once.
+      if (event.repeat) return;
       const item = this.#activeIndex < count ? this.#filtered()[this.#activeIndex] : undefined;
       if (item) this.#activate(item);
     }
   };
+
+  #step(delta: number, count: number): void {
+    // Never below 0: on an empty list the first row stays the active one for the rows to come.
+    this.#activeIndex = Math.max(clampedStep(this.#activeIndex, delta, count), 0);
+    this.#navigated = true;
+    this.#host.render();
+    this.#scrollActiveIntoView();
+  }
 
   readonly #onBlur = (): void => {
     if (!this.#navigated) return;

@@ -615,7 +615,8 @@ You can wrap an item and its popup in one element for layout, such as a `<div>`,
 popup around it is a `<ul>`. The wrapper gets `role="none"` unless it has a role.
 
 ArrowRight, Enter, Space or a click open a submenu; ArrowLeft and Escape step out one level, Escape at
-the top closes and returns focus, and Tab closes every level. Under right-to-left the two arrows and
+the top closes and returns focus, and Tab closes every level. Focus that moves to something outside the
+element closes every level too, and stays where it went. Under right-to-left the two arrows and
 the side the submenu opens on swap. Moving the pointer moves the highlight and never opens a submenu; a
 pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.
@@ -1096,6 +1097,8 @@ row stays selected (as itself) while it is out of view, through any insert, dele
 leaves the selection only when a delta delivers the whole result without it. `onSelectionChange`'s
 `ids` is therefore the selection; `ranks` and `rows` cover only the selected rows whose position the
 list knows (in the current window, or last seen at a rank nothing has shown to have shifted).
+Without `rowId` the selection is a set of ranks: it does not follow a row, and a rank leaves it when the
+result no longer reaches that far.
 
 `selectAll()` is a flag plus the rows deselected since: every row of the result is selected,
 including rows that join it later, and its cost does not grow with the result. While it holds,
@@ -1186,6 +1189,10 @@ selection is always of whole rows. The keys that extend, toggle or clear a selec
 | Tab (in a cell's control)        | Move to the next control of that cell, then out of the grid.                                                                      |
 | Escape, F2 (in a cell's control) | Return to the grid, on that cell.                                                                                                 |
 | Arrow Up on the first row        | Move to the header row, when it has a sortable header or a checkbox (see below).                                                  |
+
+In a row that is higher than the grid, Page Down and Page Up first scroll through that row, a little less than a
+grid at a time, and move the cursor when its end or its start is in view. Page Up comes to such a row at its
+end.
 
 To select rows that are not next to each other, select one, move with Ctrl/Cmd + Arrow, and press
 Space on each further row. While nothing is selected the cursor row counts as selected, so the first
@@ -1496,6 +1503,14 @@ Size the grid in the same units, so that it shows as many rows with larger text:
 `height: calc(11 * (1lh + 0.75rem))` is the header and ten rows. `viewportHeight` is a number of pixels
 for an environment without layout; leave it out in a page.
 
+### A grid that is low for its header
+
+The header stays in view while the rows scroll below it. When it would take more than half of the grid's
+height, in a low grid, with labels that wrap or at 200% text size, it scrolls away above the first row
+instead, so that every row can come wholly into view. It stays in view again once the grid is high enough. Arrow
+Up from the first row brings a header that can be operated back into view, and Page Up on the first row any
+header.
+
 ## Rows that grow with their text
 
 With the heights above, text that does not fit its column ends in an ellipsis, and a user cannot see the
@@ -1535,12 +1550,13 @@ What it does:
 - The heights belong to the rows by `rowId`. When the width of a column or the font changes, they are
   dropped and the rows in view are measured again.
 - Content that arrives late or changes, and an open editor, change the height of their row.
-- Page Down and Page Up move by the rows that fit, and at least by one.
+- Page Down and Page Up move by the rows that fit. In a row higher than the grid they scroll through it first.
 
 A row is at least one line and 24 px high. Give the cells vertical padding in your own styles. The header
-wraps as well and stays in view, so keep its labels short: a header as high as the grid leaves no room for
-rows. A row higher than the grid is shown from its start, and the arrow keys go to the next row and not
-through it, so make the grid higher than its longest text.
+wraps as well, so keep its labels short: one that takes more than half of the grid
+[scrolls away with the rows](#a-grid-that-is-low-for-its-header). A row higher
+than the grid is shown from its start and [read with Page Down](#grid-keyboard); the arrow keys go to the next
+row and not through it.
 
 The rows need a `rowId`, and there can be at most 1,000,000. Without one of these, or without
 `enableGrowingRows()`, the rows are `calc(1lh + 0.75rem)` high, and development builds say so once
@@ -1747,7 +1763,9 @@ notice that `<sb-toaster>` shows. Mount one `<sb-toaster>` per page.
   The timer pauses while the pointer or keyboard focus is on the toast, while a touch or pen is on it
   (and for 3 seconds after), and while the page is hidden; after a hide it goes on with the time left.
 - **Queue.** One toast shows at a time and the next waits for it, except that one more shows beside a
-  toast that has no timer.
+  toast that has no timer. A toast without an action that says the same as one in the queue (equal
+  type, message and options) joins it: it is announced and dismissed once, and `toast.retract()` takes
+  the id of either. At most 20 toasts wait, `persistent` ones not counted; then the oldest is dropped.
 - **Announcements.** Each toast is spoken once, when it becomes visible, through the live regions of
   `announce()`: an `error` toast assertively, a success politely, with an action's label after the
   message. The toast itself is `role="status"` with `aria-live="off"`; select one by

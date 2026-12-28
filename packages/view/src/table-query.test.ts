@@ -92,6 +92,32 @@ describe('applyTableQuery', () => {
     ).toEqual([2, 9, 10]);
   });
 
+  it('sorts numbers before text, whatever order the rows come in', () => {
+    interface MixedRow {
+      n: number | string;
+    }
+    const mixedColumns: Array<TableColumn<MixedRow>> = [
+      { key: 'n', cell: (r) => r.n, sortable: true, value: (r) => r.n },
+    ];
+    const sorted = (values: readonly (number | string)[], direction: 'ascending' | 'descending') =>
+      applyTableQuery(
+        values.map((n) => ({ n })),
+        q({ sort: { columnKey: 'n', direction } }),
+        mixedColumns
+      ).map(({ n }) => n);
+    for (const values of [
+      [9, 10, '5'],
+      [9, '5', 10],
+      [10, 9, '5'],
+      [10, '5', 9],
+      ['5', 9, 10],
+      ['5', 10, 9],
+    ]) {
+      expect(sorted(values, 'ascending')).toEqual([9, 10, '5']);
+      expect(sorted(values, 'descending')).toEqual(['5', 10, 9]);
+    }
+  });
+
   it('does not mutate the input array', () => {
     const copy = [...rows];
     applyTableQuery(rows, q({ sort: { columnKey: 'size', direction: 'ascending' } }), columns);

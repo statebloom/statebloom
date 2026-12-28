@@ -16,6 +16,7 @@ import {
   nameFromTrigger,
   togglePlatformPopover,
 } from './popover-visibility.js';
+import { hasFocusIn, openLayer } from './dismissable-layers.js';
 import { firstTabbable } from './tabbable.js';
 
 /**
@@ -79,6 +80,7 @@ export class PopoverElement extends HTMLElementBase {
   private content: HTMLElement | null = null;
   private open = false;
   private disposeOutside: Dispose | null = null;
+  private disposeLayer: Dispose | null = null;
   /** Ends the watch that makes the open content a Tab stop while it scrolls. */
   private disposeScrollStop: Dispose | null = null;
   // Collision-aware anchoring (flip/shift/scroll-reposition) via the owned engine. `host: null`:
@@ -205,14 +207,16 @@ export class PopoverElement extends HTMLElementBase {
   // `toggle` fires in a later task, so a press, Escape or focus move made right after the opening
   // activation would be missed if dismissal waited for it. `beforetoggle` fires synchronously.
   private readonly onContentBeforeToggle = (event: ToggleEvent): void => {
+    // First, so that an open which a handler of the page cancelled leaves no layer behind that keeps its
+    // old place.
+    this.unlistenDismiss();
     if (event.newState === 'open') this.listenDismiss();
-    else this.unlistenDismiss();
   };
 
   private listenDismiss(): void {
     const { content, trigger } = this;
     if (!content || !trigger) return;
-    document.addEventListener('keydown', this.onKeydown);
+    this.disposeLayer ??= openLayer(this.onEscape);
     // Bubble-phase `mousedown`, unlike the other overlays' capture-phase `pointerdown`. Aligning it
     // with the others would be a behavior change.
     this.disposeOutside ??= listenOutsidePointer(
@@ -223,7 +227,8 @@ export class PopoverElement extends HTMLElementBase {
   }
 
   private unlistenDismiss(): void {
-    document.removeEventListener('keydown', this.onKeydown);
+    this.disposeLayer?.();
+    this.disposeLayer = null;
     this.disposeOutside?.();
     this.disposeOutside = null;
   }
@@ -314,30 +319,19 @@ export class PopoverElement extends HTMLElementBase {
     this.setOpen(false);
   };
 
-  // APG: Escape closes the topmost layer only. The listener is on `document`, so it also sees
-  // Escapes meant for other layers: skip any already `defaultPrevented` by an inner layer, and act
-  // only while focus is on the trigger, inside the content, or on nothing (`<body>` or another
-  // element that contains this one: a click on the content's text, or a browser that does not focus
-  // a clicked button), so a modal dialog on top, or an unrelated field (clearing a search box),
-  // keeps its Escape. Claiming the key with `preventDefault()` keeps outer layers from
-  // double-handling it. Focus returns to the trigger unless it is already there.
-  private readonly onKeydown = (event: KeyboardEvent): void => {
+  // APG: Escape closes the topmost layer only (`dismissable-layers.ts`). This one acts only while focus
+  // is on the trigger, inside the content, or on nothing (a click on the content's text, or a browser
+  // that does not focus a clicked button), so a modal dialog on top, or an unrelated field (clearing a
+  // search box), keeps its Escape. Focus returns to the trigger.
+  private readonly onEscape = (): boolean => {
     const { content, trigger } = this;
-    if (event.key !== 'Escape' || event.defaultPrevented || !content || !trigger) {
-      return;
-    }
+    if (!content || !trigger) return false;
     // An app's `beforetoggle` handler can cancel the open: that Escape is not ours to claim.
-    if (!this.open && !content.matches(':popover-open')) return;
-    const active = document.activeElement;
-    const unfocused = active === null || active.contains(this);
-    if (!unfocused && active !== trigger && !content.contains(active)) {
-      return;
-    }
-    event.preventDefault();
+    if (!this.open && !content.matches(':popover-open')) return false;
+    if (!hasFocusIn(this, trigger, content)) return false;
     this.setOpen(false);
-    if (active !== trigger) {
-      trigger.focus();
-    }
+    trigger.focus();
+    return true;
   };
 }
 

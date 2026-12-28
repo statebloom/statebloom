@@ -19,10 +19,15 @@
 //
 // An item of a popup that opened is highlighted at once and focused {@link FOCUS_DELAY_MS} later; until
 // then its owner has the focus. A key pressed in between acts on the highlighted item (#465).
+//
+// Every open level is a layer of `dismissable-layers.ts`, so Escape steps out of the deepest one unless
+// something opened after it.
 import { AnchorController, type Placement } from '../anchor-controller.js';
 import { hasCommandModifier } from '../modifier-keys.js';
 import { resolveTextDirection } from '../text-direction.js';
+import type { Dispose } from '../signals.js';
 import { TypeAhead } from '../type-ahead.js';
+import { answerEscape, hasFocusIn, openLayer } from './dismissable-layers.js';
 import {
   applyRovingHighlight,
   ensureMenuItemRole,
@@ -65,7 +70,7 @@ const hasFocus = (element: HTMLElement): boolean =>
 export interface MenuTreeOptions {
   /** A menubar's top row; listeners then sit on `host`. */
   readonly bar?: MenuBar;
-  /** Close the whole tree; `restoreFocus` returns focus to the trigger or top item. */
+  /** Close the whole tree, if it is open; `restoreFocus` returns focus to the trigger or top item. */
   readonly close: (restoreFocus: boolean) => void;
   /** Selector matching a popup, at every depth. */
   readonly contentSelector: string;
@@ -96,6 +101,7 @@ const HOP_FOCUS_DELAY_MS = 400;
 interface OpenLevel {
   readonly anchor: AnchorController;
   readonly content: HTMLElement;
+  readonly disposeLayer: Dispose;
   readonly owner: HTMLElement;
 }
 
@@ -105,6 +111,8 @@ export class MenuTree {
   readonly #eventSelector: string;
   /** Indexed by depth; a rooted tree leaves depth 0, its root popup, empty. */
   readonly #open: OpenLevel[] = [];
+  /** While the root popup is open. */
+  #disposeRootLayer: Dispose | null = null;
   readonly #typeAhead = new TypeAhead();
   /** The highlighted item of the popup that opened last, while `owner` still has the focus. */
   #waiting: {
@@ -127,6 +135,7 @@ export class MenuTree {
     this.#listenOn.addEventListener('pointermove', this.#onPointer);
     this.#listenOn.addEventListener('pointerdown', this.#onPointer);
     this.#listenOn.addEventListener('mousedown', this.#onMouseDown);
+    host.addEventListener('focusout', this.#onFocusout);
   }
 
   /** Whether any popup owned by an item is open. */
@@ -143,8 +152,13 @@ export class MenuTree {
     this.#listenOn.removeEventListener('pointermove', this.#onPointer);
     this.#listenOn.removeEventListener('pointerdown', this.#onPointer);
     this.#listenOn.removeEventListener('mousedown', this.#onMouseDown);
+    this.#options.host.removeEventListener('focusout', this.#onFocusout);
     this.#stopWaiting();
-    this.#open.forEach((level) => level.anchor.stop());
+    this.#closeRootLayer();
+    this.#open.forEach((level) => {
+      level.anchor.stop();
+      level.disposeLayer();
+    });
     this.#open.length = 0;
   }
 
@@ -187,6 +201,7 @@ export class MenuTree {
     const { root } = this.#options;
     if (!root) return;
     this.closeFrom(0);
+    this.#disposeRootLayer = openLayer((event) => this.#answerEscape(event, 0));
     this.#typeAhead.reset();
     this.#wireLevel(root);
     applyRovingHighlight(this.items(root), focusIndex);
@@ -217,7 +232,8 @@ export class MenuTree {
       reference: () => owner,
     });
     anchor.start();
-    this.#open[depth] = { anchor, content, owner };
+    const disposeLayer = openLayer((event) => this.#answerEscape(event, depth));
+    this.#open[depth] = { anchor, content, disposeLayer, owner };
     const item = applyRovingHighlight(this.items(content), focusIndex, false);
     if (!item) return;
     // The focus may be in the popup that has just closed, or nowhere after a press in Safari.
@@ -255,8 +271,24 @@ export class MenuTree {
       setOpenerState(level.owner, false);
       setPopoverVisible(level.content, false);
       level.anchor.stop();
+      level.disposeLayer();
     }
     this.#open.length = Math.min(this.#open.length, depth);
+    if (depth === 0) this.#closeRootLayer();
+  }
+
+  #closeRootLayer(): void {
+    this.#disposeRootLayer?.();
+    this.#disposeRootLayer = null;
+  }
+
+  /** Escape for the open level `depth`: steps out of a submenu, or closes the menu. */
+  #answerEscape(event: KeyboardEvent, depth: number): boolean {
+    const { close, host } = this.#options;
+    if (hasCommandModifier(event) || !hasFocusIn(host, host)) return false;
+    if (depth > 0) this.#stepOut(depth);
+    else close(true);
+    return true;
   }
 
   /** Close submenu level `depth` and put focus back on the item that owns it. */
@@ -287,6 +319,15 @@ export class MenuTree {
     return content ? this.#depthOf(content) : -1;
   }
 
+  // The focus going to something outside the element (F6 to a toast, a script) closes the menus, which
+  // would stay over the page out of reach of the keys. It stays where it went. Focus going to nothing or
+  // to an element around this one keeps them open, as in `popover-element.ts`.
+  readonly #onFocusout = (event: FocusEvent): void => {
+    const { close, host } = this.#options;
+    const next = event.relatedTarget as Node | null;
+    if (next && !next.contains(host) && !host.contains(next)) close(false);
+  };
+
   // ── Keyboard ──────────────────────────────────────────────────────────────────────────────────────
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
@@ -294,6 +335,11 @@ export class MenuTree {
     if (event.defaultPrevented) return;
     // Option+Tab moves focus in Safari, so Tab still closes the menus.
     if (event.key !== 'Tab' && hasCommandModifier(event)) return;
+    // Here and not only on `document`, so that an open menu gets the key before the elements around it.
+    if (event.key === 'Escape') {
+      answerEscape(event);
+      return;
+    }
     const { bar, contentSelector, host } = this.#options;
     const target = this.#focusWaiting() ?? (event.target as HTMLElement);
     // Only the inline axis inverts, resolved per keystroke and never cached, so a runtime `dir` flip
@@ -355,13 +401,13 @@ export class MenuTree {
         applyRovingHighlight(items, intent.index);
         break;
       case 'activate':
-        if (!item || isMenuItemDisabled(item)) break;
+        // One press acts once: a held key would run an item of the menu it has just opened.
+        if (event.repeat || !item || isMenuItemDisabled(item)) break;
         if (this.ownedContent(item)) this.open(item, depth + 1, 0);
         else item.click();
         break;
       case 'close':
-        if (event.key !== 'Tab' && depth > 0) this.#stepOut(depth);
-        else this.#options.close(intent.restoreFocus);
+        this.#options.close(intent.restoreFocus);
         break;
     }
   };

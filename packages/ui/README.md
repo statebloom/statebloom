@@ -230,7 +230,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-checkbox`         | none                                                 | `data-invalid`                                                                                                                                                                                                                                                                                                                                                                                                                                 | none                                                                                                                                                | none           |
 | `sb-checkbox-group`   | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
 | `sb-data-list`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
-| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-placement` `data-invalid` `data-dp-input-start` `data-dp-input-end` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
+| `sb-date-picker`      | none                                                 | `data-dp-input` `data-dp-trigger` `data-dp-dialog` `data-dp-day` `data-placement` `data-dp-input-start` `data-dp-input-end` `data-invalid` `data-dp-hint` `data-dp-error` `data-dp-error-field` `data-dp-group` `data-state` `data-dp-prev-month` `data-dp-next-month` `data-date` `data-disabled` `data-in-range` `data-outside` `data-selected` `data-today` `data-dp-clear` `data-dp-range-announcement` `data-dp-presets` `data-dp-preset` | `--sb-control-sm` `--sb-target-min` `--sb-control-md` `--sb-control-lg` `--spacing` `--sb-accent-strong` `--sb-accent-contrast`                     | `sm` `md` `lg` |
 | `sb-declarative-form` | `:state(loading)` `:state(readonly)` `:state(dirty)` | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-border` `--sb-surface-muted`                                                                                                | none           |
 | `sb-empty-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | `lg` `sm`      |
 | `sb-error-state`      | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                                           | none                                                                                                                                                | none           |
@@ -1196,13 +1196,17 @@ another `mode` replaces it.
 
 **One value contract.** Typed entry and calendar selection funnel through the same internal commit,
 so `value` is the same `YYYY-MM-DD` text (or `''` on clear) and a `change` listener cannot tell the two
-routes apart. The calendar is closed and focus is back on the button when `input` and `change` fire.
+routes apart by the value. After a picked day, a preset or Clear, the calendar is closed and focus is back
+on the button when `input` and `change` fire. Typed text leaves the focus where the user put it: Enter
+closes an open calendar and stays in the field, and leaving the picker closes it too.
 
 **Optional bounds.** `min`/`max` (both inclusive, both `YYYY-MM-DD`) are enforced on _both_ routes:
 typed entry rejects an out-of-window date inline, and out-of-window calendar days render
 `aria-disabled="true"` + `data-disabled` and refuse to commit. They are absent by default: this
 primitive imposes no window of its own. They apply in **range mode too** (decision 5, below):
 both endpoints must be in the window.
+When `min` or `max` changes, a typed date that was refused for them is read again: one that fits now is
+committed and reported with `input` and `change`.
 
 **Opt-in.** Without `text-entry` only the calendar trigger renders. With it, `focus()` and a click on
 the label go to the `<input>` and not to the trigger, and `aria-invalid` is set on the field.
@@ -1236,7 +1240,9 @@ dates or none, never an open-ended range. The two-click calendar flow cannot exp
 open-ended range at all, so a value shape only _one_ route can produce would break the shared commit
 path. A half-entered range gets no error: leaving the start field with the end still empty commits
 nothing **and says nothing**; an explicit commit (Enter) names the missing endpoint
-(the `incompleteRange` message). An endpoint that is present but unparseable is flagged either way, since
+(the `incompleteRange` message). From the first edit on, the picker is invalid with that same message while one
+field is empty and the other is not, so a form does not submit a range the fields no longer show. An
+endpoint that is present but unparseable is flagged either way, since
 it is wrong regardless of what the other field holds. The two routes interoperate: a
 typed-but-incomplete start **seeds the calendar's in-progress anchor**, so typing the start and
 clicking one day finishes the range; symmetrically, a first calendar click fills the start field.
@@ -1292,6 +1298,9 @@ The `rangeSelected` message has the wording; it receives the endpoints already f
   checked values for `sb-checkbox-group`; and the draft as JSON for `sb-declarative-form`.
 - **`required`** makes the form invalid with `valueMissing` while there is no value. A slider always
   has one. In a `sb-declarative-form`, `parse` decides.
+- **A slider's user chooses steps counted from `min`**, by pointer and by key, as in a native range input. With a
+  `max` between two steps the last one below it is the largest choice. A value written from code can lie
+  between two steps.
 - **A slider moves a value into `min` and `max`**, and a date picker and a number field keep a value outside
   them and report `rangeUnderflow` or `rangeOverflow`, as the native controls do.
 - **With a native control you wrote inside the tag**, such as an `<input>` in `<sb-input>`, these members read and write that control. It submits and validates itself, and the
@@ -1339,7 +1348,8 @@ enabled item carries it, as native options and radios do; `value` and `values` k
   submits the committed value, so text the picker rejected (`2026-02-30`) is never posted. A rejected
   entry also marks the element invalid through `setValidity` (a custom error carrying the same inline
   message, anchored on the field), so native constraint validation blocks the submit until the field is
-  corrected.
+  corrected. So does a range with a date in one field and nothing in the other, which shows no inline
+  message until Enter.
 - **Current in the listener.** When `input` or `change` fires, the form already holds the reported value
   and validity, so saving or submitting the form from the listener sends what it reports. A `value` written
   there wins over the edit that raised it.
@@ -1444,6 +1454,9 @@ input({ label: 'Search', value: query(), onInput: (text) => query.set(text) });
 Write `value = ''` to clear the code, for example after a refused one. In a template, pass `value` and take
 the code from `onInput` to drive the field; without `value` a render leaves the typed code alone. A smaller
 `length` trims the code, so the element never submits more digits than it has boxes.
+
+A code with fewer digits than `length` is invalid (`validity.patternMismatch`), so the browser does not submit
+the form. An empty field is valid unless it is `required`.
 
 ## `file-input`: files, limits and progress
 

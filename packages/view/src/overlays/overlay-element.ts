@@ -59,7 +59,12 @@ import { declareElement, type ElementContent } from '../element-declaration.js';
 import { watchScrollStop } from '../scroll-stop.js';
 import type { Dispose } from '../signals.js';
 import { focusTransiently } from '../transient-focus.js';
-import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
+import {
+  addOpenModal,
+  notifyOpenModals,
+  removeOpenModal,
+  topmostOpenModal,
+} from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
 import { messageSource, type MessageSource, type OverlayMessages } from '../messages.js';
 
@@ -620,6 +625,7 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
           this.#closeOwnDialog();
           dialog.showModal();
           target.autofocus = autofocus;
+          notifyOpenModals(true);
         }
         focusTook(target);
       });
@@ -706,8 +712,10 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   // Native `cancel` fires on Escape. Always preventDefault so the dialog's own close path is used;
   // only propagate to `#handleClose` when the overlay is not `persistent`. A non-cancelable `cancel` is the
   // browser announcing that it will close the dialog regardless (it allows one veto per user
-  // activation), so it is a real close request even for a `persistent` overlay.
+  // activation), so it is a real close request even for a `persistent` overlay. A `cancel` of the content
+  // bubbles here too, such as the one of a file input whose picker was dismissed, and asks for nothing.
   readonly #handleCancel = (event: Event): void => {
+    if (event.target !== event.currentTarget) return;
     event.preventDefault();
     if (!this.persistent || !event.cancelable) this.#handleClose();
   };
@@ -717,8 +725,10 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   // cancel path did not already handle) completes here without `beforeClose`, since the surface is
   // already hidden. Ignored when the dialog is open again and once the element has let go of it. While a
   // `beforeClose` hook is pending, its `#finishClose` completes the close once; only the hosted toast
-  // stack and live regions leave the hidden dialog now.
-  readonly #handleNativeClose = (): void => {
+  // stack and live regions leave the hidden dialog now. A `close` that bubbled up from the content is not
+  // the dialog's.
+  readonly #handleNativeClose = (event: Event): void => {
+    if (event.target !== event.currentTarget) return;
     if (this.#pendingOwnCloseEvents > 0) {
       this.#pendingOwnCloseEvents--;
       return;

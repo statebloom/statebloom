@@ -51,66 +51,38 @@ export function coalesce<Row>(
     };
   }
 
-  // Sequential fold: walk the burst in arrival order, applying each delta to one evolving
-  // `changes` accumulator (last write wins per position). A `window` fills every position in
-  // its range with its rows (a window is a full-range replacement); a `patch` overwrites only
-  // the positions it names. Whichever delta arrived last always wins for the positions it
-  // touches, matching what the renderer would see if each delta were applied one at a time.
-  const changes = new Map<number, Row | null>();
+  let windowIdx = -1;
+  // The count of the last `patch` or `count`; null while the burst has neither.
   let latestCount: number | null = null;
-  let lastWindow: Extract<ProjectionDelta<Row>, { type: 'window' }> | null = null;
-  let sawWindow = false;
-  let sawRowOrCount = false;
-  for (const d of deltas) {
-    if (d.type === 'window') {
-      sawWindow = true;
-      lastWindow = d;
-      d.rows.forEach((row, i) => changes.set(d.start + i, row));
-    } else if (d.type === 'patch') {
-      sawRowOrCount = true;
-      latestCount = d.count;
-      for (const change of d.changes) changes.set(change.pos, change.row);
-    } else if (d.type === 'count') {
-      sawRowOrCount = true;
-      latestCount = d.count;
-    }
+  for (const [i, d] of deltas.entries()) {
+    if (d.type === 'window') windowIdx = i;
+    else if (d.type !== 'reset') latestCount = d.count;
   }
 
-  if (sawWindow && !sawRowOrCount) return lastWindow;
-  // A `window` delta moves the window start: `applyDeltaToWindow`'s `window` case replaces both
-  // `rows` and `start`. A `patch` cannot move `start`: its case keeps `state.start` and drops every
-  // out-of-window position. Flattening a `window`-plus-`patch`/`count` burst into a single `patch`
-  // (the code below) would therefore discard the window's start move: the emitted patch's positions
-  // would land out-of-window against the renderer's old start and be dropped, leaving the list
-  // rendering the stale window. When a window is present alongside patch/count, this mirrors the
-  // reset branch above: fold from the last window's state through the shared `applyDeltaToWindow`
-  // reducer and emit a `reset`, the only delta shape that can carry a start move.
-  //
-  // This is equivalent to applying the deltas one at a time: `VirtualList.apply()` folds every
-  // delta type, `reset` included, through the same reducer, so the coalesced reset lands on the
-  // same window state as window+patch applied separately. `apply()`'s selection remap treats a
-  // `reset` as "may just be a large scroll, keep selection", which is right for a window move (a
-  // window move is a scroll, not a row removal), and its re-rank slide fires only for `patch`, so a
-  // window move does not animate.
-  if (sawWindow) {
-    let lastWindowIdx = -1;
-    for (let i = deltas.length - 1; i >= 0; i--) {
-      if (deltas[i]?.type === 'window') {
-        lastWindowIdx = i;
-        break;
-      }
-    }
-    const win = deltas[lastWindowIdx] as Extract<ProjectionDelta<Row>, { type: 'window' }>;
-    // Nothing after the last window is itself a window, so only patch/count follow it. `latestCount`
-    // is non-null here (this path requires `sawRowOrCount`); the `?? 0` only satisfies the type. The
-    // seed count covers the case where the only count/patch preceded the window and the window's
-    // case preserved it.
-    let state: WindowState<Row> = {
-      count: latestCount ?? 0,
-      rows: [...win.rows],
-      start: win.start,
-    };
-    for (let i = lastWindowIdx + 1; i < deltas.length; i++) {
+  if (windowIdx >= 0) {
+    const win = deltas[windowIdx] as Extract<ProjectionDelta<Row>, { type: 'window' }>;
+    if (latestCount === null) return win;
+    // A `window` delta moves the window start: `applyDeltaToWindow`'s `window` case replaces both
+    // `rows` and `start`. A `patch` cannot move `start`: its case keeps `state.start` and drops every
+    // out-of-window position. Flattening a `window`-plus-`patch`/`count` burst into a single `patch`
+    // (the code below) would therefore discard the window's start move: the emitted patch's positions
+    // would land out-of-window against the renderer's old start and be dropped, leaving the list
+    // rendering the stale window. When a window is present alongside patch/count, this mirrors the
+    // reset branch above: fold from the last window's state through the shared `applyDeltaToWindow`
+    // reducer and emit a `reset`, the only delta shape that can carry a start move.
+    //
+    // This is equivalent to applying the deltas one at a time: `VirtualList.apply()` folds every
+    // delta type, `reset` included, through the same reducer, so the coalesced reset lands on the
+    // same window state as window+patch applied separately. `apply()`'s selection remap treats a
+    // `reset` as "may just be a large scroll, keep selection", which is right for a window move (a
+    // window move is a scroll, not a row removal), and its re-rank slide fires only for `patch`, so a
+    // window move does not animate.
+    //
+    // Nothing after the last window is itself a window, so only patch/count follow it. The seed count
+    // covers the case where the only count/patch preceded the window and the window's case preserved
+    // it.
+    let state: WindowState<Row> = { count: latestCount, rows: [...win.rows], start: win.start };
+    for (let i = windowIdx + 1; i < deltas.length; i++) {
       const d = deltas[i];
       if (d) state = applyDeltaToWindow(state, d);
     }
@@ -122,6 +94,11 @@ export function coalesce<Row>(
       type: 'reset',
       result: { rows: state.rows as ReadonlyArray<Row>, start: state.start, count: state.count },
     };
+  }
+  // Only patches and counts: the latest row wins at each position.
+  const changes = new Map<number, Row | null>();
+  for (const d of deltas) {
+    if (d.type === 'patch') for (const change of d.changes) changes.set(change.pos, change.row);
   }
   if (changes.size > 0) {
     const sorted: RowPatch<Row>[] = [...changes.entries()]

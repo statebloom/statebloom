@@ -1021,6 +1021,26 @@ describe('OverlayElement: open', () => {
   });
 });
 
+// The browser fires a bubbling `cancel` at a file input whose picker the user dismissed, and it can not be
+// cancelled. No driver can dismiss a real picker, so these dispatch the event (#852).
+describe('OverlayElement: an event of the content is not one of the dialog', () => {
+  it.each([false, true])(
+    'stays open on the cancel and close of a control in the body, persistent %s',
+    (persistent) => {
+      const body = document.createElement('div');
+      const file = document.createElement('input');
+      file.type = 'file';
+      body.append(file);
+      const { element, onClose } = mount({ body, persistent });
+      file.dispatchEvent(new Event('cancel', { bubbles: true }));
+      file.dispatchEvent(new Event('close', { bubbles: true }));
+      expect(dialogOf(element).open).toBe(true);
+      expect(element.open).toBe(true);
+      expect(onClose).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe('OverlayElement: options', () => {
   it('`alert` is an alertdialog and `root-class` styles the dialog', async () => {
     const { element } = mount({ alert: true, rootClass: 'wide' });

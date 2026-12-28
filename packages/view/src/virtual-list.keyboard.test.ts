@@ -2,6 +2,7 @@
 // touching the selection so Space can build a non-contiguous one, Shift extends the range with every
 // move key, and Left/Right move an active cell over the columns, which F2/Enter edit where they can.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { ProjectionDelta } from '@statebloom/boundaries';
 import { type Column, type VirtualList, createVirtualList } from './virtual-list.js';
 
@@ -168,15 +169,57 @@ describe('VirtualList keyboard: Shift extends the range with every move key', ()
   });
 
   it('Shift+PageDown and Shift+PageUp extend by a page', () => {
-    // 100px viewport over 20px rows: a page is 5 rows.
+    // 100px viewport over 20px rows, one of them the header: a page is 4 rows.
     const list = mount({ viewportHeight: 100 });
     list.apply(reset(mkRows(20)));
     list.selectIndex(3);
     key('PageDown', { shiftKey: true });
-    expect(list.selectedRanks).toEqual([3, 4, 5, 6, 7, 8]);
+    expect(list.selectedRanks).toEqual([3, 4, 5, 6, 7]);
     key('PageUp', { shiftKey: true });
     key('PageUp', { shiftKey: true });
     expect(list.selectedRanks).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('VirtualList keyboard: a page', () => {
+  /** The ranks of the rows with a part in view, below the header. */
+  const inView = (): number[] => {
+    const top = container.querySelector('[aria-rowindex="1"]')!.getBoundingClientRect().bottom;
+    const end = container.getBoundingClientRect().top + container.clientHeight;
+    return [...container.querySelectorAll<HTMLElement>('[data-rowindex]')]
+      .filter((row) => {
+        const box = row.getBoundingClientRect();
+        return box.bottom > top + 0.5 && box.top < end - 0.5;
+      })
+      .map((row) => Number(row.dataset.rowindex))
+      .sort((a, b) => a - b);
+  };
+
+  it.each([
+    [200, 20],
+    [210, 20],
+    [400, 36],
+  ])('skips no row in a grid of %i px with rows of %i px', async (height, rowHeight) => {
+    const list = mount({ rowHeight, viewportHeight: height });
+    container.style.height = `${height}px`;
+    list.apply(reset(mkRows(100)));
+    container.focus();
+    const page = Math.floor(height / rowHeight - 1);
+    list.selectIndex(page - 1); // the last row that is whole
+    for (let i = 0; i < 3; i++) {
+      const from = list.selectedRank;
+      await userEvent.keyboard('{PageDown}');
+      expect(list.selectedRank).toBe(from + page);
+      expect([from, from + 1]).toContain(inView()[0]);
+    }
+    list.selectIndex(60);
+    container.scrollTop = 60 * rowHeight; // the first row in view
+    for (let i = 0; i < 3; i++) {
+      const from = list.selectedRank;
+      await userEvent.keyboard('{PageUp}');
+      expect(list.selectedRank).toBe(from - page);
+      expect(inView().at(-1)).toBeGreaterThanOrEqual(from - 1);
+    }
   });
 });
 

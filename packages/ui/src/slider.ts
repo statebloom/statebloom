@@ -17,6 +17,8 @@
 //   Shift+Arrow, Page Up      increment by `largeStep` (default `step * 10`)
 //   Shift+Arrow, Page Down    decrement by `largeStep`
 //   Home / End                the thumb's own min / max
+// Every move ends on a step counted from `min`, so the last one can lie below `max`, as in a native
+// range input. Only code can write a value between two steps; the next key leaves it for a step.
 //
 // RTL note. Direction comes from `resolveTextDirection(this)` per interaction; there is no `dir`.
 //   1. Positions use `inset-inline-start: N%`, so the markup is identical in both directions.
@@ -53,7 +55,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { decimalPlaces, denoise } from './number-steps.js';
+import { denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
@@ -98,7 +100,8 @@ export const sliderDeclaration = /* @__PURE__ */ declareElement({
     mode: { type: ['range', 'single'], default: 'single' },
     min: 0,
     max: 100,
-    /** How far an arrow key moves a thumb. */
+    /** How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`,
+     * so choose a `max` that is on one. */
     step: 1,
     /** How far Page Up, Page Down and Shift with an arrow key move a thumb. Default: ten steps. */
     largeStep: { type: 'number' },
@@ -137,14 +140,13 @@ const sameValue = (a: SliderValue, b: SliderValue): boolean => String(a) === Str
 const clamp = (value: number, min: number, max: number): number =>
   Math.max(min, Math.min(max, value));
 
-/** Snap to the step grid anchored at `min` (the grid keyboard stepping walks), clamp to the
- * bounds, then round away binary noise to the precision `min`/`step` configure (0.1 steps give
- * `0.3`, not `0.30000000000000004`). */
-const quantize = (raw: number, min: number, max: number, step: number): number => {
-  if (!(step > 0)) return clamp(raw, min, max);
-  const snapped = min + Math.round((raw - min) / step) * step;
-  const places = Math.min(100, Math.max(decimalPlaces(step), decimalPlaces(min)));
-  return clamp(Number(snapped.toFixed(places)), min, max);
+/** The step nearest to `raw` that lies from `low` to `high`, on the grid anchored at `base` (the one
+ * keyboard stepping walks), without binary noise (0.1 steps give `0.3`, not `0.30000000000000004`).
+ * It is above `high` when there is no step between the two. */
+const quantize = (raw: number, low: number, high: number, base: number, step: number): number => {
+  if (!(step > 0)) return clamp(raw, low, high);
+  const nearest = denoise(base + Math.round((raw - base) / step) * step, base, step);
+  return clamp(nearest, stepsAround(low, base, step)[1], stepsAround(high, base, step)[0]);
 };
 
 const percentOf = (value: number, min: number, max: number): number =>
@@ -236,6 +238,8 @@ export class SliderElement
   extends /* @__PURE__ */ formControl(/* @__PURE__ */ declaredElement(sliderDeclaration))
 {
   readonly #baseId = `sb-slider-${(sliderSeq += 1)}-thumb`;
+  /** The `pointerId` of the gesture in flight. Another pointer is ignored until it ends. */
+  #pointer: number | null = null;
   /** The thumb a pointer drags. */
   #dragging: 0 | 1 | null = null;
   /** The value when the pointer gesture began. */
@@ -264,6 +268,12 @@ export class SliderElement
 
   protected override get formAnchor(): HTMLElement | null {
     return this.focusTarget;
+  }
+
+  public override disconnectedCallback(): void {
+    // A move or removal releases the pointer capture, and the track hears nothing of it.
+    this.#endDrag();
+    super.disconnectedCallback();
   }
 
   protected override formDisabledChanged(): void {
@@ -370,20 +380,20 @@ export class SliderElement
    * moving it: the disabled check otherwise only runs at the start of a gesture. Pointer capture is
    * released by the browser on the pointer's own `pointerup`. */
   #endDrag(): void {
+    this.#pointer = null;
     this.#dragging = null;
     this.#pendingAt = null;
     this.#gestureStart = null;
   }
 
-  /** Move a thumb and report `input`, unless it stays where it is. */
+  /** Move a thumb to the step nearest to `to` and report `input`, unless it stays where it is. */
   #move(index: 0 | 1, to: number): void {
     const values = this.#values;
     const from = values[index]!;
-    const next = clamp(
-      denoise(to, from, this.step, this.#largeStep, this.min),
-      ...this.#limits(index)
-    );
-    if (next === from) return;
+    if (to === from) return;
+    const [low, high] = this.#limits(index);
+    const next = quantize(to, low, high, this.min, this.step);
+    if (next === from || next > high) return;
     if (values.length === 1) this.value = next;
     else this.value = index === 0 ? [next, values[1]!] : [values[0]!, next];
     this.emit('input');
@@ -414,7 +424,7 @@ export class SliderElement
       this.#direction() === 'rtl' ? (rect?.right ?? 0) - clientX : clientX - (rect?.left ?? 0);
     const ratio = width === 0 ? 0 : clamp(fromInlineStart / width, 0, 1);
     const raw = min + ratio * (max - min);
-    return quantize(raw, min, max, step);
+    return quantize(raw, min, max, min, step);
   }
 
   readonly #onKeydown = (event: KeyboardEvent): void => {
@@ -424,28 +434,31 @@ export class SliderElement
     const [min, max] = this.#limits(index);
     const largeStep = this.#largeStep;
     const delta = event.shiftKey ? largeStep : this.step;
+    const step = this.step > 0 ? this.step : undefined;
+    const moved = (by: number): number =>
+      stepFrom(value, by, { max: this.max, min: this.min, step }) ?? value;
     // The horizontal pair follows the visual axis, so it inverts under RTL. `ArrowUp`/
     // `ArrowDown` (block axis) and `Home`/`End` (first/last in reading order) never do.
     const inlineDelta = this.#direction() === 'rtl' ? -delta : delta;
     let next: number;
     switch (event.key) {
       case 'ArrowRight':
-        next = value + inlineDelta;
+        next = moved(inlineDelta);
         break;
       case 'ArrowLeft':
-        next = value - inlineDelta;
+        next = moved(-inlineDelta);
         break;
       case 'ArrowUp':
-        next = value + delta;
+        next = moved(delta);
         break;
       case 'ArrowDown':
-        next = value - delta;
+        next = moved(-delta);
         break;
       case 'PageUp':
-        next = value + largeStep;
+        next = moved(largeStep);
         break;
       case 'PageDown':
-        next = value - largeStep;
+        next = moved(-largeStep);
         break;
       case 'Home':
         next = min;
@@ -475,8 +488,13 @@ export class SliderElement
   readonly #onPointerDown = (event: PointerEvent): void => {
     if (this.isDisabled() || event.button !== 0) return;
     event.preventDefault();
+    if (this.#pointer !== null && this.#pointer !== event.pointerId) return;
+    this.#pointer = event.pointerId;
     try {
-      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      const track = event.currentTarget as HTMLElement;
+      track.setPointerCapture(event.pointerId);
+      // Only for the gesture, so that a slider at rest has no listener for it.
+      track.addEventListener('lostpointercapture', this.#onPointerUp, { once: true });
     } catch {
       // jsdom and some older browsers lack pointer capture; drag-continue then degrades to nothing
       // once the pointer leaves the track's box, but the click-to-position jump below (the
@@ -505,7 +523,7 @@ export class SliderElement
 
   readonly #onPointerMove = (event: PointerEvent): void => {
     // A hover move with no gesture must not force a layout read.
-    if (this.#dragging === null && this.#pendingAt === null) return;
+    if (event.pointerId !== this.#pointer) return;
     const raw = this.#valueFromClientX(event.clientX);
     if (this.#dragging !== null) {
       this.#move(this.#dragging, raw);
@@ -516,9 +534,10 @@ export class SliderElement
     }
   };
 
-  /** The end of a pointer gesture commits what its moves set. */
+  /** The end of a pointer gesture commits what its moves set. Losing the capture is one too: the track may not
+   * hear of the `pointerup` any more. */
   readonly #onPointerUp = (event: PointerEvent): void => {
-    if (this.#dragging === null && this.#pendingAt === null) return;
+    if (event.pointerId !== this.#pointer) return;
     const start = this.#gestureStart;
     this.#endDrag();
     try {

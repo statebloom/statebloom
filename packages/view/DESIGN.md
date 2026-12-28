@@ -1107,8 +1107,12 @@ to a whole pixel, which keeps the offsets exact. A number is not measured.
 
 The browser lays the page out with a new font before the observer runs. With the old spacer, a viewport
 that grew or a header that shrank can push a position near the end back, so the list prefers the
-position it saw last there. A scroll event can come before the observer's report and asks
-for the height too.
+position it saw last there. The scroll event of a position pushed back can come before the observer's report,
+so a scroll to the end of the range asks for the height too. Any other scroll measures nothing.
+
+A scroll binds rows to hosts only when it brings others into view. The list compares the range and the array
+of rows with those it bound last; all that changes under the same rows has a signal, or a measured height
+that is written on the hosts at once.
 
 Taller rows can push the row with focus out of the rendered range. It would lose its control or editor,
 so the list then keeps as many rows as it had rendered.
@@ -1116,6 +1120,18 @@ so the list then keeps as many rows as it had rendered.
 Firefox does not compute a length in `lh` again when a web font loads and the font is inherited. The
 length is written once more on the document's `loadingdone`. A `FontFace` made from bytes is loaded
 before it is added and fires no event, so Firefox follows it only at the next change of style.
+
+A header that would take more than half of the grid does not stick, or a low grid with wrapped labels would
+show no row whole. The position counts from the first row in both cases, so for every reader such a header
+covers nothing, and the position is below 0 while it is in view. When the grid gets higher or lower, only what
+the position counts from changes, and no row moves on the screen. The size is compared where the list reads the
+height of the container, so no caller has to remember it. A list at its start stays at its start when the header
+gets too high: a reader who made the text larger still sees the header.
+
+Page Down and Page Up read on through a cursor row that is higher than the grid. Page Down was chosen over the
+arrow keys, which go from row to row in every grid a screen reader user knows. `aria-activedescendant` does not
+change meanwhile. A page repeats up to 64 px of the one before, since a line that the edge cuts is not whole on
+either page otherwise.
 
 `ScrollPosition` is how far the rows are scrolled, for every module and for `GridView`. The spacer ends at
 4,000,000 px, below what each browser can lay out; the measured limits stand beside the constant. Rows that
@@ -1380,6 +1396,14 @@ Checkable items and type-ahead live in `menu-level.ts`, so all three menus share
 
 No live region. Opening moves real DOM focus onto the first menu item, and a screen reader's own handling of `role="menu"`, `aria-haspopup` and roving focus announces that transition, as with `menu-element.ts`. A redundant `announce()` call would speak it twice.
 
+## overlays/dismissable-layers.ts
+
+Escape closes the layer that opened last, one per press. Every open `sb-popover`, `sb-tooltip` and menu level (`sb-menu`, `sb-context-menu`, `sb-menubar`) is an entry in one module-level list with one `document` listener. Each used to have a `document` listener of its own, which ran in the order the layers opened, so an outer popover answered before the popover or tooltip in it (#868). A popover that looks for open layers inside itself would also fix those two cases, but it needs a rule for each kind of layer and says nothing about two that are not nested, such as a hovered tooltip beside an open menu.
+
+A layer passes the key on when the focus is in something unrelated, so a search field or a modal dialog on top keeps its Escape. A tooltip never does, because a hovered one must close wherever the focus is (WCAG 1.4.13). Menus and tooltip triggers also hand the key to the list from their own listener, before it bubbles to an element around them that has a use for it, such as a grid. `sb-select` and `sb-combobox` keep the focus in their field and use the key there.
+
+A menu closes when the focus goes to something outside its element, as a popover and a select do (#806). Focus going to nothing or to an element around the menu keeps it open: that is a click on something that takes no focus, or the window losing it. Escape closes such a menu through the list above, since no key reaches its popup then. The handler of an item that opens a dialog or focuses a field moves the focus out itself, so the menu is closed by the time the click reaches it, and it does not take the focus back.
+
 ## overlays/menubar-element.ts
 
 A menubar is a row of top-level commands with roving tabindex across the row and lateral ArrowLeft/ArrowRight traversal between dropdowns while one is open. That lateral traversal is what makes it a single composite widget rather than several independent, adjacent `MenuElement`s.
@@ -1393,6 +1417,8 @@ Nested menu elements are unsupported (#385). An `sb-menu` in a popup has its tri
 The DOM contract. An item owns the `[data-menu-content]` that is its next element sibling, as in the APG menu examples: a top-level item (`[data-menubar-item]`) its dropdown, a `[data-menu-item]` inside a popup its submenu. Both shapes are structurally identical, which lets one recursive walk and one keydown model in `menu-tree.ts` handle a menubar dropdown, a dropdown or context menu and an arbitrarily nested submenu the same way, differing only by a `depth` number. A popup inside its owner would be part of the owner's name from content ("File File" while open), and an owner could not be a `<button>`, whose content cannot be interactive; as siblings, the popup is named by `aria-labelledby` pointing at the owner, and any element can be an item. The pair may be wrapped in one element for layout, such as an `<li>`; `menu-tree.ts` gives that wrapper `role="none"` when it has no role, so it does not separate the `menuitem` from its `menu` or `menubar`. Top-level items are the `[data-menubar-item]` elements outside every popup of the menubar. A level's items are every `[data-menu-item]` whose nearest `[data-menu-content]` is that level's, so they may sit in a `role="group"` while a submenu's items, or those of an `sb-menu` inside the popup, stay out. Owned content is found structurally with `item.nextElementSibling` rather than through a separate submenu-trigger attribute, because ownership is exactly "a menu follows this item".
 
 A top item with no popup is a command. Enter and Space call its `click()`, so it runs through the same listeners as a mouse click (the disabled refusal included), once per press: an auto-repeated keydown does nothing. ArrowDown and ArrowUp never activate.
+
+In all three menus one press of Enter or Space acts once (#865). The first keydown opens the menu and moves the focus into it, so the repeats of a held key arrive at the first item and would run it; after an item ran, they arrive at the trigger and would open the menu again. Both ignore a repeated keydown. The arrow keys still repeat.
 
 Why not `RovingTabindexController`. `roving-tabindex-controller.ts` implements the WAI-ARIA Listbox pattern by default, and its role options cover flat sets such as a toolbar. A menubar also needs `aria-expanded` and submenus, which it has no concept of; it does not wrap, while APG menubars do; and it has no hook for opening a menu on arrow-move or for lateral traversal between adjacent open dropdowns, which is the hard part of this primitive. `menu-element.ts` makes the same call for its single-level roving highlight.
 
@@ -1438,7 +1464,7 @@ The close button is 32×32 CSS px, never under `--sb-target-min` (44px with a co
 
 `flex` and `flex-col` are gated behind Tailwind's `open:` variant (`open:flex open:flex-col`, that is `&[open]`). Chromium's UA stylesheet hides an unopened `<dialog>` with a plain `dialog { display: none; }` type-selector rule; any class selector outranks that on specificity and would keep the dialog laid out, and so hit-testable and visible, after `dialog.close()` removes `open`. Scoping the display utilities to `[open]` avoids the specificity fight: while closed, no author rule sets `display`, so the UA's own `dialog[open] { display: block }` and `dialog { display: none; }` pair governs.
 
-Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `open` cleared from code, removal while open) before `overlay-close` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster-element.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close.
+Open modal dialogs. A dialog opened with `showModal()` is recorded in `open-modals.ts` after focus is placed in it, and dropped on every close route (its own close, a native close, `open` cleared from code, removal while open) before `overlay-close` and focus restore. The toast stack and the announcer regions follow the topmost entry; see `overlays/toaster-element.ts`. A native close that lands while a `beforeClose` hook is pending drops the entry at once, since the surface is already hidden, and the hook still completes the close. The second `showModal()` for a field that restores its caret puts the dialog above the toast stack in the top layer without changing which modal is topmost, so `notifyOpenModals(true)` tells the followers and the toaster shows its stack again (#864).
 
 `open` is a state both sides write (ADR-0041 §6). The dialog opens in the first render that has `open`, `heading` and `body`, so an element that is set up before it is inserted opens as it is inserted, which `dialog()` relies on. Clearing `open` from code closes in the same call, unlike other writes: focus is back when the call returns, and a pending `beforeClose` is dropped. A close by the user keeps `open` true until `beforeClose` has settled, because the dialog is still there and still modal; then it closes the dialog, clears `open`, fires `overlay-close` and restores focus. Focus comes last so that a listener can put the element that `fallbackFocus` names into the page. A disconnected element closes its dialog but keeps `open`, so moving it in the page shows it again.
 
@@ -1487,6 +1513,8 @@ Persistent toasts. A persistent toast is meant to be paired with a durable surfa
 Urgency. `announce()`'s own header reserves `assertive` for interrupting conditions and says a durable, re-readable surface plus a polite announcement is usually right. An error toast is spoken assertively all the same, persistent or not, which is the urgency `role="alert"` gave it. The counter-argument is that an error toast does not time out, so nothing is lost by not interrupting; either way, urgency should change for every error toast together. None of this has been verified against real screen readers.
 
 The `duration` attribute. WCAG 2.2.1 lets a time limit stand when the user can turn it off or extend it, and only the application can offer that setting, so the toaster takes one attribute for the toasts that follow its default. `off` is a word, in line with the rule against a magic duration in `overlays/toast.ts`. A toast's own `duration` wins, because its call site knows its message. An error toast and a toast with an action keep no timer whatever the attribute says: a page-wide number must not start a countdown on them. With `off` a plain success never expires either, so it and a toast that stays until dismissed show side by side. A second plain success waits until the first is dismissed, as a second error does.
+
+Repeats and the bound (#759). A retry or poll loop that calls `toast.error('Sync failed')` would fill the queue with toasts that never expire, to be dismissed one at a time. A toast that equals one in the queue joins it, and is not announced again. Equal includes `duration` and `persistent`, so that a toast with a timer never stands in for one that has to stay. One with an action never joins: two "Archived" toasts undo two different things. Every id a call returned retracts the joined toast, because a loop keeps the first id or the last and the user sees one notice. The toaster remembers the last 1,000 such ids and always the first. A repeat gives a toast on screen its full time again only while nothing else waits, or a loop would keep the others from the screen. Distinct messages are capped at the number the bus buffers. A persistent toast is never dropped, since it reports something that still holds.
 
 Focus not obscured. At 320 by 256 CSS px (1280 by 1024 at 400% zoom) a toast at the top can cover a focused button completely (WCAG 2.4.11). Scroll padding on the page is not a fix the toaster can make: which element scrolls is the application's choice, and padding does nothing for a control that cannot scroll away, such as one at the very top of the page. Moving the stack, which is out of flow, changes no layout of the page. It moves once and stays, rather than returning when focus moves on, so it does not jump on every Tab. The trigger is more than half of the control and not all of it, because a sliver of a button does not show which one has focus. Only `:focus-visible` counts: a pointer user's toast stays at the top. An `IntersectionObserver` cut down to the stack's box reports a control that gets under it later, through a scroll or a drawer sliding in, without a listener on every scroll. `toaster-element.obscured.test.ts` measures this with `elementFromPoint`.
 

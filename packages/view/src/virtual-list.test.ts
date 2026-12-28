@@ -41,6 +41,12 @@ const reset = (start: number, rows: Row[], count: number): ProjectionDelta<Row> 
   result: { rows, start, count },
 });
 
+/** The ranks of the rows shown, in the order of the DOM. */
+const shownRanks = (): number[] =>
+  [...container.querySelectorAll<HTMLElement>('[data-rowindex]')].map((row) =>
+    Number(row.dataset.rowindex)
+  );
+
 afterEach(() => {
   currentList?.destroy();
   currentList = undefined;
@@ -67,6 +73,21 @@ describe('VirtualList — ARIA grid + virtualization', () => {
 
     list.destroy();
     expect(document.querySelector('[aria-live="polite"]')).toBeNull(); // sibling cleaned up
+  });
+
+  it('shows no row past the end when the count falls below the loaded rows', () => {
+    const list = mount();
+    list.apply(reset(2, mkRows(2, 5), 10));
+    list.apply({ type: 'count', count: 4 });
+    expect(shownRanks()).toEqual([2, 3]);
+    expect(container.getAttribute('aria-rowcount')).toBe('5');
+    list.apply({ type: 'patch', changes: [{ pos: 2, row: null }], count: 3 });
+    expect(shownRanks()).toEqual([]);
+    list.apply({ type: 'count', count: 1 });
+    expect(shownRanks()).toEqual([]);
+    // The rows are still loaded, so they show again with a higher count, as after one delta for both.
+    list.apply({ type: 'count', count: 10 });
+    expect(shownRanks()).toEqual([3, 4, 5, 6]);
   });
 
   it('renders the window as an ARIA grid sized to the full result set', () => {

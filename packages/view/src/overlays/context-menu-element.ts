@@ -418,6 +418,8 @@ export class ContextMenuElement extends HTMLElementBase {
     // preventDefault matters for Space (page scroll) and Enter (implicit form submission if the
     // trigger ever sits inside a form).
     event.preventDefault();
+    // The press that ran an item is still held when the focus comes back here.
+    if (isButtonActivation && event.repeat) return;
     if (this.open) this.close(false);
     // No pointer position on any keyboard path: anchor on the trigger's own box.
     this.pointerRef = null;

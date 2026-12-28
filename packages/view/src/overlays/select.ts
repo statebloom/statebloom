@@ -80,6 +80,7 @@ import {
 import { scrollActiveIntoView } from './list-active-index.js';
 import { isPointerAction } from './pointer-highlight.js';
 import { listenOutsidePointer } from './popover-visibility.js';
+import { TypeAhead } from '../type-ahead.js';
 
 /** A registered item, as the root sees it: its current value, resolved label, and DOM node (for
  * scroll-into-view and DOM-order sorting). Supplied by `SelectItemElement` on registration. */
@@ -166,6 +167,8 @@ let selectSeq = 0;
  * id; it is replaced, and any other id is the author's and is kept. */
 const GENERATED_ID = /^sb-select-\d+-(?:content|opt-\d+|trigger)$/;
 
+const isDisabled = (option: HTMLElement): boolean => option.hasAttribute('disabled');
+
 function claimId(part: HTMLElement, generated: string): void {
   if (part.id === generated || (part.id !== '' && !GENERATED_ID.test(part.id))) return;
   part.id = generated;
@@ -210,11 +213,12 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   // value.
   readonly #itemsByValue = new Map<string, SelectItemHandle[]>();
   readonly #optionIds = new Map<string, string>();
+  /** The registered items in DOM order, until one registers or leaves; a moved item does both. */
+  #ordered: readonly SelectItemHandle[] | null = null;
   #reconcilePending = false;
   #trigger: HTMLElement | null = null;
   #content: HTMLElement | null = null;
-  #typeahead = '';
-  #typeaheadTimer: ReturnType<typeof setTimeout> | undefined = undefined;
+  readonly #typeAhead = new TypeAhead();
   #contextProvider: ContextProvider<SelectContext> | null = null;
 
   readonly #context: SelectContext = this.#createContext();
@@ -359,13 +363,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.removeEventListener('click', this.#onLabelClick, true);
     this.#labels.disconnect();
     // Come back closed, like the combobox. Left `true`, `#openSig` would make the next
-    // `#setOpen(true)` early-return without reinstalling the outside listener disposed below. Reset
-    // directly rather than via `#setOpen(false)`, which would move focus to the trigger.
-    this.#openSig.set(false);
-    this.#highlightedSig.set(null);
-    this.#disposeOutside?.();
-    this.#disposeOutside = null;
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
+    // `#setOpen(true)` early-return without reinstalling the outside listener that closing disposes.
+    this.#close();
+    this.#typeAhead.reset();
     this.disconnectHost();
   }
 
@@ -455,21 +455,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   /** Recompute the effective disabled state (own attribute or inherited form-disabled). Becoming
    * disabled while open makes the root inert at once: the listbox closes and its open-state resources
-   * (outside listener, anchor, highlight, typeahead buffer) are released without moving focus; the
+   * (outside listener, anchor, highlight, type-ahead run) are released without moving focus; the
    * user did not ask to leave the trigger. */
   #syncDisabled(): void {
     const disabled = this.isDisabled();
     this.#disabledSig.set(disabled);
     this.syncForm();
     if (!disabled) return;
-    this.#openSig.set(false);
-    this.#highlightedSig.set(null);
-    this.#disposeOutside?.();
-    this.#disposeOutside = null;
-    this.#anchor.stop();
-    this.#typeahead = '';
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
-    this.#typeaheadTimer = undefined;
+    this.#close();
+    this.#typeAhead.reset();
   }
 
   /** The registered item carrying `value`. */
@@ -489,17 +483,18 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   }
 
   /** Registered items in DOM order (robust to registration order via `compareDocumentPosition`). */
-  #orderedItems(): SelectItemHandle[] {
-    return [...this.#items].sort((a, b) =>
+  #orderedItems(): readonly SelectItemHandle[] {
+    return (this.#ordered ??= [...this.#items].sort((a, b) =>
       // DOCUMENT_POSITION_FOLLOWING is set when `b` follows `a` in the document → `a` sorts first.
       (a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
         ? -1
         : 1
-    );
+    ));
   }
 
   #registerItem(handle: SelectItemHandle): () => void {
     this.#items.add(handle);
+    this.#ordered = null;
     // An item re-registers when its value changes, so the key it was added under is fixed here.
     const value = handle.value();
     const sameValue = this.#itemsByValue.get(value);
@@ -512,6 +507,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     if (this.#selectedSet.peek().has(value)) this.syncForm();
     return () => {
       this.#items.delete(handle);
+      this.#ordered = null;
       const remaining = this.#itemsByValue.get(value)?.filter((item) => item !== handle) ?? [];
       if (remaining.length > 0) this.#itemsByValue.set(value, remaining);
       else this.#itemsByValue.delete(value);
@@ -523,7 +519,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
 
   /** After an item leaves, drop any selected value no registered item carries any more, so the form
    * value and the trigger label cannot disagree (the trigger shows the placeholder for an
-   * unresolvable value). Deferred to a microtask because a keyed re-order or a move of the
+   * unresolvable value), and likewise the highlight, so `aria-activedescendant` names no removed
+   * option. Deferred to a microtask because a keyed re-order or a move of the
    * whole select unregisters and re-registers its items synchronously within the same task; only a
    * value still unmatched afterwards is really gone. No `change` event: this is not a user commit. */
   #scheduleReconcile(): void {
@@ -532,10 +529,12 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     queueMicrotask(() => {
       this.#reconcilePending = false;
       if (!this.isConnected) return;
+      const highlighted = this.#highlightedSig.peek();
+      if (highlighted !== null && !this.#itemsByValue.has(highlighted)) {
+        this.#highlightedSig.set(null);
+      }
       const selected = this.#selectedSig.peek();
-      const present = new Set<string>();
-      for (const item of this.#items) present.add(item.value());
-      const kept = selected.filter((value) => present.has(value));
+      const kept = selected.filter((value) => this.#itemsByValue.has(value));
       if (kept.length === selected.length) return;
       this.#show(kept);
     });
@@ -575,17 +574,25 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       this.#highlightedSig.set(start);
       this.#disposeOutside ??= listenOutsidePointer(
         (target) => this.contains(target),
-        () => this.#setOpen(false)
+        () => this.#close()
       );
       this.#anchor.start();
       this.#scrollHighlightedIntoView();
     } else {
-      this.#highlightedSig.set(null);
-      this.#disposeOutside?.();
-      this.#disposeOutside = null;
-      this.#anchor.stop();
+      this.#close();
       this.#trigger?.focus();
     }
+  }
+
+  /** Close the list and release what only an open one holds, leaving focus where it is. Escape, a
+   * choice and the trigger give focus back to the trigger through `#setOpen(false)`; a close because
+   * focus or a press went elsewhere must not. */
+  #close(): void {
+    this.#openSig.set(false);
+    this.#highlightedSig.set(null);
+    this.#disposeOutside?.();
+    this.#disposeOutside = null;
+    this.#anchor.stop();
   }
 
   #select(value: string): void {
@@ -646,29 +653,27 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
     this.#scrollHighlightedIntoView();
   }
 
-  #typeaheadMatch(char: string): void {
-    if (this.#disabledSig.peek()) return;
-    this.#typeahead += char.toLowerCase();
-    if (this.#typeaheadTimer !== undefined) clearTimeout(this.#typeaheadTimer);
-    this.#typeaheadTimer = setTimeout(() => {
-      this.#typeahead = '';
-    }, 500);
+  #typeaheadMatch(event: KeyboardEvent): void {
+    const items = this.#orderedItems();
+    const open = this.#openSig.peek();
     // On a closed single select a match is selected, so a disabled item cannot be one.
-    const selects = !this.#multipleSig.peek() && !this.#openSig.peek();
-    const match = this.#orderedItems().find(
-      (item) =>
-        !(selects && item.disabled()) && item.label().toLowerCase().startsWith(this.#typeahead)
+    const selects = !open && !this.#multipleSig.peek();
+    const from = open ? this.#highlightedSig.peek() : (this.#selectedSig.peek()[0] ?? null);
+    const index = this.#typeAhead.match(
+      event,
+      items.map((item) => item.element),
+      items.findIndex((item) => item.value() === from),
+      selects ? isDisabled : undefined
     );
-    if (!match) return;
-    if (this.#openSig.peek()) {
-      this.#highlightedSig.set(match.value());
-      this.#scrollHighlightedIntoView();
-    } else if (this.#multipleSig.peek()) {
-      this.#setOpen(true);
-      this.#highlightedSig.set(match.value());
-    } else {
-      this.#select(match.value());
+    const match = index === null ? undefined : items[index]?.value();
+    if (match === undefined) return;
+    if (selects) {
+      this.#select(match);
+      return;
     }
+    this.#setOpen(true);
+    this.#highlightedSig.set(match);
+    this.#scrollHighlightedIntoView();
   }
 
   /** Close the list from a key that leaves it: a single select commits the highlighted option first
@@ -695,8 +700,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       case 'ArrowUp':
         event.preventDefault();
         if (!open) this.#setOpen(true);
-        else if (event.altKey) this.#commitAndClose();
-        else this.#moveHighlight(-1);
+        else if (!event.altKey) this.#moveHighlight(-1);
+        // A held chord that just opened the list must not choose from it.
+        else if (!event.repeat) this.#commitAndClose();
         break;
       case 'PageDown':
         if (open) {
@@ -724,13 +730,15 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
         break;
       case 'Enter':
       case ' ': {
-        // Space with an active type-ahead buffer is a search character, not a select (APG note).
-        if (event.key === ' ' && this.#typeahead !== '') {
+        // Space in a running type-ahead search is a search character, not a select (APG note).
+        if (event.key === ' ' && this.#typeAhead.takes(event)) {
           event.preventDefault();
-          this.#typeaheadMatch(' ');
+          this.#typeaheadMatch(event);
           break;
         }
         event.preventDefault();
+        // One press acts once: a held key would choose from the list it has just opened.
+        if (event.repeat) break;
         if (!open) {
           this.#setOpen(true);
           break;
@@ -753,7 +761,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       default:
         if (event.key.length === 1) {
           event.preventDefault();
-          this.#typeaheadMatch(event.key);
+          this.#typeaheadMatch(event);
         }
         break;
     }
@@ -762,7 +770,7 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
   readonly #onFocusout = (event: FocusEvent): void => {
     const next = event.relatedTarget as Node | null;
     if (next && this.contains(next)) return; // focus stayed inside the compound
-    if (this.#openSig.peek()) this.#setOpen(false);
+    if (this.#openSig.peek()) this.#close();
   };
 
   /** Whether a registered, enabled item carries `value`, the condition for submitting it. */
@@ -873,8 +881,9 @@ export class SelectTriggerElement extends SelectPartElement {
   /** The selected label, or `null` while there is none. */
   #label: string | null = null;
   readonly #childObserver = new MutationObserver(() => this.#readChildren());
-  // The author's own `tabindex` (or `null`), restored when the root is re-enabled.
-  #authoredTabindex: string | null = null;
+  // The author's own `tabindex` (or `null`), restored when the root is re-enabled. Read on the first
+  // connect only: from then on the attribute holds what `sync` wrote.
+  #authoredTabindex: string | null | undefined = undefined;
   #labelText: Computed<string | null> | undefined = undefined;
 
   constructor() {
@@ -921,7 +930,9 @@ export class SelectTriggerElement extends SelectPartElement {
   }
 
   protected override onContext(context: SelectContext): () => void {
-    this.#authoredTabindex = this.getAttribute('tabindex');
+    if (this.#authoredTabindex === undefined) {
+      this.#authoredTabindex = this.getAttribute('tabindex');
+    }
     // Static aria/role + focusability (APG "Select-Only Combobox": the trigger is the combobox).
     this.ariaDefaults.set('role', 'combobox');
     this.setAttribute('aria-haspopup', 'listbox');

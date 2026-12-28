@@ -62,7 +62,12 @@ import { repeat } from '../repeat.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { subscribeOpenModals, topmostOpenModal } from '../open-modals.js';
-import { subscribeToastRetractions, subscribeToasts, type ToastMessage } from './toast.js';
+import {
+  MAX_BUFFERED_TOASTS,
+  subscribeToastRetractions,
+  subscribeToasts,
+  type ToastMessage,
+} from './toast.js';
 import {
   InstanceMessages,
   messageSource,
@@ -70,6 +75,7 @@ import {
   type ToasterMessages,
 } from '../messages.js';
 import { upgradeProperties } from '../upgrade-properties.js';
+import { focusTransiently } from '../transient-focus.js';
 import { togglePlatformPopover } from './popover-visibility.js';
 import { announce, mountAnnouncer } from '../announcer.js';
 
@@ -85,6 +91,9 @@ const AUTO_DISMISS_MS = 5000;
  * it is not cut off the instant the finger leaves the screen. */
 const TOUCH_GRACE_MS = 3000;
 
+/** How many ids of repeated toasts a toaster keeps for `toast.retract`; the oldest is dropped first. */
+const MAX_REPEAT_IDS = 1000;
+
 /** The length that the ranges `a1`–`a2` and `b1`–`b2` share. */
 const overlap = (a1: number, a2: number, b1: number, b2: number): number =>
   Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
@@ -96,6 +105,18 @@ function staysUntilDismissed(toast: ToastMessage): boolean {
   if (toast.persistent) return true;
   if (toast.duration !== undefined) return false;
   return toast.type === 'error' || toast.action !== undefined;
+}
+
+/** Whether `toast` says and does the same as `queued`, so that a user needs only one of them. */
+function isRepeat(queued: ToastMessage, toast: ToastMessage): boolean {
+  return (
+    queued.message === toast.message &&
+    queued.type === toast.type &&
+    queued.duration === toast.duration &&
+    queued.persistent === toast.persistent &&
+    !queued.action &&
+    !toast.action
+  );
 }
 
 // Inline declarations on the hosted stack that undo the UA `[popover]` rule (`inset: 0`,
@@ -137,6 +158,10 @@ const TYPE_CLASS: Record<ToastMessage['type'], string> = {
  * (`activate`, via `syncVisible` from `add`, `dismiss` and reconnect), never while merely queued, so
  * a duration doesn't run out before a toast is ever shown.
  *
+ * A toast without an action that equals one in the queue joins it: one toast, one announcement, one
+ * dismissal, and the ids of both retract it. At most 20 toasts wait, persistent ones not counted; the
+ * oldest is dropped.
+ *
  * ```html
  * <sb-toaster duration="10000"></sb-toaster>
  * <sb-toaster duration="off"></sb-toaster>
@@ -155,6 +180,8 @@ export class ToasterElement extends HTMLElementBase {
     if (this.isConnected) this.requestRender();
   });
   private toasts: ToastMessage[] = [];
+  /** The id of each toast that joined an equal one, with the id of that one. */
+  private readonly repeats = new Map<number, number>();
   #duration: number | 'off' = AUTO_DISMISS_MS;
   /** Running auto-dismiss timers, with the time each ends at (to keep the remainder while hidden). */
   private readonly timers = new Map<
@@ -227,7 +254,9 @@ export class ToasterElement extends HTMLElementBase {
     // without the user clicking dismiss: wire the retraction channel to the same `dismiss` path the
     // dismiss button uses, so both routes stay in lockstep (clear timer, remove from the render list,
     // re-render).
-    this.unsubscribeRetract = subscribeToastRetractions(this.dismiss);
+    this.unsubscribeRetract = subscribeToastRetractions((id) =>
+      this.dismiss(this.repeats.get(id) ?? id)
+    );
     this.instanceMessages.connect();
     this.unsubscribeOpenModals = subscribeOpenModals(this.followOpenModal);
     document.addEventListener('visibilitychange', this.handleVisibilityChange);
@@ -292,6 +321,8 @@ export class ToasterElement extends HTMLElementBase {
     for (const grace of this.touchGrace.values()) clearTimeout(grace);
     this.touchGrace.clear();
     this.touched.clear();
+    this.hovered.clear();
+    this.focused.clear();
     this.origin = null;
     this.setListening(false);
     // `host` is `null` on every path here, so this drops a top-layer promotion: a stack reconnected
@@ -301,11 +332,19 @@ export class ToasterElement extends HTMLElementBase {
 
   /** Keeps the toaster inside the topmost open modal dialog while one is open, and puts it back where
    * it was once none is. */
-  private readonly followOpenModal = (): void => {
+  private readonly followOpenModal = (raised = false): void => {
     const modal = topmostOpenModal();
     if (modal) {
       const parent = this.parentNode;
-      if (parent === modal) return;
+      if (parent === modal) {
+        const stack = raised ? this.stack() : null;
+        if (stack) {
+          // Showing it again is what puts it above the dialog.
+          togglePlatformPopover(stack, false);
+          this.syncTopLayer();
+        }
+        return;
+      }
       if (this.home === null && parent !== null) this.home = { next: this.nextSibling, parent };
       this.host = modal;
       this.relocate(modal, null);
@@ -396,7 +435,24 @@ export class ToasterElement extends HTMLElementBase {
   }
 
   private readonly add = (toast: ToastMessage): void => {
+    const same = this.toasts.find((queued) => isRepeat(queued, toast));
+    if (same) {
+      this.repeats.set(toast.id, same.id);
+      if (this.repeats.size > MAX_REPEAT_IDS) {
+        this.repeats.delete(this.repeats.keys().next().value!);
+      }
+      // It is news again, so it gets its full time. Not while another toast waits for it to go: a loop
+      // would keep that one from the screen.
+      if (this.visibleToasts().length === this.toasts.length) this.resumeTimer(same);
+      return;
+    }
     this.toasts = [...this.toasts, toast];
+    const visible = this.visibleToasts();
+    const waiting = this.toasts.filter((queued) => !queued.persistent && !visible.includes(queued));
+    if (waiting.length > MAX_BUFFERED_TOASTS) {
+      this.dismiss(waiting[0]!.id);
+      return;
+    }
     // A toast queued behind the visible one activates later, once it becomes visible.
     this.syncVisible();
     this.requestRender();
@@ -422,6 +478,9 @@ export class ToasterElement extends HTMLElementBase {
     this.hovered.delete(id);
     this.focused.delete(id);
     this.endTouch(id);
+    for (const [repeat, kept] of this.repeats) {
+      if (kept === id) this.repeats.delete(repeat);
+    }
     // Dismissing a visible toast exposes the next queued one (if any): activate it now, not when it
     // was originally queued.
     this.syncVisible();
@@ -451,10 +510,13 @@ export class ToasterElement extends HTMLElementBase {
     return this.querySelector<HTMLElement>(`[data-toast-id="${id}"] button`);
   }
 
-  private moveFocus(target: HTMLElement, options?: FocusOptions): void {
+  private moveFocus(
+    target: HTMLElement,
+    focus: (target: HTMLElement) => void = (el) => el.focus()
+  ): void {
     this.movingFocus = true;
     try {
-      target.focus(options);
+      focus(target);
     } finally {
       this.movingFocus = false;
     }
@@ -483,15 +545,11 @@ export class ToasterElement extends HTMLElementBase {
       if (this.focusIsOutside()) return;
     }
     const fallback = host ?? document.querySelector<HTMLElement>('main, [role="main"]');
-    if (fallback === null) {
-      (document.activeElement as HTMLElement | null)?.blur();
-      return;
+    if (fallback !== null) {
+      this.moveFocus(fallback, focusTransiently);
+      if (this.focusIsOutside()) return;
     }
-    if (!fallback.hasAttribute('tabindex')) {
-      fallback.setAttribute('tabindex', '-1');
-      fallback.addEventListener('blur', () => fallback.removeAttribute('tabindex'), { once: true });
-    }
-    this.moveFocus(fallback, { preventScroll: true });
+    (document.activeElement as HTMLElement | null)?.blur();
   }
 
   /** F6 (and Escape inside the stack): in when focus is outside, back out when it is inside. */
@@ -668,8 +726,8 @@ export class ToasterElement extends HTMLElementBase {
     }
   };
 
-  // A touch or pen press on a toast holds it like a hover does, since neither has a pointer to leave
-  // or enter: the hold ends TOUCH_GRACE_MS after the last lift. A mouse press is covered by hover.
+  // A touch or pen press on a toast holds it like a hover does: the hold ends TOUCH_GRACE_MS after the
+  // last lift. A mouse press is covered by hover.
   private readonly handlePointerDown = (toast: ToastMessage, event: PointerEvent): void => {
     if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
     clearTimeout(this.touchGrace.get(toast.id));
@@ -700,11 +758,13 @@ export class ToasterElement extends HTMLElementBase {
   // an action button) isn't cut off; leaving restarts the full configured duration rather than
   // tracking remaining time, the common toast UX pattern. Keyboard focus inside the toast (a user who
   // tabbed to its action) holds it the same way (WCAG 2.2.1 Timing Adjustable); the timer restarts
-  // only once neither the pointer nor focus is on it.
+  // only once neither the pointer nor focus is on it. A touch is no hover, and mouse events cannot tell:
+  // after a tap an engine sends `mouseenter`, and no `mouseleave` until something else is tapped (#758).
   private readonly hovered = new Set<number>();
   private readonly focused = new Set<number>();
 
-  private readonly handlePointerEnter = (id: number): void => {
+  private readonly handlePointerEnter = (id: number, event: PointerEvent): void => {
+    if (event.pointerType === 'touch') return;
     this.hovered.add(id);
     this.clearTimer(id);
   };
@@ -808,8 +868,8 @@ export class ToasterElement extends HTMLElementBase {
         data-toast-type=${toast.type}
         role="status"
         aria-live="off"
-        @mouseenter=${() => this.handlePointerEnter(toast.id)}
-        @mouseleave=${() => this.handlePointerLeave(toast)}
+        @pointerenter=${(event: PointerEvent) => this.handlePointerEnter(toast.id, event)}
+        @pointerleave=${() => this.handlePointerLeave(toast)}
         @pointerdown=${(event: PointerEvent) => this.handlePointerDown(toast, event)}
         @pointerup=${() => this.handlePointerUp(toast)}
         @pointercancel=${() => this.handlePointerUp(toast)}

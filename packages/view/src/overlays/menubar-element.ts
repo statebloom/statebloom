@@ -152,8 +152,11 @@ export class MenubarElement extends HTMLElementBase {
     );
   }
 
+  // Nothing to do when closed: the handler of an item has moved the focus out, which closed the menu, and
+  // keeps it.
   #closeAll(focusTop: boolean): void {
-    this.#tree?.closeFrom(0);
+    if (!this.#tree?.isOpen) return;
+    this.#tree.closeFrom(0);
     this.#disposeOutside?.();
     this.#disposeOutside = null;
     if (focusTop) this.#topItems()[this.#activeTopIndex]?.focus();
@@ -225,11 +228,13 @@ export class MenubarElement extends HTMLElementBase {
       case 'Enter':
       case ' ':
         event.preventDefault();
+        // One press acts once.
+        if (event.repeat) break;
         this.#setActiveTop(index);
-        // A top item with no menu is a command: run it as a click does, once per press. The tree's
-        // capture listener refuses a disabled one.
+        // A top item with no menu is a command: run it as a click does. The tree's capture listener
+        // refuses a disabled one.
         if (this.#tree?.ownedContent(item)) this.#openTopMenu(index, 'first');
-        else if (!event.repeat) item.click();
+        else item.click();
         break;
       case 'ArrowDown':
         event.preventDefault();

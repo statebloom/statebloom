@@ -148,6 +148,7 @@ function closeCell<Row>(s: VListState<Row>): void {
   const cell = s.entered;
   if (cell === null) return;
   s.entered = null;
+  s.keptRows = -Infinity;
   flushMutations(s);
   parkControls(s, cell);
   s.cellObserver.takeRecords();

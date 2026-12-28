@@ -14,6 +14,8 @@ import {
 } from './vlist-editing.js';
 import { isSelectionEmpty } from './vlist-identity.js';
 import { keymapAction, pressPreview } from './vlist-keymap.js';
+import { clamp } from './vlist-layout.js';
+import { followViewport, scrollTo } from './vlist-rows.js';
 import {
   clearSelection,
   extendSelection,
@@ -25,7 +27,15 @@ import {
   toggleSelectionFromPointer,
 } from './vlist-selection.js';
 import { columnOf } from './vlist-shown.js';
-import { announce, rowAt, viewportHeight, type VListState } from './vlist-state.js';
+import {
+  announce,
+  coveredHeight,
+  isRendered,
+  rowAt,
+  scrollIntoView,
+  viewportHeight,
+  type VListState,
+} from './vlist-state.js';
 
 /** The lists whose key-press overrun has been reported (see {@link reportKeypressOverrun}). */
 const overrunReported = new WeakSet<object>();
@@ -234,6 +244,44 @@ function isSelectionKey(e: KeyboardEvent): boolean {
   );
 }
 
+/**
+ * The positions with the start and with the end of the cursor row in view, which Page Down and Page Up read
+ * between, or null when the row fits the grid. A header that scrolls away is read with the first row: no other
+ * key gets to one that cannot be operated.
+ */
+function readingOf<Row>(s: VListState<Row>): readonly [start: number, end: number] | null {
+  const height = viewportHeight(s);
+  const rank = s.selected.peek();
+  const withHeader = rank === 0 && !s.headerSticks;
+  const start = withHeader ? -s.headerHeight : s.layout.offsetOf(rank);
+  const end = Math.max(start, s.layout.offsetOf(rank + 1) - height + coveredHeight(s));
+  return height > 0 && (end > start || withHeader) ? [start, end] : null;
+}
+
+/**
+ * Page Down or Page Up in a cursor row that is higher than the grid scrolls through the row before it moves on.
+ * Returns whether it did, or whether there is no row to move on to. A page repeats the last lines of the one
+ * before, because a line that the edge cut is whole only there.
+ */
+function readOn<Row>(s: VListState<Row>, down: boolean): boolean {
+  const offset = s.scroll.now();
+  const rank = s.selected.peek();
+  // The height of a row that grows is known once it is rendered.
+  if (s.growth && !isRendered(s, rank)) {
+    scrollIntoView(s, rank);
+    followViewport(s);
+  }
+  const reading = readingOf(s);
+  if (reading === null) return false;
+  const [start, end] = reading;
+  // The browser rounds a position to its own pixels.
+  if (down ? offset > end - 1 : offset < start + 1) return rank === (down ? s.count - 1 : 0);
+  const room = viewportHeight(s) - coveredHeight(s);
+  const page = room - Math.min(room / 4, 64);
+  scrollTo(s, clamp(down ? offset + page : offset - page, start, end));
+  return true;
+}
+
 /** The grid's own key map, for a key {@link handleKeydown} decided the grid owns. */
 function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   if (runKeymapKey(s, e) || (!s.selectable && isSelectionKey(e))) return;
@@ -305,9 +353,13 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
   }
   let page = 0;
   if (e.key === 'PageDown' || e.key === 'PageUp') {
+    if (!e.shiftKey && readOn(s, e.key === 'PageDown')) {
+      e.preventDefault();
+      return;
+    }
     page =
       s.growth?.page(e.key === 'PageDown') ??
-      Math.max(1, s.layout.rowsIn(viewportHeight(s), s.selected.peek()));
+      Math.max(1, Math.floor((viewportHeight(s) - coveredHeight(s)) / s.layout.heightOf(0)));
   }
   const moves: Record<string, number> = {
     ArrowDown: 1,
@@ -333,6 +385,9 @@ function runGridKey<Row>(s: VListState<Row>, e: KeyboardEvent): void {
     return;
   }
   selectIndex(s, s.selected.peek() + delta);
+  // Upwards, a row higher than the grid is read from its end.
+  const reading = e.key === 'PageUp' && readingOf(s);
+  if (reading) scrollTo(s, reading[1]);
 }
 
 /** How far (CSS px) a touch or pen contact may travel and still count as a tap rather than a pan. */

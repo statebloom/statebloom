@@ -221,6 +221,24 @@ describe.each(['sb-table', 'sb-virtual-list'] as const)('a relative row height o
     expect(committed).toHaveBeenCalledExactlyOnceWith(104, 'done');
   });
 
+  it.each(['an open editor', 'focus in a cell'])(
+    'shows as few rows as fit again after the height changed with %s',
+    async (use) => {
+      const element = await mount(tag, { overscan: 0, rowHeight: 36 }, '600px');
+      if (use === 'an open editor') {
+        element.selectIndex(2);
+        element.beginEdit('status');
+      } else rowOf(element, 2).querySelector('button')!.focus();
+      element.rowHeight = 30;
+      await element.updateComplete;
+      await userEvent.keyboard('{Escape}');
+      expect(document.activeElement).toBe(gridOf(element));
+      element.style.height = '120px';
+      await frames();
+      expect(rowsOf(element)).toHaveLength(4); // three below the header, and one for a cut row
+    }
+  );
+
   it('changes `rowHeight` in place', async () => {
     const element = await mount(tag, { rowHeight: 36 });
     gridOf(element).scrollTop = 100 * 36 + 18;
@@ -453,7 +471,7 @@ describe('createVirtualList and createTable', () => {
     expect(asked).toHaveBeenLastCalledWith(50, 70);
     await userEvent.click(row);
     await userEvent.keyboard('{PageDown}');
-    expect(list.selectedRank).toBe(72);
+    expect(list.selectedRank).toBe(71); // 19 rows below the header
     list.destroy();
   });
 });

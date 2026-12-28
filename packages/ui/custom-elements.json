@@ -3639,7 +3639,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
               "default": "6",
               "fieldName": "length"
             },
@@ -3770,7 +3770,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
               "default": "6"
             },
             {
@@ -5796,7 +5796,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves a thumb.",
+              "description": "How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`, so choose a `max` that is on one.",
               "default": "1",
               "fieldName": "step"
             },
@@ -5960,7 +5960,7 @@
               "type": {
                 "text": "number"
               },
-              "description": "How far an arrow key moves a thumb.",
+              "description": "How far an arrow key moves a thumb. The user can only choose values on the steps counted from `min`, so choose a `max` that is on one.",
               "default": "1"
             },
             {
