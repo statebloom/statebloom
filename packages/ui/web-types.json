@@ -2536,7 +2536,7 @@
             },
             {
               "name": "length",
-              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+              "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
               "default": "6",
               "value": {
                 "kind": "plain",
@@ -2626,7 +2626,7 @@
               },
               {
                 "name": "length",
-                "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code.",
+                "description": "How many digits the code has, and how many boxes are drawn. Six is common for a login code. A code with fewer is invalid.",
                 "type": "number"
               },
               {

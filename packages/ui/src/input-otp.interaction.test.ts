@@ -258,3 +258,61 @@ describe('input OTP markup that was copied', () => {
     expect(reactionErrors).toEqual([]);
   });
 });
+
+describe('input OTP with part of a code', () => {
+  function mountInForm(options: Partial<InputOtpElement>) {
+    const form = document.createElement('form');
+    document.body.append(form);
+    const posted: unknown[] = [];
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      posted.push(...new FormData(form).values());
+    });
+    const element = Object.assign(document.createElement('sb-input-otp'), {
+      label: 'Code',
+      length: 4,
+      name: 'code',
+      ...options,
+    });
+    form.append(element, document.createElement('button'));
+    return { element, form, input: element.querySelector('input')!, posted };
+  }
+
+  it('is invalid and not submitted, until the last digit is typed', async () => {
+    const { element, form, input, posted } = mountInForm({ required: true });
+    expect(element.validity.valueMissing).toBe(true);
+    await userEvent.click(input);
+    await userEvent.keyboard('12{Enter}');
+    expect(element.checkValidity()).toBe(false);
+    expect(element.validity.patternMismatch).toBe(true);
+    await userEvent.click(form.querySelector(':scope > button')!);
+    expect(posted).toEqual([]);
+    await userEvent.click(input);
+    // A letter is dropped by the element, which writes the field itself.
+    await userEvent.keyboard('3x{Enter}');
+    expect(posted).toEqual([]);
+    await userEvent.keyboard('4{Enter}');
+    expect(element.checkValidity()).toBe(true);
+    await expect.poll(() => posted).toEqual(['1234']);
+  });
+
+  it('is valid while empty and not required, and again once it is emptied', async () => {
+    const { element, input } = mountInForm({});
+    expect(element.checkValidity()).toBe(true);
+    await userEvent.click(input);
+    await userEvent.keyboard('1');
+    expect(element.checkValidity()).toBe(false);
+    await userEvent.keyboard('{Backspace}');
+    expect(element.checkValidity()).toBe(true);
+  });
+
+  it('follows a value and a length written from code in the same call', () => {
+    const { element } = mountInForm({});
+    element.value = '123';
+    expect(element.checkValidity()).toBe(false);
+    element.length = 3;
+    expect(element.checkValidity()).toBe(true);
+    element.length = 6;
+    expect(element.checkValidity()).toBe(false);
+  });
+});
