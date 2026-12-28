@@ -79,6 +79,16 @@ describe('options', () => {
     expect(mount('<zz-field amount=""></zz-field>').amount).toBeNull();
   });
 
+  it.each(['', '  '])('reads an empty number (%j) as an absent attribute', async (empty) => {
+    const element = mount(`<zz-field label="A" rows="${empty}" maxlength="${empty}"></zz-field>`);
+    await task();
+    expect([element.rows, element.maxLength]).toEqual([3, undefined]);
+    expect(input(element).hasAttribute('maxlength')).toBe(false);
+    element.setAttribute('rows', '0');
+    expect(element.rows).toBe(0);
+    expect(codes()).toEqual([]);
+  });
+
   it('is typed from the declaration', () => {
     type Equals<A, B> =
       (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

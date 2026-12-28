@@ -51,7 +51,8 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
   /**
    * Convert the raw attribute string to `T`. Omit to use the built-in conversion selected by
    * `typeof default` (boolean presence, `Number`, string passthrough); the built-in number path
-   * rejects a non-finite result instead of producing `NaN`, with no `validate` required. A thrown
+   * rejects a non-finite result instead of producing `NaN`, with no `validate` required, and reads an
+   * empty attribute as an absent one. A thrown
    * `parse` (a converter failure) is handled by the same malformed-input policy as a `validate`
    * rejection, below.
    *

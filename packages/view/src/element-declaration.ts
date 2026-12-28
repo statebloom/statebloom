@@ -393,9 +393,7 @@ function resolveProp(
     choices,
     conversion: {
       default: undefined,
-      parse:
-        prop.parse ??
-        ((raw) => (nullable && raw.trim() === '' ? undefined : builtinParseAttr(raw, sample))),
+      parse: prop.parse ?? ((raw) => builtinParseAttr(raw, sample)),
       ...(validate && { validate: validate as (value: ViewPropValue | undefined) => boolean }),
     },
     default: prop.default ?? (nullable ? null : undefined),

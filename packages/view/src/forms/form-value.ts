@@ -117,10 +117,11 @@ function formView<T>(
   definition: FormViewDefinition<T>
 ): CustomElementConstructor {
   const options = (): FormValueOptions<T> => definition.activeOptions.formAssociated.options;
-  const parse = (text: string): T => {
+  /** `undefined` for an empty number, which shows the default. */
+  const parse = (text: string): T | undefined => {
     const own = options();
     return own.parse === undefined
-      ? (builtinParseAttr(text, own.default as ViewPropValue) as T)
+      ? (builtinParseAttr(text, own.default as ViewPropValue) as T | undefined)
       : own.parse(text);
   };
   const stringify = (value: T): string => options().stringify?.(value) ?? String(value);
@@ -301,7 +302,7 @@ function formView<T>(
 
     protected override restoreFormState(state: string | null): void {
       if (state === null) return;
-      let value: T;
+      let value: T | undefined;
       try {
         value = parse(state);
       } catch {

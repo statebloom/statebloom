@@ -21,11 +21,16 @@ export function camelToKebab(name: string): string {
 
 /** Built-in raw→value conversion for a {@link ViewPropDeclaration} that omits `parse`, dispatching
  * on `typeof default`: boolean is presence, number runs through `Number` and throws on a non-finite
- * result, string passes through. Only ever called with `raw !== null` (the caller,
+ * result, string passes through. An empty number is `undefined`: it counts as absent, as `min=""` does
+ * on an `<input>`, where `Number('')` would make it 0. Only ever called with `raw !== null` (the caller,
  * `coerceDeclaredAttr`, handles attribute removal itself). */
-export function builtinParseAttr(raw: string, defaultValue: ViewPropValue): ViewPropValue {
+export function builtinParseAttr(
+  raw: string,
+  defaultValue: ViewPropValue
+): ViewPropValue | undefined {
   if (typeof defaultValue === 'boolean') return true; // presence-only: reached only when raw !== null
   if (typeof defaultValue === 'number') {
+    if (raw.trim() === '') return undefined;
     const parsed = Number(raw);
     if (!Number.isFinite(parsed)) {
       throw new Error(`"${raw}" does not parse to a finite number`);
@@ -102,7 +107,7 @@ export function coerceDeclaredAttr<T extends ViewPropValue | undefined>(
 ): T {
   if (raw === null) return declaration.default;
 
-  let parsed: T;
+  let parsed: T | undefined;
   try {
     parsed =
       declaration.parse !== undefined
@@ -118,6 +123,7 @@ export function coerceDeclaredAttr<T extends ViewPropValue | undefined>(
     );
   }
 
+  if (parsed === undefined) return declaration.default; // as if the attribute were not there
   if (declaration.validate !== undefined && !declaration.validate(parsed)) {
     return handleInvalidAttr(
       ctx,

@@ -366,7 +366,7 @@ defineView({
   props: {
     label: 'Volume', // bare default — shorthand for `{ default: 'Volume' }`
     // A validated number: the built-in numeric parse rejects a non-finite result (instead of
-    // producing NaN), and `validate` adds a domain-specific range check on top.
+    // producing NaN) and reads `volume=""` as absent, and `validate` adds a range check on top.
     volume: {
       default: 50,
       validate: (v) => v >= 0 && v <= 100,

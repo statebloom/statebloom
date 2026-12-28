@@ -323,6 +323,20 @@ describe('development', () => {
   });
 });
 
+it('reads an empty number in the `value` attribute as an absent one', () => {
+  const Stars = defineView({
+    tag: freshTag('stars'),
+    formAssociated: formValue({ default: 3 }),
+    state: () => ({}),
+    template: () => html``,
+  });
+  const el: ElementOf<typeof Stars> = new Stars();
+  el.setAttribute('value', '5');
+  expect(el.value).toBe(5);
+  el.setAttribute('value', '');
+  expect(el.value).toBe(3);
+});
+
 it('types the element, the host and the options from the default', () => {
   const Level = defineView({
     tag: freshTag('typed-field'),

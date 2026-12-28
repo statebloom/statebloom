@@ -351,9 +351,11 @@ describe('the limits', () => {
 it('reads its attributes as plain numbers and a wrong one as its default', () => {
   const host = document.createElement('div');
   host.innerHTML = `<sb-number-input label="A" value="1234.5" min="0" locale="de"></sb-number-input>
-    <sb-number-input label="B" value=""></sb-number-input>`;
+    <sb-number-input label="B" value="" min="" max=" " step=""></sb-number-input>`;
   document.body.append(host);
   const [first, second] = host.querySelectorAll('sb-number-input');
   expect([first!.value, first!.querySelector('input')!.value]).toEqual([1234.5, '1.234,5']);
   expect(second!.value).toBeNull();
+  second!.value = 1.5; // empty limits are none
+  expect(second!.validity.valid).toBe(true);
 });

@@ -104,7 +104,8 @@ not exist. Names of the types and the helper are left to #559.
   text option may accept one through its property. No attribute accepts JSON.
 - **A boolean is false by default,** because an attribute can only add. An option that is on by default
   is renamed for its opposite: `dismissable` becomes `persistent`, and `online` becomes `offline`.
-- **An invalid attribute value gives the default** and a coded diagnostic in development.
+- **An invalid attribute value gives the default** and a coded diagnostic in development. An empty number
+  (`min=""`) counts as absent, as in HTML, and gives the default without a diagnostic.
 - **An element with a required option missing renders nothing,** and development reports the missing
   names after the pending render, so a host may set properties one at a time. This applies to the
   attribute form (§4). A missing accessible name is reported (#566) and never stops a form field from
