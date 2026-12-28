@@ -1,6 +1,7 @@
 // @vitest-environment node
 //
-// Fragment navigation through `createHistoryNavigator`, observed in a real Chromium page
+// Fragment navigation through `createHistoryNavigator`, observed in a real Chromium page, and what
+// engines could differ in (the last block) in Chromium, Firefox and WebKit
 // (geometry and scroll position, not `scrollTo` call counts). The router source is bundled by Vite
 // and served from a loopback HTTP origin together with a tall fixture document, so the History API,
 // the platform's fragment semantics, scroll restoration and the Navigation API are the real ones.
@@ -10,7 +11,14 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser, type BrowserContext, type Page } from '@playwright/test';
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type BrowserContext,
+  type Page,
+} from '@playwright/test';
 import { build } from 'vite';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -858,5 +866,78 @@ describe('createHistoryNavigator — a fragment naming an <a name> anchor, in a 
       return document.activeElement?.getAttribute('name') ?? document.activeElement?.tagName;
     });
     expect(focused).toBe('legacy');
+  });
+});
+
+const requested = process.env['STATEBLOOM_ENGINES']?.split(',').map((engine) => engine.trim());
+const engines = Object.entries({ chromium, firefox, webkit }).filter(
+  ([engine]) => requested?.includes(engine) ?? true
+);
+
+describe.each(engines)('createHistoryNavigator in %s', (_engine, type) => {
+  let engineBrowser: Browser | undefined;
+  let enginePage: Page;
+
+  beforeAll(async () => {
+    engineBrowser = await type.launch({ timeout: scaled(30_000) });
+  }, scaled(60_000));
+  afterAll(async () => {
+    await engineBrowser?.close().catch(() => undefined);
+  }, scaled(30_000));
+  beforeEach(async () => {
+    enginePage = await engineBrowser!.newPage({ viewport: { width: 800, height: 600 } });
+    await enginePage.goto(`${origin}/repro?q=1#target`, { timeout: scaled(30_000) });
+    await enginePage.waitForFunction(() => 'routerUnderTest' in globalThis, undefined, {
+      timeout: scaled(30_000),
+    });
+  }, scaled(60_000));
+  afterEach(async () => {
+    await enginePage.close();
+  }, scaled(30_000));
+
+  it('navigate("") drops the fragment and starts at the top', async () => {
+    const seen = await enginePage.evaluate(async () => {
+      const under = (globalThis as unknown as { routerUnderTest: Under }).routerUnderTest;
+      const nav = under.createHistoryNavigator();
+      scrollTo(0, 900);
+      nav.navigate('');
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return {
+        focused: document.activeElement?.id,
+        hash: nav.getLocation().hash,
+        scrollY,
+        url: location.pathname + location.search + location.hash,
+      };
+    });
+    expect(seen).toEqual({ focused: '', hash: '', scrollY: 0, url: '/repro?q=1' });
+  });
+
+  it('leaves a tabindex only on a target that took focus, until it blurs', async () => {
+    const seen = await enginePage.evaluate(async () => {
+      const under = (globalThis as unknown as { routerUnderTest: Under }).routerUnderTest;
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="hid" hidden>Panel</div><div id="inert" inert>Inert</div>'
+      );
+      const nav = under.createHistoryNavigator();
+      const after = async (id: string) => {
+        nav.navigate(`#${id}`);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const target = document.getElementById(id)!;
+        return [target.getAttribute('tabindex'), document.activeElement === target];
+      };
+      const hid = await after('hid');
+      const inert = await after('inert');
+      const target = await after('target');
+      (document.activeElement as HTMLElement).blur();
+      const blurred = document.getElementById('target')!.getAttribute('tabindex');
+      return { blurred, hid, inert, target };
+    });
+    expect(seen).toEqual({
+      blurred: null,
+      hid: [null, false],
+      inert: [null, false],
+      target: ['-1', true],
+    });
   });
 });

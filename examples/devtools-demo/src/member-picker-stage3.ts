@@ -18,8 +18,8 @@
 // builds; ejecting means this class must provide that host itself. Rather than hand-writing a
 // second `addController`/`hostConnected` fan-out (duplicating `defineView`'s internal one), this
 // composes the headless `MountHost` (the same `ReactiveControllerHost` every owned `mount*`
-// controller in the app uses) purely to satisfy the controller's lifecycle hooks; painting stays
-// driven by this element's own `effect`, like `defineView`'s internal render effect.
+// controller in the app uses). The host paints: every render goes through its `requestUpdate()`, so
+// the controller hears of each one in `hostUpdated` and keeps one option in the tab order.
 import { effect, html, render, signal, type Dispose } from '@statebloom/view';
 import { MountHost, RovingTabindexController } from '@statebloom/view/controllers';
 import { filterMembers, type Member } from './member-data';
@@ -45,30 +45,14 @@ export class MemberPickerElement extends HTMLElement {
   private readonly membersId = `${MEMBER_PICKER_STAGE3_TAG}-members-${++pickerCount}`;
   private config: MemberPickerConfig | undefined;
   private dispose: Dispose | undefined;
-  private readonly host = new MountHost(() => {});
+  private readonly host = new MountHost(() => this.paint());
 
-  /** The options setter (the audited input handshake). */
-  set options(config: MemberPickerConfig) {
-    this.config = config;
-    this.requestRender();
-  }
-
-  connectedCallback(): void {
-    // Connect the host before anything is attached to it. With zero controllers this fans out to
-    // nothing, but it flips `connected`, so a controller added after this point gets its
-    // `hostConnected` acquire edge immediately from `addController`, once real DOM exists (see the
-    // ordering note below).
-    this.host.connect();
-    // The same effect→render wiring as `defineView`'s internal render effect: reads `this.query()`
-    // (subscribing) and repaints whenever it or `options` changes. Runs synchronously here,
-    // so real light-DOM children exist by the time the controller below reads them.
-    this.dispose = effect(() => this.requestRender());
+  constructor() {
+    super();
     // The same controller and the same container/items accessors as stage 2; only the host it
     // attaches to differs (the composed `MountHost` above, not a `defineView`-generated element).
-    // Constructed after the render above (unlike stage 2's self-attach in `state()`) because this
-    // class's `hostConnected` fan-out is driven by `addController`, not a framework-managed order,
-    // and the roles/tabindex `RovingTabindexController` applies on acquire need the `[data-list]`/
-    // `[data-option]` nodes to be in the DOM already.
+    // Created once per element, as in stage 2's `state()`: the host connects and disconnects it with
+    // the element, so a move to another parent does not add a second one.
     new RovingTabindexController(this.host, {
       container: () => this.querySelector('[data-list]'),
       items: () => [...this.querySelectorAll<HTMLElement>('[data-option]')],
@@ -76,6 +60,23 @@ export class MemberPickerElement extends HTMLElement {
       // handler in the template; both go through `select`.
       onActivate: (index) => this.select(index),
     });
+  }
+
+  /** The options setter (the audited input handshake). */
+  set options(config: MemberPickerConfig) {
+    this.config = config;
+    this.host.requestUpdate(); // does nothing before the element is connected
+  }
+
+  connectedCallback(): void {
+    // The same signal→render wiring as `defineView`'s internal render effect: it repaints whenever
+    // `query` changes. The host ignores the first run, since it is not connected yet, and paints once
+    // when it connects.
+    this.dispose = effect(() => {
+      this.query();
+      this.host.requestUpdate();
+    });
+    this.host.connect();
   }
 
   disconnectedCallback(): void {
@@ -95,7 +96,7 @@ export class MemberPickerElement extends HTMLElement {
     if (member) this.config?.onSelect(member);
   }
 
-  private readonly requestRender = (): void => {
+  private paint(): void {
     const filtered = this.visibleMembers();
     render(
       html`
@@ -127,7 +128,7 @@ export class MemberPickerElement extends HTMLElement {
       `,
       this
     );
-  };
+  }
 }
 
 if (!customElements.get(MEMBER_PICKER_STAGE3_TAG)) {

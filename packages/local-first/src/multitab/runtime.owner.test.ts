@@ -12,7 +12,7 @@ import { loadIntents } from '../intent/store.js';
 import type { StoreCore, StoreEvent, StoreRequest } from '../protocol.js';
 import { SchemaDowngradeError } from '../schema-downgrade.js';
 import { readSchemaVersion } from '../store-meta.js';
-import { StoreOwnerError } from '../store-owner.js';
+import { OWNER_ERROR_EVENT, StoreOwnerError } from '../store-owner.js';
 import { ClientSchemaError } from '../client-schema-error.js';
 import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { createFollower } from './follower.js';
@@ -220,6 +220,7 @@ describe('createLeader when its own boot fails for another reason', () => {
       const { failure, message } = new Refusal();
       expect(ownTab).toEqual([{ kind: 'error', message, context: { failure } }]);
       expect(eventsFor('tab-b')).toEqual([]); // the next leader answers it
+      await waitFor(() => onEnd.mock.calls.length > 0);
       expect(onEnd).toHaveBeenCalledOnce();
       errors.mockRestore();
     }
@@ -411,6 +412,112 @@ function storeCore(engine: PgliteEngine, handled: string[], sent: string[], sche
     };
   };
 }
+
+// `createStoreCore` closes its engine before it reports a refused boot. A core of your own may keep it
+// open until the `dispose`, and two engines must not have one directory open.
+describe('a leader whose own boot is refused', () => {
+  const SCHEMA_ERROR = new SchemaDowngradeError();
+  const refusals: [string, StoreEvent][] = [
+    ['another user', OWNER_ERROR_EVENT],
+    [
+      'an older schema version',
+      {
+        kind: 'error',
+        message: SCHEMA_ERROR.message,
+        context: { failure: SCHEMA_ERROR.failure },
+      },
+    ],
+  ];
+
+  /** Tab A, whose core `refusal` refuses, and tab B, which waits for the lock. A's core answers its
+   * `dispose` once `closed` resolves. */
+  function twoTabs(refusal: StoreEvent, closed: Promise<void>) {
+    const bus = createChannelBus();
+    const locks = makeFakeLockManager();
+    const log: string[] = [];
+    const events: StoreEvent[] = [];
+    const [a, b] = (['a', 'b'] as const).map((name) => {
+      const runtime = createMultiTabRuntime({
+        channel: bus.open(),
+        createCore: (emit) => {
+          log.push(`${name} creates its core`);
+          return {
+            dispose: async () => {},
+            async handle(req) {
+              if (req.kind === 'boot') emit(name === 'a' ? refusal : READY);
+              if (req.kind !== 'dispose') return;
+              if (name === 'a') await closed;
+              log.push(`${name} closed its core`);
+              emit({ kind: 'closed' });
+            },
+          };
+        },
+        dataDir: 'memory://notes',
+        emitToTab: (event) => {
+          if (name === 'a') events.push(event);
+        },
+        locks,
+      });
+      runtime.handleTabRequest(bootAs(`user-${name}`));
+      return runtime;
+    });
+    return { a: a!, b: b!, events, log };
+  }
+  const IN_ORDER = ['a creates its core', 'a closed its core', 'b creates its core'];
+
+  it.each(refusals)(
+    'for %s passes the lock on after a core that closes at once',
+    async (_why, refusal) => {
+      const { b, log } = twoTabs(refusal, Promise.resolve());
+      await waitFor(() => log.length === 3);
+      expect(log).toEqual(IN_ORDER);
+      await b.dispose();
+    }
+  );
+
+  it.each(refusals)(
+    'for %s passes the lock on only once a core that closes late has closed',
+    async (_why, refusal) => {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      const { b, log } = twoTabs(refusal, promise);
+      await waitFor(() => false, 5);
+      expect(log).toEqual(['a creates its core']);
+      resolve();
+      await waitFor(() => log.length === 3);
+      expect(log).toEqual(IN_ORDER);
+      await b.dispose();
+    }
+  );
+
+  it('passes the lock on when closing the core fails', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { b, log } = twoTabs(OWNER_ERROR_EVENT, Promise.reject(new Error('close failed')));
+    await waitFor(() => log.length === 2);
+    expect(log).toEqual(['a creates its core', 'b creates its core']);
+    await b.dispose();
+    error.mockRestore();
+  });
+
+  it('answers what its tab asks meanwhile, a dispose included, once the core has closed', async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    const { a, b, events, log } = twoTabs(OWNER_ERROR_EVENT, promise);
+    await waitFor(() => events.some(isOwnerError));
+    a.handleTabRequest({ kind: 'evict', reason: 'teardown', scope: { workspaceId: WS } });
+    a.handleTabRequest({ kind: 'dispose' });
+    const disposed = a.dispose();
+    await waitFor(() => false, 5);
+    expect(events.filter((e) => e.kind === 'closed')).toEqual([]);
+    expect(log).toEqual(['a creates its core']);
+
+    resolve();
+    await disposed;
+    await waitFor(() => log.length === 3);
+    expect(log).toEqual(IN_ORDER);
+    // The core's own, and one for each request.
+    expect(events.filter((e) => e.kind === 'closed')).toHaveLength(3);
+    await b.dispose();
+  });
+});
 
 describe('createMultiTabRuntime with tabs of different users', () => {
   let engine: PgliteEngine | undefined;

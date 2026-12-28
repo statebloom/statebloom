@@ -225,6 +225,10 @@
   const close = () => {
     panel.hidden = true;
   };
+  /** An answer may come after focus has left the search; it is shown when focus comes back. */
+  const open = () => {
+    panel.hidden = !form.contains(document.activeElement);
+  };
   const say = (text: string) => {
     status.textContent = text;
     message.textContent = text;
@@ -259,7 +263,7 @@
     );
     // The results are their own visible text; only "no results" needs the message line.
     message.hidden = results.length > 0;
-    panel.hidden = false;
+    open();
   };
 
   let latest = 0;
@@ -283,7 +287,7 @@
       if (mine !== latest) return;
       list.replaceChildren();
       say('Search is not available: the search index is written by the site build.');
-      panel.hidden = false;
+      open();
     }
   };
 
@@ -298,19 +302,21 @@
   // Enter must not reload the page with `?q=`; the results are already live.
   form.addEventListener('submit', (event) => event.preventDefault());
   input.addEventListener('focus', () => {
-    if (input.value.trim() !== '' && list.childElementCount > 0) panel.hidden = false;
+    if (input.value.trim() !== '' && status.textContent !== '') open();
   });
 
   form.addEventListener('keydown', (event) => {
+    // An arrow key with a modifier selects text, or belongs to the browser or the system.
+    const isPlain = !(event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
     const links = resultLinks();
     const at = links.indexOf(document.activeElement as HTMLAnchorElement);
     if (event.key === 'Escape') {
       event.preventDefault();
       clear();
-    } else if (event.key === 'ArrowDown' && links.length > 0 && !panel.hidden) {
+    } else if (event.key === 'ArrowDown' && isPlain && links.length > 0 && !panel.hidden) {
       event.preventDefault();
       links[Math.min(at + 1, links.length - 1)]!.focus();
-    } else if (event.key === 'ArrowUp' && at >= 0) {
+    } else if (event.key === 'ArrowUp' && isPlain && at >= 0) {
       event.preventDefault();
       (at === 0 ? input : links[at - 1]!).focus();
     }

@@ -287,7 +287,7 @@ new RovingTabindexController(host, {
 
 In `member-picker-stage3.ts` a hand-written element owns a `MountHost` and attaches the same controller
 with the same accessors. The element calls `host.connect()` and `host.disconnect()` from its own
-lifecycle callbacks, and paints through its own effect. The façade is then short:
+lifecycle callbacks, and paints in the host's render callback. The façade is then short:
 
 ```ts
 export function mountMemberPicker(container: HTMLElement, config: MemberPickerConfig): Dispose {

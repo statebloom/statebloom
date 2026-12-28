@@ -21,10 +21,10 @@
 // in an ended tab, but not before the core has closed: the tab terminates the worker on `closed`.
 //
 // A tab ends when its user is refused (as a follower, or as a leader whose own boot the core
-// refused), when `createCore` throws or when the store is wiped: it gives up the election lock, so it
-// never leads this dataDir again, closes its channel, and from then on answers only what a handle waits
-// on: `ping` with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`, `subscribeSyncState`, `emit`, `evict`,
-// `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
+// refused, once that core has closed), when `createCore` throws or when the store is wiped: it gives
+// up the election lock, so it never leads this dataDir again, closes its channel, and from then on
+// answers only what a handle waits on: `ping` with `pong`, `dispose`, `wipe`, `inspect`, `subscribe`,
+// `subscribeSyncState`, `emit`, `evict`, `evict-project` and `confirmAccess` with `closed` (the store is gone for this tab), and a `sync` with a failed ack. A
 // `wipe` gets the failure of the wipe that ended the tab first, if it failed: the data may still be
 // there.
 import { isBrowserStorage } from '../data-dir.js';
@@ -119,6 +119,8 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
   let started = false;
   let disposing: Promise<void> | undefined;
   let ended = false;
+  // Set while a leader whose own boot was refused closes its core; resolves once this tab has ended.
+  let ending: Promise<void> | undefined;
   let wipeFailure: string | undefined;
   let dataDir = deps.dataDir ?? 'memory://';
   let scope = dataDir; // what the locks and the channel are named after
@@ -185,6 +187,9 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
         createCore,
         locks,
         onEnd: end,
+        onRefused: (afterEnd) => {
+          ending = afterEnd;
+        },
         scope,
         store: store && {
           entry: {
@@ -401,6 +406,10 @@ export function createMultiTabRuntime(deps: MultiTabRuntimeOptions): MultiTabRun
       }
       if (ended) {
         answerClosed(req);
+        return;
+      }
+      if (ending) {
+        void ending.then(() => answerClosed(req));
         return;
       }
       if (req.kind === 'dispose') {

@@ -8,6 +8,7 @@ import { redact } from './redact.js';
 import {
   decodeTraceContext,
   encodeTraceContext,
+  recordGauge,
   sampleTrace,
   traced,
   type TraceEvent,
@@ -107,6 +108,20 @@ describe('createTraceAggregator', () => {
     agg.flush();
     expect(batches.map((b) => b.length)).toEqual([2, 1]);
     expect(JSON.stringify(batches)).not.toContain('Ada Lovelace');
+  });
+
+  it('keeps gauge samples out of the histograms and still exports them', async () => {
+    const batches: Array<ReadonlyArray<TraceEvent>> = [];
+    const agg = createTraceAggregator({ export: (b) => batches.push(b), maxKeys: 1 });
+    recordGauge('worker', 'queued', 7, agg.sink, { enabled: true });
+    await traced('worker', 'query', {}, agg.sink, async () => 1, { enabled: true });
+    recordGauge('worker', 'queued', 9, agg.sink, { enabled: true });
+    expect(agg.stats().map((s) => [s.boundary, s.op, s.run.count])).toEqual([
+      ['worker', 'query', 1],
+    ]);
+    expect(agg.percentile('worker', 'queued', 99)).toBeUndefined();
+    agg.flush();
+    expect(batches.map((b) => b.map(({ op }) => op))).toEqual([['queued', 'query', 'queued']]);
   });
 
   it('keeps no events when no export is configured', () => {

@@ -43,7 +43,8 @@ export default defineConfig({
 That's the whole integration — no other configuration. The plugin is `apply: 'serve'`, so it only
 runs in the dev server; `vite build` includes none of it (see "Production safety" below). It
 transforms every module under a `src/` directory whose source calls `defineView(` (or
-`defineView<State>(`); a workspace dependency's `dist/` output is left alone. Nothing else needs to change in
+`defineView<State>(`); a workspace dependency's `dist/` output is left alone, also when the
+project itself sits below a directory named `src`. Nothing else needs to change in
 how components are authored.
 
 ### Where the HMR boundary is

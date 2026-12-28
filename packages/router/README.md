@@ -136,7 +136,7 @@ heading. A consuming application does this when wiring its router loop.
 **Focus target.** `'default'` is the container's `<h1>` (override with `headingSelector`), falling
 back to the container itself. The element is made programmatically focusable without joining the
 tab order: `tabindex="-1"` is injected only if it is not already focusable, and removed again on
-blur, so no permanent attribute is left on your markup. Focus is set with `preventScroll: true` so
+blur, or at once when the element cannot take focus, so no permanent attribute is left on your markup. Focus is set with `preventScroll: true` so
 the focus move never fights scroll restoration.
 
 **Per-route override (no reimplementation needed).** `RouteTransitionMeta.focus` accepts:
@@ -183,6 +183,7 @@ same way, against the current entry, by the URL standard's relative-reference ru
 | Target       | From `/projects/one?q=old#intro` | Rule                                                |
 | ------------ | -------------------------------- | --------------------------------------------------- |
 | `?q=new`     | `/projects/one?q=new`            | Query-only keeps the path, drops the fragment.      |
+| (empty)      | `/projects/one?q=old`            | Keeps the path and the query, drops the fragment.   |
 | `#section`   | `/projects/one?q=old#section`    | Fragment-only keeps the path and the query.         |
 | `../sibling` | `/sibling`                       | `.`/`..` segments are normalized.                   |
 | `two`        | `/projects/two`                  | A relative path replaces the base's last segment.   |
@@ -283,7 +284,7 @@ destination view. As the
 platform does, the navigator also moves the sequential-focus starting point to the target, so the next
 Tab continues from the section and not from the link that was activated: the target gets focus with
 `preventScroll` (no second scroll), and `tabindex="-1"` is injected only when it is not already
-focusable and removed again on blur. There
+focusable and removed again on blur, or at once when the target cannot take focus (a `hidden` one). There
 is no retry or polling. Pinned by
 `navigator.scroll.test.ts` and, against real Chromium geometry, `navigator.browser.test.ts`.
 

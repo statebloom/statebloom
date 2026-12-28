@@ -675,7 +675,7 @@ the "explicit register over module side effect" convention of the devtools demo'
 component:
 
 ```ts
-import { defineView, html } from '@statebloom/view';
+import { createRef, defineView, html, nothing, ref } from '@statebloom/view';
 import { createLazyComponent } from '@statebloom/view/async';
 
 // A module-scope singleton: every consumer that might trigger this load (multiple mounted host
@@ -688,13 +688,28 @@ const lazyWidget = createLazyComponent(async () => {
 
 defineView({
   tag: 'widget-host',
-  state: () => ({}),
-  template: () => {
-    if (lazyWidget.loading()) return html`<p role="status" aria-live="polite">Loading…</p>`;
-    if (lazyWidget.error() !== undefined)
-      return html`<p role="alert">Couldn't load the widget.</p>`;
-    if (lazyWidget.data() !== undefined) return html`<big-widget-tag></big-widget-tag>`;
-    return html`<button type="button" @click=${() => void lazyWidget.load()}>Load</button>`;
+  state: () => {
+    const region = createRef<HTMLDivElement>();
+    const load = () => {
+      // A click during a load, such as the prefetch below, joins it.
+      lazyWidget.load().then(
+        () => region.value?.focus(),
+        () => {} // the template shows the error
+      );
+    };
+    return { load, region };
+  },
+  template: ({ load, region }) => {
+    if (lazyWidget.data() !== undefined)
+      return html`<div tabindex="-1" ${ref(region)}><big-widget-tag></big-widget-tag></div>`;
+    const loading = lazyWidget.loading();
+    const failed = !loading && lazyWidget.error() !== undefined;
+    // One button in every state before the widget: replacing or disabling it would drop focus.
+    return html`
+      ${loading ? html`<p role="status" aria-live="polite">Loading…</p>` : nothing}
+      ${failed ? html`<p role="alert">Couldn't load the widget.</p>` : nothing}
+      <button type="button" aria-disabled=${loading ? 'true' : 'false'} @click=${load}>Load</button>
+    `;
   },
 });
 

@@ -28,6 +28,7 @@ import {
   type InputLatencyOptions,
   type InputLatencyStats,
 } from '@statebloom/view/latency-budget';
+import { isPanelShortcut } from './modifier-keys.js';
 import { ensureRenderHudStyles } from './styles.js';
 
 /**
@@ -101,11 +102,7 @@ export class RenderHudElement extends HTMLElementBase {
   }
 
   private readonly onGlobalKeyDown = (event: KeyboardEvent): void => {
-    if (
-      event.altKey &&
-      event.shiftKey &&
-      (event.code === 'KeyP' || event.key.toLowerCase() === 'p')
-    ) {
+    if (isPanelShortcut(event, 'p')) {
       event.preventDefault();
       this.toggle();
     }

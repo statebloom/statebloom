@@ -7,7 +7,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { MEMBERS } from './member-data';
 import { defineMemberPickerStage1, MEMBER_PICKER_STAGE1_TAG } from './member-picker-stage1';
 import { defineMemberPickerStage2, MEMBER_PICKER_STAGE2_TAG } from './member-picker-stage2';
-import { mountMemberPicker, MEMBER_PICKER_STAGE3_TAG } from './member-picker-stage3';
+import {
+  mountMemberPicker,
+  MEMBER_PICKER_STAGE3_TAG,
+  type MemberPickerElement,
+} from './member-picker-stage3';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -230,6 +234,50 @@ describe('member picker — stage 3 (ejected element + mount* + options)', () =>
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, repeat: true })
     );
     expect(selected).toEqual([MEMBERS[0]?.name]);
+  });
+
+  const tabStops = (el: Element): string[] =>
+    [...el.querySelectorAll('[data-testid="member-picker-option"][tabindex="0"]')].map(
+      (option) => option.textContent?.trim() ?? ''
+    );
+
+  it('moves one option per press and selects once after it moved to another parent', () => {
+    const { el, selected } = mountWithSelection();
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    parent.append(el);
+    const options = el.querySelectorAll<HTMLElement>('[data-testid="member-picker-option"]');
+
+    options[0]!.focus();
+    press(options[0]!, 'ArrowDown');
+    expect(tabStops(el)).toEqual([MEMBERS[1]?.name]);
+    press(options[1]!, 'Enter');
+    expect(selected).toEqual([MEMBERS[1]?.name]);
+  });
+
+  it('keeps filtering after it moved to another parent', () => {
+    const { el } = mountWithSelection();
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    parent.append(el);
+    typeQuery(el, 'ada');
+    expect(optionNames(el)).toEqual(['Ada Lovelace']);
+  });
+
+  it('keeps one tab stop when the filter removes the active option', () => {
+    const { el } = mountWithSelection();
+    const options = el.querySelectorAll('[data-testid="member-picker-option"]');
+    press(options[0]!, 'End');
+    expect(tabStops(el)).toEqual([MEMBERS.at(-1)?.name]);
+    typeQuery(el, 'ada');
+    expect(tabStops(el)).toEqual(['Ada Lovelace']);
+  });
+
+  it('gives the options a tab stop when `options` is assigned to a connected element', () => {
+    const el = document.createElement(MEMBER_PICKER_STAGE3_TAG) as MemberPickerElement;
+    document.body.append(el);
+    el.options = { members: MEMBERS, onSelect: () => {} };
+    expect(tabStops(el)).toEqual([MEMBERS[0]?.name]);
   });
 
   it('tears down cleanly via the mount* disposer', () => {
