@@ -52,6 +52,9 @@ export interface VListState<Row> {
   readonly activeColumn: Signal<string | null>;
   /** Range pivot for shift-extend / selectRange. */
   anchor: number;
+  /** What the hosts were last bound to: a range of ranks and the `rows` it was cut from. Null before the
+   * first. */
+  bound: (VisibleRange & { readonly rows: VListState<Row>['rows'] }) | null;
   /** Watches the rendered cells for controls to keep out of the Tab order (vlist-cells.ts). */
   readonly cellObserver: MutationObserver;
   /** Where the columns are: null while they fit the grid, undefined until they are first measured. */
@@ -196,17 +199,30 @@ export function viewportHeight<Row>(s: VListState<Row>): number {
   return s.options.viewportHeight ?? s.container.clientHeight;
 }
 
+/** What the container shows, read together: a look after the rows were written makes the browser lay them
+ * out. */
+export interface Viewport {
+  readonly height: number;
+  /** The scroll position, see vlist-scroll.ts. */
+  readonly offset: number;
+}
+
+export const readViewport = <Row>(s: VListState<Row>): Viewport => ({
+  height: viewportHeight(s),
+  offset: s.scroll.now(),
+});
+
 /**
  * Tell the host the window the viewport now needs. Skipped when that range equals the last one
  * told: the request is a standing one, so repeating it only re-posts an identical `setWindow`
  * (several per frame from a trackpad scroll inside one row).
  */
-export function emitWindow<Row>(s: VListState<Row>): void {
+export function emitWindow<Row>(s: VListState<Row>, view: Viewport = readViewport(s)): void {
   if (!s.options.onWindowChange) return;
   // Header-offset arithmetic lives in vlist-layout.ts's computeVisibleRange.
   const range = computeVisibleRange(
-    s.scroll.now(),
-    viewportHeight(s),
+    view.offset,
+    view.height,
     s.headerHeight,
     s.layout,
     s.overscan,
@@ -221,6 +237,12 @@ export function emitWindow<Row>(s: VListState<Row>): void {
 /** The DOM id of the cell at 0-based `colIndex` of the row at `rank`; only an active cell has one. */
 export function cellDomId<Row>(s: VListState<Row>, rank: number, colIndex: number): string {
   return `${s.rowDomId(rank)}-cell-${colIndex + 1}`;
+}
+
+/** Point an ARIA attribute of `el` at `id`. A write of the value that is there would still reach every
+ * observer and the accessibility tree. */
+function setReference(el: HTMLElement, attribute: string, id: string): void {
+  if (el.getAttribute(attribute) !== id) el.setAttribute(attribute, id);
 }
 
 /**
@@ -239,7 +261,7 @@ function nameRow<Row>(s: VListState<Row>, host: HTMLElement | null): void {
   s.namedRow = host;
   // An `aria-labelledby` from `rowAttrs` stays.
   if (host && (own(host) || !host.hasAttribute('aria-labelledby'))) {
-    host.setAttribute('aria-labelledby', host.id);
+    setReference(host, 'aria-labelledby', host.id);
   }
 }
 
@@ -260,7 +282,8 @@ export function nameCursor<Row>(s: VListState<Row>): void {
   const key = s.activeColumn.peek();
   const colIndex = key === null ? -1 : s.columns.findIndex((c) => c.key === key);
   nameRow(s, colIndex < 0 ? (s.pool[rank % s.pool.length]?.host ?? null) : null);
-  s.container.setAttribute(
+  setReference(
+    s.container,
     'aria-activedescendant',
     colIndex < 0 ? s.rowDomId(rank) : cellDomId(s, rank, colIndex)
   );
