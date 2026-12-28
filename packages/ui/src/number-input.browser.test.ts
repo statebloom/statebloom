@@ -151,34 +151,53 @@ describe.each(engines)('sb-number-input in %s', (_engine, type) => {
         text: input.value.replaceAll(/\s/g, ' '),
       };
     });
-  /** A place among the digits before the decimal separator, and some way into them. */
-  const position = { x: 38, y: 20 };
+  /** The place between the third and the fourth digit, in whatever font the machine has. */
+  const afterThird = (tab: Page) =>
+    tab.locator(weight).evaluate((node) => {
+      const input = node as HTMLInputElement;
+      const before = /^(?:\D*\d){3}/.exec(input.value)![0];
+      const { font, letterSpacing, paddingLeft } = getComputedStyle(input);
+      const pen = document.createElement('canvas').getContext('2d')!;
+      pen.font = font;
+      const spacing = (Number.parseFloat(letterSpacing) || 0) * before.length;
+      return {
+        x: Number.parseFloat(paddingLeft) + pen.measureText(before).width + spacing,
+        y: input.clientHeight / 2,
+      };
+    });
   const text = '1234567,5';
 
-  it('shows the number without group separators while the user is in the field', async () => {
-    const tab = await open();
-    await large(tab, 'de');
-    await tab.click(weight, { position });
-    const [was, digits] = (await tab.evaluate('placed')) as [string, string[]];
-    expect(was).toBe('1.234.567,5');
-    expect(digits[0]).toMatch(/^123/);
-    expect(await tab.evaluate('digits()')).toEqual(digits);
-    expect(await state(tab)).toMatchObject({ heard: [], spoken: '1.234.567,5', text });
-    // What is typed goes where the user pointed, and the number stays readable.
-    await tab.keyboard.press('Backspace');
-    await tab.keyboard.type('9');
-    await tab.keyboard.press('Tab');
-    const edited = `${digits[0]!.slice(0, -1)}9${'12345675'.slice(digits[0]!.length)}`;
-    await expect.poll(async () => (await state(tab)).text.replaceAll(/\D/g, '')).toBe(edited);
-    expect((await state(tab)).text).toMatch(/^\d\.\d{3}\.\d{3},\d$/);
-    expect((await state(tab)).heard.filter((type) => type === 'change')).toHaveLength(1);
-    await tab.context().close();
-  });
+  // The second spacing stands for a font with wider digits.
+  it.each(['0px', '5px'])(
+    'shows the number without group separators while the user is in the field (letter spacing %s)',
+    async (spacing) => {
+      const tab = await open();
+      await large(tab, 'de');
+      await tab.locator(weight).evaluate((input, value) => {
+        (input as HTMLElement).style.letterSpacing = value;
+      }, spacing);
+      await tab.click(weight, { position: await afterThird(tab) });
+      const [was, digits] = (await tab.evaluate('placed')) as [string, string[]];
+      expect(was).toBe('1.234.567,5');
+      expect(digits[0]).toBe('123');
+      expect(await tab.evaluate('digits()')).toEqual(digits);
+      expect(await state(tab)).toMatchObject({ heard: [], spoken: '1.234.567,5', text });
+      // What is typed goes where the user pointed, and the number stays readable.
+      await tab.keyboard.press('Backspace');
+      await tab.keyboard.type('9');
+      await tab.keyboard.press('Tab');
+      const edited = `${digits[0]!.slice(0, -1)}9${'12345675'.slice(digits[0]!.length)}`;
+      await expect.poll(async () => (await state(tab)).text.replaceAll(/\D/g, '')).toBe(edited);
+      expect((await state(tab)).text).toMatch(/^\d\.\d{3}\.\d{3},\d$/);
+      expect((await state(tab)).heard.filter((type) => type === 'change')).toHaveLength(1);
+      await tab.context().close();
+    }
+  );
 
   it('keeps the caret at the digit a finger pointed at', async () => {
     const tab = await open({ hasTouch: true });
     await large(tab, 'de');
-    await tab.tap(weight, { position });
+    await tab.tap(weight, { position: await afterThird(tab) });
     await expect.poll(async () => (await state(tab)).text).toBe(text);
     const [was, digits] = (await tab.evaluate('placed')) as [string, string[]];
     expect(was).toBe('1.234.567,5');
@@ -203,6 +222,7 @@ describe.each(engines)('sb-number-input in %s', (_engine, type) => {
     await tab.keyboard.press('Tab');
     expect(await state(tab)).toEqual(whole);
     await leave();
+    const position = await afterThird(tab);
     await tab.dblclick(weight, { position });
     expect(await state(tab)).toEqual(whole);
     await leave();
@@ -214,7 +234,7 @@ describe.each(engines)('sb-number-input in %s', (_engine, type) => {
     await tab.mouse.up();
     const [, digits] = (await tab.evaluate('placed')) as [string, string[]];
     expect(digits[0]).toBe('');
-    expect(digits[1]).toMatch(/^123/);
+    expect(digits[1]).toBe('123');
     expect(await tab.evaluate('digits()')).toEqual(digits);
     await leave();
     // A drag that ends outside of the field.
