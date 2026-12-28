@@ -1925,7 +1925,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
 | `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
 | `sb-sync-status`   | `offline`, `pending`, `retrying`, `unanswered`                                                                  |                                                                      |                                                                    |
-| `sb-tabs`          | `label`, `labelledby`, **`value`**, `orientation`, `tab-class`                                                  | **`tabs`**                                                           | `input`, `change`                                                  |
+| `sb-tabs`          | `label`, `labelledby`, `value`, `orientation`, `tab-class`                                                      | **`tabs`**                                                           | `input`, `change`                                                  |
 
 A bold option is required: the element renders nothing until it has it. Each element also takes
 `test-id`, and `messages` where it has built-in text. A rich property takes a string, a DOM element
