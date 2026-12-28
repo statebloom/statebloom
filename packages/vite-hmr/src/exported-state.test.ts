@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { exportedState } from './exported-state.js';
 
 const VIEW = `const X = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
-const stateOf = (code: string): string[] =>
-  exportedState(parseSync('module.js', `${code}\n${VIEW}`).program);
+const stateOf = (code: string, file = 'module.js'): string[] =>
+  exportedState(parseSync(file, `${code}\n${VIEW}`).program);
 
 describe('exportedState', () => {
   it.each([
@@ -46,6 +46,29 @@ describe('exportedState', () => {
     ['private state', 'const count = signal(0);'],
   ])('ignores %s', (_what, code) => {
     expect(stateOf(code)).toEqual([]);
+  });
+
+  it.each([
+    ['an interface', 'export interface Props { n: number }'],
+    ['a type alias', 'export type Props = { n: number };'],
+    ['a default interface', 'export default interface Props { n: number }'],
+    ['an ambient constant', 'export declare const x: number;'],
+    [
+      'a function that uses an ambient constant',
+      'declare const DEV: boolean; export const f = () => DEV;',
+    ],
+    [
+      'the overloads of a function',
+      'export function f(a: string): void; export function f(a: any) {}',
+    ],
+  ])('ignores %s in TypeScript', (_what, code) => {
+    expect(stateOf(code, 'module.ts')).toEqual([]);
+  });
+
+  it('names state beside a type, and an enum, in TypeScript', () => {
+    const code =
+      'export interface Props { n: number } export const n = signal(0); export enum E { A }';
+    expect(stateOf(code, 'module.ts')).toEqual(['n', 'E']);
   });
 
   // Each helper calls the next `degree` ones, so the paths through the call graph are too many to walk.

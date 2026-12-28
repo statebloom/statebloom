@@ -46,6 +46,13 @@ function mentionedNames(node: ESTree.Node, names: Set<string>): void {
   }
 }
 
+/** Whether a declaration is TypeScript that leaves nothing at run time. */
+const isErased = (node: ESTree.Node): boolean =>
+  node.type === 'TSInterfaceDeclaration' ||
+  node.type === 'TSTypeAliasDeclaration' ||
+  node.type === 'TSDeclareFunction' ||
+  ('declare' in node && node.declare === true);
+
 function moduleBindings(program: ESTree.Program): Map<string, Binding> {
   const bindings = new Map<string, Binding>();
   for (const statement of program.body) {
@@ -57,6 +64,7 @@ function moduleBindings(program: ESTree.Program): Map<string, Binding> {
       statement.type === 'ExportNamedDeclaration' || statement.type === 'ExportDefaultDeclaration'
         ? statement.declaration
         : statement;
+    if (declaration && isErased(declaration)) continue;
     if (declaration?.type === 'VariableDeclaration') {
       const kind = declaration.kind === 'const' ? 'const' : 'reassignable';
       for (const { id, init } of declaration.declarations) {
@@ -145,8 +153,8 @@ function isStateByItself(node: ESTree.Node, names: Set<string>): boolean {
  * The names under which `program`, a module, exports its own module-scope state: a binding
  * whose value is created when the module runs (`signal(0)`, `new Map()`, `{ … }`), a `let`, or a
  * function or class that uses one. The class `defineView` returns, primitive constants, other
- * functions and classes, and anything imported from another module are not state. Unknown expressions
- * count as state, because a needless reload is safer than a stale instance.
+ * functions and classes, types, and anything imported from another module are not state. Unknown
+ * expressions count as state, because a needless reload is safer than a stale instance.
  */
 export function exportedState(program: ESTree.Program): string[] {
   const bindings = moduleBindings(program);
@@ -187,9 +195,10 @@ export function exportedState(program: ESTree.Program): string[] {
 
   return program.body.flatMap((statement) => {
     if (statement.type === 'ExportDefaultDeclaration')
-      return isState(statement.declaration) ? ['default'] : [];
+      return !isErased(statement.declaration) && isState(statement.declaration) ? ['default'] : [];
     if (statement.type !== 'ExportNamedDeclaration' || statement.source !== null) return [];
     const { declaration } = statement;
+    if (declaration !== null && isErased(declaration)) return [];
     if (declaration?.type === 'VariableDeclaration')
       return declaration.declarations.flatMap(({ id }) => patternNames(id)).filter(isStateBinding);
     if (declaration !== null) return isState(declaration) ? patternNames(declaration.id!) : [];

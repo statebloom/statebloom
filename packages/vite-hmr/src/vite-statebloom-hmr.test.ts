@@ -153,6 +153,14 @@ describe('injectDefineViewHmr — type arguments and scope', () => {
     expect(injectDefineViewHmr(code, '/proj/src/v.ts')).toContain('import.meta.hot.accept()');
   });
 
+  it.each(['interface Props { n: number }', 'type Props = { n: number };'])(
+    'accepts a TypeScript module that also exports %s',
+    (type) => {
+      const code = `export ${type}\nexport const C = defineView({ tag: 'x-c' });`;
+      expect(injectDefineViewHmr(code, '/proj/src/c.ts')).toContain('import.meta.hot.accept()');
+    }
+  );
+
   it('does not wrap a workspace dependency outside src/', () => {
     const code = `export const v = defineView({ tag: 'x-y', state: () => ({}), template: () => null });`;
     expect(injectDefineViewHmr(code, '/proj/packages/ui/dist/v.js')).toBeNull();
