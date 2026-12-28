@@ -306,6 +306,7 @@ describe('RadioGroup — custom state is unforgeable from consumer code', () => 
     expect(checked.getAttributeNames()).not.toContain('data-checked');
     expect(checked.getAttributeNames()).not.toContain('data-state');
     expect(checked.getAttributeNames().filter((n) => n.startsWith('data-'))).toEqual([
+      'data-aria-defaults', // which `role` and `aria-*` values the element wrote, for copies
       'data-radio', // a structural marker, not state — it is present on every radio, always
     ]);
 

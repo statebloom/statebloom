@@ -484,6 +484,10 @@ real browser, and jsdom; happy-dom implements none, which is why
 neither attaches nothing, and a `cssStates` declaration whose states all start absent costs nothing
 until one is set.
 
+`host.ariaDefaults` lists what it wrote in a `data-aria-defaults` attribute on the element. A copy made
+with `cloneNode(true)` or from `innerHTML` reads there which values are the element's own, updates those
+and leaves yours alone. Do not write the attribute yourself.
+
 **Not covered: component-level CSS custom properties.** There is no `cssProperties` channel. No such
 surface exists in this package or `@statebloom/ui`, and a declaration channel for a surface that does
 not exist would freeze dead public API. These declarations are not emitted into

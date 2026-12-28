@@ -168,12 +168,12 @@ describe('ToggleGroup — parts + context wiring', () => {
     // attribute is present that a per-attribute assertion would miss.
     const { el } = mountGroup();
     expect(renderSnapshot(el).text()).toMatchInlineSnapshot(`
-      "<sb-toggle-group aria-orientation="horizontal" role="toolbar" type="single">
-        <sb-toggle aria-disabled="false" aria-pressed="false" data-toggle-item="" role="button" tabindex="0" value="left">
+      "<sb-toggle-group aria-orientation="horizontal" data-aria-defaults="role,toolbar;aria-orientation,horizontal" role="toolbar" type="single">
+        <sb-toggle aria-disabled="false" aria-pressed="false" data-aria-defaults="role,button;aria-disabled,false" data-toggle-item="" role="button" tabindex="0" value="left">
           "Left"
-        <sb-toggle aria-disabled="false" aria-pressed="false" data-toggle-item="" role="button" tabindex="-1" value="center">
+        <sb-toggle aria-disabled="false" aria-pressed="false" data-aria-defaults="role,button;aria-disabled,false" data-toggle-item="" role="button" tabindex="-1" value="center">
           "Center"
-        <sb-toggle aria-disabled="false" aria-pressed="false" data-toggle-item="" role="button" tabindex="-1" value="right">
+        <sb-toggle aria-disabled="false" aria-pressed="false" data-aria-defaults="role,button;aria-disabled,false" data-toggle-item="" role="button" tabindex="-1" value="right">
           "Right""
     `);
   });
