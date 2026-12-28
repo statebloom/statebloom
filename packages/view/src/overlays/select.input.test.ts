@@ -92,3 +92,19 @@ describe('Select: a held key acts once', () => {
     }
   );
 });
+
+describe('Select: the trigger tab stop', () => {
+  it.each([
+    ['', '0'],
+    ['tabindex="3"', '3'],
+  ])('a select moved while disabled is a Tab stop once enabled (%s)', (authored, expected) => {
+    document.body.innerHTML = `<div id="to"></div><sb-select disabled>
+      <sb-select-trigger ${authored}>Choose</sb-select-trigger>
+      <sb-select-content>${LETTERS}</sb-select-content>
+    </sb-select>`;
+    const select = document.querySelector<SelectElement>('sb-select')!;
+    document.getElementById('to')!.append(select);
+    select.removeAttribute('disabled');
+    expect(select.querySelector('sb-select-trigger')!.getAttribute('tabindex')).toBe(expected);
+  });
+});

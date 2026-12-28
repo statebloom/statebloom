@@ -876,8 +876,9 @@ export class SelectTriggerElement extends SelectPartElement {
   /** The selected label, or `null` while there is none. */
   #label: string | null = null;
   readonly #childObserver = new MutationObserver(() => this.#readChildren());
-  // The author's own `tabindex` (or `null`), restored when the root is re-enabled.
-  #authoredTabindex: string | null = null;
+  // The author's own `tabindex` (or `null`), restored when the root is re-enabled. Read on the first
+  // connect only: from then on the attribute holds what `sync` wrote.
+  #authoredTabindex: string | null | undefined = undefined;
   #labelText: Computed<string | null> | undefined = undefined;
 
   constructor() {
@@ -924,7 +925,9 @@ export class SelectTriggerElement extends SelectPartElement {
   }
 
   protected override onContext(context: SelectContext): () => void {
-    this.#authoredTabindex = this.getAttribute('tabindex');
+    if (this.#authoredTabindex === undefined) {
+      this.#authoredTabindex = this.getAttribute('tabindex');
+    }
     // Static aria/role + focusability (APG "Select-Only Combobox": the trigger is the combobox).
     this.ariaDefaults.set('role', 'combobox');
     this.setAttribute('aria-haspopup', 'listbox');
