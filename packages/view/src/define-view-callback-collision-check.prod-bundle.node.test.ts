@@ -104,6 +104,9 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     // Nor the check of children a host changes.
     expect(output).not.toContain('installCapturedChildrenCheck');
     expect(output).not.toContain('SB313');
+    // Nor the count of renders between two frames.
+    expect(output).not.toContain('noteViewRender');
+    expect(output).not.toContain('SB214');
   });
 
   it('NODE_ENV=development (positive control): the same tokens are present', async () => {
@@ -115,5 +118,7 @@ describe('production bundle drops the callback-prop interception diagnostic', ()
     expect(output).toContain('SB312');
     expect(output).toContain('installCapturedChildrenCheck');
     expect(output).toContain('SB313');
+    expect(output).toContain('noteViewRender');
+    expect(output).toContain('SB214');
   });
 });

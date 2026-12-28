@@ -273,6 +273,18 @@ export const UNSAFE_DIRECTIVE_IMPORT = {
   url: 'https://docs.statebloom.dev/diagnostics/#unsafe-directive-import',
 } as const satisfies DiagnosticEntry;
 
+/** SB214: a view that renders many times between two frames, outside an input event. */
+export const RENDERS_BETWEEN_FRAMES = {
+  anchor: 'renders-between-frames',
+  code: 'SB214',
+  name: 'RENDERS_BETWEEN_FRAMES',
+  rewrite:
+    'Write data that arrives on its own with createFrameWriter() from @statebloom/view/async, or put writes that are one change in batch().',
+  sources: ['packages/view/src/frame-commit-check.ts'],
+  title: 'Many renders between two frames',
+  url: 'https://docs.statebloom.dev/diagnostics/#renders-between-frames',
+} as const satisfies DiagnosticEntry;
+
 /** SB301: a host framework turned an `on*` callback prop into an event listener. */
 export const CALLBACK_PROP_INTERCEPTED = {
   anchor: 'callback-prop-intercepted',
@@ -605,6 +617,7 @@ export const DIAGNOSTICS: readonly DiagnosticEntry[] = [
   UNMARKED_MARKUP_BINDING,
   UNMARKED_SCRIPT_ADDRESS,
   UNSAFE_DIRECTIVE_IMPORT,
+  RENDERS_BETWEEN_FRAMES,
   CALLBACK_PROP_INTERCEPTED,
   INVALID_ATTRIBUTE_VALUE,
   UNDECLARED_EVENT,

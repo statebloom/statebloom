@@ -128,6 +128,12 @@ effect(() => count.set(count() + 1));
 
 // Right: read the snapshot without subscribing.
 effect(() => count.set(count.peek() + 1));`;
+const framesWrong = `// Wrong: one render per message, many for each picture on the screen.
+socket.onmessage = (event) => price.set(Number(event.data));
+
+// Right: the newest value, once per frame.
+const frames = createFrameWriter();
+socket.onmessage = (event) => frames.set(price, Number(event.data));`;
 const mountCompose = `// Wrong: a mount function with its own lifecycle and no MountHost, or a MountHost that does nothing.
 export function mountPicker(container: HTMLElement) {
   const host = new MountHost(() => {});
@@ -587,6 +593,20 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <code>.innerHTML={'${trustedHtml(value)}'}</code>. If you keep the directive, put
     <code>// ast-grep-ignore: unsafe-directive-import</code> above the import and say what makes the
     string safe.
+  </p>
+
+  <h3 id="renders-between-frames"><span id="SB214"></span>Many renders between two frames <code class="diag-code">{codeOf('renders-between-frames')}</code></h3>
+
+  <p>
+    A view updated its DOM more than 20 times before the next frame, outside an input event, so all
+    but the last update were never seen. It is usually data from a socket, a timer or a stream,
+    written one value at a time. Development builds warn once per view.
+  </p>
+  <CodeBlock lang="ts" code={framesWrong} />
+  <p>
+    <strong>Fix:</strong> write such data with <code>createFrameWriter()</code> from
+    <code>@statebloom/view/async</code>, or put writes that are one change in <code>batch()</code>.
+    <a href="/signals/#once-per-frame">Data that arrives on its own</a> compares the two.
   </p>
 
   <h2 id="inputs-and-events">Component inputs and events</h2>

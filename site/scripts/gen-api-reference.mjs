@@ -87,7 +87,7 @@ const npmNameOf = (pkg) => `@statebloom/${pkg}`;
 const SUBPATHS = {
   view: [
     { entryRelative: 'src/primitives.ts', slug: 'primitives', summary: 'The headless elements that are part of the page: accordion, radio group, toggle group and split pane, and `CompoundHostElement` to build one of your own.' },
-    { entryRelative: 'src/async.ts', slug: 'async', summary: 'Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent` and `createDebouncedCallback`.' },
+    { entryRelative: 'src/async.ts', slug: 'async', summary: 'Work that finishes later: `createAsyncResource`, `createAbortHandle`, `createLazyComponent`, `createDebouncedCallback` and `createFrameWriter`.' },
     { entryRelative: 'src/controllers.ts', slug: 'controllers', summary: 'The Reactive Controller protocol: `ReactiveController`, `ReactiveControllerHost`, `MountHost` and `RovingTabindexController`.' },
     { entryRelative: 'src/animation-controller.ts', slug: 'animation', summary: 'Springs, tweens and gestures: `AnimationController`, `springTransition` and their types. Loads `motion`.' },
     { entryRelative: 'src/dev.ts', slug: 'dev', summary: 'Development tools: the render profiler, the inspection of `defineView` instances and hot reload. `@statebloom/devtools` and `@statebloom/vite-hmr` use it.' },

@@ -46,6 +46,7 @@ const FROZEN: Readonly<Record<string, { readonly anchor: string; readonly name: 
   SB211: { anchor: 'unmarked-markup-binding', name: 'UNMARKED_MARKUP_BINDING' },
   SB212: { anchor: 'unmarked-script-address', name: 'UNMARKED_SCRIPT_ADDRESS' },
   SB213: { anchor: 'unsafe-directive-import', name: 'UNSAFE_DIRECTIVE_IMPORT' },
+  SB214: { anchor: 'renders-between-frames', name: 'RENDERS_BETWEEN_FRAMES' },
   SB301: { anchor: 'callback-prop-intercepted', name: 'CALLBACK_PROP_INTERCEPTED' },
   SB302: { anchor: 'invalid-attribute-value', name: 'INVALID_ATTRIBUTE_FALLBACK' },
   SB303: { anchor: 'undeclared-event', name: 'UNDECLARED_EVENT' },

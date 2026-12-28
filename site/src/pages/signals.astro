@@ -68,6 +68,42 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
 
   <CodeBlock lang="ts" code={sample('batch')} />
 
+  <h3 id="once-per-frame">Data that arrives on its own</h3>
+
+  <p>
+    A socket, a timer or a stream can write more often than the screen draws, one task at a time,
+    where <code>batch()</code> cannot join the writes. <code>createFrameWriter()</code> from
+    <code>@statebloom/view/async</code> keeps the newest value per signal and applies all of them in
+    one batch before the next paint, or after a timer on a hidden page:
+  </p>
+
+  <CodeBlock lang="ts" code={sample('frame-writer')} />
+
+  <p>
+    Until then the signal reads its old value, so write from the current value with
+    <code>update</code>, never with <code>set(price, price() + 1)</code>. A direct
+    <code>price.set()</code> made after a queued write is newer and drops it. Which to use:
+  </p>
+
+  <ul>
+    <li><code>batch()</code>: several writes in one function that are one change.</li>
+    <li>
+      <code>createFrameWriter()</code>: writes that arrive in separate tasks. Every computed, effect
+      and template that reads the signals runs once per frame. Keep input out of it, so that typing
+      shows at once.
+    </li>
+    <li>
+      The <code>schedule</code> option of <code>defineView</code>: one view that should draw once
+      per frame, whoever writes. Its template still runs on every write; only the update of the DOM
+      waits.
+    </li>
+  </ul>
+
+  <p>
+    In development, a view that draws many times between two frames outside an input event is
+    reported as <a href="/diagnostics/#renders-between-frames">SB214</a>.
+  </p>
+
   <h2 id="computed">Computed values</h2>
 
   <p>

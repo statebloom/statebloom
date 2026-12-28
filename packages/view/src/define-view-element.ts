@@ -41,6 +41,7 @@ import type {
 } from './define-view-types.js';
 import { isProductionEnvironment } from './environment.js';
 import { flushTracer } from './flush-trace.js';
+import { noteViewRender } from './frame-commit-check.js';
 import type { RunCommit } from './flush-trace-types.js';
 import { cancelParserWait, isBeingParsed, waitForParser } from './parser-wait.js';
 import type { ReactiveController } from './reactive-controller.js';
@@ -909,6 +910,18 @@ try {
   }
 }
 
+// Dev-only: count renders between two frames (`frame-commit-check.ts`). The same gate as above.
+let viewRenderCheck: typeof noteViewRender | undefined;
+try {
+  if (process.env.NODE_ENV !== 'production') {
+    viewRenderCheck = noteViewRender;
+  }
+} catch (error) {
+  if (typeof process !== 'undefined' || (error as Error | null)?.name !== 'ReferenceError') {
+    throw error;
+  }
+}
+
 /**
  * Runs `activeOptions.state(...)`, tearing down (via `runDisposers`) any disposer it registered
  * before throwing, then re-throwing. This matches `effect()`'s own first-run-throws teardown in
@@ -1160,6 +1173,7 @@ function commitRender<
     else commitTemplate(el, template, runCommit);
     el.controllers.run('hostUpdated');
     committed = true;
+    viewRenderCheck?.(el);
   } finally {
     const resolve = el.resolveUpdate;
     el.resolveUpdate = undefined;
