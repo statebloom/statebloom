@@ -36,12 +36,11 @@ const hasValue = <Row>(column: TableColumn<Row>): column is ValueColumn<Row> =>
  * unsorted.
  *
  * Numeric-vs-numeric compares numerically (`10` sorts after `9`, never before it lexicographically).
- * Everything else (including a column whose accessor returns a number for one row and
- * a string for another, which the `string | number | null` union on `TableColumn.value` allows)
- * falls back to a locale string compare (`collator`, the default-locale `Intl.Collator`, which is
- * what `localeCompare` uses). That fallback is deliberate: a mixed-type column is a
- * caller footgun this primitive does not try to out-guess; it only has to produce a total,
- * non-throwing order, and stringify-then-compare does that.
+ * Text-vs-text is a locale string compare (`collator`, the default-locale `Intl.Collator`, which is
+ * what `localeCompare` uses). A column whose accessor returns a number for one row and a string for
+ * another, which the `string | number | null` union on `TableColumn.value` allows, has its numbers
+ * before its text. Comparing such a pair as text would be no order at all: `9 < 10`, `10 < '5'` and
+ * `'5' < 9`.
  *
  * May return `-0` for an equal descending pair (`Object.is`-distinct from `0`, but every real
  * comparator consumer, `Array#sort` included, only tests `< 0` / `> 0`, so this is harmless).
@@ -58,7 +57,13 @@ function compareValues(
   const bMissing = b === null || Number.isNaN(b);
   if (aMissing || bMissing) return aMissing === bMissing ? 0 : aMissing ? 1 : -1;
   const base =
-    typeof a === 'number' && typeof b === 'number' ? a - b : collator.compare(String(a), String(b));
+    typeof a === 'number'
+      ? typeof b === 'number'
+        ? a - b
+        : -1
+      : typeof b === 'number'
+        ? 1
+        : collator.compare(a, b);
   return descending ? -base : base;
 }
 
