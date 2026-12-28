@@ -31,7 +31,7 @@
 // `type="single"` (default) allows one open item, and `collapsible` lets it close to none;
 // `type="multiple"` tracks an independent open set. `value`/`values` parse as in ToggleGroup.
 //
-// Find-in-page: a collapsed panel sets `hidden="until-found"`, and `beforematch` calls
+// Find-in-page: a collapsed panel sets `hidden="until-found"`, and `beforematch` on it calls
 // `context.toggle(value)`, the same path as a click. Never write `this.hidden = !expanded`: the
 // boolean setter cannot write `"until-found"`. While collapsed the panel keeps `display: block` and
 // has its padding zeroed, or it stays painted or takes up space. An engine without `until-found`
@@ -788,11 +788,8 @@ export class AccordionPanelElement extends AccordionPartElement {
     this.setAttribute('data-accordion-panel', '');
     itemUpgradeListeners.set(this, () => this.#bindItem());
     // `beforematch` fires just before the UA reveals a `hidden="until-found"` element for
-    // find-in-page (see the module header's find-in-page section). It only fires on an element that
-    // is currently hidden, i.e. a panel whose value is not in `expandedValues`, so routing it
-    // through `context.toggle` always expands and never closes. It is the same call
-    // `AccordionTriggerElement`'s click handler makes, so single-mode exclusivity, `collapsible`,
-    // `value`/`values` and the `change` event all apply without any Root-side API.
+    // find-in-page (see the module header's find-in-page section). It bubbles, so the one of a hidden
+    // element inside an open panel, such as a nested accordion's panel, arrives here too.
     this.addEventListener('beforematch', this.#onBeforeMatch);
     return () => {
       itemUpgradeListeners.delete(this);
@@ -838,8 +835,10 @@ export class AccordionPanelElement extends AccordionPartElement {
     this.customStates.set('open', expanded);
   }
 
-  readonly #onBeforeMatch = (): void => {
-    this.context?.toggle(this.#itemSig.peek()?.value ?? '');
+  readonly #onBeforeMatch = (event: Event): void => {
+    const value = this.#itemSig.peek()?.value ?? '';
+    if (event.target !== this || this.context?.isExpanded(value)) return;
+    this.context?.toggle(value);
   };
 }
 
