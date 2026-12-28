@@ -918,6 +918,8 @@ const inPage = {
       activeDescendant:
         trigger.hasAttribute('aria-activedescendant') ||
         trigger.getAttribute('role') === 'combobox',
+      // A button that shows its navigation keeps the focus: Tab leads into it (APG disclosure).
+      disclosure: layer?.localName === 'nav' && trigger.getAttribute('aria-controls') === layer.id,
     };
   },
   /**
@@ -2202,7 +2204,11 @@ async function checkKeyboard(
         }
         opened += 1;
         const at = await placement();
-        const passive = PASSIVE_OVERLAY_ROLES.has(at.role) || at.activeDescendant || !at.tabbable;
+        const passive =
+          PASSIVE_OVERLAY_ROLES.has(at.role) ||
+          at.activeDescendant ||
+          at.disclosure ||
+          !at.tabbable;
         if (!at.inLayer && !(at.onTrigger && !at.modal && at.role !== 'menu' && passive)) {
           report(
             'placement',

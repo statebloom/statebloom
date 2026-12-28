@@ -89,6 +89,11 @@ export const STATES = [
     change: { like: '[data-pagination-range] button:not([data-current])', within: 'ul' },
   },
   {
+    state: 'the current page',
+    on: 'sb-side-nav a[data-current]',
+    change: { attribute: 'data-current', to: null },
+  },
+  {
     state: 'its track',
     on: '[data-slider-track], [role="progressbar"]',
     change: { hide: ':scope' },
