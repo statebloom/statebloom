@@ -28,11 +28,14 @@ import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
 import { columnOf } from './vlist-shown.js';
 import {
   cellDomId,
+  coveredHeight,
   emitWindow,
   gridTag,
   isRendered,
+  placeHeader,
   rowAt,
   readViewport,
+  stickHeader,
   syncCursorReference,
   type PoolEntry,
   type Viewport,
@@ -205,6 +208,7 @@ const placeOf = <Row>(s: VListState<Row>, rank: number): string =>
 
 /** Give every host the size and place the present layout has for its row. */
 export function placeHosts<Row>(s: VListState<Row>): void {
+  placeHeader(s);
   for (const { host, pos } of s.pool) {
     const rank = pos.peek();
     if (!s.growth) sizeHost(s, host, Math.max(0, rank));
@@ -356,6 +360,7 @@ export function renderWindow<Row>(s: VListState<Row>): void {
   const place = s.restoresScroll;
   if (place !== null && s.count > 0) {
     s.restoresScroll = null;
+    stickHeader(s); // the rows can have given the grid its height
     s.scroll.to(offsetAt(s.layout, place));
   }
   renderRows(s);
@@ -372,13 +377,19 @@ export function followViewport<Row>(s: VListState<Row>): void {
   emitWindow(s, { height: view.height, offset: s.scroll.offset });
 }
 
+/** Scroll to the position `offset`, and render the rows there without waiting for the event. */
+export function scrollTo<Row>(s: VListState<Row>, offset: number): void {
+  s.scroll.to(offset);
+  followViewport(s);
+}
+
 /** The ranks to render now: the part of the data window the viewport shows, plus overscan. */
 function renderRange<Row>(s: VListState<Row>, view: Viewport = readViewport(s)): VisibleRange {
   return computeRenderRange(
     { start: s.windowStart, end: s.windowStart + s.rows.length },
     view.offset,
     view.height,
-    s.headerHeight,
+    coveredHeight(s),
     s.layout,
     s.overscan,
     s.keptRows

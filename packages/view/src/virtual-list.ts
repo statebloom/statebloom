@@ -88,7 +88,7 @@ import {
   toggleSelection,
   trackSelectionByIdentity,
 } from './vlist-selection.js';
-import type { EditingCell, VListState } from './vlist-state.js';
+import { type EditingCell, isAtStart, type VListState } from './vlist-state.js';
 import type { VirtualList, VirtualListOptions } from './vlist-types.js';
 
 export type {
@@ -190,6 +190,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
     columnView: signal(everyColumn(columns.length)),
     header: scaffold.header,
     headerRow: null,
+    headerSticks: true,
     // The height and the rows' layout are set by `mountRowHeight` below.
     headerHeight: 0,
     layout: constantRows(0),
@@ -199,6 +200,7 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       container,
       scaffold.spacer,
       () => s.headerHeight,
+      () => !s.headerSticks,
       () => {
         finishReorderAnimations(s); // a slide moves between places of the old shift
         placeHosts(s);
@@ -323,16 +325,19 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
       watchRowHeight();
     },
     setSelection: (selection) => setSelection(s, selection),
-    snapshot: () => ({
-      activeColumn: s.activeColumn.peek(),
-      anchor: s.anchor,
-      cursor: s.selected.peek(),
-      cursorSelects: s.cursorSelects.peek(),
-      namesCursor: s.namesCursor,
+    snapshot() {
       // A container that left the document has dropped its own.
-      place: placeAt(s.layout, container.isConnected ? s.scroll.now() : s.scroll.offset),
-      selection: s.selection.peek(),
-    }),
+      const offset = container.isConnected ? s.scroll.now() : s.scroll.offset;
+      return {
+        activeColumn: s.activeColumn.peek(),
+        anchor: s.anchor,
+        cursor: s.selected.peek(),
+        cursorSelects: s.cursorSelects.peek(),
+        namesCursor: s.namesCursor,
+        place: isAtStart(s, offset) ? null : placeAt(s.layout, offset),
+        selection: s.selection.peek(),
+      };
+    },
     toggleSelection: (rank) => toggleSelection(s, rank),
     get editing() {
       return s.editing.peek();

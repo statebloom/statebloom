@@ -19,6 +19,9 @@
 // `resize` takes the new offset together with the new height: `shift` takes up the difference, no row in
 // view moves, and `scrollTop` follows once the scroll is quiet.
 //
+// The position counts from the first row. A sticky header lies over the rows and has no part in it. One that
+// scrolls away (`VListState.headerSticks`) lies above the first row, where the position is below 0.
+//
 // Nothing here knows the height of a row, and every other module asks here for the position.
 import { clamp } from './vlist-layout.js';
 
@@ -53,7 +56,7 @@ const QUIET_MS = 120;
 export interface ScrollPosition {
   /** Stop the timer and the listeners. */
   destroy(): void;
-  /** The position now: that of the last look, moved by what the browser has scrolled since. */
+  /** The position now, from the first row: that of the last look, moved by what the browser has scrolled since. */
   now(): number;
   /** The position last seen, without a look at the container. */
   readonly offset: number;
@@ -80,15 +83,19 @@ export const scrollPositionOf = (container: HTMLElement): ScrollPosition | undef
   positions.get(container);
 
 /**
- * The position of the rows in `container`, whose range `spacer` gives. `headerHeight` reads what the sticky
- * header covers. `shifted` runs whenever `shift` changed, to draw the rows again.
+ * The position of the rows in `container`, whose range `spacer` gives below a header of `headerHeight`.
+ * `headerScrolls` tells whether the header scrolls away with the rows. `shifted` runs whenever `shift` changed,
+ * to draw the rows again.
  */
 export function createScrollPosition(
   container: HTMLElement,
   spacer: HTMLElement,
   headerHeight: () => number,
+  headerScrolls: () => boolean,
   shifted: () => void
 ): ScrollPosition {
+  /** How far the first row is below where the range starts. */
+  const lead = (): number => (headerScrolls() ? headerHeight() : 0);
   let extent = 0;
   /** How much higher the rows are than the spacer. While it is 0, `scrollTop` is the position. */
   let excess = 0;
@@ -96,6 +103,7 @@ export function createScrollPosition(
   let measured = false;
   /** How high the spacer is. */
   let spaced = 0;
+  /** The position, but from where the range starts. */
   let offset = 0;
   let shift = 0;
   let top = 0;
@@ -220,21 +228,22 @@ export function createScrollPosition(
 
   const position: ScrollPosition = {
     get offset() {
-      return offset;
+      return offset - lead();
     },
     get shift() {
       return shift;
     },
-    now,
+    now: () => now() - lead(),
     restore() {
       container.scrollTo({ behavior: 'instant', top });
     },
     to(next) {
+      const wanted = next + lead();
       if (!isOwn()) {
-        container.scrollTop = next;
+        container.scrollTop = wanted;
         return;
       }
-      offset = clamp(Math.round(next), 0, lastOffset());
+      offset = clamp(Math.round(wanted), 0, lastOffset());
       align();
     },
     resize(next, moved) {
@@ -251,7 +260,7 @@ export function createScrollPosition(
       setSpacer(measured && timer !== undefined ? Math.max(spaced, height) : height);
       if (!own) return;
       if (moved !== undefined) {
-        offset = clamp(moved, Math.min(0, container.scrollTop), lastOffset());
+        offset = clamp(moved + lead(), Math.min(0, container.scrollTop), lastOffset());
       } else if (offset > lastOffset()) {
         offset = lastOffset();
         // Other rows are in view, and the browser reports no scroll when `scrollTop` stays the same.

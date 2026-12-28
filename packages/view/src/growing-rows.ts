@@ -19,12 +19,15 @@ import {
   keepRows,
   provideRowGrowth,
   type RowGrowth,
+  setHeaderHeight,
   UNMEASURED_ROW_HEIGHT,
 } from './vlist-row-height.js';
 import { followViewport, placeHosts, renderRows } from './vlist-rows.js';
 import { WHITE_SPACE } from './vlist-scaffold.js';
 import {
+  coveredHeight,
   emitWindow,
+  isAtStart,
   rowAt,
   viewportHeight,
   type PoolEntry,
@@ -88,8 +91,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
   const measureHeader = (): boolean => {
     const height = heightOf(header) || s.headerHeight || UNMEASURED_ROW_HEIGHT;
     if (height === s.headerHeight) return false;
-    s.headerHeight = height;
-    s.layer.style.top = `${height}px`;
+    setHeaderHeight(s, height);
     return true;
   };
 
@@ -110,6 +112,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
    */
   const measure = (entries: readonly PoolEntry<Row>[], anew = false): boolean => {
     const offset = s.scroll.now();
+    const start = isAtStart(s, offset);
     const aimed = aimAt(offset);
     const read = new Map<number, number>();
     const ids = new Map<number, string>();
@@ -132,14 +135,14 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
     if (changes) {
       // The first row that was on the screen before keeps its place: its bottom edge, or its top edge when
       // that is in view, since a row above can have been measured only now. At the start of the list the
-      // first row does. Without such a row the list has jumped, and stays at its end if it is there.
-      const end = offset + viewportHeight(s) - s.headerHeight;
+      // first row does, also below a header. Without such a row the list has jumped, and stays at its end if it
+      // is there.
+      const end = offset + viewportHeight(s) - coveredHeight(s);
       let anchor = rows.rankAt(offset);
       let top = rows.offsetOf(anchor);
       const first = { rank: anchor, top };
-      while (top < end && anchor < s.count) {
+      while (offset > 0 && top < end && anchor < s.count) {
         const row = rowAt(s, anchor);
-        if (offset <= 0) break;
         if (row !== null && shown.has(rowId(row)) && (top >= offset || isKept(anchor))) break;
         top += rows.heightOf(anchor);
         anchor += 1;
@@ -155,14 +158,18 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
         heights.set(ids.get(rank)!, height);
       }
       rows.average();
-      if (top < end && anchor < s.count) next = offset + rows.offsetOf(anchor) - top;
+      if (offset <= 0) next = offset;
+      else if (top < end && anchor < s.count) next = offset + rows.offsetOf(anchor) - top;
       else if (end >= extent - 1) next = offset + rows.offsetOf(s.count) - extent;
       else next = rows.offsetOf(first.rank) + share * rows.heightOf(first.rank);
     }
+    if (taller && start) next = -s.headerHeight;
     if (aimed !== null) {
-      next = computeScrollAdjustment(aimed, next, viewportHeight(s), s.headerHeight, rows) ?? next;
+      next =
+        computeScrollAdjustment(aimed, next, viewportHeight(s), coveredHeight(s), rows) ?? next;
     }
-    if (changes || Math.abs(next - offset) >= 1) move(next);
+    // Compared with what the position is now: a header that scrolls and has another height has moved it.
+    if (changes || Math.abs(next - s.scroll.offset) >= 1) move(next);
     if (changes) placeHosts(s);
     aim = aimed === null ? null : { offset: s.scroll.offset, rank: aimed };
     return changes || taller || s.scroll.offset !== offset;
@@ -293,7 +300,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
     },
     page(down) {
       const from = s.selected.peek();
-      const height = viewportHeight(s) - s.headerHeight;
+      const height = viewportHeight(s) - coveredHeight(s);
       const edge = (): number => (down ? rows.offsetOf(from) : rows.offsetOf(from + 1) - height);
       // Bring the page into view first, so that its rows are measured.
       aim = null;
@@ -311,6 +318,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
   };
 
   const offset = s.scroll.now();
+  const start = isAtStart(s, offset);
   const before = s.layout;
   grow(header);
   container.style.overflowWrap = 'anywhere';
@@ -318,7 +326,8 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
   s.scroll.track(true);
   measureHeader();
   rows = growingRows(count, s.headerHeight);
-  move(count === 0 ? offset : carryOffset(before, rows, offset));
+  if (start) move(-s.headerHeight);
+  else move(count === 0 ? offset : carryOffset(before, rows, offset));
   for (const { host } of s.pool) addHost(host);
   observer?.observe(header);
   fonts?.addEventListener('loadingdone', onFontLoaded);

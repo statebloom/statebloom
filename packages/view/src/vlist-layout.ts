@@ -1,7 +1,7 @@
 // Pure layout arithmetic for the virtual list: where each row is (the row model) and what the
-// viewport shows of them. Every reader of a row's height goes through the row model. The sticky header permanently covers
-// `headerHeight` of the viewport, so scroll-position-to-rank conversions and hit-testing all need to
-// account for it, but the offset is applied asymmetrically at each site (see the per-function
+// viewport shows of them. Every reader of a row's height goes through the row model. A sticky header permanently covers
+// `headerHeight` of the viewport (0 for a header that scrolls away, with offsets below 0 while it is in
+// view), so scroll-position-to-rank conversions and hit-testing all need to account for it, but the offset is applied asymmetrically at each site (see the per-function
 // comments below), which makes the arithmetic easy to get subtly wrong when duplicated inline. This
 // module is the single place it lives; the virtual-list call sites only wire scroll/DOM state into
 // these functions.
@@ -47,10 +47,11 @@ export function placeAt(rows: RowModel, offset: number): RowPlace {
   return { height: rows.heightOf(rank), into: offset - rows.offsetOf(rank), rank };
 }
 
-/** The offset that shows `place`: its row first, scrolled by the same share of its height. */
+/** The offset that shows `place`: its row first, scrolled by the same share of its height. Above the first row
+ * is the header, which has a height of its own. */
 export function offsetAt(rows: RowModel, { height, into, rank }: RowPlace): number {
   const now = rows.heightOf(rank);
-  return rows.offsetOf(rank) + (now === height ? into : (into / height) * now);
+  return rows.offsetOf(rank) + (now === height || into < 0 ? into : (into / height) * now);
 }
 
 /** The offset in `after` that shows what `offset` shows in `before`. */
@@ -88,7 +89,7 @@ export function computeVisibleRange(
   overscan: number,
   kept = -Infinity
 ): VisibleRange {
-  const first = rows.rankAt(offset);
+  const first = Math.max(0, rows.rankAt(offset));
   // `+ 1`: with offset part-way through row `first`, one more row intersects the viewport than
   // `visible` counts. Derived from `first`, not the raw offset, so the range (and so the host
   // request) only changes when the scroll crosses a row boundary.
