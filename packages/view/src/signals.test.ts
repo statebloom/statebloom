@@ -1515,6 +1515,57 @@ describe('direct-source writes made inside an effect run', () => {
     }
   });
 
+  it.each([
+    ['without reading the computed again', () => {}],
+    ['and peeks the computed', (d: Computed<number>) => void d.peek()],
+    ['and reads the computed again', (d: Computed<number>) => void d()],
+  ])('an effect that writes the source of a computed it read %s runs again (#969)', (_, look) => {
+    const source = signal(0);
+    const d = computed(() => source() * 10);
+    const seen: number[] = [];
+    const dispose = effect(() => {
+      seen.push(d());
+      if (source.peek() !== 0) return;
+      untrack(() => source.set(1));
+      look(d);
+    });
+    expect(seen).toEqual([0, 10]);
+    source.set(2);
+    expect(seen).toEqual([0, 10, 20]);
+    dispose();
+  });
+
+  it('a write in a cleanup does not rerun the effect that reads its result next (#969)', () => {
+    const source = signal(0);
+    const d = computed(() => source() * 10);
+    const go = signal(0);
+    const seen: number[] = [];
+    const dispose = effect(() => {
+      go();
+      seen.push(d());
+      return () => source.set(source.peek() + 1);
+    });
+    go.set(1);
+    expect(seen).toEqual([0, 10]);
+    dispose();
+  });
+
+  it('an in-run write does not rerun an effect that read only its result (#969)', () => {
+    const source = signal(0);
+    const before = computed(() => source() >= 0);
+    const after = computed(() => source() * 10);
+    let runs = 0;
+    const dispose = effect(() => {
+      runs++;
+      before();
+      if (source.peek() === 0) untrack(() => source.set(1));
+      before.peek(); // recomputed to the value the effect read
+      after(); // first read after the write
+    });
+    expect(runs).toBe(1);
+    dispose();
+  });
+
   it('an in-run write that leaves the computed unchanged does not rerun the effect', () => {
     const b = signal(0);
     const size = computed(() => (b() >= 10 ? 'big' : 'small'));

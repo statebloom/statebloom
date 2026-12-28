@@ -190,8 +190,9 @@ interface Reaction {
   /** Terminal flag set by dispose; a disposed reaction is never (re)linked, even by a read later in
    * the body of the very run that disposed it. */
   disposed?: boolean;
-  /** Colour this node from a changed dependency, propagating to observers if it is also a producer. */
-  markStale(next: NodeState): void;
+  /** Colour this node from a changed dependency, propagating to observers if it is also a producer.
+   * A computed that forwards a CHECK passes itself as `from`, before it recomputes. */
+  markStale(next: NodeState, from?: Producer): void;
   /** Optional debug label — see {@link Producer.name}. */
   readonly name?: string;
   readonly sources: Set<Producer>;
@@ -836,7 +837,8 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
         // Forward as CHECK only: observers must not trust that our value changed until we recompute.
         // The live set, not a copy: as in a signal's `set`, `markStale` runs no user code, so the
         // set cannot change while this loop runs.
-        if (node.observers !== undefined) for (const obs of node.observers) obs.markStale(CHECK);
+        if (node.observers !== undefined)
+          for (const obs of node.observers) obs.markStale(CHECK, node);
       }
     },
     refresh(): void {
@@ -978,6 +980,10 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
   // effect would end CLEAN on a value it never observed.
   let running = false;
   let staleDuringRun: NodeState = CLEAN;
+  // The computeds whose source a write of this run changed, each with its version from before: the one
+  // the run read. When the run reads or peeks such a computed again, that brings it up to date, and the
+  // CHECK would find nothing stale. Created by the first such write only.
+  let readVersions: Array<readonly [Producer, number]> | undefined;
   // `lastRunFailed`: the effect owes a run of `fn` it has not completed. Set while `fn` is
   // mid-flight, so a throwing `fn` (which already tore down its previous run: cleanups, links) is
   // retried; a CHECK that verifies "nothing actually changed" is only a valid reason to skip the
@@ -994,13 +1000,14 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
     cleanups: [],
     // exactOptionalPropertyTypes: only set `name` when actually provided.
     ...(options?.name !== undefined ? { name: options.name } : {}),
-    markStale(next: NodeState): void {
+    markStale(next: NodeState, from?: Producer): void {
       if (reaction.disposed) return;
       if (reaction.state < next) {
         if (reaction.state === CLEAN) pending.add(reaction); // schedule once, on first colouring
         reaction.state = next;
-      } else if (running && next > staleDuringRun) {
-        staleDuringRun = next;
+      } else if (running) {
+        if (next > staleDuringRun) staleDuringRun = next;
+        if (from) (readVersions ??= []).push([from, from.version]);
       }
     },
     run(): void {
@@ -1029,6 +1036,7 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
           release();
           if (reaction.disposed) return; // the cleanup stopped this effect: do not re-run the body
           unlink(reaction);
+          readVersions = undefined; // of the previous run's reads
           const prevObserver = currentObserver;
           const prevReaction = currentReaction;
           const prevOwner = currentOwner;
@@ -1052,8 +1060,11 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
         running = false;
         reaction.state = CLEAN;
         if (staleDuringRun !== CLEAN) {
-          const severity = staleDuringRun;
+          const severity = readVersions?.some(([src, version]) => src.version !== version)
+            ? DIRTY
+            : staleDuringRun;
           staleDuringRun = CLEAN;
+          readVersions = undefined;
           reaction.markStale(severity); // queue another run to observe the in-run write
         }
         // Computeds this run (or its cleanups) stopped observing, now that it has ended.
