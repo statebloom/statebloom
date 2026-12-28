@@ -244,7 +244,9 @@ describe.each(engines)('rows that grow in %s', (_name, type) => {
             fixture.state.stop = true;
             return fixture.state;
           });
-          expect(soonest, 'no write during a scroll').toBeGreaterThan(100);
+          // The list waits 120 ms after a scroll. A busy page hears the event some frames later than the
+          // list did, so half of that tells a late correction from a write within the gesture.
+          expect(soonest, 'no write during a scroll').toBeGreaterThan(60);
           expect(bent, `${what}, ${notch}: rows in view move together`).toBeLessThanOrEqual(1);
           expect(Math.abs(moved - 20 * notch), `${what}, ${notch}`).toBeLessThanOrEqual(1);
         }

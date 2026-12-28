@@ -54,10 +54,9 @@ describe('placement and align', () => {
     {
       initial: 'top',
       markup:
-        '<sb-tooltip><button data-tooltip-trigger>Delete</button><div data-tooltip-content>Cannot be undone</div></sb-tooltip>',
-      // By pointer: a tooltip open by focus closes when another test page takes the focus.
-      open: (el: HTMLElement) =>
-        el.querySelector('button')!.dispatchEvent(new PointerEvent('pointerenter')),
+        // A fixed width: in a wide font the text has no room at the left, and the popup flips.
+        '<sb-tooltip><button data-tooltip-trigger>Delete</button><div data-tooltip-content style="width: 100px">Cannot be undone</div></sb-tooltip>',
+      open: (el: HTMLElement) => el.querySelector('button')!.focus(),
       tag: 'sb-tooltip',
     },
   ];
