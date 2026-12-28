@@ -289,8 +289,15 @@ export class ComboboxElement
     this.#options = options;
     // The chosen option was renamed, went away or arrived. Otherwise text being typed is left alone.
     if (this.#selectedLabel() !== label) this.#nameSelection();
-    // The highlight follows its option, not its position, so Enter never commits a neighbour.
-    if (this.#open) this.#activeIndex = this.#indexOf(highlighted);
+    if (!this.#open) return;
+    const count = this.#filtered().length;
+    // The highlight follows its option, not its position, so Enter never commits a neighbour. With
+    // nothing highlighted before, a typed query highlights its first match, as typing does.
+    if (highlighted !== undefined) this.#activeIndex = this.#indexOf(highlighted);
+    else this.#activeIndex = this.#edited && count > 0 ? 0 : -1;
+    // A pending announcement reads the count when it is made, and restarting it on every new array
+    // could put it off for good.
+    if (this.#statusTimer === null && count !== this.#announced) this.#scheduleStatus();
   }
 
   get #input(): HTMLInputElement | null {
