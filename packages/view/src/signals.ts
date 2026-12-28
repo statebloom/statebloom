@@ -468,13 +468,21 @@ function attach(node: ComputedNode): void {
  * Every cleanup runs, also after one threw: the list holds the disposes of the effects this scope
  * owns, and nothing else can stop those. The errors are thrown afterwards (a single one as-is,
  * several as an `AggregateError`). Cleared before running, so none runs twice and a cleanup that
- * itself calls `onCleanup()` never extends this list. */
+ * itself calls `onCleanup()` never extends this list.
+ *
+ * They run untracked and unowned. Another reaction may be running (it disposed this one, read this
+ * computed, or its write caused the flush), and what a cleanup reads, writes or creates is no part of
+ * that reaction's run. */
 function runCleanups(reaction: Reaction, returned?: Dispose): void {
   let fns = reaction.cleanups;
   if (fns.length > 0) fns = fns.splice(0);
   else if (returned === undefined) return;
   const count = fns.length;
   let errors: unknown[] | undefined;
+  const prevObserver = currentObserver;
+  const prevOwner = currentOwner;
+  currentObserver = null;
+  currentOwner = null;
   for (let i = 0; i <= count; i++) {
     try {
       (i < count ? fns[i] : returned)?.();
@@ -482,6 +490,8 @@ function runCleanups(reaction: Reaction, returned?: Dispose): void {
       (errors ??= []).push(err);
     }
   }
+  currentObserver = prevObserver;
+  currentOwner = prevOwner;
   if (errors === undefined) return;
   throw errors.length === 1
     ? errors[0]
@@ -903,7 +913,8 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  *
  * A cleanup that throws does not keep the others from running, nor the effects this one owns from
  * being disposed. Its error then reaches whoever ran the cleanups: the caller of the dispose, or the
- * write that caused the re-run, whose body does not run until the next notification.
+ * write that caused the re-run, whose body does not run until the next notification. Cleanups run
+ * untracked: an effect whose body disposes another one does not subscribe to what the cleanups read.
  *
  * An effect created while another effect or computed is running is owned by it, like a scope:
  * it is disposed before that parent's next run and when the parent is disposed, so an

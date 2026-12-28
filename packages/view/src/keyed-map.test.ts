@@ -349,3 +349,28 @@ describe('keyedMap — get(key) is untracked (module header)', () => {
     dispose();
   });
 });
+
+describe('keyedMap — a cleanup of a removed key reads and writes signals', () => {
+  it('a cleanup that counts down a signal it reads removes the key without a cycle error', () => {
+    const live = signal(0);
+    const source = signal<Item[]>([
+      { id: 'a', value: 1 },
+      { id: 'b', value: 2 },
+    ]);
+    const km = keyedMap(
+      source,
+      (item) => item.id,
+      (_value, key) => {
+        live.set(live.peek() + 1);
+        onCleanup(() => live.set(live() - 1));
+        return key;
+      }
+    );
+    source.set([{ id: 'a', value: 1 }]);
+    expect(km.keys()).toEqual(['a']);
+    expect(km.get('b')).toBeUndefined();
+    expect(live()).toBe(1);
+    km.dispose();
+    expect(live()).toBe(0);
+  });
+});

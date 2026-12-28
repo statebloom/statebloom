@@ -2979,3 +2979,60 @@ describe('a cleanup that throws does not strand the others of its scope', () => 
     ]);
   });
 });
+
+describe('a cleanup run from inside another reaction is not part of that reaction', () => {
+  it('an effect that disposes another effect does not subscribe to what the cleanups read', () => {
+    const registered = signal(0);
+    const returned = signal(0);
+    const stopInner = effect(() => {
+      onCleanup(() => void registered());
+      return () => void returned();
+    });
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      stopInner();
+    });
+    registered.set(1);
+    returned.set(1);
+    expect(runs).toBe(1);
+    stop();
+  });
+
+  it('an effect that recomputes a computed does not subscribe to what its cleanup reads', () => {
+    const source = signal(0);
+    const other = signal(0);
+    const c = computed(() => {
+      onCleanup(() => void other());
+      return source();
+    });
+    c();
+    source.set(1);
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      c(); // recomputes, so its cleanup runs inside this effect
+    });
+    other.set(1);
+    expect(runs).toBe(1);
+    stop();
+  });
+
+  it('a write in the first run of an effect does not subscribe it to the cleanups the flush runs', () => {
+    const trigger = signal(0);
+    const other = signal(0);
+    const stopInner = effect(() => {
+      trigger();
+      return () => void other();
+    });
+    let runs = 0;
+    const stop = effect(() => {
+      runs++;
+      trigger.set(1);
+    });
+    other.set(1);
+    expect(runs).toBe(1);
+    stop();
+    stopInner();
+  });
+});
