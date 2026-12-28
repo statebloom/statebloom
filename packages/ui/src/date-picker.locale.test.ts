@@ -4,6 +4,7 @@
 // can be a function of the locale-formatted bounds.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
 import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
@@ -242,5 +243,36 @@ describe('out-of-range message', () => {
     expect(outOfRange).toHaveBeenCalledWith(
       expect.objectContaining({ max: null, min: expect.any(String) })
     );
+  });
+});
+
+describe('a malformed locale', () => {
+  // `en_US` is how POSIX writes it, and `Intl` throws for it.
+  it('gives the default locale and a diagnostic', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    document.body.innerHTML =
+      '<sb-date-picker label="Date" locale="en_US" value="2026-06-20" text-entry></sb-date-picker>' +
+      '<sb-date-picker label="Date" locale="en_US" value="2026-06-20"></sb-date-picker>' +
+      '<sb-date-picker label="Date" value="2026-06-20"></sb-date-picker>';
+    const [entry, malformed, plain] = document.querySelectorAll('sb-date-picker');
+    const shown = (el: Element, selector: string) =>
+      el.querySelector(selector)?.textContent.trim() ?? '';
+    expect(shown(malformed!, 'button')).toContain('2026');
+    expect(shown(malformed!, 'button')).toBe(shown(plain!, 'button'));
+    const reports = warn.mock.calls.map(String).filter((text) => text.includes('SB302'));
+    expect(reports).toHaveLength(2);
+
+    const headings: string[] = [];
+    for (const el of [malformed!, plain!]) {
+      await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+      headings.push(shown(el, 'h2'));
+      await userEvent.keyboard('{Escape}');
+    }
+    expect(headings[0]).toContain('2026');
+    expect(headings[0]).toBe(headings[1]);
+
+    await userEvent.fill(entry!.querySelector('input')!, '2026-06-25');
+    await userEvent.keyboard('{Enter}');
+    expect(entry!.value).toBe('2026-06-25');
   });
 });

@@ -49,7 +49,7 @@ import { cn } from './cn.js';
 import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { fieldBase, fieldBorderClass, fieldSizes } from './field-classes.js';
 import { fieldNotes, ownFieldLabel } from './field-label.js';
-import { controlLocale } from './locale.js';
+import { controlLocale, isLocale } from './locale.js';
 import type { NumberInputMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { denoise, stepFrom, stepsAround } from './number-steps.js';
@@ -77,14 +77,6 @@ const numberInputText: MessageSource<NumberInputMessages & FormMessages> =
   );
 
 const isPositive = (value: number): boolean => value > 0;
-
-const isLocale = (value: string): boolean => {
-  try {
-    return Intl.getCanonicalLocales(value).length > 0;
-  } catch {
-    return false;
-  }
-};
 
 /** What `<sb-number-input>` and `numberInput()` take. */
 export const numberInputDeclaration = /* @__PURE__ */ declareElement({

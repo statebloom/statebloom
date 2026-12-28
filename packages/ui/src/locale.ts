@@ -10,6 +10,15 @@ function defaultLocale(): string {
   return runtimeLocale;
 }
 
+/** Whether `value` is a well-formed language tag. `Intl` throws for any other, such as `en_US`. */
+export const isLocale = (value: string): boolean => {
+  try {
+    return Intl.getCanonicalLocales(value).length > 0;
+  } catch {
+    return false;
+  }
+};
+
 /** The control's own `locale`, else `messageLocale` of the message catalog, else the browser's. */
 export const controlLocale = (own: string | undefined): string =>
   own ?? messageLocale.peek() ?? defaultLocale();
