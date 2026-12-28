@@ -2,7 +2,7 @@
 // (site/src/pages/forms.astro, site/src/pages/async-resources.astro), each a `docgen-example`
 // region (site/scripts/lib/doc-examples.mjs) the page prints as is. forms-and-data.test.ts checks
 // what the pages say each one does.
-import { computed, defineView, html, nothing, signal } from '@statebloom/view';
+import { computed, createRef, defineView, html, nothing, ref, signal } from '@statebloom/view';
 import { createAsyncResource, createLazyComponent } from '@statebloom/view/async';
 import { field } from '@statebloom/view/forms';
 
@@ -84,17 +84,30 @@ const reportChart = createLazyComponent(async () => {
 
 export const ReportPanel = defineView({
   tag: 'docs-report-panel',
-  state: () => ({ show: () => void reportChart.load().catch(() => {}) }),
-  template: ({ show }) => {
-    if (reportChart.loading()) return html`<p role="status">Loading the chart…</p>`;
-    if (reportChart.data() !== undefined) return html`<docs-report-chart></docs-report-chart>`;
+  state: () => {
+    const chart = createRef<HTMLDivElement>();
+    const show = () => {
+      // A click during the load, which `aria-disabled` does not stop, joins that load.
+      reportChart.load().then(
+        () => chart.value?.focus(),
+        () => {} // the template shows the error
+      );
+    };
+    return { chart, show };
+  },
+  template: ({ chart, show }) => {
+    if (reportChart.data() !== undefined) {
+      return html`<div tabindex="-1" ${ref(chart)}><docs-report-chart></docs-report-chart></div>`;
+    }
+    const loading = reportChart.loading();
+    const failed = !loading && reportChart.error() !== undefined;
+    // One button in every state before the chart: replacing or disabling it would drop focus.
     return html`
-      ${
-        reportChart.error() === undefined
-          ? nothing
-          : html`<p role="alert">The chart could not be loaded.</p>`
-      }
-      <button type="button" @click=${show}>Show the chart</button>
+      ${loading ? html`<p role="status">Loading the chart…</p>` : nothing}
+      ${failed ? html`<p role="alert">The chart could not be loaded.</p>` : nothing}
+      <button type="button" aria-disabled=${loading ? 'true' : 'false'} @click=${show}>
+        Show the chart
+      </button>
     `;
   },
 });

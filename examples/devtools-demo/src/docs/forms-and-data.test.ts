@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-// What the Forms and "Async resources" pages say their samples (./forms-and-data.ts) do.
+// What the Forms and "Async resources" pages say their samples (./forms-and-data.ts) do. The chart loads
+// once per page, so its failure is in ./forms-and-data.load-failure.test.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import './forms-and-data.js';
 
@@ -79,13 +80,20 @@ describe('the Async resources page samples', () => {
     expect(list.querySelectorAll('li')).toHaveLength(0);
   });
 
-  it('loads the chart module on the first click and renders it', async () => {
+  it('loads the chart module on the first click, renders it and moves focus into it', async () => {
     const panel = mount('docs-report-panel');
     expect(customElements.get('docs-report-chart')).toBeUndefined();
-    panel.querySelector('button')!.click();
+    const button = panel.querySelector('button')!;
+    button.focus();
+    button.click();
+    expect(panel.querySelector('[role="status"]')?.textContent).toBe('Loading the chart…');
+    expect(document.activeElement).toBe(button);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
     await vi.waitFor(() =>
       expect(panel.querySelector('figcaption')?.textContent).toBe('Monthly report')
     );
     expect(customElements.get('docs-report-chart')).toBeDefined();
+    // Focus follows into the chart, since the user asked for it.
+    await vi.waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
   });
 });

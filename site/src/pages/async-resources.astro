@@ -63,9 +63,10 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
 
   <p>
     Announce the wait and the failure, as the <code>role="status"</code> and
-    <code>role="alert"</code> above do, and move focus into the new content when the user asked for
-    it. <a href={publicSourceUrl('examples/lazy-loading-demo', { tree: true })}><code>examples/lazy-loading-demo</code></a>
-    does both, with its tests.
+    <code>role="alert"</code> above do. Keep the button in the page while the component loads and
+    after a failure, so that focus stays on it, and move focus into the new content when the user
+    asked for it. <a href={publicSourceUrl('examples/lazy-loading-demo', { tree: true })}><code>examples/lazy-loading-demo</code></a>
+    is a larger example of the same, with its tests.
   </p>
 
   <p>
