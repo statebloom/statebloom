@@ -312,10 +312,10 @@ export function createMemoryNavigator(
   };
 }
 
-/** Throws unless `to` resolves, against the document's base URL as the platform resolves it, to the
- * window's own origin. */
-function assertWindowSameOrigin(to: string): void {
-  resolveSameOrigin(to, document.baseURI, window.location.origin);
+/** Resolves `to` against the document's base URL, as the platform does. Throws unless the result is on
+ * the window's own origin. */
+function resolveInWindow(to: string): URL {
+  return resolveSameOrigin(to, document.baseURI, window.location.origin);
 }
 
 function readWindowLocation(state: unknown): Location {
@@ -437,7 +437,8 @@ export function createHistoryNavigator(): RouterNavigator {
     getLocation: () => current,
     subscribe,
     navigate(to, opts) {
-      assertWindowSameOrigin(to);
+      // Resolved here, because `pushState` reads an empty target as the current URL with its fragment.
+      const { href } = resolveInWindow(to);
       const { pathname: fromPathname, search: fromSearch } = window.location;
       // An entry other code added gets a key of its own, also when it copied one.
       const actual = readHistoryEntry();
@@ -449,14 +450,14 @@ export function createHistoryNavigator(): RouterNavigator {
         state,
       });
       if (opts?.replace) {
-        window.history.replaceState(envelope(key ?? nextKey(), opts.state ?? null), '', to);
+        window.history.replaceState(envelope(key ?? nextKey(), opts.state ?? null), '', href);
       } else {
         // Cloned first: a state that cannot be cloned must throw before the current entry changes.
         const next = envelope(nextKey(), structuredClone(opts?.state ?? null));
         const leftKey = key ?? nextKey();
         if (key === null) window.history.replaceState(envelope(leftKey, actual.state), '');
         if (pending === null) positions.leave(leftKey);
-        window.history.pushState(next, '', to);
+        window.history.pushState(next, '', href);
       }
       // Read the platform's clone back: the caller's object is not the entry's state.
       readCurrent();
@@ -484,7 +485,7 @@ export function createHistoryNavigator(): RouterNavigator {
       if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
-      assertWindowSameOrigin(to);
+      resolveInWindow(to);
       return to;
     },
     dispose() {
@@ -548,7 +549,7 @@ function createFallbackNavigator({
   return {
     ...history,
     navigate(to, opts) {
-      assertWindowSameOrigin(to);
+      resolveInWindow(to);
       if (!isDocumentNavigation(new URL(to, document.baseURI))) history.navigate(to, opts);
       else if (opts?.replace) window.location.replace(to);
       else window.location.assign(to);
@@ -681,7 +682,7 @@ export function createNavigationApiNavigator(
     getLocation: () => current,
     subscribe,
     navigate(to, opts) {
-      assertWindowSameOrigin(to);
+      resolveInWindow(to);
       // Cloned here: `nav.navigate()` reports a state that cannot be cloned by rejecting the promises
       // it returns, not by throwing.
       const state: unknown = structuredClone(opts?.state ?? null);
@@ -699,7 +700,7 @@ export function createNavigationApiNavigator(
       if (steps !== 0) window.history.go(steps);
     },
     createHref(to) {
-      assertWindowSameOrigin(to);
+      resolveInWindow(to);
       return to;
     },
     dispose() {

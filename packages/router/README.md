@@ -183,6 +183,7 @@ same way, against the current entry, by the URL standard's relative-reference ru
 | Target       | From `/projects/one?q=old#intro` | Rule                                                |
 | ------------ | -------------------------------- | --------------------------------------------------- |
 | `?q=new`     | `/projects/one?q=new`            | Query-only keeps the path, drops the fragment.      |
+| (empty)      | `/projects/one?q=old`            | Keeps the path and the query, drops the fragment.   |
 | `#section`   | `/projects/one?q=old#section`    | Fragment-only keeps the path and the query.         |
 | `../sibling` | `/sibling`                       | `.`/`..` segments are normalized.                   |
 | `two`        | `/projects/two`                  | A relative path replaces the base's last segment.   |
