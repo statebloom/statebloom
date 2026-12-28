@@ -227,7 +227,8 @@ export function observeMainThread(
     // Latest-starting overlapping span per trace: the innermost one that was running.
     const byTrace = new Map<string, TraceEvent>();
     for (const span of recent) {
-      if (span.t >= block.end || span.t + span.durationMs <= block.start) continue;
+      // A span without positive overlap, such as a zero-duration one, must not stand for its trace.
+      if (Math.min(block.end, span.t + span.durationMs) <= Math.max(block.start, span.t)) continue;
       const seen = byTrace.get(span.traceId);
       if (seen === undefined || span.t >= seen.t) byTrace.set(span.traceId, span);
     }
