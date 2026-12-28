@@ -14,6 +14,10 @@ convention is ADR-0040.
 - `major`: a breaking change in a package at 1.0 or later. Below 1.0, `major` would publish `1.0.0`;
   do not use it there.
 
+`view`, `ui`, `router`, `devtools` and `vite-hmr` are a `linked` group: a `minor` of `view` gives the
+other four a minor as well, because their peer range on `view` moves. When their versions differ, since
+one of the four had a minor of its own, the next release of `view` is a `minor` too (ADR-0040, Decision 3).
+
 A change is breaking when code or a stylesheet written against the previous version can stop
 working: a removed or renamed export, element tag, attribute, property, event, `:state()` hook or
 design-token name; a parameter or field that became required; a changed default behaviour; a new

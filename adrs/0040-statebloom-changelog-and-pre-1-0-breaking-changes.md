@@ -112,6 +112,15 @@ Alternatives:
   same minor without a prior deprecation release; it owes the `**Breaking:**` entry with its
   `Migration:` sentence. A deprecation alias is added when the old and new forms cannot be swapped in
   one upgrade, for example when the replacement needs a staged migration in the consumer.
+- **A minor of `@statebloom/view` is a minor of the packages with a peer on it** (`ui`, `router`,
+  `devtools`, `vite-hmr`). Their peer range moves to the new minor (`^0.1.0` to `^0.2.0`), which breaks
+  a consumer who stays on the old `view`, so it must not ship in a patch. The five packages are a
+  `linked` group in `.changeset/config.json`: `changeset version` gives those released together the same
+  bump and version, so a changeset for `view` alone takes all five from `0.1.0` to `0.2.0`
+  (`scripts/statebloom-guards/changeset-peers.test.ts`). A patch of `view` releases no dependent, and a
+  minor of a dependent does not release `view`. After such a minor the versions of the group differ,
+  and the next release of `view` starts from the highest of them. It then moves the peer ranges too,
+  so give `view` a `minor` in that release, also when its change is a fix.
 - **What a version persists or exchanges is never a call-site change.** A change to data a package
   writes and a later version reads (the local-first intent log or `statebloom_meta`), or to messages
   exchanged between tabs that may run different versions, ships with code that reads the old form,
