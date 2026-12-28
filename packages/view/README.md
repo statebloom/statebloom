@@ -625,6 +625,10 @@ the side the submenu opens on swap. Moving the pointer moves the highlight and n
 pointer that rests while the menu opens or scrolls under it leaves the highlight alone. A
 disabled owner can be highlighted and never opens.
 
+In `sb-menubar`, a click on an item of the row opens its menu, and a second click closes it and leaves the
+focus on the item. While a menu is open, moving the pointer to another item of the row opens that one's
+menu; the click that follows leaves it open.
+
 An item of a submenu, or of a menu in the menubar, is highlighted as soon as it opens and gets the focus
 200 ms later (400 ms when another menu of the menubar was open), so that VoiceOver reads it in full. A key pressed before that acts on the highlighted item.
 A test that reads `document.activeElement` has to wait for it.

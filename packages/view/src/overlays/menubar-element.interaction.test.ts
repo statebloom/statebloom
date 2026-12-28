@@ -109,6 +109,41 @@ describe('menubar with real input', () => {
     expect(chosen).toHaveBeenCalledExactlyOnceWith('New');
   });
 
+  it('a second click on a menubar item closes its menu and keeps focus there (#928)', async () => {
+    const { file, item, focused, open } = mount();
+    await userEvent.click(file);
+    await focused(item('New'));
+    await userEvent.click(file);
+    await open(file, false);
+    expect(document.activeElement).toBe(file);
+    await userEvent.click(file);
+    await open(file, true);
+  });
+
+  it('a click on another menubar item switches to its menu, and the next click closes it (#928)', async () => {
+    const { file, edit, open } = mount();
+    await userEvent.click(file);
+    // The pointer moves onto the item first, which opens the menu already.
+    await userEvent.click(edit);
+    await open(edit, true);
+    await open(file, false);
+    await userEvent.click(edit);
+    await open(edit, false);
+    expect(document.activeElement).toBe(edit);
+  });
+
+  it('a click closes a menu that the keyboard opened, also after hovering its item earlier (#928)', async () => {
+    const { file, edit, open } = mount();
+    await userEvent.click(file);
+    await userEvent.hover(edit);
+    await open(edit, true);
+    await userEvent.keyboard('{Escape}{ArrowDown}');
+    await open(edit, true);
+    await userEvent.click(edit);
+    await open(edit, false);
+    expect(document.activeElement).toBe(edit);
+  });
+
   it.each([' ', '{ArrowDown}'])('%j opens a menu on its first item', async (key) => {
     const { file, item, focused } = mount();
     file.focus();
