@@ -529,6 +529,21 @@ function defaultStartTimer(tick: () => void, intervalMs: number): () => void {
   return () => clearInterval(id);
 }
 
+/** Calls every one of the page's `listeners`. What one throws is reported, and stops nothing else. */
+function tell<Args extends unknown[]>(
+  listeners: Iterable<(...args: Args) => void>,
+  ...args: Args
+): void {
+  // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may change the list
+  for (const listener of [...listeners]) {
+    try {
+      listener(...args);
+    } catch (error) {
+      console.error('[store] a listener failed:', error);
+    }
+  }
+}
+
 /** The default of {@link StoreOptions.schedule}. */
 export function nextFrame(flush: () => void): void {
   if (typeof requestAnimationFrame === 'function') requestAnimationFrame(flush);
@@ -638,13 +653,7 @@ export function createStore<Table extends string = never>(
       if (consecutiveMisses >= watchdogMissThreshold) {
         consecutiveMisses = 0; // re-arm so a still-hung worker re-reports rather than latching once
         rejectPendingEmits('unresponsive');
-        for (const fn of watchdogMissListeners) {
-          try {
-            fn();
-          } catch {
-            // A listener throwing must not wedge the watchdog loop.
-          }
-        }
+        tell(watchdogMissListeners);
       }
     }
     awaitingPong = true;
@@ -785,14 +794,7 @@ export function createStore<Table extends string = never>(
       else {
         enqueue(id, EMPTY, undefined);
         channel.awaitsWhole = true;
-        try {
-          flush(id); // not in the next frame, which a hidden tab does not run
-        } catch (error) {
-          console.error(
-            '[store] a subscriber failed on the empty result of a locked store:',
-            error
-          );
-        }
+        tell([flush], id); // not in the next frame, which a hidden tab does not run
       }
       post({ kind: 'unsubscribe', subscriptionId: id });
     }
@@ -803,7 +805,7 @@ export function createStore<Table extends string = never>(
     if (latestSyncState !== undefined) {
       tellSyncState({ pending: latestSyncState.pending, rejects: [], retrying: [] });
     }
-    tellLocked();
+    tell(lockListeners, isLocked);
   }
 
   function unlock(): void {
@@ -813,12 +815,7 @@ export function createStore<Table extends string = never>(
     if (syncStateSubId !== null) {
       post({ kind: 'subscribeSyncState', subscriptionId: syncStateSubId });
     }
-    tellLocked();
-  }
-
-  function tellLocked(): void {
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: what runs may change the list
-    for (const listener of [...lockListeners]) listener(isLocked);
+    tell(lockListeners, isLocked);
   }
 
   /** Whether the store is locked, which it is from the moment this page's clock says so. */
@@ -874,8 +871,7 @@ export function createStore<Table extends string = never>(
 
   function tellSyncState(state: SyncState<unknown>): void {
     latestSyncState = state;
-    // oxlint-disable-next-line unicorn/no-useless-spread -- snapshot: a listener may (un)subscribe mid-delivery
-    for (const listener of [...syncStateListeners]) listener(state);
+    tell(syncStateListeners, state);
   }
 
   // The store closed: no state will be delivered, and there is no subscription left to end.
@@ -1064,7 +1060,7 @@ export function createStore<Table extends string = never>(
       } else if (event.kind === 'role') {
         multiTab = true;
         isLeader = event.isLeader;
-        for (const fn of roleListeners) fn(event.isLeader);
+        tell(roleListeners, isLeader);
       } else if (event.kind === 'error') {
         // An error while the boot is pending fails it. Every one is logged, to keep
         // worker-side failures (such as a sync-apply failure that leaves the store empty) visible.
@@ -1075,13 +1071,7 @@ export function createStore<Table extends string = never>(
         }
         // Also fan the message out to the generic worker-error listeners: for a post-boot error
         // this listener seam is the only way a consumer observes it.
-        for (const fn of workerErrorListeners) {
-          try {
-            fn(event.message, event.context);
-          } catch {
-            // Isolate a throwing listener from the others and from the reject below.
-          }
-        }
+        tell(workerErrorListeners, event.message, event.context);
         if (!isBooting) return;
         const failure = event.context?.['failure'];
         let error: Error;
