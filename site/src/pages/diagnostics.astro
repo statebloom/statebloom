@@ -12,6 +12,15 @@ const codeOf = (anchor: string): string => {
   if (entry === undefined) throw new Error(`diagnostics.astro: no registry entry for #${anchor}`);
   return entry.code;
 };
+const selectionColumn = `<sb-table caption="Tasks" row-height="2.25rem" multiselectable selection-column></sb-table>
+
+table.rowLabel = (task) => task.title;`;
+const relativeRows = `<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>`;
+const growingRows = `import { enableGrowingRows } from '@statebloom/view/growing-rows';
+import { defineTable } from '@statebloom/view/table';
+
+enableGrowingRows();
+defineTable();`;
 const helpCommand = `npx --no statebloom-help SB201      # a diagnostic code
 npx --no statebloom-help signal      # an export: kind, signature, import path, docs link`;
 const stateRead = `// Wrong: runs once, so the value is captured and never updates.
@@ -886,9 +895,7 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     row, which tells a screen reader user nothing about the row. Development builds warn once per grid.
   </p>
   <p><strong>Fix:</strong> set both. <code>rowLabel</code> returns what the user calls a row:</p>
-  <pre><code>{`<sb-table caption="Tasks" row-height="2.25rem" multiselectable selection-column></sb-table>
-
-table.rowLabel = (task) => task.title;`}</code></pre>
+  <CodeBlock lang="html" code={selectionColumn} />
 
   <h3 id="row-height-length"><span id="SB410"></span>Row height that cannot be measured <code class="diag-code">{codeOf('row-height-length')}</code></h3>
 
@@ -902,7 +909,7 @@ table.rowLabel = (task) => task.title;`}</code></pre>
     <strong>Fix:</strong> write a number of pixels, or a length with a unit and no percentage. One line of
     the grid's text and some room follows the reader's font size and spacing:
   </p>
-  <pre><code>{`<sb-table caption="Tasks" row-height="calc(1lh + 0.75rem)"></sb-table>`}</code></pre>
+  <CodeBlock lang="html" code={relativeRows} />
 
   <h3 id="row-growth-setup"><span id="SB411"></span>Rows that cannot grow <code class="diag-code">{codeOf('row-growth-setup')}</code></h3>
 
@@ -917,11 +924,7 @@ table.rowLabel = (task) => task.title;`}</code></pre>
     <strong>Fix:</strong> call the function before the first such grid is created, and give the grid a
     <code>rowId</code>. For a longer result set another row height, or let the user filter it first.
   </p>
-  <pre><code>{`import { enableGrowingRows } from '@statebloom/view/growing-rows';
-import { defineTable } from '@statebloom/view/table';
-
-enableGrowingRows();
-defineTable();`}</code></pre>
+  <CodeBlock lang="ts" code={growingRows} />
 
   <h2 id="store-data">Store data</h2>
 

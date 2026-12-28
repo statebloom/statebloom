@@ -114,9 +114,8 @@ const snapshotSample = exampleFromText(referenceTestSource, REFERENCE_TEST, 'sna
   <h2 id="render">Render it</h2>
 
   <p>
-    Create the store in a view's <code>state()</code> and read it in the template. The template
-    reads the <code>title</code> and <code>done</code> computeds, so the element renders again after
-    each write, with no subscription of your own.
+    Create the store in a view's <code>state()</code> and read it in the template. The element then
+    renders again after each write.
     <a href={publicSourceUrl(APP)}><code>src/app.ts</code></a>:
   </p>
 
