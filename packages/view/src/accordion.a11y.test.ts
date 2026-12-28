@@ -682,6 +682,45 @@ describe('Accordion — a reveal inside an open panel', () => {
   });
 });
 
+// The browser shows the panel whatever the page does, so the accordion has to follow.
+describe('Accordion — a reveal in a disabled accordion', () => {
+  it('opens the item, with the exclusivity and the events of a click', () => {
+    const { changes, el, panels, triggers } = mount({ disabled: true, value: 'a' });
+    panels[1]!.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(el.values).toEqual(['b']);
+    expect(triggers.map((t) => t.getAttribute('aria-expanded'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ]);
+    expect(panels[1]!.style.padding).toBe('');
+    expect(panels[1]!.hasCustomState('open')).toBe(true);
+    expect(changes).toEqual([{ value: 'b', values: ['b'] }]);
+  });
+
+  it('follows the reveal the engine makes, and its trigger stays disabled', async () => {
+    const { el, panels, triggers } = mount({ collapsible: true, disabled: true });
+    panels[0]!.innerHTML = '<span id="disabled-match">needle</span>';
+    const url = location.href;
+    try {
+      location.hash = 'disabled-match';
+      await vi.waitFor(() => expect(panels[0]!.hasAttribute('hidden')).toBe(false));
+    } finally {
+      history.replaceState(history.state, '', url);
+    }
+    expect(el.values).toEqual(['a']);
+    await expect
+      .element(page.getByRole('button', { disabled: true, expanded: true, name: 'Section A' }))
+      .toBeInTheDocument();
+
+    // `force`: Playwright waits for an `aria-disabled` control to be enabled before it clicks.
+    await userEvent.click(triggers[0]!, { force: true });
+    triggers[0]!.focus();
+    await userEvent.keyboard('{Enter} ');
+    expect(el.values).toEqual(['a']);
+  });
+});
+
 // Every engine here supports `until-found`, so these tests remove the property the primitive probes
 // and neutralise `content-visibility`: any `hidden` value then means only the UA's `display: none`,
 // as in Safari before 26.2.
