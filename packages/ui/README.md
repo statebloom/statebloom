@@ -477,7 +477,7 @@ Load it before `themes/catppuccin.css`, whose flavors then keep their colors.
 
 - `--accent` names the token of your brand color. It becomes `--sb-accent-strong` as it is where it reaches 3:1
   on the surfaces. Elsewhere its lightness moves to the nearest value that does. The other accent colors take
-  its hue.
+  its hue. In the high-contrast modes derived colors aim for 7:1 for text and 4.5:1 for the rest.
 - `--neutral` names a gray that gives surfaces, borders, text and the neutral tone its hue. `--font`,
   `--heading-font` and `--radius` take a token or a value.
 - The file is DTCG 2025.10 with nested groups and aliases. Colors are `srgb`, `oklch`, `display-p3` or hex

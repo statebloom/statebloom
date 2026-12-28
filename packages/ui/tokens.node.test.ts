@@ -9,7 +9,7 @@ import {
   MOTION_EASE_STANDARD,
 } from '../view/src/motion-tokens.js';
 import { contrastRatio } from './theme/colour.mjs';
-import { shortfalls, SURFACES } from './theme/pairs.mjs';
+import { PAIRS, shortfalls, SURFACES } from './theme/pairs.mjs';
 import { colourLookup, flattenTokens, THEME_NAMES, THEMES, themeColours } from './theme/tokens.mjs';
 
 // tokens.json is the source of the package's design tokens and scripts/gen-ui-tokens.mjs writes
@@ -165,6 +165,14 @@ function plantStructural(name: string, theme: string, components: number[]): unk
 describe('contrast of the pairs the components use', () => {
   it.each(THEME_NAMES)('%s: every pair reaches its minimum', (theme) => {
     expect(missedPairs(JSON.parse(tokensJson), theme)).toEqual([]);
+  });
+
+  it.each(['high-contrast', 'dark-high-contrast'])('%s: every pair reaches its aim', (theme) => {
+    const colour = colourLookup(JSON.parse(tokensJson), theme);
+    const under = PAIRS.filter(
+      ({ aim, bg, fg }) => contrastRatio(colour(fg), colour(bg)) < aim
+    ).map(({ bg, fg }) => `${fg} on ${bg}`);
+    expect(under).toEqual([]);
   });
 
   it('stops the generator, which names the theme and the pair', () => {

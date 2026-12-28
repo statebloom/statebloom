@@ -12,6 +12,8 @@ npx --no statebloom-theme brand.json --accent color.brand.primary --out src/them
   `tokens.css` in a Tailwind build.
 - Your color is used as it is where its contrast passes. Elsewhere its lightness changes, and the report
   says from what to what and for which pair.
+- In the high-contrast modes the derived colors aim for 7:1 for text and 4.5:1 for the rest, and not only for
+  the 4.5:1 and 3:1 that every mode has to keep.
 - `--neutral`, `--font`, `--heading-font` and `--radius` are optional.
 - It reads DTCG 2025.10 with nested groups and aliases, sRGB, OKLCH and Display P3 colors, and hex strings,
   from one file or one per mode. Figma's export is supported from its documentation and is not tested with a

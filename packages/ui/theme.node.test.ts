@@ -7,7 +7,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runThemeCli } from './theme/cli.mjs';
-import { contrastRatio, fromHex, fromSrgb, inSrgb, roundColour, toHex } from './theme/colour.mjs';
+import {
+  contrastRatio,
+  fitSrgb,
+  fromHex,
+  fromSrgb,
+  inSrgb,
+  roundColour,
+  toHex,
+} from './theme/colour.mjs';
 import { deriveTheme, explainFailures } from './theme/derive.mjs';
 import { PAIRS } from './theme/pairs.mjs';
 import { THEME_NAMES, themeColours } from './theme/tokens.mjs';
@@ -33,7 +41,8 @@ const GRID = Array.from({ length: 9 ** 3 }, (_, i) =>
 ) as Oklch[];
 
 describe.each(THEME_NAMES)('a derived %s theme', (name) => {
-  const base = { hand: new Map<string, Oklch>(), shipped: shipped(name) };
+  const highContrast = name.endsWith('high-contrast');
+  const base = { hand: new Map<string, Oklch>(), highContrast, shipped: shipped(name) };
   const surfaceOrText = new Set([
     'app-bg',
     'surface',
@@ -48,12 +57,13 @@ describe.each(THEME_NAMES)('a derived %s theme', (name) => {
     ['an accent', (brand: Oklch) => ({ accent: brand })],
     ['a neutral', (brand: Oklch) => ({ neutral: brand })],
     ['both', (brand: Oklch) => ({ accent: brand, neutral: brand })],
-  ])('passes every pair with %s of any color', (_, brandOf) => {
+  ])('passes every pair, with the aims in high contrast, with %s of any color', (_, brandOf) => {
     const problems: string[] = [];
     for (const brand of GRID) {
       const { changed, colours, pairs } = deriveTheme({ ...base, ...brandOf(brand) });
-      for (const { bg, fg, min, ratio } of pairs) {
-        if (ratio < min) problems.push(`${toHex(brand)}: ${fg} on ${bg} is ${ratio}`);
+      for (const { aim, bg, fg, min, ratio } of pairs) {
+        if (ratio < (highContrast ? aim : min))
+          problems.push(`${toHex(brand)}: ${fg} on ${bg} is ${ratio}`);
       }
       for (const token of changed) {
         const colour = colours.get(token);
@@ -88,6 +98,29 @@ describe.each(THEME_NAMES)('a derived %s theme', (name) => {
       else expect(strong, toHex(accent)).not.toEqual(accent);
     }
   });
+
+  it.runIf(highContrast)(
+    'finds the best fill where a hand-set text leaves no room for the aims',
+    () => {
+      // Text of the wrong side: 7:1 on the fill and 4.5:1 of the fill on the surfaces exclude each other.
+      const text: Oklch = name === 'high-contrast' ? [0, 0, 0] : [1, 0, 0];
+      const accent = roundColour(fromHex('#0f766e')!.colour) as Oklch;
+      const theme = { ...base, accent, hand: new Map([['accent-contrast', text]]) };
+      const { colours, pairs } = deriveTheme(theme);
+      expect(pairs.filter(({ min, ratio }) => ratio < min)).toEqual([]);
+      const others = pairs.flatMap(({ aim, bg, fg }) => {
+        if (fg === 'accent-strong') return [{ aim, colour: colours.get(bg) }];
+        return bg === 'accent-strong' ? [{ aim, colour: colours.get(fg) }] : [];
+      });
+      const score = (fill: Oklch) =>
+        Math.min(...others.map(({ aim, colour }) => contrastRatio(fill, colour) / aim));
+      const found = score(colours.get('accent-strong'));
+      expect(found).toBeLessThan(1);
+      for (let step = 0; step <= 100; step++) {
+        expect(score(fitSrgb([step / 100, accent[1], accent[2]]))).toBeLessThan(found + 0.01);
+      }
+    }
+  );
 
   it('suggests a color that passes for one set by hand that does not', () => {
     const names = [...new Set(PAIRS.flatMap(({ bg, fg }) => [bg, fg]))];
@@ -228,6 +261,24 @@ describe('statebloom-theme', () => {
     const nearest = /passes is (#[\da-f]{6})/.exec(line!)![1]!;
     const { err } = run(brand(nearest), '--accent', 'brand');
     expect(err).not.toMatch(/^light:/m);
+  });
+
+  it('says when a hand-set color stays under the aim of high contrast, and does not fail', () => {
+    const brand = { $type: 'color', $value: '#0f766e' };
+    const grey = { $type: 'color', $value: '#808080' };
+    const strong = save('strong.json', { brand, sb: { accent: { strong: grey } } });
+    const { code, out } = run(strong, '--accent', 'brand');
+    expect(code).toBe(0);
+    const [normal, highContrast] = out.split(/^high-contrast$/m);
+    expect(normal).not.toContain('aim');
+    expect(highContrast).toMatch(
+      /--sb-accent-strong: set by the file, stays under the aim of 7:1 with \d\.\d\d:1 against --sb-accent-contrast/
+    );
+    const black = { $type: 'color', $value: '#000000' };
+    const text = save('text.json', { brand, sb: { accent: { contrast: black } } });
+    expect(run(text, '--accent', 'brand', '--dark', strong).out).toMatch(
+      /--sb-accent-strong: the best found beside the colors the file sets, stays under the aim of 4\.5:1/
+    );
   });
 
   it('lets a color of the file win over the derived one, in the mode of its file only', () => {

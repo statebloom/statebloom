@@ -1,7 +1,8 @@
 // The colours of one theme (light, dark, …) from a brand's accent and neutral, so that every pair of
 // pairs.mjs passes. What the brand gives is used as it is where it passes; else its lightness moves to the
 // nearest value that does. The other values keep the lightness of the shipped theme, which is what carries
-// the contrast, and take the brand's hue. Only a colour set by hand can fail.
+// the contrast, and take the brand's hue. Only a colour set by hand can fail. In a high-contrast mode a derived
+// colour goes for the higher `aim` of its pairs; a hand-set one still fails below `min` only.
 //
 // Names are those of the utility classes (`accent-strong`), and a colour is `[l, c, h]` inside sRGB.
 import { contrastRatio, fitSrgb, fromHex, luminance, roundColour, toHex } from './colour.mjs';
@@ -72,8 +73,30 @@ function nearest(colour, limits) {
   return found.toSorted((x, y) => Math.abs(x[0] - lightness) - Math.abs(y[0] - lightness))[0];
 }
 
-/** One derivation. The derived colours make no room for the hand-set ones in `ignored`. */
-function derive({ accent, hand, neutral, shipped }, ignored) {
+/**
+ * The lightness of the hue of `colour` that comes nearest to every limit, as `{ colour, score }`, where a
+ * score of 1 reaches them all; `undefined` when none keeps each limit's `floor`.
+ */
+function closest(colour, limits) {
+  let best;
+  for (let step = 0; step <= 200; step++) {
+    const one = fitSrgb([step / 200, colour[1], colour[2]]);
+    const ratios = limits.map((limit) => contrastRatio(one, limit.colour));
+    if (ratios.some((ratio, i) => ratio < limits[i].floor)) continue;
+    const score = Math.min(...ratios.map((ratio, i) => ratio / limits[i].min));
+    if (best === undefined || score > best.score) best = { colour: one, score };
+  }
+  return best;
+}
+
+/**
+ * One derivation. The derived colours make no room for the hand-set ones in `ignored`. With `raised` they go
+ * for the `aim` of a pair and not only for its `min`.
+ */
+function derive(
+  { accent, hand, highContrast, neutral, shipped },
+  { ignored = new Set(), raised = false } = {}
+) {
   const derived = new Set(
     [
       ...(neutral === undefined ? [] : [...STRUCTURE, ...toneNames('neutral')]),
@@ -84,27 +107,33 @@ function derive({ accent, hand, neutral, shipped }, ignored) {
   for (const [name, colour] of hand) colours.set(name, colour);
   const pairs = hand.has('focus-ring') ? PAIRS : PAIRS_OF_FOLLOWING_RING;
 
-  /** What `name` has to stand apart from, among the colours that are decided. */
+  /** What `name` has to stand apart from, among the colours that are decided. `min` is what it goes for. */
   const limitsOf = (name) =>
-    pairs.flatMap(({ bg, fg, min }) => {
+    pairs.flatMap(({ aim, bg, fg, min }) => {
       const other = fg === name ? bg : bg === name ? fg : undefined;
       const colour = other === undefined || ignored.has(other) ? undefined : colours.get(other);
-      return colour === undefined ? [] : [{ colour, min, other }];
+      return colour === undefined ? [] : [{ colour, floor: min, min: raised ? aim : min, other }];
     });
 
-  /** Decides `name`: the nearest colour that passes. Where a value set by hand allows none, that one fails. */
-  function decide(name, wanted) {
+  /**
+   * Decides `name`: the nearest colour that passes one of the lists of limits, else the one that comes nearest
+   * to the aims. Where a value set by hand allows neither, that one fails.
+   */
+  function decide(name, wanted, choices = [limitsOf(name)]) {
     if (!derived.has(name)) return;
-    const limits = limitsOf(name);
-    colours.set(
-      name,
-      nearest(wanted, limits) ??
-        nearest(
-          wanted,
-          limits.filter(({ other }) => !hand.has(other))
-        ) ??
-        wanted
-    );
+    const pick = (lists) =>
+      lists
+        .map((limits) => nearest(wanted, limits))
+        .filter((colour) => colour !== undefined)
+        .toSorted((x, y) => Math.abs(x[0] - wanted[0]) - Math.abs(y[0] - wanted[0]))[0];
+    const compromise = () =>
+      choices
+        .map((limits) => closest(wanted, limits))
+        .filter((found) => found !== undefined)
+        .toSorted((x, y) => y.score - x.score)[0]?.colour;
+    const withoutHand = () =>
+      pick(choices.map((limits) => limits.filter(({ other }) => !hand.has(other))));
+    colours.set(name, pick(choices) ?? compromise() ?? withoutHand() ?? wanted);
   }
 
   /** The shipped colour of `name` with the hue of `brand` and its chroma times `scale`. */
@@ -113,26 +142,46 @@ function derive({ accent, hand, neutral, shipped }, ignored) {
     return fitSrgb([lightness, Math.min(brand[1], chroma * scale), brand[2]]);
   };
 
+  /** The text a fill can have: with the shipped lightness, and with the opposite one. */
+  const textsOf = (tone, brand) => {
+    const own = tinted(`${tone}-contrast`, brand, 1);
+    return [own, fitSrgb([own[0] > 0.5 ? 0.15 : 0.985, own[1], own[2]])];
+  };
+
+  /**
+   * The lists of limits a fill can go by. Black or white reaches 4.5:1 on any colour but not 7:1, so with
+   * `raised` the fill has to leave room for one of its texts.
+   */
+  function fillChoices(tone, brand) {
+    const limits = limitsOf(`${tone}-strong`);
+    const text = `${tone}-contrast`;
+    if (!raised || !derived.has(text)) return [limits];
+    const { aim } = pairs.find(({ bg, fg }) => fg === text && bg === `${tone}-strong`);
+    return textsOf(tone, brand).map((colour) => [
+      ...limits,
+      { colour, floor: 1, min: aim, other: text },
+    ]);
+  }
+
   /** The six colours of a tone. `strong` is the fill the others belong to. */
   function decideTone(tone, brand, scale, strong) {
     for (const slot of ['soft', 'soft-border', 'soft-text']) {
       decide(`${tone}-${slot}`, tinted(`${tone}-${slot}`, brand, scale));
     }
-    decide(`${tone}-strong`, strong);
+    decide(`${tone}-strong`, strong, fillChoices(tone, brand));
     const fill = colours.get(`${tone}-strong`);
 
     const text = `${tone}-contrast`;
     if (derived.has(text)) {
-      const own = tinted(text, brand, 1);
-      const opposite = fitSrgb([own[0] > 0.5 ? 0.15 : 0.985, own[1], own[2]]);
       // Black or white reaches 4.5:1 on any colour.
-      const candidates = [own, opposite, [1, 0, 0], [0, 0, 0]];
+      const candidates = [...textsOf(tone, brand), [1, 0, 0], [0, 0, 0]];
       const limits = limitsOf(text);
       const onFill = limits.filter(({ other }) => other === `${tone}-strong`);
       colours.set(
         text,
         candidates.find((one) => passes(one, limits)) ??
-          candidates.find((one) => passes(one, onFill))
+          candidates.find((one) => passes(one, onFill)) ??
+          candidates.toSorted((x, y) => contrastRatio(y, fill) - contrastRatio(x, fill))[0]
       );
     }
 
@@ -161,9 +210,16 @@ function derive({ accent, hand, neutral, shipped }, ignored) {
   if (accent !== undefined) {
     const scale = accent[1] / shipped.get('accent-strong')[1];
     if (derived.has('accent-strong')) {
-      missed = limitsOf('accent-strong')
-        .map(({ colour, min, other }) => ({ min, other, ratio: contrastRatio(accent, colour) }))
-        .filter(({ min, ratio }) => ratio < min);
+      const short = fillChoices('accent', accent).map((limits) =>
+        limits
+          .map(({ colour, min, other }) => ({
+            aim: min,
+            other,
+            ratio: contrastRatio(accent, colour),
+          }))
+          .filter(({ aim, ratio }) => ratio < aim)
+      );
+      missed = short.toSorted((x, y) => x.length - y.length)[0];
     }
     decideTone('accent', accent, scale, accent);
   }
@@ -174,6 +230,7 @@ function derive({ accent, hand, neutral, shipped }, ignored) {
     missed,
     pairs: pairs.map((pair) => ({
       ...pair,
+      aim: highContrast ? pair.aim : pair.min,
       ratio: contrastRatio(colours.get(pair.fg), colours.get(pair.bg)),
     })),
   };
@@ -183,24 +240,31 @@ function derive({ accent, hand, neutral, shipped }, ignored) {
  * The colours of one theme.
  *
  * `shipped` and `hand` are `Map<name, colour>`: the theme of the package without `focus-ring`, and the
- * colours the file sets. `accent` and `neutral` are colours or `undefined`. Returns
+ * colours the file sets. `accent` and `neutral` are colours or `undefined`. `highContrast` is true for the two
+ * modes in which derived colours go for the aims. Returns
  *   - `colours`: every colour of the theme;
  *   - `changed`: the names that `accent`, `neutral` and `hand` set;
- *   - `pairs`: every pair with its `ratio`. One that misses has a colour set by hand;
- *   - `missed`: the pairs the brand's own accent does not reach, where it had to change.
+ *   - `pairs`: every pair with its `ratio`, and the `aim` it has in this mode, which is `min` outside high
+ *     contrast. A pair below `min` has a colour set by hand;
+ *   - `missed`: the pairs the brand's own accent does not reach, where it had to change, each with the `aim` it missed.
  */
 export function deriveTheme(theme) {
   const { hand } = theme;
   const blamesNobody = ({ pairs }) =>
     pairs.some(({ bg, fg, min, ratio }) => ratio < min && !hand.has(fg) && !hand.has(bg));
-  const result = derive(theme, new Set());
+  if (theme.highContrast) {
+    const raised = derive(theme, { raised: true });
+    if (raised.pairs.every(({ min, ratio }) => ratio >= min)) return raised;
+    // A colour set by hand is in the way. It fails only if it misses the minimum without the aims too.
+  }
+  const result = derive(theme);
   if (!blamesNobody(result)) return result;
   // Making room for a hand-set colour pushed a derived one into another: that hand-set colour is at fault.
   for (const name of hand.keys()) {
-    const without = derive(theme, new Set([name]));
+    const without = derive(theme, { ignored: new Set([name]) });
     if (!blamesNobody(without)) return without;
   }
-  return derive(theme, new Set(hand.keys()));
+  return derive(theme, { ignored: new Set(hand.keys()) });
 }
 
 const failing = ({ pairs }, name) =>

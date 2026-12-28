@@ -77,6 +77,9 @@ const ratioText = (ratio) => `${(Math.floor(ratio * 100) / 100).toFixed(2)}:1`;
 const pairText = ({ bg, fg, min, ratio }) =>
   `--sb-${fg} on --sb-${bg} is ${ratioText(ratio)}, needs ${min}:1`;
 
+/** What a pair has to reach: its minimum, or the higher aim of a high-contrast mode. */
+const goalText = ({ aim, min }) => (aim > min ? `the aim is ${aim}:1` : `needs ${min}:1`);
+
 /** The tokens of the package, by path and by CSS name, with what the theme of `mode` has for them. */
 function packageTokens() {
   const json = JSON.parse(readFileSync(new URL('../tokens.json', import.meta.url), 'utf8'));
@@ -267,14 +270,14 @@ function accentLine({ accent, hand, result }) {
   if (hand.has('accent-strong')) return `accent: not used for ${token}, which the file sets`;
   const from = toHex(accent.colour);
   const pairs = result.pairs.filter(({ fg }) => fg === 'accent-strong');
-  const lowest = (list) => list.toSorted((x, y) => x.ratio / x.min - y.ratio / y.min)[0];
+  const lowest = (list) => list.toSorted((x, y) => x.ratio / x.aim - y.ratio / y.aim)[0];
   const to = toHex(result.colours.get('accent-strong'));
   // A miss by less than a hex string can show is no change either.
   if (from === to) {
-    const { bg, min, ratio } = lowest(pairs);
-    return `accent: ${from} is ${token} as it is. Lowest contrast ${ratioText(ratio)} on --sb-${bg}, needs ${min}:1`;
+    const pair = lowest(pairs);
+    return `accent: ${from} is ${token} as it is. Lowest contrast ${ratioText(pair.ratio)} on --sb-${pair.bg}, ${goalText(pair)}`;
   }
-  const { min, other, ratio } = lowest(result.missed);
+  const { aim, other, ratio } = lowest(result.missed);
   const now = result.pairs.find(
     ({ bg, fg }) =>
       (fg === 'accent-strong' && bg === other) || (bg === 'accent-strong' && fg === other)
@@ -282,8 +285,30 @@ function accentLine({ accent, hand, result }) {
   const also = result.missed.length - 1;
   return (
     `accent: ${from} is changed to ${to} for ${token}. ` +
-    `With --sb-${other} it has ${ratioText(ratio)}, needs ${min}:1, and now has ${ratioText(now.ratio)}` +
+    `With --sb-${other} it has ${ratioText(ratio)}, ${goalText({ aim, min: now.min })}, and now has ${ratioText(now.ratio)}` +
     (also > 0 ? ` (${also} more ${also === 1 ? 'pair' : 'pairs'} missed too)` : '')
+  );
+}
+
+/**
+ * The pairs of a high-contrast mode that pass but stay under its aim: one line for each colour set by hand, and
+ * one for each derived colour that a hand-set one leaves no room.
+ */
+function underAim({ hand, result }) {
+  const lines = new Map();
+  for (const { aim, bg, fg, min, ratio } of result.pairs) {
+    if (ratio < min || ratio >= aim) continue;
+    const name = [fg, bg].find((one) => hand.has(one)) ?? fg;
+    if (!result.changed.has(name)) continue;
+    const how = hand.has(name)
+      ? 'set by the file'
+      : 'the best found beside the colors the file sets';
+    const other = name === fg ? bg : fg;
+    const line = `--sb-${name}: ${how}, stays under the aim of ${aim}:1 with ${ratioText(ratio)} against --sb-${other}`;
+    lines.set(name, [...(lines.get(name) ?? []), line]);
+  }
+  return [...lines.values()].map(([first, ...more]) =>
+    more.length > 0 ? `${first} (${more.length} more)` : first
   );
 }
 
@@ -305,9 +330,12 @@ function modeReport(mode) {
     if (value.fitted) lines.push(`  --sb-${one}: ${outsideSrgb(value)}`);
   }
   const missed = result.pairs.filter(({ min, ratio }) => ratio < min).length;
+  const under = result.pairs.filter(({ aim, ratio }) => ratio < aim).length;
+  const aims = under === 0 ? 'and reach' : `and ${under} ${under === 1 ? 'stays' : 'stay'} under`;
+  if (missed === 0) for (const line of underAim(mode)) lines.push(`  ${line}`);
   lines.push(
     missed === 0
-      ? `  contrast: all ${result.pairs.length} pairs pass`
+      ? `  contrast: all ${result.pairs.length} pairs pass${mode.theme.highContrast ? `, ${aims} the aims of 7:1 for text and 4.5:1 for the rest` : ''}`
       : `  contrast: ${missed} of ${result.pairs.length} pairs miss their minimum`
   );
   return lines;
@@ -384,6 +412,7 @@ function build(argv, { cwd, err, out }) {
     const theme = {
       accent: accent?.colour,
       hand: new Map([...hand].map(([one, { colour }]) => [one, colour])),
+      highContrast: name.endsWith('high-contrast'),
       neutral: neutral?.colour,
       shipped: tokens.shipped(name),
     };
