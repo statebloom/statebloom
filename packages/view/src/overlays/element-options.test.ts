@@ -55,7 +55,9 @@ describe('placement and align', () => {
       initial: 'top',
       markup:
         '<sb-tooltip><button data-tooltip-trigger>Delete</button><div data-tooltip-content>Cannot be undone</div></sb-tooltip>',
-      open: (el: HTMLElement) => el.querySelector('button')!.focus(),
+      // By pointer: a tooltip open by focus closes when another test page takes the focus.
+      open: (el: HTMLElement) =>
+        el.querySelector('button')!.dispatchEvent(new PointerEvent('pointerenter')),
       tag: 'sb-tooltip',
     },
   ];
