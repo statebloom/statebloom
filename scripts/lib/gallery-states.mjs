@@ -126,8 +126,8 @@ export const STATES = [
   },
   {
     state: 'the disabled state',
-    on: 'sb-number-input button[aria-disabled="true"]',
-    change: { attribute: 'aria-disabled', to: null },
+    on: 'sb-number-input button[data-disabled]',
+    change: { attribute: 'data-disabled', to: null },
   },
   {
     state: "today's mark",
