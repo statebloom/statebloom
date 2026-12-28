@@ -96,6 +96,34 @@ describe('resolveConflict', () => {
     const conflict = conflictFrom({ status: 'active' }, { status: 'active', title: 'A' }, 2);
     expect(resolveConflict(conflict).fields).toEqual([]);
   });
+
+  it('compares arrays and objects by what they hold, whatever the order of their keys', () => {
+    interface Doc {
+      meta: unknown;
+    }
+    const differs = (attempted: unknown, current: unknown): boolean =>
+      resolveConflict<Doc>({
+        change: { meta: attempted },
+        entityId: A,
+        entityTable: 'tasks',
+        expectedRevision: 1,
+        intentId: asIntentId('i1'),
+        serverRevision: 2,
+        serverValue: { meta: current },
+      }).fields.length > 0;
+
+    expect(differs(['a', { b: [1, null] }], ['a', { b: [1, null] }])).toBe(false);
+    expect(differs({ x: 1, y: { p: 1, q: [] } }, { y: { q: [], p: 1 }, x: 1 })).toBe(false);
+
+    expect(differs(['a', 'b'], ['b', 'a'])).toBe(true);
+    expect(differs(['a'], ['a', 'b'])).toBe(true);
+    expect(differs({ x: { y: 1 } }, { x: { y: 2 } })).toBe(true);
+    expect(differs({ x: 1 }, { x: 1, y: 2 })).toBe(true);
+    expect(differs({ x: 1, y: 2 }, { x: 1, z: 2 })).toBe(true);
+    expect(differs([], {})).toBe(true);
+    expect(differs({}, null)).toBe(true);
+    expect(differs(['1'], [1])).toBe(true);
+  });
 });
 
 describe('listConflicts / hasConflict', () => {
