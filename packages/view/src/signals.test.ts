@@ -3098,3 +3098,56 @@ describe('batch() whose body throws', () => {
     stop();
   });
 });
+
+describe('a computed cycle that subscribe() cannot see', () => {
+  it('a cycle that forms after the first run throws from the write, and heals', () => {
+    const on = signal(false);
+    const runs = { a: 0, b: 0 };
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => {
+      runs.b++;
+      return on() ? a() : 0;
+    });
+    a = computed(() => {
+      runs.a++;
+      return b();
+    });
+    const seen: number[] = [];
+    const stop = effect(() => void seen.push(a()));
+    runs.a = runs.b = 0;
+    expect(() => on.set(true)).toThrow(ReactiveCycleError);
+    expect(runs.a).toBeLessThanOrEqual(2);
+    expect(runs.b).toBeLessThanOrEqual(2);
+    expect(() => a()).toThrow(ReactiveCycleError);
+    on.set(false);
+    expect(a()).toBe(0);
+    stop();
+  });
+
+  it('the same cycle throws when no effect observes the computeds', () => {
+    const on = signal(false);
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => (on() ? a() : 0));
+    a = computed(() => b());
+    expect(a()).toBe(0);
+    on.set(true);
+    expect(() => a()).toThrow(ReactiveCycleError);
+    on.set(false);
+    expect(a()).toBe(0);
+  });
+
+  it('a computed that peeks itself throws', () => {
+    const c: Computed<number> = computed((): number => (c.peek() ?? 0) + 1);
+    expect(() => c.peek()).toThrow(ReactiveCycleError);
+  });
+
+  it('two computeds that read each other through untrack() throw', () => {
+    // oxlint-disable-next-line prefer-const -- `b` reads `a`, which is assigned after it
+    let a: Computed<number>;
+    const b: Computed<number> = computed(() => untrack(() => a()));
+    a = computed(() => untrack(() => b()));
+    expect(() => a()).toThrow(ReactiveCycleError);
+  });
+});

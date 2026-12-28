@@ -132,7 +132,8 @@ function isUnchanged<T>(next: T, prev: T, options: SignalOptions<T> | undefined)
 }
 
 /** Thrown when a reaction touches itself synchronously during its own run: an effect writing to a
- * signal it also reads, or a computed reading itself mid-recompute. The CHECK/DIRTY algorithm has
+ * signal it also reads, or a computed reading itself mid-recompute, also through `.peek()`,
+ * `untrack()` or other computeds. The CHECK/DIRTY algorithm has
  * no defined behavior for self-reference (it either no-ops or infinitely recurses), so it surfaces as
  * a crash instead of a silent single run or a bare stack overflow. It is also thrown by `flush()`
  * when the effect graph is still unsettled after 10,000 waves (a non-settling mutual-write loop). */
@@ -153,11 +154,12 @@ type NodeState = typeof CLEAN | typeof CHECK | typeof DIRTY;
 /** A value source others subscribe to. `refresh` is a no-op for signals, a recompute for computeds. */
 interface Producer {
   /**
-   * True only while a `computed()` node's own `fn()` is synchronously on the call stack.
-   * Because execution here is fully synchronous and single-threaded, `subscribe()` can observe a
-   * producer with `computing === true` only when execution is still somewhere inside that same
-   * producer's `fn()`, i.e. a read has cycled back to it, whether directly (1 hop, already caught
-   * by `observer === producer`) or indirectly (2+ hops, A→B→A / A→B→C→A). Set/reset symmetrically
+   * True only while a `computed()` node's own `fn()`, or the check of its sources, is synchronously
+   * on the call stack. Because execution here is fully synchronous and single-threaded, a read can
+   * meet a producer with `computing === true` only when it has cycled back to it, whether directly
+   * (1 hop) or indirectly (2+ hops, A→B→A / A→B→C→A). `subscribe()` throws for a tracked read, the
+   * node's `refresh()` for one that never subscribes: a `peek()`, or the source check that meets a
+   * cycle formed after the first run. Set/reset symmetrically
    * with the `fn()` call via try/finally, so non-cyclic nested reads (deep chains, diamonds) never
    * trip it and a thrown cycle error unwinds every frame's flag as the stack unwinds. Plain
    * `signal()` producers never set it; it stays `undefined` (falsy) for them.
@@ -828,12 +830,19 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
     },
     refresh(): void {
       if (node.disposed) return; // see `disposed` above: never recompute a disposed node
+      if (node.computing) {
+        throw new ReactiveCycleError(
+          `${namedNoun('computed', node.name)} was read during its own computation`
+        );
+      }
       try {
         if (node.state === CHECK) {
           // maybe-dirty: may promote us to DIRTY. A released node was told of no write, so it
-          // compares its sources' versions instead.
+          // compares its sources' versions instead. Neither throws, so the flag needs no `finally`.
+          node.computing = true;
           if (node.linked) verifySources(node, true);
           else verifyReleased(node);
+          node.computing = false;
         }
         if (node.state === DIRTY) recompute();
       } catch (err) {
