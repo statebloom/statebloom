@@ -911,4 +911,33 @@ describe.each(engines)('createHistoryNavigator in %s', (_engine, type) => {
     });
     expect(seen).toEqual({ focused: '', hash: '', scrollY: 0, url: '/repro?q=1' });
   });
+
+  it('leaves a tabindex only on a target that took focus, until it blurs', async () => {
+    const seen = await enginePage.evaluate(async () => {
+      const under = (globalThis as unknown as { routerUnderTest: Under }).routerUnderTest;
+      document.body.insertAdjacentHTML(
+        'beforeend',
+        '<div id="hid" hidden>Panel</div><div id="inert" inert>Inert</div>'
+      );
+      const nav = under.createHistoryNavigator();
+      const after = async (id: string) => {
+        nav.navigate(`#${id}`);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const target = document.getElementById(id)!;
+        return [target.getAttribute('tabindex'), document.activeElement === target];
+      };
+      const hid = await after('hid');
+      const inert = await after('inert');
+      const target = await after('target');
+      (document.activeElement as HTMLElement).blur();
+      const blurred = document.getElementById('target')!.getAttribute('tabindex');
+      return { blurred, hid, inert, target };
+    });
+    expect(seen).toEqual({
+      blurred: null,
+      hid: [null, false],
+      inert: [null, false],
+      target: ['-1', true],
+    });
+  });
 });

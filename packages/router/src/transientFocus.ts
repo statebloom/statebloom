@@ -15,7 +15,8 @@ function isAlreadyFocusable(el: HTMLElement): boolean {
 
 /**
  * Focus `el` without putting it in the tab order: `tabindex="-1"` is injected only when the element
- * is not already focusable, and removed again as soon as it loses focus. (Leaving it would make a
+ * is not already focusable, and removed again as soon as it loses focus, or at once when the element
+ * refuses focus, as a hidden or inert one does. (Leaving it would make a
  * mouse click on the element focus it and paint a focus ring the consumer never asked for.)
  *
  * `preventScroll` is deliberate: scroll position belongs to the navigators' scroll-restoration
@@ -36,5 +37,7 @@ export function focusTransiently(el: HTMLElement): () => void {
     el.addEventListener('blur', undo);
   }
   el.focus({ preventScroll: true });
+  // Without focus there is no blur to wait for.
+  if ((el.getRootNode() as Document | ShadowRoot).activeElement !== el) undo();
   return undo;
 }
