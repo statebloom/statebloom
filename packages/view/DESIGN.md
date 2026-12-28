@@ -1380,6 +1380,12 @@ Checkable items and type-ahead live in `menu-level.ts`, so all three menus share
 
 No live region. Opening moves real DOM focus onto the first menu item, and a screen reader's own handling of `role="menu"`, `aria-haspopup` and roving focus announces that transition, as with `menu-element.ts`. A redundant `announce()` call would speak it twice.
 
+## overlays/dismissable-layers.ts
+
+Escape closes the layer that opened last, one per press. Every open `sb-popover`, `sb-tooltip` and menu level (`sb-menu`, `sb-context-menu`, `sb-menubar`) is an entry in one module-level list with one `document` listener. Each used to have a `document` listener of its own, which ran in the order the layers opened, so an outer popover answered before the popover or tooltip in it (#868). A popover that looks for open layers inside itself would also fix those two cases, but it needs a rule for each kind of layer and says nothing about two that are not nested, such as a hovered tooltip beside an open menu.
+
+A layer passes the key on when the focus is in something unrelated, so a search field or a modal dialog on top keeps its Escape. A tooltip never does, because a hovered one must close wherever the focus is (WCAG 1.4.13). Menus and tooltip triggers also hand the key to the list from their own listener, before it bubbles to an element around them that has a use for it, such as a grid. `sb-select` and `sb-combobox` keep the focus in their field and use the key there.
+
 ## overlays/menubar-element.ts
 
 A menubar is a row of top-level commands with roving tabindex across the row and lateral ArrowLeft/ArrowRight traversal between dropdowns while one is open. That lateral traversal is what makes it a single composite widget rather than several independent, adjacent `MenuElement`s.

@@ -24,8 +24,9 @@ export type MenuKeyIntent =
 
 /**
  * The in-level menu keyboard model (WAI-ARIA APG Menu): ArrowUp/Down move the highlight, clamped at
- * both ends; Home/End jump to the first/last item; Enter/Space activate; Escape and Tab close and
- * restore focus (a menu is one interaction context, so Tab leaves it rather than moving through it).
+ * both ends; Home/End jump to the first/last item; Enter/Space activate; Tab closes and restores focus
+ * (a menu is one interaction context, so Tab leaves it rather than moving through it). Escape is not
+ * here: it goes to the layer that opened last (`dismissable-layers.ts`).
  * `current` is the highlighted index, or -1 when nothing is highlighted.
  */
 export function menuKeyIntent(key: string, current: number, count: number): MenuKeyIntent {
@@ -42,7 +43,6 @@ export function menuKeyIntent(key: string, current: number, count: number): Menu
     case 'Enter':
     case ' ':
       return { kind: 'activate' };
-    case 'Escape':
     case 'Tab':
       return { kind: 'close', restoreFocus: true };
     default:

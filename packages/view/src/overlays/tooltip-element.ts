@@ -16,6 +16,8 @@ import { AnchorController, type Placement } from '../anchor-controller.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { upgradeProperties } from '../upgrade-properties.js';
 import { HTMLElementBase } from '../html-element-base.js';
+import type { Dispose } from '../signals.js';
+import { answerEscape, openLayer } from './dismissable-layers.js';
 import { parsePlacement } from './placement.js';
 import { initPopoverContent, setPopoverVisible } from './popover-visibility.js';
 
@@ -51,6 +53,7 @@ export class TooltipElement extends HTMLElementBase {
   private trigger: HTMLElement | null = null;
   private content: HTMLElement | null = null;
   private open = false;
+  private disposeLayer: Dispose | null = null;
   // Behind an accessor, which Svelte needs to write a property of a custom element.
   #placement: Placement = 'top';
   // SC 1.4.13 Hoverable: pending close scheduled by a pointer leaving the trigger or content.
@@ -137,7 +140,8 @@ export class TooltipElement extends HTMLElementBase {
     this.trigger?.removeEventListener('keydown', this.onKeydown);
     this.content?.removeEventListener('pointerenter', this.showFromPointer);
     this.content?.removeEventListener('pointerleave', this.hideFromPointer);
-    document.removeEventListener('keydown', this.onKeydown);
+    this.disposeLayer?.();
+    this.disposeLayer = null;
     this.cancelClose();
     this.anchor.stop();
   }
@@ -184,19 +188,21 @@ export class TooltipElement extends HTMLElementBase {
     }
   };
 
+  // On the trigger, so that an open tooltip gets the key before the handlers of the elements around it.
   private readonly onKeydown = (event: KeyboardEvent): void => {
+    if (this.open) answerEscape(event);
+  };
+
+  // While the tooltip is open, also with the focus elsewhere: Escape must dismiss a hover-opened one
+  // (WCAG 1.4.13).
+  private readonly onEscape = (event: KeyboardEvent): boolean => {
     // Escape dismisses the tooltip without moving focus off the trigger (APG). Focus stays put so the
     // user can immediately re-trigger or tab onward. Also cancel any pending pointer-driven close so a
     // stale timer can't fire and close a tooltip that has since been reopened.
-    // `preventDefault` as well as `stopPropagation`: an enclosing modal `<dialog>`'s native close
-    // request keys off the un-prevented Escape keydown, so without it one Escape would dismiss the
-    // tooltip and also close the dialog, discarding its form.
-    if (event.key === 'Escape' && this.open) {
-      event.preventDefault();
-      event.stopPropagation();
-      this.cancelClose();
-      this.setOpen(false);
-    }
+    event.stopPropagation();
+    this.cancelClose();
+    this.setOpen(false);
+    return true;
   };
 
   private setOpen(next: boolean): void {
@@ -207,11 +213,11 @@ export class TooltipElement extends HTMLElementBase {
     this.open = next;
     setPopoverVisible(content, next);
     if (next) {
-      // Escape must dismiss a hover-opened tooltip even when focus is elsewhere (WCAG 1.4.13).
-      document.addEventListener('keydown', this.onKeydown);
+      this.disposeLayer = openLayer(this.onEscape);
       this.anchor.start();
     } else {
-      document.removeEventListener('keydown', this.onKeydown);
+      this.disposeLayer?.();
+      this.disposeLayer = null;
       this.anchor.stop();
       // Hidden content cannot be hovered, and an engine may send it no `pointerleave`.
       this.hovered.delete(content);
