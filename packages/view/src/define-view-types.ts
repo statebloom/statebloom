@@ -79,14 +79,12 @@ export interface ViewPropDeclaration<T extends ViewPropValue = ViewPropValue> {
    * directly (`propSignals.get(key)?.set(...)`), never through this property's own setter/reflect
    * path, so there is no re-entrant `setAttribute` call and therefore no infinite loop, by
    * construction (it does not rely on `signal.set`'s `Object.is` dedup happening to break a cycle).
-   * What the
-   * round trip does determine is which value survives: with the built-in (or any faithful)
-   * `parse`/`stringify` pair, parsing the just-written string reproduces the assigned value, so the
-   * follow-up `signal.set` is a same-value no-op (no extra render). A `parse`/`stringify` pair that
-   * does not round-trip faithfully still terminates after this one bounce, but the value left in
-   * the signal is whatever `parse` resolves the written string back to, which may differ from what
-   * was assigned. Keep a custom pair faithful unless that snap-to-parsed-value behavior is
-   * intended.
+   *
+   * With the built-in conversion the property keeps the value that was written, whatever its text would
+   * parse to: `Infinity` stays, although the attribute `"Infinity"` is refused from an author. With a
+   * `parse` or `stringify` of your own the written text is read back, and the value left in the signal
+   * is what it resolves to, which may differ from what was assigned. Keep such a pair faithful unless
+   * that snap-to-parsed-value behavior is intended.
    */
   readonly reflect?: boolean;
   /**

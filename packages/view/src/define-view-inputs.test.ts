@@ -532,6 +532,32 @@ describe('defineView — validated attribute-backed inputs', () => {
     ]);
   });
 
+  it.each([Number.POSITIVE_INFINITY, Number.NaN])(
+    'keeps %s written to a reflected number property, and still refuses it as an attribute (#860)',
+    (value) => {
+      const tag = freshTag();
+      defineView({
+        tag,
+        props: { limit: { default: 10, reflect: true } satisfies ViewPropDeclaration<number> },
+        state: () => ({}),
+        template: (_s, { limit }) => html`<span class="v">${limit()}</span>`,
+      });
+      const el = document.createElement(tag) as HTMLElement & { limit: number };
+      mountElement(el, { parent: document.body });
+      surfaceReactionErrors(() => {
+        el.limit = value;
+      });
+      expect([el.limit, el.getAttribute('limit'), el.querySelector('.v')?.textContent]).toEqual([
+        value,
+        String(value),
+        String(value),
+      ]);
+      expect(() => surfaceReactionErrors(() => el.setAttribute('limit', String(value)))).toThrow(
+        DefineViewInvalidAttributeError
+      );
+    }
+  );
+
   it('restores the declared default on attribute removal without re-validating it, even if the default itself would fail validate (AC5)', () => {
     const tag = freshTag();
     defineView({

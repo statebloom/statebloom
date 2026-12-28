@@ -13,13 +13,13 @@ import { readonly, signal, type ReadonlySignal, type Signal } from './signals.js
 import { takeOwnProperty } from './upgrade-properties.js';
 
 /**
- * `(element, attribute)` pairs whose boolean `removeAttribute` is the reflection of the property's
- * own `false` write. Attribute absence normally restores the declared default; for a
- * reflect-originated removal that would undo the very write that caused it (`default: true` snaps
- * back to `true`), so `applyAttributeChange` ignores exactly that synchronous echo. Author-originated
- * removal never lands here and keeps the declared-default policy.
+ * `(element, attribute)` pairs that a property write is reflecting to. The property already holds the
+ * value, so `applyAttributeChange` ignores exactly that synchronous echo. Reading it back would undo
+ * the write where the text does not give the value: a removed boolean restores the declared default
+ * (`default: true` snaps back to `true`), and the number parser refuses `Infinity` and `NaN`. An
+ * author's own attribute write never lands here.
  */
-const reflectingBooleanRemoval = new WeakMap<HTMLElement, Set<string>>();
+const reflecting = new WeakMap<HTMLElement, Set<string>>();
 
 /**
  * `(element, attribute)` pairs whose upgrade-time `attributeChangedCallback` must not reach the
@@ -32,15 +32,17 @@ const reflectingBooleanRemoval = new WeakMap<HTMLElement, Set<string>>();
  */
 const upgradeAttributeReplaySkip = new WeakMap<HTMLElement, Set<string>>();
 
-function removeReflectedBooleanAttribute(el: HTMLElement, attrName: string): void {
-  let pending = reflectingBooleanRemoval.get(el);
+/** Write `text` to the attribute, or remove it for `null`, without the callback reaching the prop. */
+function reflectQuietly(el: HTMLElement, attrName: string, text: string | null): void {
+  let pending = reflecting.get(el);
   if (pending === undefined) {
     pending = new Set();
-    reflectingBooleanRemoval.set(el, pending);
+    reflecting.set(el, pending);
   }
   pending.add(attrName);
   try {
-    el.removeAttribute(attrName);
+    if (text === null) el.removeAttribute(attrName);
+    else el.setAttribute(attrName, text);
   } finally {
     pending.delete(attrName);
   }
@@ -85,16 +87,18 @@ export function installInputPrototypeAccessors<P extends ViewProps>(
         // `removeAttribute`), matching `builtinParseAttr`'s attribute→signal direction for
         // booleans; every other type stringifies via `stringifyAttr` (the declaration's own
         // `stringify`, or `String(value)`). This is a real DOM mutation, so it synchronously fires
-        // `attributeChangedCallback` for this same attribute; see `applyAttributeChange` below, and
-        // `ViewPropDeclaration.reflect`'s doc, for why this can never loop.
+        // `attributeChangedCallback` for this same attribute; see `reflecting` above, and
+        // `ViewPropDeclaration.reflect`'s doc, for what that does and why it can never loop.
         const attrName = def.keyToAttr.get(prop)!;
-        if (typeof value === 'boolean') {
-          if (value) this.setAttribute(attrName, '');
-          else removeReflectedBooleanAttribute(this, attrName);
-        } else {
-          // A reflected key is a `props` input, typed `ViewPropValue` by the public contract.
-          const propValue = value as ViewPropValue;
-          this.setAttribute(attrName, stringifyAttr(propValue, def.declarationOf.get(prop)));
+        const declaration = def.declarationOf.get(prop)!;
+        // A reflected key is a `props` input, typed `ViewPropValue` by the public contract.
+        const propValue = value as ViewPropValue;
+        if (propValue === false) reflectQuietly(this, attrName, null);
+        else {
+          const text = propValue === true ? '' : stringifyAttr(propValue, declaration);
+          // A conversion of the author's own is read back: what it gives for the text is the value.
+          if (declaration.parse ?? declaration.stringify) this.setAttribute(attrName, text);
+          else reflectQuietly(this, attrName, text);
         }
       },
       enumerable: true,
@@ -196,9 +200,7 @@ export function applyAttributeChange<P extends ViewProps>(
 ): void {
   const key = def.attrToKey.get(name);
   if (key === undefined) return;
-  // The synchronous echo of a reflected boolean `false` write: the property already holds `false`,
-  // so restoring the declared default here would revert the caller's own assignment.
-  if (value === null && reflectingBooleanRemoval.get(el)?.has(name) === true) return;
+  if (reflecting.get(el)?.has(name) === true) return;
   // The upgrade's replay of a markup attribute older than a pre-upgrade property write.
   if (isSkippedAttributeReplay(el, name)) return;
   const defaultValue = def.defaultOf.get(key);
