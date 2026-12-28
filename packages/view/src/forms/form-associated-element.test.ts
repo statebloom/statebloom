@@ -252,6 +252,34 @@ describe('FormAssociatedElement — isDirty for structured-clone drafts', () => 
     expect(element.isDirty).toBe(true);
   });
 
+  const bytes = (...values: number[]): ArrayBuffer => new Uint8Array(values).buffer;
+  const file = (name: string, content = 'x', lastModified = 1): File =>
+    new File([content], name, { lastModified, type: 'text/plain' });
+
+  it.each<[string, unknown, unknown]>([
+    ['File name', file('a.txt'), file('b.txt')],
+    ['File size', file('a.txt'), file('a.txt', 'xy')],
+    ['File date', file('a.txt'), file('a.txt', 'x', 2)],
+    ['Blob size', new Blob(['old']), new Blob(['a different file'])],
+    ['Blob type', new Blob(['x']), new Blob(['x'], { type: 'text/css' })],
+    ['ArrayBuffer byte', bytes(1, 2), bytes(1, 3)],
+    ['ArrayBuffer length', bytes(1, 2), bytes(1, 2, 0)],
+    ['DataView byte', new DataView(bytes(1)), new DataView(bytes(2))],
+    ['RegExp source', /a/, /b/],
+    ['RegExp flags', /a/, /a/i],
+    ['Error message', new Error('a'), new Error('b')],
+    ['kind of object', {}, file('a.txt')],
+  ])('another %s marks the form dirty, and an untouched value does not', (_what, before, after) => {
+    const element = renderValueProbe({ member: before });
+    expect(element.isDirty).toBe(false); // the baseline holds a clone of it
+
+    element.testUpdateDraft({ member: after });
+    expect(element.isDirty).toBe(true);
+
+    element.testUpdateDraft({ member: structuredClone(before) });
+    expect(element.isDirty).toBe(false);
+  });
+
   it('reading isDirty serialises nothing', () => {
     const element = renderValueProbe({ name: 'Ada', tags: ['a', 'b'] });
     element.testUpdateDraft({ name: 'Grace' });
