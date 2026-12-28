@@ -45,6 +45,7 @@ import { ContextConsumer, ContextProvider, createContext, type Context } from '.
 import { setDefaultDisplay } from './default-display.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { enabledNeighbor } from './enabled-neighbor.js';
 import { reportChoice } from './forms/value-events.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import {
@@ -348,23 +349,10 @@ export class AccordionElement extends CompoundHostElement {
     reportChoice(this);
   }
 
-  /** The index (into `items`, an enabled-only, DOM-ordered list) that keyboard focus movement is
-   * relative to: the currently DOM-focused trigger, or -1 when focus is not on one of ours. */
-  #currentFocusIndex(items: readonly AccordionTriggerHandle[]): number {
-    const focused = this.#triggerAt(document.activeElement);
-    if (!focused) return -1;
-    return items.findIndex((item) => item.element === focused.element);
-  }
-
-  /** Move DOM focus by `delta` (±1) among the enabled triggers, wrapping at the ends. Per APG, this
-   * only moves focus; every trigger stays a Tab stop (see the module header's focus model). */
-  #moveFocus(delta: number): void {
-    const items = this.#enabledTriggers();
-    if (items.length === 0) return;
-    const currentIndex = this.#currentFocusIndex(items);
-    const start = currentIndex < 0 ? 0 : currentIndex;
-    const next = (((start + delta) % items.length) + items.length) % items.length;
-    items[next]?.element.focus();
+  /** Move DOM focus from `origin` to the next enabled trigger in `direction`, wrapping at the ends. Per
+   * APG, this only moves focus; every trigger stays a Tab stop (see the module header's focus model). */
+  #moveFocus(origin: AccordionTriggerHandle, direction: -1 | 1): void {
+    enabledNeighbor(this.#orderedTriggers(), origin, direction)?.element.focus();
   }
 
   #focusEdge(edge: 'first' | 'last'): void {
@@ -378,15 +366,16 @@ export class AccordionElement extends CompoundHostElement {
     if (this.hasAttribute('disabled') || hasCommandModifier(event)) return;
     // Only keys on one of this root's own triggers move focus; panel content and nested accordions
     // keep their own keys.
-    if (this.#triggerAt(event.target) === undefined) return;
+    const origin = this.#triggerAt(event.target);
+    if (origin === undefined) return;
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        this.#moveFocus(1);
+        this.#moveFocus(origin, 1);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.#moveFocus(-1);
+        this.#moveFocus(origin, -1);
         break;
       case 'Home':
         event.preventDefault();

@@ -473,6 +473,19 @@ describe('VirtualList: focus and the editor name', () => {
     expect(container.hasAttribute('aria-activedescendant')).toBe(false);
   });
 
+  it('Enter activates nothing in an empty grid, and a row that is not loaded in another (#925)', async () => {
+    const onActivate = vi.fn();
+    const list = mount({ onActivate });
+    list.apply(reset([]));
+    container.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(onActivate).not.toHaveBeenCalled();
+
+    list.apply({ type: 'reset', result: { rows: [], start: 0, count: 3 } });
+    await userEvent.keyboard('{Enter}');
+    expect(onActivate.mock.calls).toEqual([[0, null]]);
+  });
+
   it('labels the inline editor with its column header, else its key', () => {
     const columns: Column<Row>[] = [
       { key: 'status', header: 'Status', cell: (r) => r.status, edit: editor('status') },

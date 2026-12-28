@@ -20,6 +20,7 @@ import {
 } from '@statebloom/view';
 import { cn } from './cn.js';
 import { fieldLabel, requiredMarker } from './field-label.js';
+import { submitImplicitly } from './implicit-submit.js';
 import { TARGET_ROW_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
@@ -145,20 +146,6 @@ export function checkboxMarkup(view: CheckboxView): TemplateResult {
 }
 
 /**
- * Submit `form` through its default button, as Enter in a native control does: the first submit button in
- * the tree. The click does nothing on a disabled button, and a loading one cancels it.
- */
-function submitImplicitly(form: HTMLFormElement): void {
-  const root = form.getRootNode() as Document | ShadowRoot;
-  // Not `form.elements`, which leaves out an image button.
-  const submitter = [
-    ...root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('button, input'),
-  ].find(({ form: owner, type }) => owner === form && (type === 'submit' || type === 'image'));
-  if (submitter === undefined) form.requestSubmit();
-  else submitter.click();
-}
-
-/**
  * The keys of a box in `form`. Space toggles, as in the APG checkbox pattern. Enter submits the form, as
  * on a native checkbox. Both are cancelled, or the button would click itself as well, and a held key
  * acts once.
@@ -173,5 +160,5 @@ export function handleCheckboxKey(
   event.preventDefault();
   if (event.repeat) return;
   if (!enter) toggle();
-  else if (!event.isComposing && form !== null) submitImplicitly(form);
+  else if (!event.isComposing) submitImplicitly(form);
 }

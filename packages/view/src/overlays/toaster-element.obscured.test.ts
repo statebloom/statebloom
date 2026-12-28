@@ -1,6 +1,9 @@
 // The toast stack never hides the control that has keyboard focus (WCAG 2.4.11), at 320 by 256 CSS px:
 // 1280 by 1024 at 400% zoom. With the stylesheet @statebloom/ui ships, real Tab presses, and
 // `elementFromPoint` for what is painted on top.
+//
+// A Tab press is a round trip to the browser and three frames: about 50 ms, but over a second in WebKit on a busy
+// macOS runner. So a test presses few of them, over controls that lie far apart.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { page, server, userEvent } from 'vitest/browser';
 import { teardownAnnouncer } from '../announcer.js';
@@ -39,14 +42,15 @@ afterEach(() => {
   scrollTo(0, 0);
 });
 
-/** A page of `count` full-width buttons, 24px high and 8px apart, and the toaster. */
-function mount(count: number): HTMLButtonElement[] {
+/** A page of `count` full-width buttons, 24px high and `gap` px apart, and the toaster. */
+function mount(count: number, gap = 8): HTMLButtonElement[] {
   document.body.style.margin = '0';
   const buttons = Array.from({ length: count }, (_, index) => {
     const button = document.createElement('button');
     button.textContent = `Button ${index}`;
     button.style.cssText =
-      'display:block;box-sizing:border-box;width:200px;height:24px;margin:0 60px 8px';
+      'display:block;box-sizing:border-box;width:200px;height:24px;margin:0 60px';
+    button.style.marginBottom = `${gap}px`;
     return button;
   });
   document.body.append(...buttons, document.createElement('sb-toaster'));
@@ -90,47 +94,52 @@ async function tab({ shift = false } = {}): Promise<void> {
 }
 
 /** Puts keyboard focus on the first button. Where a first Tab goes in a page rebuilt between tests
- * depends on the engine, so the Tab starts from the second button. */
-async function enter([first, second]: readonly HTMLButtonElement[]): Promise<void> {
+ * depends on the engine, so the Tab, or Shift+Tab, starts from the second button. */
+async function enter(
+  [first, second]: readonly HTMLElement[],
+  { shift = true } = {}
+): Promise<void> {
   second!.focus();
-  await tab({ shift: true });
+  await tab({ shift });
   expect(document.activeElement).toBe(first);
 }
 
 const LONG = 'Could not save the changes. Check the connection and try again.';
 
 describe('a toast at 320 by 256 CSS px', () => {
-  it.each([
+  describe.each([
     ['one toast', [LONG]],
     ['two toasts', [LONG, 'Changes saved to this device, and shared.']],
     ['a toast taller than the viewport', [LONG.repeat(6)]],
-  ])('%s never hides the focused button, with Tab or Shift+Tab', async (_name, messages) => {
-    const buttons = mount(20);
-    await enter(buttons);
-    toast.error(messages[0]!);
-    if (messages[1]) toast.success(messages[1], { duration: 600_000 });
-    await settled();
-    expect(stack().childElementCount).toBe(messages.length);
-    // The toast appears over the button that already has focus.
-    expect(visibleShare(buttons[0]!)).toBeGreaterThanOrEqual(0.4);
+  ])('%s never hides the focused button', (_name, messages) => {
+    // Under the first toast, in the middle and at the bottom of the viewport, and two below it, which the browser scrolls to.
+    it.each([
+      ['Tab', false],
+      ['Shift+Tab', true],
+    ])('with %s', async (_key, shift) => {
+      const buttons = mount(5, 80);
+      buttons[0]!.style.marginTop = '24px';
+      if (shift) buttons.reverse();
+      await enter(buttons, { shift: !shift });
+      toast.error(messages[0]!);
+      if (messages[1]) toast.success(messages[1], { duration: 600_000 });
+      await settled();
+      expect(stack().childElementCount).toBe(messages.length);
+      // The toast appears while the button already has focus.
+      expect(visibleShare(buttons[0]!)).toBeGreaterThanOrEqual(0.4);
 
-    for (const button of buttons.slice(1)) {
-      await tab();
-      expect(document.activeElement).toBe(button);
-      expect(visibleShare(button), button.textContent!).toBeGreaterThanOrEqual(0.4);
-    }
-    for (const button of buttons.slice(0, -1).reverse()) {
-      await tab({ shift: true });
-      expect(document.activeElement).toBe(button);
-      expect(visibleShare(button), button.textContent!).toBeGreaterThanOrEqual(0.4);
-    }
+      for (const button of buttons.slice(1)) {
+        await tab({ shift });
+        expect(document.activeElement).toBe(button);
+        expect(visibleShare(button), button.textContent!).toBeGreaterThanOrEqual(0.4);
+      }
+    });
   });
 
   it('moves off a focused button that is scrolled under it', async () => {
     const buttons = mount(20);
-    await enter(buttons);
-    for (let press = 0; press < 6; press += 1) await tab();
     const button = buttons[6]!;
+    await enter([button, buttons[7]!]);
     toast.error(LONG);
     await settled();
     expect(stackIsAtBottom()).toBe(false);
@@ -140,36 +149,38 @@ describe('a toast at 320 by 256 CSS px', () => {
     expect(visibleShare(button)).toBe(1);
   });
 
-  it('moves off a focused control in a modal dialog, where the stack is in the top layer', async () => {
-    mount(1);
-    const overlay = document.createElement('sb-overlay') as OverlayElement;
-    document.body.append(overlay);
-    const content = document.createElement('div');
-    const fields = Array.from({ length: 12 }, (_, index) => {
-      const field = document.createElement('input');
-      field.setAttribute('aria-label', `Field ${index}`);
-      field.style.cssText = 'display:block;box-sizing:border-box;height:24px;margin:0 0 4px';
-      return field;
-    });
-    content.append(...fields);
-    Object.assign(overlay, { body: content, heading: 'Edit', open: true });
-    await expect.poll(() => overlay.querySelector('dialog')?.open).toBe(true);
-    toast.error(LONG.repeat(6)); // over the whole dialog, unless it is capped
-    fields[0]!.focus();
-    await settled();
-    expect(stack().matches('dialog [popover]')).toBe(true);
-    expect(visibleShare(fields[0]!)).toBeGreaterThanOrEqual(0.4);
-    for (const field of fields.slice(1)) {
-      await tab();
-      expect(document.activeElement).toBe(field);
-      expect(visibleShare(field), field.ariaLabel!).toBeGreaterThanOrEqual(0.4);
+  it.each([
+    ['Tab', false],
+    ['Shift+Tab', true],
+  ])(
+    'moves off a focused control in a modal dialog, where the stack is in the top layer, with %s',
+    async (_key, shift) => {
+      mount(1);
+      const overlay = document.createElement('sb-overlay') as OverlayElement;
+      document.body.append(overlay);
+      const content = document.createElement('div');
+      const fields = Array.from({ length: 5 }, (_, index) => {
+        const field = document.createElement('input');
+        field.setAttribute('aria-label', `Field ${index}`);
+        field.style.cssText = 'display:block;box-sizing:border-box;height:24px;margin:0 0 48px';
+        return field;
+      });
+      content.append(...fields);
+      Object.assign(overlay, { body: content, heading: 'Edit', open: true });
+      await expect.poll(() => overlay.querySelector('dialog')?.open).toBe(true);
+      toast.error(LONG.repeat(6)); // over the whole dialog, unless it is capped
+      if (shift) fields.reverse();
+      fields[0]!.focus();
+      await settled();
+      expect(stack().matches('dialog [popover]')).toBe(true);
+      expect(visibleShare(fields[0]!)).toBeGreaterThanOrEqual(0.4);
+      for (const field of fields.slice(1)) {
+        await tab({ shift });
+        expect(document.activeElement).toBe(field);
+        expect(visibleShare(field), field.ariaLabel!).toBeGreaterThanOrEqual(0.4);
+      }
     }
-    for (const field of fields.slice(0, -1).reverse()) {
-      await tab({ shift: true });
-      expect(document.activeElement).toBe(field);
-      expect(visibleShare(field), field.ariaLabel!).toBeGreaterThanOrEqual(0.4);
-    }
-  });
+  );
 });
 
 describe('where the stack is', () => {

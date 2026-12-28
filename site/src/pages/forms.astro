@@ -212,7 +212,8 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
     The browser keeps the draft with the history entry and hands it back on Back or tab reopen. That
     saved state can come from an older version of your page, so a saved member is used only when the
     new draft has that key and the value has the same JSON type, or the draft's value is
-    <code>null</code> or <code>undefined</code>. Override <code>restoresMember(name, value, draft)</code> to
+    <code>null</code> or <code>undefined</code>. A member that holds a <code>File</code>, a
+    <code>Blob</code> or a buffer is not saved, so that field keeps what the new draft has. Override <code>restoresMember(name, value, draft)</code> to
     accept a member the draft leaves out, or to validate one:
   </p>
 

@@ -380,6 +380,26 @@ describe('Accordion — arrow keys MOVE FOCUS ONLY (all triggers stay in the tab
     key(triggers[0]!, 'ArrowDown'); // skip disabled Section B -> Section C
     expect(document.activeElement).toBe(triggers[2]);
   });
+
+  it('arrows from a focused disabled trigger go to its enabled neighbours (#930)', async () => {
+    const { triggers } = mount({
+      sections: ['a', 'b', 'c', 'd'].map((value) => ({
+        disabled: value === 'c',
+        panel: `Content ${value}`,
+        title: `Section ${value}`,
+        value,
+      })),
+    });
+    for (const [arrow, target] of [
+      ['{ArrowDown}', 3],
+      ['{ArrowUp}', 1],
+    ] as const) {
+      await userEvent.click(triggers[2]!, { force: true });
+      expect(document.activeElement).toBe(triggers[2]);
+      await userEvent.keyboard(arrow);
+      expect(document.activeElement).toBe(triggers[target]);
+    }
+  });
 });
 
 describe('Accordion — disabled item', () => {

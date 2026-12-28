@@ -231,6 +231,11 @@ function hotReplaceInstance(controls: HotReloadInstanceControls): readonly strin
  * `resetStateKeys`. A throw in the new `state()`/`template()` recovers to `reload` rather than
  * crashing.
  *
+ * A changed `schedule`, `properties` default or `devtools.redact` is applied by the swap
+ * (`applyOptions` in `define-view-element.ts`): the next commit goes through the new
+ * scheduler, a new element starts with the new default while a live one keeps its value, and the
+ * inspector redacts the new names.
+ *
  * An instance that is detached when a compatible update runs is not touched here (running its
  * `state()` on a detached node would have side effects with nothing to render); it catches up on
  * its next connect, which re-derives it under the repointed options (`refreshStaleGeneration` in

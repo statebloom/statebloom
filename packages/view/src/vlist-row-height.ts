@@ -57,14 +57,15 @@ const FALLBACK_LENGTH = 'calc(1lh + 0.75rem)';
 // By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
 const reportedLengths = new WeakSet<HTMLElement>();
 
-function reportLength(container: HTMLElement, length: string): void {
+function reportLength(container: HTMLElement, length: number | string): void {
   if (reportedLengths.has(container)) return;
   reportedLengths.add(container);
   const tag = gridTag(container);
+  const height = typeof length === 'string' ? JSON.stringify(length) : length;
   emitDiagnostic({
     code: ROW_HEIGHT_LENGTH.code,
     message:
-      `<${tag}> has the row height ${JSON.stringify(length)}, which is no CSS length above zero, so ` +
+      `<${tag}> has the row height ${height}, which is no CSS length above zero, so ` +
       `its rows are ${FALLBACK_LENGTH} high. Fix: write a number of pixels, or a length with a unit ` +
       `and no percentage, such as '2.25rem' or '${FALLBACK_LENGTH}'. See: ${ROW_HEIGHT_LENGTH.url}.`,
     nodeName: tag,
@@ -151,13 +152,15 @@ function sizeHeader<Row>(s: VListState<Row>, length: number | string): number | 
   const { container, header } = s;
   // Rows that cannot grow; `growRows` has said why.
   const rowHeight = length === 'auto' ? FALLBACK_LENGTH : length;
-  s.rowsMeasured = typeof rowHeight === 'string';
-  if (typeof rowHeight === 'number') {
+  s.rowsMeasured = !(typeof rowHeight === 'number' && rowHeight > 0 && rowHeight < Infinity);
+  if (!s.rowsMeasured) {
     header.style.height = `${rowHeight}px`;
-    return rowHeight;
+    return rowHeight as number;
   }
   // `outline-offset` takes a length and nothing else: no percentage and no keyword such as `auto`.
-  const valid = typeof CSS === 'undefined' || CSS.supports('outline-offset', rowHeight);
+  const valid =
+    typeof rowHeight === 'string' &&
+    (typeof CSS === 'undefined' || CSS.supports('outline-offset', rowHeight));
   if (!valid) lengthReport?.(container, rowHeight);
   header.style.height = valid ? rowHeight : FALLBACK_LENGTH;
   // A checkbox fills its cell, and stays a target of 24 by 24 px (WCAG 2.5.8) under a small font.

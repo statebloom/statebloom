@@ -13,7 +13,11 @@
 import { AriaDefaults } from './aria-defaults.js';
 import { ControllerRegistry } from './controller-registry.js';
 import { CustomStates } from './custom-states.js';
-import type { ViewDefinition, ViewInputDefinition } from './define-view-definition.js';
+import {
+  resolveViewDefinition,
+  type ViewDefinition,
+  type ViewInputDefinition,
+} from './define-view-definition.js';
 import { UNDECLARED_EVENT } from './diagnostic-registry.js';
 import { DefineViewFlushLoopError } from './define-view-errors.js';
 import { emitDiagnostic } from './diagnostics.js';
@@ -694,6 +698,9 @@ function teardownGeneration<
   // disconnect, but does not set `disposersRan`: this swap is not the element's terminal teardown,
   // so the next generation's disposers must still register normally instead of firing immediately.
   isolateTeardownStage(errors, () => el.runDisposers());
+  // A commit still with the scheduler was handed to the old one, which the edit may have replaced
+  // because it never ran it. The next generation schedules its own.
+  el.commitScheduled = false;
   rethrowTeardownErrors(errors, 'hot-reload teardown');
 }
 
@@ -837,7 +844,10 @@ function registerHotDefinition<
       // same tag; the compatibility gate in define-view-hmr.ts rejects declared-input and declared-
       // events/cssStates changes before this ever repoints a live definition.
       applyOptions: (next) => {
-        def.activeOptions = next as unknown as DefineViewOptions<S, P, R, E, C>;
+        const { activeOptions, propertyEntries, redactSet, schedule } = resolveViewDefinition(
+          next as unknown as DefineViewOptions<S, P, R, E, C>
+        );
+        Object.assign(def, { activeOptions, propertyEntries, redactSet, schedule });
       },
       instances: hotInstancesOf(def),
     },

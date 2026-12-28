@@ -122,6 +122,9 @@ export interface MountHostOptions {
  */
 export class MountHost implements ReactiveControllerHost {
   private readonly registry = new ControllerRegistry();
+  /** True while `connect()` fans `hostConnected` out: an update requested then waits for the first
+   * flush, so that no controller gets an update hook before its `hostConnected`. */
+  private connecting = false;
   /** Guards against re-entrant flushes (a controller requesting an update mid-flush). */
   private flushing = false;
   /** Set when a controller requests an update while mid-flush; drained by the flush loop. */
@@ -176,12 +179,15 @@ export class MountHost implements ReactiveControllerHost {
     this.registry.remove(controller);
   }
 
-  /** Fan `hostConnected` to every controller, then schedule the first render. Idempotent. */
+  /** Fan `hostConnected` to every controller, then schedule the first render, which also serves the
+   * updates requested meanwhile. Idempotent. */
   connect(): void {
     if (this.registry.connected) return;
+    this.connecting = true;
     try {
       this.registry.connect();
     } finally {
+      this.connecting = false;
       // The first render must still happen even if one controller's acquire failed — the others
       // that did acquire should still see their host render, not be starved by a sibling's error.
       this.requestUpdate();
@@ -219,6 +225,7 @@ export class MountHost implements ReactiveControllerHost {
         this.resolveUpdate = resolve;
       });
     }
+    if (this.connecting) return; // `connect()` requests the first render itself
     // A controller (e.g. a projection binding whose effect fires synchronously during the render, or
     // a store effect) that requests an update while the host is mid-flush must not be dropped. Mark
     // the flush dirty so the current flush loops once more after the render settles; otherwise

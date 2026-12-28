@@ -2,12 +2,17 @@
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import { html } from '@statebloom/view';
-import { defineMenu, defineSelect } from '@statebloom/view/overlays';
+import { html, render } from '@statebloom/view';
+import { defineMenu, definePopover, defineSelect } from '@statebloom/view/overlays';
+import { defineDatePicker } from './date-picker.js';
 import { dialog } from './dialog.js';
+import { drawer } from './drawer.js';
+import { pressKeys } from './user-input.test.support.js';
 
 beforeAll(() => {
+  defineDatePicker();
   defineMenu();
+  definePopover();
   defineSelect();
 });
 afterEach(() => document.body.replaceChildren());
@@ -98,5 +103,57 @@ describe('nested layers with real input', () => {
     const backward = await visit(true);
     expect(backward).toEqual([...forward.slice(0, -1).reverse(), first]);
     handle.destroy();
+  });
+});
+
+describe('Escape in a calendar inside another layer', () => {
+  const picker = html`<sb-date-picker
+    label="Due"
+    locale="en-US"
+    value="2026-06-20"
+  ></sb-date-picker>`;
+  const calendar = () => document.querySelector('[data-dp-dialog]');
+  const trigger = () => document.querySelector<HTMLElement>('[data-dp-trigger]')!;
+  const inOverlay = (open: typeof dialog) => () => {
+    const handle = open({ body: picker, heading: 'Filter', onClose: () => handle.destroy() });
+    return () => document.querySelector('dialog[open]') !== null;
+  };
+  const layers: ReadonlyArray<[string, () => () => boolean]> = [
+    [
+      'a popover',
+      () => {
+        const host = document.createElement('div');
+        document.body.append(host);
+        render(
+          html`<sb-popover>
+            <button type="button" data-popover-trigger>Filter</button>
+            <div data-popover-content>${picker}</div>
+          </sb-popover>`,
+          host
+        );
+        host.querySelector<HTMLElement>('[data-popover-trigger]')!.click();
+        return () => host.querySelector('[data-popover-content]')!.matches(':popover-open');
+      },
+    ],
+    ['a dialog', inOverlay(dialog)],
+    ['a drawer', inOverlay((options) => drawer({ ...options, placement: 'inline-end' }))],
+  ];
+
+  it.each(layers)('closes the calendar alone, then %s', async (_name, mount) => {
+    const isOpen = mount();
+    await vi.waitFor(() => expect(isOpen()).toBe(true));
+    // From a day, and after a click on the text of the calendar, which leaves the focus on no control.
+    for (const onText of [false, true]) {
+      trigger().focus();
+      await pressKeys('{Enter}');
+      await vi.waitFor(() => expect(calendar()?.contains(document.activeElement)).toBe(true));
+      if (onText) await userEvent.click(calendar()!.querySelector('h2')!);
+      await pressKeys('{Escape}');
+      expect(calendar()).toBeNull();
+      expect(isOpen()).toBe(true);
+      expect(document.activeElement).toBe(trigger());
+    }
+    await pressKeys('{Escape}');
+    await vi.waitFor(() => expect(isOpen()).toBe(false));
   });
 });

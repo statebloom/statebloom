@@ -49,6 +49,7 @@ import { reflectAttribute } from './reflect-attribute.js';
 import { ContextConsumer, ContextProvider, createContext, type Context } from './context.js';
 import { defineElement, getTagPrefix } from './define-element.js';
 import { isInsideEditableControl } from './editable-control.js';
+import { enabledNeighbor } from './enabled-neighbor.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { LabelName, OutsideLabelWatch, takeLabelClick } from './outside-label.js';
 import {
@@ -356,24 +357,10 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     reportChoice(this);
   }
 
-  /** The index (into `items`, an enabled-only, DOM-ordered list) of the radio arrow navigation should
-   * move relative to: the currently DOM-focused radio if there is one, else the selected value, else
-   * the current tab stop. Returns -1 when none of those resolve to a member of `items`. */
-  #currentIndex(items: readonly RadioItemHandle[]): number {
-    const focused = this.#itemAt(document.activeElement);
-    const current = focused?.value() ?? this.#selectedSig.peek() ?? this.#tabStopSig.peek();
-    return items.findIndex((item) => item.value() === current);
-  }
-
-  /** Move by `delta` (±1) among the enabled radios, wrapping at the ends — selecting AND focusing the
-   * destination in one stroke, per APG radiogroup (checked state follows arrow focus). */
-  #moveSelection(delta: number): void {
-    const items = this.#enabledItems();
-    if (items.length === 0) return;
-    const currentIndex = this.#currentIndex(items);
-    const start = currentIndex < 0 ? 0 : currentIndex;
-    const next = (((start + delta) % items.length) + items.length) % items.length;
-    const item = items[next];
+  /** Move from `origin` to the next enabled radio in `direction`, wrapping at the ends — selecting AND
+   * focusing the destination in one stroke, per APG radiogroup (checked state follows arrow focus). */
+  #moveSelection(origin: RadioItemHandle, direction: -1 | 1): void {
+    const item = enabledNeighbor(this.#orderedItems(), origin, direction);
     if (!item) return;
     this.#select(item.value());
     item.element.focus();
@@ -393,19 +380,19 @@ export class RadioGroupElement extends /* @__PURE__ */ formControl(CompoundHostE
     switch (event.key) {
       case 'ArrowDown':
         event.preventDefault();
-        this.#moveSelection(1);
+        this.#moveSelection(origin, 1);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        this.#moveSelection(-1);
+        this.#moveSelection(origin, -1);
         break;
       case 'ArrowRight':
         event.preventDefault();
-        this.#moveSelection(inline);
+        this.#moveSelection(origin, inline);
         break;
       case 'ArrowLeft':
         event.preventDefault();
-        this.#moveSelection(-inline);
+        this.#moveSelection(origin, inline === 1 ? -1 : 1);
         break;
       case ' ': {
         event.preventDefault();

@@ -43,7 +43,7 @@ export function fieldA11y(
   const { error, help, id, required } = options;
   const helpId = help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
-  const describedByIds: string[] = [];
+  const describedByIds: string[] = []; // parse-once-exempt: DOM ids for aria-describedby
   if (helpId) {
     describedByIds.push(helpId);
   }

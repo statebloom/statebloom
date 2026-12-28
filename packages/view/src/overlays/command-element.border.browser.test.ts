@@ -121,7 +121,7 @@ describe('disabled command rows', () => {
     'macchiato',
     'mocha',
   ])(
-    'mutes text without opacity and stays at 3:1, active or not, in the %s theme',
+    'strikes and mutes text without opacity and stays at 3:1, active or not, in the %s theme',
     async (theme) => {
       const rows = await page.evaluate((name) => {
         document.documentElement.dataset.theme = name;
@@ -151,6 +151,7 @@ describe('disabled command rows', () => {
             const backdrop = `rgb(${r} ${g} ${b})`;
             const behind = luminance(backdrop, backdrop);
             return {
+              line: getComputedStyle(button).textDecorationLine,
               opacity: getComputedStyle(button).opacity,
               contrasts: [button, ...button.querySelectorAll('span, kbd')].map((part) => {
                 const text = luminance(backdrop, getComputedStyle(part).color);
@@ -161,6 +162,7 @@ describe('disabled command rows', () => {
         );
       }, theme);
       expect(rows.map((row) => row.opacity)).toEqual(['1', '1']);
+      expect(rows.map((row) => row.line)).toEqual(['line-through', 'line-through']);
       for (const contrast of rows.flatMap((row) => row.contrasts)) {
         expect(contrast).toBeGreaterThanOrEqual(3);
       }
@@ -168,10 +170,10 @@ describe('disabled command rows', () => {
     scaled(30_000)
   );
 
-  it(
-    'is struck through in GrayText under forced colors',
-    async () => {
-      await page.emulateMedia({ forcedColors: 'active' });
+  it.each(['none', 'active'] as const)(
+    'is struck through, with forced colors: %s',
+    async (forcedColors) => {
+      await page.emulateMedia({ forcedColors });
       const painted = await page.evaluate(() => {
         for (const animation of document.getAnimations()) animation.finish();
         const probe = document.createElement('span');
@@ -186,7 +188,7 @@ describe('disabled command rows', () => {
         return { disabled: read('#disabled'), enabled: read('#palette') };
       });
       await page.emulateMedia({ forcedColors: null });
-      expect(painted.disabled).toEqual({ line: 'line-through', gray: true });
+      expect(painted.disabled).toEqual({ line: 'line-through', gray: forcedColors === 'active' });
       expect(painted.enabled).toEqual({ line: 'none', gray: false });
     },
     scaled(30_000)

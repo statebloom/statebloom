@@ -32,8 +32,8 @@ export interface OpenOptions {
   /** Drive the store core directly, without `createMultiTabRuntime`. */
   single?: true;
   takeOver?: true;
-  userId?: string;
-  workspaceId?: string;
+  userId?: string; // parse-once-exempt: the application's opaque user id, sent by the test
+  workspaceId?: string; // parse-once-exempt: plain string from the test, branded with asWorkspaceId where it is used
 }
 
 // As the README's "Several tabs on one data directory" shows it: the page enforces Trusted Types.

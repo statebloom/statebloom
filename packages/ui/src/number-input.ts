@@ -52,7 +52,7 @@ import { fieldNotes, ownFieldLabel } from './field-label.js';
 import { controlLocale, isLocale } from './locale.js';
 import type { NumberInputMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
-import { denoise, stepFrom, stepsAround } from './number-steps.js';
+import { defaultLargeStep, stepFrom, stepsAround } from './number-steps.js';
 import { caretInEdit, numberWriting, type NumberWriting, readPlainNumber } from './number-text.js';
 import { PressGuard } from './press-guard.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
@@ -548,7 +548,7 @@ export class NumberInputElement
     }
     if (hasCommandModifier(event) || event.shiftKey || this.#input?.readOnly !== false) return;
     const step = this.#step;
-    const largeStep = Math.max(step, this.largeStep ?? denoise(step * 10, step));
+    const largeStep = Math.max(step, this.largeStep ?? defaultLargeStep(step));
     let by: number;
     switch (event.key) {
       case 'ArrowUp':

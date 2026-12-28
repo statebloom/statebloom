@@ -338,6 +338,24 @@ describe.each(['sb-table', 'sb-virtual-list'] as const)('a relative row height o
     expect(reports()).toHaveLength(1);
   });
 
+  it.each(['0', '-5'])(
+    'reports row-height="%s" once and shows rows that cut nothing',
+    async (value) => {
+      const element = document.createElement(tag) as Grid;
+      element.setAttribute('row-height', value);
+      element.style.height = '200px';
+      const label = 'Tasks';
+      const rowId = (row: Task): string => row.id;
+      Object.assign(element, { caption: label, columns, label, rowId, rows: tasks });
+      document.body.append(element);
+      await element.updateComplete;
+      await frames();
+      expect(reports()).toEqual([expect.stringContaining(`the row height ${value},`)]);
+      expect(rowOf(element, 1).offsetHeight).toBe(36);
+      expect(rowsOf(element).length).toBeLessThan(60);
+    }
+  );
+
   it('reports auto once when the page has not enabled rows that grow', async () => {
     const element = await mount(tag, { rowHeight: 'auto' });
     await frames();
@@ -474,4 +492,35 @@ describe('createVirtualList and createTable', () => {
     expect(list.selectedRank).toBe(71); // 19 rows below the header
     list.destroy();
   });
+
+  it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'renders the rows in view for the height %d, at creation and after setRowHeight() (#927)',
+    async (rowHeight) => {
+      const asked = vi.fn();
+      const container = document.createElement('div');
+      container.style.height = '200px';
+      document.body.append(container);
+      const list = createVirtualList<Task>({
+        columns,
+        container,
+        label: 'Tasks',
+        onWindowChange: asked,
+        rowHeight,
+      });
+      list.apply({ result: { count: ROWS, rows: [...tasks], start: 0 }, type: 'reset' });
+      container.scrollTop = 1000;
+      await frames();
+      expect(rowsOf(container).length).toBeLessThan(60);
+      expect(rowOf(container, 30).offsetHeight).toBe(36);
+      list.setRowHeight(20);
+      list.setRowHeight(rowHeight);
+      container.scrollTop = 2000;
+      await frames();
+      expect(rowsOf(container).length).toBeLessThan(60);
+      expect(asked).toHaveBeenCalled();
+      expect(asked.mock.calls.flat().every(Number.isFinite)).toBe(true);
+      expect(reports()).toHaveLength(1);
+      list.destroy();
+    }
+  );
 });

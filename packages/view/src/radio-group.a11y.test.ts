@@ -5,6 +5,7 @@
 // cross-instance selection leakage. Modeled on `overlays/select.a11y.test.ts` (plain DOM
 // assertions, no @testing-library).
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import type { CompoundHostElement } from './compound-host-element.js';
 import { defineRadioGroup, RadioGroupElement } from './radio-group.js';
 
@@ -233,6 +234,44 @@ describe('RadioGroup — arrow-key navigation (moves focus AND selects)', () => 
     key(radios[0]!, 'ArrowDown'); // skip disabled Beta -> Gamma
     expect(el.value).toBe('c');
     expect(document.activeElement).toBe(radios[2]);
+  });
+
+  it('arrows from a focused disabled radio select its enabled neighbours (#930)', async () => {
+    const { el, radios } = mount({
+      options: ['a', 'b', 'c', 'd'].map((value) => ({
+        disabled: value === 'c',
+        label: `Option ${value}`,
+        value,
+      })),
+      value: 'a',
+    });
+    for (const [arrow, value, target] of [
+      ['{ArrowDown}', 'd', 3],
+      ['{ArrowUp}', 'b', 1],
+    ] as const) {
+      await userEvent.click(radios[2]!, { force: true });
+      expect(document.activeElement).toBe(radios[2]);
+      await userEvent.keyboard(arrow);
+      expect(el.value).toBe(value);
+      expect(document.activeElement).toBe(radios[target]);
+    }
+  });
+
+  it('arrows from the last radio, disabled, wrap to the first', () => {
+    const { el, radios } = mount({ value: 'b' });
+    radios[2]!.setAttribute('disabled', '');
+    radios[2]!.focus();
+    key(radios[2]!, 'ArrowDown');
+    expect(el.value).toBe('a');
+  });
+
+  it('arrows do nothing when every radio is disabled', () => {
+    const { changes, radios } = mount();
+    for (const radio of radios) radio.setAttribute('disabled', '');
+    radios[1]!.focus();
+    key(radios[1]!, 'ArrowDown');
+    expect(document.activeElement).toBe(radios[1]);
+    expect(changes).toEqual([]);
   });
 });
 

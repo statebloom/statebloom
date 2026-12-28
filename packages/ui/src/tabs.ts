@@ -68,7 +68,7 @@ export interface TabSpec {
   /** Element id applied to the rendered tab button. Lets an external panel's `aria-labelledby` target
    * it. Auto-generated (`${instance-id}-tab-${value}`) when omitted. */
   readonly id?: string;
-  readonly testId?: string;
+  readonly testId?: string; // parse-once-exempt: a test id (data-testid)
   /** The `value` of `<sb-tabs>` while this tab is selected. Must be unique within `tabs`. */
   readonly value: string;
 }

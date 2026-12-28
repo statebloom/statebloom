@@ -73,6 +73,8 @@ export class MenubarElement extends HTMLElementBase {
   #activeTopIndex = 0;
   #tree: MenuTree | null = null;
   #disposeOutside: Dispose | null = null;
+  /** The top item whose menu the pointer opened by moving onto it, until a menu opens in another way. */
+  #hovered: HTMLElement | null = null;
   // This element extends `HTMLElementBase`, not `CompoundHostElement`, so it holds its own writer
   // rather than inheriting the `ariaDefaults` accessor. `AriaDefaults` attaches its
   // `ElementInternals` lazily, so constructing it here costs nothing until the first `set()`.
@@ -93,7 +95,7 @@ export class MenubarElement extends HTMLElementBase {
     this.#activeTopIndex = 0;
     this.#tree = new MenuTree({
       bar: {
-        click: (item) => this.#openTopItem(item),
+        click: (item) => this.#clickTopItem(item),
         hop: (direction) => this.#moveTop(this.#activeTopIndex, direction, true),
         hover: (item) => this.#onTopHover(item),
         keydown: this.#onTopKeydown,
@@ -134,6 +136,7 @@ export class MenubarElement extends HTMLElementBase {
   // ── Open/close ────────────────────────────────────────────────────────────────────────────────────
 
   #openTopMenu(index: number, edge: 'first' | 'last'): void {
+    this.#hovered = null;
     const owner = this.#topItems()[index];
     const tree = this.#tree;
     if (!owner || !tree) return;
@@ -251,6 +254,15 @@ export class MenubarElement extends HTMLElementBase {
     }
   };
 
+  /** Closes the menu of `item` when it is open. A pointer opens the menu of another item as it moves onto
+   * it, so the click that ends this move leaves the menu open. */
+  #clickTopItem(item: HTMLElement): void {
+    if (item.getAttribute('aria-expanded') === 'true' && this.#hovered !== item) {
+      this.#setActiveTop(this.#topItems().indexOf(item));
+      this.#closeAll(true);
+    } else this.#openTopItem(item);
+  }
+
   #openTopItem(item: HTMLElement): void {
     const index = this.#topItems().indexOf(item);
     if (index < 0) return;
@@ -264,7 +276,9 @@ export class MenubarElement extends HTMLElementBase {
   // merely-passed-over control.
   #onTopHover(item: HTMLElement): void {
     if (!this.#tree?.isOpen) return;
-    if (this.#topItems().indexOf(item) !== this.#activeTopIndex) this.#openTopItem(item);
+    if (this.#topItems().indexOf(item) === this.#activeTopIndex) return;
+    this.#openTopItem(item);
+    this.#hovered = item;
   }
 }
 

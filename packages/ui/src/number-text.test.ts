@@ -68,6 +68,23 @@ describe('what a field shows', () => {
     }
   });
 
+  // The name depends on the number, in some languages also on its decimals.
+  it.each<[string, Intl.NumberFormatOptions, readonly number[]]>([
+    ['sr-RS', { currency: 'EUR', style: 'currency' }, [1, 1.02, 1.2, 1.21]],
+    ['hr-HR', { currency: 'USD', style: 'currency' }, [1, 1.02, 1.05, 1.21]],
+    ['ga-IE', { style: 'unit', unit: 'kilometer' }, [1, 2, 6, 7, 10, 11]],
+    ['fil', { style: 'unit', unit: 'kilometer' }, [1, 3, 4, 6, 9]],
+    ['br', { style: 'unit', unit: 'kilometer' }, [1, 2, 3, 5, 1_000_000]],
+  ])('keeps every name of a currency or a unit in %s', (locale, style, numbers) => {
+    const options = { ...style, currencyDisplay: 'name', unitDisplay: 'long' } as const;
+    const { format, read } = numberWriting(locale, options);
+    const intl = new Intl.NumberFormat(locale, options);
+    for (const value of numbers) {
+      expect(format(value)).toBe(intl.format(value));
+      expect(read(intl.format(value))).toBe(value);
+    }
+  });
+
   it('keeps to the format where that loses nothing', () => {
     expect(numberWriting('en', { minimumFractionDigits: 2 }).format(1234.5)).toBe('1,234.50');
     expect(numberWriting('en', { maximumFractionDigits: 1 }).format(1.25)).toBe('1.25');

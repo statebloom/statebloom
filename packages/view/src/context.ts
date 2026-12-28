@@ -223,6 +223,10 @@ function isSignalLike<T>(source: ContextValueSource<T>): source is Signal<T> | R
   );
 }
 
+/** What a {@link ContextProvider} keeps per subscribed callback. `early` holds the value it was answered with
+ * while the provider's effect was not running, until that runs. */
+type Subscription<T> = [unsubscribe: () => void, early?: T];
+
 /**
  * Provides a context value to descendant consumers over the `context-request` protocol. Attach it
  * to a
@@ -245,11 +249,11 @@ function isSignalLike<T>(source: ContextValueSource<T>): source is Signal<T> | R
  */
 export class ContextProvider<T> implements ReactiveController {
   /** Callbacks retained for `subscribe: true` consumers, re-invoked on each signal change, each
-   * paired with the one `unsubscribe` handed to it for as long as it stays subscribed. The
-   * community protocol (and `@lit/context`'s `ContextConsumer`) treats a changed `unsubscribe`
+   * with the one `unsubscribe` handed to it for as long as it stays subscribed. The community
+   * protocol (and `@lit/context`'s `ContextConsumer`) treats a changed `unsubscribe`
    * identity as "the provider changed" and calls the old one, which here would remove the very
    * callback being notified. */
-  private readonly subscriptions = new Map<ContextCallback<T>, () => void>();
+  private readonly subscriptions = new Map<ContextCallback<T>, Subscription<T>>();
   private element: HTMLElement | null = null;
   private disposeEffect: Dispose | undefined = undefined;
 
@@ -277,11 +281,12 @@ export class ContextProvider<T> implements ReactiveController {
     this.listen();
     const element = this.element;
     // Signal-valued source: re-notify every subscribed consumer whenever it changes. The effect's
-    // mandatory first run serves two cases. On a first connect `subscriptions` is empty (consumers
-    // dispatch after this), so it is a no-op. On a reconnect after a DOM re-parent, `subscriptions`
-    // is the set of consumers that survived `hostDisconnected` (intentionally not cleared there;
-    // see the class doc comment), so the first run re-notifies each of them with the current value,
-    // catching them up on whatever changed while the provider was disconnected.
+    // mandatory first run serves two cases. On a first connect `subscriptions` holds the consumers
+    // answered since the constructor began to listen (one in the provider's own template, for example):
+    // `notify` skips those that hold the value already. On a reconnect after a DOM re-parent it also
+    // holds the consumers that survived `hostDisconnected` (intentionally not cleared there; see the
+    // class doc comment), so the first run re-notifies each of them with the current value, catching
+    // them up on whatever changed while the provider was disconnected.
     //
     // A subscriber that throws in that first run must not escape it: `effect()` would dispose itself
     // and the announcement below would be skipped. Its error is thrown once both are done.
@@ -317,11 +322,15 @@ export class ContextProvider<T> implements ReactiveController {
     if (failure !== undefined) throw failure.error;
   }
 
-  /** Call every subscriber with `value`. One that throws does not keep it from the others: the
-   * errors are thrown afterwards, a single one as it is, several as an `AggregateError`. */
+  /** Call every subscriber with `value`, except one that a request answered with that very value
+   * before the effect ran for the first time since the connect. One that throws does not keep it from
+   * the others: the errors are thrown afterwards, a single one as it is, several as an
+   * `AggregateError`. */
   private notify(value: T): void {
     let errors: unknown[] | undefined;
-    for (const [callback, unsubscribe] of this.subscriptions) {
+    for (const [callback, subscription] of this.subscriptions) {
+      const [unsubscribe] = subscription;
+      if (subscription.length > 1 && Object.is(subscription.pop(), value)) continue;
       try {
         callback(value, unsubscribe);
       } catch (error) {
@@ -377,8 +386,9 @@ export class ContextProvider<T> implements ReactiveController {
     // consumer, and the ambient effect must not dispose it on its next run.
     if (request.subscribe === true) {
       // Created once per subscription; a repeated request by the same callback reuses it.
-      const unsubscribe = this.subscriptions.get(callback) ?? (() => this.remove(callback));
-      this.subscriptions.set(callback, unsubscribe);
+      const unsubscribe = this.subscriptions.get(callback)?.[0] ?? (() => this.remove(callback));
+      // Only the first run of the effect is still to deliver a value that is not a change.
+      this.subscriptions.set(callback, this.disposeEffect ? [unsubscribe] : [unsubscribe, value]);
       untrack(() => unowned(() => callback(value, unsubscribe)));
     } else {
       untrack(() => unowned(() => callback(value)));

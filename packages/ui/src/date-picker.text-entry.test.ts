@@ -6,6 +6,9 @@
 // same element the same way.
 import './test-setup.js';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { html, render, type TemplateResult } from '@statebloom/view';
+import { button } from './button.js';
 import { defineDatePicker, type DatePickerElement } from './date-picker.js';
 import { taskEnd } from './declared.test.support.js';
 import { mountPicker, type PickerOptions } from './date-picker.test.support.js';
@@ -599,4 +602,42 @@ describe('date-picker typed entry: Enter during an IME composition', () => {
       expect(onSubmit).toHaveBeenCalledTimes(1);
     }
   );
+});
+
+// The browser's own text field, in a form with the same buttons, says what is right.
+describe('Enter goes through the default button of the form, as in a native text field', () => {
+  const press = async (form: HTMLFormElement): Promise<unknown[]> => {
+    const submits: unknown[] = [];
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const { submitter } = event;
+      submits.push([submitter?.id, [...new FormData(form, submitter)]]);
+    });
+    form.querySelector('input')!.focus();
+    await userEvent.keyboard('{Enter}');
+    return submits;
+  };
+
+  it.each<[string, number, TemplateResult]>([
+    ['no button', 1, html``],
+    ['a disabled button', 0, html`<button disabled>Save</button>`],
+    ['a loading button', 0, button({ label: 'Save', loading: true, type: 'submit' })],
+    [
+      'a button with a name and a value',
+      1,
+      html`<button type="button">Help</button>
+        <button id="save" name="intent" value="save">Save</button>
+        <button id="other" name="intent" value="other">Other</button>`,
+    ],
+  ])('with %s', async (_what, submits, content) => {
+    document.body.innerHTML = `<form><input name="due" value="2026-06-20"><div></div></form>
+      <form><sb-date-picker label="Due" name="due" value="2026-06-20" text-entry></sb-date-picker>
+      <div data-buttons></div></form>`;
+    const [native, own] = document.querySelectorAll('form');
+    render(content, native!.querySelector('div')!);
+    render(content, own!.querySelector<HTMLElement>('[data-buttons]')!);
+    const expected = await press(native!);
+    expect(expected).toHaveLength(submits);
+    expect(await press(own!)).toEqual(expected);
+  });
 });

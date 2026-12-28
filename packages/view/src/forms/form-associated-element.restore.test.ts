@@ -224,6 +224,7 @@ describe('formStateRestoreCallback', () => {
 
 interface TaskDraft {
   assignee: { id: string } | null;
+  attachments?: unknown;
   done: boolean;
   due: string | null;
   labels: string[];
@@ -259,6 +260,9 @@ class TaskForm extends FormAssociatedElement<Partial<TaskDraft>, TaskDraft, Task
   }
   protected template(): TemplateResult {
     return html``;
+  }
+  public edit(changes: Partial<TaskDraft>): void {
+    this.updateDraft(changes);
   }
   public get currentDraft(): TaskDraft {
     return this.draft;
@@ -372,6 +376,40 @@ describe('which members of a restored state reach the draft', () => {
     el.formStateRestoreCallback('{"name":"b","size":"9"}', 'restore');
     expect(el.asked).toEqual(['name']);
     expect(el.currentDraft.size).toBe(1n);
+  });
+});
+
+describe('a draft that holds a file, a blob or a buffer, which JSON writes as {}', () => {
+  const file = new File(['x'], 'plan.txt');
+  const contents: ReadonlyArray<[string, unknown]> = [
+    ['a file', file],
+    ['a blob', new Blob(['x'])],
+    ['a buffer', new ArrayBuffer(2)],
+    ['bytes', new Uint8Array(2)],
+    ['a list of files', [file, file]],
+    ['a set of files', new Set([file])],
+    ['a file in an object', { kind: 'plan', source: file }],
+  ];
+
+  it.each(contents)('a fresh form keeps its own value for %s', (_name, attachments) => {
+    const calls = recordFormValues();
+    mountTask().edit({ attachments, name: 'typed' });
+    const [value, state] = calls.at(-1)!;
+    expect(value).toContain('"attachments"');
+
+    for (const own of [null, [], attachments]) {
+      const el = mountTask({ attachments: own });
+      el.formStateRestoreCallback(state as string, 'restore');
+      expect(el.currentDraft.attachments).toBe(own);
+      expect(el.currentDraft.name).toBe('typed');
+    }
+  });
+
+  it('keeps the file of the form when an older version stored {} for it', () => {
+    const el = mountTask({ attachments: file });
+    el.formStateRestoreCallback('{"attachments":{},"name":"b"}', 'restore');
+    expect(el.currentDraft.attachments).toBe(file);
+    expect(el.currentDraft.name).toBe('b');
   });
 });
 

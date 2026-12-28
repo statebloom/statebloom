@@ -1935,3 +1935,54 @@ describe('DeclarativeFormElement — a readonly form and validation', () => {
     expect(outer.checkValidity()).toBe(false);
   });
 });
+
+describe('DeclarativeFormElement: a control that joins an invalid field', () => {
+  it('a new checkbox of the group has the error and the hint, as the others do', async () => {
+    const tags = (...values: string[]): DeclarativeField[] => [
+      {
+        hint: 'Any number of them.',
+        kind: 'checkboxes',
+        label: 'Tags',
+        name: 'tags',
+        options: values.map((value) => ({ label: value, value })),
+      },
+    ];
+    let missing = true;
+    const element = mountForm({
+      fields: tags('a'),
+      initialValues: { tags: [] },
+      parse: () =>
+        missing
+          ? { error: { issues: [{ message: 'Pick one', path: ['tags'] }] }, success: false }
+          : { data: {}, success: true },
+    });
+    const state = (): unknown[] =>
+      [...element.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((box) => [
+        box.value,
+        box.getAttribute('aria-invalid'),
+        (box.getAttribute('aria-describedby') ?? '')
+          .split(' ')
+          .map((id) => document.getElementById(id)?.textContent?.trim()),
+      ]);
+    await userEvent.click(element.querySelector('button[type="submit"]')!);
+    const described = ['Pick one', 'Any number of them.'];
+    expect(state()).toEqual([['a', 'true', described]]);
+
+    element.fields = tags('a', 'b');
+    await element.updateComplete;
+    expect(state()).toEqual([
+      ['a', 'true', described],
+      ['b', 'true', described],
+    ]);
+
+    missing = false;
+    // Firefox's message of the refused submit is still open, and would take the click.
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.click(element.querySelector('input[value="b"]')!);
+    await element.updateComplete;
+    expect(state()).toEqual([
+      ['a', null, ['Any number of them.']],
+      ['b', null, ['Any number of them.']],
+    ]);
+  });
+});

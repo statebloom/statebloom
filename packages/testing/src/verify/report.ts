@@ -149,7 +149,7 @@ interface AstGrepMatch {
   readonly message?: string;
   readonly note?: string | null;
   readonly range?: { readonly start?: { readonly line?: number } };
-  readonly ruleId?: string;
+  readonly ruleId?: string; // parse-once-exempt: the name of an ast-grep rule, printed only
   readonly severity?: string;
 }
 

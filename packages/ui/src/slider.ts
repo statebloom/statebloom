@@ -55,7 +55,7 @@ import {
 } from '@statebloom/view';
 import { composeDescribedBy } from './aria.js';
 import { cn } from './cn.js';
-import { denoise, stepFrom, stepsAround } from './number-steps.js';
+import { defaultLargeStep, denoise, stepFrom, stepsAround } from './number-steps.js';
 import type { SliderMessages } from './messages.js';
 import { hasCommandModifier } from './modifier-keys.js';
 import { TARGET_SIZE_FIXED_BLOCK_CLASS, TARGET_SIZE_MIN_BLOCK_CLASS } from './target-size.js';
@@ -369,7 +369,7 @@ export class SliderElement
   }
 
   get #largeStep(): number {
-    return this.largeStep ?? this.step * 10;
+    return this.largeStep ?? defaultLargeStep(this.step);
   }
 
   #thumbs(): HTMLElement[] {

@@ -30,11 +30,12 @@
 // Shift+Tab, to the next or previous control in its own list, wrapping at the ends. It does not
 // leave any press to the browser, whose Tab may skip the buttons (Safari's with macOS keyboard
 // navigation off, #232), and it listens on the dialog so it claims the press before an enclosing
-// modal's trap. While it is open a `keydown` listener on `document` handles Escape wherever focus is (inside the picker, or on `<body>` after a
-// click on the dialog's own text) and pulls a Tab pressed with nothing focused back into the dialog.
+// modal's trap. While it is open, `keydown` listeners on `document` handle Escape wherever focus is (inside
+// the picker, or on `<body>` after a click on the dialog's own text), before any layer around the picker, and
+// pull a Tab pressed with nothing focused back into the dialog.
 // The page behind it is not made inert, so a press outside still closes it, and so does focus that
 // reaches an element outside the picker some other way (a `focusout` whose `relatedTarget` is
-// outside). The popover primitive uses the same document-level Escape.
+// outside).
 //
 // RTL note. Direction is read from the element with `resolveTextDirection(this)`.
 //   1. The grid is a `<table>`, so its columns mirror through CSS `direction`.
@@ -89,6 +90,7 @@ import { CONTROL_MIN_BLOCK_CLASS } from './control-size.js';
 import { normalizeDigits } from './digits.js';
 import { controlLocale, isLocale } from './locale.js';
 import { errorDescription, fieldNotes, requiredMarker } from './field-label.js';
+import { submitImplicitly } from './implicit-submit.js';
 import type { DatePickerMessages } from './messages.js';
 import { isSecretAutocomplete } from './secret-autocomplete.js';
 import { hasCommandModifier } from './modifier-keys.js';
@@ -945,14 +947,14 @@ export class DatePickerElement
   /**
    * Enter in a text entry: the field has already committed in place, so the keypress is not
    * allowed to reach implicit submission with unparsed text. Once the commit was accepted the
-   * calendar closes and the owning form is submitted here instead (`requestSubmit()`, so validation runs),
-   * which is what Enter does in every other text field; a rejected entry keeps the form from submitting and
-   * shows its inline error.
+   * calendar closes and the owning form is submitted here through its default button, which is what Enter
+   * does in every other text field; a rejected entry keeps the form from submitting and shows its inline
+   * error.
    */
   #submitAfterCommit(accepted: boolean): void {
     if (!accepted) return;
     this.#closeDialog(false);
-    this.form?.requestSubmit();
+    submitImplicitly(this.form);
   }
 
   #locale(): string {
@@ -976,6 +978,7 @@ export class DatePickerElement
     this.#seedRangeAnchorFromTypedStart();
     this.#focused = this.#rangeAnchor ?? this.#range?.start ?? this.#date ?? todayCivil();
     document.addEventListener('pointerdown', this.#onOutsidePointer, true);
+    document.addEventListener('keydown', this.#onDocumentEscape, true);
     document.addEventListener('keydown', this.#onDocumentKeydown);
     this.#focusGridPending = true;
     this.requestUpdate();
@@ -990,6 +993,7 @@ export class DatePickerElement
     // as single mode discards an uncommitted focus move. The next open always starts fresh.
     this.#rangeAnchor = null;
     document.removeEventListener('pointerdown', this.#onOutsidePointer, true);
+    document.removeEventListener('keydown', this.#onDocumentEscape, true);
     document.removeEventListener('keydown', this.#onDocumentKeydown);
     this.#anchored = false;
     this.#anchor.stop();
@@ -1368,25 +1372,29 @@ export class DatePickerElement
   };
 
   /**
-   * Keys that act on the open dialog wherever focus is, registered on `document` while it is open.
-   * Escape closes it and returns focus to the trigger. `preventDefault` claims the key, so an
-   * enclosing `<dialog>` does not also cancel and an outer layer does not handle it twice; a key an
-   * inner layer already claimed is left alone, and so is one pressed while focus is on an unrelated
-   * control outside the picker (a modal dialog above it keeps its Escape). A Tab pressed with nothing
-   * focused (focus on `<body>` or another element that contains the picker) enters the dialog rather
-   * than the page; a Tab inside the dialog is handled by {@link #onDialogKeydown} first.
+   * Escape closes the open dialog and returns focus to the trigger, wherever focus is: on `document` while
+   * the dialog is open. In the capture phase, so that the picker has the key before a popover or a dialog
+   * around it, whose own listener on `document` may be the older one. `preventDefault` claims the key, so
+   * neither closes for it too. One pressed while focus is on an unrelated control outside the picker is left
+   * alone (a modal dialog above it keeps its Escape).
+   */
+  readonly #onDocumentEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    const active = focusedAround(this);
+    if (active !== null && !surrounds(active, this) && !this.contains(active)) return;
+    event.preventDefault();
+    this.#closeDialog(true);
+  };
+
+  /**
+   * A Tab pressed with nothing focused (focus on `<body>` or another element that contains the picker)
+   * enters the open dialog rather than the page; a Tab inside the dialog is handled by
+   * {@link #onDialogKeydown} first.
    */
   readonly #onDocumentKeydown = (event: KeyboardEvent): void => {
     if (event.defaultPrevented) return;
     const active = focusedAround(this);
-    const unfocused = active === null || surrounds(active, this);
-    if (event.key === 'Escape') {
-      if (!unfocused && !this.contains(active)) return;
-      event.preventDefault();
-      this.#closeDialog(true);
-      return;
-    }
-    if (unfocused) this.#moveTabFocus(event);
+    if (active === null || surrounds(active, this)) this.#moveTabFocus(event);
   };
 
   /** Tab and Shift+Tab inside the open dialog: always moves focus to the next or previous control,

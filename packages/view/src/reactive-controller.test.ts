@@ -179,6 +179,47 @@ describe('MountHost', () => {
     expect(rendered).toHaveBeenCalledTimes(1); // the render still ran despite the sibling error
   });
 
+  it('renders once, after every hostConnected, when a hostConnected hook requests an update (#922)', async () => {
+    const log: string[] = [];
+    const host: MountHost = new MountHost(() => log.push('render'));
+    let requested: Promise<boolean> | undefined;
+    host.addController({
+      hostConnected: () => {
+        log.push('a:connected');
+        host.requestUpdate();
+        requested = host.updateComplete;
+      },
+    });
+    host.addController(recorder('b', log));
+
+    host.connect();
+
+    const expected = ['a:connected', 'b:connected', 'b:update', 'render', 'b:updated'];
+    expect(log).toEqual(expected);
+    expect(await requested).toBe(true);
+
+    log.length = 0;
+    host.disconnect();
+    host.connect();
+    expect(log).toEqual(['b:disconnected', ...expected]);
+  });
+
+  it('settles an update requested from hostConnected false when a later hook disconnects the host (#922)', async () => {
+    const render = vi.fn();
+    const host: MountHost = new MountHost(render);
+    let requested: Promise<boolean> | undefined;
+    host.addController({
+      hostConnected: () => {
+        host.requestUpdate();
+        requested = host.updateComplete;
+      },
+    });
+    host.addController({ hostConnected: () => host.disconnect() });
+    host.connect();
+    expect(await requested).toBe(false);
+    expect(render).not.toHaveBeenCalled();
+  });
+
   it('isolates hostDisconnected errors: a throwing controller does not block release of its siblings', () => {
     const log: string[] = [];
     const host = new MountHost(() => {});

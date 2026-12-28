@@ -567,6 +567,25 @@ describe('ToggleGroup — arrow keys move focus only (APG toolbar, not RadioGrou
     key(toggles[0]!, 'ArrowRight'); // skip disabled Center -> Right
     expect(document.activeElement).toBe(toggles[2]);
   });
+
+  it('arrows from a focused disabled toggle go to its enabled neighbours (#930)', async () => {
+    const { toggles } = mountGroup({
+      options: ['a', 'b', 'c', 'd'].map((value) => ({
+        disabled: value === 'c',
+        label: `Option ${value}`,
+        value,
+      })),
+    });
+    for (const [arrow, target] of [
+      ['{ArrowRight}', 3],
+      ['{ArrowLeft}', 1],
+    ] as const) {
+      await userEvent.click(toggles[2]!, { force: true });
+      expect(document.activeElement).toBe(toggles[2]);
+      await userEvent.keyboard(arrow);
+      expect(document.activeElement).toBe(toggles[target]);
+    }
+  });
 });
 
 describe('ToggleGroup — Enter/Space toggles the FOCUSED item', () => {

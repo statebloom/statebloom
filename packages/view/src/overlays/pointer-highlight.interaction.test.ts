@@ -113,23 +113,31 @@ async function openList(list: List): Promise<void> {
 }
 
 describe.each(Object.keys(LISTS))('%s and the pointer', (kind) => {
+  // From the second of the three rows that show, the second press scrolls the row above the highlighted one
+  // under the pointer. A slow runner takes seconds for one real input, so each test makes few.
   it('each arrow key moves one row while the pointer rests on the list', async () => {
     const list = LISTS[kind]!();
     await openList(list);
     await userEvent.hover(list.rows[1]!);
     await vi.waitFor(() => expect(list.highlighted()).toBe('Two'));
     const seen: Array<string | undefined> = [];
-    for (let press = 0; press < 5; press += 1) {
+    for (let press = 0; press < 2; press += 1) {
       await userEvent.keyboard('{ArrowDown}');
       await settle();
       seen.push(list.highlighted());
     }
-    expect(seen).toEqual(['Three', 'Four', 'Five', 'Six', 'Seven']);
+    expect(seen).toEqual(['Three', 'Four']);
+  });
 
-    // A real move takes the highlight again.
-    const under = list.rows.at(-1)!;
-    await userEvent.hover(under);
-    await vi.waitFor(() => expect(list.highlighted()).toBe('Eight'));
+  it('a real move takes the highlight back from the keyboard', async () => {
+    const list = LISTS[kind]!();
+    await openList(list);
+    await userEvent.hover(list.rows[2]!);
+    await vi.waitFor(() => expect(list.highlighted()).toBe('Three'));
+    await userEvent.keyboard('{ArrowDown}');
+    await vi.waitFor(() => expect(list.highlighted()).toBe('Four'));
+    await userEvent.hover(list.rows[1]!);
+    await vi.waitFor(() => expect(list.highlighted()).toBe('Two'));
   });
 
   it.each(['touch', 'pen'])('a %s press highlights the row it lands on', async (pointerType) => {

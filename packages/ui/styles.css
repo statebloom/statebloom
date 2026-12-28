@@ -2880,9 +2880,6 @@
     .forced-colors\:text-\[GrayText\] {
       color: GrayText;
     }
-    .forced-colors\:line-through {
-      text-decoration-line: line-through;
-    }
     .forced-colors\:underline {
       text-decoration-line: underline;
     }
@@ -3217,6 +3214,10 @@
   }
   .state-disabled\:cursor-not-allowed:state(disabled) {
     cursor: not-allowed;
+  }
+  .state-disabled\:border-dashed:state(disabled) {
+    --tw-border-style: dashed;
+    border-style: dashed;
   }
   .state-disabled\:text-text-muted:state(disabled) {
     color: var(--sb-text-muted);

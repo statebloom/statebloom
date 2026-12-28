@@ -104,7 +104,7 @@ interface CommandViewOptions {
   readonly items: ReadonlyArray<CommandItem>;
   readonly label: string;
   readonly placeholder?: string | undefined;
-  readonly testId?: string | undefined;
+  readonly testId?: string | undefined; // parse-once-exempt: a test id (data-testid)
 }
 
 /** Options for {@link mountCommand}. */
@@ -138,7 +138,7 @@ export interface CommandOptions {
   readonly onQueryChange?: (detail: CommandQueryChangeDetail) => void;
   readonly placeholder?: string;
   /** `data-testid` on the query input. */
-  readonly testId?: string;
+  readonly testId?: string; // parse-once-exempt: a test id (data-testid)
 }
 
 /** The imperative surface {@link mountCommand} returns to its host. */
@@ -470,9 +470,9 @@ class CommandView {
     const stateClass = `data-[highlighted]:bg-[color:var(--sb-accent-soft)] data-[highlighted]:outline-solid data-[highlighted]:outline-1 data-[highlighted]:-outline-offset-1 data-[highlighted]:outline-[color:var(--sb-focus-ring)] forced-colors:data-[highlighted]:outline-solid forced-colors:data-[highlighted]:outline-2 forced-colors:data-[highlighted]:-outline-offset-2 forced-colors:data-[highlighted]:[outline-color:Highlight] ${
       isActive ? '' : 'bg-transparent hover:bg-[color:var(--sb-surface)]'
     }`;
-    // Muted text, never opacity; forced colors drop it, so GrayText plus a shape change there.
+    // Muted text, never opacity, is close to enabled text in most themes, so a line through it too (1.4.1).
     const textClass = disabled
-      ? 'cursor-not-allowed text-[color:var(--sb-text-muted)] forced-colors:text-[GrayText] forced-colors:line-through'
+      ? 'cursor-not-allowed text-[color:var(--sb-text-muted)] line-through forced-colors:text-[GrayText]'
       : isActive
         ? 'text-[color:var(--sb-accent-soft-text)]'
         : 'text-[color:var(--sb-app-fg)]';
