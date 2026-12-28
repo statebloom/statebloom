@@ -919,9 +919,9 @@ export class DatePickerElement
 
   /** Commit the typed text again when it was refused for limits that have changed. */
   #retryRefusedDate(): void {
-    const kinds = [this.#rangeEntryError?.start, this.#rangeEntryError?.end];
-    if (this.#entryError === 'range') this.#commitEntry();
-    else if (kinds.includes('range')) this.#commitRangeEntry(kinds.includes('missing'));
+    const { end, start } = this.#rangeEntryError ?? {};
+    const kinds = [this.#entryError, start, end];
+    if (kinds.includes('range')) this.#commitTyped(kinds.includes('missing'));
   }
 
   /** Forget what the user has not finished: typed text and its errors, and a first pick of a range. */
@@ -1057,10 +1057,16 @@ export class DatePickerElement
     }
   };
 
+  /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
   readonly #onEntryChange = (event: Event): void => {
     event.stopPropagation();
-    this.#commitEntry();
+    this.#commitTyped(false);
   };
+
+  /** Commit what the fields of this mode show; see {@link #commitRangeEntry} for `explicit`. */
+  #commitTyped(explicit: boolean): boolean {
+    return this.#isRange ? this.#commitRangeEntry(explicit) : this.#commitEntry();
+  }
 
   readonly #onEntryKeydown = (event: KeyboardEvent): void => {
     // Enter confirming an IME candidate is not a commit: the text is still being composed. WebKit sends
@@ -1070,21 +1076,23 @@ export class DatePickerElement
       // Commit in place rather than letting the keypress reach an enclosing form's implicit submit
       // with text that may not have been parsed yet.
       event.preventDefault();
-      this.#submitAfterCommit(this.#commitEntry());
+      this.#submitAfterCommit(this.#commitTyped(true));
       return;
     }
     // Alt+ArrowDown opens the calendar from the field (the WAI-ARIA combobox convention). A plain
     // ArrowDown is left alone: inside a text field it moves the caret, and taking it would break
-    // ordinary editing.
+    // ordinary editing. The text is committed first: the calendar opens on it, and the `change` the field
+    // fires when focus moves into the calendar finds nothing left to do.
     if (event.key === 'ArrowDown' && event.altKey) {
       event.preventDefault();
+      this.#commitTyped(false);
       this.#openDialog();
     }
   };
 
   /**
-   * Parse and commit the typed draft. Called on Enter and on the field's native `change`
-   * (i.e. leaving the field after editing). A no-op when nothing has been typed since the last
+   * Parse and commit the typed draft. Called on Enter, on Alt+ArrowDown and on the field's native
+   * `change` (i.e. leaving the field after editing). A no-op when nothing has been typed since the last
    * commit. Returns whether the field now holds an accepted value (or none): `false` when the typed
    * text was rejected.
    */
@@ -1245,31 +1253,9 @@ export class DatePickerElement
     return this.querySelector(noStart ? '[data-dp-input-start]' : '[data-dp-input-end]');
   }
 
-  /** Leaving a field is an implicit commit; it never raises the half-entered message (D3). */
-  readonly #onRangeEntryChange = (event: Event): void => {
-    event.stopPropagation();
-    this.#commitRangeEntry(false);
-  };
-
-  readonly #onRangeEntryKeydown = (event: KeyboardEvent): void => {
-    // As in `#onEntryKeydown`: an Enter that confirms an IME candidate is not a commit.
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === 'Enter') {
-      // Commit in place rather than letting the keypress reach an enclosing form's implicit submit
-      // with text that may not have been parsed yet. Enter is the explicit commit.
-      event.preventDefault();
-      this.#submitAfterCommit(this.#commitRangeEntry(true));
-      return;
-    }
-    if (event.key === 'ArrowDown' && event.altKey) {
-      event.preventDefault();
-      this.#openDialog();
-    }
-  };
-
   /**
    * Parse and commit the typed range. `explicit` is true for Enter and false for a field's native
-   * `change`; it changes one thing, whether a missing endpoint is named, because a user moving
+   * `change` and Alt+ArrowDown; it changes one thing, whether a missing endpoint is named, because a user moving
    * between the two fields of a half-entered range has not finished, and flagging them would be
    * keystroke-by-keystroke feedback. Everything else (unparseable text, an out-of-bounds endpoint, a
    * reversed pair) is reported either way, since those are wrong regardless of what the other field
@@ -1803,10 +1789,10 @@ export class DatePickerElement
           type="text"
           .value=${this.#rangeEntryValue(endpoint)}
           @blur=${this.#onEntryBlur}
-          @change=${this.#onRangeEntryChange}
+          @change=${this.#onEntryChange}
           @focus=${this.#onEntryFocus}
           @input=${onInput}
-          @keydown=${this.#onRangeEntryKeydown}
+          @keydown=${this.#onEntryKeydown}
         />
       </div>
     `;
