@@ -7,6 +7,8 @@ import {
   findRanks,
   isSelectionEmpty,
   remapCursorIdentity,
+  resolveRanks,
+  selectionHas,
   type SelectionModel,
   trackSelection,
   type WindowIdentity,
@@ -14,6 +16,7 @@ import {
 } from './vlist-identity.js';
 import { followPreview } from './vlist-keymap.js';
 import { clamp } from './vlist-layout.js';
+import { listRanks, toggleRank } from './vlist-ranks.js';
 import { followViewport } from './vlist-rows.js';
 import { announce, rowAt, scrollIntoView, type VListState } from './vlist-state.js';
 import type { VirtualListSelection } from './vlist-types.js';
@@ -25,7 +28,7 @@ import type { VirtualListSelection } from './vlist-types.js';
  */
 export function selectedRanks<Row>(s: VListState<Row>): number[] {
   const sel = s.selection.peek();
-  const marked = new Set(sel.ranks);
+  const marked = new Set(listRanks(sel.ranks));
   for (const rank of sel.ids.values()) if (rank !== null) marked.add(rank);
   if (!sel.all) return [...marked].sort((a, b) => a - b);
   const ranks: number[] = [];
@@ -58,7 +61,7 @@ export function emitSelection<Row>(s: VListState<Row>): void {
       if (!row) return;
       const id = rowId(row);
       const rank = s.windowStart + i;
-      if (sel.ids.has(id) || sel.ranks.has(rank)) return;
+      if (!selectionHas(sel, rank, id)) return;
       ranks.push(rank);
       rows.push(row);
       ids.push(id);
@@ -79,7 +82,9 @@ export function emitSelection<Row>(s: VListState<Row>): void {
   positioned.sort((a, b) => a[1] - b[1]);
   for (const [id] of positioned) ids.push(id);
   ids.push(...unpositioned);
-  const ranks = [...positioned.map(([, rank]) => rank), ...sel.ranks].sort((a, b) => a - b);
+  const ranks = [...positioned.map(([, rank]) => rank), ...listRanks(sel.ranks)].sort(
+    (a, b) => a - b
+  );
   notify(
     ranks,
     ranks.map((r) => rowAt(s, r)),
@@ -211,8 +216,8 @@ function keepCursorRow<Row>(s: VListState<Row>): boolean {
   const id = idAt(s, sel, from);
   s.selection.set(
     id === undefined
-      ? { all: false, ids: new Map(), ranks: new Set([from]) }
-      : { all: false, ids: new Map([[id, from]]), ranks: new Set() }
+      ? { all: false, ids: new Map(), ranks: [from, from + 1] }
+      : { all: false, ids: new Map([[id, from]]), ranks: [] }
   );
   return true;
 }
@@ -256,10 +261,7 @@ export function toggleSelection<Row>(s: VListState<Row>, rank?: number): void {
       else ids.set(id, r);
       s.selection.set({ all: sel.all, ids, ranks: sel.ranks });
     } else {
-      const ranks = new Set(sel.ranks);
-      if (ranks.has(r)) ranks.delete(r);
-      else ranks.add(r);
-      s.selection.set({ all: sel.all, ids: sel.ids, ranks });
+      s.selection.set({ all: sel.all, ids: sel.ids, ranks: toggleRank(sel.ranks, r) });
     }
     s.cursorSelects.set(true);
     s.anchor = r;
@@ -274,16 +276,12 @@ export function selectRange<Row>(s: VListState<Row>, rank: number): void {
   // write are coalesced into one flush.
   batch(() => {
     const target = clamp(rank, 0, s.count - 1);
-    const lo = Math.min(s.anchor, target);
-    const hi = Math.max(s.anchor, target);
-    const rowId = s.options.rowId;
+    const band = [Math.min(s.anchor, target), Math.max(s.anchor, target) + 1];
+    const { rowId } = s.options;
     const ids = new Map<string, number | null>();
-    const ranks = new Set<number>();
-    for (let i = lo; i <= hi; i++) {
-      const row = rowId ? rowAt(s, i) : null;
-      if (rowId && row) ids.set(rowId(row), i);
-      else ranks.add(i);
-    }
+    const ranks = rowId
+      ? resolveRanks(band, windowIdentity(s.rows, s.windowStart, s.count, rowId), ids)
+      : band;
     s.selection.set({ all: false, ids, ranks });
     s.cursorSelects.set(true);
     moveCursor(s, target); // cursor follows the range head; anchor stays put
@@ -300,7 +298,7 @@ export function extendSelection<Row>(s: VListState<Row>, delta: number): void {
 export function selectAll<Row>(s: VListState<Row>): void {
   if (s.count === 0) return;
   batch(() => {
-    s.selection.set({ all: true, ids: new Map(), ranks: new Set() });
+    s.selection.set({ all: true, ids: new Map(), ranks: [] });
     s.cursorSelects.set(true);
     emitSelection(s);
   });
@@ -315,7 +313,7 @@ export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection
   const sel = s.selection.peek();
   if (
     sel.all === all &&
-    sel.ranks.size === 0 &&
+    sel.ranks.length === 0 &&
     sel.ids.size === keys.size &&
     [...keys].every((id) => sel.ids.has(id))
   ) {
@@ -324,7 +322,7 @@ export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection
   const rankById = findRanks(windowIdentity(s.rows, s.windowStart, s.count, rowId), keys);
   const ids = new Map([...keys].map((id) => [id, rankById.get(id) ?? sel.ids.get(id) ?? null]));
   batch(() => {
-    s.selection.set({ all, ids, ranks: new Set() });
+    s.selection.set({ all, ids, ranks: [] });
     s.cursorSelects.set(true);
   });
 }

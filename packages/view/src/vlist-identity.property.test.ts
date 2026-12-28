@@ -111,7 +111,7 @@ describe('property: id-keyed selection integrity across a live re-rank/insert/re
           let sel: SelectionModel = {
             all: false,
             ids: new Map(selectedIds.map((id) => [id, prev.rankById.get(id) ?? null])),
-            ranks: new Set(),
+            ranks: [],
           };
 
           for (let step = 1; step < windows.length; step++) {
@@ -226,7 +226,7 @@ describe('property: idempotence — a no-op delta (identical window) never moves
           const sel: SelectionModel = {
             all: false,
             ids: new Map(selectedIds.map((id) => [id, rankById.get(id) ?? null])),
-            ranks: new Set(),
+            ranks: [],
           };
           const track = trackSelection(sel, window, window);
           expect(track.changed).toBe(false);

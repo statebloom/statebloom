@@ -498,6 +498,31 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  it('reports every rank of a range with rows that are not loaded, and their ids as they load', () => {
+    const calls: Array<{ ids: string[] | undefined; ranks: number[]; rows: Array<string | null> }> =
+      [];
+    const list = mount({
+      rowId,
+      onSelectionChange: (ranks, rows, ids) =>
+        calls.push({ ids, ranks, rows: rows.map((r) => r?.id ?? null) }),
+    });
+    list.apply(reset(2, mkRows(2, 2), 8));
+    list.selectIndex(1);
+    list.selectRange(6);
+    expect(calls).toEqual([
+      { ids: ['t2', 't3'], ranks: [1, 2, 3, 4, 5, 6], rows: [null, 't2', 't3', null, null, null] },
+    ]);
+    list.apply({ type: 'window', start: 4, rows: mkRows(4, 2) });
+    expect(calls[1]).toEqual({
+      ids: ['t2', 't3', 't4', 't5'],
+      ranks: [1, 2, 3, 4, 5, 6],
+      rows: [null, null, null, 't4', 't5', null],
+    });
+    list.toggleSelection(6);
+    list.toggleSelection(1);
+    expect(list.selectedRanks).toEqual([2, 3, 4, 5]);
+  });
+
   it('after selectAll(), a delta delivering unseen rows does not re-fire onSelectionChange', () => {
     const calls: number[] = [];
     const list = mount({

@@ -7,6 +7,7 @@
 // `onSelectionChange`); the `vlist-*` shell reads current state, calls these, and applies the results.
 
 import { clamp } from './vlist-layout.js';
+import { countRanks, hasRank, type RankRanges } from './vlist-ranks.js';
 
 /** The id of the row at a rank: what is read of a map from ranks to ids, without building one. */
 type IdByRank = Pick<ReadonlyMap<number, string>, 'get' | 'has'>;
@@ -160,23 +161,24 @@ export function remapCursorIdentity(
  * or null once a delta showed that position may have changed while the row was out of view. `ranks`
  * then holds only ranks picked before their row was ever delivered; the first row delivered at such
  * a rank takes its place by id. Without `rowId`, `ranks` is the whole key set and `ids` stays empty.
+ * So a range over rows that are not loaded has a few numbers, whatever its length.
  */
 export interface SelectionModel {
   readonly all: boolean;
   readonly ids: ReadonlyMap<string, number | null>;
-  readonly ranks: ReadonlySet<number>;
+  readonly ranks: RankRanges;
 }
 
-export const EMPTY_SELECTION: SelectionModel = { all: false, ids: new Map(), ranks: new Set() };
+export const EMPTY_SELECTION: SelectionModel = { all: false, ids: new Map(), ranks: [] };
 
 /** True when nothing is explicitly selected (the cursor fallback applies). */
 export function isSelectionEmpty(sel: SelectionModel): boolean {
-  return !sel.all && sel.ids.size === 0 && sel.ranks.size === 0;
+  return !sel.all && sel.ids.size === 0 && sel.ranks.length === 0;
 }
 
 /** Whether the row at `rank` (with identity `id`, when known) is selected. */
 export function selectionHas(sel: SelectionModel, rank: number, id: string | undefined): boolean {
-  const keyed = (id !== undefined && sel.ids.has(id)) || sel.ranks.has(rank);
+  const keyed = (id !== undefined && sel.ids.has(id)) || hasRank(sel.ranks, rank);
   return sel.all !== keyed;
 }
 
@@ -205,6 +207,32 @@ export function positionsShifted(prev: WindowIdentity, next: WindowIdentity): bo
   return outside.some((id) => next.rankById.has(id));
 }
 
+/**
+ * Replace the ranks in `ranks` that `w` has a row for with its id, put into `ids`. Returns the ranks left:
+ * those with no row yet, up to the end of the result.
+ */
+export function resolveRanks(
+  ranks: RankRanges,
+  w: WindowIdentity,
+  ids: Map<string, number | null>
+): RankRanges {
+  const left: number[] = [];
+  for (let i = 0; i < ranks.length; i += 2) {
+    let from = ranks[i]!;
+    const to = Math.min(ranks[i + 1]!, w.count);
+    const end = Math.min(to, w.start + w.length);
+    for (let rank = Math.max(from, w.start); rank < end; rank++) {
+      const id = w.idByRank.get(rank);
+      if (id === undefined) continue;
+      if (!ids.has(id)) ids.set(id, rank);
+      if (from < rank) left.push(from, rank);
+      from = rank + 1;
+    }
+    if (from < to) left.push(from, to);
+  }
+  return left;
+}
+
 /** {@link trackSelection}'s result; `selection` is the input object when nothing changed. */
 export interface SelectionTrack {
   readonly changed: boolean;
@@ -226,7 +254,7 @@ export function trackSelection(
   prev: WindowIdentity,
   next: WindowIdentity
 ): SelectionTrack {
-  if (sel.ids.size === 0 && sel.ranks.size === 0) return { changed: false, selection: sel };
+  if (sel.ids.size === 0 && sel.ranks.length === 0) return { changed: false, selection: sel };
   const whole = holdsWholeResult(next);
   const shifted = positionsShifted(prev, next);
   const end = next.start + next.length;
@@ -245,15 +273,8 @@ export function trackSelection(
     if (rank !== known) changed = true;
     ids.set(id, rank);
   }
-  const ranks = new Set<number>();
-  for (const rank of sel.ranks) {
-    const id = next.idByRank.get(rank);
-    if (id !== undefined) {
-      if (!ids.has(id)) ids.set(id, rank);
-      changed = true;
-    } else if (rank >= next.count) changed = true;
-    else ranks.add(rank);
-  }
+  const ranks = resolveRanks(sel.ranks, next, ids);
+  if (countRanks(ranks) !== countRanks(sel.ranks)) changed = true;
   return changed
     ? { changed, selection: { all: sel.all, ids, ranks } }
     : { changed, selection: sel };

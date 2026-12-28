@@ -136,10 +136,13 @@ describe('remapCursorIdentity', () => {
 /** A window of ids at `start`, cut from a result of `count` rows. */
 const win = (ids: ReadonlyArray<string | null>, start: number, count: number) =>
   windowIdentity(ids, start, count, rowId);
-const picked = (ids: Record<string, number | null>, ranks: number[] = []): SelectionModel => ({
+const picked = (
+  ids: Record<string, number | null>,
+  ranks: SelectionModel['ranks'] = []
+): SelectionModel => ({
   all: false,
   ids: new Map(Object.entries(ids)),
-  ranks: new Set(ranks),
+  ranks,
 });
 
 describe('holdsWholeResult / positionsShifted', () => {
@@ -211,11 +214,30 @@ describe('trackSelection', () => {
   });
 
   it('turns a rank picked before its row loaded into that row id, and drops it past the end', () => {
-    const resolved = trackSelection(picked({}, [5, 7]), win([], 0, 10), win(['f', 'g'], 5, 10));
+    const resolved = trackSelection(
+      picked({}, [5, 6, 7, 8]),
+      win([], 0, 10),
+      win(['f', 'g'], 5, 10)
+    );
     expect([...resolved.selection.ids]).toEqual([['f', 5]]);
-    expect([...resolved.selection.ranks]).toEqual([7]);
-    const gone = trackSelection(picked({}, [7]), win([], 0, 10), win(['a'], 0, 6));
-    expect([...gone.selection.ranks]).toEqual([]);
+    expect(resolved.selection.ranks).toEqual([7, 8]);
+    const gone = trackSelection(picked({}, [7, 8]), win([], 0, 10), win(['a'], 0, 6));
+    expect(gone.selection.ranks).toEqual([]);
+    expect(gone.changed).toBe(true);
+  });
+});
+
+describe('trackSelection with a range of rows that are not loaded', () => {
+  it('gives the loaded rows an id and keeps the ranks around them, up to the end of the result', () => {
+    const range = picked({}, [10, 1_000_000]);
+    const res = trackSelection(range, win([], 0, 1_000_000), win(['a', null, 'b'], 50, 900_000));
+    expect([...res.selection.ids]).toEqual([
+      ['a', 50],
+      ['b', 52],
+    ]);
+    expect(res.selection.ranks).toEqual([10, 50, 51, 52, 53, 900_000]);
+    const elsewhere = trackSelection(range, win([], 0, 1_000_000), win(['a'], 0, 1_000_000));
+    expect(elsewhere).toEqual({ changed: false, selection: range });
   });
 });
 
