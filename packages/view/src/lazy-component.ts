@@ -16,6 +16,8 @@
 //     `createAbortHandle` is used only for `dispose()`.
 //   - A registration collision thrown by `defineXyz()` rejects `loader()` and reaches the same
 //     `error` signal as an import failure, with no special case.
+//   - Only the loader decides the outcome of an attempt. Writing the signals runs their subscribers (a
+//     view's render); an error one of them throws is reported as uncaught, never as a load failure.
 //   - A bare `import()` cannot be aborted. `dispose()` aborts the `AbortSignal` passed to `loader`;
 //     a result that resolves after disposal is discarded, and the disposed caller's promise rejects.
 //   - `dispose()` does not reopen the dedup gate synchronously. `state` returns to `idle` only when
@@ -96,6 +98,19 @@ function createAbortError(): Error {
   );
 }
 
+/** Write one transition of the signals, in one batch and outside whatever effect is running. The
+ * caller of `load()` did not cause an error that a subscriber throws, so the global error handler gets
+ * it. */
+function publish(write: () => void): void {
+  try {
+    untrack(() => batch(write));
+  } catch (error) {
+    queueMicrotask(() => {
+      throw error;
+    });
+  }
+}
+
 /** The dedup gate's states — a discriminated union rather than a boolean flag pair, since
  * "succeeded" needs to carry the cached value and "pending" needs to carry the shared promise.
  * `starting` covers the synchronous part of `runAttempt`: `load()` only records the attempt
@@ -126,23 +141,13 @@ export function createLazyComponent<T>(
   let state: AttemptState<T> = { kind: 'idle' };
 
   async function runAttempt(token: AbortSignal): Promise<T> {
+    let result: T;
     try {
-      const result = await loader(token);
-      if (token.aborted) {
-        // The loader resolved successfully despite dispose() aborting mid-flight; a bare dynamic
-        // import() cannot itself be cancelled, so this is expected, not a bug. Discard the result
-        // instead of committing state a caller explicitly abandoned, and reopen the dedup gate.
-        state = { kind: 'idle' };
-        throw createAbortError();
-      }
-      untrack(() => {
-        batch(() => {
-          data.set(result);
-          loading.set(false);
-        });
-      });
-      state = { kind: 'succeeded', value: result };
-      return result;
+      result = await loader(token);
+      // The loader resolved successfully despite dispose() aborting mid-flight; a bare dynamic
+      // import() cannot itself be cancelled, so this is expected, not a bug. Discard the result
+      // instead of committing state a caller explicitly abandoned.
+      if (token.aborted) throw createAbortError();
     } catch (caught) {
       state = { kind: 'idle' };
       if (token.aborted) {
@@ -153,15 +158,20 @@ export function createLazyComponent<T>(
       // A genuine (non-abort) failure: the import rejected, or `loader` itself threw synchronously
       // (a real defineElement/defineView registration collision) and became a rejected promise
       // here with no special-case code, since `loader` is awaited inside this same try.
-      untrack(() => {
-        batch(() => {
-          error.set(caught);
-          loading.set(false);
-        });
+      publish(() => {
+        error.set(caught);
+        loading.set(false);
       });
       onError?.(caught);
       throw caught;
     }
+    // Before the write below: a subscriber that calls `load()` gets the cached value.
+    state = { kind: 'succeeded', value: result };
+    publish(() => {
+      data.set(result);
+      loading.set(false);
+    });
+    return result;
   }
 
   function load(): Promise<T> {
@@ -169,11 +179,9 @@ export function createLazyComponent<T>(
     if (state.kind === 'pending') return state.promise;
 
     const token = abortHandle.renew();
-    untrack(() => {
-      batch(() => {
-        loading.set(true);
-        error.set(undefined);
-      });
+    publish(() => {
+      loading.set(true);
+      error.set(undefined);
     });
     state = { kind: 'starting' };
     const attempt = runAttempt(token);

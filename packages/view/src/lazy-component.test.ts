@@ -424,3 +424,70 @@ describe('createLazyComponent', () => {
     });
   });
 });
+
+describe('createLazyComponent with a subscriber that throws', () => {
+  /** Collects what reaches `window` as an uncaught error while `act` and the task after it run. */
+  const uncaughtDuring = async (act: () => Promise<void>): Promise<unknown[]> => {
+    const uncaught: unknown[] = [];
+    const onUncaught = (event: ErrorEvent): void => {
+      event.preventDefault();
+      event.stopImmediatePropagation(); // so Vitest does not count it as an unhandled error
+      uncaught.push(event.error);
+    };
+    window.addEventListener('error', onUncaught, true);
+    try {
+      await act();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    } finally {
+      window.removeEventListener('error', onUncaught, true);
+    }
+    return uncaught;
+  };
+  const viewError = new Error('template');
+
+  it('a load that succeeded stays a success, and the error is reported as uncaught', async () => {
+    const loader = vi.fn(() => Promise.resolve('widget'));
+    const onError = vi.fn();
+    const lazy = createLazyComponent<string>(loader, { onError });
+    const stop = effect(() => {
+      if (lazy.data() !== undefined) throw viewError;
+    });
+    const uncaught = await uncaughtDuring(async () => {
+      await expect(lazy.load()).resolves.toBe('widget');
+      await expect(lazy.load()).resolves.toBe('widget');
+    });
+    expect(uncaught).toEqual([viewError]);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(onError).not.toHaveBeenCalled();
+    expect(lazy.error()).toBeUndefined();
+    expect(lazy.loading()).toBe(false);
+    stop();
+  });
+
+  it('a load that failed still rejects with the loader’s error and calls onError', async () => {
+    const chunkError = new Error('chunk 404');
+    const onError = vi.fn();
+    const lazy = createLazyComponent<string>(() => Promise.reject(chunkError), { onError });
+    const stop = effect(() => {
+      if (lazy.error() !== undefined) throw viewError;
+    });
+    const uncaught = await uncaughtDuring(async () => {
+      await expect(lazy.load()).rejects.toBe(chunkError);
+    });
+    expect(uncaught).toEqual([viewError]);
+    expect(onError).toHaveBeenCalledExactlyOnceWith(chunkError);
+    stop();
+  });
+
+  it('a subscriber that throws on the pending state does not keep the loader from running', async () => {
+    const lazy = createLazyComponent<string>(() => Promise.resolve('widget'));
+    const stop = effect(() => {
+      if (lazy.loading()) throw viewError;
+    });
+    const uncaught = await uncaughtDuring(async () => {
+      await expect(lazy.load()).resolves.toBe('widget');
+    });
+    expect(uncaught).toEqual([viewError]);
+    stop();
+  });
+});
