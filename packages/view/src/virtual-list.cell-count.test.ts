@@ -24,9 +24,11 @@ function mount(
   columns: number,
   rows: number,
   height?: number,
-  width?: 'max-content' | '600px'
-): VirtualList<Row> {
+  width?: 'max-content' | '600px',
+  hidden = false
+): VirtualList<Row> & { container: HTMLElement } {
   const container = document.createElement('div');
+  if (hidden) container.style.display = 'none';
   if (height !== undefined) container.style.height = `${height}px`;
   if (width !== undefined) {
     container.style.width = width;
@@ -36,7 +38,7 @@ function mount(
   const list = createVirtualList<Row>({ container, rowHeight: 20, columns: columnsOf(columns) });
   lists.push(list);
   grow(list, rows);
-  return list;
+  return Object.assign(list, { container });
 }
 
 function grow(list: VirtualList<Row>, rows: number): void {
@@ -84,6 +86,22 @@ describe('a grid with too many rendered cells', () => {
 
     expect(reports()[0]).toContain('renders 4200 cells (600 rows of 7 columns)');
   });
+
+  it.each([
+    ['narrower than its columns', '600px', 0],
+    ['as wide as its columns', 'max-content', 1],
+  ] as const)(
+    'waits for a width before it judges a hidden grid %s',
+    async (_name, width, expected) => {
+      const list = mount(1000, 100, 200, width, true);
+      expect(reports()).toEqual([]);
+
+      list.container.style.display = '';
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+      expect(reports()).toHaveLength(expected);
+    }
+  );
 
   it('reports nothing at 4,000 cells, or for the rows a height leaves out', () => {
     mount(10, 400);

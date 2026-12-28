@@ -403,7 +403,10 @@ const CELL_LIMIT = 4000;
 // By container, which `sb-table` and `sb-virtual-list` keep when they create their list again.
 const reportedCells = new WeakSet<HTMLElement>();
 
-function reportCellCount<Row>(s: VListState<Row>, rows: number): void {
+function reportCellCount<Row>(s: VListState<Row>): void {
+  // Without a width, as in a hidden grid, it is not known which columns are in view.
+  if (s.container.clientWidth === 0) return;
+  const rows = s.pool.filter((entry) => entry.pos.peek() >= 0).length;
   const columns = s.columnView.peek().indexes.length;
   const cells = rows * columns;
   if (cells <= CELL_LIMIT || reportedCells.has(s.container)) return;
@@ -424,7 +427,7 @@ function reportCellCount<Row>(s: VListState<Row>, rows: number): void {
 
 // As in vlist-input.ts: only the bare `process.env.NODE_ENV` read folds in a production bundle, and
 // with no `process` at all the page takes the development posture.
-let cellCountReport: typeof reportCellCount | undefined;
+export let cellCountReport: typeof reportCellCount | undefined;
 try {
   if (process.env.NODE_ENV !== 'production') cellCountReport = reportCellCount;
 } catch (error) {
@@ -502,7 +505,7 @@ export function renderRows<Row>(s: VListState<Row>): void {
       entry.data.set(null);
     });
   });
-  if (grows) cellCountReport?.(s, end - start);
+  if (grows) cellCountReport?.(s);
   // Reading order follows rank (a screen reader's browse mode walks the DOM, not the transforms).
   // Hosts that kept their rank are already in order relative to each other, so only a host that
   // changed rank is moved: right after the host of the rank before it.

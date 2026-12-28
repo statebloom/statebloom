@@ -45,6 +45,7 @@ import { EMPTY_SELECTION } from './vlist-identity.js';
 import { constantRows, placeAt } from './vlist-layout.js';
 import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js';
 import {
+  cellCountReport,
   finishReorderAnimations,
   followViewport,
   placeHosts,
@@ -298,6 +299,8 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
           s.headerRow?.leaveHidden();
           measureColumns(s);
           followColumns(s);
+          // Also a grid that got its width only now.
+          cellCountReport?.(s);
           const followed = followRowHeight(s);
           if (options.viewportHeight !== undefined) return;
           const height = container.clientHeight;
