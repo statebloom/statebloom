@@ -1,5 +1,5 @@
 ---
-'@statebloom/router': patch
+'@statebloom/router': minor
 ---
 
 **Breaking:** `navigate()` and `createHref()` of all three navigators, and `resolveTo()`, throw a
