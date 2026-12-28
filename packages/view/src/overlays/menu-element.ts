@@ -176,9 +176,13 @@ export class MenuElement extends HTMLElementBase {
   private readonly onTriggerKeydown = (event: KeyboardEvent): void => {
     if (hasCommandModifier(event)) return;
     switch (event.key) {
-      case 'ArrowDown':
       case 'Enter':
       case ' ':
+        event.preventDefault();
+        // The press that ran an item is still held when the focus comes back here.
+        if (!event.repeat) this.openMenu(0);
+        break;
+      case 'ArrowDown':
         event.preventDefault();
         this.openMenu(0);
         break;

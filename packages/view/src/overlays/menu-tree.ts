@@ -401,7 +401,8 @@ export class MenuTree {
         applyRovingHighlight(items, intent.index);
         break;
       case 'activate':
-        if (!item || isMenuItemDisabled(item)) break;
+        // One press acts once: a held key would run an item of the menu it has just opened.
+        if (event.repeat || !item || isMenuItemDisabled(item)) break;
         if (this.ownedContent(item)) this.open(item, depth + 1, 0);
         else item.click();
         break;

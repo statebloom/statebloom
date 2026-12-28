@@ -340,6 +340,8 @@ class CommandView {
       this.#step(-1, count);
     } else if (event.key === 'Enter') {
       event.preventDefault();
+      // One press acts once.
+      if (event.repeat) return;
       const item = this.#activeIndex < count ? this.#filtered()[this.#activeIndex] : undefined;
       if (item) this.#activate(item);
     }
