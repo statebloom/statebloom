@@ -12,7 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { readEvidence } from '../../scripts/conformance/evidence.mjs';
 import { featureSection, readFeatureSources } from '../../scripts/conformance/features.mjs';
 import { loadComponentSections } from './lib/component-pages.mjs';
-import { conformanceIndex, conformancePage } from './lib/conformance-pages.mjs';
+import {
+  CONFORMANCE_ROUTE,
+  conformanceFeaturesPage,
+  conformanceIndex,
+  conformancePage,
+} from './lib/conformance-pages.mjs';
 
 const SITE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REPO_ROOT = path.resolve(SITE_ROOT, '..');
@@ -31,10 +36,16 @@ if (without.length > 0) {
 // This directory is this script's output alone: clear it so a page for a removed section never ships.
 rmSync(OUT_DIR, { force: true, recursive: true });
 mkdirSync(OUT_DIR, { recursive: true });
-const features = featureSection(evidence, readFeatureSources(REPO_ROOT), { columns: 'full', results: '#components' });
-writeFileSync(path.join(OUT_DIR, 'index.md'), conformanceIndex(sections, evidence, features));
+const features = featureSection(evidence, readFeatureSources(REPO_ROOT), {
+  columns: 'full',
+  results: `${CONFORMANCE_ROUTE}#components`,
+});
+writeFileSync(path.join(OUT_DIR, 'index.md'), conformanceIndex(sections, evidence));
+writeFileSync(path.join(OUT_DIR, 'features.md'), conformanceFeaturesPage(features));
 for (const section of sections) {
   const page = conformancePage(section, evidence.find(({ id }) => id === section.id));
   writeFileSync(path.join(OUT_DIR, `${section.id}.md`), page);
 }
-console.log(`OK Generated the conformance index and ${sections.length} pages (src/pages/conformance/).`);
+console.log(
+  `OK Generated the conformance index, the features and ${sections.length} pages (src/pages/conformance/).`
+);

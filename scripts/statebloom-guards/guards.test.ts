@@ -796,6 +796,7 @@ describe('docs-site-build-output', () => {
     'tokens',
     'override-contract',
     'conformance',
+    'conformance/features',
     'api/view',
     'api/local-first',
     'api/boundaries',

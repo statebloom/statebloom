@@ -121,6 +121,7 @@ const MIRROR_SLUGS = [
   'tokens',
   'override-contract',
   'conformance',
+  'conformance/features',
   // One page or index per package and per subpath entry point; the pages an index splits into
   // depend on the exports, so they are not listed (the word-count check covers them).
   'api/view',

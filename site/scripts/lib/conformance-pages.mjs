@@ -1,7 +1,9 @@
 // conformance-pages.mjs: the text of the conformance pages, from the records in
 // packages/ui/conformance/ (scripts/conformance/evidence.mjs reads them):
-//   - /conformance/, the index: what the records cover, the table of accessibility features
-//     (scripts/conformance/features.mjs), how each result came about, one row per component;
+//   - /conformance/, the index: what the records cover, how each result came about, one row per
+//     component;
+//   - /conformance/features/: the table of accessibility features and assistive technologies
+//     (scripts/conformance/features.mjs);
 //   - /conformance/<id>/, one page per gallery section: every check with its method, tool versions,
 //     date and result, the known gaps with their issues, and what was not tested.
 // scripts/gen-conformance-pages.mjs writes them. Pure: evidence and sections in, Markdown out. Every
@@ -16,12 +18,16 @@ import { PUBLIC_REPO } from './public-repo.mjs';
 
 export const CONFORMANCE_ROUTE = '/conformance/';
 
+/** The route of the table of features. No gallery section has this id. */
+const FEATURES_ROUTE = `${CONFORMANCE_ROUTE}features/`;
+
 /** The route of the page for section `id`. */
 export const conformanceRoute = (id) => `${CONFORMANCE_ROUTE}${id}/`;
 
 /** The files the generator writes under `src/pages/`. */
 export const conformancePageFiles = (sections) => [
   'conformance/index.md',
+  'conformance/features.md',
   ...sections.map((section) => `conformance/${section.id}.md`),
 ];
 
@@ -255,8 +261,18 @@ function tally(entries) {
   return counts.join(', ') + (entries.some((entry) => entry.stale) ? ' (older code)' : '');
 }
 
-/** The index page: the `features` section (features.mjs) and one row per section. */
-export function conformanceIndex(sections, evidence, features) {
+/** The page of the `features` section (features.mjs, with results at `/conformance/#components`). */
+export const conformanceFeaturesPage = (features) =>
+  page({
+    body: [features],
+    description:
+      'One row for each accessibility feature and assistive technology: its state, the method, how often it is repeated, and the gaps.',
+    source: 'packages/ui/conformance/README.md',
+    title: 'Features and assistive technologies',
+  });
+
+/** The index page: one row per section. */
+export function conformanceIndex(sections, evidence) {
   const byId = new Map(evidence.map((item) => [item.id, item]));
   const tools = [
     ...new Set(evidence.flatMap(({ entries }) => entries.map(({ tool }) => `${tool.name} ${tool.version}`))),
@@ -276,7 +292,8 @@ export function conformanceIndex(sections, evidence, features) {
       '',
       'It covers the components as the [gallery](/components/) shows them. It says nothing about an application built with them: page structure, wording, your own components and how you combine ours are yours to check. [Testing accessibility](/accessibility-testing/) says how. It is not a claim of WCAG conformance.',
       '',
-      ...(features === undefined ? [] : ['## Features', '', features, '']),
+      `[Features and assistive technologies](${FEATURES_ROUTE}) has one row for each, with its state, the method and the gaps.`,
+      '',
       '## How a result came about',
       '',
       ...METHODS.map(({ title, who }) => `- **${title}:** ${who}`),
