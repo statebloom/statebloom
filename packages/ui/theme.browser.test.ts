@@ -7,7 +7,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, firefox, webkit, type Browser, type Page } from '@playwright/test';
+import {
+  chromium,
+  firefox,
+  webkit,
+  type Browser,
+  type BrowserContextOptions,
+  type Page,
+} from '@playwright/test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { scaledTimeout as scaled } from './src/timeout-scale.test.support.js';
 import { runThemeCli } from './theme/cli.mjs';
@@ -97,8 +104,13 @@ describe.each([
   }, scaled(60_000));
   afterAll(() => browser?.close());
 
-  async function open(sheet: string, attribute = ''): Promise<Page> {
-    const page = await browser.newPage();
+  // The mode is set as the page is made: Firefox on Linux can keep the old contrast of an open page.
+  async function open(
+    sheet: string,
+    attribute = '',
+    mode: Pick<BrowserContextOptions, 'colorScheme' | 'contrast'> = {}
+  ): Promise<Page> {
+    const page = await browser.newPage(mode);
     const nested = ['light', ...THEMES.map(({ name }) => name)]
       .map((name) => `<div id="${name}" data-theme="${name}"></div>`)
       .join('');
@@ -147,27 +159,26 @@ describe.each([
       await page.close();
     });
 
-    it('has the brand in the mode the system asks for', async () => {
-      const page = await open(sheet);
-      for (const [colorScheme, contrast, name] of [
-        ['light', 'no-preference', 'light'],
-        ['dark', 'no-preference', 'dark'],
-        ['light', 'more', 'high-contrast'],
-        ['dark', 'more', 'dark-high-contrast'],
-      ] as const) {
-        await page.emulateMedia({ colorScheme, contrast });
-        // Waited for: the call can return before the page has every feature of the mode. Firefox
-        // on a CI machine had the color scheme and not yet the contrast.
-        await expect
-          .poll(() => differences(page, 'html', name), { message: name, timeout: scaled(10_000) })
-          .toEqual([]);
+    it.each([
+      ['light', 'no-preference', 'light'],
+      ['dark', 'no-preference', 'dark'],
+      ['light', 'more', 'high-contrast'],
+      ['dark', 'more', 'dark-high-contrast'],
+    ] as const)(
+      'has the brand where the system asks for %s and %s contrast',
+      async (colorScheme, contrast, name) => {
+        const page = await open(sheet, '', { colorScheme, contrast });
+        expect(await differences(page, 'html', name)).toEqual([]);
+        await page.close();
       }
-      await page.close();
-    });
+    );
 
     it('prints light, whatever the mode', async () => {
-      const page = await open(sheet, 'data-theme="dark"');
-      await page.emulateMedia({ colorScheme: 'dark', contrast: 'more', media: 'print' });
+      const page = await open(sheet, 'data-theme="dark"', {
+        colorScheme: 'dark',
+        contrast: 'more',
+      });
+      await page.emulateMedia({ media: 'print' });
       await expect
         .poll(() => differences(page, 'html', 'light'), { timeout: scaled(10_000) })
         .toEqual([]);

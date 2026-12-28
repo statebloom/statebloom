@@ -161,6 +161,9 @@ describe.each(engines)('sb-file-input in %s', (engine, type) => {
     const context = await browser.newContext(options);
     context.setDefaultTimeout(scaled(10_000));
     const tab = await context.newPage();
+    // While it has a listener, Playwright takes the file dialog. One added just before the key press can
+    // come too late, and the browser then opens a dialog of its own.
+    tab.on('filechooser', () => {});
     await tab.goto(new URL(path, server.url).href);
     await ready(tab);
     return tab;
