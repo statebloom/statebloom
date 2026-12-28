@@ -515,3 +515,48 @@ describe('MountHost controller membership mutated from a lifecycle hook', () => 
     expect(log.slice(2)).toEqual(['child:disconnected', 'b:disconnected']);
   });
 });
+
+describe('MountHost disconnect() re-entered or called mid-flush', () => {
+  it('keeps every controller acquired when a release hook reconnects the host (#794)', () => {
+    const edges: Record<string, number> = { a: 0, b: 0 };
+    const host = new MountHost(() => {});
+    let reattach = true;
+    host.addController({
+      hostConnected: () => void (edges.a! += 1),
+      hostDisconnected: () => void (edges.a! -= 1),
+    });
+    host.addController({
+      hostConnected: () => void (edges.b! += 1),
+      hostDisconnected: () => {
+        edges.b! -= 1;
+        if (!reattach) return;
+        reattach = false;
+        host.connect();
+      },
+    });
+    host.connect();
+    host.disconnect();
+    expect(edges).toEqual({ a: 1, b: 1 });
+    host.disconnect();
+    expect(edges).toEqual({ a: 0, b: 0 });
+  });
+
+  it('releases a controller detached during a release that is then superseded (#794)', () => {
+    const log: string[] = [];
+    const host = new MountHost(() => {});
+    const detached: ReactiveController = { hostDisconnected: () => log.push('released') };
+    let reattach = true;
+    host.addController(detached);
+    host.addController({
+      hostDisconnected: () => {
+        if (!reattach) return;
+        reattach = false;
+        host.removeController(detached);
+        host.connect();
+      },
+    });
+    host.connect();
+    host.disconnect();
+    expect(log).toEqual(['released']);
+  });
+});

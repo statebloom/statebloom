@@ -141,8 +141,9 @@ export class ControllerRegistry {
    * Run `hook` on a snapshot of the attached controllers, isolating errors: one controller throwing
    * must not abort the release/acquire/update of its siblings (a half-connected or half-released host
    * is worse than a reported error). Errors are collected and rethrown once every controller has had
-   * its turn. By then a controller may have been detached, and is skipped, or a later edge may have
-   * superseded a connect, which acquires nothing more; a release reaches whatever was acquired.
+   * its turn. By then a controller may have been detached, and is skipped, or a hook may have
+   * superseded the edge: a connect then acquires nothing more, and a release keeps what is still
+   * attached acquired, since the host is connected again.
    *
    * Runs twice per render of every view, most of which have no controller: that allocates nothing.
    */
@@ -154,8 +155,12 @@ export class ControllerRegistry {
     let errors: unknown[] | undefined;
     for (const controller of order) {
       try {
-        if (hook === 'hostDisconnected') this.#release(controller);
-        else if (this.#controllers.includes(controller)) {
+        if (hook === 'hostDisconnected') {
+          // A detached controller is in no later fan-out, so it is released even then.
+          if (this.#epoch === epoch || !this.#controllers.includes(controller)) {
+            this.#release(controller);
+          }
+        } else if (this.#controllers.includes(controller)) {
           if (hook !== 'hostConnected') controller[hook]?.();
           else if (this.#epoch === epoch) this.#acquire(controller);
         }
