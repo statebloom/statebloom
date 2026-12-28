@@ -224,6 +224,9 @@ media region clips instead, to the card's radius, and stops while something in i
 A card with any region has no padding, so that the media reaches the edges also in a card without a
 `data-card-body`.
 
+Some tones are underlined in forced colors and in print. An underline on the card would also go through the
+text of a button in a flex row in the footer. So a card with a footer has it on the other regions.
+
 ## checkbox-group.ts
 
 The group owns the summary's derived state and the toggle-all commit. `checkboxGroupSummaryState()` is a

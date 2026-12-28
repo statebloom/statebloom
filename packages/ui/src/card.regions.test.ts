@@ -201,4 +201,26 @@ describe.runIf(server.browser === 'chromium')('in forced colors', () => {
     expect(footer.borderTopColor).toBe(getComputedStyle(surface).borderTopColor);
     expect(footer.borderTopColor).not.toBe(getComputedStyle(surface).backgroundColor);
   });
+
+  it.each(['info', 'warning', 'destructive'] as const)(
+    'underlines the text of a card with the tone %s, and no control in its footer',
+    async (tone) => {
+      await cdp().send('Emulation.setEmulatedMedia', {
+        features: [{ name: 'forced-colors', value: 'active' }],
+      });
+      const surface = await mounted((host) =>
+        render(card({ footer: html`<button>Open</button>`, header: 'Title', tone }, 'Body'), host)
+      );
+      const line = (element: Element): string => getComputedStyle(element).textDecorationLine;
+
+      expect([line(part(surface, 'header')), line(part(surface, 'body'))]).toEqual([
+        'underline',
+        'underline',
+      ]);
+      // An underline of any box around the button would be drawn through its text.
+      expect([line(part(surface, 'footer')), line(surface)]).toEqual(['none', 'none']);
+      const whole = await mounted((host) => render(card({ tone }, 'Text'), host));
+      expect(line(whole)).toBe('underline');
+    }
+  );
 });

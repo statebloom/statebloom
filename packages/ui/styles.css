@@ -3321,6 +3321,32 @@
   .\[\&_ul\]\:p-0 ul {
     padding: 0px;
   }
+  @media print {
+    .print\:\[\&\:has\(\>\[data-card-footer\]\)\]\:no-underline:has(> [data-card-footer]) {
+      text-decoration-line: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .forced-colors\:\[\&\:has\(\>\[data-card-footer\]\)\]\:no-underline:has(> [data-card-footer]) {
+      text-decoration-line: none;
+    }
+  }
+  @media print {
+    .print\:\[\&\:has\(\>\[data-card-footer\]\)\>\:not\(\[data-card-footer\]\)\]\:underline:has(
+        > [data-card-footer]
+      )
+      > :not([data-card-footer]) {
+      text-decoration-line: underline;
+    }
+  }
+  @media (forced-colors: active) {
+    .forced-colors\:\[\&\:has\(\>\[data-card-footer\]\)\>\:not\(\[data-card-footer\]\)\]\:underline:has(
+        > [data-card-footer]
+      )
+      > :not([data-card-footer]) {
+      text-decoration-line: underline;
+    }
+  }
   .\[\&\:has\(\>\[data-card-media\]\,\>\[data-card-header\]\,\>\[data-card-body\]\,\>\[data-card-footer\]\)\]\:p-0:has(
     > [data-card-media],
     > [data-card-header],

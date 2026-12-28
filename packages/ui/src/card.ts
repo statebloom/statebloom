@@ -93,6 +93,12 @@ const cardSizes: Record<CardSize, string> = {
   lg: 'p-6 [&>:is([data-card-header],[data-card-body],[data-card-footer])]:p-6', // 24px
 };
 
+// The underline that tells some tones apart without colour reaches a button in a flex row, where it looks
+// like a link. A card with a footer has it on its other regions instead. The footer keeps the `display` of
+// the page, so it is no inline box to stop the underline, as `callout()` has.
+const cardUnderline =
+  'forced-colors:[&:has(>[data-card-footer])]:no-underline forced-colors:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline print:[&:has(>[data-card-footer])]:no-underline print:[&:has(>[data-card-footer])>:not([data-card-footer])]:underline';
+
 // tone → border/background/text. `neutral` is the plain surface card: a card with no semantic
 // intent should look like plain surface, not a tinted one, so it has no dedicated colour family.
 // `info` and the status tones each use their own dedicated `-soft` family
@@ -104,10 +110,10 @@ const cardSizes: Record<CardSize, string> = {
 // stance the un-forced palette takes for it (see above).
 const cardTones: Record<CardTone, string> = {
   neutral: `border-border bg-surface text-app-fg ${TONE_FORCED_COLORS_CLASS.neutral}`,
-  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info}`,
+  info: `border-info-soft-border bg-info-soft text-info-soft-text ${TONE_FORCED_COLORS_CLASS.info} ${cardUnderline}`,
   success: `border-success-soft-border bg-success-soft text-success-soft-text ${TONE_FORCED_COLORS_CLASS.success}`,
-  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning}`,
-  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive}`,
+  warning: `border-warning-soft-border bg-warning-soft text-warning-soft-text ${TONE_FORCED_COLORS_CLASS.warning} ${cardUnderline}`,
+  destructive: `border-destructive-soft-border bg-destructive-soft text-destructive-soft-text ${TONE_FORCED_COLORS_CLASS.destructive} ${cardUnderline}`,
 };
 
 /** Compose the resolved class string for a card (exported for callers and tests). */
