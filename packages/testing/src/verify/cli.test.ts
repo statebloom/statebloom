@@ -583,6 +583,101 @@ exports.chromium = { launch: async () => ({ newPage: async () => page, close: as
   });
 });
 
+describe('a tool that never exits', () => {
+  /** Records its pid and that of a child of its own, then spins without reading any signal. */
+  const HANG = `${NODE_SCRIPT}
+const { spawn } = require('node:child_process');
+const { writeFileSync } = require('node:fs');
+const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'inherit' });
+writeFileSync('pids.json', JSON.stringify([process.pid, child.pid]));
+for (;;) {}
+`;
+
+  const isAlive = (pid: number): boolean => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  // A real child and a real deadline: fake timers cannot make another process run out of time.
+  async function verifyWithTimeout(app: string): Promise<{ code: number; output: string }> {
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    const code = await runVerify({ browser: false, root: app, timeoutMs: 1500 }, io);
+    return { code, output: out.join('\n') };
+  }
+
+  async function expectAllGone(app: string): Promise<void> {
+    const pids = JSON.parse(readFileSync(join(app, 'pids.json'), 'utf8')) as number[];
+    try {
+      await expect.poll(() => pids.filter(isAlive)).toEqual([]);
+    } finally {
+      for (const pid of pids.filter(isAlive)) process.kill(pid, 'SIGKILL');
+    }
+  }
+
+  it('fails the running rung and is killed with its children', async () => {
+    installPackage(
+      join(root, 'node_modules', 'typescript'),
+      { name: 'typescript', bin: { tsc: './tsc.cjs' } },
+      { 'tsc.cjs': HANG }
+    );
+    const { code, output } = await verifyWithTimeout(root);
+    expect(code).toBe(1);
+    expect(output).toContain('  FAIL  typecheck');
+    expect(output).toContain('tsc timed out after 1.5 s and was killed');
+    await expectAllGone(root);
+  }, 10_000);
+
+  it('fails the boot rung when the app never finishes starting', async () => {
+    installPackage(join(root, 'node_modules', 'vitest'), FAKE_VITEST, { 'vitest.mjs': '' });
+    writeFileSync(
+      join(root, 'node_modules', 'vitest', 'vitest.mjs'),
+      `${NODE_SCRIPT}import { writeFileSync } from 'node:fs';
+writeFileSync('pids.json', JSON.stringify([process.pid]));
+while (true) {}
+`
+    );
+    installPackage(join(root, 'node_modules', 'happy-dom'), { name: 'happy-dom' }, FAKE_FILES);
+    writeFileSync(join(root, 'index.html'), '<!doctype html><title>app</title>');
+    const { code, output } = await verifyWithTimeout(root);
+    expect(code).toBe(1);
+    expect(output).toContain('  FAIL  boot');
+    expect(output).toContain('the boot run timed out after 1.5 s and was killed');
+    await expectAllGone(root);
+  }, 10_000);
+
+  it('fails the browser rung when the page never answers', async () => {
+    const app = plainApp(join(tmp, 'plain'));
+    installPackage(
+      join(app, 'node_modules', 'playwright'),
+      { name: 'playwright', main: 'index.js' },
+      {
+        'index.js': `const page = { on() {}, goto: () => new Promise(() => {}) };
+exports.chromium = { launch: async () => ({ newPage: async () => page, close: async () => {} }) };\n`,
+      }
+    );
+    installPackage(
+      join(app, 'node_modules', 'vite'),
+      { name: 'vite', main: 'index.js' },
+      {
+        'index.js': `exports.createServer = async () => ({
+  listen: async () => {},
+  resolvedUrls: { local: ['http://127.0.0.1:1/'] },
+  close: async () => {},
+});\n`,
+      }
+    );
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    expect(await runVerify({ browser: true, root: app, timeoutMs: 100 }, io)).toBe(1);
+    expect(out.join('\n')).toContain('the page check timed out after 0.1 s');
+  });
+});
+
 describe('the commands the report prints', () => {
   /** A line that tells the reader to run `npx` without `--no`, which would fetch from the registry. */
   const BARE_NPX = /\bnpx (?!--no )/;

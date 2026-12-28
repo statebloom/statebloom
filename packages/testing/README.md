@@ -373,6 +373,10 @@ A rung reads `pass` only when its check ran. The `a11y` rung reads `skip` when t
 scanned and no test ran, and whatever a passing rung left out, such as the axe scan of `--browser`
 without `axe-core`, is listed under "Not exercised".
 
+Each tool has five minutes. One that takes longer, or is ended by a signal, is killed with every
+process it started and fails the rung that ran it; so does a `--browser` page check that does not
+finish in that time.
+
 Every tool is the app's own installed copy, so this package still depends on nothing. Tools are
 found only in the `node_modules` directories from the app's directory up to the filesystem root
 (symlinks followed, so pnpm layouts and hoisted workspace dependencies work); `NODE_PATH` and global

@@ -18,10 +18,13 @@
 // rewrite `statebloom-help <code>` prints (from `@statebloom/view`, when installed). "Not exercised"
 // also lists, on every run, the accessibility checks no rung makes (report.ts).
 //
+// A rung passes only when its tool ran to completion: a tool that is ended by a signal or outlives
+// its time limit is killed with every process it started, and is a finding of the running rung.
+//
 // `bin/statebloom-verify.mjs` is the one caller. Exit: 0 every rung that ran passed, 1 a rung
 // failed, 2 usage error.
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   closeSync,
   existsSync,
@@ -77,6 +80,8 @@ export interface VerifyIo {
 export interface VerifyOptions {
   readonly browser: boolean;
   readonly root: string;
+  /** How long one tool, or the browser rung's page check, may run. Default: `TOOL_TIMEOUT_MS`. */
+  readonly timeoutMs?: number;
 }
 
 const USAGE = [
@@ -90,6 +95,12 @@ const USAGE = [
   'directory up to the filesystem root; NODE_PATH and global folders are not searched, and the',
   'tools it starts get no NODE_PATH.',
 ];
+
+/** Long enough for a large app's slowest tool; only one that does not finish reaches it. */
+const TOOL_TIMEOUT_MS = 5 * 60_000;
+
+/** The most output kept from one tool. */
+const MAX_OUTPUT = 64 * 1024 * 1024;
 
 /** How long the browser rung lets the page run after `load` before reading its console. */
 const BROWSER_SETTLE_MS = 500;
@@ -249,6 +260,8 @@ function tool(root: string, name: string, args: readonly string[]): SpawnPlan | 
 }
 
 interface RunResult {
+  /** Why the tool did not run to completion; absent when it exited by itself. */
+  readonly incomplete?: string;
   readonly output: string;
   readonly status: number;
   readonly stdout: string;
@@ -272,21 +285,106 @@ function toolEnvironment(extra: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return { ...env, ...extra };
 }
 
-function run(root: string, plan: SpawnPlan, env: NodeJS.ProcessEnv = {}): RunResult {
-  const result = spawnSync(plan.command, plan.args, {
+/** Kills `pid` and every process it started. */
+function killTree(pid: number): void {
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(pid), '/t', '/f']);
+    return;
+  }
+  try {
+    process.kill(-pid, 'SIGKILL');
+  } catch (error) {
+    // The group is already gone.
+    if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+  }
+}
+
+const FORWARDED_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+function seconds(ms: number): string {
+  return `${ms / 1000} s`;
+}
+
+/**
+ * Runs one tool to its end or to `timeoutMs`. The tool leads a process group of its own, so that
+ * what it started (Vitest's workers) can be killed with it; a signal that ends this process is
+ * passed on to that group, which the terminal no longer reaches.
+ */
+function run(
+  root: string,
+  plan: SpawnPlan,
+  timeoutMs: number,
+  env: NodeJS.ProcessEnv = {}
+): Promise<RunResult> {
+  const { promise, resolve: done, reject: fail } = Promise.withResolvers<RunResult>();
+  const child = spawn(plan.command, plan.args, {
     cwd: root,
-    encoding: 'utf8',
+    detached: process.platform !== 'win32',
     env: toolEnvironment(env),
-    maxBuffer: 64 * 1024 * 1024,
     shell: plan.shell,
+    stdio: ['ignore', 'pipe', 'pipe'],
   });
-  if (result.error !== undefined) throw result.error;
-  const stdout = result.stdout ?? '';
-  return { output: `${stdout}${result.stderr ?? ''}`, status: result.status ?? 1, stdout };
+  let stdout = '';
+  let stderr = '';
+  let incomplete: string | undefined;
+  const stop = (reason: string): void => {
+    incomplete ??= reason;
+    if (child.pid !== undefined) killTree(child.pid);
+    // A process that left the group may still hold the pipes open.
+    child.stdout.destroy();
+    child.stderr.destroy();
+  };
+  const collect = (chunk: string): boolean => {
+    if (stdout.length + stderr.length + chunk.length <= MAX_OUTPUT) return true;
+    stop('printed more than 64 MiB and was killed');
+    return false;
+  };
+  child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    if (collect(chunk)) stdout += chunk;
+  });
+  child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    if (collect(chunk)) stderr += chunk;
+  });
+  const timer = setTimeout(
+    () => stop(`timed out after ${seconds(timeoutMs)} and was killed`),
+    timeoutMs
+  );
+  const forward = (signal: NodeJS.Signals): void => {
+    stop(`was interrupted by ${signal}`);
+    process.kill(process.pid, signal);
+  };
+  for (const signal of FORWARDED_SIGNALS) process.once(signal, forward);
+  const settle = (): void => {
+    clearTimeout(timer);
+    for (const signal of FORWARDED_SIGNALS) process.removeListener(signal, forward);
+  };
+  child.on('error', (error) => {
+    settle();
+    fail(error);
+  });
+  child.on('close', (status, signal) => {
+    settle();
+    if (signal !== null) incomplete ??= `was ended by ${signal} before it finished`;
+    done({
+      ...(incomplete === undefined ? {} : { incomplete }),
+      output: `${stdout}${stderr}`,
+      status: status ?? 1,
+      stdout,
+    });
+  });
+  return promise;
 }
 
 function tail(output: string, lines = 20): string {
   return output.trim().split('\n').slice(-lines).join('\n        ');
+}
+
+/** The finding for a tool that did not run to completion, whatever it had printed by then. */
+function unfinished(tool: string, incomplete: string, output: string, rerun: string): Finding {
+  return {
+    message: `${tool} ${incomplete}${output.trim() === '' ? '' : `:\n        ${tail(output)}`}`,
+    fix: `Find what does not finish; \`${rerun}\` reproduces it.`,
+  };
 }
 
 /** The fallback finding when a tool failed and printed nothing the parser recognised. */
@@ -322,14 +420,22 @@ function skipped(name: RungName, rerun: string, reason: string): RungResult {
 }
 
 /** `statebloom-help <code>`'s "Rewrite:" line, from the app's installed `@statebloom/view`. */
-function helpLookup(root: string): HelpLookup {
+function helpLookup(root: string, timeoutMs: number): HelpLookup {
   const help = tool(root, 'statebloom-help', []);
   const cache = new Map<string, string | undefined>();
   return (code) => {
     if (help === undefined) return undefined;
     if (!cache.has(code)) {
-      const { stdout } = run(root, { ...help, args: [...help.args, code] });
-      cache.set(code, /^\s*Rewrite:\s*(.+)$/m.exec(stdout)?.[1]?.trim());
+      // Synchronous, for the report's parsers. A lookup that does not finish gives no rewrite.
+      const { stdout } = spawnSync(help.command, [...help.args, code], {
+        cwd: root,
+        encoding: 'utf8',
+        env: toolEnvironment({}),
+        killSignal: 'SIGKILL',
+        shell: help.shell,
+        timeout: timeoutMs,
+      });
+      cache.set(code, /^\s*Rewrite:\s*(.+)$/m.exec(stdout ?? '')?.[1]?.trim());
     }
     return cache.get(code);
   };
@@ -347,21 +453,25 @@ function onlyReferences(showConfig: string): boolean {
   return (config.files?.length ?? 0) === 0 && (config.references?.length ?? 0) > 0;
 }
 
-function typecheck(root: string): RungResult {
+async function typecheck(root: string, timeoutMs: number): Promise<RungResult> {
   const tsc = tool(root, 'tsc', []);
   if (tsc === undefined)
     return skipped('typecheck', '', 'TypeScript is not installed (npm install -D typescript)');
-  const compile = (...args: string[]) => run(root, { ...tsc, args: [...tsc.args, ...args] });
+  const compile = (...args: string[]) =>
+    run(root, { ...tsc, args: [...tsc.args, ...args] }, timeoutMs);
   let rerun = 'npx --no tsc --noEmit';
-  let result = compile('--noEmit', '--pretty', 'false');
-  if (result.status === 0) {
-    const config = compile('--showConfig');
-    if (config.status !== 0) result = config;
+  let result = await compile('--noEmit', '--pretty', 'false');
+  if (result.status === 0 && result.incomplete === undefined) {
+    const config = await compile('--showConfig');
+    if (config.status !== 0 || config.incomplete !== undefined) result = config;
     else if (onlyReferences(config.stdout)) {
       rerun = 'npx --no tsc -b --noEmit';
       // `-b` is accepted only as the first argument.
-      result = compile('-b', '--noEmit', '--pretty', 'false');
+      result = await compile('-b', '--noEmit', '--pretty', 'false');
     }
+  }
+  if (result.incomplete !== undefined) {
+    return rung('typecheck', rerun, [unfinished('tsc', result.incomplete, result.output, rerun)]);
   }
   if (result.status === 0) return rung('typecheck', rerun, []);
   const findings = parseTscOutput(result.output);
@@ -372,7 +482,7 @@ function typecheck(root: string): RungResult {
   );
 }
 
-function template(root: string): RungResult {
+async function template(root: string, timeoutMs: number): Promise<RungResult> {
   const rerun = 'npx --no statebloom-templates';
   const checker = tool(root, 'statebloom-templates', []);
   if (checker === undefined) {
@@ -382,7 +492,12 @@ function template(root: string): RungResult {
       'statebloom-lint-preset is not installed, so html`...` templates were not type-checked (npm install -D statebloom-lint-preset @ast-grep/cli typescript)'
     );
   }
-  const result = run(root, checker);
+  const result = await run(root, checker, timeoutMs);
+  if (result.incomplete !== undefined) {
+    return rung('template', rerun, [
+      unfinished('statebloom-templates', result.incomplete, result.output, rerun),
+    ]);
+  }
   if (result.status === 0) return rung('template', rerun, []);
   const findings = parseTemplateOutput(result.stdout);
   return rung(
@@ -395,7 +510,7 @@ function template(root: string): RungResult {
   );
 }
 
-function lint(root: string, lookup: HelpLookup): RungResult {
+async function lint(root: string, lookup: HelpLookup, timeoutMs: number): Promise<RungResult> {
   const oxlint = tool(root, 'oxlint', ['--format=unix', '.']);
   // ast-grep exits 0 over a `src` that does not exist, having checked nothing.
   const hasRules = existsSync(join(root, 'sgconfig.yml'));
@@ -424,11 +539,13 @@ function lint(root: string, lookup: HelpLookup): RungResult {
   const notExercised: string[] = [];
   if (oxlint === undefined) notExercised.push('lint: oxlint is not installed');
   else {
-    const result = run(root, oxlint);
+    const result = await run(root, oxlint, timeoutMs);
     const { errors, warnings } = parseOxlintUnix(result.output);
     findings.push(...errors);
     notes.push(...warnings);
-    if (result.status !== 0 && errors.length === 0) {
+    if (result.incomplete !== undefined) {
+      findings.push(unfinished('oxlint', result.incomplete, result.output, 'npx --no oxlint .'));
+    } else if (result.status !== 0 && errors.length === 0) {
       findings.push(
         rawFailure(
           'oxlint',
@@ -441,13 +558,17 @@ function lint(root: string, lookup: HelpLookup): RungResult {
   if (astGrep === undefined) {
     notExercised.push(astGrepSkipped);
   } else {
-    const result = run(root, astGrep);
+    const result = await run(root, astGrep, timeoutMs);
     const parsed = parseAstGrepJson(result.stdout, lookup);
     findings.push(...(parsed?.errors ?? []));
     notes.push(...(parsed?.warnings ?? []));
     // A clean scan exits 0 and one with error findings exits 1; a broken configuration exits with
     // another status and leaves stdout empty, which parses as no findings.
-    if (parsed === undefined || (result.status !== 0 && parsed.errors.length === 0)) {
+    if (result.incomplete !== undefined) {
+      findings.push(
+        unfinished('ast-grep', result.incomplete, result.output, 'npx --no ast-grep scan src')
+      );
+    } else if (parsed === undefined || (result.status !== 0 && parsed.errors.length === 0)) {
       findings.push(
         rawFailure(
           'ast-grep',
@@ -465,10 +586,11 @@ function domEnvironment(root: string): string | undefined {
   return ['happy-dom', 'jsdom'].find((name) => packageDir(root, name) !== undefined);
 }
 
-function boot(
+async function boot(
   root: string,
-  lookup: HelpLookup
-): { report: BootReport | undefined; result: RungResult } {
+  lookup: HelpLookup,
+  timeoutMs: number
+): Promise<{ report: BootReport | undefined; result: RungResult }> {
   const rerun = 'index.html loaded in a DOM under Vitest';
   const dir = join(root, ...HARNESS_DIR);
   const vitest = tool(root, 'vitest', [
@@ -502,13 +624,21 @@ function boot(
   rmSync(reportPath, { force: true });
   writeFileSync(join(dir, HARNESS_CONFIG), HARNESS_CONFIG_SOURCE);
   writeFileSync(join(dir, HARNESS_TEST), HARNESS_TEST_SOURCE);
-  const result = run(root, vitest, {
+  const result = await run(root, vitest, timeoutMs, {
     NODE_ENV: 'test',
     [ENV_DIR]: dir,
     [ENV_ENVIRONMENT]: environment,
     [ENV_REPORT]: reportPath,
     [ENV_ROOT]: root,
   });
+  if (result.incomplete !== undefined) {
+    return {
+      report: undefined,
+      result: rung('boot', rerun, [
+        unfinished('the boot run', result.incomplete, result.output, 'npm run dev'),
+      ]),
+    };
+  }
   if (!existsSync(reportPath)) {
     return {
       report: undefined,
@@ -546,7 +676,11 @@ function a11yTestFiles(dir: string, found: string[] = []): string[] {
   return found;
 }
 
-function a11y(root: string, report: BootReport | undefined): RungResult {
+async function a11y(
+  root: string,
+  report: BootReport | undefined,
+  timeoutMs: number
+): Promise<RungResult> {
   const findings: Finding[] = [];
   const notExercised: string[] = [];
   let ran = report?.axe === true;
@@ -575,9 +709,18 @@ function a11y(root: string, report: BootReport | undefined): RungResult {
   } else if (vitest === undefined) {
     notExercised.push(`a11y: ${files.join(', ')} did not run (vitest is not installed)`);
   } else if (findings.length === 0) {
-    const result = run(root, vitest);
+    const result = await run(root, vitest, timeoutMs);
     ran = true;
-    if (result.status !== 0) {
+    if (result.incomplete !== undefined) {
+      findings.push(
+        unfinished(
+          'the accessibility tests',
+          result.incomplete,
+          result.output,
+          `npx --no vitest run ${files.join(' ')}`
+        )
+      );
+    } else if (result.status !== 0) {
       const failed = result.output
         .split('\n')
         .filter((line) => /^\s*(FAIL|×|✗)\s/.test(line))
@@ -622,7 +765,26 @@ const AXE_IN_PAGE = `axe.run(document, { resultTypes: ['violations'] }).then((r)
   nodes: v.nodes.map((n) => ({ target: n.target.join(' '), failureSummary: n.failureSummary })),
 })))`;
 
-async function browser(root: string, requested: boolean, lookup: HelpLookup): Promise<RungResult> {
+/** Settles as `work` does, or rejects when it has not settled after `timeoutMs`. */
+async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T> {
+  const deadline = Promise.withResolvers<never>();
+  const timer = setTimeout(
+    () => deadline.reject(new Error(`the page check timed out after ${seconds(timeoutMs)}`)),
+    timeoutMs
+  );
+  try {
+    return await Promise.race([work, deadline.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function browser(
+  root: string,
+  requested: boolean,
+  lookup: HelpLookup,
+  timeoutMs: number
+): Promise<RungResult> {
   const rerun = 'npx --no statebloom-verify --browser';
   if (!requested) {
     return skipped(
@@ -675,7 +837,7 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
         },
       ]);
     }
-    try {
+    const checkPage = async (): Promise<void> => {
       const page = await instance.newPage();
       const entries: ConsoleEntry[] = [];
       page.on('console', (message) => {
@@ -705,6 +867,15 @@ async function browser(root: string, requested: boolean, lookup: HelpLookup): Pr
         await page.evaluate(`${readFileSync(axePath, 'utf8')}\n;undefined`);
         findings.push(...axeFindings(await page.evaluate<AxeViolation[]>(AXE_IN_PAGE)));
       }
+    };
+    try {
+      await within(timeoutMs, checkPage());
+    } catch (error) {
+      // A page that loops forever never answers; closing the browser below ends it.
+      findings.push({
+        message: `the page could not be checked: ${String(error).split('\n')[0] ?? ''}`,
+        fix: 'Open the dev server in a browser; the page must finish loading and stay responsive.',
+      });
     } finally {
       await instance.close();
     }
@@ -723,22 +894,23 @@ export async function runVerify(options: VerifyOptions, io: VerifyIo): Promise<n
     );
     return 2;
   }
-  const lookup = helpLookup(root);
+  const timeoutMs = options.timeoutMs ?? TOOL_TIMEOUT_MS;
+  const lookup = helpLookup(root, timeoutMs);
   let bootReport: BootReport | undefined;
-  const ladder: ReadonlyArray<readonly [RungName, () => Promise<RungResult> | RungResult]> = [
-    ['typecheck', () => typecheck(root)],
-    ['template', () => template(root)],
-    ['lint', () => lint(root, lookup)],
+  const ladder: ReadonlyArray<readonly [RungName, () => Promise<RungResult>]> = [
+    ['typecheck', () => typecheck(root, timeoutMs)],
+    ['template', () => template(root, timeoutMs)],
+    ['lint', () => lint(root, lookup, timeoutMs)],
     [
       'boot',
-      () => {
-        const { report, result } = boot(root, lookup);
+      async () => {
+        const { report, result } = await boot(root, lookup, timeoutMs);
         bootReport = report;
         return result;
       },
     ],
-    ['a11y', () => a11y(root, bootReport)],
-    ['browser', () => browser(root, options.browser, lookup)],
+    ['a11y', () => a11y(root, bootReport, timeoutMs)],
+    ['browser', () => browser(root, options.browser, lookup, timeoutMs)],
   ];
   const results: RungResult[] = [];
   let failed = false;
