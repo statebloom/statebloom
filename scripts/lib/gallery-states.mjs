@@ -24,7 +24,8 @@ const MIDDLE_DAY =
  * to take its styling away, and `first` measures only the first match of each root (for a `change`
  * that puts the state on an element without it). A `change` is one of
  *   - `hide`: a selector inside the element (`':scope'` for itself) whose own painting is hidden,
- *     its children's kept. An element with no box (a progress bar at 0) is passed over;
+ *     its children's kept, or `'::before'` for that box of the element. An element with no box (a
+ *     progress bar at 0) is passed over;
  *   - `attribute` and `to`: set the attribute to `to`, or remove it for `null`, or, when the element
  *     lacks it, `to: ''` adds it. `inherited` does the same to every ancestor that has it, for a
  *     state that a host or a fieldset gives its controls;
@@ -44,7 +45,14 @@ export const STATES = [
     on: 'sb-switch [role="switch"][aria-checked="true"]',
     change: { attribute: 'data-state', to: 'off' },
   },
-  { state: 'its thumb', on: 'sb-switch [role="switch"]', change: { hide: ':scope > *' } },
+  { state: 'its thumb', on: 'sb-switch button[role="switch"]', change: { hide: ':scope > *' } },
+  // A checkbox the author wrote: `checked` is a property, and the thumb is its `::before` box.
+  {
+    state: 'its "on" state',
+    on: 'sb-switch input[role="switch"]:checked',
+    change: { host: 'sb-switch', options: { checked: false } },
+  },
+  { state: 'its thumb', on: 'sb-switch input[role="switch"]', change: { hide: '::before' } },
   {
     state: 'the pressed state',
     on: 'sb-toggle[aria-pressed="true"]',
@@ -299,8 +307,8 @@ const inPage = {
       covered.push(...matches);
       const firsts = elements.map((root) => matches.find((el) => root.contains(el)));
       for (const el of first ? new Set(firsts.filter(Boolean)) : matches) {
-        const part = change.hide === undefined ? el : el.querySelector(change.hide);
-        const target = change.hide === ':scope' ? el : part;
+        const self = change.hide === ':scope' || change.hide === '::before';
+        const target = change.hide === undefined || self ? el : el.querySelector(change.hide);
         if (target && !hasBox(target)) continue;
         window.__galleryStates.push({ el, target, change, state });
       }
@@ -340,7 +348,16 @@ const inPage = {
   change: async (index) => {
     const item = window.__galleryStates[index];
     const { el, target, change } = item;
-    if (change.hide !== undefined) {
+    if (change.hide === '::before') {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync('[data-gallery-hidden]::before { visibility: hidden !important; }');
+      document.adoptedStyleSheets.push(sheet);
+      el.setAttribute('data-gallery-hidden', '');
+      item.undo = () => {
+        el.removeAttribute('data-gallery-hidden');
+        document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+      };
+    } else if (change.hide !== undefined) {
       if (!target) return `has no "${change.hide}"`;
       const children = [...target.children];
       target.style.visibility = 'hidden';
