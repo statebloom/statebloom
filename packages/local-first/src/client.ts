@@ -317,7 +317,7 @@ export interface StoreAdmin {
    * Close the store and terminate its worker, once the worker confirms that the engine is closed or
    * after 8 s without an answer. The data stays for the next boot. With several tabs, closing the
    * leader's store passes the lead to a waiting tab, and closing a follower's leaves the others as
-   * they are.
+   * they are. Called again, or after {@link wipe}, it resolves once that first call has closed the store.
    */
   destroy(): Promise<void>;
   /**
@@ -433,6 +433,8 @@ export interface StoreAdmin {
    * because something else still has it open; the worker is terminated either way. After a rejection
    * the data may still be there. The next boot of the store finishes the removal before it opens
    * anything, and rejects if it cannot; for a `dataDir` you named, `removeDataDir` tries again too.
+   * Called again, it settles as the first call does. After {@link destroy} it rejects at once and
+   * deletes nothing.
    */
   wipe(): Promise<void>;
 }
@@ -480,6 +482,14 @@ interface Channel {
   scheduled: boolean;
   /** The last window asked for. */
   window?: Extract<StoreRequest, { kind: 'setWindow' }>;
+}
+
+/** How the worker answered the request to close. */
+interface ShutDown {
+  /** Whether its `closed` came in time. */
+  readonly closed: boolean;
+  /** The message of a failed wipe. */
+  readonly failure: string | undefined;
 }
 
 const EMPTY: ProjectionDelta<never> = { result: { count: 0, rows: [], start: 0 }, type: 'reset' };
@@ -582,6 +592,9 @@ export function createStore<Table extends string = never>(
   // Set when `destroy()` starts: the worker is terminated next, so a later batch is refused rather
   // than posted where no ack can come from.
   let destroyed = false;
+  // The worker is asked to close once: later calls of `destroy()` and `wipe()` settle on that answer.
+  let closing: Promise<ShutDown> | undefined;
+  let wiping: Promise<void> | undefined;
   // Leadership listeners for multi-tab: the worker emits `role` when it becomes leader or
   // follower (and on promotion). Held outside makeHandle so the latest role survives the boot.
   const roleListeners = new Set<(isLeader: boolean) => void>();
@@ -1409,14 +1422,20 @@ export function createStore<Table extends string = never>(
         await ask({ kind: 'evict-project', scope: { projectId } });
       },
       async destroy() {
-        await shutDown({ kind: 'dispose' });
+        await (closing ??= shutDown({ kind: 'dispose' }));
       },
       wipe,
     };
   }
 
-  async function wipe(): Promise<void> {
-    const { closed, failure } = await shutDown({ kind: 'wipe', userId: options.userId });
+  function wipe(): Promise<void> {
+    return (wiping ??= runWipe());
+  }
+
+  async function runWipe(): Promise<void> {
+    if (closing !== undefined) throw new Error('[store] wipe called after destroy');
+    closing = shutDown({ kind: 'wipe', userId: options.userId });
+    const { closed, failure } = await closing;
     // The multi-tab leader removed the directory before `closed`, while it held the election
     // lock. Doing it here as well could remove the store a new tab has booted since.
     if (closed && !multiTab && options.dataDir !== undefined) {
@@ -1428,11 +1447,9 @@ export function createStore<Table extends string = never>(
 
   /**
    * Post `req` (a `dispose` or a `wipe`), wait for the worker's `closed` ack, then terminate the
-   * worker. Reports whether the ack came and the message of a failed wipe.
+   * worker.
    */
-  async function shutDown(
-    req: StoreRequest
-  ): Promise<{ closed: boolean; failure: string | undefined }> {
+  async function shutDown(req: StoreRequest): Promise<ShutDown> {
     destroyed = true;
     // Stop pinging before `worker.onmessage` is repurposed for the handshake below: no more pongs
     // will be read, so the watchdog must not keep counting them as misses.
