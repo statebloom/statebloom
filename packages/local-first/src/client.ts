@@ -202,6 +202,10 @@ export interface StoreOptions {
   userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
   /** Liveness-watchdog tuning; omit for the defaults. */
   watchdog?: WatchdogOptions;
+  /**
+   * The worker that runs the store. The handle owns it: {@link StoreAdmin.destroy} and
+   * {@link StoreAdmin.wipe} terminate it, and so does a boot that rejects. Pass a new one to boot again.
+   */
   worker: WorkerLike;
   /**
    * The single workspace this store serves. Boot one store per workspace and user (a `dataDir`
@@ -632,18 +636,12 @@ export function createStore<Table extends string = never>(
     }
   }
 
-  function startWatchdog(): void {
-    if (stopWatchdogTimer) return;
-    awaitingPong = false;
-    consecutiveMisses = 0;
-    stopWatchdogTimer = startWatchdogTimer(watchdogTick, watchdogIntervalMs);
-  }
-
-  function stopWatchdog(): void {
+  /** Stops for good what this handle runs beside the worker: the watchdog and the page's wake events. */
+  function stopWatching(): void {
     stopWatchdogTimer?.();
-    stopWatchdogTimer = null;
-    awaitingPong = false;
-    consecutiveMisses = 0;
+    if (typeof removeEventListener === 'function') {
+      for (const type of WAKE_EVENTS) removeEventListener(type, checkAccess);
+    }
   }
 
   /** Post a request, as a span of `boundary` whose context the worker's spans join. */
@@ -982,21 +980,31 @@ export function createStore<Table extends string = never>(
   const booted = tracing === null ? null : Promise.withResolvers<BootTiming>();
 
   return new Promise<StoreHandle<Table>>((resolve, reject) => {
-    let bootTimedOut = false;
-    const bootTimer = setTimeout(() => {
-      bootTimedOut = true;
-      const error = new Error('[store] the worker did not report ready in time');
+    let isBooting = true;
+    // The caller gets no handle to close the store with. A worker left running would keep the election
+    // lock, or get it later, and a retry in this page would follow it.
+    const failBoot = (error: unknown): void => {
+      if (!isBooting) return;
+      isBooting = false;
+      clearTimeout(bootTimer);
+      stopWatching();
+      worker.onmessage = null;
+      worker.terminate();
       booted?.reject(error);
       reject(error);
-    }, options.bootTimeoutMs ?? BOOT_TIMEOUT_MS);
+    };
+    const bootTimer = setTimeout(
+      () => failBoot(new Error('[store] the worker did not report ready in time')),
+      options.bootTimeoutMs ?? BOOT_TIMEOUT_MS
+    );
     (bootTimer as unknown as { unref?: () => void }).unref?.();
     worker.onmessage = (e) => {
       const event = e.data;
       if (event.kind === 'ready') {
+        isBooting = false;
         clearTimeout(bootTimer);
-        if (bootTimedOut) return; // the caller was told the boot failed
         booted?.resolve(event.timing);
-        startWatchdog();
+        stopWatchdogTimer ??= startWatchdogTimer(watchdogTick, watchdogIntervalMs);
         resolve(makeHandle(event.created === true));
       } else if (event.kind === 'pong') {
         // Liveness ack: the worker's message loop is alive, so reset the miss counter.
@@ -1035,10 +1043,9 @@ export function createStore<Table extends string = never>(
         isLeader = event.isLeader;
         for (const fn of roleListeners) fn(event.isLeader);
       } else if (event.kind === 'error') {
-        // Boot-time errors reject the pending boot promise. Post-boot errors reach an already-settled
-        // promise, where `reject` is a no-op, so they are logged to keep worker-side failures (such
-        // as a sync-apply failure that leaves the store empty) visible. Subscription-level routing
-        // stays out of the read seam.
+        // An error while the boot is pending fails it. Every one is logged, to keep
+        // worker-side failures (such as a sync-apply failure that leaves the store empty) visible.
+        // Subscription-level routing stays out of the read seam.
         console.error('[store] worker error:', event.message);
         if (isRejection(event.context)) {
           settleRejectedRequest(event.requestId, event.context);
@@ -1052,7 +1059,7 @@ export function createStore<Table extends string = never>(
             // Isolate a throwing listener from the others and from the reject below.
           }
         }
-        clearTimeout(bootTimer);
+        if (!isBooting) return;
         const failure = event.context?.['failure'];
         let error: Error;
         if (failure === STORE_OWNER_FAILURE) error = new StoreOwnerError();
@@ -1061,8 +1068,7 @@ export function createStore<Table extends string = never>(
         else if (failure === CLIENT_SCHEMA_FAILURE) error = new ClientSchemaError(event.message);
         else if (failure === STORE_REGISTRY_FAILURE) error = new StoreRegistryError();
         else error = new Error(event.message);
-        booted?.reject(error);
-        reject(error);
+        failBoot(error);
       }
     };
     const bootRequest: TabBootRequest = {
@@ -1085,7 +1091,7 @@ export function createStore<Table extends string = never>(
           await recordBootPhases(tracing, await booted.promise, ctx);
         },
         spanOptions(tracing)
-      ).catch(reject);
+      ).catch(failBoot);
     }
   });
 
@@ -1420,10 +1426,7 @@ export function createStore<Table extends string = never>(
     destroyed = true;
     // Stop pinging before `worker.onmessage` is repurposed for the handshake below: no more pongs
     // will be read, so the watchdog must not keep counting them as misses.
-    stopWatchdog();
-    if (lockAt !== undefined && typeof removeEventListener === 'function') {
-      for (const type of WAKE_EVENTS) removeEventListener(type, checkAccess);
-    }
+    stopWatching();
     channels.clear();
     stopSyncState();
     // `channels` is gone, so no pending read can be answered now.

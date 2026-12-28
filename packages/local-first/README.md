@@ -712,6 +712,10 @@ through `handle`, in two lanes (see "What a sync holds up"). The runtime answers
 once the tab leads; a tab that leads does so until it closes. Without the runtime no role is
 reported and `onRole` stays at `false`, so do not wait for it there.
 
+A `createStore` that rejects, for an `error` of the worker or after `bootTimeoutMs`, terminates its
+worker. To try again, call it with a new worker: that one can lead, in the same page too
+(`client.boot-failure.test.ts`).
+
 Call `destroy()` when a tab is done with the store. On the leader it closes the store core, resolves
 on its `closed`, and a waiting tab then leads (`multitab/runtime.leader-change.test.ts`, suite
 "destroy() on the leader tab"). A tab that closes without it, or crashes, frees its locks, so a
@@ -1060,9 +1064,11 @@ one data directory"):
   `onWorkerError` and closes: `emit()`, `query()`, `inspect()` and `applyChanges` reject, and
   `wipe()` resolves, since its user's store is gone. The store of the other user is untouched.
 - When the leader's own boot fails for another reason, every follower waiting for an answer, and
-  every later one, receives the same `error` and its `createStore` rejects; the leader stays ("gives
-  the waiting and the later followers the same error, and stays the leader"). When a core throws on
-  boot instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
+  every later one, receives the same `error` and its `createStore` rejects ("gives the waiting and the
+  later followers the same error, and stays the leader"). The leader stays only while its worker runs,
+  and its own `createStore` terminates the worker as it rejects (see "Several tabs on one data
+  directory"). The next tab whose worker still runs then leads. When a core throws on boot
+  instead of reporting an `error`, the leader sends the `error` to its own tab and the waiting
   followers: a `WasmBlockedError` or a `ClientSchemaError` by its `failure`, and an error that is
   not this package's as `'[store] the store core failed to boot'` ("answers its own tab and the
   waiting followers when the core throws on boot", "names a blocked WebAssembly to its own tab and
