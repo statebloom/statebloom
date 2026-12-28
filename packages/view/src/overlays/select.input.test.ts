@@ -67,3 +67,28 @@ describe('Select: closing because focus left does not take it back', () => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+describe('Select: a held key acts once', () => {
+  it.each(['{Enter>4/}', '[Space>4/]', '{Alt>}{ArrowUp>4/}{/Alt}'])(
+    '%s on a closed empty select opens the list and chooses nothing',
+    async (keys) => {
+      const { changes, content, select, trigger } = mount(LETTERS);
+      trigger.focus();
+      await userEvent.keyboard(keys);
+      expect(content.hidden).toBe(false);
+      expect(select.value).toBe('');
+      expect(changes).toEqual([]);
+    }
+  );
+
+  it.each(['{Enter>4/}', '[Space>4/]'])(
+    '%s in an open multiple select toggles the highlighted option once',
+    async (keys) => {
+      const { changes, trigger } = mount(LETTERS, 'multiple');
+      trigger.focus();
+      await userEvent.keyboard('{ArrowDown}');
+      await userEvent.keyboard(keys);
+      expect(changes).toEqual(['a']);
+    }
+  );
+});

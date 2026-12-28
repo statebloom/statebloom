@@ -695,8 +695,9 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
       case 'ArrowUp':
         event.preventDefault();
         if (!open) this.#setOpen(true);
-        else if (event.altKey) this.#commitAndClose();
-        else this.#moveHighlight(-1);
+        else if (!event.altKey) this.#moveHighlight(-1);
+        // A held chord that just opened the list must not choose from it.
+        else if (!event.repeat) this.#commitAndClose();
         break;
       case 'PageDown':
         if (open) {
@@ -731,6 +732,8 @@ export class SelectElement extends /* @__PURE__ */ formControl(CompoundHostEleme
           break;
         }
         event.preventDefault();
+        // One press acts once: a held key would choose from the list it has just opened.
+        if (event.repeat) break;
         if (!open) {
           this.#setOpen(true);
           break;
