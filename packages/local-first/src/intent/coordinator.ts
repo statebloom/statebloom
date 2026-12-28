@@ -397,8 +397,8 @@ interface CoordinatorInternals<V> {
    * have.
    */
   collectCreates(entityTable: string, entityIds: ReadonlySet<EntityId>): Promise<void>;
-  /** The entities of `entityTable` with a `confirmed` create. */
-  confirmedCreates(entityTable: string): ReadonlySet<EntityId>;
+  /** The entities of `entityTable` with a `confirmed` create, by their `idKey`. */
+  confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId>;
   /**
    * Runs `purge`, which deletes the log's rows, behind every durable write already under way, then
    * drops everything the coordinator holds in memory. Until `purge` resolves nothing is dropped, so if
@@ -824,9 +824,11 @@ export function createWritePathCoordinator<V extends object, Table extends strin
     );
   }
 
-  function confirmedCreates(entityTable: string): ReadonlySet<EntityId> {
-    return new Set(
-      log.intents.filter((it) => isConfirmedCreate(it, entityTable)).map((it) => it.entityId)
+  function confirmedCreates(entityTable: string): ReadonlyMap<string, EntityId> {
+    return new Map(
+      log.intents
+        .filter((it) => isConfirmedCreate(it, entityTable))
+        .map((it) => [idKey(it.entityId), it.entityId])
     );
   }
 

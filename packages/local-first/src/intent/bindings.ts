@@ -61,6 +61,7 @@ import {
 } from '../revocation.js';
 import type { OfflineLimit } from '../offline-limit.js';
 import type { TraceSettings } from '../trace.js';
+import { idKey } from '../id-key.js';
 import { createPgliteIntentPersistence, rehydrateLog } from './store.js';
 import { ensureIntentsTable } from './table.js';
 import { DROP_STAGED_ROWS } from '../store-tables.js';
@@ -335,13 +336,13 @@ type AlsoWrite = Parameters<TransactionalSyncSink['applyChangesWith']>[2];
 
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
-  /** The entities the snapshot has delivered so far. */
-  readonly delivered: Set<EntityId>;
+  /** The `idKey`s of the entities the snapshot has delivered so far. */
+  readonly delivered: Set<string>;
   /**
-   * The table's entities whose create was confirmed when the `reset` arrived: the creates the
-   * completed snapshot may collect.
+   * The table's entities whose create was confirmed when the `reset` arrived, by `idKey`: the creates
+   * the completed snapshot may collect.
    */
-  readonly eligible: ReadonlySet<EntityId>;
+  readonly eligible: ReadonlyMap<string, EntityId>;
 }
 
 /**
@@ -416,27 +417,28 @@ export function createSyncBackSink<V extends object>(
   }
 
   /** The creates a snapshot in `changes` may collect: those confirmed when its `reset` arrives. */
-  function eligibleIn(changes: ReadonlyArray<RowChange>): ReadonlySet<EntityId> {
+  function eligibleIn(changes: ReadonlyArray<RowChange>): SnapshotTracking['eligible'] {
     return changes.some((change) => change.op === 'reset')
-      ? (own?.confirmedCreates(entityTable) ?? new Set())
-      : new Set();
+      ? (own?.confirmedCreates(entityTable) ?? new Map())
+      : new Map();
   }
 
   // Applies a batch of the overlaid table, or a chunk of one. `store` writes the rows. `also` is what a
   // sink around this one adds to the transaction, so only when `base` has one.
   async function adopt(
     changes: ReadonlyArray<RowChange>,
-    eligible: ReadonlySet<EntityId>,
+    eligible: SnapshotTracking['eligible'],
     store: (also?: AlsoWrite) => Promise<void>,
     also?: AlsoWrite,
     since?: number
   ): Promise<void> {
     // Read the batch in order: the snapshot it continues or starts, the entities it leaves
     // deleted, and those a snapshot it completes did not deliver. A `reset` empties the table,
-    // so what came before it in the batch no longer counts.
+    // so what came before it in the batch no longer counts. Ids are compared by `idKey`: the page
+    // may have written a UUID in another spelling than the feed prints.
     let tracking = snapshot;
-    const deleted = new Set<EntityId>();
-    const omitted = new Set<EntityId>();
+    const deleted = new Map<string, EntityId>();
+    const omitted = new Map<string, EntityId>();
     for (const change of changes) {
       switch (change.op) {
         case 'reset':
@@ -447,23 +449,26 @@ export function createSyncBackSink<V extends object>(
         case 'snapshot-end':
           if (tracking !== undefined) {
             const { delivered } = tracking;
-            for (const id of tracking.eligible) if (!delivered.has(id)) omitted.add(id);
+            for (const [key, id] of tracking.eligible)
+              if (!delivered.has(key)) omitted.set(key, id);
           }
           tracking = undefined;
           break;
         case 'upsert': {
           const id = syncedId(change.row, idColumn);
           if (id === undefined) break;
-          tracking?.delivered.add(id);
-          deleted.delete(id);
-          omitted.delete(id);
+          const key = idKey(id);
+          tracking?.delivered.add(key);
+          deleted.delete(key);
+          omitted.delete(key);
           break;
         }
         case 'delete': {
           const id = syncedId(change.key, idColumn);
           if (id === undefined) break;
-          tracking?.delivered.delete(id);
-          deleted.add(id);
+          const key = idKey(id);
+          tracking?.delivered.delete(key);
+          deleted.set(key, id);
           break;
         }
       }
@@ -493,7 +498,9 @@ export function createSyncBackSink<V extends object>(
       ];
     });
     // An entity a completed snapshot omitted is gone from the server's feed, as if deleted.
-    for (const entityId of omitted) entries.push({ entityId, entityTable, deleted: true });
+    for (const entityId of omitted.values()) {
+      entries.push({ entityId, entityTable, deleted: true });
+    }
     if (unusable > 0) {
       console.warn(
         `[sync-back] ${unusable} upsert(s) for "${entityTable}" lack a string or integer "${idColumn}" or a numeric "${revisionColumn}" and were not handed to the overlay; set idColumn/revisionColumn to match the table`
@@ -513,7 +520,7 @@ export function createSyncBackSink<V extends object>(
       snapshot = tracking;
       return;
     }
-    const gone = new Set([...deleted, ...omitted]);
+    const gone = new Set([...deleted.values(), ...omitted.values()]);
     if (gone.size > 0) await own?.collectCreates(entityTable, gone);
     // The rows first, then the other intents: a query between the two writes sees base or overlay
     // and never neither, which would flicker the row to empty (I1/I5). The entities whose creates

@@ -2172,6 +2172,64 @@ describe('createSyncBackSink and the end of a snapshot', () => {
   );
 });
 
+// A page may write a UUID in another spelling than the column that prints it for the feed.
+describe('createSyncBackSink and the spelling of an id', () => {
+  const LOWER = '33333333-3333-1333-8333-aaaaaaaaaaaa';
+  const UPPER = LOWER.toUpperCase();
+  const row = (id: string) => ({ id, revision: 1, status: 'open', title: 'new' });
+
+  /** A sink over a coordinator that holds the create of `id`, confirmed at `serverRevision`. */
+  async function confirmed(id: string, serverRevision: number) {
+    const coordinator = createWritePathCoordinator<Task, string>({
+      entities: ENTITIES,
+      workspaceId: WS,
+      persistence: { write: async () => {} },
+      submit: { submit: async () => ({ type: 'ack', serverRevision, rebaseSiblings: true }) },
+    });
+    await coordinator.emit({
+      id: CREATE_ID,
+      entityTable: 'tasks',
+      entityId: asEntityId(id),
+      change: { status: 'open', title: 'new' },
+      expectedRevision: 0,
+      auditLabel: 'task.create',
+      ts: 1,
+    });
+    await coordinator.flush();
+    const base: SyncSink = { applyChanges: async () => {} };
+    const sink = createSyncBackSink<Task>(base, coordinator, { overlayTable: 'tasks' });
+    return { coordinator, sink };
+  }
+
+  it.each([
+    ['upper', 'lower', UPPER, LOWER],
+    ['lower', 'upper', LOWER, UPPER],
+  ])(
+    'a snapshot keeps the row of an entity written in %s case and delivered in %s case',
+    async (_page, _feed, written, delivered) => {
+      const { coordinator, sink } = await confirmed(written, 1);
+      await sink.applyChanges('tasks', [
+        { op: 'reset' },
+        { op: 'upsert', row: row(delivered) },
+        { op: 'snapshot-end' },
+      ]);
+      expect(coordinator.project('tasks', asEntityId(written))).toMatchObject({
+        optimistic: false,
+        revision: 1,
+      });
+    }
+  );
+
+  it('a row delivered after a delete in the other spelling keeps the create the row is older than', async () => {
+    const { coordinator, sink } = await confirmed(LOWER, 2);
+    await sink.applyChanges('tasks', [
+      { op: 'delete', key: { id: LOWER } },
+      { op: 'upsert', row: row(UPPER) },
+    ]);
+    expect(coordinator.snapshot().intents.map((it) => it.status)).toEqual(['confirmed']);
+  });
+});
+
 // The feed delivers the delete of an entity while its create is still on the wire. The server then
 // confirms the create, and no row will come to let the confirmed intent go.
 describe('a delete that arrives while the create is unanswered', () => {
