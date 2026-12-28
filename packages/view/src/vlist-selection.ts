@@ -3,12 +3,13 @@
 // identity.
 import { batch } from './signals.js';
 import {
-  buildRankIdMaps,
   EMPTY_SELECTION,
+  findRanks,
   isSelectionEmpty,
   remapCursorIdentity,
   type SelectionModel,
   trackSelection,
+  type WindowIdentity,
   windowIdentity,
 } from './vlist-identity.js';
 import { followPreview } from './vlist-keymap.js';
@@ -88,18 +89,14 @@ export function emitSelection<Row>(s: VListState<Row>): void {
 
 /**
  * Re-key the roving cursor and the range anchor to row identity across a position-changing delta.
- * Each is resolved back to the id it named before the delta (via `prevRows`) and forward to
- * that id's new rank; see `remapCursorIdentity`. No-op without `rowId`.
+ * Each is resolved back to the id it named before the delta and forward to that id's new rank; see
+ * `remapCursorIdentity`.
  */
 export function remapCursorByIdentity<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
-  prevStart: number
+  prevIdByRank: WindowIdentity['idByRank'],
+  nextRankById: WindowIdentity['rankById']
 ): void {
-  const rowId = s.options.rowId;
-  if (!rowId) return;
-  const { idByRank: prevIdByRank } = buildRankIdMaps(prevRows, prevStart, rowId);
-  const { rankById: nextRankById } = buildRankIdMaps(s.rows, s.windowStart, rowId);
   const result = remapCursorIdentity(
     { anchor: s.anchor, cursor: s.selected.peek() },
     prevIdByRank,
@@ -126,21 +123,14 @@ export function clampCursor<Row>(s: VListState<Row>): void {
 /**
  * Carry the id-keyed selection across one delta (see `trackSelection`); during select-all the
  * keys are its exceptions. Returns true when `onSelectionChange` has something new to report; the
- * caller fires it once. No-op without `rowId`: rank keys then stay put.
+ * caller fires it once.
  */
 export function trackSelectionByIdentity<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
-  prevStart: number,
-  prevCount: number
+  prev: WindowIdentity,
+  next: WindowIdentity
 ): boolean {
-  const rowId = s.options.rowId;
-  if (!rowId) return false;
-  const sel = s.selection.peek();
-  if (sel.ids.size === 0 && sel.ranks.size === 0) return false; // nothing keyed to carry
-  const next = windowIdentity(s.rows, s.windowStart, s.count, rowId);
-  const prev = windowIdentity(prevRows, prevStart, prevCount, rowId);
-  const track = trackSelection(sel, prev, next);
+  const track = trackSelection(s.selection.peek(), prev, next);
   if (!track.changed) return false;
   s.selection.set(track.selection);
   // The delta removed every row the user picked; the cursor fallback would now mark the
@@ -331,7 +321,7 @@ export function setSelection<Row>(s: VListState<Row>, next: VirtualListSelection
   ) {
     return;
   }
-  const { rankById } = buildRankIdMaps(s.rows, s.windowStart, rowId);
+  const rankById = findRanks(windowIdentity(s.rows, s.windowStart, s.count, rowId), keys);
   const ids = new Map([...keys].map((id) => [id, rankById.get(id) ?? sel.ids.get(id) ?? null]));
   batch(() => {
     s.selection.set({ all, ids, ranks: new Set() });

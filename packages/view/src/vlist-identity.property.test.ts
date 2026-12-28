@@ -9,7 +9,6 @@ import fc from 'fast-check';
 import {
   type EditingRemap,
   type SelectionModel,
-  buildRankIdMaps,
   holdsWholeResult,
   remapCursorIdentity,
   remapEditingIdentity,
@@ -49,8 +48,8 @@ describe('property: cursor/anchor identity integrity across a live re-rank/inser
 
           for (let step = 1; step < windows.length; step++) {
             const [nextIds, nextStart] = windows[step] as [ReadonlyArray<string>, number];
-            const { idByRank: prevIdByRank } = buildRankIdMaps(prevIds, prevStart, rowId);
-            const { rankById: nextRankById } = buildRankIdMaps(nextIds, nextStart, rowId);
+            const { idByRank: prevIdByRank } = windowIdentity(prevIds, prevStart, 0, rowId);
+            const { rankById: nextRankById } = windowIdentity(nextIds, nextStart, 0, rowId);
             const cursorId = prevIdByRank.get(cursor);
             const anchorId = prevIdByRank.get(anchor);
 
@@ -162,8 +161,8 @@ describe('property: editing identity integrity across a live re-rank/insert/remo
 
           for (let step = 1; step < windows.length; step++) {
             const [nextIds, nextStart] = windows[step] as [ReadonlyArray<string>, number];
-            const { idByRank: prevIdByRank } = buildRankIdMaps(prevIds, prevStart, rowId);
-            const { rankById: nextRankById } = buildRankIdMaps(nextIds, nextStart, rowId);
+            const { idByRank: prevIdByRank } = windowIdentity(prevIds, prevStart, 0, rowId);
+            const { rankById: nextRankById } = windowIdentity(nextIds, nextStart, 0, rowId);
             const currentEdit = edit;
 
             const editId = currentEdit ? prevIdByRank.get(currentEdit.rank) : undefined;
@@ -212,7 +211,7 @@ describe('property: idempotence — a no-op delta (identical window) never moves
         fc.nat(30),
         fc.uniqueArray(fc.constantFrom(...POOL), { maxLength: 4 }),
         (ids, start, cursorRaw, anchorRaw, selectedIds) => {
-          const { idByRank, rankById } = buildRankIdMaps(ids, start, rowId);
+          const { idByRank, rankById } = windowIdentity(ids, start, 0, rowId);
           const res = remapCursorIdentity(
             { cursor: cursorRaw, anchor: anchorRaw },
             idByRank,
@@ -246,7 +245,7 @@ describe('property: idempotence — a no-op delta (identical window) never moves
         fc.nat(30),
         fc.constantFrom('title', 'status'),
         (ids, start, rankRaw, columnKey) => {
-          const { idByRank, rankById } = buildRankIdMaps(ids, start, rowId);
+          const { idByRank, rankById } = windowIdentity(ids, start, 0, rowId);
           const res = remapEditingIdentity({ columnKey, rank: rankRaw }, idByRank, rankById);
           expect(res).toEqual({ action: 'keep' });
         }

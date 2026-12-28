@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   type SelectionModel,
-  buildRankIdMaps,
+  type WindowIdentity,
+  findRanks,
   holdsWholeResult,
+  isReordered,
   positionsShifted,
   remapCursorIdentity,
   remapEditingIdentity,
@@ -13,26 +15,53 @@ import {
 // Helper: a row is just its id string here; rowId is identity.
 const rowId = (r: string): string => r;
 
-describe('buildRankIdMaps', () => {
-  it('builds correct rank↔id pairs and skips null rows in both directions', () => {
-    // start=10; ['a', null, 'b'] -> ranks 10:a, 12:b (11 is a hole)
-    const { idByRank, rankById } = buildRankIdMaps(['a', null, 'b'], 10, rowId);
-    expect([...idByRank.entries()].sort()).toEqual([
-      [10, 'a'],
-      [12, 'b'],
+describe('windowIdentity', () => {
+  it('pairs ranks and ids both ways and has neither for a row that is not loaded', () => {
+    const { idByRank, rankById } = windowIdentity(['a', null, 'b'], 10, 13, rowId);
+    expect([9, 10, 11, 12, 13].map((rank) => idByRank.get(rank))).toEqual([
+      undefined,
+      'a',
+      undefined,
+      'b',
+      undefined,
     ]);
-    expect([...rankById.entries()].sort()).toEqual([
-      ['a', 10],
-      ['b', 12],
-    ]);
-    // The hole at rank 11 is absent in both directions.
-    expect(idByRank.has(11)).toBe(false);
+    expect([10, 11, 13].map((rank) => idByRank.has(rank))).toEqual([true, false, false]);
+    expect(['a', 'b', 'c'].map((id) => rankById.get(id))).toEqual([10, 12, undefined]);
   });
+});
 
-  it('produces empty maps for an all-null window', () => {
-    const { idByRank, rankById } = buildRankIdMaps([null, null], 0, rowId);
-    expect(idByRank.size).toBe(0);
-    expect(rankById.size).toBe(0);
+describe('findRanks', () => {
+  it('finds the rows asked for and reads no further than the last of them', () => {
+    const read: string[] = [];
+    const window = windowIdentity(['a', null, 'b', 'c', 'd'], 10, 15, (row) => {
+      read.push(row);
+      return row;
+    });
+    expect([...findRanks(window, ['c', undefined, 'a', 'a'])]).toEqual([
+      ['a', 10],
+      ['c', 13],
+    ]);
+    expect(read).toEqual(['a', 'b', 'c']);
+    expect(findRanks(window, ['x', 'd'])).toEqual(new Map([['d', 14]]));
+    read.length = 0;
+    findRanks(window, [undefined]);
+    expect(read).toEqual([]);
+  });
+});
+
+describe('isReordered', () => {
+  const reordered = (prev: ReadonlyArray<string | null>, next: ReadonlyArray<string | null>) =>
+    isReordered(win(prev, 5, 50), win(next, 5, 50));
+
+  it('is true only for the same rows in another order', () => {
+    expect(reordered(['a', 'b', 'c', 'd'], ['d', 'a', 'b', 'c'])).toBe(true);
+    expect(reordered(['a', 'b', 'c', 'd'], ['b', 'a', 'd', 'c'])).toBe(true);
+    expect(reordered(['a', null, 'b'], ['b', null, 'a'])).toBe(true);
+    expect(reordered(['a', 'b'], ['a', 'b'])).toBe(false);
+    expect(reordered(['a', 'b'], ['x', 'a'])).toBe(false); // an insert that pushed b out
+    expect(reordered(['a', 'b'], ['b', null])).toBe(false); // a removal
+    expect(reordered(['a', 'b'], ['b', 'a', 'c'])).toBe(false);
+    expect(reordered([], [])).toBe(false);
   });
 });
 
@@ -42,10 +71,10 @@ function maps(
   prevStart: number,
   nextRows: ReadonlyArray<string | null>,
   nextStart: number
-): { nextRankById: ReadonlyMap<string, number>; prevIdByRank: ReadonlyMap<number, string> } {
+): { nextRankById: WindowIdentity['rankById']; prevIdByRank: WindowIdentity['idByRank'] } {
   return {
-    prevIdByRank: buildRankIdMaps(prevRows, prevStart, rowId).idByRank,
-    nextRankById: buildRankIdMaps(nextRows, nextStart, rowId).rankById,
+    prevIdByRank: windowIdentity(prevRows, prevStart, 0, rowId).idByRank,
+    nextRankById: windowIdentity(nextRows, nextStart, 0, rowId).rankById,
   };
 }
 

@@ -16,7 +16,12 @@ import { batch, computed, effect, signal, unowned } from './signals.js';
 import { releaseCell } from './vlist-cells.js';
 import { followColumns, rowColumns } from './vlist-columns.js';
 import { cancelEdit, commitEdit, endEdit, leaveEditor } from './vlist-editing.js';
-import { isSelectionEmpty, selectionHas } from './vlist-identity.js';
+import {
+  findRanks,
+  isSelectionEmpty,
+  selectionHas,
+  type WindowIdentity,
+} from './vlist-identity.js';
 import { computeRenderRange, offsetAt, type RowModel, type VisibleRange } from './vlist-layout.js';
 import { styleProperties, type StyleProperties } from './style-properties.js';
 import { CELL_STYLE, layoutGridRow } from './vlist-scaffold.js';
@@ -550,9 +555,8 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
 
 /**
  * After `renderWindow` committed a re-rank, slide each moved row's host from the slot its row held in
- * `prevRows` to the slot it holds now: a FLIP on the live hosts with the Web Animations API.
- * A patch never moves the window, so `prevRows[i]` held rank `windowStart + i`. `prevLayout` and
- * `prevShift` say where that rank was drawn.
+ * `prev` to the slot it holds now: a FLIP on the live hosts with the Web Animations API. Only rows that
+ * have a host are looked up. `prevLayout` and `prevShift` say where a rank of `prev` was drawn.
  *
  * Not `document.startViewTransition`: while a view transition runs, its `::view-transition`
  * overlay takes every click on the page, and named rows are not hit-testable while they take part
@@ -562,22 +566,23 @@ export function finishReorderAnimations<Row>(s: VListState<Row>): void {
  */
 export function slideReorderedRows<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
+  prev: WindowIdentity,
   prevLayout: RowModel,
   prevShift: number,
   rowId: (row: Row) => string
 ): void {
   if (typeof s.layer.animate !== 'function') return;
-  const prevRank = new Map<string, number>();
-  prevRows.forEach((row, i) => {
-    if (row) prevRank.set(rowId(row), s.windowStart + i);
+  const shown = s.pool.map(({ data, host, pos }) => {
+    const row = data.peek();
+    return { host, id: row ? rowId(row) : undefined, to: pos.peek() };
   });
-  s.rows.forEach((row, i) => {
-    const to = s.windowStart + i;
-    const entry = s.pool[to % s.pool.length]; // the host bound to this rank (see renderWindow)
-    const host = entry?.pos.peek() === to ? entry.host : undefined;
-    const from = row ? prevRank.get(rowId(row)) : undefined;
-    if (!host || from === undefined || from === to) return;
+  const prevRank = findRanks(
+    prev,
+    shown.map(({ id }) => id)
+  );
+  for (const { host, id, to } of shown) {
+    const from = id === undefined ? undefined : prevRank.get(id);
+    if (from === undefined || from === to) continue;
     s.reorderAnimations.push(
       host.animate(
         [
@@ -587,5 +592,5 @@ export function slideReorderedRows<Row>(
         SLIDE_TIMING
       )
     );
-  });
+  }
 }

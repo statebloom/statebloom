@@ -41,7 +41,13 @@ import {
   handleFocus,
   handleKeydown,
 } from './vlist-input.js';
-import { EMPTY_SELECTION } from './vlist-identity.js';
+import {
+  EMPTY_SELECTION,
+  findRanks,
+  isReordered,
+  type WindowIdentity,
+  windowIdentity,
+} from './vlist-identity.js';
 import { constantRows, placeAt } from './vlist-layout.js';
 import { closePreview, endPreviewPress, followPreview } from './vlist-keymap.js';
 import {
@@ -95,48 +101,18 @@ export type {
 } from './vlist-types.js';
 
 /**
- * True iff `next` holds exactly the same row identities as `prev` (same positions count, same
- * id multiset) but in a different order: a genuine re-rank, as opposed to an add/remove (the id
- * set differs) or a plain field edit (no id moved). Patch-only: `pos` never changes window bounds.
- */
-function isReorderPatch<Row>(
-  prev: ReadonlyArray<Row | null>,
-  next: ReadonlyArray<Row | null>,
-  rowId: (row: Row) => string
-): boolean {
-  if (prev.length !== next.length || prev.length === 0) return false;
-  const prevIds = prev.map((r) => (r ? rowId(r) : null));
-  const nextIds = next.map((r) => (r ? rowId(r) : null));
-  if (prevIds.every((id, i) => id === nextIds[i])) return false;
-  const sortedPrev = prevIds.filter((id): id is string => id !== null).sort();
-  const sortedNext = nextIds.filter((id): id is string => id !== null).sort();
-  if (sortedPrev.length !== sortedNext.length) return false;
-  return sortedPrev.every((id, i) => id === sortedNext[i]);
-}
-
-/**
  * True when a patch put a different row identity at any rank it changed (a re-rank, an insert, a
  * delete or a tombstone), false for a pure field edit. Only `changes` is read, so this costs O(k) for
- * k changes, independent of the window size. `next` is the window after the patch, which never moves its start, so
- * a later change to the same rank is already folded in.
+ * k changes, independent of the window size. `next` is the window after the patch, so a later change to
+ * the same rank is already folded in.
  */
-function patchMovesRows<Row>(
-  prev: ReadonlyArray<Row | null>,
-  next: ReadonlyArray<Row | null>,
-  start: number,
-  changes: ReadonlyArray<{ readonly pos: number }>,
-  rowId: (row: Row) => string
+function patchMovesRows(
+  prev: WindowIdentity,
+  next: WindowIdentity,
+  changes: ReadonlyArray<{ readonly pos: number }>
 ): boolean {
-  for (const { pos } of changes) {
-    const i = pos - start;
-    if (i < 0 || i >= next.length) continue; // dropped by `applyDeltaToWindow`
-    const before = prev[i] ?? null;
-    const after = next[i] ?? null;
-    if ((before === null ? null : rowId(before)) !== (after === null ? null : rowId(after))) {
-      return true;
-    }
-  }
-  return false;
+  // A patch leaves the ranks of the window alone: one outside it has no row before or after.
+  return changes.some(({ pos }) => prev.idByRank.get(pos) !== next.idByRank.get(pos));
 }
 
 /**
@@ -388,58 +364,62 @@ export function createList<Row>(options: VirtualListOptions<Row>): {
 
 /** Fold one projection delta into the window and re-render it (`VirtualList.apply`). */
 function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void {
-  // The window as it was before this delta, whenever `rowId` opts into identity tracking: the
-  // re-rank slide, the cursor/editor remap and the selection tracking read it.
+  const { rowId } = s.options;
+  // The window as it was before this delta, whenever `rowId` opts into identity tracking.
   // `applyDeltaToWindow` always returns a fresh `rows` array and never mutates the one it is given,
   // so holding the reference is a snapshot. Non-opted-in callers pay nothing.
-  const prevRows = s.options.rowId ? s.rows : null;
+  const prev = rowId && windowIdentity(s.rows, s.windowStart, s.count, rowId);
   const prevStart = s.windowStart;
   const prevCount = s.count;
   const prevLayout = s.layout;
   const prevShift = s.scroll.shift;
   // Shared window arithmetic: the same reducer `coalesce.ts` uses to fold a burst of deltas after a
   // reset, so the two cannot drift apart. Do not inline a second copy of this logic here.
-  const next = applyDeltaToWindow({ count: s.count, rows: s.rows, start: s.windowStart }, delta);
-  s.windowStart = next.start;
-  s.rows = next.rows as (Row | null)[];
-  s.count = next.count;
-  const rowId = s.options.rowId;
+  const folded = applyDeltaToWindow({ count: s.count, rows: s.rows, start: s.windowStart }, delta);
+  s.windowStart = folded.start;
+  s.rows = folded.rows as (Row | null)[];
+  s.count = folded.count;
+  // The other side of the step. Everything below that follows rows shares these two.
+  const next = rowId && windowIdentity(s.rows, s.windowStart, s.count, rowId);
   // A patch that keeps every changed rank's row identity (a field edit) leaves every id at its rank:
   // nothing was re-ranked, and the cursor, anchor and editor stay where they are. Checking that
-  // costs O(changes); the work it skips builds maps over the whole window.
+  // costs O(changes); the work it skips reads the whole window.
   const movesRows =
-    prevRows !== null &&
-    rowId !== undefined &&
-    (delta.type !== 'patch' ||
-      patchMovesRows(prevRows, s.rows, s.windowStart, delta.changes, rowId));
-  const reranked = movesRows && delta.type === 'patch' && isReorderPatch(prevRows, s.rows, rowId);
+    prev !== undefined &&
+    next !== undefined &&
+    delta.type !== 'count' &&
+    (delta.type !== 'patch' || patchMovesRows(prev, next, delta.changes));
+  const reranked = movesRows && delta.type === 'patch' && isReordered(prev, next);
   // A slide is keyed to its host's layout slot: a newer re-rank replaces it, and once the window
   // moves that slot shows another rank. Any other delta leaves running slides alone.
   if (reranked || s.windowStart !== prevStart) finishReorderAnimations(s);
   // Re-key cursor/anchor/editor and carry the selection before rendering, so the row effects paint
   // the remapped `aria-selected`/cursor state, then fire the `onSelectionChange` seam once if the
-  // selection or what it reports changed. The selection also depends on the result size (a window
-  // that now holds the whole result drops the selected ids it lacks), so a field edit skips it only
-  // when the count is unchanged too.
-  if (prevRows && movesRows && delta.type !== 'count') {
-    remapCursorByIdentity(s, prevRows, prevStart);
-    remapEditingByIdentity(s, prevRows, prevStart);
+  // selection or what it reports changed.
+  if (movesRows) {
+    const { idByRank } = prev;
+    const ranks = [s.selected.peek(), s.anchor, s.editing.peek()?.rank ?? -1];
+    const rankById = findRanks(
+      next,
+      ranks.map((rank) => idByRank.get(rank))
+    );
+    remapCursorByIdentity(s, idByRank, rankById);
+    remapEditingByIdentity(s, idByRank, rankById);
   }
   // Not while a restored list still waits for its first rows.
   if (s.count > 0 || prevCount > 0) clampCursor(s);
-  if (
-    prevRows &&
-    (movesRows || s.count !== prevCount) &&
-    trackSelectionByIdentity(s, prevRows, prevStart, prevCount)
-  ) {
-    emitSelection(s);
+  // The selection also depends on the result size (a window that now holds the whole result drops the
+  // selected ids it lacks), so a field edit skips it only when the count is unchanged too.
+  if (prev && next && (movesRows || s.count !== prevCount)) {
+    const reports = trackSelectionByIdentity(s, prev, next);
+    followGrowth(s, prev, next);
+    if (reports) emitSelection(s); // last, since the host may apply another delta from it
   }
-  if (s.growth && (movesRows || s.count !== prevCount)) followGrowth(s, prevRows ?? [], prevStart);
   // Also closes the editor if its row is no longer rendered (see vlist-rows.ts `renderRows`).
   renderWindow(s);
   // The re-rank is already committed; the slide only animates it, so input is never held back.
-  if (reranked && !prefersReducedMotion()) {
-    slideReorderedRows(s, prevRows, prevLayout, prevShift, rowId);
+  if (reranked && rowId && !prefersReducedMotion()) {
+    slideReorderedRows(s, prev, prevLayout, prevShift, rowId);
   }
   followPreview(s);
   s.selectionColumn?.sync();

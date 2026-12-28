@@ -6,7 +6,7 @@ import {
   releaseCell,
   scrollActiveCellIntoView,
 } from './vlist-cells.js';
-import { buildRankIdMaps, remapEditingIdentity } from './vlist-identity.js';
+import { remapEditingIdentity, type WindowIdentity } from './vlist-identity.js';
 import { isShown, nearestShown, shownIndex } from './vlist-shown.js';
 import {
   isRendered,
@@ -149,19 +149,15 @@ export function commitEdit<Row>(
  * before the delta and forward to that id's new rank, so an edit in progress follows its row
  * instead of silently re-seeding from whatever row now occupies the old rank. When the edited row
  * is no longer in the window (moved off-screen or removed) the editor closes rather than guessing
- * at a replacement. No-op without `rowId`: editing then has no identity to track and stays purely
- * rank-based.
+ * at a replacement.
  */
 export function remapEditingByIdentity<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
-  prevStart: number
+  prevIdByRank: WindowIdentity['idByRank'],
+  nextRankById: WindowIdentity['rankById']
 ): void {
-  const rowId = s.options.rowId;
   const edit = s.editing.peek();
-  if (!rowId || !edit) return;
-  const { idByRank: prevIdByRank } = buildRankIdMaps(prevRows, prevStart, rowId);
-  const { rankById: nextRankById } = buildRankIdMaps(s.rows, s.windowStart, rowId);
+  if (!edit) return;
   const result = remapEditingIdentity(edit, prevIdByRank, nextRankById);
   if (result.action === 'close') endEdit(s); // the row left the window/result set: don't guess
   else if (result.action === 'move') {

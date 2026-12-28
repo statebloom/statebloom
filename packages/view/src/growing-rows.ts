@@ -63,7 +63,7 @@ function textLayout(header: HTMLElement): string {
 }
 
 /** Let the rows of `s` grow. It has the header and no rows, or rows of one height. */
-function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): RowGrowth<Row> {
+function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): RowGrowth {
   const { container, header } = s;
   const { overflowWrap } = container.style;
   const fonts = container.ownerDocument.fonts as FontFaceSet | undefined;
@@ -218,7 +218,7 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
     observer?.observe(host);
   };
 
-  const growth: RowGrowth<Row> = {
+  const growth: RowGrowth = {
     addHost,
     aim(rank) {
       aim = { offset: s.scroll.now(), rank };
@@ -236,17 +236,15 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
         style.minHeight = '';
       }
     },
-    follow(prevRows, prevStart) {
-      const ranks = new Map<string, number>();
-      let moved = s.count !== count;
-      s.rows.forEach((row, i) => {
-        if (row === null) return;
-        const id = rowId(row);
-        const rank = s.windowStart + i;
-        const was = prevRows[rank - prevStart] ?? null;
-        if (was !== null && rowId(was) !== id) moved = true;
-        ranks.set(id, rank);
-      });
+    follow(prev, next) {
+      const prevEnd = prev.start + prev.length;
+      const end = Math.min(prevEnd, next.start + next.length);
+      let moved = next.count !== count;
+      for (let rank = Math.max(prev.start, next.start); !moved && rank < end; rank++) {
+        const was = prev.idByRank.get(rank);
+        const now = next.idByRank.get(rank);
+        moved = was !== undefined && now !== undefined && was !== now;
+      }
       // Another window of the same rows leaves every row at its rank.
       if (!moved) return;
       const offset = s.scroll.now();
@@ -255,9 +253,9 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
       // is no such place, and the list stays at the same rank.
       let anchor: { readonly from: number; readonly to: number } | null = null;
       if (offset > 0) {
-        for (let from = rows.rankAt(offset); from < prevStart + prevRows.length; from++) {
-          const row = prevRows[from - prevStart] ?? null;
-          const to = row === null ? undefined : ranks.get(rowId(row));
+        for (let from = rows.rankAt(offset); from < prevEnd; from++) {
+          const id = prev.idByRank.get(from);
+          const to = id === undefined ? undefined : next.rankById.get(id);
           if (to === undefined) continue;
           if (anchor !== null) {
             if (to - from !== anchor.to - anchor.from) anchor = null;
@@ -267,15 +265,15 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
         }
       }
       // Rows that are gone would pile up in a grid that is open for long.
-      if (heights.size > s.count) {
-        heights = new Map([...heights].filter(([id]) => ranks.has(id)));
+      if (heights.size > next.count) {
+        heights = new Map([...heights].filter(([id]) => next.rankById.has(id)));
       }
       const before = rows;
-      count = s.count;
+      count = next.count;
       rows = growingRows(count, before.heightOf(Infinity));
-      for (const [id, rank] of ranks) {
-        const height = heights.get(id);
-        if (height !== undefined) rows.measure(rank, height);
+      for (const [id, height] of heights) {
+        const rank = next.rankById.get(id);
+        if (rank !== undefined) rows.measure(rank, height);
       }
       rows.average();
       move(
@@ -288,8 +286,8 @@ function mountRowGrowth<Row>(s: VListState<Row>, rowId: (row: Row) => string): R
       aim = null;
       if (aimed === null) return;
       const rank = anchor === null ? aimed : aimed + anchor.to - anchor.from;
-      const row = prevRows[aimed - prevStart] ?? null;
-      if (rank < count && (row === null || ranks.get(rowId(row)) === rank)) {
+      const id = prev.idByRank.get(aimed);
+      if (rank < count && (id === undefined || next.rankById.get(id) === rank)) {
         aim = { offset: s.scroll.offset, rank };
       }
     },

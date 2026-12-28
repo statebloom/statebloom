@@ -13,21 +13,22 @@
 // which this module does not import: an application that wants it hands it over (`provideRowGrowth`).
 import { ROW_GROWTH_SETUP, ROW_HEIGHT_LENGTH } from './diagnostic-registry.js';
 import { emitDiagnostic } from './diagnostics.js';
+import type { WindowIdentity } from './vlist-identity.js';
 import { carryOffset, constantRows } from './vlist-layout.js';
 import { finishReorderAnimations, followViewport, placeHosts, syncCount } from './vlist-rows.js';
 import { SELECTION_COLUMN_KEY } from './vlist-scaffold.js';
 import { gridTag, type PoolEntry, type VListState } from './vlist-state.js';
 
 /** What a list calls on the code that measures its rows, `mountRowGrowth` in growing-rows.ts. */
-export interface RowGrowth<Row> {
+export interface RowGrowth {
   /** A host has been made for rows: let it have the height of its content. */
   addHost(host: HTMLElement): void;
   /** Keep the row at `rank` in view while rows are measured, until the list scrolls. */
   aim(rank: number): void;
   /** Let go of the list, whose rows get one height or go away. */
   destroy(): void;
-  /** The rows or their count changed and are still to be rendered. `prevRows` lay from `prevStart` on. */
-  follow(prevRows: ReadonlyArray<Row | null>, prevStart: number): void;
+  /** The rows or their count changed from `prev` to `next` and are still to be rendered. */
+  follow(prev: WindowIdentity, next: WindowIdentity): void;
   /** How many rows a page is from the cursor on, down or up: at least 1. */
   page(down: boolean): number;
   /** Rows were assigned to hosts, which may render them only at the end of a batch. */
@@ -35,7 +36,7 @@ export interface RowGrowth<Row> {
   /** Render the rows in view in the next frame: a `ResizeObserver` must not change sizes it observes. */
   renderLater(): void;
 }
-type MountRowGrowth = <Row>(s: VListState<Row>, rowId: (row: Row) => string) => RowGrowth<Row>;
+type MountRowGrowth = <Row>(s: VListState<Row>, rowId: (row: Row) => string) => RowGrowth;
 
 /** The most rows that can grow. */
 export const MAX_GROWING_ROWS = 1_000_000;
@@ -236,11 +237,11 @@ export function setRowHeight<Row>(s: VListState<Row>, rowHeight: number | string
  * many. */
 export function followGrowth<Row>(
   s: VListState<Row>,
-  prevRows: ReadonlyArray<Row | null>,
-  prevStart: number
+  prev: WindowIdentity,
+  next: WindowIdentity
 ): void {
-  if (s.count > MAX_GROWING_ROWS) setRowHeight(s, 'auto');
-  else s.growth?.follow(prevRows, prevStart);
+  if (s.growth && s.count > MAX_GROWING_ROWS) setRowHeight(s, 'auto');
+  else s.growth?.follow(prev, next);
 }
 
 /**

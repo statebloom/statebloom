@@ -8,7 +8,7 @@
 // is deterministic and environment-independent, so the DOM's op cost and a busy CI runner
 // cannot flake it, while a genuine O(count) regression still fails the unit gate that introduces it.
 // No frame time is measured here: wall-clock timing does not belong in this DB-free unit gate.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProjectionDelta, RowPatch } from '@statebloom/boundaries';
 import { applyTableQuery } from './table-query.js';
 import { type TableColumn, createTable } from './table.js';
@@ -345,5 +345,79 @@ describe('VirtualList — a field-edit patch costs its changes, not the window',
     });
     expect(list.selectedRanks).toEqual([]);
     expect(changes.at(-1)).toEqual([]);
+  });
+});
+
+/** The most entries any `Map` or `Set` came to hold while `run` ran. */
+function largestCollection(run: () => void): number {
+  let largest = 0;
+  const set = vi.spyOn(Map.prototype, 'set').mockImplementation(function (
+    this: Map<unknown, unknown>,
+    key,
+    value
+  ) {
+    setMap.call(this, key, value);
+    largest = Math.max(largest, this.size);
+    return this;
+  });
+  const add = vi.spyOn(Set.prototype, 'add').mockImplementation(function (
+    this: Set<unknown>,
+    value
+  ) {
+    addSet.call(this, value);
+    largest = Math.max(largest, this.size);
+    return this;
+  });
+  try {
+    run();
+  } finally {
+    set.mockRestore();
+    add.mockRestore();
+  }
+  return largest;
+}
+const { set: setMap } = Map.prototype;
+const { add: addSet } = Set.prototype;
+
+describe('VirtualList — a delta that moves rows costs a few passes over the window', () => {
+  const N = 10_000;
+  const rows: Row[] = Array.from({ length: N }, (_, i) => ({ id: `t${i}`, title: `Task ${i}` }));
+  const reranked = [rows[N - 1]!, ...rows.slice(0, N - 1)];
+
+  it.each<[string, ProjectionDelta<Row>]>([
+    ['patch', { changes: reranked.map((row, pos) => ({ pos, row })), count: N, type: 'patch' }],
+    ['reset', { result: { count: N, rows: reranked, start: 0 }, type: 'reset' }],
+  ])('a one-row re-rank by a %s builds no map of the window', (type, delta) => {
+    let rowIdCalls = 0;
+    container = document.createElement('div');
+    document.body.append(container);
+    const list = createVirtualList<Row>({
+      columns: [{ key: 'title', cell: (r) => r.title }],
+      container,
+      rowHeight: ROW_H,
+      rowId: (r) => {
+        rowIdCalls++;
+        return r.id;
+      },
+      viewportHeight: 200,
+    });
+    currentList = list;
+    list.apply({ result: { count: N, rows, start: 0 }, type: 'reset' });
+    list.selectIndex(5);
+    rowIdCalls = 0;
+    const largest = largestCollection(() => list.apply(delta));
+
+    expect(list.selectedRank).toBe(6);
+    expect(container.querySelector('[data-rowindex="0"]')?.textContent).toContain(`Task ${N - 1}`);
+    // The viewport's rows, not the 10,000 of the window.
+    expect(largest).toBeLessThan(100);
+    // Whether it is a re-rank reads both windows, and the slide looks for the row from the other end.
+    expect(rowIdCalls).toBeLessThan((type === 'patch' ? 3 : 0) * N + 500);
+    const slides = [...container.querySelectorAll('[data-rowindex]')].filter(
+      (host) => host.getAnimations().length > 0
+    );
+    expect(slides.length).toBe(
+      type === 'patch' ? container.querySelectorAll('[data-rowindex]').length : 0
+    );
   });
 });
