@@ -67,6 +67,7 @@ import {
   selectionColumnReport,
 } from './vlist-selection-column.js';
 import {
+  clampCursor,
   clearSelection,
   emitSelection,
   extendSelection,
@@ -424,6 +425,8 @@ function applyDelta<Row>(s: VListState<Row>, delta: ProjectionDelta<Row>): void 
     remapCursorByIdentity(s, prevRows, prevStart);
     remapEditingByIdentity(s, prevRows, prevStart);
   }
+  // Not while a restored list still waits for its first rows.
+  if (s.count > 0 || prevCount > 0) clampCursor(s);
   if (
     prevRows &&
     (movesRows || s.count !== prevCount) &&

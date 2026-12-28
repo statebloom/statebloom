@@ -114,6 +114,15 @@ export function remapCursorByIdentity<Row>(
   s.anchor = result.anchor; // unconditional self-assignment is free (plain field).
 }
 
+/** Keep the roving cursor and the range anchor on rows of the result, which may have shrunk. */
+export function clampCursor<Row>(s: VListState<Row>): void {
+  const last = Math.max(0, s.count - 1);
+  s.anchor = Math.min(s.anchor, last);
+  if (s.selected.peek() <= last) return;
+  s.selected.set(last);
+  if (s.count > 0) s.namesCursor = true;
+}
+
 /**
  * Carry the id-keyed selection across one delta (see `trackSelection`); during select-all the
  * keys are its exceptions. Returns true when `onSelectionChange` has something new to report; the
