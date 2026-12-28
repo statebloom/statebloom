@@ -896,7 +896,7 @@ self.onmessage = ({ data: req }: MessageEvent<StoreRequest>) => {
   queue = queue
     .then(() => core.handle(req))
     .catch((error: unknown) => {
-      console.error(`the store core rejected a ${req.kind} request:`, error);
+      console.error('the store core rejected a %s request:', req.kind, error);
       if (req.kind === 'boot') reportBootFailure(error);
       // Report the other kinds as the documentation of `StoreCore.handle` says.
     });
