@@ -1976,6 +1976,27 @@ feed.close();
 - `examples/react-kernel-demo` uses both over `createLocalStore`: a forced reject is listed as
   "Marking 'Write the docs' as done was not saved.", and Retry makes the write pending again.
 
+### When the user leaves with unsaved writes
+
+A store on `memory://` ends with its page, so a write the server has not answered is lost when the tab
+closes or reloads. While there is one, `createStore` has the browser ask the user first, through its
+standard `beforeunload` dialog. No code of the application's is needed. A store that keeps its writes does
+not ask. `warnBeforeUnload` in the options sets it either way.
+
+- The dialog appears from the moment `emit` is called until the server has answered every write. Then the
+  listener is removed, since it can keep a page out of the browser's back/forward cache
+  (`unload-guard.browser.test.ts`, which closes and reloads a page in Chromium, Firefox and WebKit).
+- The text is the browser's. A page cannot change it or leave without the user's choice.
+- It is no guarantee. A browser asks only once the user has interacted with the page. It does not ask when
+  it crashes or discards a tab in the background, and a mobile browser often closes a page without asking.
+- It covers writes given to `emit`. Text the user is still typing is the application's to guard. So is a
+  write the server refused or answered with a conflict: the server has answered it, and `rejectNotice` or
+  your conflict view shows it.
+- A navigation inside the page, by a router, unloads nothing and asks nothing. The store goes on sending.
+- It costs one subscription to the sync state from the first write on, the one `subscribeSyncState`
+  listeners share: a message from the worker each time the number of unanswered writes, the rejects or the
+  retried writes change.
+
 ### Open limitations
 
 - No automatic merge of concurrent edits; every stale write is surfaced to the application.

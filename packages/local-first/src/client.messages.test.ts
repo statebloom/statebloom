@@ -2,7 +2,8 @@
 // handle over the default store core and a real engine, with every message in both directions
 // counted. The lists are exact, so a second `delta`, or a request more, fails here. A write that
 // leaves the window as it was still gets a `delta`: it has no change and names the write, which
-// `createOptimisticStore` waits for.
+// `createOptimisticStore` waits for. Node has no page to unload, so the `syncState` messages that a page
+// gets for `warnBeforeUnload` are not among them.
 import { asProjectId, asWorkspaceId } from '@statebloom/core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryBuilder } from './client-db.js';
