@@ -614,6 +614,74 @@ describe('Accordion — find-in-page (hidden="until-found")', () => {
   });
 });
 
+describe('Accordion — a reveal inside an open panel', () => {
+  function mountNested(content: string): {
+    closed: HTMLElement;
+    outer: AccordionElement;
+    reported: ReturnType<typeof vi.fn>;
+  } {
+    document.body.innerHTML = `
+      <sb-accordion id="outer" type="multiple" value="o1">
+        <sb-accordion-item value="o1">
+          <sb-accordion-trigger>Outer</sb-accordion-trigger>
+          <sb-accordion-panel>${content}</sb-accordion-panel>
+        </sb-accordion-item>
+      </sb-accordion>`;
+    const outer = document.querySelector<AccordionElement>('#outer')!;
+    const reported = vi.fn();
+    for (const type of ['input', 'change']) {
+      outer.addEventListener(type, (event) => {
+        if (event.target === outer) reported(type);
+      });
+    }
+    return { closed: outer.querySelector<HTMLElement>('[hidden]')!, outer, reported };
+  }
+
+  const NESTED = `
+    <sb-accordion id="inner" collapsible>
+      <sb-accordion-item value="i1">
+        <sb-accordion-trigger>Inner</sb-accordion-trigger>
+        <sb-accordion-panel><span id="nested-match">needle</span></sb-accordion-panel>
+      </sb-accordion-item>
+    </sb-accordion>`;
+
+  it('an event that bubbles from a nested accordion opens the inner panel only', () => {
+    const { closed, outer, reported } = mountNested(NESTED);
+    closed.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(document.querySelector<AccordionElement>('#inner')!.values).toEqual(['i1']);
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it('the engine revealing nested content keeps both panels open', async () => {
+    const { closed, outer } = mountNested(NESTED);
+    const url = location.href;
+    try {
+      location.hash = 'nested-match';
+      await vi.waitFor(() => expect(closed.hasAttribute('hidden')).toBe(false));
+    } finally {
+      history.replaceState(history.state, '', url);
+    }
+    expect(document.querySelector<AccordionElement>('#inner')!.values).toEqual(['i1']);
+    expect(outer.values).toEqual(['o1']);
+    expect(document.querySelector('#nested-match')!.checkVisibility()).toBe(true);
+  });
+
+  it("an author's own until-found element leaves the panel open", () => {
+    const { closed, outer, reported } = mountNested('<div hidden="until-found">More</div>');
+    closed.dispatchEvent(new Event('beforematch', { bubbles: true }));
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+
+  it('an event on a panel that is open already changes nothing', () => {
+    const { outer, reported } = mountNested('Text');
+    outer.querySelector('sb-accordion-panel')!.dispatchEvent(new Event('beforematch'));
+    expect(outer.values).toEqual(['o1']);
+    expect(reported).not.toHaveBeenCalled();
+  });
+});
+
 // Every engine here supports `until-found`, so these tests remove the property the primitive probes
 // and neutralise `content-visibility`: any `hidden` value then means only the UA's `display: none`,
 // as in Safari before 26.2.
