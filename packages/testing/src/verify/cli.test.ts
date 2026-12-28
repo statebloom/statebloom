@@ -497,6 +497,39 @@ describe("resolving the app's own packages", () => {
   });
 });
 
+/** Puts the repository's own copy of package `name` into the app at `target`. */
+function linkInstalled(target: string, name: string): void {
+  const link = join(target, 'node_modules', name);
+  mkdirSync(dirname(link), { recursive: true });
+  const installed = fileURLToPath(new URL(`../../../../node_modules/${name}`, import.meta.url));
+  symlinkSync(realpathSync(installed), link, 'dir');
+}
+
+describe('the lint rung over ast-grep', () => {
+  const lintApp = (ruleDirs: string): string => {
+    const app = plainApp(join(tmp, 'plain'));
+    linkInstalled(app, '@ast-grep/cli');
+    writeFileSync(join(app, 'sgconfig.yml'), ruleDirs);
+    return app;
+  };
+
+  it('fails when ast-grep cannot read its rule directory', async () => {
+    const app = lintApp('ruleDirs:\n  - node_modules/statebloom-lint-preset/rules\n');
+    mkdirSync(join(app, 'src'));
+    writeFileSync(join(app, 'src', 'a.ts'), 'export const a = 1;\n');
+    const out: string[] = [];
+    const io = { err: () => {}, out: (line: string) => out.push(line) };
+    expect(await runVerify({ browser: false, root: app }, io)).toBe(1);
+    expect(out.join('\n')).toContain('  FAIL  lint');
+  });
+
+  it('does not pass over an app that has no src directory', async () => {
+    const output = await verifyOutput(lintApp('ruleDirs: []\n'), false);
+    expect(output).toContain('  skip  lint\n');
+    expect(output).toContain('ast-grep rules did not run, there is no src directory');
+  });
+});
+
 describe('the commands the report prints', () => {
   /** A line that tells the reader to run `npx` without `--no`, which would fetch from the registry. */
   const BARE_NPX = /\bnpx (?!--no )/;

@@ -375,18 +375,27 @@ function template(root: string): RungResult {
 
 function lint(root: string, lookup: HelpLookup): RungResult {
   const oxlint = tool(root, 'oxlint', ['--format=unix', '.']);
-  const astGrep = existsSync(join(root, 'sgconfig.yml'))
-    ? tool(root, 'ast-grep', ['scan', 'src', '--json=compact'])
-    : undefined;
+  // ast-grep exits 0 over a `src` that does not exist, having checked nothing.
+  const hasRules = existsSync(join(root, 'sgconfig.yml'));
+  const hasSources = existsSync(join(root, 'src'));
+  const astGrep =
+    hasRules && hasSources ? tool(root, 'ast-grep', ['scan', 'src', '--json=compact']) : undefined;
+  const astGrepSkipped =
+    hasRules && !hasSources
+      ? "lint: statebloom-lint-preset's ast-grep rules did not run, there is no src directory"
+      : "lint: statebloom-lint-preset's ast-grep rules did not run (they need @ast-grep/cli and an sgconfig.yml)";
   const rerun = [oxlint && 'npx --no oxlint .', astGrep && 'npx --no ast-grep scan src']
     .filter(Boolean)
     .join(' && ');
   if (oxlint === undefined && astGrep === undefined) {
-    return skipped(
-      'lint',
-      '',
-      'neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)'
-    );
+    const reason =
+      'neither oxlint nor ast-grep with an sgconfig.yml is installed (npm install -D oxlint statebloom-lint-preset @ast-grep/cli)';
+    return hasRules && !hasSources
+      ? {
+          ...skipped('lint', '', 'oxlint is not installed'),
+          notExercised: ['lint: oxlint is not installed', astGrepSkipped],
+        }
+      : skipped('lint', '', reason);
   }
   const findings: Finding[] = [];
   const notes: string[] = [];
@@ -408,13 +417,15 @@ function lint(root: string, lookup: HelpLookup): RungResult {
     }
   }
   if (astGrep === undefined) {
-    notExercised.push(
-      "lint: statebloom-lint-preset's ast-grep rules did not run (they need @ast-grep/cli and an sgconfig.yml)"
-    );
+    notExercised.push(astGrepSkipped);
   } else {
     const result = run(root, astGrep);
     const parsed = parseAstGrepJson(result.stdout, lookup);
-    if (parsed === undefined) {
+    findings.push(...(parsed?.errors ?? []));
+    notes.push(...(parsed?.warnings ?? []));
+    // A clean scan exits 0 and one with error findings exits 1; a broken configuration exits with
+    // another status and leaves stdout empty, which parses as no findings.
+    if (parsed === undefined || (result.status !== 0 && parsed.errors.length === 0)) {
       findings.push(
         rawFailure(
           'ast-grep',
@@ -422,9 +433,6 @@ function lint(root: string, lookup: HelpLookup): RungResult {
           'Check sgconfig.yml: its ruleDirs must point at node_modules/statebloom-lint-preset/rules.'
         )
       );
-    } else {
-      findings.push(...parsed.errors);
-      notes.push(...parsed.warnings);
     }
   }
   return rung('lint', rerun, findings, { notes, notExercised });
