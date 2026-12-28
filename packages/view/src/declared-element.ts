@@ -493,7 +493,8 @@ export abstract class DeclaredElement<
     const { byName, declaration } = this.#definition;
     if (declaration.control?.authored !== undefined && isBeingParsed(this)) {
       waitForParser(this, () => {
-        if (this.isConnected) this.#activate();
+        // The tag may have gained `defer-hydration` during the wait.
+        if (this.isConnected && !this.hasAttribute('defer-hydration')) this.#activate();
       });
       return;
     }
