@@ -556,7 +556,10 @@ describe.each<[string, BrowserType]>([
         second!.textContent = first!.textContent;
         first!.setAttribute('aria-current', 'page');
       });
-      await expect.poll(() => page.locator('a[data-current]').count()).toBe(1);
+      // The element marks the link from a MutationObserver, which has run when the call above
+      // returns. No poll: its short deadline is not enough for the first locator of a page on a busy
+      // machine.
+      expect(await page.locator('a[data-current]').count()).toBe(1);
       const marks = await page.evaluate(() =>
         [...document.querySelectorAll('nav > sb-side-nav > ul > li > a')].map((link) => {
           const { borderInlineStartWidth, fontWeight } = getComputedStyle(link);
