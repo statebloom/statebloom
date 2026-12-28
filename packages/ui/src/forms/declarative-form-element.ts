@@ -197,7 +197,8 @@ export const declarativeFormDeclaration = /* @__PURE__ */ declareElement({
   },
   properties: {
     /** The fields, in order. Each has a `name` of its own; writing one that is empty or used twice
-     * throws, or is passed to `reportError` when written before the tag is defined. */
+     * throws, or is passed to `reportError` when written before the tag is defined. A field that a later
+     * write leaves out takes its error along, and its value stays in the draft. */
     fields: undefined as readonly DeclarativeField[] | undefined,
     /** The value of each field at the start, by name. Other `initialValues` later become what a reset
      * restores, and the fields the user has not edited take them. */
@@ -347,7 +348,7 @@ export class DeclarativeFormElement
   }
 
   protected override optionsChanged(): void {
-    const first = this.configurationOrNull === null;
+    const previous = this.configurationOrNull;
     const {
       body,
       cancelLabel,
@@ -362,6 +363,12 @@ export class DeclarativeFormElement
       testId,
       testIds,
     } = this;
+    if (previous !== null && previous.fields !== fields) {
+      const names = new Set(fields!.map(({ name }) => name));
+      this.dropFieldErrors(
+        previous.fields.map(({ name }) => name).filter((name) => !names.has(name))
+      );
+    }
     this.#writing = true;
     this.configure({
       body,
@@ -379,7 +386,7 @@ export class DeclarativeFormElement
     });
     this.#writing = false;
     // The browser had restored values before there were fields to show them.
-    if (first && this.isDirty) this.draftChanged(this.draft);
+    if (previous === null && this.isDirty) this.draftChanged(this.draft);
   }
 
   // The value is made of the options, so those written in this task count.

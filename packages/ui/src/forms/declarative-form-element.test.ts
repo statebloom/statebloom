@@ -57,6 +57,8 @@ function submitButtonText(element: DeclarativeFormElement): string {
 }
 
 afterEach(() => {
+  // Closes the browser's message for a refused submit. Firefox spends the next click on it.
+  (document.activeElement as HTMLElement | null)?.blur();
   document.body.replaceChildren();
 });
 
@@ -982,6 +984,85 @@ describe('DeclarativeFormElement — an edit clears only its own field’s error
     type(element, 'third', 'c');
     await flush();
     expect(element.querySelector('[role="alert"]')).toBeNull();
+  });
+});
+
+describe('DeclarativeFormElement — a field that leaves `fields` takes its error along', () => {
+  const reason: DeclarativeField = {
+    kind: 'select',
+    label: 'Reason',
+    name: 'reason',
+    options: [
+      { label: 'Other', value: 'other' },
+      { label: 'Moved', value: 'moved' },
+    ],
+  };
+  const details: DeclarativeField = {
+    kind: 'input',
+    label: 'Details',
+    liveValidate: true,
+    name: 'details',
+  };
+  const contact: DeclarativeField = { kind: 'input', label: 'Contact', name: 'contact' };
+
+  /** Details shows for the reason "other" only, and is invalid while it is empty, as Contact is. */
+  function mountConditional(...others: DeclarativeField[]) {
+    const element = mountForm({
+      fields: [reason, details, ...others],
+      initialValues: { contact: '', details: '', reason: 'other' },
+      onDraftChange: (draft) => {
+        element.fields = [reason, ...(draft.reason === 'other' ? [details] : []), ...others];
+      },
+      parse: (draft) => {
+        const issues = [details, ...others]
+          .filter(({ name }) => draft[name] === '')
+          .map(({ label, name }) => ({ message: `${label} is empty.`, path: [name] }));
+        return issues.length === 0
+          ? { data: draft, success: true }
+          : { error: { issues }, success: false };
+      },
+    });
+    const outer = document.createElement('form');
+    document.body.append(outer);
+    outer.append(element);
+    const summary = () => element.querySelector('[data-validation-summary]')?.textContent!.trim();
+    return { element, outer, summary };
+  }
+
+  it('is valid again, in the form around it too', async () => {
+    const { element, outer, summary } = mountConditional();
+    await userEvent.click(element.querySelector('button[type="submit"]')!);
+    expect(summary()).toBe('Details is empty.');
+    expect(outer.checkValidity()).toBe(false);
+
+    await userEvent.selectOptions(element.querySelector('select')!, 'moved');
+    await element.updateComplete;
+
+    expect(element.querySelector('[name="details"]')).toBeNull();
+    expect(summary()).toBeUndefined();
+    expect(element.validity.valid).toBe(true);
+    expect(element.validationMessage).toBe('');
+    expect(outer.checkValidity()).toBe(true);
+
+    // The field comes back as one the user has not been in.
+    await userEvent.selectOptions(element.querySelector('select')!, 'other');
+    await element.updateComplete;
+    expect(element.querySelector('[name="details"]')).not.toBeNull();
+    expect(element.validity.valid).toBe(true);
+  });
+
+  it('keeps the errors of the fields that stay', async () => {
+    const { element, summary } = mountConditional(contact);
+    await userEvent.click(element.querySelector('button[type="submit"]')!);
+    expect(summary()).toBe('Review the highlighted fields.');
+
+    await userEvent.selectOptions(element.querySelector('select')!, 'moved');
+    await element.updateComplete;
+
+    expect(summary()).toBe('Contact is empty.');
+    expect(element.validationMessage).toBe('Contact is empty.');
+    const input = element.querySelector('[name="contact"] input')!;
+    expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 });
 

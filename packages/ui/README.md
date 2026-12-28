@@ -1766,7 +1766,9 @@ A field is validated on submit. An `input` field with `type: 'email'`, or with
 `liveValidate: true`, is also validated when it loses focus, and from then on at every edit, so its
 error clears as soon as the value is fixed. Editing a field clears that field's error and any
 form-level message; the other fields keep their errors until they are edited or the form is
-submitted again.
+submitted again. That holds for an error from `commitError` on such a live field too: only an edit of
+its own field or another submit takes it away. A field that a later `fields` leaves out takes its error
+along. The element is invalid for a form around it exactly while an error shows.
 
 The person filling in the form reads the `message` of each issue `parse` returns: under its field
 (`path[0]`), or above the fields for an empty `path`. Write each one as a sentence that names the
