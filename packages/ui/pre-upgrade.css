@@ -6,6 +6,7 @@
   @layer statebloom.base {
     :where(
       sb-combobox:not(:defined),
+      sb-app-shell:not(:defined),
       sb-avatar:not(:defined),
       sb-badge:not(:defined),
       sb-button:not(:defined),
@@ -17,6 +18,7 @@
       sb-input:not(:defined),
       sb-number-input:not(:defined),
       sb-progress:not(:defined),
+      sb-side-nav:not(:defined),
       sb-skeleton:not(:defined),
       sb-slider:not(:defined),
       sb-spinner:not(:defined),
@@ -33,6 +35,37 @@
 
     :where(sb-combobox[hide-label]:not(:has(> *)):not(:defined):not([hidden])) {
       min-height: max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px));
+    }
+
+    :where(sb-app-shell:not(:defined):not([hidden])) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    :where(sb-app-shell:not(:defined) > *:not([hidden])) {
+      box-sizing: border-box;
+      flex: 1 0 100%;
+      min-width: 0;
+    }
+
+    :where(sb-app-shell:not(:defined) > header:not([hidden])) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: calc(var(--sb-unit) * 3);
+      min-height: calc(max(var(--sb-control-md, calc(var(--sb-unit) * 10)), var(--sb-target-min, 24px)) + var(--sb-unit) * 4);
+      padding: calc(var(--sb-unit) * 2) calc(var(--sb-unit) * 4);
+      border-bottom: 1px solid transparent;
+    }
+
+    :where(sb-app-shell:not(:defined) > nav:not([hidden])) {
+      flex: 1 0 15rem;
+      padding: calc(var(--sb-unit) * 3);
+    }
+
+    :where(sb-app-shell:not(:defined) > nav + *:not([hidden])) {
+      flex: 9999 1 33rem;
     }
 
     :where(sb-avatar:not(:defined):not([hidden])) {
@@ -322,6 +355,38 @@
       height: calc(var(--sb-unit) * 3);
     }
 
+    :where(sb-side-nav:not(:defined):not([hidden])) {
+      display: block;
+      font-size: 0.875rem;
+      line-height: 1.25rem;
+    }
+
+    :where(sb-side-nav:not(:defined) ul:not([hidden])) {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    :where(sb-side-nav:not(:defined) li + li:not([hidden])) {
+      margin-top: var(--sb-unit);
+    }
+
+    :where(sb-side-nav:not(:defined) details > ul:not([hidden])) {
+      margin-top: var(--sb-unit);
+      padding-inline-start: calc(var(--sb-unit) * 4);
+    }
+
+    :where(sb-side-nav:not(:defined) :is(a, summary):not([hidden])) {
+      box-sizing: border-box;
+      min-height: var(--sb-target-min, 24px);
+      padding: calc(var(--sb-unit) * 2) calc(var(--sb-unit) * 3);
+    }
+
+    :where(sb-side-nav:not(:defined) a:not([hidden])) {
+      display: flex;
+      align-items: center;
+    }
+
     :where(sb-skeleton:not([root-class]):not(:defined):not([hidden])) {
       display: block;
       height: calc(var(--sb-unit) * 4);
@@ -406,6 +471,10 @@
     @media (any-pointer: coarse) {
       :where(sb-checkbox:not(:defined):not([hidden])) {
         min-height: max(1lh, var(--sb-target-min, 44px));
+      }
+
+      :where(sb-side-nav:not(:defined) :is(a, summary):not([hidden])) {
+        padding-block: calc(var(--sb-unit) * 3);
       }
 
       :where(sb-switch:not(:defined):not([hidden])) {

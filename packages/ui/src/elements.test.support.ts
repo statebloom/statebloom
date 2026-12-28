@@ -1,5 +1,6 @@
 // One set of options per element that wraps a template function, for the behavior every one of them
 // shares (`elements.test.ts`, `elements.a11y.test.ts`).
+import { defineAppShell } from './app-shell.js';
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
 import { defineCallout } from './callout.js';
@@ -11,6 +12,7 @@ import { defineItem } from './item.js';
 import { definePagination } from './pagination.js';
 import { defineProgress } from './progress.js';
 import { defineRejectNotice } from './reject-notice.js';
+import { defineSideNav } from './side-nav.js';
 import { defineSkeleton } from './skeleton.js';
 import { defineSparkline } from './sparkline.js';
 import { defineSpinner } from './spinner.js';
@@ -19,6 +21,7 @@ import { defineSyncStatus } from './sync-status.js';
 export type AnyElement = HTMLElement & { readonly updateComplete: Promise<void> };
 
 type Tag =
+  | 'sb-app-shell'
   | 'sb-badge'
   | 'sb-breadcrumb'
   | 'sb-callout'
@@ -30,6 +33,7 @@ type Tag =
   | 'sb-pagination'
   | 'sb-progress'
   | 'sb-reject-notice'
+  | 'sb-side-nav'
   | 'sb-skeleton'
   | 'sb-sparkline'
   | 'sb-spinner'
@@ -73,6 +77,13 @@ const crumbs = [
 ];
 
 export const FIXTURES: readonly Fixture[] = [
+  fixture(
+    'sb-app-shell',
+    defineAppShell,
+    undefined,
+    [{ testId: 'shell' }, 'data-testid="shell"'],
+    [{ testId: 'frame' }, 'data-testid="frame"']
+  ),
   fixture(
     'sb-badge',
     defineBadge,
@@ -149,6 +160,13 @@ export const FIXTURES: readonly Fixture[] = [
     '[data-sb-reject-notice]',
     [{ reapply: () => {}, rejects: [{ intentId: 'a' }], store }, 'data-reject-id="a"'],
     [{ reapply: () => {}, rejects: [{ intentId: 'b' }], store }, 'data-reject-id="b"']
+  ),
+  fixture(
+    'sb-side-nav',
+    defineSideNav,
+    undefined,
+    [{ testId: 'links' }, 'data-testid="links"'],
+    [{ testId: 'pages' }, 'data-testid="pages"']
   ),
   fixture(
     'sb-skeleton',

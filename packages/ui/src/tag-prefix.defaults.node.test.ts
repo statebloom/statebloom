@@ -8,6 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { configureTagPrefix, DEFAULT_TAG_PREFIX, render } from '@statebloom/view';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { defineAppShell } from './app-shell.js';
 import { defineAvatar } from './avatar.js';
 import { defineBadge } from './badge.js';
 import { defineBreadcrumb } from './breadcrumb.js';
@@ -21,6 +22,7 @@ import { defineItem } from './item.js';
 import { definePagination } from './pagination.js';
 import { defineProgress } from './progress.js';
 import { defineRejectNotice } from './reject-notice.js';
+import { defineSideNav } from './side-nav.js';
 import { defineSkeleton } from './skeleton.js';
 import { defineSparkline } from './sparkline.js';
 import { defineSpinner } from './spinner.js';
@@ -44,6 +46,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 /** Every `defineX()` this package ships, with the local names it registers. */
 const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
+  [defineAppShell, ['app-shell']],
   [defineAvatar, ['avatar']],
   [defineBadge, ['badge']],
   [defineBreadcrumb, ['breadcrumb']],
@@ -58,6 +61,7 @@ const FACTORIES: ReadonlyArray<readonly [() => void, readonly string[]]> = [
   [definePagination, ['pagination']],
   [defineProgress, ['progress']],
   [defineRejectNotice, ['reject-notice']],
+  [defineSideNav, ['side-nav']],
   [defineSkeleton, ['skeleton']],
   [defineSparkline, ['sparkline']],
   [defineSpinner, ['spinner']],

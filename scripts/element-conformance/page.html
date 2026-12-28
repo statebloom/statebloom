@@ -25,6 +25,17 @@
         </form>
       </section>
 
+      <section id="sb-app-shell:attributes">
+        <form>
+          <!-- A page has its one <main> after the <nav>. This page has it already. -->
+          <sb-app-shell>
+            <header>Acme</header>
+            <nav aria-label="Pages"><a href="#overview">Overview</a></nav>
+            <section aria-label="Overview">Welcome</section>
+          </sb-app-shell>
+        </form>
+      </section>
+
       <section id="sb-avatar:attributes">
         <form><sb-avatar alt="Ada Lovelace" initials="AL"></sb-avatar></form>
       </section>
@@ -224,6 +235,18 @@
               <sb-select-item value="bergen">Bergen</sb-select-item>
             </sb-select-content>
           </sb-select>
+        </form>
+      </section>
+
+      <section id="sb-side-nav:attributes">
+        <form>
+          <nav aria-label="Accounts">
+            <sb-side-nav>
+              <ul>
+                <li><a href="#invoices" aria-current="page">Invoices</a></li>
+              </ul>
+            </sb-side-nav>
+          </nav>
         </form>
       </section>
 

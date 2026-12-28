@@ -91,6 +91,26 @@ const TEXTAREA_STEPS = { lg: 36, md: 27.5, sm: 20 } as const;
 
 /** The elements of `@statebloom/ui`. */
 export const UI_PRE_UPGRADE: PreUpgradeElements = {
+  // The column, in reading order: header, navigation, main. It wraps at the width at which the shell opens
+  // the narrow form, 15rem and 33rem, so the links show above the page there until the shell hides them.
+  'app-shell': [
+    { style: ['display: flex', 'flex-wrap: wrap', 'align-items: flex-start'] },
+    { part: '> *', style: ['box-sizing: border-box', 'flex: 1 0 100%', 'min-width: 0'] },
+    {
+      part: '> header',
+      style: [
+        'display: flex',
+        'flex-wrap: wrap',
+        'align-items: center',
+        'gap: calc(var(--sb-unit) * 3)',
+        `min-height: calc(${controlHeight('md', 10)} + var(--sb-unit) * 4)`,
+        'padding: calc(var(--sb-unit) * 2) calc(var(--sb-unit) * 4)',
+        'border-bottom: 1px solid transparent',
+      ],
+    },
+    { part: '> nav', style: ['flex: 1 0 15rem', 'padding: calc(var(--sb-unit) * 3)'] },
+    { part: '> nav + *', style: ['flex: 9999 1 33rem'] },
+  ],
   avatar: [
     { style: ['display: block', ...square(10)] },
     { at: "[size='sm']", style: square(8) },
@@ -174,6 +194,30 @@ export const UI_PRE_UPGRADE: PreUpgradeElements = {
     { at: "[size='lg']:not([root-class])", style: height(3) },
   ],
   'reject-notice': [],
+  // The list as it will be, without the mark on the current link.
+  'side-nav': [
+    { style: ['display: block', 'font-size: 0.875rem', 'line-height: 1.25rem'] },
+    { part: 'ul', style: ['margin: 0', 'padding: 0', 'list-style: none'] },
+    { part: 'li + li', style: ['margin-top: var(--sb-unit)'] },
+    {
+      part: 'details > ul',
+      style: ['margin-top: var(--sb-unit)', 'padding-inline-start: calc(var(--sb-unit) * 4)'],
+    },
+    {
+      part: ':is(a, summary)',
+      style: [
+        'box-sizing: border-box',
+        `min-height: ${TARGET}`,
+        'padding: calc(var(--sb-unit) * 2) calc(var(--sb-unit) * 3)',
+      ],
+    },
+    {
+      coarse: true,
+      part: ':is(a, summary)',
+      style: ['padding-block: calc(var(--sb-unit) * 3)'],
+    },
+    { part: 'a', style: ['display: flex', 'align-items: center'] },
+  ],
   skeleton: [
     { at: ':not([root-class])', style: ['display: block', ...height(4)] },
     { at: "[shape='circle']:not([root-class])", style: square(10) },

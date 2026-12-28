@@ -226,6 +226,9 @@
   .start-2 {
     inset-inline-start: calc(var(--spacing) * 2);
   }
+  .start-3 {
+    inset-inline-start: calc(var(--spacing) * 3);
+  }
   .start-auto {
     inset-inline-start: auto;
   }
@@ -240,6 +243,9 @@
   }
   .top-1\/2 {
     top: calc(1 / 2 * 100%);
+  }
+  .top-2 {
+    top: calc(var(--spacing) * 2);
   }
   .top-4 {
     top: calc(var(--spacing) * 4);
@@ -315,6 +321,9 @@
   }
   .-ms-10 {
     margin-inline-start: calc(var(--spacing) * -10);
+  }
+  .ms-3 {
+    margin-inline-start: calc(var(--spacing) * 3);
   }
   .ms-auto {
     margin-inline-start: auto;
@@ -404,6 +413,10 @@
     width: calc(var(--spacing) * 6);
     height: calc(var(--spacing) * 6);
   }
+  .size-\[max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\] {
+    width: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+    height: max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px));
+  }
   .h-0 {
     height: 0px;
   }
@@ -421,6 +434,9 @@
   }
   .h-3 {
     height: calc(var(--spacing) * 3);
+  }
+  .h-3\.5 {
+    height: calc(var(--spacing) * 3.5);
   }
   .h-4 {
     height: calc(var(--spacing) * 4);
@@ -524,6 +540,9 @@
   .w-4 {
     width: calc(var(--spacing) * 4);
   }
+  .w-4\.5 {
+    width: calc(var(--spacing) * 4.5);
+  }
   .w-5 {
     width: calc(var(--spacing) * 5);
   }
@@ -550,6 +569,9 @@
   }
   .w-\[calc\(100\%-2rem\)\] {
     width: calc(100% - 2rem);
+  }
+  .w-\[calc\(100\%-48rem\+1px\)\] {
+    width: calc(100% - 48rem + 1px);
   }
   .w-fit {
     width: fit-content;
@@ -755,6 +777,12 @@
   .grid-cols-2 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .grid-cols-\[15rem_minmax\(0\,1fr\)\] {
+    grid-template-columns: 15rem minmax(0, 1fr);
+  }
+  .grid-cols-\[minmax\(0\,1fr\)\] {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .grid-cols-\[repeat\(auto-fit\,minmax\(max\(12rem\,calc\(\(100\%-0\.75rem\)\/2\)\)\,1fr\)\)\] {
     grid-template-columns: repeat(auto-fit, minmax(max(12rem, calc((100% - 0.75rem) / 2)), 1fr));
   }
@@ -926,6 +954,10 @@
   .border-2 {
     border-style: var(--tw-border-style);
     border-width: 2px;
+  }
+  .border-y-2 {
+    border-block-style: var(--tw-border-style);
+    border-block-width: 2px;
   }
   .border-e-2 {
     border-inline-end-style: var(--tw-border-style);
@@ -1685,6 +1717,10 @@
     content: var(--tw-content);
     inset-block: calc((100% - var(--sb-target-min, 24px)) / 2);
   }
+  .before\:top-1::before {
+    content: var(--tw-content);
+    top: var(--spacing);
+  }
   .before\:block::before {
     content: var(--tw-content);
     display: block;
@@ -1735,6 +1771,11 @@
   .before\:rounded-full::before {
     content: var(--tw-content);
     border-radius: calc(infinity * 1px);
+  }
+  .before\:border-t-2::before {
+    content: var(--tw-content);
+    border-top-style: var(--tw-border-style);
+    border-top-width: 2px;
   }
   .before\:border-r-2::before {
     content: var(--tw-content);
@@ -3178,6 +3219,108 @@
       text-decoration-line: line-through;
     }
   }
+  .\[\&_\:is\(a\,summary\)\]\:min-h-\[var\(--sb-target-min\,24px\)\] :is(a, summary) {
+    min-height: var(--sb-target-min, 24px);
+  }
+  .\[\&_\:is\(a\,summary\)\]\:rounded-control :is(a, summary) {
+    border-radius: var(--sb-radius-md);
+  }
+  .\[\&_\:is\(a\,summary\)\]\:px-3 :is(a, summary) {
+    padding-inline: calc(var(--spacing) * 3);
+  }
+  .\[\&_\:is\(a\,summary\)\]\:py-2 :is(a, summary) {
+    padding-block: calc(var(--spacing) * 2);
+  }
+  @media (any-pointer: coarse) {
+    .any-pointer-coarse\:\[\&_\:is\(a\,summary\)\]\:py-3 :is(a, summary) {
+      padding-block: calc(var(--spacing) * 3);
+    }
+  }
+  .\[\&_\:is\(a\,summary\)\:focus-visible\]\:ring-focus :is(a, summary):focus-visible {
+    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0
+      calc(var(--sb-focus-ring-width) + var(--tw-ring-offset-width))
+      var(--tw-ring-color, currentcolor);
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .\[\&_\:is\(a\,summary\)\:focus-visible\]\:ring-focus-ring :is(a, summary):focus-visible {
+    --tw-ring-color: var(--sb-focus-ring);
+  }
+  .\[\&_\:is\(a\,summary\)\:focus-visible\]\:outline-hidden :is(a, summary):focus-visible {
+    --tw-outline-style: none;
+    outline-style: none;
+    @media (forced-colors: active) {
+      outline: 2px solid transparent;
+      outline-offset: 2px;
+    }
+  }
+  .\[\&_\:is\(a\,summary\)\:focus-visible\]\:ring-inset :is(a, summary):focus-visible {
+    --tw-ring-inset: inset;
+  }
+  .\[\&_\:is\(a\,summary\)\:hover\]\:bg-surface-muted :is(a, summary):hover {
+    background-color: var(--sb-surface-muted);
+  }
+  .\[\&_a\]\:flex a {
+    display: flex;
+  }
+  .\[\&_a\]\:items-center a {
+    align-items: center;
+  }
+  .\[\&_a\]\:gap-2 a {
+    gap: calc(var(--spacing) * 2);
+  }
+  .\[\&_a\]\:text-app-fg a {
+    color: var(--sb-app-fg);
+  }
+  .\[\&_a\]\:no-underline a {
+    text-decoration-line: none;
+  }
+  .\[\&_a\[data-current\]\]\:border-s-4 a[data-current] {
+    border-inline-start-style: var(--tw-border-style);
+    border-inline-start-width: 4px;
+  }
+  .\[\&_a\[data-current\]\]\:border-current a[data-current] {
+    border-color: currentcolor;
+  }
+  .\[\&_a\[data-current\]\]\:bg-accent-soft a[data-current] {
+    background-color: var(--sb-accent-soft);
+  }
+  .\[\&_a\[data-current\]\]\:ps-2 a[data-current] {
+    padding-inline-start: calc(var(--spacing) * 2);
+  }
+  .\[\&_a\[data-current\]\]\:font-semibold a[data-current] {
+    --tw-font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-semibold);
+  }
+  .\[\&_a\[data-current\]\]\:text-accent-soft-text a[data-current] {
+    color: var(--sb-accent-soft-text);
+  }
+  .\[\&_details\>ul\]\:mt-1 details > ul {
+    margin-top: var(--spacing);
+  }
+  .\[\&_details\>ul\]\:ps-4 details > ul {
+    padding-inline-start: calc(var(--spacing) * 4);
+  }
+  .\[\&_li\+li\]\:mt-1 li + li {
+    margin-top: var(--spacing);
+  }
+  .\[\&_summary\]\:cursor-pointer summary {
+    cursor: pointer;
+  }
+  .\[\&_summary\]\:font-medium summary {
+    --tw-font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-medium);
+  }
+  .\[\&_ul\]\:m-0 ul {
+    margin: 0px;
+  }
+  .\[\&_ul\]\:list-none ul {
+    list-style-type: none;
+  }
+  .\[\&_ul\]\:p-0 ul {
+    padding: 0px;
+  }
   .\[\&\:has\(\>\[data-card-media\]\,\>\[data-card-header\]\,\>\[data-card-body\]\,\>\[data-card-footer\]\)\]\:p-0:has(
     > [data-card-media],
     > [data-card-header],
@@ -3207,6 +3350,9 @@
       --tw-border-style: dashed;
       border-style: dashed;
     }
+  }
+  .\[\&\>\*\]\:col-span-full > * {
+    grid-column: 1 / -1;
   }
   .\[\&\>\*\]\:opacity-0 > * {
     opacity: 0%;
@@ -3272,6 +3418,121 @@
   }
   .\[\&\>\[data-card-media\]\:not\(\[hidden\]\)\]\:block > [data-card-media]:not([hidden]) {
     display: block;
+  }
+  .\[\&\>header\]\:min-h-\[calc\(max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\+var\(--spacing\)\*4\)\]
+    > header {
+    min-height: calc(
+      max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px)) + var(--spacing) * 4
+    );
+  }
+  .\[\&\>header\]\:flex-wrap > header {
+    flex-wrap: wrap;
+  }
+  .\[\&\>header\]\:items-center > header {
+    align-items: center;
+  }
+  .\[\&\>header\]\:gap-3 > header {
+    gap: calc(var(--spacing) * 3);
+  }
+  .\[\&\>header\]\:border-b > header {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
+  }
+  .\[\&\>header\]\:border-border > header {
+    border-color: var(--sb-border);
+  }
+  .\[\&\>header\]\:px-4 > header {
+    padding-inline: calc(var(--spacing) * 4);
+  }
+  .\[\&\>header\]\:py-2 > header {
+    padding-block: calc(var(--spacing) * 2);
+  }
+  .\[\&\>header\]\:ps-\[calc\(max\(var\(--sb-control-md\,2\.5rem\)\,var\(--sb-target-min\,24px\)\)\+var\(--spacing\)\*6\)\]
+    > header {
+    padding-inline-start: calc(
+      max(var(--sb-control-md, 2.5rem), var(--sb-target-min, 24px)) + var(--spacing) * 6
+    );
+  }
+  .\[\&\>header\:not\(\[hidden\]\)\]\:flex > header:not([hidden]) {
+    display: flex;
+  }
+  .\[\&\>nav\]\:fixed > nav {
+    position: fixed;
+  }
+  .\[\&\>nav\]\:sticky > nav {
+    position: sticky;
+  }
+  .\[\&\>nav\]\:start-0 > nav {
+    inset-inline-start: calc(var(--spacing) * 0);
+  }
+  .\[\&\>nav\]\:end-auto > nav {
+    inset-inline-end: auto;
+  }
+  .\[\&\>nav\]\:top-0 > nav {
+    top: 0px;
+  }
+  .\[\&\>nav\]\:top-\[calc\(var\(--app-shell-top\,0px\)\+var\(--spacing\)\*2\)\] > nav {
+    top: calc(var(--app-shell-top, 0px) + var(--spacing) * 2);
+  }
+  .\[\&\>nav\]\:bottom-0 > nav {
+    bottom: 0px;
+  }
+  .\[\&\>nav\]\:\[grid-column\:1\] > nav {
+    grid-column: 1;
+  }
+  .\[\&\>nav\]\:m-0 > nav {
+    margin: 0px;
+  }
+  .\[\&\>nav\]\:hidden > nav {
+    display: none;
+  }
+  .\[\&\>nav\]\:h-auto > nav {
+    height: auto;
+  }
+  .\[\&\>nav\]\:max-h-dvh > nav {
+    max-height: 100dvh;
+  }
+  .\[\&\>nav\]\:w-80 > nav {
+    width: calc(var(--spacing) * 80);
+  }
+  .\[\&\>nav\]\:max-w-\[calc\(100vw-3rem\)\] > nav {
+    max-width: calc(100vw - 3rem);
+  }
+  .\[\&\>nav\]\:self-start > nav {
+    align-self: flex-start;
+  }
+  .\[\&\>nav\]\:overflow-y-auto > nav {
+    overflow-y: auto;
+  }
+  .\[\&\>nav\]\:border > nav {
+    border-style: var(--tw-border-style);
+    border-width: 1px;
+  }
+  .\[\&\>nav\]\:border-border > nav {
+    border-color: var(--sb-border);
+  }
+  .\[\&\>nav\]\:bg-surface > nav {
+    background-color: var(--sb-surface);
+  }
+  .\[\&\>nav\]\:p-3 > nav {
+    padding: calc(var(--spacing) * 3);
+  }
+  .\[\&\>nav\]\:text-app-fg > nav {
+    color: var(--sb-app-fg);
+  }
+  .\[\&\>nav\]\:shadow-overlay > nav {
+    --tw-shadow:
+      0 10px 15px -3px var(--tw-shadow-color, rgb(0 0 0 / 0.1)),
+      0 4px 6px -4px var(--tw-shadow-color, rgb(0 0 0 / 0.1));
+    box-shadow:
+      var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow),
+      var(--tw-ring-shadow), var(--tw-shadow);
+  }
+  .\[\&\>nav\+\*\]\:\[grid-column\:2\] > nav + * {
+    grid-column: 2;
+  }
+  .\[\&\>nav\:not\(\:popover-open\)\]\:hidden > nav:not(:popover-open) {
+    display: none;
   }
   :is(:hover, :focus-within) > .\[\:is\(\:hover\,\:focus-within\)\>\&\]\:transition-colors {
     transition-property:

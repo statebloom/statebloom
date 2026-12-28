@@ -19,8 +19,8 @@ const withRole = (role: Role, name: string): Element[] =>
 describe('accessibility of the elements', () => {
   it.each(FIXTURES)('<$tag> has no axe violation', async ({ options, tag }) => {
     const element = mountElement(tag, options[0] as never);
-    // The two whose content is the page's.
-    if (tag === 'sb-badge' || tag === 'sb-card') element.append('3');
+    // Those whose content is the page's.
+    if (['sb-app-shell', 'sb-badge', 'sb-card', 'sb-side-nav'].includes(tag)) element.append('3');
     // Page-level rules do not apply to a fragment.
     const { violations } = await axe.run(element, {
       rules: { region: { enabled: false } },

@@ -25,6 +25,7 @@ import {
   toast,
 } from '@statebloom/view/overlays';
 import {
+  defineAppShell,
   defineAvatar,
   defineBadge,
   defineBreadcrumb,
@@ -45,6 +46,7 @@ import {
   definePagination,
   defineProgress,
   defineRejectNotice,
+  defineSideNav,
   defineSkeleton,
   defineSlider,
   defineSparkline,
@@ -370,6 +372,19 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     ],
     triggers: valueTriggers(click('[data-item="c"] sb-accordion-trigger')),
   },
+  'sb-app-shell': shown(
+    defineAppShell,
+    attribute('data-testid'),
+    [{ testId: 'shell' }, 'shell'],
+    [{ testId: 'frame' }, 'frame'],
+    {
+      children: [
+        node('header', {}, 'Acme'),
+        node('nav', { 'aria-label': 'Main' }, [each('a', { href: '#page' })]),
+        node('section', {}, 'Page'),
+      ],
+    }
+  ),
   'sb-avatar': shown(
     defineAvatar,
     text(),
@@ -733,6 +748,13 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
       then(click('sb-select-trigger'), click('[data-item="a"]'))
     ),
   },
+  'sb-side-nav': shown(
+    defineSideNav,
+    attribute('data-testid'),
+    [{ testId: 'links' }, 'links'],
+    [{ testId: 'pages' }, 'pages'],
+    { children: [each('a', { 'aria-current': 'page', href: '#page' })] }
+  ),
   'sb-skeleton': shown(
     defineSkeleton,
     (element) => String(element.innerHTML.includes('w-10')),

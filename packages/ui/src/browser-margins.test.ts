@@ -41,6 +41,7 @@ import {
   accordionPanelClass,
   accordionTriggerClass,
 } from './accordion.js';
+import { appShell, defineAppShell } from './app-shell.js';
 import { avatar, defineAvatar } from './avatar.js';
 import { badge, defineBadge } from './badge.js';
 import { breadcrumb, defineBreadcrumb } from './breadcrumb.js';
@@ -85,6 +86,7 @@ import {
 } from './resizable.js';
 import { segmentedControlClass, segmentedItemClass } from './segmented-control.js';
 import { selectClass, selectContentClass, selectItemClass, selectTriggerClass } from './select.js';
+import { defineSideNav, sideNav } from './side-nav.js';
 import { defineSkeleton, skeleton } from './skeleton.js';
 import { defineSlider, slider } from './slider.js';
 import { defineSparkline, sparkline } from './sparkline.js';
@@ -218,6 +220,22 @@ const scenes: Record<string, Scene> = {
       </sb-accordion>`,
       host
     );
+  },
+  'app-shell': async (host) => {
+    defineAppShell();
+    const shell = (id: string): TemplateResult =>
+      appShell(
+        {},
+        html`<header>Acme</header>
+          <nav id=${id} aria-label="Main">Links</nav>
+          <main>Text</main>`
+      );
+    render(
+      html`${shell('wide')}
+        <div style="width: 400px">${shell('narrow')}</div>`,
+      host
+    );
+    await click('[data-app-shell-toggle]');
   },
   avatar: (host) => {
     defineAvatar();
@@ -691,6 +709,29 @@ const scenes: Record<string, Scene> = {
       host
     );
     await click('sb-select-trigger');
+  },
+  'side-nav': (host) => {
+    defineSideNav();
+    render(
+      html`<nav aria-label="Main">
+        ${sideNav(
+          {},
+          html`<ul>
+            <li><a href="#home" aria-current="page">Home</a></li>
+            <li>
+              <details open>
+                <summary>Reports</summary>
+                <ul>
+                  <li><a href="#sales">Sales</a></li>
+                  <li><a href="#costs">Costs</a></li>
+                </ul>
+              </details>
+            </li>
+          </ul>`
+        )}
+      </nav>`,
+      host
+    );
   },
   skeleton: (host) => {
     defineSkeleton();

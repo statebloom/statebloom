@@ -19,6 +19,7 @@
     "properties": ["sort", "filters"]
   },
   "elements": {
+    "sb-app-shell": {},
     "sb-avatar": { "attributes": ["alt", "src", "initials", "size"] },
     "sb-badge": { "attributes": ["tone", "label"] },
     "sb-breadcrumb": {
@@ -240,6 +241,7 @@
     "sb-reject-notice": {
       "properties": ["rejects", "store", "reapply", "describe", "returnFocus"]
     },
+    "sb-side-nav": {},
     "sb-skeleton": { "attributes": ["shape"] },
     "sb-slider": {
       "attributes": [

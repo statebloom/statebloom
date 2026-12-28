@@ -24,6 +24,12 @@ export const ROWS = [
   row('sb-accordion-item', { at: inAccordion, text: 'Ships in two days.' }),
   row('sb-accordion-trigger', { at: inAccordion, roles: [['button', 'Shipping']] }),
   row('sb-accordion-panel', { at: inAccordion, roles: [['region', 'Shipping']] }),
+  row('sb-app-shell', {
+    roles: [
+      ['navigation', 'Pages'],
+      ['region', 'Overview'],
+    ],
+  }),
   row('sb-avatar', { roles: [['img', 'Ada Lovelace']] }),
   row('sb-badge', { roles: [['img', '3 unread']] }),
   row('sb-breadcrumb', {
@@ -142,6 +148,9 @@ export const ROWS = [
   row('sb-select-trigger', { at: inSelect, roles: [['combobox', 'City']] }),
   row('sb-select-content', { at: inSelect, roles: [['listbox', 'Cities', hidden]] }),
   row('sb-select-item', { at: inSelect, roles: [['option', 'Oslo', hidden]] }),
+  row('sb-side-nav', {
+    roles: [['list'], ['link', 'Invoices']],
+  }),
   row('sb-skeleton', { decorative: true }),
   row('sb-slider', { roles: [['slider', 'Volume']], entries: { volume: ['30'] } }),
   authored('sb-slider', { roles: [['slider', 'Brightness']], entries: { brightness: ['70'] } }),

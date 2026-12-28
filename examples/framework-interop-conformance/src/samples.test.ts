@@ -6,6 +6,7 @@ import { createComponent as createAngularComponent } from '@angular/core';
 import { provideZonelessChangeDetection, type Type } from '@angular/core';
 import { createApplication } from '@angular/platform-browser';
 import {
+  defineAppShell,
   defineAvatar,
   defineBadge,
   defineBreadcrumb,
@@ -26,6 +27,7 @@ import {
   definePagination,
   defineProgress,
   defineRejectNotice,
+  defineSideNav,
   defineSkeleton,
   defineSlider,
   defineSparkline,
@@ -64,6 +66,7 @@ beforeAll(() => {
   // The date picker's button.
   registerIcons({ Calendar: svg`<path d="M3 5h18v16H3z" />` });
   for (const define of [
+    defineAppShell,
     defineAvatar,
     defineBadge,
     defineBreadcrumb,
@@ -88,6 +91,7 @@ beforeAll(() => {
     definePagination,
     defineProgress,
     defineRejectNotice,
+    defineSideNav,
     defineSkeleton,
     defineSlider,
     defineSparkline,

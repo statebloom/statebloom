@@ -24,6 +24,10 @@ export type { ElementContent } from '@statebloom/view/element';
 // The text of this package's elements in the message catalog of `@statebloom/view/messages`.
 export type * from './messages.js';
 export * from './badge.js';
+// The frame of an application: `sb-app-shell` lays out the author's `<header>`, `<nav>` and `<main>`, and
+// `sb-side-nav` styles the author's list of links.
+export * from './app-shell.js';
+export * from './side-nav.js';
 // Breadcrumb navigation: an ordered `<nav>`/`<ol>` trail with `aria-current="page"` on the last
 // (non-link) crumb. See packages/ui/DESIGN.md, "breadcrumb.ts", for the current-crumb-as-text, separator, RTL,
 // and target-size reasoning.

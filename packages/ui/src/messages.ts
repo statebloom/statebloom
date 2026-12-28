@@ -13,6 +13,12 @@ export interface BreadcrumbMessages {
   readonly label: string;
 }
 
+/** Text of `<sb-app-shell>`. */
+export interface AppShellMessages {
+  /** Accessible name of the button that opens the navigation when the shell is narrow. */
+  readonly menu: string;
+}
+
 /** Text of `callout()` and `<sb-callout>`. The tone words are hidden and read before the title. */
 export interface CalloutMessages {
   /** Before the title of a `destructive` callout. */
@@ -190,6 +196,7 @@ export interface SyncStatusMessages {
 
 declare module '@statebloom/view/messages' {
   interface MessageCatalog {
+    readonly appShell: AppShellMessages;
     readonly breadcrumb: BreadcrumbMessages;
     readonly callout: CalloutMessages;
     readonly checkboxGroup: CheckboxGroupMessages;

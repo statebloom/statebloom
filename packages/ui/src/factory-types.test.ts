@@ -11,6 +11,7 @@ import type { ErrorStateActionDetail } from './errorState.js';
 import type { PaginationPageChangeDetail } from './pagination.js';
 
 const {
+  appShell,
   avatar,
   badge,
   breadcrumb,
@@ -31,6 +32,7 @@ const {
   pagination,
   progress,
   rejectNotice,
+  sideNav,
   skeleton,
   slider,
   sparkline,
@@ -126,6 +128,7 @@ const callbacks: {
     Extract<keyof OptionsOf<F>, `on${string}`>
   >;
 } = {
+  appShell: {},
   avatar: {},
   badge: {},
   breadcrumb: {
@@ -218,6 +221,7 @@ const callbacks: {
   },
   progress: {},
   rejectNotice: {},
+  sideNav: {},
   skeleton: {},
   slider: {
     onChange: (value, event) => {
@@ -267,6 +271,13 @@ const form = {
 
 /** A wrong key and a wrong type for every factory, and a missing option where one is required. */
 const rejected: { [F in Factory]: () => void } = {
+  appShell: () => {
+    appShell({}, 'Content');
+    // @ts-expect-error -- no such option
+    appShell({ nope: 1 });
+    // @ts-expect-error -- not a string
+    appShell({ testId: 1 });
+  },
   avatar: () => {
     // @ts-expect-error -- no such option
     avatar({ nope: 1 });
@@ -416,6 +427,13 @@ const rejected: { [F in Factory]: () => void } = {
     rejectNotice({ ...rejects, reapply: 1 });
     // @ts-expect-error -- `store` is required
     rejectNotice({ reapply: rejects.reapply, rejects: [] });
+  },
+  sideNav: () => {
+    sideNav({}, 'Content');
+    // @ts-expect-error -- no such option
+    sideNav({ nope: 1 });
+    // @ts-expect-error -- not a string
+    sideNav({ testId: 1 });
   },
   skeleton: () => {
     // @ts-expect-error -- no such option

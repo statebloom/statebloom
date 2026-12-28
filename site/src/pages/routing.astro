@@ -184,6 +184,16 @@ const ROUTER_README = publicSourceUrl('packages/router/README.md');
     </li>
   </ul>
 
+  <h2 id="current-page">Mark the current page in a navigation</h2>
+
+  <p>
+    The router changes no links. After each navigation, give the link of the current page
+    <code>aria-current="page"</code>. <a href="/components/side-nav/">Side navigation</a> has the few lines
+    for it and styles that link, and <a href="/components/app-shell/">Application shell</a> puts the
+    navigation beside the page. Links outside <code>&lt;main&gt;</code> need the click listener of the
+    loop above on <code>document</code>.
+  </p>
+
   <h2 id="scroll">Scroll position</h2>
 
   <ul>

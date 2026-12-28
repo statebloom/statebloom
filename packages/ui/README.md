@@ -113,6 +113,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `switch`            | element           | `defineSwitch`, `switchControl`                                                                                                                                   | `sb-switch`         |
 | `tabs`              | element           | `defineTabs`, `tabs`                                                                                                                                              | `sb-tabs`           |
 | `textarea`          | element           | `defineTextarea`, `textarea`                                                                                                                                      | `sb-textarea`       |
+| `app-shell`         | element           | `defineAppShell`, `appShell`                                                                                                                                      | `sb-app-shell`      |
 | `badge`             | template, element | `badge`, `badgeClass`, `defineBadge`                                                                                                                              | `sb-badge`          |
 | `breadcrumb`        | template, element | `breadcrumb`, `breadcrumbClass`, `defineBreadcrumb`                                                                                                               | `sb-breadcrumb`     |
 | `button`            | template, element | `button`, `buttonClass`, `defineButton`                                                                                                                           | `sb-button`         |
@@ -125,6 +126,7 @@ Every one is exported from `@statebloom/ui` and from its subpath, `@statebloom/u
 | `pagination`        | template, element | `pagination`, `paginationRange`, `definePagination`                                                                                                               | `sb-pagination`     |
 | `progress`          | template, element | `progress`, `progressClass`, `defineProgress`                                                                                                                     | `sb-progress`       |
 | `reject-notice`     | template, element | `rejectNotice`, `rejectNoticeClass`, `rejectNoticeItemClass`, `defineRejectNotice`                                                                                | `sb-reject-notice`  |
+| `side-nav`          | element           | `defineSideNav`, `sideNav`                                                                                                                                        | `sb-side-nav`       |
 | `skeleton`          | template, element | `skeleton`, `skeletonClass`, `defineSkeleton`                                                                                                                     | `sb-skeleton`       |
 | `sparkline`         | template, element | `sparkline`, `SparklineOptions`, `defineSparkline`                                                                                                                | `sb-sparkline`      |
 | `spinner`           | template, element | `spinner`, `spinnerClass`, `defineSpinner`                                                                                                                        | `sb-spinner`        |
@@ -220,6 +222,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 
 | Tag                   | `:state()`                                           | `data-*`                                                                                                                                                                                                                                                                                                                                                                                                                      | Custom properties read                                                                                                                              | `size`         |
 | --------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
+| `sb-app-shell`        | none                                                 | `data-app-shell-toggle` `data-state` `data-app-shell-measure`                                                                                                                                                                                                                                                                                                                                                                 | `--sb-control-md` `--sb-target-min` `--spacing` `--app-shell-top`                                                                                   | none           |
 | `sb-avatar`           | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | `sm` `md` `lg` |
 | `sb-badge`            | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-radius-sm`                                                                                                                                    | none           |
 | `sb-breadcrumb`       | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
@@ -241,6 +244,7 @@ from the element sources (`node scripts/check-statebloom-generated.mjs --write`)
 | `sb-pagination`       | none                                                 | `data-disabled` `data-pagination-range` `data-current` `data-pagination-compact`                                                                                                                                                                                                                                                                                                                                              | none                                                                                                                                                | none           |
 | `sb-progress`         | none                                                 | `data-state`                                                                                                                                                                                                                                                                                                                                                                                                                  | `--sb-surface-muted` `--sb-accent-strong` `--sb-neutral-strong` `--sb-info-strong` `--sb-success-strong` `--sb-warning-strong` `--sb-danger-strong` | `sm` `md` `lg` |
 | `sb-reject-notice`    | none                                                 | `data-reject-id` `data-sb-reject-notice` `data-reason`                                                                                                                                                                                                                                                                                                                                                                        | none                                                                                                                                                | none           |
+| `sb-side-nav`         | none                                                 | `data-current`                                                                                                                                                                                                                                                                                                                                                                                                                | `--sb-target-min`                                                                                                                                   | none           |
 | `sb-skeleton`         | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | none                                                                                                                                                | none           |
 | `sb-slider`           | none                                                 | `data-slider-thumb` `data-slider-track` `data-slider-marks` `data-slider-mark` `data-value` `data-slider-mark-label` `data-thumb-index` `data-disabled` `data-dragging` `data-name`                                                                                                                                                                                                                                           | `--sb-target-min` `--sb-surface-muted` `--sb-accent-strong` `--spacing`                                                                             | none           |
 | `sb-sparkline`        | none                                                 | none                                                                                                                                                                                                                                                                                                                                                                                                                          | `--sb-surface-muted`                                                                                                                                | none           |
@@ -790,9 +794,11 @@ JavaScript, such as a `<link>` in the page.
 
 - It keeps room for elements whose size is known from their attributes and the tokens: `sb-avatar`,
   `sb-badge`, `sb-button`, `sb-card`, `sb-checkbox`, `sb-combobox`, `sb-date-picker`, `sb-file-input`, `sb-input`,
-  `sb-input-otp`, `sb-number-input`, `sb-progress`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
+  `sb-input-otp`, `sb-number-input`, `sb-progress`, `sb-side-nav`, `sb-skeleton`, `sb-slider`, `sb-spinner`, `sb-switch` and
   `sb-textarea` (not with `rows`). Button, badge and progress get none with `root-class`, nor does
   skeleton. A button or a badge gets its height; its width depends on its text.
+- It gives `sb-app-shell` its column where there is room. In a narrow one the links show above the page until
+  the element is defined, and then the button takes their place.
 - It hides the popup content you wrote in `sb-menu`, `sb-menubar`, `sb-context-menu`, `sb-popover`,
   `sb-tooltip` and `sb-select`. It hides nothing else. If the element is still not defined after ten
   seconds, the content shows again.
@@ -1895,6 +1901,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 
 | Element            | Attributes                                                                                                      | Properties only                                                      | Events                                                             |
 | ------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `sb-app-shell`     |                                                                                                                 |                                                                      |                                                                    |
 | `sb-avatar`        | `alt`, `src`, `initials`, `size`                                                                                |                                                                      |                                                                    |
 | `sb-badge`         | `tone`, `label`                                                                                                 |                                                                      |                                                                    |
 | `sb-breadcrumb`    | `label`                                                                                                         | **`items`**                                                          | `item-activate`, detail `{ item, index }`; cancel to stop the link |
@@ -1907,6 +1914,7 @@ stays where it was. A property assigned before the tag is defined is applied whe
 | `sb-pagination`    | **`page`**, **`page-count`**, `sibling-count`, `label`                                                          | `pageLabel`, `compactPageLabel`                                      | `page-change`, detail `{ page }`                                   |
 | `sb-progress`      | `label`, `value`, `max`, `indeterminate`, `size`, `tone`                                                        |                                                                      |                                                                    |
 | `sb-reject-notice` |                                                                                                                 | **`rejects`**, **`store`**, **`reapply`**, `describe`, `returnFocus` |                                                                    |
+| `sb-side-nav`      |                                                                                                                 |                                                                      |                                                                    |
 | `sb-skeleton`      | `shape`                                                                                                         |                                                                      |                                                                    |
 | `sb-sparkline`     | `label`, **`color`**                                                                                            | **`data`**                                                           |                                                                    |
 | `sb-spinner`       | `label`, `size`                                                                                                 |                                                                      |                                                                    |
@@ -1963,6 +1971,44 @@ empty when the page opens.
 Both speak through the shared live regions of `announce()` from `@statebloom/view`, since a live region
 that enters the page together with its text is often not read. An application whose first announcement
 comes right after it starts calls `mountAnnouncer()` from `@statebloom/view/announcer` at startup.
+
+## `app-shell` and `side-nav`: the frame of an application
+
+`<sb-app-shell>` lays out landmarks you write, as its direct children: a `<header>`, a `<nav>` with a name, and
+your `<main>` right after the `<nav>`. Any other child takes a full row.
+
+```html
+<sb-app-shell>
+  <header>Acme</header>
+  <nav aria-label="Main">
+    <sb-side-nav>
+      <ul>
+        <li><a href="/" aria-current="page">Home</a></li>
+        <li>
+          <details>
+            <summary>Reports</summary>
+            <ul>
+              <li><a href="/reports/sales">Sales</a></li>
+            </ul>
+          </details>
+        </li>
+      </ul>
+    </sb-side-nav>
+  </nav>
+  <main id="main" tabindex="-1">…</main>
+</sb-app-shell>
+```
+
+- The `<nav>` is a column of 15rem while the shell is at least 48rem wide. Below that, a button in the header
+  opens the same `<nav>` as a panel at the inline start. No child is moved or replaced.
+- The panel is not modal. It closes on Escape, on a press outside, on a followed link and when focus goes
+  elsewhere. Focus in the `<nav>` goes to the button when the `<nav>` is hidden.
+- `<sb-side-nav>` styles your list. It marks the link that has `aria-current="page"` with `data-current` and
+  opens the groups around it. Your application sets `aria-current`, in each page or after each navigation of
+  its router.
+- The shell sets `popover` on the `<nav>`, and an `id` if it has none. Do not use `popover` there yourself.
+  The menu button scrolls with the page, so a `<header>` with `position: sticky` would lose it.
+- In a lit template, `appShell({}, …children)` and `sideNav({}, …children)` return the tags.
 
 ## `callout`: a message that stays in the page
 

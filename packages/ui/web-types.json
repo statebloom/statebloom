@@ -8,6 +8,48 @@
     "html": {
       "elements": [
         {
+          "name": "sb-app-shell",
+          "description": "Default tag registered by `defineAppShell()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
+              {
+                "name": "messages",
+                "description": "Overrides the built-in text for this element.",
+                "type": "Partial<AppShellMessages> | undefined"
+              },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ]
+          }
+        },
+        {
           "name": "sb-avatar",
           "description": "Default tag registered by `defineAvatar()`. The tag is configurable — pass a different value to the factory to override it.",
           "attributes": [
@@ -3766,6 +3808,43 @@
                 "description": "Classes for the root the element renders.",
                 "type": "string | undefined"
               },
+              {
+                "name": "testId",
+                "description": "The `data-testid` of the root the element renders.",
+                "type": "string | undefined"
+              },
+              {
+                "name": "updateComplete",
+                "description": "Resolves after the pending render.",
+                "type": "Promise<void>",
+                "read-only": true
+              }
+            ]
+          }
+        },
+        {
+          "name": "sb-side-nav",
+          "description": "Default tag registered by `defineSideNav()`. The tag is configurable — pass a different value to the factory to override it.",
+          "attributes": [
+            {
+              "name": "test-id",
+              "description": "The `data-testid` of the root the element renders.",
+              "value": {
+                "kind": "plain",
+                "type": "string"
+              }
+            },
+            {
+              "name": "defer-hydration",
+              "description": "Keeps the element inactive until the attribute is removed.",
+              "value": {
+                "kind": "no-value",
+                "type": "boolean"
+              }
+            }
+          ],
+          "js": {
+            "properties": [
               {
                 "name": "testId",
                 "description": "The `data-testid` of the root the element renders.",

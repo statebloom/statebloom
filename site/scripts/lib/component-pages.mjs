@@ -40,6 +40,12 @@ export const COMPONENT_MAP = {
       ],
     },
   },
+  'app-shell': {
+    elements: ['sb-app-shell'],
+    exports: { '@statebloom/ui/app-shell': ['appShell', 'defineAppShell', 'AppShellOptions'] },
+    related: ['side-nav', 'drawer'],
+    height: 640,
+  },
   avatar: {
     elements: ['sb-avatar'],
     exports: { '@statebloom/ui/avatar': ['defineAvatar', 'avatar'] },
@@ -376,6 +382,11 @@ export const COMPONENT_MAP = {
     },
     height: 480,
     related: ['combobox'],
+  },
+  'side-nav': {
+    elements: ['sb-side-nav'],
+    exports: { '@statebloom/ui/side-nav': ['sideNav', 'defineSideNav', 'SideNavOptions'] },
+    related: ['app-shell', 'breadcrumb'],
   },
   skeleton: {
     elements: ['sb-skeleton'],

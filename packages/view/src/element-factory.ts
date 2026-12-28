@@ -91,13 +91,14 @@ class OptionsDirective extends Directive {
 
 const applyOptions = directive(OptionsDirective);
 
-/** `<tag ${…}></tag>` per tag. Lit identifies a template by this array, so it is made once. */
+/** `<tag ${…}></tag>` per tag, or `<tag ${…}>${…}</tag>` where the children are the element's content.
+ * Lit identifies a template by this array, so it is made once. */
 const templates = new Map<string, TemplateStringsArray>();
 
-function stringsFor(tag: string): TemplateStringsArray {
+function stringsFor(tag: string, content: boolean): TemplateStringsArray {
   let strings = templates.get(tag);
   if (strings === undefined) {
-    const raw = [`<${tag} `, `></${tag}>`];
+    const raw = `<${tag} |>${content ? '|' : ''}</${tag}>`.split('|');
     strings = Object.assign([...raw], { raw });
     templates.set(tag, strings);
   }
@@ -112,18 +113,23 @@ function stringsFor(tag: string): TemplateStringsArray {
  * export const meter = elementFactory(MeterElement, 'meter');
  * // meter({ label: 'Disk', value: 40, onChange: (value) => save(value) })
  * ```
+ *
+ * What follows the options is rendered inside the tag, for an element whose declaration says
+ * `children: 'content'`. Any other element ignores it.
  */
 export function elementFactory<D extends AnyElementDeclaration>(
   element: Pick<DeclaredElementClass<D>, 'declaration'> &
     (new () => HTMLElement & ElementOptions<D>),
   name: string
-): (options: FactoryOptions<D>) => TemplateResult {
+): (options: FactoryOptions<D>, ...children: readonly unknown[]) => TemplateResult {
   let definition: ResolvedDeclaration | undefined;
-  return (options) => {
+  return (options, ...children) => {
     definition ??= resolveDeclaration(element.declaration);
+    const content = definition.declaration.children === 'content';
     return html(
-      stringsFor(registeredTag(element, name)),
-      applyOptions(definition, options as Options)
+      stringsFor(registeredTag(element, name), content),
+      applyOptions(definition, options as Options),
+      ...(content ? [children] : [])
     );
   };
 }

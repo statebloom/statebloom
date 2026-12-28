@@ -3,6 +3,7 @@
     "events": ["change", "input"],
     "parts": ["sb-accordion-item", "sb-accordion-panel", "sb-accordion-trigger"]
   },
+  "sb-app-shell": {},
   "sb-avatar": {},
   "sb-badge": {},
   "sb-breadcrumb": { "events": ["item-activate"] },
@@ -37,6 +38,7 @@
     "events": ["change", "input"],
     "parts": ["sb-select-content", "sb-select-item", "sb-select-trigger"]
   },
+  "sb-side-nav": {},
   "sb-skeleton": {},
   "sb-slider": { "events": ["change", "input"] },
   "sb-sparkline": {},

@@ -6,6 +6,7 @@ import type { MessageCatalog } from './messages.js';
 const changes = (count: number): string => (count === 1 ? '1 Änderung' : `${count} Änderungen`);
 
 export const de: MessageCatalog = {
+  appShell: { menu: 'Menü' },
   breadcrumb: { label: 'Navigationspfad' },
   callout: {
     destructive: 'Fehler',

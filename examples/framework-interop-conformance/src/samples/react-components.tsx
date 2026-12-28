@@ -49,9 +49,24 @@ const email = user.email;
 const filtering = false;
 const online = true;
 const page = 1;
+const path = '/';
 const percent = 30;
 const section = 'files';
 const volume = 40;
+export const AppShell = () => (
+  // docgen-example:start app-shell
+  <sb-app-shell>
+    <header>{project.name}</header>
+    <nav aria-label="Main">
+      <a href="/">Home</a>
+    </nav>
+    <main id="main" tabIndex={-1}>
+      <h1>{task.title}</h1>
+    </main>
+  </sb-app-shell>
+  // docgen-example:end app-shell
+);
+
 export const Avatar = () => (
   // docgen-example:start avatar
   <sb-avatar alt={member.name} initials={member.initials} src={member.photo} />
@@ -278,6 +293,24 @@ export const RejectNotice = () => (
   // docgen-example:start reject-notice
   <sb-reject-notice reapply={reapply} rejects={rejects} store={store} />
   // docgen-example:end reject-notice
+);
+
+export const SideNav = () => (
+  // docgen-example:start side-nav
+  <nav aria-label="Main">
+    <sb-side-nav>
+      <ul>
+        {trail.map(({ href, label }) => (
+          <li key={href}>
+            <a aria-current={href === path ? 'page' : undefined} href={href}>
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </sb-side-nav>
+  </nav>
+  // docgen-example:end side-nav
 );
 
 export const Skeleton = () => (

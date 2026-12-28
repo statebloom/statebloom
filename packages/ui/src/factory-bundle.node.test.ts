@@ -42,6 +42,7 @@ const view = (entry: string, name: string, ...holds: string[]): Factory => ({
 
 /** By tag. `<sb-overlay>` has no factory: `dialog()` and `drawer()` open it. */
 const FACTORIES: Record<string, Factory> = {
+  'sb-app-shell': ui('appShell', 'AppShellElement'),
   'sb-avatar': ui('avatar', 'AvatarElement'),
   'sb-badge': ui('badge'),
   'sb-breadcrumb': ui('breadcrumb'),
@@ -70,6 +71,7 @@ const FACTORIES: Record<string, Factory> = {
   'sb-pagination': ui('pagination'),
   'sb-progress': ui('progress'),
   'sb-reject-notice': ui('rejectNotice'),
+  'sb-side-nav': ui('sideNav', 'SideNavElement'),
   'sb-skeleton': ui('skeleton'),
   'sb-slider': ui('slider', 'SliderElement'),
   'sb-sparkline': ui('sparkline'),

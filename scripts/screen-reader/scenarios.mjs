@@ -682,6 +682,62 @@ export const SCENARIOS = {
       { dom: activeIs('Remove Plan of the second floor.pdf'), hear: ['Plan of the second floor'] }
     ),
   ],
+  'app-shell': [
+    reading('the landmarks, the links and the current page are read', [read()], {
+      lines: [
+        ['Overview', say.link, say.currentPage],
+        ['Tasks', say.link],
+        ['Menu', say.button],
+        ['Overview', h4],
+      ],
+    }),
+    operation('Tab reaches each link, the group and the menu button', [tour()], {
+      stops: [
+        ['Overview', say.link, say.currentPage],
+        ['Tasks', say.link],
+        ['Reports', say.collapsed],
+        ['Menu', say.button, say.collapsed],
+      ],
+    }),
+    overlay(
+      'Enter on the button says that it is expanded',
+      [focus('button|Menu'), press('Enter')],
+      {
+        dom: stateIs('aria-expanded', 'true'),
+        hear: [say.expanded],
+      }
+    ),
+    overlay('Tab goes into the panel', [press('Tab')], {
+      dom: activeIs('Overview'),
+      hear: ['Overview', say.link],
+    }),
+    overlay('Escape closes it and goes back to the button', [escape()], {
+      dom: activeIs('Menu'),
+      hear: ['Menu', say.button],
+    }),
+  ],
+  'side-nav': [
+    reading('the list is read with its links, its groups and the current page', [read()], {
+      lines: [
+        ['Overview', say.link],
+        ['Reports', say.expanded],
+        ['Progress', say.link, say.currentPage],
+        ['Settings', say.collapsed],
+      ],
+    }),
+    operation('Tab reaches each link and group with its state', [tour()], {
+      stops: [
+        ['Overview', say.link],
+        ['Reports', say.expanded],
+        ['Progress', say.link, say.currentPage],
+        ['Settings', say.collapsed],
+        ['Profile', say.link, say.currentPage],
+      ],
+    }),
+    operation('Enter opens a group', [focus('summary|Settings'), press('Enter')], {
+      hear: [say.expanded],
+    }),
+  ],
   callout: [
     reading('the tone, the title and the text are read', [read()], {
       lines: [

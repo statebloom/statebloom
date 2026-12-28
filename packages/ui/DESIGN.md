@@ -42,6 +42,39 @@ The panel's padding applies only while it is open. The primitive writes `padding
 collapsed panel (its `content-visibility: hidden` does not contain padding) and clears it on expand,
 so the class padding returns with the content.
 
+## app-shell.ts
+
+**The same `<nav>` in both forms.** A drawer would have to take the author's `<nav>` in, and an element never
+moves a node it did not create (ADR-0041 §4). `popover` works in place. The panel is not modal: the page
+behind it can be reached, so the panel closes when focus goes elsewhere (WCAG 2.4.11).
+
+**The button comes before the `<header>`.** The nodes an element adds come after the author's children
+everywhere else. Here that would put the button after `<main>` in the Tab order, although it is at the top.
+With the button before the header, Tab goes from the skip link to the button, into the open panel, and on to
+the header.
+
+**The header leaves room for the button.** The button is laid over the start of the header in a box without
+height, so the header's background and line go across the whole width. A header with `position: sticky` would
+stay while the button scrolls away, which the docs say.
+
+**One source for the breakpoint.** A container query cannot style the container itself, and script that
+compares widths has to know the size of a `rem` and hears nothing when it changes. So CSS computes an empty
+box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. `pre-upgrade.css` cannot
+ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
+`app-shell.browser.test.ts` compares the two at the breakpoint.
+
+**The column comes back 20px later than it goes.** Hiding the column can make the page short enough to lose
+its scrollbar. The shell is then wider by that scrollbar. At one breakpoint for both directions it would
+change its form again and again.
+
+**Focus.** The button takes the focus before the `<nav>` is hidden, since a browser drops focus from a hidden
+element to `<body>`. When the column comes back, the browser closes the popover and moves the focus to the
+button, which goes away, so the shell puts it back on the link that had it. If the button itself had the
+focus, the `<nav>` takes it.
+
+**No modes and no options.** The application writes the three landmarks, so their names and ids are its own.
+Icons without text in place of the column would hide the names of the links. That is another design.
+
 ## breadcrumb.ts
 
 Breadcrumb uses a template function because its whole render is a pure function of the
@@ -981,6 +1014,20 @@ Disabled is muted text, never opacity. Under forced colors a disabled item adds 
 border instead, because a struck-through value reads as a removed value. Items keep the block floor
 from `target-size.ts`. Only the chevron's `rotate` and `translate` transition, and
 `motion-reduce:after:transition-none` removes that.
+
+## side-nav.ts
+
+**`data-current` beside `aria-current`.** The application writes `aria-current="page"`, and the element
+copies it, because ARIA is no styling hook here (ADR-0008 §9). One `MutationObserver` follows it, so a router
+only sets the attribute.
+
+**The bar is a border on the current link alone.** A transparent border on the others would keep the text
+aligned, but forced colors draw a transparent border as a visible one. The current link has less padding
+instead.
+
+**Groups are `<details>`.** They work before and without scripts, and a search in the page can open them. The
+element opens the groups around a link when it becomes the current one. It closes none, and leaves a group the
+user closed as it is.
 
 ## slider.ts
 

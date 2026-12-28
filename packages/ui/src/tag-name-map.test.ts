@@ -3,6 +3,7 @@
 // proves `createElement` returns an upgraded instance of the class the map names.
 import './test-setup.js';
 import { describe, expect, it } from 'vitest';
+import type { AppShellElement } from './app-shell.js';
 import type { AvatarElement } from './avatar.js';
 import type { BadgeElement } from './badge.js';
 import type { BreadcrumbElement } from './breadcrumb.js';
@@ -17,6 +18,7 @@ import type { ItemElement } from './item.js';
 import type { PaginationElement } from './pagination.js';
 import type { ProgressElement } from './progress.js';
 import type { RejectNoticeElement } from './reject-notice.js';
+import type { SideNavElement } from './side-nav.js';
 import type { SkeletonElement } from './skeleton.js';
 import type { SparklineElement } from './sparkline.js';
 import type { SpinnerElement } from './spinner.js';
@@ -39,6 +41,8 @@ type Equals<A, B> =
 describe('HTMLElementTagNameMap', () => {
   it('every default-prefix tag resolves to its element class', () => {
     const checks: readonly boolean[] = [
+      true satisfies Equals<HTMLElementTagNameMap['sb-app-shell'], AppShellElement>,
+      true satisfies Equals<HTMLElementTagNameMap['sb-side-nav'], SideNavElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-avatar'], AvatarElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-badge'], BadgeElement>,
       true satisfies Equals<HTMLElementTagNameMap['sb-breadcrumb'], BreadcrumbElement>,

@@ -72,6 +72,21 @@ const grid = {
 
 const rows: readonly Row[] = [
   {
+    english: 'Menu',
+    german: 'Menü',
+    html: '<nav aria-label="Main"></nav><main></main>',
+    // This page has no stylesheet to make the shell a box, and a narrow one.
+    open: (el) => {
+      el.style.display = 'block';
+      el.querySelector<HTMLElement>('[data-app-shell-measure]')!.style.width = '0';
+      el.setAttribute('test-id', 'narrow');
+    },
+    own: { menu: 'Pages' },
+    ownText: 'Pages',
+    read: label('button'),
+    tag: 'sb-app-shell',
+  },
+  {
     options: { items: [{ href: '/', label: 'Home' }] },
     english: 'Breadcrumb',
     german: 'Navigationspfad',

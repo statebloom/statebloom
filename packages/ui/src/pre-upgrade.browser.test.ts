@@ -29,10 +29,12 @@ const LIMIT = 8;
 
 /**
  * Elements whose size is not known before they are defined; `pre-upgrade.ts` says why for each. A
- * skeleton with a class of the page has the size that class gives it.
+ * skeleton with a class of the page has the size that class gives it. A narrow shell shows its links
+ * until it is defined, and then hides them.
  */
 const UNRESERVED = [
   'sb-accordion',
+  '[data-narrow-shell]',
   'sb-breadcrumb',
   'sb-callout',
   'sb-checkbox-group',

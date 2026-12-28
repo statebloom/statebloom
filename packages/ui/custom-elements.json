@@ -3,6 +3,93 @@
   "modules": [
     {
       "kind": "javascript-module",
+      "path": "src/app-shell.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "AppShellElement",
+          "tagName": "sb-app-shell",
+          "description": "Default tag registered by `defineAppShell()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "DeclaredElement"
+          },
+          "attributes": [
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "messages",
+              "type": {
+                "text": "Partial<AppShellMessages> | undefined"
+              },
+              "description": "Overrides the built-in text for this element."
+            },
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--sb-control-md"
+            },
+            {
+              "name": "--sb-target-min"
+            },
+            {
+              "name": "--spacing"
+            },
+            {
+              "name": "--app-shell-top"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-app-shell",
+          "declaration": {
+            "name": "AppShellElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
       "path": "src/avatar.ts",
       "declarations": [
         {
@@ -5405,6 +5492,76 @@
           "name": "sb-reject-notice",
           "declaration": {
             "name": "RejectNoticeElement"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "src/side-nav.ts",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "name": "SideNavElement",
+          "tagName": "sb-side-nav",
+          "description": "Default tag registered by `defineSideNav()`. The tag is configurable — pass a different value to the factory to override it.",
+          "superclass": {
+            "name": "DeclaredElement"
+          },
+          "attributes": [
+            {
+              "name": "test-id",
+              "type": {
+                "text": "string"
+              },
+              "description": "The `data-testid` of the root the element renders.",
+              "fieldName": "testId"
+            },
+            {
+              "name": "defer-hydration",
+              "type": {
+                "text": "boolean"
+              },
+              "description": "Keeps the element inactive until the attribute is removed."
+            }
+          ],
+          "members": [
+            {
+              "kind": "field",
+              "name": "testId",
+              "type": {
+                "text": "string | undefined"
+              },
+              "description": "The `data-testid` of the root the element renders."
+            },
+            {
+              "kind": "field",
+              "name": "updateComplete",
+              "type": {
+                "text": "Promise<void>"
+              },
+              "description": "Resolves after the pending render.",
+              "readonly": true
+            }
+          ],
+          "events": [],
+          "slots": [],
+          "cssParts": [],
+          "cssProperties": [
+            {
+              "name": "--sb-target-min"
+            }
+          ],
+          "cssStates": []
+        }
+      ],
+      "exports": [
+        {
+          "kind": "custom-element-definition",
+          "name": "sb-side-nav",
+          "declaration": {
+            "name": "SideNavElement"
           }
         }
       ]
