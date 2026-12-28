@@ -109,8 +109,10 @@ export interface CalloutOptions extends Omit<
   readonly headingLevel?: EmptyStateHeadingLevel | undefined;
 }
 
-// `overflow-wrap: anywhere` lets a long word break, and lets the flex column shrink below it.
-const calloutBase = `relative flex items-start gap-3 border ${INLINE_MESSAGE_CLASS} [overflow-wrap:anywhere] print:break-inside-avoid`;
+// `overflow-wrap: anywhere` lets a long word break, and lets the flex column shrink below it. A column
+// narrower than its basis takes a row of its own: beside the glyph and the close button, large text in a
+// wide font would leave no room for a button.
+const calloutBase = `relative flex flex-wrap items-start gap-3 border ${INLINE_MESSAGE_CLASS} [overflow-wrap:anywhere] print:break-inside-avoid`;
 
 // The families of `badge()` and `card()`, with the border styles that tell the tones apart where the
 // colours are gone.
@@ -200,7 +202,7 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
       ${ref(this.announce ? announcesContent(ANNOUNCED_PARTS) : undefined)}
     >
       ${calloutGlyph(tone)}
-      <div class="min-w-0 flex-1">
+      <div class="min-w-0 grow basis-24">
         <span class="sr-only" data-callout-text>${messages[tone]}</span>
         ${calloutHeading(this.headingLevel as EmptyStateHeadingLevel | undefined, this.heading!)}
         ${
@@ -222,7 +224,7 @@ export class CalloutElement extends /* @__PURE__ */ declaredElement(calloutDecla
         this.dismissible
           ? button(
               {
-                class: 'shrink-0 print:hidden',
+                class: 'ms-auto shrink-0 print:hidden',
                 label: messages.dismiss,
                 onClick: this.#dismiss,
                 size: 'sm',

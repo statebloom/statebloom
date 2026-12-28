@@ -212,6 +212,12 @@ host's. Focus moves when it was inside the callout or on nothing: WebKit does no
 clicked, so after a click there is no focus to lose and `<body>` would be left. The places are found before
 `dismiss` is fired, because a listener may remove the callout.
 
+**Narrow with large text.** The glyph, the close button and the padding grow with the text, and at 320 px
+and 200% they leave the text column about a button's width, less in a wide font. So the box wraps: a column
+narrower than its basis takes the whole width, under the glyph, and the close button follows it at the
+end, in the order of Tab. A container query was not used, since `container-type` makes the box's intrinsic
+width zero.
+
 ## card.ts
 
 A region is a child of the card with a hook attribute, and the card styles it with a variant on its own

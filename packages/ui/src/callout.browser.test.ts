@@ -70,6 +70,7 @@ main { display: flex; flex-direction: column; gap: 8px; }
 .large { font-size: 200%; }
 .large * { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important; }
 .large p { margin-bottom: 2em !important; }
+.wide * { letter-spacing: 0.5em !important; }
 `;
 
 /** The same words in each tone, so that only the tone can tell them apart. */
@@ -110,6 +111,12 @@ beforeAll(async () => {
       '/pictures': pageOf(tones),
       '/narrow': pageOf(narrow, 'class="large"'),
       '/narrow-rtl': pageOf(narrow, 'class="large" dir="rtl"'),
+      // Wider letters than any system font, so that the room a button needs does not depend on the fonts
+      // of the machine.
+      '/narrow-wide': pageOf(narrow, 'class="large wide"'),
+      '/long': pageOf(
+        `<sb-callout dismissible heading="Title" description="${'Some text. '.repeat(40)}"></sb-callout>`
+      ),
       '/bundle.js': code,
       '/page.css': pageCss,
       '/styles.css': readFileSync(resolve(here, '../styles.css')),
@@ -235,7 +242,20 @@ describe.each<[string, BrowserType]>([
     await page.context().close();
   });
 
-  it.each(['/narrow', '/narrow-rtl'])(
+  it('keeps a long text between the glyph and the close button where there is room', async () => {
+    const page = await open('/long');
+    const [glyph, column, close] = await Promise.all(
+      ['[data-tone] > svg', '[data-tone] > div', '[data-tone] > button'].map(
+        async (selector) => (await page.locator(selector).boundingBox())!
+      )
+    );
+    expect(column!.x).toBeGreaterThan(glyph!.x + glyph!.width);
+    expect(column!.x + column!.width).toBeLessThan(close!.x);
+    expect(column!.y).toBeLessThan(glyph!.y + glyph!.height);
+    await page.context().close();
+  });
+
+  it.each(['/narrow', '/narrow-rtl', '/narrow-wide'])(
     'fits a long word and two buttons at 320 px with large, spaced text (%s)',
     async (path) => {
       const page = await open(path, { viewport: { width: 320, height: 700 } });
