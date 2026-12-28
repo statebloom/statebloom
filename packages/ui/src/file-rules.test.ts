@@ -23,6 +23,11 @@ it.each([
   [999, '999 bytes'],
   [1500, '1.5 kB'],
   [5_000_000, '5 MB'],
+  // Just under a unit: the unit fits what is shown after rounding.
+  [999_949, '999.9 kB'],
+  [999_950, '1 MB'],
+  [999_999, '1 MB'],
+  [999_999_999, '1 GB'],
   [5e12, '5,000 GB'],
 ])('shows %i bytes as %s', (bytes, text) => expect(formatSize(bytes, 'en')).toBe(text));
 
