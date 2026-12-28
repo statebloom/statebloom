@@ -279,7 +279,9 @@ a third visible step.
 
 The APG checkbox pattern lists only Space, matching the native checkbox, on which Enter does not
 toggle and, inside a form, submits it. `<sb-checkbox>` cancels the button's native Enter click and
-calls `requestSubmit()` on the associated form. Toggling on Enter would make `<sb-checkbox>` behave unlike the
+clicks the form's default button, the first submit button, as the browser does for a native control: a
+disabled or loading one submits nothing, and `event.submitter` is the button. A form without one gets
+`requestSubmit()`. Toggling on Enter would make `<sb-checkbox>` behave unlike the
 control it stands in for, so this is the one keyboard difference from `switch.ts`.
 
 The indicator glyphs are drawn in CSS because the `design-token-inline-svg` guardrail in
