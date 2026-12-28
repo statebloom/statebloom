@@ -782,6 +782,14 @@ describe('focus across a navigation, in a real browser', () => {
   );
 });
 
+/** The part of the bundled router these tests drive. */
+interface RouterUnderTest {
+  bindUrlCodec: typeof import('./urlCodec.js').bindUrlCodec;
+  createHistoryNavigator: typeof import('./navigator.js').createHistoryNavigator;
+  createNavigationApiNavigator: typeof import('./navigator.js').createNavigationApiNavigator;
+  urlCodec: typeof import('./urlCodec.js').urlCodec;
+}
+
 describe('bindUrlCodec on a path that starts with two slashes, in a real browser', () => {
   it.each(['createHistoryNavigator', 'createNavigationApiNavigator'] as const)(
     '%s: update() changes the query and keeps the path',
@@ -789,11 +797,12 @@ describe('bindUrlCodec on a path that starts with two slashes, in a real browser
       await page.goto(`${origin}//x?page=3`, { timeout: scaled(30_000) });
       await page.waitForFunction(() => 'routerUnderTest' in globalThis);
       const location = await page.evaluate(async (create) => {
-        const under = (globalThis as unknown as { routerUnderTest: any }).routerUnderTest;
+        const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest })
+          .routerUnderTest;
         const codec = under.urlCodec({
           page: {
             key: 'page',
-            schema: { safeParse: (data: unknown) => ({ success: true, data }) },
+            schema: { safeParse: (data: unknown) => ({ success: true, data }) } as never,
             encode: (value: string) => value,
             samples: ['1'],
           },
@@ -814,7 +823,8 @@ describe('a blob: URL or a URL with credentials on the page origin, in a real br
     '%s throws and leaves history.state as it was',
     async (create) => {
       const result = await page.evaluate((create) => {
-        const under = (globalThis as unknown as { routerUnderTest: any }).routerUnderTest;
+        const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest })
+          .routerUnderTest;
         const nav = under[create]();
         const state = () => JSON.stringify(window.history.state);
         const before = state();
@@ -837,4 +847,16 @@ describe('a blob: URL or a URL with credentials on the page origin, in a real br
       expect(result).toEqual({ thrown: Array(4).fill('TypeError'), isUnchanged: true });
     }
   );
+});
+
+describe('createHistoryNavigator — a fragment naming an <a name> anchor, in a real browser', () => {
+  it('moves focus to the anchor', async () => {
+    const focused = await page.evaluate(async () => {
+      const under = (globalThis as unknown as { routerUnderTest: RouterUnderTest }).routerUnderTest;
+      under.createHistoryNavigator().navigate('#legacy');
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      return document.activeElement?.getAttribute('name') ?? document.activeElement?.tagName;
+    });
+    expect(focused).toBe('legacy');
+  });
 });
