@@ -2,6 +2,7 @@
 // show instead of the generic save-failed string, so a server field error (409/422) can reach the
 // field it names.
 import { afterEach, describe, expect, it } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { html, type TemplateResult } from 'lit-html';
 import { defineElement } from '../define-element.js';
 import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
@@ -141,5 +142,64 @@ describe('FormAssociatedElement — commit failures', () => {
 
     expect(summaryText(element)).toBe('Changes were not saved. Review the form and try again.');
     expect(element.matches(':state(loading)')).toBe(false);
+  });
+});
+
+/** Two fields the user types into; `title` validates live, and an empty one is invalid. */
+class LiveCommitErrorProbe extends CommitErrorProbe {
+  protected override liveValidatedFields(): readonly string[] {
+    return ['title'];
+  }
+
+  protected override parseDraft(draft: TitleDraft): FormSchemaResult<TitleDraft> {
+    return draft.title === ''
+      ? { error: { issues: [{ message: 'Enter a title.', path: ['title'] }] }, success: false }
+      : super.parseDraft(draft);
+  }
+
+  protected override template(): TemplateResult {
+    const edit = ({ target }: Event): void => {
+      const { name, value } = target as HTMLInputElement;
+      this.updateDraft({ [name]: value });
+    };
+    return html`${this.validationSummary()}
+      <input aria-label="Title" name="title" .value=${this.draft.title} @input=${edit} />
+      <input aria-label="Note" name="note" @input=${edit} />`;
+  }
+}
+defineElement('sb-live-commit-error-probe', LiveCommitErrorProbe);
+
+describe('FormAssociatedElement — a commit error on a live-validated field', () => {
+  async function mountRefused() {
+    const element = mount(new LiveCommitErrorProbe());
+    element.mapFailure = () => [{ message: 'Title already used', path: ['title'] }];
+    await element.submitNow();
+    const input = (name: string): HTMLInputElement => element.querySelector(`[name="${name}"]`)!;
+    return { element, note: input('note'), title: input('title') };
+  }
+
+  it('stays when focus leaves the field and when another field is edited', async () => {
+    const { element, note, title } = await mountRefused();
+    expect(document.activeElement).toBe(title);
+
+    title.blur();
+    expect(summaryText(element)).toBe('Title already used');
+
+    await userEvent.fill(note, 'x');
+    expect(summaryText(element)).toBe('Title already used');
+    expect(title.getAttribute('aria-invalid')).toBe('true');
+    expect(element.validity.valid).toBe(false);
+  });
+
+  it('goes when its own field is edited, and a parse error takes its place', async () => {
+    const { element, title } = await mountRefused();
+
+    await userEvent.fill(title, '');
+    expect(summaryText(element)).toBe('Enter a title.');
+
+    await userEvent.fill(title, 'Another plan');
+    expect(summaryText(element)).toBe('');
+    expect(title.hasAttribute('aria-invalid')).toBe(false);
+    expect(element.validity.valid).toBe(true);
   });
 });

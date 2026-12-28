@@ -836,9 +836,10 @@ export abstract class FormAssociatedElement<
   };
 
   /** Re-run `parseDraft` and reconcile only the touched (live) fields' errors against the result:
-   * each touched field's error is set if it is invalid, cleared if it is valid. Untouched fields (and
-   * form-level issues, which surface only on submit) are left as they are. Renders are the caller's
-   * responsibility. A no-op until at least one field has been touched. */
+   * each touched field's error is set if it is invalid, cleared if it is valid. An error of a failed
+   * commit stays while the field is valid: `parseDraft` did not raise it and cannot say that it is
+   * gone. Untouched fields (and form-level issues, which surface only on submit) are left as they are.
+   * Renders are the caller's responsibility. A no-op until at least one field has been touched. */
   private refreshTouchedValidation(): void {
     if (this.touchedFields.size === 0 || !this.draftValue) {
       return;
@@ -858,7 +859,7 @@ export abstract class FormAssociatedElement<
       const issue = issuesByField.get(field);
       if (issue) {
         this.validationIssuesByField.set(field, { issue, source: 'parse' });
-      } else {
+      } else if (this.validationIssuesByField.get(field)?.source === 'parse') {
         this.validationIssuesByField.delete(field);
       }
     }
