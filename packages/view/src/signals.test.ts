@@ -6,6 +6,7 @@ import {
   computed,
   effect,
   getNodeName,
+  inspectNode,
   on,
   onCleanup,
   readonly,
@@ -2890,5 +2891,91 @@ describe('seeded differential check of throwing graphs', () => {
 
   it('the same holds when computeds catch what a source throws', () => {
     for (let seed = 1; seed <= SEEDS; seed++) check(seed, true);
+  });
+});
+
+describe('a cleanup that throws does not strand the others of its scope', () => {
+  const boom = (): never => {
+    throw new Error('cleanup boom');
+  };
+
+  it('disposing a parent still stops the child effect registered after the throwing cleanup', () => {
+    const source = signal(0);
+    const log: string[] = [];
+    const stop = effect(() => {
+      onCleanup(boom);
+      effect(() => void log.push(`child ${source()}`));
+      return () => log.push('returned');
+    });
+    expect(stop).toThrow('cleanup boom');
+    source.set(1);
+    expect(log).toEqual(['child 0', 'returned']);
+  });
+
+  it('a re-run of the parent stops the child of its last run, and stop() the one of the next', () => {
+    const trigger = signal(0);
+    const source = signal(0);
+    let childRuns = 0;
+    const stop = effect(() => {
+      if (trigger() === 0) onCleanup(boom);
+      effect(() => {
+        source();
+        childRuns++;
+      });
+    });
+    expect(() => trigger.set(1)).toThrow('cleanup boom');
+    source.set(1);
+    expect(childRuns).toBe(1);
+    trigger.set(2); // runs the body the failed cleanup kept from running
+    source.set(2);
+    expect(childRuns).toBe(3);
+    stop();
+    source.set(3);
+    expect(childRuns).toBe(3);
+  });
+
+  it('disposing a computed stops its child effect and unlinks it from its sources', () => {
+    const source = signal(0);
+    let childRuns = 0;
+    const c = computed(() => {
+      onCleanup(boom);
+      effect(() => {
+        source();
+        childRuns++;
+      });
+      return source();
+    });
+    const stopReader = effect(() => void c());
+    expect(() => c.dispose()).toThrow('cleanup boom');
+    source.set(1);
+    expect(childRuns).toBe(1);
+    expect(inspectNode(source)?.dependents).toEqual([]);
+    stopReader();
+  });
+
+  it('several failures reach the caller as one AggregateError, in the order the cleanups ran', () => {
+    const stop = effect(() => {
+      onCleanup(() => {
+        throw new Error('first');
+      });
+      onCleanup(() => {
+        throw new Error('second');
+      });
+      return () => {
+        throw new Error('returned');
+      };
+    });
+    let caught: unknown;
+    try {
+      stop();
+    } catch (err) {
+      caught = err;
+    }
+    expect(caught).toBeInstanceOf(AggregateError);
+    expect((caught as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+      'first',
+      'second',
+      'returned',
+    ]);
   });
 });

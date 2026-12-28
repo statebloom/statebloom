@@ -461,15 +461,31 @@ function attach(node: ComputedNode): void {
   }
 }
 
-/** Run and clear a reaction's `onCleanup()`-registered cleanups, in registration order. Shared by
- * `effect()` (before each re-run and on dispose) and `computed()` (before each recompute and on
- * dispose) so both mirror the same shape. Cleared before running so a cleanup that itself calls
- * `onCleanup()` (if ever invoked mid-teardown) starts the next reaction's list fresh and never
- * extends this one's. */
-function runCleanups(reaction: Reaction): void {
-  if (reaction.cleanups.length === 0) return;
-  const fns = reaction.cleanups.splice(0, reaction.cleanups.length);
-  for (const fn of fns) fn();
+/** The one way cleanups run: clear and run a reaction's `onCleanup()`-registered cleanups in
+ * registration order, then `returned`, the cleanup an effect's body returned. Shared by `effect()`
+ * (before each re-run and on dispose) and `computed()` (before each recompute and on dispose).
+ *
+ * Every cleanup runs, also after one threw: the list holds the disposes of the effects this scope
+ * owns, and nothing else can stop those. The errors are thrown afterwards (a single one as-is,
+ * several as an `AggregateError`). Cleared before running, so none runs twice and a cleanup that
+ * itself calls `onCleanup()` never extends this list. */
+function runCleanups(reaction: Reaction, returned?: Dispose): void {
+  let fns = reaction.cleanups;
+  if (fns.length > 0) fns = fns.splice(0);
+  else if (returned === undefined) return;
+  const count = fns.length;
+  let errors: unknown[] | undefined;
+  for (let i = 0; i <= count; i++) {
+    try {
+      (i < count ? fns[i] : returned)?.();
+    } catch (err) {
+      (errors ??= []).push(err);
+    }
+  }
+  if (errors === undefined) return;
+  throw errors.length === 1
+    ? errors[0]
+    : new AggregateError(errors, `${errors.length} cleanups threw`);
 }
 
 /**
@@ -852,9 +868,9 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
     node.state = CLEAN;
     node.linked = false;
     node.sourceVersions = undefined;
-    runCleanups(node);
     unlink(node);
     releaseUnobserved();
+    runCleanups(node); // last: it rethrows what a cleanup throws
   };
   const accessor = guardAccessor === undefined ? read : guardAccessor(read);
   if (options?.name !== undefined) nodeHandles.set(accessor, options.name);
@@ -883,9 +899,11 @@ export function computed<T>(fn: () => T, options?: SignalOptions<T>): Computed<T
  *
  * An effect may dispose itself from inside its own run. Disposal is terminal for that run too: reads
  * after it do not re-subscribe, and what the run registered afterwards (`onCleanup()` calls, the
- * returned cleanup) is released as soon as the run finishes, exactly once. A cleanup that
- * throws propagates its error, and a throwing `onCleanup()` registration does not strand the
- * returned cleanup.
+ * returned cleanup) is released as soon as the run finishes, exactly once.
+ *
+ * A cleanup that throws does not keep the others from running, nor the effects this one owns from
+ * being disposed. Its error then reaches whoever ran the cleanups: the caller of the dispose, or the
+ * write that caused the re-run, whose body does not run until the next notification.
  *
  * An effect created while another effect or computed is running is owned by it, like a scope:
  * it is disposed before that parent's next run and when the parent is disposed, so an
@@ -961,14 +979,7 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
         }
         if (reaction.state === DIRTY || lastRunFailed) {
           lastRunFailed = true; // cleared below, only once `fn` has returned
-          // onCleanup()-registered cleanups first (registration order), then the returned cleanup;
-          // see the doc comment above for the order.
-          runCleanups(reaction);
-          // Taken before it runs: a throwing cleanup is not retried, and one that calls this
-          // effect's own `stop()` is not re-run by the disposal's `release()`.
-          const returned = cleanup;
-          cleanup = undefined;
-          returned?.();
+          release();
           if (reaction.disposed) return; // the cleanup stopped this effect: do not re-run the body
           unlink(reaction);
           const prevObserver = currentObserver;
@@ -1009,17 +1020,12 @@ export function effect(fn: () => void | Dispose, options?: NamedNodeOptions): Di
   };
   // Runs everything the effect currently owns: `onCleanup()` registrations in order, then the
   // returned cleanup. The returned cleanup is taken before anything runs, so each cleanup executes
-  // at most once even when dispose/run re-enter, and it still runs when a registered one throws;
-  // that error then propagates (replacing a body error of the same run, as a throwing `dispose()`
-  // does at creation).
+  // at most once even when one throws or calls this effect's own `stop()`. An error then propagates
+  // (replacing a body error of the same run, as a throwing `dispose()` does at creation).
   const release = (): void => {
     const returned = cleanup;
     cleanup = undefined;
-    try {
-      runCleanups(reaction);
-    } finally {
-      returned?.();
-    }
+    runCleanups(reaction, returned);
   };
   const dispose = (): void => {
     reaction.disposed = true;
