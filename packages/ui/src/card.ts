@@ -124,6 +124,10 @@ export function cardClass(options: CardOptions = {}): string {
   return cn(cardBase, cardRegions, cardSizes[size], cardTones[tone], extra);
 }
 
+/** Whether `region` shows anything, so that a card can take `canEdit && actions`. */
+const has = (region: unknown): boolean =>
+  region === 0 || (Boolean(region) && region !== true && region !== nothing);
+
 /**
  * The generic Card primitive. Options-first, content-last (§3):
  *
@@ -134,17 +138,16 @@ export function cardClass(options: CardOptions = {}): string {
  * ```
  *
  * With `media`, `header` or `footer`, each is wrapped in an element with the hook of its region, and
- * the children are the body.
+ * the children are the body. `undefined`, `null`, `''`, `nothing` and booleans give no region.
  */
 export function card(options: CardOptions = {}, ...children: unknown[]): TemplateResult {
   const { footer, header, media, testId } = options;
-  const has = (region: unknown): boolean => region !== undefined && region !== nothing;
   const content =
     has(media) || has(header) || has(footer)
       ? [
           has(media) ? html`<div data-card-media>${media}</div>` : nothing,
           has(header) ? html`<div data-card-header>${header}</div>` : nothing,
-          children.length > 0 ? html`<div data-card-body>${children}</div>` : nothing,
+          children.some(has) ? html`<div data-card-body>${children}</div>` : nothing,
           has(footer) ? html`<div data-card-footer>${footer}</div>` : nothing,
         ]
       : children;
