@@ -47,8 +47,14 @@ const policy = trustedTypes?.createPolicy('store-worker', {
     return url;
   },
 });
-const startWorker = (name: string): Worker =>
-  new Worker(policy?.createScriptURL(workerUrl) ?? workerUrl, { name, type: 'module' });
+// What this page's workers do, for its console, which `browserSuite` prints when a test fails.
+const TRACE = `trace:${crypto.randomUUID()}`;
+new BroadcastChannel(TRACE).onmessage = ({ data }: MessageEvent<string>) => console.debug(data);
+const startWorker = (options: string): Worker =>
+  new Worker(policy?.createScriptURL(workerUrl) ?? workerUrl, {
+    name: `${options} ${TRACE}`,
+    type: 'module',
+  });
 
 const WS = asWorkspaceId('7d1f3c2a-5b6e-4f80-9a1b-2c3d4e5f6a7b');
 const latin1 = new TextDecoder('latin1');

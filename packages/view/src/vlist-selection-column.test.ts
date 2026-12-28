@@ -162,8 +162,11 @@ describe.each([
     expect(box(element, 'Task 2').checked).toBe(true);
     await userEvent.click(box(element, 'Task 2'));
     expect(headerState(element)).toBe('mixed');
-    expect(details).toEqual([{ except: [] }, { except: ['t2'] }]);
-    expect(element.selection).toEqual({ except: ['t2'] });
+    expect(details).toEqual([
+      { except: [], pending: [] },
+      { except: ['t2'], pending: [] },
+    ]);
+    expect(element.selection).toEqual({ except: ['t2'], pending: [] });
     expect(rowOf(element, 'Task 2').getAttribute('aria-selected')).toBe('false');
     expect(rowOf(element, 'Task 3').getAttribute('aria-selected')).toBe('true');
     await userEvent.click(headerBox(element)); // mixed: selects the rest
@@ -205,7 +208,7 @@ describe.each([
     await userEvent.click(headerBox(element));
     await userEvent.keyboard('{ArrowDown}{ArrowDown} ');
     expect(document.activeElement).toBe(gridOf(element));
-    expect(element.selection).toEqual({ except: ['t1'] });
+    expect(element.selection).toEqual({ except: ['t1'], pending: [] });
   });
 
   it('names every box in the language of the page', async () => {

@@ -49,7 +49,7 @@ const SCOPE = [
   'if [ "$EVENT" = pull_request ]; then',
   'node scripts/ci-scope.mjs "$BASE" "$HEAD" | tee -a "$GITHUB_OUTPUT"',
   'else',
-  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true >> "$GITHUB_OUTPUT"`,
+  String.raw`printf '%s\n' gallery=true webkit=true webkit_gallery=true local_first=true >> "$GITHUB_OUTPUT"`,
   'fi',
 ];
 /** The only step of the required check. */
@@ -273,8 +273,8 @@ describe('the required accessibility checks of CI', () => {
     ],
     [
       'a push that skips the macOS jobs',
-      'webkit=true webkit_gallery=true >>',
-      'webkit=false webkit_gallery=false >>',
+      'webkit=true webkit_gallery=true local_first=true >>',
+      'webkit=false webkit_gallery=false local_first=true >>',
       'must take its outputs',
     ],
     [
@@ -322,8 +322,8 @@ describe('the required accessibility checks of CI', () => {
     ['a renamed required check', REQUIRED_NAME, 'name: Browser checks', 'must keep'],
     [
       'a required check that ignores the results',
-      "' > /dev/null\n",
-      "' > /dev/null || true\n",
+      '.key == "gallery-exceptions")))\n          \' > /dev/null\n',
+      '.key == "gallery-exceptions")))\n          \' > /dev/null || true\n',
       'every job it needs succeeded',
     ],
     [
@@ -370,7 +370,7 @@ describe('the required accessibility checks of CI', () => {
     }
   });
 
-  it('skips the gallery only when every changed file is documentation', () => {
+  it('skips only what the commits cannot affect, and nothing when they cannot be compared', () => {
     const repo = mkdtempSync(join(tmpdir(), 'statebloom-gallery-scope-'));
     const git = (...args: string[]) =>
       execFileSync(
@@ -399,9 +399,13 @@ describe('the required accessibility checks of CI', () => {
       const docs = commit('site/src/pages/index.astro');
       const record = commit('packages/ui/conformance/menu.json');
       const source = commit('packages/view/src/signals.ts');
-      expect(scope(base, docs)).toBe('gallery=false\nwebkit=false\nwebkit_gallery=false\n');
-      expect(scope(base, record)).toBe('gallery=true\nwebkit=false\nwebkit_gallery=false\n');
-      expect(scope(record, source)).toBe('gallery=true\nwebkit=true\nwebkit_gallery=true\n');
+      const lines = (gallery: boolean, webkit: boolean, localFirst: boolean) =>
+        `gallery=${gallery}\nwebkit=${webkit}\nwebkit_gallery=${webkit}\nlocal_first=${localFirst}\n`;
+      expect(scope(base, docs)).toBe(lines(false, false, false));
+      expect(scope(base, record)).toBe(lines(true, false, false));
+      expect(scope(record, source)).toBe(lines(true, true, true));
+      expect(scope('0'.repeat(40), docs)).toBe(lines(true, true, true));
+      expect(scope('', '')).toBe(lines(true, true, true));
     } finally {
       rmSync(repo, { force: true, recursive: true });
     }

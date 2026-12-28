@@ -1,7 +1,10 @@
 // change-scope.mjs: what a set of changed files can affect, for the two places that run less than
-// everything: CI's gallery and macOS jobs (scripts/ci-scope.mjs) and `just check`, which the
+// everything: CI's gallery, macOS and local-first jobs (scripts/ci-scope.mjs) and `just check`, which the
 // pre-push hook runs (scripts/test-changed.mjs). The lists name what is known not to matter or to matter
 // narrowly, so a path nobody listed runs everything.
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Documentation: the docs site, the decision records, the guides and the root Markdown files. */
 const DOCS = /^(?:site\/|adrs\/|guides\/|LICENSE$|NOTICE$|[^/]*\.md$)/;
@@ -44,6 +47,64 @@ const SITE = /^site\//;
 export function macosAffected(files) {
   const relevant = files.filter((file) => !NOT_ON_MACOS.some((pattern) => pattern.test(file)));
   return { webkit: relevant.length > 0, webkitGallery: relevant.some((file) => !SITE.test(file)) };
+}
+
+/**
+ * What the tests of `@statebloom/local-first` never load, beside documentation and the packages it does
+ * not depend on. The two scripts left out decide whether those tests run.
+ */
+const NOT_IN_LOCAL_FIRST = [
+  /^(?:\.changeset|benchmarks|docs-deploy)\//,
+  /^scripts\/(?!(?:ci-scope|lib\/change-scope)\.mjs$)/,
+  /^\.github\/workflows\/(?!ci\.yml$)/,
+];
+
+/**
+ * Whether the tests of `@statebloom/local-first` can come out differently: true when a file is in one
+ * of the directories `needed` (`workspaceClosure` of that package), or in none that is known not to
+ * matter, such as the lockfile, a root config or the CI workflow.
+ */
+export function localFirstAffected(files, needed) {
+  return files.some((file) => {
+    const directory = WORKSPACE.exec(file)?.[0];
+    if (directory !== undefined) return needed.has(directory);
+    return !DOCS.test(file) && !NOT_IN_LOCAL_FIRST.some((pattern) => pattern.test(file));
+  });
+}
+
+/**
+ * The directories (`packages/view/`) of the packages `names` and of every workspace package they
+ * depend on, directly or through others, as the manifests under `root` say. Dev and peer dependencies
+ * count: a package's tests load them too. Throws when one is not found.
+ */
+export function workspaceClosure(root, names) {
+  const manifests = new Map();
+  for (const group of ['packages', 'examples']) {
+    for (const name of readdirSync(join(root, group))) {
+      const file = join(root, group, name, 'package.json');
+      if (!existsSync(file)) continue;
+      const manifest = JSON.parse(readFileSync(file, 'utf8'));
+      manifests.set(manifest.name, { directory: `${group}/${name}/`, manifest });
+    }
+  }
+  const found = new Set(names); // grows while it is walked
+  const directories = new Set();
+  for (const name of found) {
+    const entry = manifests.get(name);
+    if (entry === undefined) throw new Error(`no workspace package is named ${name}`);
+    directories.add(entry.directory);
+    const { dependencies, devDependencies, optionalDependencies, peerDependencies } =
+      entry.manifest;
+    for (const [dependency, range] of [
+      dependencies,
+      devDependencies,
+      optionalDependencies,
+      peerDependencies,
+    ].flatMap((group) => Object.entries(group ?? {}))) {
+      if (manifests.has(dependency) || range.startsWith('workspace:')) found.add(dependency);
+    }
+  }
+  return directories;
 }
 
 /**

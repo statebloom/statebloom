@@ -1420,7 +1420,7 @@
               },
               {
                 "name": "selection",
-                "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event. A selected row that was not loaded yet has no id here: `selection-change` reports its rank in `pending`.",
+                "description": "The selected rows: their ids, or `{ except, pending }` for all but those ids and ranks. It follows the user; write it to select from code, which fires no event. A list of ids leaves out a selected row that was not loaded yet: `selection-change` reports its rank in `pending`.",
                 "type": "VirtualListSelection | undefined"
               },
               {
@@ -1799,7 +1799,7 @@
               },
               {
                 "name": "selection",
-                "description": "The selected rows: their ids, or `{ except }` for all but those. It follows the user; write it to select from code, which fires no event. A selected row that was not loaded yet has no id here: `selection-change` reports its rank in `pending`.",
+                "description": "The selected rows: their ids, or `{ except, pending }` for all but those ids and ranks. It follows the user; write it to select from code, which fires no event. A list of ids leaves out a selected row that was not loaded yet: `selection-change` reports its rank in `pending`.",
                 "type": "VirtualListSelection | undefined"
               },
               {

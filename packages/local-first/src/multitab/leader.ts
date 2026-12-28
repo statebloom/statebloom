@@ -83,21 +83,21 @@ import { answering, requestFailedEvent } from '../answer.js';
 import type { StoreEvent, StoreRequest } from '../protocol.js';
 import type { StoreCore } from '../protocol.js';
 import { ClientSchemaError } from '../client-schema-error.js';
-import { idKey } from '../id-key.js';
 import { SCHEMA_DOWNGRADE_FAILURE, SchemaDowngradeError } from '../schema-downgrade.js';
 import { registryErrorEvent, StoreRegistryError } from '../store-registry-error.js';
 import { createLanes, laneOf, type Step } from './lanes.js';
 import type { StoreEntry, StoreRegistry } from '../store-registry.js';
 import {
   OWNER_ERROR_EVENT,
+  refusalOf,
   STORE_OWNER_FAILURE,
   STORE_WORKSPACE_FAILURE,
   StoreOwnerError,
   StoreWorkspaceError,
+  type StoreIdentity,
   WIPE_FAILURE,
   WIPED_ERROR_EVENT,
   wipeFailedEvent,
-  WORKSPACE_ERROR_EVENT,
 } from '../store-owner.js';
 import { WasmBlockedError, WasmDownloadError } from '../wasm-blocked.js';
 import { clientLockName } from './names.js';
@@ -233,8 +233,7 @@ export function createLeader(deps: LeaderDeps): Leader {
 
   // The user and the workspace of this tab's own boot, and how the core's boot for it went. Followers wait in
   // `waitingTabs`, by clientId, until it has gone through.
-  let ownUser: string | undefined; // parse-once-exempt: the application's opaque user id
-  let ownWorkspace: string | undefined; // its `idKey`
+  let own: StoreIdentity | undefined;
   let dataDir: string | undefined; // the directory the core opened for that boot
   let ownBoot: 'none' | 'pending' | 'ready' | 'failed' = 'none';
   let bootFailure: StoreError | undefined;
@@ -497,8 +496,8 @@ export function createLeader(deps: LeaderDeps): Leader {
       return;
     }
     const { boot, gone, kept } = tab;
-    const isSameUser = boot.userId === ownUser;
-    if (isSameUser && idKey(boot.workspaceId) === ownWorkspace) {
+    const refusal = refusalOf(boot, own);
+    if (refusal === undefined) {
       accepted.add(from);
       if (access !== undefined) sendToClient(from, access);
       const answer = bootFailure ?? { kind: 'ready', timing: FOLLOWER_TIMING, warm: true };
@@ -510,11 +509,9 @@ export function createLeader(deps: LeaderDeps): Leader {
       if (gone) dropClient(from); // ends the subscriptions among them
     } else if (gone) {
       return; // its takeover would delete the store for nobody
-    } else if (!isSameUser && boot.takeOver && bootFailure === undefined) {
+    } else if (refusal === OWNER_ERROR_EVENT && boot.takeOver && bootFailure === undefined) {
       if (!closing) wipe(from, { kind: 'wipe' }, true); // else the next leader runs it
     } else {
-      // Another user is told of the owner alone, and nothing of the workspace.
-      const refusal = isSameUser ? WORKSPACE_ERROR_EVENT : OWNER_ERROR_EVENT;
       refuse(from, { ...(bootFailure ?? refusal), ...answering(boot) });
     }
   };
@@ -666,14 +663,15 @@ export function createLeader(deps: LeaderDeps): Leader {
     if (req.kind === 'dispose') return;
     if (req.kind === 'setAuth') {
       if (from !== ownId) return; // followers' auth dropped
-      // Credentials for another user than the store's never reach the core's submit port.
-      if (req.userId !== ownUser) {
-        emitToTab({ ...OWNER_ERROR_EVENT, ...answering(req) });
+      // Credentials for another user or workspace than the store's never reach the core's submit port.
+      const refusal = refusalOf(req, own);
+      if (refusal !== undefined) {
+        emitToTab({ ...refusal, ...answering(req) });
         return;
       }
     }
     if (req.kind === 'wipe') {
-      if (req.userId !== undefined && req.userId !== ownUser) {
+      if (req.userId !== undefined && req.userId !== own?.userId) {
         // The user who signs out has no store here: another tab has given it to someone else.
         const answer = { ...OWNER_ERROR_EVENT, ...answering(req) };
         if (from === ownId) emitToTab(answer);
@@ -723,8 +721,7 @@ export function createLeader(deps: LeaderDeps): Leader {
     handleTabRequest(req) {
       if (req.kind === 'boot') {
         if (closing) return;
-        ownUser = req.userId;
-        ownWorkspace = idKey(req.workspaceId);
+        own = req;
         dataDir = req.dataDir;
         ownBoot = 'pending';
         enqueue(ownId, req); // the leader's own tab boot drives the real engine boot, then `ready`

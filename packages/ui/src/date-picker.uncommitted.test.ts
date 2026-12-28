@@ -160,3 +160,86 @@ describe('a date refused for `min` or `max`', () => {
     expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-06-05');
   });
 });
+
+describe('an end of a held range whose text the user has not changed', () => {
+  /** Reads `20.06.2026` alone, and so not the text the picker writes itself. */
+  const parse = vi.fn((text: string): Date | null => {
+    const [, day, month, year] = /^(\d\d)\.(\d\d)\.(\d{4})$/.exec(text) ?? [];
+    return year === undefined ? null : new Date(Number(year), Number(month) - 1, Number(day));
+  });
+  const held = { mode: 'range', parse, value: ['2026-06-10', '2026-06-20'] } as const;
+  afterEach(() => parse.mockClear());
+
+  it.each([
+    ['start', '12.06.2026', ['2026-06-12', '2026-06-20']],
+    ['end', '22.06.2026', ['2026-06-10', '2026-06-22']],
+  ] as const)('keeps its date when the %s is edited', async (which, text, range) => {
+    const { el, onChange } = mount(held);
+    await userEvent.fill(field(el, which), text);
+    await tabFrom(field(el, which));
+    expect(errors(el)).toEqual([]);
+    expect(el.checkValidity()).toBe(true);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(range);
+    expect(parse.mock.calls).toEqual([[text]]);
+  });
+
+  it('is one typed in and put back, and one that was typed goes through the hook', async () => {
+    const { el, onChange } = mount(held);
+    await userEvent.fill(field(el, 'end'), '2026-06-2');
+    await userEvent.fill(field(el, 'end'), '2026-06-20');
+    await userEvent.fill(field(el, 'start'), '12.06.2026');
+    await userEvent.keyboard('{Enter}');
+    expect(errors(el)).toEqual([]);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-12', '2026-06-20']);
+
+    await userEvent.fill(field(el, 'end'), '2026-06-22');
+    await userEvent.keyboard('{Enter}');
+    await taskEnd();
+    expect(errors(el)).toHaveLength(1);
+    expect(field(el, 'start').getAttribute('aria-invalid')).toBe('false');
+    expect(onChange).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a day picked in the calendar as the start', async () => {
+    const { el, onChange } = mount(held);
+    await userEvent.click(el.querySelector('[data-dp-trigger]')!);
+    await userEvent.click(el.querySelector('[data-date="2026-06-15"]')!);
+    await userEvent.fill(field(el, 'end'), '18.06.2026');
+    await userEvent.keyboard('{Enter}');
+    expect(errors(el)).toEqual([]);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['2026-06-15', '2026-06-18']);
+  });
+
+  it('keeps a year that the calendar of the locale claims', async () => {
+    const { el, onChange } = mount({
+      locale: 'fa-IR',
+      mode: 'range',
+      value: ['1404-10-20', '1404-10-25'],
+    });
+    await userEvent.fill(field(el, 'start'), '1404-10-22');
+    await userEvent.keyboard('{Enter}');
+    await taskEnd();
+    // The typed year may be a Persian one, and is refused. The other end is not read.
+    expect(errors(el)).toHaveLength(1);
+    expect(field(el, 'end').getAttribute('aria-invalid')).toBe('false');
+    expect(onChange).not.toHaveBeenCalled();
+    el.value = ['1404-10-25', '1404-10-28'];
+    await taskEnd();
+    await userEvent.fill(field(el, 'end'), '1404/10/25');
+    await userEvent.keyboard('{Enter}');
+    expect(errors(el)).toEqual([]);
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(['1404-10-25', '2026-01-15']);
+  });
+});
+
+it('a single date typed in and put back is not read again', async () => {
+  const { el, onChange } = mount({ parse: () => null, value: '2026-06-10' });
+  const input = el.querySelector('input')!;
+  await userEvent.fill(input, '2026-06-1');
+  await userEvent.fill(input, '2026-06-10');
+  await userEvent.keyboard('{Enter}');
+  await taskEnd();
+  expect(errors(el)).toEqual([]);
+  expect(el.checkValidity()).toBe(true);
+  expect(onChange).not.toHaveBeenCalled();
+});

@@ -20,8 +20,8 @@
 //   - a `sync` not acked yet is failed, since the old leader may already have applied it.
 //   - a teardown `evict` is answered here and not sent: the leader skips it while another tab is
 //     attached, and its own tab always is.
-//   - `setAuth` is never forwarded: the leader uses its own tab's. The last one for the store's user is
-//     kept here, in memory, for the core this tab runs once it leads. It is on no channel and in no
+//   - `setAuth` is never forwarded: the leader uses its own tab's. The last one for the store's user
+//     and workspace is kept here, in memory, for the core this tab runs once it leads. It is on no channel and in no
 //     storage.
 // Every request names the leader it is sent to, so another leader drops it and none runs twice
 // (`protocol.ts`). Nothing is sent before the first leader is known.
@@ -43,7 +43,7 @@ import type { StoreEvent, StoreRequest } from '../protocol.js';
 import { REQUEST_FAILURE } from '../request-failure.js';
 import { STORE_LOCKED_FAILURE } from '../store-locked.js';
 import {
-  OWNER_ERROR_EVENT,
+  refusalOf,
   STORE_OWNER_FAILURE,
   STORE_WORKSPACE_FAILURE,
   WIPED_ERROR_EVENT,
@@ -263,8 +263,9 @@ export function createFollower(deps: FollowerDeps): Follower {
         return;
       }
       if (req.kind === 'setAuth') {
-        if (boot !== undefined && req.userId !== boot.userId) {
-          emitToTab({ ...OWNER_ERROR_EVENT, ...answering(req) }); // as a leader refuses it
+        const refusal = boot && refusalOf(req, boot);
+        if (refusal !== undefined) {
+          emitToTab({ ...refusal, ...answering(req) }); // as a leader refuses it
           return;
         }
         const { requestId: _answered, ...kept } = req;

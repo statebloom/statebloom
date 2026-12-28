@@ -3,6 +3,7 @@
 // one of another workspace with `StoreWorkspaceError`, before any intent is loaded. When both differ it
 // is the owner error, so nothing about another user's store is told. A worker reports these failures as an `error` event whose `context.failure` is one of
 // the values below, so an application tells them apart without reading the message.
+import { idKey } from './id-key.js';
 import type { StoreEvent } from './protocol.js';
 
 /** `context.failure` of an `error` event: the store belongs to another user than the one given. */
@@ -35,8 +36,8 @@ export class StoreOwnerError extends Error {
 }
 
 /**
- * A boot named a workspace other than the one the store holds: the application gave one `dataDir` to two
- * workspaces of its user. Thrown by `bootCoordinator` before it loads any intent, and the rejection of
+ * A boot, or a `setAuth`, named a workspace other than the one the store holds. For a boot, the
+ * application gave one `dataDir` to two workspaces of its user. Thrown by `bootCoordinator` before it loads any intent, and the rejection of
  * `createStore` when the worker reports it. Nothing is deleted, and the store still boots for its own
  * workspace. The message is fixed and names no workspace.
  */
@@ -56,7 +57,7 @@ const refusalEvent = ({ failure, message }: StoreOwnerError | StoreWorkspaceErro
   context: { failure },
 });
 
-/** The `error` event a boot refused for its workspace crosses the worker and tab boundaries as. */
+/** The `error` event a boot or `setAuth` refused for its workspace crosses the worker and tab boundaries as. */
 export const WORKSPACE_ERROR_EVENT = /* @__PURE__ */ refusalEvent(
   /* @__PURE__ */ new StoreWorkspaceError()
 );
@@ -65,6 +66,24 @@ export const WORKSPACE_ERROR_EVENT = /* @__PURE__ */ refusalEvent(
 export const OWNER_ERROR_EVENT = /* @__PURE__ */ refusalEvent(
   /* @__PURE__ */ new StoreOwnerError()
 );
+
+/** Whose a store is, or whose a boot or a `setAuth` says it is. */
+export interface StoreIdentity {
+  readonly userId: string; // parse-once-exempt: the application's opaque user id, compared for equality only
+  readonly workspaceId: string; // parse-once-exempt: compared as an `idKey`
+}
+
+/**
+ * The event that refuses `asked` in the store of `own`; undefined when it is of the same user and
+ * workspace, in any spelling of a UUID. When both differ it is the owner error, as for a boot.
+ */
+export function refusalOf(
+  asked: StoreIdentity,
+  own: StoreIdentity | undefined
+): StoreEvent | undefined {
+  if (asked.userId !== own?.userId) return OWNER_ERROR_EVENT;
+  return idKey(asked.workspaceId) === idKey(own.workspaceId) ? undefined : WORKSPACE_ERROR_EVENT;
+}
 
 /** The `error` event a tab that asked for a wipe receives when it failed. */
 export const wipeFailedEvent = (message: string): StoreEvent => ({
