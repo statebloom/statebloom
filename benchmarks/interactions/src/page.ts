@@ -22,8 +22,10 @@ const factories: Record<keyof typeof SCENARIOS, (main: HTMLElement) => Scenario>
   'cold-store': coldStore,
 };
 
-const id = new URLSearchParams(location.search).get('scenario') as keyof typeof SCENARIOS;
-const scenario = factories[id](document.querySelector('main')!);
+const id = new URLSearchParams(location.search).get('scenario');
+const factory = Object.entries(factories).find(([known]) => known === id)?.[1];
+if (factory === undefined) throw new Error(`There is no scenario "${id}".`);
+const scenario = factory(document.querySelector('main')!);
 let reading: Promise<Reading | null> | undefined;
 
 const interactions = {
