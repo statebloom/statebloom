@@ -573,16 +573,27 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
     ]);
   });
 
-  it('after selectAll(), a delta delivering unseen rows does not re-fire onSelectionChange', () => {
+  it('after selectAll(), a delta delivering rows that were not loaded does not re-fire onSelectionChange', () => {
     const calls: number[] = [];
     const list = mount({
       rowId,
       onSelectionChange: (ranks) => calls.push(ranks.length),
     });
-    list.apply(reset(0, mkRows(0, 3), 6));
+    list.apply(reset(0, mkRows(0, 5), 6));
+    // The window covers ranks 3 and 4, whose rows are not loaded.
+    list.apply(
+      patch(
+        [3, 4].map((pos) => ({ pos, row: null })),
+        6
+      )
+    );
+    // A host has a rank only while it shows a loaded row.
+    const shown = (): string[] =>
+      [...container.querySelectorAll('[data-rowindex]')].map((host) => host.textContent);
+    expect(shown()).toEqual(['t0Task 0', 't1Task 1', 't2Task 2']);
     list.selectAll();
     const before = calls.length;
-    // The delta delivers two rows the list has never seen; the selection itself has not changed.
+    // The delta delivers the two rows; the selection itself has not changed.
     list.apply(
       patch(
         [
@@ -592,6 +603,7 @@ describe('VirtualList — identity-keyed selection under live sync', () => {
         6
       )
     );
+    expect(shown().slice(3)).toEqual(['t3Task 3', 't4Task 4']);
     expect(calls.length).toBe(before);
     expect(list.selectedRanks).toEqual([0, 1, 2, 3, 4, 5]);
   });
