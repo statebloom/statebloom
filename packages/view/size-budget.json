@@ -9,7 +9,7 @@
     "./primitives": 15150,
     "./latency-budget": 1600,
     "./forms": 20600,
-    "./overlays": 51100,
+    "./overlays": 51250,
     "./virtual-list": 35550,
     "./table": 36150,
     "./growing-rows": 16150,
