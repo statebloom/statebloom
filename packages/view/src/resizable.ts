@@ -113,8 +113,6 @@ export class ResizableElement extends HTMLElementBase {
   readonly #messages = new InstanceMessages(resizableText, () => this.#labelGeneratedSteps());
   /** End the watch that makes each pane a Tab stop while it scrolls; empty while disconnected. */
   #scrollStops: Dispose[] = [];
-  /** Step controls whose `aria-disabled` this element wrote. */
-  readonly #boundSteps = new WeakSet<HTMLElement>();
   #value = DEFAULT_VALUE;
   #decreaseLabel: string | undefined;
   #increaseLabel: string | undefined;
@@ -536,8 +534,9 @@ export class ResizableElement extends HTMLElementBase {
   }
 
   /** `aria-disabled`, not `disabled`, so a focused control keeps focus at its bound. An authored
-   * button's own `aria-disabled` is left alone. `data-disabled`, the styling hook, always says whether
-   * the control is at its bound. */
+   * button's own `aria-disabled` is left alone; `data-resizable-bound` marks the one written here, on
+   * the button so that a copy of the markup has it too. `data-disabled`, the styling hook, always says
+   * whether the control is at its bound. */
   #syncBound(control: HTMLElement): void {
     const atBound =
       control.dataset.resizableStep === 'decrease'
@@ -548,12 +547,13 @@ export class ResizableElement extends HTMLElementBase {
     if (atBound) {
       if (!generated && control.hasAttribute('aria-disabled')) return;
       control.setAttribute('aria-disabled', 'true');
-      this.#boundSteps.add(control);
-    } else if (
-      (this.#boundSteps.delete(control) || generated) &&
-      control.getAttribute('aria-disabled') === 'true'
-    ) {
-      control.removeAttribute('aria-disabled');
+      control.dataset.resizableBound = '';
+    } else {
+      const written = generated || control.dataset.resizableBound !== undefined;
+      delete control.dataset.resizableBound;
+      if (written && control.getAttribute('aria-disabled') === 'true') {
+        control.removeAttribute('aria-disabled');
+      }
     }
   }
 
@@ -606,6 +606,7 @@ export class ResizableElement extends HTMLElementBase {
 
   readonly #onStepClick = (event: Event): void => {
     const control = event.currentTarget as HTMLElement;
+    if (control.getAttribute('aria-disabled') === 'true') return;
     const delta = control.dataset.resizableStep === 'decrease' ? -this.step : this.step;
     this.#userSet(this.#value + delta);
   };
