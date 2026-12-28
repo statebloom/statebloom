@@ -254,6 +254,7 @@ function findRegistrations(sf) {
         classes.has(n.arguments[1].text)
       ) {
         found.push({
+          line: sf.text.slice(0, n.expression.getStart(sf)).split('\n').length,
           fn: statement,
           fnName: statement.name.text,
           tag: evaluateTag(n.arguments[0], statement, sf.fileName),
@@ -265,6 +266,27 @@ function findRegistrations(sf) {
     visit(statement.body);
   }
   return found;
+}
+
+/**
+ * Every element registration `scanElements` reads from `sources`, as `{ path, line, tag }`. A tag
+ * registered twice is listed twice, for `check:element-registration` to report.
+ *
+ * @param {{ path: string, text: string }[]} sources
+ */
+export function scanRegistrations(sources) {
+  const api = new API();
+  try {
+    return sources.flatMap(({ path, text }) =>
+      findRegistrations(api.createSourceFile(path, text).sourceFile).map(({ line, tag }) => ({
+        path,
+        line,
+        tag,
+      }))
+    );
+  } finally {
+    api.close();
+  }
 }
 
 /** The expression a class extends. */

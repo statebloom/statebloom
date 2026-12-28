@@ -22,8 +22,8 @@
 // package this repository holds (any tracked package.json's `name`), a `#` import the nearest
 // package.json maps under `imports`, or an `astro:` module where `astro` is declared. The scan reads
 // `import … from`, `export … from` and side-effect `import` statements that start a line, and
-// `import()` and `require()` calls, each with a literal specifier; a statement inside a template
-// string (a fixture's source) counts too.
+// `import()` and `require()` calls, each with a literal specifier, across line breaks and comments;
+// a statement inside a template string (a fixture's source) counts too.
 //
 // A file that ships is held to more, since a consumer installs the package and nothing around it.
 // A package ships when it is not `private` or has a `files` list; a source file ships when it, or
@@ -40,6 +40,7 @@
 import { readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join, posix, resolve } from 'node:path';
+import { blankComments } from '../lib/blank-js-comments.mjs';
 import { parseCliArgs } from '../lib/cli-args.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
 import { runGuard, UsageError } from '../statebloom-guards/lib.mjs';
@@ -53,7 +54,7 @@ const MANIFEST = /(?:^|\/)package\.json$/;
 // `import x from` and `export … from` statements starting a line (across lines), side-effect
 // imports, and `import` and `require` calls, each with a quoted specifier.
 const SPEC =
-  /(?:^[ \t]*(?:import|export)\b[^;'"`]*?\bfrom[ \t]*|^[ \t]*import[ \t]*|\bimport[ \t]*\([ \t]*|\brequire[ \t]*\([ \t]*)(['"])([^'"\n]+)\1/gm;
+  /(?:^[ \t]*(?:import|export)\b[^;'"`]*?\bfrom[ \t]*|^[ \t]*import[ \t]*|\bimport\s*\(\s*|\brequire\s*\(\s*)(['"])([^'"\n]+)\1/gm;
 const DEPENDENCY_FIELDS = [
   'dependencies',
   'devDependencies',
@@ -65,6 +66,21 @@ const LOCAL_PROTOCOL = /^(workspace|file|link):(.*)$/;
 // Test sources, fixtures and test setup: never in a tarball, whatever `files` says.
 const TEST_FILE =
   /(?:^|\/)(?:__tests__|__fixtures__|test|tests)\/|\.(?:test|spec)\.[^/]+$|(?:^|\/)test-setup\.[^/]+$/;
+
+/**
+ * The literal specifiers `text` imports, as `{ spec, at }`, `at` the offset of the opening quote.
+ * Read with the comments blanked, so one inside a statement does not hide it, and also as written:
+ * in a markup file a `/*` in the page text is no comment, and blanking from it would hide an import.
+ */
+function specifiers(text) {
+  const found = new Map();
+  for (const source of [text, blankComments(text)]) {
+    for (const match of source.matchAll(SPEC)) {
+      found.set(match.index + match[0].length - match[2].length - 2, match[2]);
+    }
+  }
+  return [...found].sort(([a], [b]) => a - b).map(([at, spec]) => ({ spec, at }));
+}
 
 /** The package a bare specifier names: `@scope/name` or `name`. */
 export function packageOf(spec) {
@@ -263,11 +279,10 @@ export function checkFiles(root, files, read) {
       where = chain.length > 0 ? chain.join(', ') : 'no package.json';
     }
     const isDeclared = (name) => declared.has(name) || declared.has(typesOf(name));
-    for (const match of text.matchAll(SPEC)) {
-      const spec = match[2];
+    for (const { spec, at: offset } of specifiers(text)) {
       // A template string's `${…}` is no literal specifier.
       if (spec.includes('${')) continue;
-      const at = `${rel}:${lineOf(text, match.index + match[0].length - spec.length - 2)}`;
+      const at = `${rel}:${lineOf(text, offset)}`;
       const report = (message) =>
         findings.push({ path: rel, key: spec, text: `${at}: ${message}` });
       if (spec.startsWith('.')) {

@@ -153,6 +153,36 @@ describe('check-imports', () => {
       content: "import x from 'virtual:thing';\n",
       expected: "uses the 'virtual:' scheme",
     },
+    {
+      name: 'a wrapped import()',
+      file: 'examples/demo/src/main.ts',
+      content: ['const m = await import(', "  'left-pad'", ');', ''].join('\n'),
+      expected: "examples/demo/src/main.ts:2: 'left-pad' imports left-pad",
+    },
+    {
+      name: 'a wrapped require()',
+      file: 'examples/demo/src/main.ts',
+      content: ['const m = require(', "  'left-pad'", ');', ''].join('\n'),
+      expected: "examples/demo/src/main.ts:2: 'left-pad' imports left-pad",
+    },
+    {
+      name: 'a comment inside import()',
+      file: 'examples/demo/src/main.ts',
+      content: `const n = await ${['import(', "/* @vite-ignore */ 'is-even')"].join('')};\n`,
+      expected: "examples/demo/src/main.ts:1: 'is-even' imports is-even",
+    },
+    {
+      name: 'a comment with an apostrophe inside import braces',
+      file: 'examples/demo/src/main.ts',
+      content: ['import {', "  a, // the caller's", "} from 'is-odd';", ''].join('\n'),
+      expected: "examples/demo/src/main.ts:3: 'is-odd' imports is-odd",
+    },
+    {
+      name: 'an import after markup that opens a comment',
+      file: 'examples/demo/src/page.astro',
+      content: `<p>packages/*</p>\n<script>\n  await ${call('import', 'left-pad')};\n</script>\n`,
+      expected: "examples/demo/src/page.astro:3: 'left-pad' imports left-pad",
+    },
   ])('reports $name', ({ file, content, expected }) => {
     const result = check([fixture({ [file]: content })]);
     expect(result.status).toBe(1);

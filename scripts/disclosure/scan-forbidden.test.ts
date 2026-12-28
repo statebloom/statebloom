@@ -19,6 +19,10 @@ const HOME_PATH = ['', 'Users', 'acme', 'project'].join('/');
 const VOLUME_PATH = ['', 'Volumes', 'Work', 'acme'].join('/');
 const WINDOWS_PATH = ['C:', 'Users', 'acme', 'project'].join('\\');
 const EMAIL = ['jane.doe', 'acme.dev'].join('@');
+// Domains outside the common top-level ones, and a path as JSON or a JavaScript string writes it.
+const DK_EMAIL = ['jane.doe', 'acme.dk'].join('@');
+const TECH_EMAIL = ['jane.doe', 'mail.acme.tech'].join('@');
+const ESCAPED_WINDOWS_PATH = ['C:', 'Users', 'acme', 'project'].join(String.raw`\\`);
 const FOREIGN_LINK = ['https://github.com', 'acme', 'widgets', 'issues', '12'].join('/');
 const FOREIGN_PR = ['https://github.com', 'acme', 'widgets', 'pull', '3'].join('/');
 const FOREIGN_SHORT = ['acme/widgets', '12'].join('#');
@@ -63,6 +67,9 @@ describe('scan-forbidden built-in rules', () => {
     ['local-path', `mount ${VOLUME_PATH}`],
     ['local-path', `dir ${WINDOWS_PATH}`],
     ['email', `Contact ${EMAIL}.`],
+    ['email', `Contact ${DK_EMAIL}.`],
+    ['email', `Contact ${TECH_EMAIL}.`],
+    ['local-path', `"dir": "${ESCAPED_WINDOWS_PATH}"`],
     ['foreign-issue', `See ${FOREIGN_LINK}.`],
     ['foreign-issue', `See ${FOREIGN_PR}.`],
     ['foreign-issue', `Tracked in ${FOREIGN_SHORT}.`],
@@ -74,6 +81,12 @@ describe('scan-forbidden built-in rules', () => {
 
   it.each([
     ['the documented home', 'cd /home/me/project'],
+    [
+      'the documented home at the end of a sentence',
+      `Write it under ${['/home', 'me.'].join('/')}`,
+    ],
+    ['a reserved .example host', `Open ${['https://user:secret', 'evil.example/x'].join('@')}`],
+    ['an image at a pixel density', `<img src="${['icon', '2x.png'].join('@')}">`],
     ['a reserved example address', 'Mail jane@example.com, jo@example.org or x@example.test.'],
     ['the SSH transport user', 'git clone git@github.com:statebloom/statebloom.git'],
     ['a package version', 'npm i vite@8.3.7 @statebloom/view@0.1.0'],
@@ -239,9 +252,19 @@ describe('scan-forbidden allowlist', () => {
     const root = fixture({ ...CLEAN, [ALLOW]: 'README.md\tacme-1\tA reason.\n' });
     const result = scan([root], PATTERNS);
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain(`${ALLOW} has a stale row for a private rule.`);
+    expect(result.stdout).toContain(`${ALLOW}: [stale-allow] a row for a private or unknown rule`);
     expect(result.out).not.toContain('acme-1');
     expect(scan(['--public-only', root]).status).toBe(0);
+  });
+
+  it('fails on a row whose rule id names no rule when the private rules apply', () => {
+    const root = fixture({ ...CLEAN, [ALLOW]: 'README.md\tforein-issue\ttypo\n' });
+    const result = scan([root], PATTERNS);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('[stale-allow]');
+    expect(scan(['--show-private', root], PATTERNS).stdout).toContain(
+      `${ALLOW}:1: [stale-allow] README.md [forein-issue] has no finding`
+    );
   });
 
   it('says nothing about a private row under --allow-stale, stale or not', () => {

@@ -10,9 +10,10 @@
 // Usage: node scripts/statebloom-guards/inline-style-attributes.mjs [--root <dir>]   (pnpm run check:inline-style-attributes)
 // Exit: 0 clean; 1 a violation; 2 the guard could not run (no source files found).
 //
-// Flags, in packages/view/src, packages/ui/src and packages/devtools/src (tests excluded, comment
-// lines skipped):
-//   1. a `style=` attribute in markup, static (`style="…"`) or bound (`style=${…}`);
+// Flags, in packages/view/src, packages/ui/src and packages/devtools/src (tests excluded, comments
+// blanked), across line breaks:
+//   1. a `style=` attribute in markup, static (`style="…"`), bound (`style=${…}`) or, inside a tag,
+//      unquoted (`<div style=color:red>`);
 //   2. a lit `.style=${…}` property binding, which writes a whole declaration string;
 //   3. `setAttribute('style', …)`.
 // Markup attributes are matched without spaces around `=`: the formatter writes a TypeScript
@@ -20,29 +21,40 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { blankComments } from '../lib/blank-js-comments.mjs';
 import { isEntryPoint } from '../lib/entry-point.mjs';
-import { isTestFile, listFiles, parseOptions, rootFrom, runGuard } from './lib.mjs';
+import { isTestFile, lineOf, listFiles, parseOptions, rootFrom, runGuard } from './lib.mjs';
 
 const ROOTS = ['packages/view/src', 'packages/ui/src', 'packages/devtools/src'];
-const COMMENT_LINE = /^\s*(?:\/\/|\*|\/\*)/;
+/** Each match ends where its finding is reported. */
 const RULES = [
-  { pattern: /(?:^|[\s<])style=["'`$]/, description: '`style` attribute in markup' },
-  { pattern: /(?:^|\s)\.style=/, description: '`.style` property binding' },
-  { pattern: /\bsetAttribute\(\s*["'`]style["'`]/, description: "`setAttribute('style', …)`" },
+  { pattern: /(?<=^|[\s<])style=(?=["'`$])/gm, description: '`style` attribute in markup' },
+  {
+    // An unquoted value counts only inside a start tag, past its other attributes.
+    pattern:
+      /<[A-Za-z][^\s<>"'`]*\s(?:(?:[^<>"'`$]|"[^"]*"|'[^']*'|\$\{[^{}]*\}|\$(?!\{))*?(?<=\s))?style=(?=[^\s"'`$>=])/g,
+    description: '`style` attribute in markup',
+  },
+  { pattern: /(?<!\S)\.style=/g, description: '`.style` property binding' },
+  { pattern: /\bsetAttribute\(\s*["'`]style["'`]/g, description: "`setAttribute('style', …)`" },
 ];
 
-/** Findings for one file: `{ line, text, description }`. */
+/** Findings for one file: `{ line, text, description }`, in line order. */
 export function findViolations(source) {
+  const code = blankComments(source);
+  const lines = source.split('\n');
   const findings = [];
-  source.split('\n').forEach((text, i) => {
-    if (COMMENT_LINE.test(text)) return;
-    for (const { pattern, description } of RULES) {
-      if (pattern.test(text)) {
-        findings.push({ line: i + 1, text: text.trim().slice(0, 160), description });
-      }
+  for (const { pattern, description } of RULES) {
+    for (const match of code.matchAll(pattern)) {
+      // The tag rule starts at `<`, which may be lines above the attribute it reports.
+      const at = match[0].startsWith('<')
+        ? match.index + match[0].length - 'style='.length
+        : match.index;
+      const line = lineOf(code, at);
+      findings.push({ line, text: lines[line - 1].trim().slice(0, 160), description });
     }
-  });
-  return findings;
+  }
+  return findings.sort((a, b) => a.line - b.line);
 }
 
 function main(argv) {

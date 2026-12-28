@@ -5,7 +5,7 @@
 //
 // Zero new dependencies: pure node:fs, node:path, node:readline/promises.
 
-import { realpathSync } from 'node:fs';
+import { existsSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { cp, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline/promises';
@@ -135,6 +135,66 @@ async function writeTemplate(targetDir: string, minimal: boolean): Promise<void>
   );
 }
 
+/**
+ * Runs `write`, which fills `targetDir`, an absent or empty directory. When it fails, or a signal
+ * stops the process, removes what it wrote, so that the same command can be run again: the directory
+ * it created, or the contents of the empty one it was given.
+ */
+async function writeOrRemove(targetDir: string, write: () => Promise<void>): Promise<void> {
+  const existed = existsSync(targetDir);
+  const remove = (): void => {
+    const written = existed
+      ? readdirSync(targetDir).map((entry) => join(targetDir, entry))
+      : [targetDir];
+    try {
+      for (const path of written) rmSync(path, { force: true, maxRetries: 3, recursive: true });
+    } catch (error) {
+      console.error(
+        `create-statebloom: "${targetDir}" holds a partial project that could not be removed: ${String(error)}`
+      );
+    }
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+  const stop = (signal: NodeJS.Signals): void => {
+    remove();
+    // With the handlers gone, the signal ends the process as it would have.
+    for (const name of signals) process.removeListener(name, stop);
+    process.kill(process.pid, signal);
+  };
+  for (const name of signals) process.on(name, stop);
+  try {
+    await write();
+  } catch (error) {
+    remove();
+    throw error;
+  } finally {
+    for (const name of signals) process.removeListener(name, stop);
+  }
+}
+
+/** Writes the whole project into `targetDir`, named `projectName`. */
+async function scaffold(targetDir: string, projectName: string, minimal: boolean): Promise<void> {
+  await writeTemplate(targetDir, minimal);
+  // npm drops a file named `.gitignore` from a published package, so the template ships it as
+  // `_gitignore` and the scaffold restores the name.
+  await rename(join(targetDir, '_gitignore'), join(targetDir, '.gitignore'));
+
+  // Claude Code looks for project skills in `.claude/skills` and reads `CLAUDE.md`. Both are derived
+  // here from the files other agents read, so the template keeps one copy of each.
+  await cp(join(targetDir, '.agents/skills'), join(targetDir, '.claude/skills'), {
+    recursive: true,
+  });
+  await writeFile(join(targetDir, 'CLAUDE.md'), '@AGENTS.md\n', 'utf8');
+
+  const packageJsonPath = join(targetDir, 'package.json');
+  const packageJsonContents = await readFile(packageJsonPath, 'utf8');
+  await writeFile(
+    packageJsonPath,
+    rewritePackageJsonName(packageJsonContents, projectName),
+    'utf8'
+  );
+}
+
 export interface RunOptions {
   /** Whether a person can answer the directory prompt. Defaults to whether stdin is a terminal. */
   readonly interactive?: boolean;
@@ -178,26 +238,8 @@ export async function run(argv: readonly string[], options: RunOptions = {}): Pr
     return 1;
   }
 
-  await writeTemplate(targetDir, parsed.minimal);
-  // npm drops a file named `.gitignore` from a published package, so the template ships it as
-  // `_gitignore` and the scaffold restores the name.
-  await rename(join(targetDir, '_gitignore'), join(targetDir, '.gitignore'));
-
-  // Claude Code looks for project skills in `.claude/skills` and reads `CLAUDE.md`. Both are derived
-  // here from the files other agents read, so the template keeps one copy of each.
-  await cp(join(targetDir, '.agents/skills'), join(targetDir, '.claude/skills'), {
-    recursive: true,
-  });
-  await writeFile(join(targetDir, 'CLAUDE.md'), '@AGENTS.md\n', 'utf8');
-
   const projectName = sanitizeProjectName(basename(targetDir));
-  const packageJsonPath = join(targetDir, 'package.json');
-  const packageJsonContents = await readFile(packageJsonPath, 'utf8');
-  await writeFile(
-    packageJsonPath,
-    rewritePackageJsonName(packageJsonContents, projectName),
-    'utf8'
-  );
+  await writeOrRemove(targetDir, () => scaffold(targetDir, projectName, parsed.minimal));
 
   console.log(`Scaffolded "${projectName}" in ${targetDir}`);
   const cdTarget = relative(process.cwd(), targetDir) || '.';

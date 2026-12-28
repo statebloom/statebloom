@@ -6,6 +6,13 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSyn
 import { tmpdir } from 'node:os';
 import { join, resolve, sep } from 'node:path';
 import { nextSteps, run } from './create-statebloom.mjs';
+import { mergePackageJson } from './sanitize.js';
+
+// The real module, with a merge step a test can make fail.
+vi.mock(import('./sanitize.js'), async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, mergePackageJson: vi.fn(actual.mergePackageJson) };
+});
 
 const { version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8')
@@ -145,4 +152,43 @@ describe('create-statebloom command line', () => {
     expect(out.filter((line) => line.trimStart().startsWith('cd '))).toHaveLength(1);
     expect(out.find((line) => line.trimStart().startsWith('cd '))).toMatch(/^ {2}cd ".* app"$/);
   });
+});
+
+describe('create-statebloom when a scaffold fails partway', () => {
+  const fail = (): string => {
+    throw new Error('disk full');
+  };
+
+  it('removes the directory it created, so that the same command works again', async () => {
+    const target = join(scratch, 'app');
+    vi.mocked(mergePackageJson).mockImplementationOnce(fail);
+    await expect(run([target], { interactive: false })).rejects.toThrow('disk full');
+    expect(existsSync(target)).toBe(false);
+    expect(await run([target], { interactive: false })).toBe(0);
+  });
+
+  it('empties the empty directory it was given, and keeps it', async () => {
+    vi.mocked(mergePackageJson).mockImplementationOnce(fail);
+    await expect(run([scratch], { interactive: false })).rejects.toThrow('disk full');
+    expect(readdirSync(scratch)).toEqual([]);
+  });
+
+  it.each(['SIGINT', 'SIGTERM', 'SIGHUP'] as const)(
+    'removes what it wrote on %s, then lets the signal end the process',
+    async (signal) => {
+      const target = join(scratch, 'app');
+      const before = process.listenerCount(signal);
+      const kill = vi.spyOn(process, 'kill').mockImplementation(() => true);
+      let leftBehind: boolean | undefined;
+      vi.mocked(mergePackageJson).mockImplementationOnce(() => {
+        process.listeners(signal).at(-1)?.(signal);
+        leftBehind = existsSync(target);
+        return fail();
+      });
+      await expect(run([target], { interactive: false })).rejects.toThrow('disk full');
+      expect(leftBehind).toBe(false);
+      expect(kill).toHaveBeenCalledWith(process.pid, signal);
+      expect(process.listenerCount(signal)).toBe(before);
+    }
+  );
 });
