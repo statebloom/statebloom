@@ -1106,8 +1106,8 @@ Dialog pattern. Keyboard focus stays inside it while it is open:
   of the page.
 - **Escape closes it wherever focus is.** The listener is on `document` while the dialog is open, so
   it also works after a click on the dialog's text left focus on `<body>`. Focus returns to the
-  trigger. An Escape pressed while focus is on an unrelated control outside the picker, or one an
-  inner layer already handled, is left alone.
+  trigger. In a popover, a dialog or a drawer it closes the calendar alone, and the next Escape closes the
+  layer around it. An Escape pressed while focus is on an unrelated control outside the picker is left alone.
 - **Focus that reaches an element outside the picker closes it** without moving focus, for example
   a script focusing another field. A press outside closes it as before.
 
@@ -1185,9 +1185,9 @@ out-of-`min`/`max` input all raise an inline `role="alert"` message (`[data-dp-e
 `aria-invalid="true"`, commit nothing, and **leave the typed text in the field** for the user to
 correct. The error is raised on commit (Enter, or leaving the field), never keystroke by keystroke,
 and is retracted as soon as the user resumes typing. Enter inside a `<form>` commits in place and,
-once the text is accepted (or the field is empty or unchanged), submits the form with
-`requestSubmit()`, as Enter does in any other text field; a rejected entry keeps the form from
-submitting. The range fields do the same.
+once the text is accepted (or the field is empty or unchanged), presses the form's first submit button,
+as Enter does in any other text field: a disabled or loading one submits nothing. A rejected entry keeps
+the form from submitting. The range fields do the same.
 
 **Typed text survives a render that did not change the value.** Writing the `value` the picker already
 has, as `datePicker()` does on every render, keeps unfinished text, and any rejection and its message,
