@@ -32,7 +32,7 @@
 // `type="multiple"` tracks an independent open set. `value`/`values` parse as in ToggleGroup.
 //
 // Find-in-page: a collapsed panel sets `hidden="until-found"`, and `beforematch` on it calls
-// `context.toggle(value)`, the same path as a click. Never write `this.hidden = !expanded`: the
+// `context.reveal(value)`, which opens the item even while the accordion is disabled. Never write `this.hidden = !expanded`: the
 // boolean setter cannot write `"until-found"`. While collapsed the panel keeps `display: block` and
 // has its padding zeroed, or it stays painted or takes up space. An engine without `until-found`
 // gets a plain `hidden` and `display: none` instead (`supportsHiddenUntilFound`).
@@ -90,6 +90,10 @@ export interface AccordionContext {
   readonly openLocked: ReadonlySignal<boolean>;
   /** Register a trigger with the Root; returns an unregister to call on the trigger's disconnect. */
   registerTrigger(handle: AccordionTriggerHandle): () => void;
+  /** Open the item of a collapsed panel that the browser is about to show for find-in-page or a
+   * fragment. Unlike {@link toggle} it also acts while the accordion is disabled, because the browser
+   * shows the panel in any case, and it never closes. Emits `change` when `value` was closed. */
+  reveal(value: string): void;
   /** Commit a toggle of `value` (single mode: open it, replacing any other open item, or — only when
    * `collapsible` — close it; multiple mode: flip its own membership). Emits `change`. A no-op when
    * `value` is already the sole open item in non-collapsible single mode. */
@@ -135,6 +139,7 @@ export class AccordionElement extends CompoundHostElement {
     isExpanded: (value) => this.#expandedSig.peek().includes(value),
     openLocked: readonly(this.#openLockedSig),
     registerTrigger: (handle) => this.#registerTrigger(handle),
+    reveal: (value) => this.#open(value),
     toggle: (value) => this.#toggle(value),
     type: 'single', // updated to the resolved value in connectedCallback/attributeChangedCallback
   };
@@ -325,14 +330,20 @@ export class AccordionElement extends CompoundHostElement {
   #toggle(value: string): void {
     if (this.#disabledSig.peek()) return;
     const current = this.#expandedSig.peek();
-    const open = current.includes(value);
-    if (this.#type === 'multiple') {
-      this.#expandedSig.set(open ? current.filter((v) => v !== value) : [...current, value]);
-    } else {
-      // A single, non-collapsible accordion cannot close its open item.
-      if (open && !this.#collapsible) return;
-      this.#expandedSig.set(open ? [] : [value]);
+    if (!current.includes(value)) {
+      this.#open(value);
+      return;
     }
+    // A single, non-collapsible accordion cannot close its open item.
+    if (this.#openLockedSig.peek()) return;
+    this.#expandedSig.set(current.filter((v) => v !== value));
+    reportChoice(this);
+  }
+
+  #open(value: string): void {
+    const current = this.#expandedSig.peek();
+    if (current.includes(value)) return;
+    this.#expandedSig.set(this.#type === 'multiple' ? [...current, value] : [value]);
     reportChoice(this);
   }
 
@@ -836,9 +847,7 @@ export class AccordionPanelElement extends AccordionPartElement {
   }
 
   readonly #onBeforeMatch = (event: Event): void => {
-    const value = this.#itemSig.peek()?.value ?? '';
-    if (event.target !== this || this.context?.isExpanded(value)) return;
-    this.context?.toggle(value);
+    if (event.target === this) this.context?.reveal(this.#itemSig.peek()?.value ?? '');
   };
 }
 

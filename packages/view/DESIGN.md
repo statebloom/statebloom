@@ -68,9 +68,10 @@ content the user expects find-in-page (Cmd/Ctrl+F) to reach. Plain `hidden` remo
 find-in-page search; `until-found` keeps it out of assistive-technology exposure and out of paint
 (the user agent applies `content-visibility: hidden`, not `display: none`) while leaving it
 searchable. The browser fires `beforematch` just before revealing the panel, and the panel turns that
-into `context.toggle(value)`, the call the trigger's click handler makes. A find-in-page reveal
-therefore goes through the ordinary Root state path: single-mode exclusivity, `collapsible`,
-controlled `value`/`values` and the `change` event behave as for a click. `beforematch` bubbles, so an
+into `context.reveal(value)`, which opens the item as a click on its trigger does: single-mode
+exclusivity, controlled `value`/`values` and the `change` event behave the same. It has an entry of its
+own because the browser shows the panel whatever the page does, so a disabled accordion must open the
+item too, or its trigger would say collapsed above visible text. `beforematch` bubbles, so an
 open panel also receives the one of a hidden element inside it, such as the panel of a nested
 accordion; a panel acts only on its own event, and only while it is collapsed. Writing a boolean
 (`this.hidden = !expanded`) sets an empty-string attribute, so it would stop find-in-page from
