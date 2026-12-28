@@ -87,7 +87,7 @@ describe('design-tokens', () => {
       'packages/view/src/b.ts': [
         "export const z = 'z-base z-raised z-sticky md:z-overlay z-toast z-dev z-auto';",
         "export const s = 'shadow-raised shadow-sticky shadow-overlay shadow-toast';",
-        "export const t = 'hover:shadow-md shadow-none shadow-black/20 shadow-accent-strong';",
+        "export const t = 'hover:shadow-md shadow-none shadow-accent-strong';",
         "export const css = 'z-index: 1; box-shadow: none';",
         "export const f = 'drop-shadow-md inset-shadow-sm';",
         '',
@@ -174,6 +174,24 @@ describe('design-tokens', () => {
         "forced-colors:aria-expanded:outline-2 bg-overlay';\n",
     });
     expect(guard('design-tokens', ['--root', root]).status).toBe(0);
+  });
+
+  it.each([
+    'border-t-red-500',
+    'border-s-white',
+    'from-blue-500',
+    'via-sky-300',
+    'to-black',
+    'shadow-black/40',
+    'accent-green-600',
+    'caret-rose-500',
+    'ring-offset-slate-100',
+  ])('fails on the raw palette colour %s', (cls) => {
+    const rel = 'packages/ui/src/x.ts';
+    const root = fixture({ ...ok, [rel]: `export const c = '${cls}';\n` });
+    const result = guard('design-tokens', ['--root', root]);
+    expect(result.out).toContain(`[design-token-palette-color] ${rel}:1`);
+    expect(result.status).toBe(1);
   });
 
   it.each([
