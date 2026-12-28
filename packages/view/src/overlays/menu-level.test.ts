@@ -27,13 +27,12 @@ describe('menuKeyIntent', () => {
     expect(menuKeyIntent(' ', 0, 3)).toEqual({ kind: 'activate' });
   });
 
-  it('closes and restores focus on Escape and Tab', () => {
-    expect(menuKeyIntent('Escape', 0, 3)).toEqual({ kind: 'close', restoreFocus: true });
+  it('closes and restores focus on Tab', () => {
     expect(menuKeyIntent('Tab', 0, 3)).toEqual({ kind: 'close', restoreFocus: true });
   });
 
   it('returns null for an empty list', () => {
-    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab']) {
+    for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Tab']) {
       expect(menuKeyIntent(key, -1, 0)).toBeNull();
     }
   });

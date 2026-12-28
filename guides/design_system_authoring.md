@@ -585,8 +585,9 @@ the user dismisses it, or its information is no longer valid" (Persistent). So f
 keep the tooltip open: a pointer passing over a focused trigger does not close it, and a `blur` while
 the pointer is over the trigger or the content does not either. It closes once neither holds. A
 `blur` with no pointer on it closes at once, with no grace period, because there is no spatial gap
-for a keyboard user to traverse, and `Escape` always closes at once. The tooltip still never receives
-or traps focus; only visibility is affected.
+for a keyboard user to traverse, and `Escape` closes at once, unless a popover or menu opened after
+the tooltip: the layer that opened last answers first. The tooltip still never receives or traps
+focus; only visibility is affected.
 
 ---
 
