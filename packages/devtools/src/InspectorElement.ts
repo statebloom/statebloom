@@ -85,7 +85,7 @@ export class InspectorElement extends HTMLElementBase {
     window.addEventListener('keydown', this.onGlobalKeyDown);
     // `this.storeSource` is read here, not assigned — the caller sets it before append.
     this.storeUnsub = this.storeSource?.subscribe(this.onStoreChange) ?? null;
-    this.store = this.storeSource?.getStore() ?? null;
+    this.readStore();
     // An overlay open when its host was moved resumes its feed; a closed one holds none.
     if (this.isOpen) {
       this.startInspection();
@@ -164,11 +164,20 @@ export class InspectorElement extends HTMLElementBase {
   };
 
   private readonly onStoreChange = (): void => {
-    this.store = this.storeSource?.getStore() ?? null;
+    this.readStore();
     if (this.isOpen) {
       this.startInspection();
+      this.requestRender();
     }
   };
+
+  /** Read the active store, dropping the snapshot of a store that is no longer it: its data is
+   * another session's. */
+  private readStore(): void {
+    const store = this.storeSource?.getStore() ?? null;
+    if (store !== this.store) this.snapshot = null;
+    this.store = store;
+  }
 
   private startInspection(): void {
     this.stopInspection();
