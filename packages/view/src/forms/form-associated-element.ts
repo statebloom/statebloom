@@ -263,8 +263,10 @@ export const formClasses = {
     'border-0 bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
   buttonOutline:
     'border border-[color:var(--sb-border-strong)] bg-transparent text-[color:var(--sb-app-fg)] hover:bg-[color:var(--sb-surface-muted)]',
+  // Forced colors replace the fill with the button face, so a transparent border, which they paint,
+  // is what keeps the button's shape.
   buttonPrimary:
-    'border-0 bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)]',
+    'border border-transparent bg-[color:var(--sb-accent-strong)] text-[color:var(--sb-accent-contrast)] hover:bg-[color:var(--sb-accent-strong-hover)]',
   // The text color here must be `--sb-danger-soft-text` (ramp step 11), never `--sb-danger-strong`
   // (step 9). `-strong` is a solid-action token: it is guaranteed readable only as a fill behind
   // `--sb-danger-contrast` (guarantee G5) or as a border/shape (G4/G7), not as text on `--sb-danger-soft`
