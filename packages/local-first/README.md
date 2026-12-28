@@ -31,9 +31,8 @@ from your server. Which unsent writes survive:
 - A new version of your own schema keeps all of them: it drops your tables and keeps the `intents`
   log (see "Schema changes discard the local database").
 - A release of this package that only adds a column to `intents` keeps them too.
-- A release that discards the store, or cannot open it, keeps none. A new major version of PGlite is
-  one such case (see "Moving a stored database to PGlite 0.6"). Do not count on a write until your
-  server has it.
+- A release that discards the store, or cannot open it, keeps none. A PGlite with another major version
+  of Postgres is one such case. Do not count on a write until your server has it.
 
 This notice goes after one release that does not change the store on disk.
 
@@ -57,11 +56,9 @@ Compatibility and deprecation expectations for this entry-point table are define
 The kernel's external runtime dependencies match `package.json`:
 
 - **PGlite** (`@electric-sql/pglite`) — the local SQL engine (`engine.ts`, behind `@statebloom/local-first/internal`).
-  An **optional peer dependency** (`^0.5.12 || ^0.6.0`): only `@statebloom/local-first/internal`'s `openEngine` loads it, so
+  An **optional peer dependency** (`^0.6.0`): only `@statebloom/local-first/internal`'s `openEngine` loads it, so
   install it yourself (`npm i @electric-sql/pglite`) if you import `/internal`; the root entry (`createLocalStore`,
   the intent machine) never does and `npm i @statebloom/local-first` does not install it.
-  PGlite 0.6 runs Postgres 19 and 0.5 runs Postgres 18, and neither opens a data directory the other wrote: see
-  "Moving a stored database to PGlite 0.6".
 - **Kysely** (`kysely`) — typed query building (`client-db.ts`, behind `@statebloom/local-first/internal`).
 - **Zod** (`zod`) — parses stored intents (`intent/store.ts`) and the messages between tabs
   (`channelMessageSchema` in `multitab/protocol.ts`, built on the schemas in `protocol.ts`). A
@@ -943,7 +940,7 @@ async function signOut() {
 `wipeUser(userId)` deletes the synced rows, the unsent writes and everything else in those stores, and
 their data directories. Send the unsent writes first if the user wants to keep them. It runs in the page
 and needs no worker and no open store: removing a directory takes no engine. So it also removes a store
-whose every boot fails, such as one that PGlite 0.5 wrote and 0.6 cannot open
+whose every boot fails, such as one that another major version of Postgres wrote
 (`user-stores.browser.test.ts`, in Chromium, Firefox and WebKit).
 
 - **Open tabs.** Every tab of the user receives an `onWorkerError` with `context.failure`
@@ -1285,8 +1282,7 @@ To erase the previous user's bytes when no tab of theirs is attached, close ever
 
 `wipe()` needs no code of the application's for this. It covers PGlite's browser backends:
 `idb://` (an IndexedDB database), `opfs-ahp://` and `memfs2opfs://` (a directory in the origin private
-file system). `memfs2opfs://` exists from PGlite 0.5.13 on, one version above the lowest this package
-accepts. `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
+file system). `memory://` stores nothing. For any other `dataDir`, a file system path under Node for
 example, `wipe()` deletes the tables and then rejects, because the application has to remove the
 directory. `data-dir.browser.test.ts` writes a text to the store in Chromium, Firefox and WebKit, and
 checks that no IndexedDB value or private file of the origin holds it after `wipe()`.
@@ -1346,24 +1342,6 @@ with `created` on its `ready` event, or the handle reports `false`.
 
 `syncStatus` of `@statebloom/ui` takes the answer as `durability` and says so while the user is offline
 (see "Showing it to the user").
-
-### Moving a stored database to PGlite 0.6
-
-PGlite 0.6 cannot open a persistent `dataDir` that 0.5 wrote, because the Postgres major version
-differs. `openEngine` rejects ("PGlite failed to initialize properly"), so the store does not boot.
-The failed open leaves the directory as it was, and PGlite 0.5 still opens it. Nothing here converts
-it. `memory://` stores are not affected.
-
-A directory the library named keeps its name across the upgrade, so `createStore` would reject at
-every boot. Before the application ships 0.6, let `flush` send the unsent writes and call
-`wipeUser(userId)` while it still runs 0.5. The store is then made anew and synced from the server.
-`wipeUser` removes the old store under 0.6 too, but its unsent writes are lost then.
-
-An application with a `dataDir` of its own ships the upgrade with a new one, for example
-`idb://notes-pg19` instead of `idb://notes`, and syncs the new store from the server. Unsent writes
-stay behind in the old directory, so let `flush` send them while the application still runs 0.5.
-Then call `removeDataDir` with the old `dataDir`: it needs no engine, and it deletes any write still
-unsent there.
 
 ## Bring your own entity
 

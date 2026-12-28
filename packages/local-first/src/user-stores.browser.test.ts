@@ -105,7 +105,7 @@ describe.concurrent.each(CASES)('wipeUser and a store that cannot be opened', ({
   const suite = browserSuite(type, origin);
 
   it(
-    `removes one that PGlite 0.5 wrote, with the tab that failed to boot it open, in ${type.name()}`,
+    `removes one that another Postgres wrote, with the tab that failed to boot it open, in ${type.name()}`,
     async ({ expect }) => {
       const page = await suite.tab();
       const boot = { bootTimeoutMs: BOOT_LIMIT, userId: USER };

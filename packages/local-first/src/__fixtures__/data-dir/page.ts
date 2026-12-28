@@ -145,7 +145,7 @@ const harness = {
     const root = await navigator.storage.getDirectory().catch(() => undefined);
     return root !== undefined && directoryHas(root, text);
   },
-  /** Makes the closed store in `database` one that Postgres 18 wrote, as PGlite 0.5 leaves it. */
+  /** Makes the closed store in `database` one that an earlier Postgres wrote, which cannot be opened. */
   async age(database: string): Promise<void> {
     const db = await done(indexedDB.open(database));
     const files = db.transaction('FILE_DATA', 'readwrite').objectStore('FILE_DATA');
