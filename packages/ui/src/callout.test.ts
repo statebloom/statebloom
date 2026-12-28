@@ -6,7 +6,7 @@ import { ANNOUNCE_DEDUPE_WINDOW_MS, teardownAnnouncer } from '@statebloom/view/a
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { callout, type CalloutElement, defineCallout } from './callout.js';
-import { renderInto } from './declared.test.support.js';
+import { markupOf, renderInto } from './declared.test.support.js';
 import { loadStyles, update } from './elements.test.support.js';
 
 beforeAll(async () => {
@@ -49,7 +49,7 @@ describe('what a callout says', () => {
     const tones = ['neutral', 'info', 'success', 'warning', 'destructive'] as const;
     page(tones.map((tone) => `<sb-callout tone="${tone}" heading="Title"></sb-callout>`).join(''));
     const shown = [...document.querySelectorAll('sb-callout')].map((el) => ({
-      glyph: el.querySelector('svg')!.innerHTML.replaceAll(/<!--.*?-->|\s+/g, ''),
+      glyph: markupOf(el.querySelector('svg')!).replaceAll(/\s+/g, ''),
       text: el.textContent!.replaceAll(/\s+/g, ' ').trim(),
     }));
     expect(shown.map(({ text }) => text)).toEqual([

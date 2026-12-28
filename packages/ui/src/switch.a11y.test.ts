@@ -4,7 +4,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { page, userEvent } from 'vitest/browser';
 import { provideMessages } from '@statebloom/view/messages';
 import { render } from '@statebloom/view';
-import { renderInto, taskEnd } from './declared.test.support.js';
+import { markupOf, renderInto, taskEnd } from './declared.test.support.js';
 import { loadStyles } from './elements.test.support.js';
 import { defineSwitch, switchControl, SwitchElement } from './switch.js';
 
@@ -196,7 +196,7 @@ describe('switchControl()', () => {
       'sb-switch'
     )!;
     const markup = (element: Element): string =>
-      element.innerHTML.replaceAll(/sb-switch-\d+/g, 'id').replaceAll(/<!--.*?-->/g, '');
+      markupOf(element).replaceAll(/sb-switch-\d+/g, 'id');
     expect(markup(fromProperties)).toBe(markup(el));
     expect(markup(fromFactory)).toBe(markup(el));
   });

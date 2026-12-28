@@ -3,7 +3,7 @@ import './test-setup.js';
 import axe from 'axe-core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
-import { renderInto, taskEnd } from './declared.test.support.js';
+import { markupOf, renderInto, taskEnd } from './declared.test.support.js';
 import { loadStyles } from './elements.test.support.js';
 import { defineInput, input, type InputElement } from './input.js';
 import { defineTextarea, textarea, type TextareaElement } from './textarea.js';
@@ -134,8 +134,7 @@ describe.each(kinds)('<$tag>, attribute form', (kind) => {
     });
     document.body.append(fromProperties);
     const fromFactory = renderInto(kind.factory({ ...options, class: 'mine' })).querySelector(tag)!;
-    const markup = (element: Element): string =>
-      element.innerHTML.replaceAll(/sb-\w+-\d+/g, 'id').replaceAll(/<!--.*?-->/g, '');
+    const markup = (element: Element): string => markupOf(element).replaceAll(/sb-\w+-\d+/g, 'id');
     expect(markup(el)).toContain('mine');
     expect(markup(fromProperties)).toBe(markup(el));
     expect(markup(fromFactory)).toBe(markup(el));
