@@ -1976,6 +1976,8 @@ describe('DeclarativeFormElement: a control that joins an invalid field', () => 
     ]);
 
     missing = false;
+    // Firefox's message of the refused submit is still open, and would take the click.
+    (document.activeElement as HTMLElement | null)?.blur();
     await userEvent.click(element.querySelector('input[value="b"]')!);
     await element.updateComplete;
     expect(state()).toEqual([
