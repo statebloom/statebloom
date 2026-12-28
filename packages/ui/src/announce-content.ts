@@ -4,7 +4,8 @@
 //
 // State without a component: the text last spoken for an element is kept in a `WeakMap`, read through
 // the `ref` callback lit calls on every render (see `sync-status.ts`), so a re-render with the same
-// text is silent and a changed text is spoken.
+// text is silent and a changed text is spoken. Rendered while it is hidden, an element is forgotten, so it
+// is spoken again when it is shown again.
 import { announce } from '@statebloom/view/announcer';
 
 const spoken = new WeakMap<Element, string>();
@@ -13,7 +14,11 @@ const spoken = new WeakMap<Element, string>();
 const SILENT = '[aria-hidden="true"], [hidden], [inert]';
 
 function announceContent(element: Element, parts: string | null): void {
-  if (!element.isConnected || element.closest(SILENT)) return;
+  if (!element.isConnected) return;
+  if (element.closest(SILENT)) {
+    spoken.delete(element);
+    return;
+  }
   const sources = parts === null ? [element] : [...element.querySelectorAll(parts)];
   const text = sources
     .map((source) => source.textContent.replaceAll(/\s+/g, ' ').trim())

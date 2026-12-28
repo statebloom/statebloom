@@ -175,6 +175,16 @@ export function emptyState(options: EmptyStateOptions): TemplateResult {
 /** `<sb-empty-state>`: {@link emptyState} as an element. With `announce` it speaks the title and
  * description when it appears and when they change. */
 export class EmptyStateElement extends /* @__PURE__ */ declaredElement(emptyStateDeclaration) {
+  public override attributeChangedCallback(
+    name: string,
+    old: string | null,
+    value: string | null
+  ): void {
+    super.attributeChangedCallback(name, old, value);
+    // One that is shown again is announced again.
+    if (name === 'hidden') this.requestUpdate();
+  }
+
   protected override template(): TemplateResult {
     return emptyState({
       action: this.action,

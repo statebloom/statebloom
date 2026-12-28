@@ -1977,6 +1977,7 @@ for each event: `pagination({ page, pageCount: 8, onPageChange: ({ page }) => sh
   `aria-label` on the tag names nothing.
 - `<sb-spinner>`, `<sb-sync-status>`, `<sb-reject-notice>`, and an `<sb-empty-state>` or `<sb-callout>` with
   `announce`, speak as their template functions do. Moving one in the page does not repeat what it said.
+  Taking `hidden` off a spinner, an empty state or a callout does, since it appears again.
 
 ## Headings in `emptyState` and `item`
 
@@ -1991,7 +1992,8 @@ level the outline needs.
 `spinner` speaks its `label` once, politely, when it appears and when the label changes. Several
 spinners with the same label that appear together are spoken once. A spinner inside
 `aria-hidden="true"`, `hidden` or `inert` is not announced, so wrap one in `aria-hidden="true"` when
-other text already says what is loading.
+other text already says what is loading. A spinner that stays in the page while a render hides it, and a
+later one shows it again, is spoken each time it is shown.
 
 `emptyState` is silent unless you pass `announce: true`. Pass it when the empty state answers
 something the user did, such as a filter that matches nothing: its heading and description are then
@@ -2059,7 +2061,7 @@ that answers something the user did. For a load that failed and offers Retry, us
 `errorState({ layout: 'banner' })`, which is always an alert.
 
 The close button fires a cancelable `dismiss` and then sets `hidden` on the tag, so the callout stays closed
-across renders. Set `hidden = false` to show it again. If the focus was inside, or nowhere, it moves to what
+across renders. Set `hidden = false` to show it again, and with `announce` it is spoken again. If the focus was inside, or nowhere, it moves to what
 `returnFocus()` returns, else to the next Tab stop after the callout, else to the one before, else to
 `<main>`. Focus that is elsewhere does not move. `callout()` returns the `<sb-callout>` tag.
 
