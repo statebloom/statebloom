@@ -600,7 +600,7 @@ describe('reference consumer: one store per user', () => {
 
     const again = await boot(USER);
     consumer = again;
-    expect((await intentsOf(again)).map((it) => it.id)).toEqual([createIntent.id]);
+    expect(await intentsOf(again)).toHaveLength(1);
   });
 
   it("B, refused, takes the store over: it boots empty and A's unsent write is never sent", async () => {

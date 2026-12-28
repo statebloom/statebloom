@@ -7,8 +7,8 @@
 //     reconstructs an entity's actual value at any step: full-fidelity time-travel.
 //
 //   • The synced kernel store runs in a worker. The main thread only ever receives the redacted
-//     `InspectionSnapshot` (`inspect.ts`): its intents are `InspectedIntent`s carrying id / entityId
-//     / auditLabel / status / ts and a redacted `change` (field structure only, never values), and
+//     `InspectionSnapshot` (`inspect.ts`): its intents are `InspectedIntent`s carrying tags for id /
+//     entityId / auditLabel, status / ts and a redacted `change` (field structure only, never values), and
 //     there is no `base`. PII never crosses that boundary. So projection-at-step is impossible over
 //     the synced store by construction: you cannot reconstruct a value you were never sent. What the
 //     redaction boundary does allow is step-navigation over the intent metadata list, and that is

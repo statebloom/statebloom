@@ -118,7 +118,10 @@ the other requests it posts. Each span's context rides on the request as its opt
 call site costs one null check; with `enabled` omitted, the dev/production gate of `traced()` applies.
 
 A worker joins the trace with `createStoreCore`'s `trace` option, whose spans the snapshot of
-`inspect()` holds beside the page's. A core of your own is wrapped at its factory:
+`inspect()` holds beside the page's. That snapshot shows entity ids, audit labels, intent ids and
+subscription ids as tags such as `‹entity 1›`, which stay the same until the store is opened again,
+since an id can be personal data. Projection names and statuses stay readable. `createStoreCore`'s
+`showRawIds: true` shows the ids: set it in development only. A core of your own is wrapped at its factory:
 `withTracing((emit, begin) => createCore(emit, begin), { sink })` (from
 `@statebloom/local-first/internal`) opens a `worker/<kind>` span for each request as a child of the
 request's `trace`, hands the core that span's context as the request's `trace`, and stamps the

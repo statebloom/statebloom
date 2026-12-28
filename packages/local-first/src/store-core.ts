@@ -36,7 +36,7 @@ import {
 } from './core-tables.js';
 import { diffWindows } from './delta.js';
 import { openEngine, type OpenEngineOptions, type PgliteEngine } from './engine.js';
-import { buildInspectionSnapshot } from './inspect.js';
+import { buildInspectionSnapshot, createIdTags } from './inspect.js';
 import {
   bootCoordinator,
   createSyncBackSinks,
@@ -111,6 +111,11 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
    */
   projections: ReadonlyArray<RegisteredProjection<never, unknown>>;
   schema: ClientSchema<Table>;
+  /**
+   * Show entity ids, audit labels, intent ids and subscription ids in `inspect()` as they are, in place
+   * of their tags. For development alone: they can be personal data. Everything else stays redacted.
+   */
+  showRawIds?: boolean;
   /** Makes the port that sends the writes of a store to the application's server, once per boot. */
   submit: (session: StoreSession) => IntentSubmitPort<V>;
   /**
@@ -245,6 +250,7 @@ function buildCore<V extends object, Table extends string>(
   const isLocked = (): boolean => limit?.isLocked() === true;
   // The writes `onCommit` has told of whose `emit` request is not answered yet.
   const storedNow = new Set<string>();
+  const tagOf = createIdTags({ showRawIds: options.showRawIds === true });
 
   const isOpen = (it: Subscription): boolean => subscriptions.get(it.req.subscriptionId) === it;
 
@@ -643,7 +649,7 @@ function buildCore<V extends object, Table extends string>(
           subscriptionId: it.req.subscriptionId,
         }));
         const traces = tracing?.buffer.all() ?? [];
-        const snapshot = buildInspectionSnapshot(coordinator.snapshot(), open, traces);
+        const snapshot = buildInspectionSnapshot(coordinator.snapshot(), open, traces, tagOf);
         emit({ kind: 'inspection', snapshot, ...answering(req) });
         return;
       }

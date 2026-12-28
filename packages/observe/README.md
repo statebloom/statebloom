@@ -47,11 +47,14 @@ missing map does not change the public API.
   both there. `{ numbers: 'keep' }` keeps every number, only for values that are not user data;
   `observeMainThread` uses it for the durations the browser measured. Array lengths, value types
   and `null` stay visible with every option. A
-  traced error is summarized without its message text unless it is a domain error: a non-domain
-  error becomes its name, plus its string `code` when it has one (`Error (ECONNREFUSED)`), because
-  an unquoted value in a message cannot be told apart from its wording. A domain error keeps its
-  `kind` and its message, which `@statebloom/core` requires to be fixed text naming no user data;
-  raw exception text goes in its `cause`, which the summary drops.
+  traced error is summarized without its message text, because an unquoted value in a message cannot
+  be told apart from its wording. The summary has the name of the error's class, never the `name` or
+  `code` set on the object, and `Thrown` for anything that is no `Error`. A thrown domain error
+  (`queryError(...)` of `@statebloom/core`) is a plain record, which another object can look like, so
+  only its `kind` is kept, when it is one of the taxonomy's.
+- **`SpanError(kind, message, cause?)`** — the one error whose message a trace keeps. Throw it in a
+  traced function, or give it to `Span.fail`. The message must be fixed text naming no user data; raw
+  exception text goes in `cause`, which the summary drops.
 - **`TraceEvent` (`TraceOk | TraceErr`), `TraceErr`, `TraceOk`** — the discriminated trace-event
   union (`ok: true | false`) `instrument`/`traced` emit to a `TraceSink`. Re-exported through
   `@statebloom/local-first`'s own public `index.ts`
@@ -137,8 +140,8 @@ transitive deps, so pulling it in costs an adopter almost nothing.
 ## The 2-dependency external contract
 
 - **`@statebloom/core`** (runtime `dependencies`) — `trace.ts`'s `toErrorSummary` folds a thrown value
-  into the same closed domain-error taxonomy `@statebloom/core` defines (`isDomainError`,
-  `summarizeError`, the `ErrorSummary` type), so a traced error event is always a structured summary,
+  into the same closed domain-error taxonomy `@statebloom/core` defines (`isDomainError`, the
+  `ErrorSummary` type), so a traced error event is always a structured summary,
   never a raw stack trace, a raw exception message or an arbitrary thrown value.
 - **`@statebloom/boundaries`** (runtime `dependencies`; type-only in the JS, but the published
   `.d.ts` imports it) — `trace.ts`'s `instrument()` takes and returns a

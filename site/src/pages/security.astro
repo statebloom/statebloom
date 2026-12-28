@@ -404,9 +404,11 @@ const value = policyHeader({
       as production.
     </li>
     <li>
-      <code>store.inspect()</code> answers in production too. Its snapshot replaces strings and most
-      numbers with tags. Entity ids, audit labels, projection names, keys that look like field names and
-      booleans in query params stay readable, so put no personal data in them.
+      <code>store.inspect()</code> answers in production too. Its snapshot replaces strings, most
+      numbers, entity ids, audit labels and other ids with tags. Projection names, keys that look like
+      field names and booleans in query params stay readable, so put no personal data in them. The
+      <code>showRawIds</code> option of <code>createStoreCore</code> shows the ids: set it in
+      development only.
       <a href={publicSourceUrl('packages/observe', { tree: true, suffix: '#public-exports-at-minimum' })}>The observe
       README</a> says which numbers stay.
     </li>
