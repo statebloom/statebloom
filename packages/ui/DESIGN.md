@@ -974,8 +974,14 @@ palette, because it renders no classes of its own. The `--sb-surface-muted` trac
 accent-soft pill on the muted track is unverified. That rendered run checks contrast; unit tests
 do not cover it.
 
-Under forced colors the background swap disappears. `state-on:font-semibold` applies unconditionally,
-since it also helps low-vision users who keep their own colours (as `radio-card.ts`'s
+The fill of the pill is only 1.04:1 to 1.15:1 against the track, and a fallback font may have no heavier
+weight. So the pressed segment also has a line of `--sb-border-control` inside its edge, the token that has at
+least 3:1 against every surface in every theme (WCAG 1.4.11). `segmented-control.contrast.test.ts` measures it
+in all eight. It is an inset shadow and not a border, so pressing a segment moves nothing, and the focus ring
+does not replace it.
+
+Under forced colors the background swap and the line disappear. `state-on:font-semibold` applies
+unconditionally, since it also helps low-vision users who keep their own colours (as `radio-card.ts`'s
 `state-checked:font-medium` does), and `forced-colors:state-on:border-2` with the `Highlight` keyword
 is the forced-colors-only channel, as in `tone-forced-colors.ts`.
 

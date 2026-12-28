@@ -12,8 +12,10 @@
 //     `focus-visible:` applies to it directly.
 //   - Palette: `tabs.ts`'s track/pill pair (`--sb-surface-muted` track, `--sb-surface` pill), not
 //     `radio-card.ts`'s colours.
-//   - Selected: `state-on:font-semibold` always, plus `forced-colors:state-on:border-2` and
-//     `[border-color:Highlight]` under forced colors.
+//   - Selected: a 1px line of `border-control` inside the edge of the pill, at least 3:1 against the pill and
+//     the track in every theme, and `state-on:font-semibold`. The line is an inset shadow: it moves nothing,
+//     and the focus ring, an outer shadow, leaves it there. Forced colors take shadows away, so there it is
+//     `forced-colors:state-on:border-2` with `[border-color:Highlight]`.
 //   - Disabled: `state-disabled:text-text-muted` (never opacity) plus
 //     `forced-colors:state-disabled:line-through`. Both are required.
 //   - Fixed height and reflow: no `h-*`. The Root uses `flex-wrap` and items omit
@@ -70,7 +72,7 @@ export function segmentedControlClass(options: SegmentedControlOptions = {}): st
  */
 export function segmentedItemClass(options: SegmentedItemOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--sb-radius-md)-4px)] px-3 py-1.5 text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-on:bg-surface state-on:font-semibold state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-on:border-2 forced-colors:state-on:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through`,
+    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} cursor-pointer items-center justify-center gap-1 rounded-[calc(var(--sb-radius-md)-4px)] px-3 py-1.5 text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-on:bg-surface state-on:font-semibold state-on:inset-ring state-on:inset-ring-border-control state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-on:border-2 forced-colors:state-on:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText] forced-colors:state-disabled:line-through`,
     options.class
   );
 }
