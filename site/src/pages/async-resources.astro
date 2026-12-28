@@ -33,8 +33,9 @@ const sample = (id: string) => exampleFromText(samplesSource, SAMPLES, id);
     Call <code>run(fetcher)</code>. The fetcher receives an <code>AbortSignal</code>;
     <code>loading()</code> is true until it settles, and then <code>data()</code> holds the result or
     <code>error()</code> the failure. A new <code>run()</code> aborts the one still in flight, so a
-    slow, older answer never replaces a newer one. <code>dispose()</code> aborts without changing the
-    signals; call it when the component goes away.
+    slow, older answer never replaces a newer one. <code>fetch</code> resolves for an HTTP
+    error such as 500, so the fetcher checks <code>response.ok</code> and throws.
+    <code>dispose()</code> aborts without changing the signals; call it when the component goes away.
   </p>
 
   <CodeBlock lang="ts" code={sample('async-resource')} />

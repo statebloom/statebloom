@@ -42,8 +42,8 @@ describe('the Async resources page samples', () => {
     const replies: Array<(items: string[]) => void> = [];
     vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
       signals.push(init.signal!);
-      const { promise, resolve } = Promise.withResolvers<{ json: () => Promise<string[]> }>();
-      replies.push((items) => resolve({ json: () => Promise.resolve(items) }));
+      const { promise, resolve } = Promise.withResolvers<Pick<Response, 'json' | 'ok'>>();
+      replies.push((items) => resolve({ json: () => Promise.resolve(items), ok: true }));
       return promise;
     });
     const list = mount('docs-item-list');
@@ -65,6 +65,18 @@ describe('the Async resources page samples', () => {
         'The items could not be loaded.'
       )
     );
+  });
+
+  it('reports an HTTP error whose body is JSON', async () => {
+    vi.stubGlobal('fetch', () =>
+      Promise.resolve(Response.json({ message: 'boom' }, { status: 500 }))
+    );
+    const list = mount('docs-item-list');
+    await vi.waitFor(() => expect(list.querySelector('[role="status"]')).toBeNull());
+    expect(list.querySelector('[role="alert"]')?.textContent).toBe(
+      'The items could not be loaded.'
+    );
+    expect(list.querySelectorAll('li')).toHaveLength(0);
   });
 
   it('loads the chart module on the first click and renders it', async () => {

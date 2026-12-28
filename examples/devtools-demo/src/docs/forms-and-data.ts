@@ -44,8 +44,12 @@ export const TitleForm = defineView({
 // docgen-example:end field
 
 // docgen-example:start async-resource
-const loadItems = (signal: AbortSignal): Promise<string[]> =>
-  fetch('/api/items', { signal }).then((response) => response.json());
+const loadItems = async (signal: AbortSignal): Promise<string[]> => {
+  const response = await fetch('/api/items', { signal });
+  // `fetch` resolves for an HTTP error too; without this its body would be taken for the items.
+  if (!response.ok) throw new Error(`/api/items answered ${response.status}`);
+  return response.json();
+};
 
 export const ItemList = defineView({
   tag: 'docs-item-list',
