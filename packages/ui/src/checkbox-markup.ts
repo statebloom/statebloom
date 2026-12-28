@@ -20,6 +20,7 @@ import {
 } from '@statebloom/view';
 import { cn } from './cn.js';
 import { fieldLabel, requiredMarker } from './field-label.js';
+import { submitImplicitly } from './implicit-submit.js';
 import { TARGET_ROW_CLASS } from './target-size.js';
 import { TRANSITION_IN_USE_CLASS } from './transition.js';
 
@@ -159,5 +160,5 @@ export function handleCheckboxKey(
   event.preventDefault();
   if (event.repeat) return;
   if (!enter) toggle();
-  else if (!event.isComposing) form?.requestSubmit();
+  else if (!event.isComposing) submitImplicitly(form);
 }

@@ -378,10 +378,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The fill of the pressed segment measures only 1.04:1 to 1.15:1 in the eight themes, so the state rests on the weight of its text, which has at least 6.57:1. A person should confirm that this is enough.",
-      "sourceHash": "sha256-4b5c4461270383da8ed5c4ec8a5a24affcd7adac1386427d70bea80b04232bfe"
+      "notes": "The pressed segment has a 1px line inside its edge. In the eight themes the line measures 3.32:1 to 9.68:1 against the segment and 3.01:1 to 10.04:1 against the track beside it, lowest in light and latte, so the state does not rest on the weight of its text.",
+      "sourceHash": "sha256-89a1eeab045dd172a2226cf3880b86a55e8fb417c29ee690b581b152e976b656"
     },
     {
       "check": "1.4.13",

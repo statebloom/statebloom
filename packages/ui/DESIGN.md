@@ -59,7 +59,9 @@ stay while the button scrolls away, which the docs say.
 
 **One source for the breakpoint.** A container query cannot style the container itself, and script that
 compares widths has to know the size of a `rem` and hears nothing when it changes. So CSS computes an empty
-box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. `pre-upgrade.css` cannot
+box from the width of the shell less 48rem, and a `ResizeObserver` watches that box. The box has a
+height, out of the flow: a hidden box is 0 by 0, so a shell that is shown on a narrow screen reports a change
+of size too. `pre-upgrade.css` cannot
 ask an observer. It wraps a flex row whose two parts need 15rem and 33rem, which is the same width.
 `app-shell.browser.test.ts` compares the two at the breakpoint.
 
@@ -246,6 +248,10 @@ exists for radios), and the APG checkbox example uses this native grouping. The 
 disabled fieldset disables the boxes, and each box carries `disabled` as well, because its look and
 `data-disabled` follow its own attribute.
 
+`aria-required` is not allowed on a `group`, and on each box it would claim that every item is required. So
+a required group says it in words, as the `checkboxes` of a declarative form do: hidden text ends the
+legend. Without a legend the text is the description, because the name comes from outside.
+
 The element renders the boxes itself, with the markup of `checkbox-markup.ts`, and does not nest
 `<sb-checkbox>` tags. A nested tag would be a second control in `form.elements` with no value of its own,
 and each would add an element, an `ElementInternals` and an observer to every item.
@@ -279,7 +285,9 @@ a third visible step.
 
 The APG checkbox pattern lists only Space, matching the native checkbox, on which Enter does not
 toggle and, inside a form, submits it. `<sb-checkbox>` cancels the button's native Enter click and
-calls `requestSubmit()` on the associated form. Toggling on Enter would make `<sb-checkbox>` behave unlike the
+clicks the form's default button, the first submit button, as the browser does for a native control: a
+disabled or loading one submits nothing, and `event.submitter` is the button. A form without one gets
+`requestSubmit()`. Toggling on Enter would make `<sb-checkbox>` behave unlike the
 control it stands in for, so this is the one keyboard difference from `switch.ts`.
 
 The indicator glyphs are drawn in CSS because the `design-token-inline-svg` guardrail in
@@ -893,7 +901,7 @@ with the focus ring, which is another `box-shadow` layer.
 Under forced colors the checked background and accent border are overridden and box shadows are
 dropped, so `border-2` plus the `Highlight` keyword mark the checked card, as the gallery's plain
 radio-group cards and the checkbox card do. Disabled cards use muted text rather than opacity, which would be a contrast
-problem; `RadioElement` renders its own text, so there is no sibling to fade.
+problem, and a dashed border, because muted text alone is close to that of an enabled card in most themes; `RadioElement` renders its own text, so there is no sibling to fade.
 
 The Root is a grid of `repeat(auto-fit, minmax(max(12rem, half), 1fr))`: at most two columns, one
 below about `26rem` of room, so cards stack instead of squeezing at 320px. It is intrinsic rather than
@@ -966,8 +974,14 @@ palette, because it renders no classes of its own. The `--sb-surface-muted` trac
 accent-soft pill on the muted track is unverified. That rendered run checks contrast; unit tests
 do not cover it.
 
-Under forced colors the background swap disappears. `state-on:font-semibold` applies unconditionally,
-since it also helps low-vision users who keep their own colours (as `radio-card.ts`'s
+The fill of the pill is only 1.04:1 to 1.15:1 against the track, and a fallback font may have no heavier
+weight. So the pressed segment also has a line of `--sb-border-control` inside its edge, the token that has at
+least 3:1 against every surface in every theme (WCAG 1.4.11). `segmented-control.contrast.test.ts` measures it
+in all eight. It is an inset shadow and not a border, so pressing a segment moves nothing, and the focus ring
+does not replace it.
+
+Under forced colors the background swap and the line disappear. `state-on:font-semibold` applies
+unconditionally, since it also helps low-vision users who keep their own colours (as `radio-card.ts`'s
 `state-checked:font-medium` does), and `forced-colors:state-on:border-2` with the `Highlight` keyword
 is the forced-colors-only channel, as in `tone-forced-colors.ts`.
 

@@ -23,12 +23,12 @@
 //     bound `OverlayElement` to its own tag must pass that tag.
 //   - No tone axis, no `h-*` on a text-bearing node, no `aria-live`: announcements go through the
 //     shared `announcer.ts`.
-import { html, nothing, tag as resolveTag, type TemplateResult } from '@statebloom/view';
-import { defineOverlay, type OverlayElement, type OverlaySize } from '@statebloom/view/overlays';
+import { html, keyedRepeat, nothing, type TemplateResult } from '@statebloom/view';
+import type { OverlaySize } from '@statebloom/view/overlays';
 import type { OverlayMessages } from '@statebloom/view/messages';
 import { button, type ButtonEventHandlers, type ButtonOptions } from './button.js';
 import { cn } from './cn.js';
-import { createOverlayContainers, setOverlayOptions } from './overlay-options.js';
+import { openOverlay } from './overlay-options.js';
 
 /**
  * One footer action. Every `button()` option except its event channels is accepted verbatim
@@ -40,7 +40,9 @@ import { createOverlayContainers, setOverlayOptions } from './overlay-options.js
  * (constraint validation + `FormData`) even though the footer is a sibling of the body.
  */
 export interface DialogAction extends Omit<ButtonOptions, 'label' | keyof ButtonEventHandlers> {
-  /** Visible content: a string, or any lit-renderable value (e.g. an icon plus a label). */
+  /** Visible content: a string, or any lit-renderable value (e.g. an icon plus a label). An `update()`
+   * knows an action again by its `id`, else by this label, and then keeps its button and the focus on
+   * it. Give an `id` to an action whose label changes or is a template built for each update. */
   readonly label: unknown;
   /**
    * Invoked on activation. May be async; a returned promise is intentionally not awaited by the
@@ -163,7 +165,7 @@ export interface AlertDialogOptions extends Omit<DialogOptions, 'description'> {
 export interface DialogHandle {
   /** Close the dialog, restore focus, and remove the element. Does not fire `onClose`. Idempotent. */
   destroy: () => void;
-  /** Merge new options and show them at the end of the current task. */
+  /** Merge new options and show them at the end of the current task. Does nothing after `destroy()`. */
   update: (partial: Partial<DialogOptions>) => void;
 }
 
@@ -227,36 +229,14 @@ export function dialogFooter(options: DialogOptions): TemplateResult | undefined
   const { actions } = options;
   if (!actions || actions.length === 0) return undefined;
   return html`<div class=${dialogActionsClass} data-dialog-actions>
-    ${actions.map(dialogActionButton)}
+    ${keyedRepeat(actions, ({ id, label }) => id ?? label, dialogActionButton)}
   </div>`;
 }
 
 function openDialog(options: DialogOptions, alert: boolean): DialogHandle {
-  const tag = options.tag ?? resolveTag('overlay');
-  // Caller-invoked (never a module-load side effect), guarded and idempotent; see the file header.
-  defineOverlay(tag);
-
-  let current = options;
-  const containers = createOverlayContainers();
-  const element = document.createElement(tag) as OverlayElement;
-  setOverlayOptions(element, containers, current);
-  element.alert = alert;
-  element.addEventListener('overlay-close', (event) => {
-    // One from an overlay in the body bubbles through this one.
-    if (event.target === element) current.onClose();
-  });
-  // It opens as it enters the document.
-  element.open = true;
-  document.body.append(element);
-
-  return {
-    // An overlay that leaves the document closes and restores focus.
-    destroy: (): void => element.remove(),
-    update: (partial: Partial<DialogOptions>): void => {
-      current = { ...current, ...partial };
-      setOverlayOptions(element, containers, current);
-    },
-  };
+  return openOverlay(options, (element) => {
+    element.alert = alert;
+  }).handle;
 }
 
 /**

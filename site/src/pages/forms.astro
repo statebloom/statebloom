@@ -193,15 +193,27 @@ const ratingSample = exampleFromText(ratingSource, RATING, 'rating');
     valid.". The <code>invalid(label, issue)</code> message of the <code>form</code> group
     <a href="/translation/">translates or replaces the text</a>. Each field's error is
     reported separately through <code>fieldError</code> rather than collected in one error object, and
-    <code>isDirty</code>, read-only and submitting states are set as <code>data-*</code> attributes
-    for your styles. A form schema needs no Zod dependency: any function that returns that shape works.
+    the dirty, read-only and submitting states of the form are custom states for your styles:
+    <code>:state(dirty)</code>, <code>:state(readonly)</code> and <code>:state(loading)</code>. A form
+    schema needs no Zod dependency: any function that returns that shape works.
+  </p>
+
+  <p>
+    The template renders the <code>&lt;form&gt;</code>. Write it as
+    <code>&lt;form novalidate @submit=${'{'}this.handleSubmit{'}'}&gt;</code>. The element marks each
+    invalid control for the browser too, so without <code>novalidate</code> the browser stops the next
+    submit, also when the user has fixed the error in another field.
+    <a href="/diagnostics/#form-without-novalidate">Development builds report it</a>. An error shows until
+    its field is edited or the form is submitted again. One that a failed save returned from
+    <code>commitFailed</code> stays that long on a field that validates while the user types, too.
   </p>
 
   <p>
     The browser keeps the draft with the history entry and hands it back on Back or tab reopen. That
     saved state can come from an older version of your page, so a saved member is used only when the
     new draft has that key and the value has the same JSON type, or the draft's value is
-    <code>null</code> or <code>undefined</code>. Override <code>restoresMember(name, value, draft)</code> to
+    <code>null</code> or <code>undefined</code>. A member that holds a <code>File</code>, a
+    <code>Blob</code> or a buffer is not saved, so that field keeps what the new draft has. Override <code>restoresMember(name, value, draft)</code> to
     accept a member the draft leaves out, or to validate one:
   </p>
 

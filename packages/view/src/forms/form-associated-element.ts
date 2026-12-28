@@ -11,6 +11,7 @@ import { CustomStates } from '../custom-states.js';
 import { render } from '../render.js';
 import { HTMLElementBase } from '../html-element-base.js';
 import { nameCheck } from '../name-check-gate.js';
+import { noValidateCheck } from '../native-validation-check.js';
 import { type ConstraintViolation, formControl, type FormSubmission } from './form-control.js';
 import type { AttributesWithoutProperty, templateSurface } from '../template-checks.js';
 import { takeOwnProperty } from '../upgrade-properties.js';
@@ -94,12 +95,39 @@ const takesDescription = (
  * so a plain JSON draft compares as it would under `JSON.stringify`: object members that are
  * `undefined` or functions are ignored. Key order is not significant. `Set` members and `Map` keys
  * match by identity first and by content second (the clone holds copies of object members), so the
- * common primitive case stays linear.
+ * common primitive case stays linear. Two blobs or files are equal when their metadata is: their
+ * content cannot be read at once.
  */
 const tagOf = (value: object): string => Object.prototype.toString.call(value);
 const isDate = (value: object): value is Date => tagOf(value) === '[object Date]';
 const isSet = (value: object): value is Set<unknown> => tagOf(value) === '[object Set]';
 const isMap = (value: object): value is Map<unknown, unknown> => tagOf(value) === '[object Map]';
+
+/** What tells an object from another of its kind, for the kinds without members of their own. The clone
+ * of an error can lose its name. */
+const FACTS: Readonly<Record<string, readonly string[]>> = {
+  Blob: ['size', 'type'],
+  Error: ['message'],
+  File: ['size', 'type', 'name', 'lastModified'],
+  RegExp: ['source', 'flags'],
+};
+
+/** The bytes or the {@link FACTS} of `value`, or `undefined` for a kind that has members. */
+function platformContent(value: object): Uint8Array | readonly unknown[] | undefined {
+  const view = ArrayBuffer.isView(value);
+  if (view || tagOf(value) === '[object ArrayBuffer]') {
+    const buffer = view ? value.buffer : (value as ArrayBuffer);
+    // One that was transferred is empty, and a view of it throws.
+    if (buffer.byteLength === 0) return [];
+    return view
+      ? new Uint8Array(buffer, value.byteOffset, value.byteLength)
+      : new Uint8Array(buffer);
+  }
+  const kind = tagOf(value).slice('[object '.length, -1);
+  // An application names its own kinds, `constructor` included.
+  if (!Object.hasOwn(FACTS, kind)) return undefined;
+  return FACTS[kind]!.map((name) => (value as Record<string, unknown>)[name]);
+}
 
 function draftValuesEqual(a: unknown, b: unknown): boolean {
   if (a === b || Object.is(a, b)) {
@@ -145,6 +173,15 @@ function draftValuesEqual(a: unknown, b: unknown): boolean {
       a.every((item, index) => draftValuesEqual(item, b[index]))
     );
   }
+  const contentA = platformContent(a);
+  const contentB = platformContent(b);
+  if (contentA !== undefined || contentB !== undefined) {
+    return (
+      tagOf(a) === tagOf(b) &&
+      contentA!.length === contentB!.length &&
+      contentA!.every((item, index) => item === contentB![index])
+    );
+  }
   const left = a as Record<string, unknown>;
   const right = b as Record<string, unknown>;
   const keysA = Object.keys(left).filter((key) => isSerialisedMember(left[key]));
@@ -160,10 +197,42 @@ function jsonTypeOf(value: unknown): string {
   return value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value;
 }
 
+/** The members of the JSON object `state`, or `null` when it is not one. */
+function parseMembers(state: string): Record<string, unknown> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(state);
+  } catch {
+    return null;
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : null;
+}
+
+/** Whether `value` is or holds a file or another object of the platform that JSON writes as `{}`. */
+const holdsPlatformContent = (value: unknown): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  (platformContent(value) !== undefined ||
+    Object.values(listed(value) as object).some(holdsPlatformContent));
+
+/** `state` without the members of `draft` that {@link holdsPlatformContent}, where they stand in it as
+ * {@link serializeJson} writes them. A serialisation of its own, which may keep a file, stays. */
+function withoutPlatformContent(draft: object, state: string): string {
+  const lost = Object.entries(draft).filter(([, value]) => holdsPlatformContent(value));
+  const members = lost.length === 0 ? null : parseMembers(state);
+  if (members === null) return state;
+  for (const [name, value] of lost) {
+    if (JSON.stringify(members[name]) === serializeJson(value)) delete members[name];
+  }
+  return JSON.stringify(members);
+}
+
 /**
  * `current` with the members of a serialised draft (`state`, as `serializeFormValue`'s default wrote
  * it) that `accepts` laid over it, or `null` when `state` is not a JSON object. A member whose current
- * value is one of the structured-clone values JSON cannot round-trip (`Set`, `Map`, `Date`, bigint)
+ * value is one of the structured-clone values JSON cannot round-trip (`Set`, `Map`, `Date`, bigint, a file)
  * keeps its current value: the serialised form is lossy for them. `__proto__` is never copied:
  * assigning it would replace the draft's prototype.
  */
@@ -172,15 +241,8 @@ function mergeSerialisedDraft<Draft extends object>(
   state: string,
   accepts: (name: string, value: unknown) => boolean
 ): Draft | null {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(state);
-  } catch {
-    return null;
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return null;
-  }
+  const parsed = parseMembers(state);
+  if (parsed === null) return null;
   const merged = { ...current } as Record<string, unknown>;
   for (const [key, member] of Object.entries(parsed)) {
     if (key === '__proto__') {
@@ -189,9 +251,10 @@ function mergeSerialisedDraft<Draft extends object>(
     const existing = merged[key];
     const lossy =
       typeof existing === 'bigint' ||
+      holdsPlatformContent(existing) ||
       (typeof existing === 'object' &&
         existing !== null &&
-        (isSet(existing) || isMap(existing) || isDate(existing)));
+        (listed(existing) !== existing || isDate(existing)));
     if (!lossy && accepts(key, member)) {
       merged[key] = member;
     }
@@ -224,18 +287,19 @@ function unorderedEqual<T>(
   });
 }
 
+/** `value`, with a `Set` or a `Map` as an array of its members or `[key, value]` entries. */
+const listed = (value: unknown): unknown =>
+  typeof value === 'object' && value !== null && (isSet(value) || isMap(value))
+    ? [...value]
+    : value;
+
 /** The default form/commit value serialisation: JSON, with the structured-clone values JSON cannot
  * represent written out instead of throwing (a bigint, as its decimal string) or collapsing to `{}`
- * (a `Set`, as an array of its members; a `Map`, as an array of `[key, value]` entries). */
+ * (a `Set` or a `Map`, see {@link listed}). */
 function serializeJson(value: unknown): string {
-  return JSON.stringify(value, (_key, member: unknown) => {
-    if (typeof member === 'bigint') {
-      return member.toString();
-    }
-    return typeof member === 'object' && member !== null && (isSet(member) || isMap(member))
-      ? [...member]
-      : member;
-  });
+  return JSON.stringify(value, (_key, member: unknown) =>
+    typeof member === 'bigint' ? member.toString() : listed(member)
+  );
 }
 
 /** A native form control, or an element with the same members (`form-control.ts`). Feature-detected
@@ -313,6 +377,12 @@ export const formClasses = {
  * are surfaced individually (`fieldError`/`fieldErrorEntries`), the form-level summary via
  * `validationSummary()`, and `submitting`/`readOnly`/`isDirty` as the ADR-0008 custom states
  * `:state(loading)`, `:state(readonly)` and `:state(dirty)` rather than hardcoded styling.
+ *
+ * The rule for errors: one shows until its field is edited or gone, or the next submit judges the
+ * draft again, and the element is invalid exactly while one shows or {@link constraintViolation}
+ * reports one. A live field is judged at each edit too, for the errors of `parseDraft` alone. An error
+ * never stops the submit that would judge it, so the `<form>` in the template needs `novalidate`:
+ * without it the browser refuses that submit for the message copied to the control.
  */
 export abstract class FormAssociatedElement<
   Configuration,
@@ -485,8 +555,9 @@ export abstract class FormAssociatedElement<
    * `resetDraft`, the first {@link configure}) and cached until the next replacement, so a render that
    * changes neither (a blur, a submit state, a locale refresh) does not compare again. The draft is
    * replaced, never mutated in place, so the cache cannot go stale. The comparison is structural
-   * over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, nested
-   * objects and arrays), and serialises nothing. There is no field-level dirty tracking: `Draft`
+   * over the values the snapshot's `structuredClone` preserves (`Map`, `Set`, `Date`, bigint, files,
+   * buffers, nested objects and arrays), and serialises nothing. A file counts as another one when its
+   * name, size, type or date differs. There is no field-level dirty tracking: `Draft`
    * carries no per-field key enumeration (unlike `validationIssuesByField`, which works because
    * Zod's `issue.path` names the failing field), and adding one would thread new generic
    * constraints through every subclass's `Draft` type. */
@@ -602,8 +673,8 @@ export abstract class FormAssociatedElement<
    * Turn a restored `state` (what {@link restorableState} produced; `null` when it was empty) into
    * the draft to restore over `draft`, or `null` to ignore it. The default is the inverse of the
    * default JSON serialisation: the members of a JSON object that {@link restoresMember} accepts are
-   * laid over `draft` (`Set`/`Map`/`Date`/bigint members keep their current value, JSON being lossy
-   * for them), and anything else is ignored. A subclass that overrides `restorableState` (or `serializeFormValue`, which it defaults
+   * laid over `draft` (`Set`/`Map`/`Date`/bigint/`File`/`Blob`/buffer members keep their current value, JSON
+   * being lossy for them), and anything else is ignored. A subclass that overrides `restorableState` (or `serializeFormValue`, which it defaults
    * to) overrides this too. A state can arrive before the first {@link configure}; it is then passed
    * here once the configuration is set, so `currentConfiguration` is always readable. A control
    * whose value must never be restored (a password) returns `null` here as well, which also discards
@@ -799,9 +870,10 @@ export abstract class FormAssociatedElement<
   };
 
   /** Re-run `parseDraft` and reconcile only the touched (live) fields' errors against the result:
-   * each touched field's error is set if it is invalid, cleared if it is valid. Untouched fields (and
-   * form-level issues, which surface only on submit) are left as they are. Renders are the caller's
-   * responsibility. A no-op until at least one field has been touched. */
+   * each touched field's error is set if it is invalid, cleared if it is valid. An error of a failed
+   * commit stays while the field is valid: `parseDraft` did not raise it and cannot say that it is
+   * gone. Untouched fields (and form-level issues, which surface only on submit) are left as they are.
+   * Renders are the caller's responsibility. A no-op until at least one field has been touched. */
   private refreshTouchedValidation(): void {
     if (this.touchedFields.size === 0 || !this.draftValue) {
       return;
@@ -821,7 +893,7 @@ export abstract class FormAssociatedElement<
       const issue = issuesByField.get(field);
       if (issue) {
         this.validationIssuesByField.set(field, { issue, source: 'parse' });
-      } else {
+      } else if (this.validationIssuesByField.get(field)?.source === 'parse') {
         this.validationIssuesByField.delete(field);
       }
     }
@@ -853,7 +925,8 @@ export abstract class FormAssociatedElement<
    * (`ElementInternals.setFormValue(value, state)`), which it persists with the session-history entry
    * and gives back through `formStateRestoreCallback` ({@link restoreDraft}). `formValue` is what
    * {@link serializeFormValue} just returned for `draft`, and the default returns it, so the draft is
-   * serialised once per change. Return `null` for a value that must not come back, such as a
+   * serialised once per change. The default leaves out a member that holds a `File`, a `Blob` or a buffer,
+   * which JSON writes as `{}`: after a restore the form keeps its own value there. Return `null` for a value that must not come back, such as a
    * password or a one-time code. That alone does not keep it off the disk: Chromium and Firefox also
    * write the submission value to their session files, unless the owning form has
    * `autocomplete="off"`. A form that nothing submits overrides {@link formSubmission} to pass no
@@ -861,8 +934,8 @@ export abstract class FormAssociatedElement<
    * may depend on `currentConfiguration`; a submit stores the last result again. Not called while
    * {@link restoresFormState} returns `false`.
    */
-  protected restorableState(_draft: Draft, formValue: string | null): string | null {
-    return formValue;
+  protected restorableState(draft: Draft, formValue: string | null): string | null {
+    return formValue === null ? null : withoutPlatformContent(draft, formValue);
   }
 
   /**
@@ -878,7 +951,8 @@ export abstract class FormAssociatedElement<
   }
 
   /**
-   * The submission value stored after a successful submit. A string commit value is submitted as
+   * The submission value from a valid submit on, until the draft changes or the commit fails: the
+   * draft is then the value again. A string commit value is submitted as
    * the raw string and a bigint as its decimal string, the way a native control submits its value;
    * any other value as JSON (see {@link serializeFormValue}). The restorable state is unaffected:
    * it stays {@link restorableState} of the draft.
@@ -918,6 +992,20 @@ export abstract class FormAssociatedElement<
     }
     this.refreshFormValue();
     this.draftChanged(this.draftValue);
+    this.requestRender();
+  }
+
+  /** Drop the errors of `fields` and what is remembered of the user's visit to them, for a form whose
+   * fields come and go: nothing on the page could show or clear the error of a field that is gone. The
+   * errors of the other fields stay, and the summary is recomputed from them. */
+  protected dropFieldErrors(fields: Iterable<string>): void {
+    let dropped = false;
+    for (const field of fields) {
+      this.touchedFields.delete(field);
+      if (this.validationIssuesByField.delete(field)) dropped = true;
+    }
+    if (!dropped) return;
+    this.applyValidityFromIssues();
     this.requestRender();
   }
 
@@ -1042,6 +1130,7 @@ export abstract class FormAssociatedElement<
       await this.commitValue(parsed.data, configuration);
     } catch (error) {
       failed = true;
+      this.refreshFormValue(); // nothing was committed, so the form submits the draft again
       // The generic message is set first, so it stays the fallback if `commitFailed` returns no
       // issues, or throws, which rejects this handler and leaves that error visible.
       this.formLevelIssue = SAVE_FAILED;
@@ -1190,6 +1279,14 @@ export abstract class FormAssociatedElement<
       this.summaryMessage = first === undefined ? '' : this.fieldText(first)!;
     }
 
+    this.markControls();
+    if (this.summaryAnchor !== undefined) noValidateCheck?.(this, this.summaryAnchor);
+    this.reflectSummary();
+  }
+
+  /** Write the issues on the controls, and take them off those without one. After a render too, which may
+   * have added a control to an invalid field. */
+  private markControls(): void {
     let anchor: HTMLElement | undefined;
     for (const element of this.querySelectorAll<HTMLElement>('[name]')) {
       const name = element.getAttribute('name');
@@ -1219,7 +1316,6 @@ export abstract class FormAssociatedElement<
     }
 
     this.summaryAnchor = anchor;
-    this.reflectSummary();
   }
 
   /** Report the summary to the browser and assistive technology, or that there is none. */
@@ -1288,7 +1384,8 @@ export abstract class FormAssociatedElement<
   /** Mirror `message` onto `element`'s native Constraint Validation API, a browser-owned channel
    * distinct from `aria-invalid`/`internals.setValidity()`: a non-empty message makes the element's
    * own `validity.valid` false, which lets `:invalid` and, once the user has interacted with the
-   * control, `:user-invalid` match in CSS. A no-op for an element with no such API. Only a
+   * control, `:user-invalid` match in CSS. The browser would also refuse to submit for it, hence the
+   * `novalidate` the element's own form needs. A no-op for an element with no such API. Only a
    * reflection: `validationIssuesByField` (populated by
    * `applyValidationIssues`/`refreshTouchedValidation`) remains the one source of validity truth;
    * this method never decides what is invalid, and `''` clears it like the native API's own "no
@@ -1323,6 +1420,7 @@ export abstract class FormAssociatedElement<
     this.customStates.set('dirty', this.isDirty);
     render(this.template(), this);
     nameCheck?.(this, { targets: 'button, input:not([type="hidden"]), select, textarea' });
+    if (this.validationIssuesByField.size > 0) this.markControls();
     // After the render: a violation's anchor is a rendered element.
     this.syncValidity();
   }

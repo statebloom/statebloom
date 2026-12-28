@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html } from 'lit-html';
 import { defineElement } from '../define-element.js';
+import { capture } from '../diagnostics.js';
 import { FormAssociatedElement, type FormSchemaResult } from './form-associated-element.js';
 import type { FormSchemaIssue } from '../messages.js';
 import { formErrorSummary } from './form-error-summary.js';
@@ -69,7 +70,7 @@ class TwoFieldFormElement extends FormAssociatedElement<
     // Wires `fieldErrorEntries()` straight into `formErrorSummary()` (the intended pairing) alongside
     // the single-message `validationSummary()`, so both channels are exercised by the same fixture.
     return html`
-      <form @submit=${this.handleSubmit}>
+      <form novalidate @submit=${this.handleSubmit}>
         ${this.validationSummary()}
         ${formErrorSummary({
           errors: this.fieldErrorEntries().map(({ field, message }) => ({
@@ -261,6 +262,94 @@ describe('FormAssociatedElement — fieldErrorEntries() + formErrorSummary() wir
   });
 });
 
+// `requestSubmit()` runs the browser's own validation, as a press on Submit does; a dispatched `submit`
+// event skips it.
+class CrossFieldFormElement extends TwoFieldFormElement {
+  protected override parseDraft(draft: TwoFieldDraft): FormSchemaResult<TwoFieldDraft> {
+    return draft.a === draft.b
+      ? { data: draft, success: true }
+      : { error: { issues: [{ message: 'The two differ.', path: ['b'] }] }, success: false };
+  }
+
+  protected override commitFailed(error: unknown): readonly FormSchemaIssue[] {
+    return [{ message: (error as Error).message, path: ['b'] }];
+  }
+}
+defineElement('sb-cross-field-form-test', CrossFieldFormElement);
+
+describe('FormAssociatedElement — an error never stops the submit that judges the draft again', () => {
+  function mountCrossField(onSave: TwoFieldConfig['onSave']) {
+    const element = document.createElement('sb-cross-field-form-test') as CrossFieldFormElement;
+    document.body.append(element);
+    element.configure({ onSave });
+    const field = (id: string): HTMLInputElement => element.querySelector(`#${id}`)!;
+    return { a: field('a'), b: field('b'), element, form: element.querySelector('form')! };
+  }
+
+  it('submits again once a cross-field error is fixed in the other field', () => {
+    const onSave = vi.fn();
+    const { a, b, form } = mountCrossField(onSave);
+    typeInto(b, 'x');
+    form.requestSubmit();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(b.validationMessage).toBe('The two differ.'); // what `:user-invalid` matches
+
+    typeInto(a, 'x');
+    form.requestSubmit();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(b.validity.valid).toBe(true);
+  });
+
+  it('submits the same draft again after the server refused it', async () => {
+    const onSave = vi.fn().mockRejectedValueOnce(new Error('Try again later.'));
+    const { b, element, form } = mountCrossField(onSave);
+    form.requestSubmit();
+    await flush();
+    expect(b.validationMessage).toBe('Try again later.');
+
+    form.requestSubmit();
+    await flush();
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(element.validity.valid).toBe(true);
+  });
+});
+
+class NativelyValidatedFormElement extends TwoFieldFormElement {
+  protected override template() {
+    return html`<form @submit=${this.handleSubmit}><input aria-label="A" name="a" /></form>`;
+  }
+}
+defineElement('sb-natively-validated-form-test', NativelyValidatedFormElement);
+
+describe('FormAssociatedElement — the check for novalidate (SB412)', () => {
+  it('reports a form without it once, when an error first shows, and no other form', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const diagnostics = capture();
+    const mountAs = (tag: string): HTMLFormElement => {
+      const element = document.createElement(tag) as TwoFieldFormElement;
+      // A form around the element is not the one it submits.
+      const around = document.createElement('form');
+      around.append(element);
+      document.body.append(around);
+      element.configure({ onSave: vi.fn() });
+      return element.querySelector('form')!;
+    };
+    const reported = (): string[] =>
+      diagnostics.events.filter(({ code }) => code === 'SB412').map(({ message }) => message);
+
+    submit(mountAs('sb-two-field-form-test'));
+    const form = mountAs('sb-natively-validated-form-test');
+    expect(reported()).toEqual([]);
+
+    submit(form);
+    submit(form);
+    diagnostics.stop();
+    expect(reported()).toHaveLength(1);
+    expect(reported()[0]).toContain('<sb-natively-validated-form-test>');
+    vi.restoreAllMocks();
+  });
+});
+
 describe('FormAssociatedElement — :state(loading)/:state(readonly)', () => {
   it('sets :state(loading) while the submit is in flight, and clears it after', async () => {
     let resolveSave: () => void = () => {};
@@ -386,6 +475,8 @@ describe('FormAssociatedElement — live per-field validation (reward early, pun
     expect(element.querySelector('[role="alert"]')).toBeNull();
 
     press(button, 'pointerup');
+    // Without its submit, which would report every field.
+    button.addEventListener('click', (event) => event.preventDefault());
     button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
     expect(errorFields(element)).toEqual(['a']);
   });

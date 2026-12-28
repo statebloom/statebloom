@@ -3,12 +3,16 @@ import './test-setup.js';
 import axe from 'axe-core';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { html, render, type TemplateResult } from '@statebloom/view';
+import { button } from './button.js';
 import { defineCheckbox } from './checkbox.js';
+import { defineCheckboxGroup } from './checkbox-group.js';
 import { loadStyles } from './elements.test.support.js';
 
 beforeAll(async () => {
   await loadStyles();
   defineCheckbox();
+  defineCheckboxGroup();
 });
 afterEach(() => document.body.replaceChildren());
 
@@ -23,6 +27,51 @@ const described = (box: Element): string =>
     .split(' ')
     .map((id) => document.getElementById(id)?.textContent?.trim())
     .join(' ');
+
+// The browser's own checkbox, in a form with the same buttons, says what is right.
+describe('Enter goes through the default button of the form, as on a native checkbox', () => {
+  /** What Enter on the last box in `form` submits: the button, and the entries. */
+  const press = async (form: HTMLFormElement) => {
+    const submits: unknown[] = [];
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const { submitter } = event;
+      submits.push([submitter?.id, [...new FormData(form, submitter)]]);
+    });
+    [...form.querySelectorAll<HTMLElement>('[type="checkbox"], [role="checkbox"]')].at(-1)!.focus();
+    await userEvent.keyboard('{Enter}');
+    return submits;
+  };
+  const buttons: ReadonlyArray<[string, number, TemplateResult]> = [
+    ['a disabled button', 0, html`<button disabled>Save</button>`],
+    ['a disabled fieldset', 0, html`<fieldset disabled><button>Save</button></fieldset>`],
+    ['a loading button', 0, button({ label: 'Save', loading: true, type: 'submit' })],
+    [
+      'a button with a name and a value',
+      1,
+      html`<button type="button">Help</button>
+        <button id="save" name="intent" value="save">Save</button>
+        <button id="other" name="intent" value="other">Other</button>`,
+    ],
+    ['an image', 1, html`<input id="go" type="image" alt="Go" /><button id="save">Save</button>`],
+  ];
+
+  describe.each(['checkbox', 'checkbox-group'])('sb-%s', (name) => {
+    it.each(buttons)('with %s', async (_what, submits, content) => {
+      document.body.innerHTML = `<form><input type="checkbox"><div></div></form>
+        <form><sb-${name} label="Accept"></sb-${name}><div></div></form>`;
+      const [native, own] = document.querySelectorAll('form');
+      for (const form of [native!, own!]) render(content, form.querySelector('div')!);
+      const group = document.querySelector('sb-checkbox-group');
+      if (group !== null) group.items = [{ label: 'Free', value: 'free' }];
+      await group?.updateComplete;
+
+      const expected = await press(native!);
+      expect(expected).toHaveLength(submits);
+      expect(await press(own!)).toEqual(expected);
+    });
+  });
+});
 
 describe('a checkbox the author wrote', () => {
   const MARKUP = `<p id="more">You can change it later.</p>

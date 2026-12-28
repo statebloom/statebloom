@@ -344,10 +344,10 @@
         "version": "159.0.8154.6"
       },
       "os": "macOS 27.3.1",
-      "date": "2026-12-25",
+      "date": "2026-12-28",
       "result": "pass",
-      "notes": "The edge of the chosen card is 2px wide and that of the others 1px, and its text is heavier (500 against 400), so the choice does not rest on colour. The content does not move when a card is chosen. Disabled cards have fainter text and another cursor. check:gallery also compares every state with colours forced (forced-colors-state).",
-      "sourceHash": "sha256-c50481f82caf8eaf1c0d4c66900d383c312c3e8e7c980eba92d8b95a234d56ac"
+      "notes": "The edge of the chosen card is 2px wide and that of the others 1px, and its text is heavier (500 against 400), so the choice does not rest on colour. The content does not move when a card is chosen. Disabled cards have a dashed border in every theme, fainter text and another cursor. check:gallery also compares every state with colours forced (forced-colors-state).",
+      "sourceHash": "sha256-4b044495894cd6f4adb3a28b5e32ee78cc4b8ac64088e16322bee177da5d22fa"
     },
     {
       "check": "1.4.5",

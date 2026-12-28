@@ -4,7 +4,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { URL } from 'node:url';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { parseFonts, parseLength, readBrandFile, ThemeInputError } from './brand-file.mjs';
 import { toHex } from './colour.mjs';
 import { deriveTheme, explainFailures } from './derive.mjs';
@@ -209,7 +209,7 @@ function fixedValues(files, options, tokens) {
       let css;
       if (entry.type === 'fontFamily') css = font(file.fonts(path));
       else if (name.startsWith('sb-radius-')) css = cssValue('dimension', file.length(path));
-      else if (JSON.stringify(value) === JSON.stringify(entry.token.$value)) continue;
+      else if (isDeepStrictEqual(value, entry.token.$value)) continue;
       else {
         throw new ThemeInputError(
           `${file.label}: ${path}: this command writes colors, fonts and radii. Set --${name} in your own CSS, and leave it out of the file.`
@@ -455,18 +455,19 @@ function build(argv, { cwd, err, out }) {
 
   const target = options.out ?? DEFAULT_OUT;
   const path = resolve(cwd, target);
-  if (
-    options.out === undefined &&
-    existsSync(path) &&
-    !readFileSync(path, 'utf8').startsWith(BANNER)
-  ) {
-    throw new ThemeInputError(
-      `${target} is there already, and this command did not write it. Name a file with --out.`
-    );
-  }
   try {
+    if (
+      options.out === undefined &&
+      existsSync(path) &&
+      !readFileSync(path, 'utf8').startsWith(BANNER)
+    ) {
+      throw new ThemeInputError(
+        `${target} is there already, and this command did not write it. Name a file with --out.`
+      );
+    }
     writeFileSync(path, renderCss(modes, fixed, tokens));
   } catch (error) {
+    if (error instanceof ThemeInputError) throw error;
     throw new ThemeInputError(`${target} cannot be written: ${error.message}`);
   }
   out(`Wrote ${target}. Load it after @statebloom/ui/styles.css or tokens.css.`);

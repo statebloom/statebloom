@@ -476,14 +476,13 @@ const rejected: { [F in Factory]: () => void } = {
   tabs: () => {
     tabs({ defaultValue: 'a', label: 'Views', tabs: [] });
     tabs({ labelledby: 'heading', tabs: [], value: 'a' });
+    tabs({ label: 'Views', tabs: [] });
     // @ts-expect-error -- no such option
     tabs({ label: 'Views', nope: 1, tabs: [], value: 'a' });
     // @ts-expect-error -- not a string
     tabs({ label: 'Views', tabs: [], value: 1 });
     // @ts-expect-error -- `tabs` is required
     tabs({ label: 'Views', value: 'a' });
-    // @ts-expect-error -- `value` or `defaultValue` is required
-    tabs({ label: 'Views', tabs: [] });
     // @ts-expect-error -- `label` or `labelledby` names the tablist
     tabs({ tabs: [], value: 'a' });
   },

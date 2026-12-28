@@ -484,6 +484,10 @@ real browser, and jsdom; happy-dom implements none, which is why
 neither attaches nothing, and a `cssStates` declaration whose states all start absent costs nothing
 until one is set.
 
+`host.ariaDefaults` lists what it wrote in a `data-aria-defaults` attribute on the element. A copy made
+with `cloneNode(true)` or from `innerHTML` reads there which values are the element's own, updates those
+and leaves yours alone. Do not write the attribute yourself.
+
 **Not covered: component-level CSS custom properties.** There is no `cssProperties` channel. No such
 surface exists in this package or `@statebloom/ui`, and a declaration channel for a surface that does
 not exist would freeze dead public API. These declarations are not emitted into
@@ -934,7 +938,7 @@ second copy logs one `console.warn` naming both versions; production bundles con
 ## Size budget
 
 Every entry point carries a byte budget, minified + gzip level 9, recorded per `exports` subpath in
-`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,400<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
+`size-budget.json`; the root's is <!-- generated:view-entry-budget -->20,550<!-- /generated:view-entry-budget --> bytes. `@statebloom/ui`'s
 `size-budget.json` does the same for its root entry, for `/input`, the no-build island's graph, and for `styles.css`, and
 `@statebloom/local-first`'s for two single exports of its root entry, `createStore` and
 `createLocalStore` (keys such as `.#createStore`), each measured as an import of only that name.

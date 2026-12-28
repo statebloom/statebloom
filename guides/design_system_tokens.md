@@ -127,38 +127,38 @@ outline or ghost button is `-soft-text` on `surface`, except `neutral`, which us
 | Theme                | Tone          | Primary button text | Primary button text, hovered | Primary button fill on `surface` | Badge and subtle button text | Outline and ghost button text on `surface` |
 | -------------------- | ------------- | ------------------- | ---------------------------- | -------------------------------- | ---------------------------- | ------------------------------------------ |
 | `light`              | `accent`      | 7.25:1              | 9.18:1                       | 7.55:1                           | 9.27:1                       | 10.91:1                                    |
-| `light`              | `neutral`     | 7.16:1              | 8.86:1                       | 7.48:1                           | 6.53:1                       | 17.78:1                                    |
-| `light`              | `info`        | 5.28:1              | 6.72:1                       | 5.51:1                           | 6.58:1                       | 7.71:1                                     |
-| `light`              | `success`     | 5.03:1              | 5.47:1                       | 5.03:1                           | 6.54:1                       | 7.61:1                                     |
-| `light`              | `warning`     | 5.22:1              | 4.53:1                       | 3.61:1                           | 6.41:1                       | 7.31:1                                     |
-| `light`              | `destructive` | 6.14:1              | 8.33:1                       | 6.58:1                           | 7.21:1                       | 8.28:1                                     |
-| `dark`               | `accent`      | 7.16:1              | 8.55:1                       | 7.70:1                           | 7.78:1                       | 8.86:1                                     |
-| `dark`               | `neutral`     | 9.14:1              | 10.84:1                      | 8.67:1                           | 7.66:1                       | 13.71:1                                    |
-| `dark`               | `info`        | 7.55:1              | 8.99:1                       | 8.12:1                           | 7.71:1                       | 8.74:1                                     |
-| `dark`               | `success`     | 7.96:1              | 9.50:1                       | 7.55:1                           | 7.87:1                       | 8.97:1                                     |
-| `dark`               | `warning`     | 9.37:1              | 11.12:1                      | 8.89:1                           | 7.63:1                       | 8.62:1                                     |
-| `dark`               | `destructive` | 5.47:1              | 6.63:1                       | 5.88:1                           | 7.44:1                       | 8.35:1                                     |
-| `high-contrast`      | `accent`      | 8.66:1              | 11.01:1                      | 8.91:1                           | 13.22:1                      | 14.99:1                                    |
-| `high-contrast`      | `neutral`     | 8.95:1              | 11.43:1                      | 9.21:1                           | 13.63:1                      | 19.12:1                                    |
-| `high-contrast`      | `info`        | 8.89:1              | 11.36:1                      | 9.15:1                           | 13.59:1                      | 15.45:1                                    |
-| `high-contrast`      | `success`     | 8.61:1              | 11.05:1                      | 8.86:1                           | 13.35:1                      | 15.10:1                                    |
-| `high-contrast`      | `warning`     | 9.06:1              | 11.53:1                      | 9.32:1                           | 13.68:1                      | 15.62:1                                    |
-| `high-contrast`      | `destructive` | 9.39:1              | 11.92:1                      | 9.66:1                           | 13.93:1                      | 16.09:1                                    |
-| `dark-high-contrast` | `accent`      | 13.28:1             | 15.53:1                      | 13.10:1                          | 13.03:1                      | 15.80:1                                    |
-| `dark-high-contrast` | `neutral`     | 13.27:1             | 15.53:1                      | 13.10:1                          | 13.02:1                      | 18.32:1                                    |
-| `dark-high-contrast` | `info`        | 13.37:1             | 15.60:1                      | 13.19:1                          | 13.04:1                      | 15.86:1                                    |
-| `dark-high-contrast` | `success`     | 13.72:1             | 15.93:1                      | 13.54:1                          | 13.11:1                      | 16.05:1                                    |
-| `dark-high-contrast` | `warning`     | 13.33:1             | 15.58:1                      | 13.15:1                          | 13.04:1                      | 15.83:1                                    |
-| `dark-high-contrast` | `destructive` | 12.90:1             | 15.29:1                      | 12.73:1                          | 12.98:1                      | 15.58:1                                    |
+| `light`              | `neutral`     | 7.14:1              | 8.90:1                       | 7.46:1                           | 6.55:1                       | 17.78:1                                    |
+| `light`              | `info`        | 5.28:1              | 6.70:1                       | 5.53:1                           | 6.54:1                       | 7.67:1                                     |
+| `light`              | `success`     | 5.00:1              | 5.45:1                       | 5.00:1                           | 6.54:1                       | 7.61:1                                     |
+| `light`              | `warning`     | 5.25:1              | 4.53:1                       | 3.60:1                           | 6.40:1                       | 7.31:1                                     |
+| `light`              | `destructive` | 6.14:1              | 8.34:1                       | 6.57:1                           | 7.21:1                       | 8.28:1                                     |
+| `dark`               | `accent`      | 7.15:1              | 8.52:1                       | 7.70:1                           | 7.78:1                       | 8.81:1                                     |
+| `dark`               | `neutral`     | 9.17:1              | 10.80:1                      | 8.68:1                           | 7.64:1                       | 13.69:1                                    |
+| `dark`               | `info`        | 7.56:1              | 9.00:1                       | 8.10:1                           | 7.67:1                       | 8.71:1                                     |
+| `dark`               | `success`     | 7.94:1              | 9.49:1                       | 7.52:1                           | 7.85:1                       | 8.95:1                                     |
+| `dark`               | `warning`     | 9.34:1              | 11.10:1                      | 8.84:1                           | 7.62:1                       | 8.61:1                                     |
+| `dark`               | `destructive` | 5.44:1              | 6.61:1                       | 5.86:1                           | 7.43:1                       | 8.34:1                                     |
+| `high-contrast`      | `accent`      | 8.63:1              | 11.00:1                      | 8.87:1                           | 13.27:1                      | 15.04:1                                    |
+| `high-contrast`      | `neutral`     | 8.93:1              | 11.41:1                      | 9.17:1                           | 13.62:1                      | 19.17:1                                    |
+| `high-contrast`      | `info`        | 8.93:1              | 11.38:1                      | 9.17:1                           | 13.57:1                      | 15.46:1                                    |
+| `high-contrast`      | `success`     | 8.64:1              | 11.06:1                      | 8.87:1                           | 13.41:1                      | 15.16:1                                    |
+| `high-contrast`      | `warning`     | 9.07:1              | 11.59:1                      | 9.32:1                           | 13.68:1                      | 15.64:1                                    |
+| `high-contrast`      | `destructive` | 9.39:1              | 11.90:1                      | 9.65:1                           | 13.95:1                      | 16.13:1                                    |
+| `dark-high-contrast` | `accent`      | 13.33:1             | 15.59:1                      | 13.15:1                          | 13.04:1                      | 15.84:1                                    |
+| `dark-high-contrast` | `neutral`     | 13.26:1             | 15.58:1                      | 13.09:1                          | 12.98:1                      | 18.29:1                                    |
+| `dark-high-contrast` | `info`        | 13.42:1             | 15.59:1                      | 13.25:1                          | 13.05:1                      | 15.86:1                                    |
+| `dark-high-contrast` | `success`     | 13.77:1             | 15.94:1                      | 13.59:1                          | 13.15:1                      | 16.06:1                                    |
+| `dark-high-contrast` | `warning`     | 13.38:1             | 15.58:1                      | 13.20:1                          | 12.96:1                      | 15.80:1                                    |
+| `dark-high-contrast` | `destructive` | 12.94:1             | 15.29:1                      | 12.77:1                          | 12.94:1                      | 15.60:1                                    |
 
 The focus ring (`--sb-focus-ring`) against the surfaces it is drawn on. It needs 3:1 (SC 1.4.11).
 
 | Theme                | Focus ring on `app-bg` | Focus ring on `surface` | Focus ring on `surface-muted` |
 | -------------------- | ---------------------- | ----------------------- | ----------------------------- |
 | `light`              | 6.97:1                 | 7.55:1                  | 6.55:1                        |
-| `dark`               | 7.16:1                 | 7.70:1                  | 8.15:1                        |
-| `high-contrast`      | 8.66:1                 | 8.91:1                  | 8.29:1                        |
-| `dark-high-contrast` | 12.46:1                | 13.10:1                 | 13.58:1                       |
+| `dark`               | 7.15:1                 | 7.70:1                  | 8.16:1                        |
+| `high-contrast`      | 8.63:1                 | 8.87:1                  | 8.26:1                        |
+| `dark-high-contrast` | 12.49:1                | 13.15:1                 | 13.64:1                       |
 
 <!-- /generated:ui-token-contrast -->
 

@@ -45,7 +45,7 @@ class SecretNoteForm extends NoteForm {
     return null;
   }
   protected override template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}>
+    return html`<form novalidate @submit=${this.handleSubmit}>
       <input name="note" .value=${this.draft.note} />
     </form>`;
   }
@@ -61,7 +61,7 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
   public override configure(configuration: { id: string }): void {
     super.configure(configuration);
   }
-  protected commitValue(): void {}
+  protected commitValue(): Promise<void> | void {}
   protected createDraft(): NoteDraft {
     return { note: '', tags: new Set(['a']) };
   }
@@ -72,7 +72,7 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
     return { data: draft.note, success: true };
   }
   protected template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}>
+    return html`<form novalidate @submit=${this.handleSubmit}>
       <input .value=${this.draft.note} />
     </form>`;
   }
@@ -84,6 +84,14 @@ class NoteTextForm extends FormAssociatedElement<{ id: string }, NoteDraft, stri
   }
 }
 defineElement('zz-restore-note-text-form', NoteTextForm);
+
+/** A {@link NoteTextForm} whose server refuses every commit. */
+class RefusedNoteTextForm extends NoteTextForm {
+  protected override commitValue(): Promise<void> {
+    return Promise.reject(new Error('refused'));
+  }
+}
+defineElement('zz-restore-refused-note-text-form', RefusedNoteTextForm);
 
 class NoteCountForm extends FormAssociatedElement<{ id: string }, NoteDraft, bigint> {
   public override configure(configuration: { id: string }): void {
@@ -100,7 +108,7 @@ class NoteCountForm extends FormAssociatedElement<{ id: string }, NoteDraft, big
     return { data: BigInt(draft.note.length), success: true };
   }
   protected template(): TemplateResult {
-    return html`<form @submit=${this.handleSubmit}></form>`;
+    return html`<form novalidate @submit=${this.handleSubmit}></form>`;
   }
   public edit(note: string): void {
     this.updateDraft({ note });
@@ -216,6 +224,7 @@ describe('formStateRestoreCallback', () => {
 
 interface TaskDraft {
   assignee: { id: string } | null;
+  attachments?: unknown;
   done: boolean;
   due: string | null;
   labels: string[];
@@ -251,6 +260,9 @@ class TaskForm extends FormAssociatedElement<Partial<TaskDraft>, TaskDraft, Task
   }
   protected template(): TemplateResult {
     return html``;
+  }
+  public edit(changes: Partial<TaskDraft>): void {
+    this.updateDraft(changes);
   }
   public get currentDraft(): TaskDraft {
     return this.draft;
@@ -367,6 +379,40 @@ describe('which members of a restored state reach the draft', () => {
   });
 });
 
+describe('a draft that holds a file, a blob or a buffer, which JSON writes as {}', () => {
+  const file = new File(['x'], 'plan.txt');
+  const contents: ReadonlyArray<[string, unknown]> = [
+    ['a file', file],
+    ['a blob', new Blob(['x'])],
+    ['a buffer', new ArrayBuffer(2)],
+    ['bytes', new Uint8Array(2)],
+    ['a list of files', [file, file]],
+    ['a set of files', new Set([file])],
+    ['a file in an object', { kind: 'plan', source: file }],
+  ];
+
+  it.each(contents)('a fresh form keeps its own value for %s', (_name, attachments) => {
+    const calls = recordFormValues();
+    mountTask().edit({ attachments, name: 'typed' });
+    const [value, state] = calls.at(-1)!;
+    expect(value).toContain('"attachments"');
+
+    for (const own of [null, [], attachments]) {
+      const el = mountTask({ attachments: own });
+      el.formStateRestoreCallback(state as string, 'restore');
+      expect(el.currentDraft.attachments).toBe(own);
+      expect(el.currentDraft.name).toBe('typed');
+    }
+  });
+
+  it('keeps the file of the form when an older version stored {} for it', () => {
+    const el = mountTask({ attachments: file });
+    el.formStateRestoreCallback('{"attachments":{},"name":"b"}', 'restore');
+    expect(el.currentDraft.attachments).toBe(file);
+    expect(el.currentDraft.name).toBe('b');
+  });
+});
+
 describe('setFormValue restorable state', () => {
   it('FormAssociatedElement stores the serialised draft as restorable state by default', () => {
     const calls = recordFormValues();
@@ -470,5 +516,24 @@ describe('handleSubmit with a primitive commit value', () => {
     restored.configure({ id: '2' });
     restored.formStateRestoreCallback(state as string, 'restore');
     expect(restored.draftNote).toBe('typed');
+  });
+
+  it('goes back to the draft when the commit is refused, for the value and the outer form', async () => {
+    const el = document.createElement('zz-restore-refused-note-text-form') as RefusedNoteTextForm;
+    el.name = 'note';
+    const outer = document.createElement('form');
+    outer.append(el);
+    document.body.append(outer);
+    el.configure({ id: '1' });
+    el.edit('typed');
+    const draft = JSON.stringify({ note: 'typed', tags: ['a'] });
+    expect(el.value).toBe(draft);
+
+    submitOwnForm(el);
+    expect(el.value).toBe('typed');
+    await vi.waitFor(() => expect(el.matches(':state(loading)')).toBe(false));
+
+    expect(el.value).toBe(draft);
+    expect(new FormData(outer).get('note')).toBe(draft);
   });
 });

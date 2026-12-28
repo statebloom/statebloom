@@ -101,8 +101,10 @@ function exactNumber(decimal: string, sign: string, exponent: string): number | 
   return held === digits ? value + 0 : null; // `+ 0`: no negative zero
 }
 
-// Enough numbers to meet every plural form of a unit's name.
-const PLURALS = [0, 1, 2, 3, 5, 11, 100, 1.5];
+// Enough numbers to meet every form of a name, in every locale of `Intl`. A currency writes two decimals,
+// so in Croatian its forms for 1 and 2 also stand beside 1.01 and 1.02. Irish has a form for 7 to 10, Filipino
+// one for 4, 6 and 9, and Breton one for a million.
+const PLURALS = [0, 1, 2, 3, 4, 5, 7, 11, 100, 1_000_000, 1.01, 1.02, 1.5];
 const AFFIXES: ReadonlySet<string> = new Set(['currency', 'percentSign', 'unit']);
 
 /** What stands beside the digits: `€`, `%`, `kilometers`. The longest first. */

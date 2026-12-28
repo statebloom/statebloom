@@ -12,7 +12,8 @@
 //   - The checked card's edge is twice as thick: the 1px border plus a 1px inset ring, so it does
 //     not differ by colour alone (SC 1.4.1) and the content does not move.
 //   - Forced colors, which drop the ring: `border-2` plus `[border-color:Highlight]` marks the checked card.
-//   - Disabled: `state-disabled:text-text-muted`, never opacity.
+//   - Disabled: `state-disabled:text-text-muted`, never opacity, plus a dashed border, since muted text is
+//     close to that of an enabled card in most themes (SC 1.4.1).
 //   - No `h-*`. The Root grid has at most two columns and one below about `26rem`, without a
 //     container query (a container query never matches its own container).
 //   - There is no `--color-accent` token, so never `border-accent`; use
@@ -69,7 +70,7 @@ export function radioGroupCardClass(options: RadioGroupCardOptions = {}): string
  */
 export function radioCardClass(options: RadioCardOptions = {}): string {
   return cn(
-    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--sb-accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--sb-accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]`,
+    `inline-flex ${TARGET_SIZE_MIN_BLOCK_CLASS} w-full min-w-0 cursor-pointer items-start rounded-surface border border-border bg-surface p-3 text-start text-sm text-app-fg ${TRANSITION_IN_USE_CLASS} focus-visible:outline-hidden focus-visible:ring-focus focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface state-checked:border-[color:var(--sb-accent-strong)] state-checked:inset-ring state-checked:inset-ring-[color:var(--sb-accent-strong)] state-checked:bg-accent-soft state-checked:font-medium state-disabled:cursor-not-allowed state-disabled:border-dashed state-disabled:text-text-muted forced-colors:state-checked:border-2 forced-colors:state-checked:[border-color:Highlight] forced-colors:state-disabled:[color:GrayText]`,
     options.class
   );
 }

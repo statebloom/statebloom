@@ -21,6 +21,9 @@ import { defineTable } from '@statebloom/view/table';
 
 enableGrowingRows();
 defineTable();`;
+const formNoValidate = `protected template() {
+  return html\`<form novalidate @submit=\${this.handleSubmit}>...</form>\`;
+}`;
 const helpCommand = `npx --no statebloom-help SB201      # a diagnostic code
 npx --no statebloom-help signal      # an export: kind, signature, import path, docs link`;
 const stateRead = `// Wrong: runs once, so the value is captured and never updates.
@@ -946,6 +949,21 @@ measureBudget('render-list', 50, () => renderList(rows), { mode: 'lenient', onRe
     <code>rowId</code>. For a longer result set another row height, or let the user filter it first.
   </p>
   <CodeBlock lang="ts" code={growingRows} />
+
+  <h3 id="form-without-novalidate"><span id="SB412"></span>Form without <code>novalidate</code> <code class="diag-code">{codeOf('form-without-novalidate')}</code></h3>
+
+  <p>
+    An element that extends <code>FormAssociatedElement</code> shows an error in a
+    <code>&lt;form&gt;</code> of its own that has no <code>novalidate</code>. The element marks the invalid
+    control for the browser, so that <code>:user-invalid</code> matches. The browser then refuses to submit
+    the form until that same control is edited. A user who fixes the error in another field, or tries again
+    after a failed save, cannot submit. Development builds warn once per form.
+  </p>
+  <p>
+    <strong>Fix:</strong> write <code>novalidate</code> on the form. <code>parseDraft</code> decides what is
+    valid, so check there what native attributes such as <code>required</code> would have refused.
+  </p>
+  <CodeBlock lang="ts" code={formNoValidate} />
 
   <h2 id="store-data">Store data</h2>
 

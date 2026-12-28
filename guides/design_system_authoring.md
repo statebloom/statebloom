@@ -294,7 +294,7 @@ field:
 ```ts
 protected template() {
   return html`
-    <form @submit=${this.handleSubmit}>
+    <form novalidate @submit=${this.handleSubmit}>
       ${formErrorSummary({
         id: 'task-form-errors',
         errors: this.fieldErrorEntries().map(({ field, message }) => ({
@@ -310,9 +310,14 @@ protected template() {
 }
 ```
 
-Each entry renders as a plain `<a href="#fieldId">`; native browser fragment navigation, so clicking
-(or pressing Enter on) an entry moves focus straight to the control carrying that `id`, the same `id`
-`field()` assigned it. No click handler is wired by the caller; the anchor tag is the mechanism. The
+The form needs `novalidate`: `parseDraft` decides what is valid. The base copies each error onto its
+control (`setCustomValidity`), so that `:user-invalid` matches. Without `novalidate` the browser refuses
+the next submit for that copy, also when the user fixed the error in another field, such as the first of
+two passwords that must be equal. A development build reports a form without it (SB412).
+
+Each entry renders as an `<a href="#fieldId">`. Clicking (or pressing Enter on) it moves focus straight to
+the control carrying that `id`, the same `id` `field()` assigned it. The link never navigates, so the draft
+is safe under a `<base href>` and with routes in the hash. The caller wires no click handler. The
 container itself carries `tabindex="-1"` so a submit handler can also call
 `this.querySelector('#task-form-errors')?.focus()` to move focus there directly after a failed submit.
 Renders `nothing` when `errors` is empty, so it's safe to include unconditionally in a template.

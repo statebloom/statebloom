@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stepFrom, stepsAround } from './number-steps.js';
+import { defaultLargeStep, stepFrom, stepsAround } from './number-steps.js';
 
 describe('stepFrom', () => {
   it('adds up without the noise of binary fractions', () => {
@@ -33,6 +33,17 @@ describe('stepFrom', () => {
   ] as const)('leads nowhere %s', (_name, value, by, limits) => {
     expect(stepFrom(value, by, limits)).toBeNull();
   });
+});
+
+it('a large step is ten steps, without the noise of binary fractions', () => {
+  const steps = [0.07, 0.09, 0.57, 0.023, 1, 5];
+  expect(steps.map(defaultLargeStep)).toEqual([0.7, 0.9, 5.7, 0.23, 10, 50]);
+  // With the noise, 0.09 * 10 lies below the tenth step and would lead to the ninth.
+  for (const step of steps) {
+    const large = defaultLargeStep(step);
+    expect(stepFrom(0, large, { min: 0, step })).toBe(large);
+    expect(stepFrom(large, -large, { min: 0, step })).toBe(0);
+  }
 });
 
 it('stepsAround finds the steps next to a number, or the number itself', () => {

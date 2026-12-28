@@ -27,6 +27,14 @@
 // wins in a real accessibility tree, which is the intended precedence; the internals value only
 // takes effect if the attribute is removed. The redundancy is intentional.
 //
+// Copies. `cloneNode(true)` and an `innerHTML` round trip copy the attributes and not the memory of the
+// element, so a copy would take every value the original wrote for the author's and never update it.
+// The element therefore lists what it wrote in `data-aria-defaults`, value included:
+// `role,radio;aria-checked,true`. A copy counts an attribute as its own only while it holds the listed
+// value, which is the rule the original follows from memory: an attribute the author wrote first is not
+// listed, and one the author changed later no longer matches. Markup without the list (written by hand
+// or by a server) is the author's throughout.
+//
 // Scope: only the six attributes below, the ones a primitive owns as a default. Attributes
 // carrying per-instance wiring rather than a default semantic (`aria-controls`, `aria-labelledby`,
 // `aria-activedescendant`, `aria-haspopup`, …) are not reflected: they name other nodes, so there
@@ -54,6 +62,9 @@ const REFLECTED_BY = {
   role: 'role',
 } as const satisfies Record<AriaDefaultAttribute, keyof ARIAMixin>;
 
+/** Lists the values an element wrote, for a copy of its markup; see "Copies" in the module header. */
+const RECORD_ATTRIBUTE = 'data-aria-defaults';
+
 /**
  * Writes a primitive's default role/ARIA state to both `ElementInternals` and the matching DOM
  * attribute, and never overwrites a value the author supplied. One instance per host element.
@@ -64,6 +75,8 @@ export class AriaDefaults {
   #internals: ElementInternals | null | undefined = undefined;
   /** The last value this element wrote per attribute: the ownership record. */
   readonly #written = new Map<AriaDefaultAttribute, string>();
+  /** `#written` as {@link RECORD_ATTRIBUTE} lists it. */
+  #record = '';
 
   constructor(host: HTMLElement) {
     this.#host = host;
@@ -94,13 +107,17 @@ export class AriaDefaults {
   public set(attribute: AriaDefaultAttribute, value: string | null): void {
     this.#reflect(attribute, value);
     if (this.authorOwns(attribute)) return;
-    if (value === null) {
-      this.#host.removeAttribute(attribute);
-      this.#written.delete(attribute);
-      return;
+    const host = this.#host;
+    if (value === null) host.removeAttribute(attribute);
+    else if (host.getAttribute(attribute) !== value) host.setAttribute(attribute, value);
+    if ((this.#written.get(attribute) ?? null) !== value) {
+      if (value === null) this.#written.delete(attribute);
+      else this.#written.set(attribute, value);
+      this.#record = [...this.#written].join(';');
     }
-    this.#host.setAttribute(attribute, value);
-    this.#written.set(attribute, value);
+    if ((host.getAttribute(RECORD_ATTRIBUTE) ?? '') !== this.#record) {
+      host.setAttribute(RECORD_ATTRIBUTE, this.#record);
+    }
   }
 
   /**
@@ -109,8 +126,20 @@ export class AriaDefaults {
    * element, which re-asserts its default on the next sync.
    */
   public authorOwns(attribute: AriaDefaultAttribute): boolean {
+    this.#adopt();
     const current = this.#host.getAttribute(attribute);
     return current !== null && current !== this.#written.get(attribute);
+  }
+
+  /** Take over the values a copied or refreshed element carries from the one that wrote them. */
+  #adopt(): void {
+    const record = this.#host.getAttribute(RECORD_ATTRIBUTE);
+    if (!record || record === this.#record) return;
+    for (const entry of record.split(';')) {
+      const [name, value] = entry.split(',') as [AriaDefaultAttribute, string];
+      if (this.#host.getAttribute(name) === value) this.#written.set(name, value);
+    }
+    this.#record = [...this.#written].join(';');
   }
 
   // Only a changed value is written. WebKit reports every write to `ElementInternals` to assistive

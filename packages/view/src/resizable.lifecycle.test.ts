@@ -111,6 +111,40 @@ describe('children that arrive after connect', () => {
     expect(handle.getAttribute('role')).toBe('separator');
   });
 
+  // The HTML parser may yield anywhere in the subtree, and a template may render its parts in turns.
+  it('waits for the second pane before it completes the step buttons', async () => {
+    const el = document.createElement('sb-resizable') as ResizableElement;
+    el.setAttribute('aria-label', 'Sidebar and content');
+    document.body.append(el);
+    const first = pane();
+    const handle = handleEl();
+    el.append(first, handle);
+    await Promise.resolve(); // MutationObserver callbacks run as microtasks
+    expect(first.style.flexBasis).toBe('50%');
+    // Nothing answers its keys yet, so it is no Tab stop and no separator.
+    expect(handle.hasAttribute('tabindex')).toBe(false);
+    expect(handle.hasAttribute('role')).toBe(false);
+
+    const second = pane();
+    const [decrease, increase] = ['decrease', 'increase'].map((direction) => {
+      const button = document.createElement('button');
+      button.dataset.resizableStep = direction;
+      return button;
+    });
+    el.append(decrease!, increase!, second);
+    await Promise.resolve();
+    expect(second.style.flexGrow).toBe('1');
+    expect(second.style.flexBasis).toBe('0%');
+    expect([...el.querySelectorAll('[data-resizable-step]')]).toEqual([decrease, increase]);
+    increase!.click();
+    expect(el.value).toBe(55);
+    decrease!.click();
+    decrease!.click();
+    expect(el.value).toBe(45);
+    key(handle, 'ArrowRight');
+    expect(el.value).toBe(50);
+  });
+
   it('leaves no observer behind once wired or disconnected', async () => {
     // `targets` tells the observer waiting for parts (on the host) from the ones watching each pane.
     const instances: Array<{ disconnect: Mock; targets: Node[] }> = [];
@@ -151,9 +185,17 @@ describe('children that arrive after connect', () => {
       never.remove();
       expect(waiting()[1]!.disconnect).toHaveBeenCalledTimes(1);
 
+      // removed while the second pane is still missing: the same
+      const partial = document.createElement('sb-resizable') as ResizableElement;
+      partial.append(pane(), handleEl());
+      document.body.append(partial);
+      expect(waiting()).toHaveLength(3);
+      partial.remove();
+      expect(waiting()[2]!.disconnect).toHaveBeenCalledTimes(1);
+
       // an element whose parts are already there never creates one
       const { el } = mount();
-      expect(waiting()).toHaveLength(2);
+      expect(waiting()).toHaveLength(3);
 
       // the ones on the panes end when their element is removed
       late.remove();
