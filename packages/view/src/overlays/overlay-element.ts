@@ -29,10 +29,11 @@
 //     `data-overlay-stacked` it follows the content in the one scroller.
 //   - The content region is wider than its content by the room of a focus ring, taken back with a
 //     negative margin, or its `overflow` would cut the ring of a control at its edge (#535).
-//   - The content region has `tabindex="0"` so it is keyboard-scrollable. It is one of the stops the
-//     focus trap moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) but never the
-//     initial-focus target. It is an unnamed group: when focus lands inside a named one, VoiceOver
-//     says that name and leaves out the dialog's role and message (#453).
+//   - While the content region scrolls, or the stacked dialog around it does, the region is a Tab
+//     stop (`scroll-stop.ts`), so it is keyboard-scrollable. It is one of the stops the focus trap
+//     moves through (it re-reads them, `tabbable.ts`, on every Tab keydown) and the initial focus
+//     only where nothing else takes it. It is an unnamed group: when focus lands inside a named one,
+//     VoiceOver says that name and leaves out the dialog's role and message (#453).
 //   - The close button is `h-8 w-8` (32×32 px), and never under `--sb-target-min` (44px with a coarse
 //     pointer).
 //   - `flex`/`flex-col` are gated behind `open:` (`[open]`): a bare `.flex` class outranks the UA's
@@ -55,6 +56,8 @@ import { declaredElement } from '../declared-element.js';
 import { defineElement, tag as resolveTag } from '../define-element.js';
 import { eventType } from '../define-view.js';
 import { declareElement, type ElementContent } from '../element-declaration.js';
+import { watchScrollStop } from '../scroll-stop.js';
+import type { Dispose } from '../signals.js';
 import { focusTransiently } from '../transient-focus.js';
 import { addOpenModal, removeOpenModal, topmostOpenModal } from '../open-modals.js';
 import { firstTabbable, isTabbable, nextTabStop, tabOrder } from './tabbable.js';
@@ -444,6 +447,8 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
   #openModal: HTMLDialogElement | null = null;
   /** Re-runs {@link fitOverlayHeader} when the dialog, its header or its footer changes size. */
   #headerObserver: ResizeObserver | null = null;
+  /** Ends the watch that makes the content region a Tab stop while it scrolls. */
+  #stopScrollWatch: Dispose | null = null;
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
@@ -486,6 +491,8 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     releaseScrollLock();
     this.#headerObserver?.disconnect();
     this.#headerObserver = null;
+    this.#stopScrollWatch?.();
+    this.#stopScrollWatch = null;
   }
 
   /** Returns focus once per open: to the element focused before the dialog opened when it is still
@@ -535,6 +542,15 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
     const contentRegion = this.querySelector<HTMLElement>('[data-overlay-content]');
     const header = dialog.querySelector(':scope > header');
     if (header && contentRegion) this.#watchHeader(dialog, header, contentRegion);
+    if (contentRegion) {
+      // Stacked, the dialog is the scroller and the region's arrow keys scroll it. An empty region
+      // is no stop either way.
+      this.#stopScrollWatch = watchScrollStop(contentRegion, () =>
+        contentRegion.hasAttribute('data-overlay-stacked') && contentRegion.textContent?.trim()
+          ? dialog
+          : contentRegion
+      );
+    }
     // Initial focus: the first of these that takes it, so focus always lands inside the dialog. An
     // `[autofocus]` element was already focused by `showModal()`; it is focused again rather than
     // overridden, which also covers the non-modal fallback.
@@ -558,8 +574,8 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
       autofocus,
       first ? (isInView(first, dialog) ? first : null) : action,
       this.querySelector<HTMLElement>('[data-overlay-close]'),
-      // A page can hide the close button. The content then takes focus at its top, where the arrow
-      // keys scroll it.
+      // A page can hide the close button. Content that scrolls then takes focus at its top, where the
+      // arrow keys scroll it.
       contentRegion,
     ];
     for (const target of targets) {
@@ -845,8 +861,6 @@ export class OverlayElement extends /* @__PURE__ */ declaredElement(overlayDecla
         <div
           class="-m-[calc(var(--sb-focus-ring-width,2px)+2px)] min-h-0 flex-1 overflow-y-auto overscroll-contain p-[calc(var(--sb-focus-ring-width,2px)+2px)] scroll-p-[calc(var(--sb-focus-ring-width,2px)+2px)] data-[overlay-stacked]:flex-none data-[overlay-stacked]:overflow-visible"
           data-overlay-content
-          role="group"
-          tabindex="0"
         >
           ${this.body}
         </div>

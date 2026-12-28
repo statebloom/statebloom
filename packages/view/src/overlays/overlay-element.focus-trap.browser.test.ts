@@ -90,8 +90,8 @@ describe.each(engines)('OverlayElement focus trap in %s', (_name, type) => {
   });
 
   it.each([
-    ['Tab', ['last', 'close', 'content', 'first', 'last']],
-    ['Shift+Tab', ['content', 'close', 'last', 'first', 'content']],
+    ['Tab', ['last', 'close', 'first', 'last']],
+    ['Shift+Tab', ['close', 'last', 'first', 'close']],
   ])('%s skips hidden, undisplayed and inert controls and wraps', async (key, expected) => {
     page = await browser!.newPage();
     await page.goto(fixture.url);

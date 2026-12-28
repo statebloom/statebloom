@@ -205,11 +205,11 @@ describe('the panel', () => {
       return active.id === 'decline' || active.id === 'accept' ? active.id : active.localName;
     };
     const stops = [stop()];
-    for (let press = 0; press < 5; press += 1) {
+    for (let press = 0; press < 4; press += 1) {
       await userEvent.tab();
       stops.push(stop());
     }
-    expect(stops).toEqual(['input', 'decline', 'accept', 'close', 'content', 'input']);
+    expect(stops).toEqual(['input', 'decline', 'accept', 'close', 'input']);
     handle.destroy();
     handle = undefined;
     expect(document.activeElement).toBe(opener);

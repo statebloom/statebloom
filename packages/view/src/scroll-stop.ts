@@ -1,30 +1,46 @@
 // Keyboard access to a scroll container whose content may hold nothing focusable (WCAG 2.1.1): the
-// popover's content and the resizable's panes. Internal: not re-exported from the package barrel.
+// content of a popover and of an overlay, and the panes of a resizable. Internal: not re-exported
+// from the package barrel.
 import type { Dispose } from './signals.js';
 
 const SCROLLS = /auto|scroll/;
+
+/** The boxes under `element` whose size tells that its content changed size. A child with
+ * `display: contents` has no box, so its own children stand for it. */
+function boxesOf(element: Element): Element[] {
+  return [...element.children].flatMap((child) =>
+    getComputedStyle(child).display === 'contents' ? boxesOf(child) : [child]
+  );
+}
 
 /**
  * Makes `element` a Tab stop (`tabindex="0"`) while its content overflows it and it scrolls, on
  * either axis, so the arrow keys can scroll it. A stop needs a role to be announced, so an element
  * without one also becomes a `group`. An authored `tabindex` or `role` is left alone, and a focused
- * element keeps its stop. The returned function stops watching and removes what was written.
+ * element keeps its stop. `scroller` names the box that scrolls, where that is a box around
+ * `element` and not `element` itself. The returned function stops watching and removes what was
+ * written.
  *
- * It watches the size of `element` and of its child elements, and which children it has. Text changed
- * in place, directly inside `element`, is seen with the next of those changes.
+ * It looks once when called, so the stop is there to take focus in the same task. After that it
+ * watches the size of `element`, of the boxes of its content and of the scroller, and which nodes and
+ * text it holds.
  */
-export function watchScrollStop(element: HTMLElement): Dispose {
+export function watchScrollStop(
+  element: HTMLElement,
+  scroller: () => HTMLElement = () => element
+): Dispose {
   if (typeof ResizeObserver === 'undefined') return () => {};
   const written: string[] = [];
   const clear = (): void => {
     for (const name of written.splice(0)) element.removeAttribute(name);
   };
 
-  const sizes = new ResizeObserver(() => {
-    const { overflowX, overflowY } = getComputedStyle(element);
+  const update = (): void => {
+    const box = scroller();
+    const { overflowX, overflowY } = getComputedStyle(box);
     const scrolls =
-      (element.scrollHeight > element.clientHeight && SCROLLS.test(overflowY)) ||
-      (element.scrollWidth > element.clientWidth && SCROLLS.test(overflowX));
+      (box.scrollHeight > box.clientHeight && SCROLLS.test(overflowY)) ||
+      (box.scrollWidth > box.clientWidth && SCROLLS.test(overflowX));
     if (scrolls) {
       if (element.hasAttribute('tabindex')) return;
       element.tabIndex = 0;
@@ -35,19 +51,26 @@ export function watchScrollStop(element: HTMLElement): Dispose {
     } else if (!element.matches(':focus')) {
       clear();
     }
-  });
-  // Observing afresh reports once after the next layout, so an added text node counts too.
+  };
+  const sizes = new ResizeObserver(update);
+  // Observing afresh reports once after the next layout, so changed text counts too.
   const watch = (): void => {
     sizes.disconnect();
-    for (const box of [element, ...element.children]) sizes.observe(box);
+    for (const box of new Set([element, scroller(), ...boxesOf(element)])) sizes.observe(box);
   };
-  const children = new MutationObserver(watch);
-  children.observe(element, { childList: true });
+  const content = new MutationObserver(watch);
+  content.observe(element, {
+    attributeFilter: ['data-overlay-stacked'],
+    characterData: true,
+    childList: true,
+    subtree: true,
+  });
   watch();
+  update();
 
   return () => {
     sizes.disconnect();
-    children.disconnect();
+    content.disconnect();
     clear();
   };
 }
