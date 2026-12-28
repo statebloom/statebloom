@@ -127,6 +127,8 @@ export interface StoreCoreOptions<V extends object, Table extends string> extend
 /** One open subscription of a page. */
 interface Subscription {
   readonly createdAt: number;
+  /** Its last query failed: the page does not have `window` as it is now. */
+  hasFailed: boolean;
   /** The window the page has: the next `delta` is relative to it. */
   last: ProjectionResult<unknown> | null;
   lastChangeAt: number | null;
@@ -266,8 +268,10 @@ function buildCore<V extends object, Table extends string>(
             : await projection.query(projected, params as never, window);
       } catch (error) {
         it.writes.unshift(...writes);
+        it.hasFailed = true;
         throw error;
       }
+      it.hasFailed = false;
       if (isLocked() || !isOpen(it)) return false;
       const delta = diffWindows(it.last, next, (a, b) => projection.rowEq(a, b));
       it.last = next;
@@ -483,6 +487,7 @@ function buildCore<V extends object, Table extends string>(
         }
         const it: Subscription = {
           createdAt: Date.now(),
+          hasFailed: false,
           last: null,
           lastChangeAt: null,
           projection,
@@ -501,7 +506,8 @@ function buildCore<V extends object, Table extends string>(
         const store = openStore();
         const it = subscriptions.get(req.subscriptionId);
         const { end, start } = req;
-        if (it !== undefined && (it.window?.start !== start || it.window.end !== end)) {
+        const isShown = it?.window?.start === start && it.window.end === end && !it.hasFailed;
+        if (it !== undefined && !isShown) {
           it.window = { end, start };
           if (await read(store, it, req)) return;
         }

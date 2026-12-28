@@ -343,7 +343,8 @@ requests, so a write waits for one query at most.
 The `engine.query` a projection is given only reads. It writes nothing to browser storage, which would
 cost a look through every file of the store for each query, and a statement that would write rejects.
 When a query fails, the page keeps the window it has, `onWorkerError` gets an error with
-`context.failure` `'projection'`, and the next change runs the query again.
+`context.failure` `'projection'`, and the next change runs the query again. So does a `setWindow`, also
+for the window asked for last.
 
 `setWindow(start, end)` on a source reaches the projection's `query` as its third argument. A projection of `kind`
 `'coordinator'` gets the store's `WritePathCoordinator`, for a list such as the conflicts, which are in no

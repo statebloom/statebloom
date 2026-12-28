@@ -610,6 +610,45 @@ describe('createStoreCore', () => {
     await it.core.dispose();
   });
 
+  it('runs the query again for a window whose query failed', async () => {
+    const it = await booted();
+    await it.core.handle(sync(row(1, 'one'), row(2, 'two'), row(3, 'three')));
+    await it.core.handle(subscribe('notes'));
+    it.events.length = 0;
+    const [engine] = engines;
+    vi.spyOn(engine!, 'read').mockRejectedValueOnce(new Error('once'));
+    const window = { end: 3, kind: 'setWindow', start: 1, subscriptionId: 'notes' } as const;
+    await expect(it.core.handle({ ...window, requestId: 'w1' })).rejects.toThrow('once');
+    await it.core.handle({ ...window, requestId: 'w2' });
+    await it.core.handle({ ...window, requestId: 'w3' });
+    expect(it.events).toMatchObject([
+      {
+        delta: { result: { rows: [{ text: 'two' }, { text: 'three' }], start: 1 }, type: 'reset' },
+        kind: 'delta',
+        requestId: 'w2',
+      },
+      { kind: 'answered', requestId: 'w3' },
+    ]);
+    await it.core.dispose();
+  });
+
+  it('gives a window whose query failed at the next change too', async () => {
+    const it = await booted();
+    await it.core.handle(sync(row(1, 'one'), row(2, 'two'), row(3, 'three')));
+    await it.core.handle(subscribe('notes'));
+    it.events.length = 0;
+    const [engine] = engines;
+    vi.spyOn(engine!, 'read').mockRejectedValueOnce(new Error('once'));
+    const window = { end: 3, kind: 'setWindow', start: 1, subscriptionId: 'notes' } as const;
+    await expect(it.core.handle(window)).rejects.toThrow('once');
+    await it.core.handle(sync(row(2, 'edited', 2)));
+    await settled(it);
+    expect(it.ofKind('delta')).toMatchObject([
+      { delta: { result: { rows: [{ text: 'edited' }, { text: 'three' }] }, type: 'reset' } },
+    ]);
+    await it.core.dispose();
+  });
+
   it('reads for the page without a flush, and lets no projection write that way', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const writing: ProjectionDefinition<unknown, Row> = {
