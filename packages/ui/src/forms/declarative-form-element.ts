@@ -126,6 +126,8 @@ export type DeclarativeField =
     })
   | (FieldBase & {
       kind: 'checkboxes';
+      /** The choices. A ticked value that none of them holds is left out of what `parse` receives. The
+       * draft keeps it, so it is ticked again once an option holds it. */
       options: readonly { label: string; value: string }[];
       /** The word a `required` group's accessible name ends with, since a group has no required state
        * of its own to expose. Default: the `required` message. */
@@ -581,14 +583,25 @@ export class DeclarativeFormElement
     };
   }
 
-  /** `draft` with `''` for each select whose value none of its options holds, which is what its
-   * control shows and submits. `draft` itself when there is none. */
+  /** `draft` as its controls show and submit it: `''` for each select whose value none of its options
+   * holds, and for `checkboxes` only the values that are among the options. `draft` itself when that
+   * changes nothing. */
   #shownDraft(draft: DeclarativeDraft): DeclarativeDraft {
     let shown = draft;
     for (const field of this.currentConfiguration.fields) {
-      if (field.kind === 'select' && draft[field.name] && !holdsOption(field, draft)) {
+      const value = draft[field.name];
+      let next = value;
+      if (field.kind === 'select' && value && !holdsOption(field, draft)) {
+        next = '';
+      } else if (field.kind === 'checkboxes' && Array.isArray(value)) {
+        const offered = value.filter((item) =>
+          field.options.some((option) => option.value === item)
+        );
+        if (offered.length < value.length) next = offered;
+      }
+      if (next !== value) {
         if (shown === draft) shown = { ...draft };
-        shown[field.name] = '';
+        shown[field.name] = next!;
       }
     }
     return shown;
@@ -614,8 +627,9 @@ export class DeclarativeFormElement
 
   /** The draft without its secret fields, past ones included: they are submitted, but never handed to the browser as
    * restorable state (the nested `<sb-input>` withholds its own copy for the same reason). It keeps
-   * a select's value that no option holds, which the submission value leaves out. With neither, this
-   * is the submission value already serialised; otherwise the draft is serialised once more. */
+   * the values that no option of a select or of `checkboxes` holds, which the submission value leaves
+   * out. With neither, this is the submission value already serialised; otherwise the draft is
+   * serialised once more. */
   protected override restorableState(
     draft: DeclarativeDraft,
     formValue: string | null

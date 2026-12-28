@@ -1855,6 +1855,56 @@ describe('DeclarativeFormElement — a select follows the draft when its options
   });
 });
 
+describe('DeclarativeFormElement — a ticked option that leaves the options of `checkboxes`', () => {
+  const option = (value: string) => ({ label: value.toUpperCase(), value });
+  const tagsOf = (...values: string[]): DeclarativeField => ({
+    kind: 'checkboxes',
+    label: 'Tags',
+    name: 'tags',
+    options: values.map(option),
+  });
+
+  it('is not submitted while it is gone, and is ticked again once it is back', async () => {
+    const parse = vi.fn((draft: DeclarativeDraftLike): FormSchemaResult<unknown> => ({
+      data: draft,
+      success: true,
+    }));
+    const commit = vi.fn();
+    const setFormValue = vi.spyOn(ElementInternals.prototype, 'setFormValue');
+    const element = mountForm({
+      commit,
+      fields: [tagsOf('a', 'b', 'c')],
+      initialValues: { tags: ['a', 'b', 'unlisted'] },
+      parse,
+    });
+    const ticked = () =>
+      [...element.querySelectorAll<HTMLInputElement>('input:checked')].map(({ value }) => value);
+    const save = async (): Promise<void> => {
+      await userEvent.click(element.querySelector('button[type="submit"]')!);
+      await flush();
+    };
+    expect(JSON.parse(element.value)).toEqual({ tags: ['a', 'b'] });
+
+    element.fields = [tagsOf('a', 'c')];
+    await element.updateComplete;
+    expect(ticked()).toEqual(['a']);
+    const [value, state] = setFormValue.mock.lastCall!;
+    expect(JSON.parse(value as string)).toEqual({ tags: ['a'] });
+    expect(JSON.parse(ownState(state) as string)).toEqual({ tags: ['a', 'b', 'unlisted'] });
+    await save();
+    expect(parse).toHaveBeenLastCalledWith({ tags: ['a'] });
+    expect(commit).toHaveBeenLastCalledWith({ tags: ['a'] });
+
+    await userEvent.click(element.querySelector('input[value="c"]')!);
+    element.fields = [tagsOf('a', 'b', 'c')];
+    await element.updateComplete;
+    expect(ticked()).toEqual(['a', 'b', 'c']);
+    await save();
+    expect(commit).toHaveBeenLastCalledWith({ tags: ['a', 'b', 'c'] });
+    setFormValue.mockRestore();
+  });
+});
+
 describe('DeclarativeFormElement — a readonly form and validation', () => {
   it('validates on submit only, and does not block the form around it', async () => {
     const element = mountForm({

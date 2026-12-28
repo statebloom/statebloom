@@ -1750,6 +1750,9 @@ receives `''` for the field, as the native control submits nothing. The draft ke
 choice shows again when a later refresh brings the option back. To offer an explicit empty choice,
 list an option with the value `''`.
 
+`checkboxes` do the same for each value: a ticked one that is not among the `options` is left out of what
+`parse` and `commit` receive, and is ticked again once its option is back.
+
 ## `DeclarativeFormElement`: hints
 
 `hint` on a field of any `kind` shows help text with the field, such as a format rule, and adds it to
