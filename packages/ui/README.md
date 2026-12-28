@@ -58,7 +58,7 @@ by string; your host supplies the glyphs with `registerIcons` (from `@statebloom
 import { registerIcons, svg } from '@statebloom/view';
 import { defineButton, defineInput, defineTabs } from '@statebloom/ui';
 
-registerIcons({ User: svg`<path d="…" />` });
+registerIcons({ User: svg`<path d="…" />` }); // your own glyph for an avatar without image or initials
 defineButton();
 defineInput(); // registers <sb-input>; pass a tag, e.g. defineInput('app-input'), to rename it
 defineTabs();
@@ -1082,7 +1082,9 @@ option of the function: `pagination({ messages: { next: 'Older' }, … })`.
 
 `avatar` and `date-picker` render icons through `@statebloom/view`'s generic **icon mechanism**
 (`icon('User')`, `icon('Calendar')`, etc.). This package names glyphs by string contract and
-ships **no icon catalog**; a host registers its own once at boot via `registerIcons`. The package's
+ships **no icon catalog**; a host registers its own once at boot via `registerIcons`. `avatar` works
+without one: it draws your `User` icon if it is registered when the avatar draws, else a small glyph
+of its own. The package's
 own a11y tests register a tiny fixture catalog for the names its factories use. `ArrowLeft` and
 `ArrowRight` must be registered as directional entries (`{ fragment, directional: true }`), so the
 date-picker's month-nav chevrons mirror under right-to-left.

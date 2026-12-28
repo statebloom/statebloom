@@ -54,6 +54,8 @@ export {
   type TextOption,
 } from './element-declaration.js';
 export { elementFactory } from './element-factory.js';
+// For an element that draws a glyph of its own where the host's catalog has none.
+export { hasIcon } from './icon.js';
 // For an option that takes attribute names from the caller, which no template binding sees.
 export { setCheckedAttribute } from './script-sinks.js';
 // For `statebloom-templates`, which checks html`` templates with `tsc`.

@@ -1,6 +1,6 @@
-// Avatar primitive: an image with fallback to initials or a User icon. Renders an `<img>` when `src`
+// Avatar primitive: an image with fallback to initials or a person icon. Renders an `<img>` when `src`
 // is provided and the image loads; if the image is missing, fails to load, or `src` is unset, shows
-// a fallback: either `initials` text (if provided) or a User icon.
+// a fallback: either `initials` text (if provided) or a person icon.
 //
 // Implemented as an element, not a template function, because avatar has stateful internal
 // behavior: it tracks which image `src` failed to load in a private field that drives the
@@ -19,10 +19,9 @@
 //     (the empty alt attribute is required; omitting it is incorrect). In the fallback case the
 //     container gets `aria-hidden="true"` so neither initials nor icon are announced.
 //
-// **Icon fallback:** Uses `icon('User', { size })` from `@statebloom/view`'s generic icon mechanism
-// rather than inline SVG, which keeps SVG centralized. The consuming host registers the actual
-// `'User'` glyph in its own catalog via `registerIcons` at boot; this package names the glyph by
-// string contract and stays free of any concrete icon catalog.
+// **Icon fallback:** the host's `User` icon where `registerIcons` has one when the avatar draws, else
+// `avatar-glyph.ts`. An avatar from plain HTML needs no catalog (ADR-0041), and a framework that sets
+// the properties after it inserts the element shows this state first, whatever `initials` it gives.
 //
 // Size axis (`sm | md | lg`) maps to height/width Tailwind utilities plus matching text sizes,
 // following the button.ts pattern.
@@ -30,6 +29,7 @@ import {
   declaredElement,
   declareElement,
   elementFactory,
+  hasIcon,
   type ElementOptions,
 } from '@statebloom/view/element';
 import {
@@ -41,6 +41,7 @@ import {
   tag as resolveTag,
   type TemplateResult,
 } from '@statebloom/view';
+import { avatarGlyph } from './avatar-glyph.js';
 import { cn } from './cn.js';
 
 /** What `<sb-avatar>` and `avatar()` take. */
@@ -111,11 +112,12 @@ export class AvatarElement extends /* @__PURE__ */ declaredElement(avatarDeclara
       </div>`;
     }
 
-    // Fallback case: initials text or the User icon (no inline SVG; see file header), in the same
-    // sized container.
+    // Fallback case: initials text or the person icon (see file header), in the same sized container.
     const fallbackContent: TemplateResult = initials
       ? html`<span aria-hidden="true">${initials}</span>`
-      : html`${icon('User', { size: sizeToIconSize[size] })}`;
+      : hasIcon('User')
+        ? html`${icon('User', { size: sizeToIconSize[size] })}`
+        : avatarGlyph(sizeToIconSize[size]);
 
     // ARIA: meaningful alt makes the container the named image (role="img" + aria-label) with its
     // inner content hidden; decorative hides the whole container from AT.

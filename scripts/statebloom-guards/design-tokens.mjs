@@ -15,9 +15,10 @@
 //                                   <NAME>_DEFAULT_TAG is an element's tag, not a class string.
 //   design-token-inline-svg         inline <svg> markup; use the icon registry (icon('Name')). The registry
 //                                   (packages/view/src/icon.ts), the data-driven sparkline
-//                                   (packages/ui/src/sparkline.ts), the glyphs `<sb-callout>` draws
-//                                   without a host's catalog (packages/ui/src/callout-icons.ts) and test
-//                                   files are exempt by role.
+//                                   (packages/ui/src/sparkline.ts), the glyphs `<sb-callout>` and
+//                                   `<sb-avatar>` draw without a host's catalog
+//                                   (packages/ui/src/callout-icons.ts, avatar-glyph.ts) and test files
+//                                   are exempt by role.
 //   design-token-z-index            z-<n> / z-[<n>] outside the named layer scale (z-base … z-dev).
 //   design-token-theme-key          a named z-<name> / shadow-<name> utility that compiles to nothing:
 //                                   no --z-index-<name> / --shadow-<name> (or shadow colour) theme key
@@ -68,6 +69,7 @@ const SVG_EXEMPT = new Set([
   `${VIEW_SRC}/icon.ts`,
   `${UI_SRC}/sparkline.ts`,
   `${UI_SRC}/callout-icons.ts`,
+  `${UI_SRC}/avatar-glyph.ts`,
 ]);
 const LAYER_TIERS = 'z-base/z-raised/z-sticky/z-overlay/z-toast/z-dev';
 

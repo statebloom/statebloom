@@ -147,6 +147,12 @@ export function registerIcons(catalog: Readonly<Record<string, IconCatalogEntry>
   }
 }
 
+/** Whether `name` is in the registered catalog, for an element that has a glyph of its own to draw
+ * when the host registered none. */
+export function hasIcon(name: string): boolean {
+  return iconCatalog.has(name);
+}
+
 /**
  * The generic Icon wrapper primitive. Looks `name` up in the registered catalog and renders it into
  * a consistent, spacing-token-sized `<svg>`:

@@ -629,6 +629,9 @@ supported. Use a submenu. Development builds warn about it (SB404).
 
 ## Icons: directional entries under right-to-left
 
+`icon(name)` throws in development for a name that is not registered. An element with a glyph of its
+own for that case asks `hasIcon(name)`, from `@statebloom/view/element`.
+
 `registerIcons` takes a host's catalog once at boot. Each value is a bare `svg` fragment or
 `{ fragment, directional: true }`. Mark an entry directional when the glyph points along the inline
 axis _and_ its horizontal mirror is exactly the glyph a right-to-left reader expects, such as a

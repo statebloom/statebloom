@@ -18,7 +18,7 @@
 // It cannot recognize a single lowercase word that takes another route to the page.
 //
 // Not flagged, because no user of the page sees it: types, comparisons and `case` labels, arguments of
-// `console`, `emitDiagnostic`, `new …Error()`, DOM queries and `icon()`, the body of an `…Error` class,
+// `console`, `emitDiagnostic`, `new …Error()`, DOM queries, `icon()` and `hasIcon()`, the body of an `…Error` class,
 // `Arrow…` and `Page…` key names, and the files of `DEVELOPER_TEXT` below.
 //
 // For anything else that is not user-visible, write
@@ -62,7 +62,7 @@ const LOWERCASE_WORDS = /^(?=.*\p{L}{2})[\s\p{Ll}.,!?…]*\s[\s\p{Ll}.,!?…]*$/
 const CLASS_TOKEN = /(?:^|\s)!?[a-z]+(?:-[a-z0-9[\]().]+|:)/;
 const KEY_OR_CLASS_NAME = /^(?:Arrow|Page)(?:Down|Left|Right|Up)$|^[A-Z]\w*Error$/;
 const DEVELOPER_CALL =
-  /^(?:console\.\w+|emitDiagnostic|icon|\w*Error|(?:[\w.#?!()]+\.)?(?:closest|matches|querySelector|querySelectorAll))$/;
+  /^(?:console\.\w+|emitDiagnostic|hasIcon|icon|\w*Error|(?:[\w.#?!()]+\.)?(?:closest|matches|querySelector|querySelectorAll))$/;
 const MARKER = /\/\/\s*not-ui-text\b:?[ \t]*(.*)$/gm;
 
 const isStringNode = (node) => ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node);
