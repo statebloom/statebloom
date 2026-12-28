@@ -27,7 +27,7 @@ import {
 } from './bindings.js';
 import { createLog, type ServerResult, type SyncBaseEntry } from './machine.js';
 import { readQuarantinedIntents } from './quarantine.js';
-import { rowKey } from '../id-key.js';
+import { idKey, rowKey } from '../id-key.js';
 import type { IntentPersistence } from './store.js';
 import { createPgliteIntentPersistence, loadConflicts, loadIntents, loadRejects } from './store.js';
 import { ensureIntentsTable } from './table.js';
@@ -2054,6 +2054,37 @@ describe('createSyncBackSink and the end of a snapshot', () => {
 
     expect(statuses()).toEqual(['confirmed']);
     expect(await durableIds(engine)).toEqual([CREATE_ID]);
+    await engine.close();
+  });
+
+  // The record of such a feed's snapshot is never closed, so it must not grow with the table.
+  it('holds no id of the rows a snapshot delivers when no create was confirmed before it', async () => {
+    const { engine, sink } = await setup(ackAt(1));
+    await sink.applyChanges('tasks', [{ op: 'reset' }]);
+    const add = vi.spyOn(Set.prototype, 'add');
+    try {
+      for (const id of [OTHER, COMMENT, TASK]) {
+        await sink.applyChanges('tasks', [{ op: 'upsert', row: row(id, 1) }]);
+      }
+      const added = add.mock.calls.map(([value]) =>
+        typeof value === 'string' ? idKey(value) : ''
+      );
+      for (const id of [OTHER, COMMENT, TASK]) expect(added).not.toContain(idKey(id));
+    } finally {
+      add.mockRestore();
+    }
+    await engine.close();
+  });
+
+  it('collects a create the snapshot delivered and the feed then deleted', async () => {
+    const { coordinator, engine, sink, statuses } = await setup(ackAt(2));
+    await coordinator.emit(create(CREATE_ID));
+    await coordinator.flush();
+    // The row is older than the create's answer, so only the snapshot can tell that the row is gone.
+    await sink.applyChanges('tasks', [{ op: 'reset' }, { op: 'upsert', row: row(TASK, 1) }]);
+    expect(statuses()).toEqual(['confirmed']);
+    await sink.applyChanges('tasks', [{ op: 'delete', key: { id: TASK } }, { op: 'snapshot-end' }]);
+    expect(await durableIds(engine)).toEqual([]);
     await engine.close();
   });
 

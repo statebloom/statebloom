@@ -336,13 +336,16 @@ type AlsoWrite = Parameters<TransactionalSyncSink['applyChangesWith']>[2];
 
 /** A snapshot of the overlaid table that a `reset` started and no `snapshot-end` has closed yet. */
 interface SnapshotTracking {
-  /** The `idKey`s of the entities the snapshot has delivered so far. */
-  readonly delivered: Set<string>;
   /**
    * The table's entities whose create was confirmed when the `reset` arrived, by `idKey`: the creates
    * the completed snapshot may collect.
    */
   readonly eligible: ReadonlyMap<string, EntityId>;
+  /**
+   * The keys of `eligible` the snapshot has not delivered so far. A feed may never send
+   * `snapshot-end`, so nothing is kept of the other rows it delivers.
+   */
+  readonly missing: Set<string>;
 }
 
 /**
@@ -356,9 +359,9 @@ interface SnapshotTracking {
  * confirmed create whose row the feed never delivers would otherwise overlay a row the server does
  * not have); an upsert earlier in the batch than the entity's delete is not adopted, one after it
  * is. A `reset` drops every base row of the table and collects no intent: the snapshot after it may
- * continue in later batches, so an entity missing from this one may still arrive. The sink records the
- * entities the snapshot delivers, and its `snapshot-end` collects the confirmed intents of every
- * entity whose create was confirmed before the `reset` arrived and that the snapshot did not
+ * continue in later batches, so an entity missing from this one may still arrive. The sink records
+ * which of the creates confirmed before the `reset` arrived the snapshot delivers, and its
+ * `snapshot-end` collects the confirmed intents of every entity whose create it did not
  * deliver, as a delete would. The record is in memory: after a reload, or a second `reset`, only a
  * snapshot that a `reset` since then started is judged (see `RowChange`). Other tables pass
  * straight through. The overlaid table is the caller's to name (`overlayTable`).
@@ -442,15 +445,14 @@ export function createSyncBackSink<V extends object>(
     for (const change of changes) {
       switch (change.op) {
         case 'reset':
-          tracking = { delivered: new Set(), eligible };
+          tracking = { eligible, missing: new Set(eligible.keys()) };
           deleted.clear();
           omitted.clear();
           break;
         case 'snapshot-end':
           if (tracking !== undefined) {
-            const { delivered } = tracking;
-            for (const [key, id] of tracking.eligible)
-              if (!delivered.has(key)) omitted.set(key, id);
+            const { missing } = tracking;
+            for (const [key, id] of tracking.eligible) if (missing.has(key)) omitted.set(key, id);
           }
           tracking = undefined;
           break;
@@ -458,7 +460,7 @@ export function createSyncBackSink<V extends object>(
           const id = syncedId(change.row, idColumn);
           if (id === undefined) break;
           const key = idKey(id);
-          tracking?.delivered.add(key);
+          tracking?.missing.delete(key);
           deleted.delete(key);
           omitted.delete(key);
           break;
@@ -467,7 +469,7 @@ export function createSyncBackSink<V extends object>(
           const id = syncedId(change.key, idColumn);
           if (id === undefined) break;
           const key = idKey(id);
-          tracking?.delivered.delete(key);
+          if (tracking?.eligible.has(key)) tracking.missing.add(key);
           deleted.set(key, id);
           break;
         }
