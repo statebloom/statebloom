@@ -38,7 +38,6 @@ import {
   defineTextarea,
 } from '@statebloom/ui';
 import { defineDeclarativeForm } from '@statebloom/ui/forms';
-import { registerIcons, svg } from '@statebloom/view';
 import { defineCombobox, defineCommand, defineOverlay } from '@statebloom/view/overlays';
 import { defineTable } from '@statebloom/view/table';
 import { defineVirtualList } from '@statebloom/view/virtual-list';
@@ -63,8 +62,6 @@ import * as solid from './samples/solid.js';
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
 beforeAll(() => {
-  // The date picker's button.
-  registerIcons({ Calendar: svg`<path d="M3 5h18v16H3z" />` });
   for (const define of [
     defineAppShell,
     defineAvatar,

@@ -39,8 +39,11 @@
 // RTL note. Direction is read from the element with `resolveTextDirection(this)`.
 //   1. The grid is a `<table>`, so its columns mirror through CSS `direction`.
 //   2. `ArrowLeft`/`ArrowRight` invert to follow the mirrored grid. No other key inverts.
-//   3. The month chevrons always render `ArrowLeft` and `ArrowRight`, registered as directional so
-//      `icon()` mirrors them. Do not also swap the names under RTL: they would be mirrored twice.
+//   3. The month chevrons always render `ArrowLeft` and `ArrowRight`, the host's or the directional
+//      ones below, and the icon wrapper mirrors a directional one. Do not also swap the names under
+//      RTL: they would be mirrored twice.
+// Icons. `Calendar`, `ArrowLeft` and `ArrowRight` come from the host's catalog where it has them when
+// the picker draws, else from the glyphs here, so that a picker from plain HTML needs no catalog.
 // Range mode. `mode="range"` selects it. The first pick sets the start, the second commits. Preset
 // buttons are retrospective or relative shortcuts, never deadlines.
 // Timezone safety. Values never pass through a local `Date`: arithmetic runs on a UTC epoch and
@@ -58,6 +61,7 @@ import {
   declareElement,
   elementFactory,
   type ElementOptions,
+  iconWithFallback,
   type TextOption,
 } from '@statebloom/view/element';
 import {
@@ -70,10 +74,10 @@ import { type ControlMessages, messageSource, type MessageSource } from '@stateb
 import {
   defineElement,
   html,
-  icon,
   ifDefined,
   nothing,
   resolveTextDirection,
+  svg,
   tag as resolveTag,
   type TemplateResult,
   visuallyHiddenClass,
@@ -499,6 +503,14 @@ const entryInputSizes: Record<DatePickerSize, string> = {
   md: `${CONTROL_MIN_BLOCK_CLASS.md} px-3 py-0.5 text-base md:text-sm`,
   lg: `${CONTROL_MIN_BLOCK_CLASS.lg} px-4 py-0.5 text-base`,
 };
+/** The glyph on the trigger, in both of its forms. */
+const calendarIcon = (): TemplateResult =>
+  iconWithFallback(
+    'Calendar',
+    svg`<rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />`,
+    { size: 'sm' }
+  );
+
 const entryTriggerSizes: Record<DatePickerSize, string> = {
   sm: `${CONTROL_MIN_BLOCK_CLASS.sm} min-w-[max(var(--sb-control-sm,2rem),var(--sb-target-min,24px))]`,
   md: `${CONTROL_MIN_BLOCK_CLASS.md} min-w-[max(var(--sb-control-md,2.5rem),var(--sb-target-min,24px))]`,
@@ -1611,7 +1623,7 @@ export class DatePickerElement
       @click=${this.#onTriggerClick}
       @keydown=${this.#onTriggerKeydown}
     >
-      ${icon('Calendar', { size: 'sm' })}
+      ${calendarIcon()}
     </button>`;
   }
 
@@ -1860,7 +1872,7 @@ export class DatePickerElement
         @keydown=${this.#onTriggerKeydown}
       >
         <span class=${range || date ? '' : 'text-text-soft'} id=${valueId}>${display}</span>
-        ${icon('Calendar', { size: 'sm' })}
+        ${calendarIcon()}
       </button>
       ${this.#helpTemplate()}
       ${
@@ -1902,9 +1914,8 @@ export class DatePickerElement
     const committedRange = pendingAnchor === null ? this.#range : null;
     const bounds = this.#bounds;
     // RTL (item 3 of the file header's RTL note): the month-nav chevrons below always render
-    // `ArrowLeft` (previous) and `ArrowRight` (next); the host catalog's directional entries mirror
-    // them under RTL. Never swap the names by direction here: a swapped directional glyph mirrors
-    // twice.
+    // `ArrowLeft` (previous) and `ArrowRight` (next); directional entries mirror them under RTL.
+    // Never swap the names by direction here: a swapped directional glyph mirrors twice.
 
     const rows: CalendarDate[][] = [];
     for (let i = 0; i < 6; i += 1) {
@@ -1931,7 +1942,11 @@ export class DatePickerElement
             type="button"
             @click=${(): void => this.#shiftMonth(-1)}
           >
-            ${icon('ArrowLeft', { size: 'sm' })}
+            ${iconWithFallback(
+              'ArrowLeft',
+              { directional: true, fragment: svg`<path d="m15 18-6-6 6-6" />` },
+              { size: 'sm' }
+            )}
           </button>
           <h2 aria-live="polite" class="m-0 text-sm font-semibold text-app-fg" id=${captionId}>
             ${caption}
@@ -1943,7 +1958,11 @@ export class DatePickerElement
             type="button"
             @click=${(): void => this.#shiftMonth(1)}
           >
-            ${icon('ArrowRight', { size: 'sm' })}
+            ${iconWithFallback(
+              'ArrowRight',
+              { directional: true, fragment: svg`<path d="m9 18 6-6-6-6" />` },
+              { size: 'sm' }
+            )}
           </button>
         </div>
         <table

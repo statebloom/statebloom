@@ -9,8 +9,8 @@
 // `class` passthrough, which wins on conflict through `cn` once `@statebloom/ui/merge` is loaded.
 //
 // No application-domain coupling crosses this boundary: no i18n, no copy policy, no
-// signals/experiment/notice domain types. Icon-using primitives (`avatar`, `date-picker`) consume
-// `@statebloom/view`'s generic icon mechanism; the consumer registers its own catalog.
+// signals/experiment/notice domain types. Icon-using primitives (`avatar`, `date-picker`) draw from
+// `@statebloom/view`'s icon catalog where the consumer registered one, else glyphs of their own.
 
 // Class-merge helper: `cx` (the runtime's join), plus tailwind-merge once `@statebloom/ui/merge` is loaded.
 export { cn, type ClassValue } from './cn.js';

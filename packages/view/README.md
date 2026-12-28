@@ -630,7 +630,8 @@ supported. Use a submenu. Development builds warn about it (SB404).
 ## Icons: directional entries under right-to-left
 
 `icon(name)` throws in development for a name that is not registered. An element with a glyph of its
-own for that case asks `hasIcon(name)`, from `@statebloom/view/element`.
+own for that case draws `iconWithFallback(name, fallback, options)`, from `@statebloom/view/element`.
+`fallback` is a catalog value like the ones below.
 
 `registerIcons` takes a host's catalog once at boot. Each value is a bare `svg` fragment or
 `{ fragment, directional: true }`. Mark an entry directional when the glyph points along the inline

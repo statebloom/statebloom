@@ -2,7 +2,6 @@
 // with the tags of a compound element (accordion, radio group, select, toggle group) in one entry.
 // `coverage.json` lists the components, their parts and the events they declare; the type below makes
 // a missing entry a compile error, and `check:component-elements` compares the list with the manifests.
-import { registerIcons, svg } from '@statebloom/view';
 import {
   defineAccordion,
   defineRadioGroup,
@@ -518,11 +517,7 @@ export const COMPONENTS: Readonly<Record<keyof typeof coverage, ComponentCase>> 
     [{ items: [{ term: 'Owner', values: ['Grace'] }] }, 'Grace']
   ),
   'sb-date-picker': field(
-    () => {
-      const glyph = svg`<path d="M5 12h14" />`;
-      registerIcons({ ArrowLeft: glyph, ArrowRight: glyph, Calendar: glyph });
-      defineDatePicker();
-    },
+    defineDatePicker,
     '[data-dp-trigger]',
     valueTriggers(
       then(click('[data-dp-trigger]'), click('[data-date="2026-01-15"]')),

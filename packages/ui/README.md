@@ -51,14 +51,12 @@ Or write attributes, and the element renders the control. Nothing shows before s
 ```
 
 **3. Register the elements.** They are inert until you register them: importing a module has no side
-effect, so call its `define*()` once at boot. A list, such as the tabs, is a property. Icons are named
-by string; your host supplies the glyphs with `registerIcons` (from `@statebloom/view`):
+effect, so call its `define*()` once at boot. A list, such as the tabs, is a property. No element
+needs an icon catalog; see [Icons](#icons-your-glyphs-or-the-built-in-ones) to use your own.
 
 ```ts
-import { registerIcons, svg } from '@statebloom/view';
 import { defineButton, defineInput, defineTabs } from '@statebloom/ui';
 
-registerIcons({ User: svg`<path d="…" />` }); // your own glyph for an avatar without image or initials
 defineButton();
 defineInput(); // registers <sb-input>; pass a tag, e.g. defineInput('app-input'), to rename it
 defineTabs();
@@ -1078,16 +1076,21 @@ provideMessages((locale) => (locale === 'de' ? de : undefined));
 with every build and not published. For one element, set its `messages` property, or the `messages`
 option of the function: `pagination({ messages: { next: 'Older' }, … })`.
 
-## Icons: the host owns the catalog
+## Icons: your glyphs or the built-in ones
 
-`avatar` and `date-picker` render icons through `@statebloom/view`'s generic **icon mechanism**
-(`icon('User')`, `icon('Calendar')`, etc.). This package names glyphs by string contract and
-ships **no icon catalog**; a host registers its own once at boot via `registerIcons`. `avatar` works
-without one: it draws your `User` icon if it is registered when the avatar draws, else a small glyph
-of its own. The package's
-own a11y tests register a tiny fixture catalog for the names its factories use. `ArrowLeft` and
-`ArrowRight` must be registered as directional entries (`{ fragment, directional: true }`), so the
-date-picker's month-nav chevrons mirror under right-to-left.
+An application registers no icon for this package. `avatar` draws a `User` icon, and `date-picker`
+draws `Calendar`, `ArrowLeft` and `ArrowRight`. Each has a glyph of its own for them. To use yours,
+register the name with `registerIcons` (from `@statebloom/view`) before the element draws, once at
+boot:
+
+```ts
+import { registerIcons, svg } from '@statebloom/view';
+
+registerIcons({ User: svg`<path d="…" />` });
+```
+
+Register your own `ArrowLeft` and `ArrowRight` as directional entries
+(`{ fragment, directional: true }`), so the date-picker's month chevrons mirror under right-to-left.
 
 ## `date-picker`: the calendar dialog
 

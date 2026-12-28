@@ -1,6 +1,6 @@
-// Registers the icons and every element both packages publish, then sets the properties HTML cannot.
+// Registers every element both packages publish, then sets the properties HTML cannot. It registers no
+// icon: a published element needs none.
 /* oxlint-disable no-undef -- runs in the browser */
-import { registerIcons, svg } from '@statebloom/view';
 import * as primitives from '@statebloom/view/primitives';
 import * as table from '@statebloom/view/table';
 import * as virtualList from '@statebloom/view/virtual-list';
@@ -8,10 +8,6 @@ import * as overlays from '@statebloom/view/overlays';
 import * as ui from '@statebloom/ui';
 import * as forms from '@statebloom/ui/forms';
 import { PROPERTIES } from './properties.mjs';
-
-// The icons the date picker draws (SB402 reports one that is missing).
-const glyph = svg`<path d="M5 12h14" />`;
-registerIcons({ ArrowLeft: glyph, ArrowRight: glyph, Calendar: glyph });
 
 for (const [name, register] of [primitives, table, virtualList, overlays, ui, forms].flatMap(
   Object.entries
